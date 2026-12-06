@@ -367,6 +367,7 @@ Liste über /loans, Detail über /loans/{id}. Tabs: Überblick, Konditionen, Pla
 - Jeder Reiter ist eine eigene Seite mit eigener URL: `…/finanzierung/<loanId>` (Überblick), `…/<loanId>/konditionen`, `…/<loanId>/zuordnung`; anlegen unter `…/finanzierung/neu`. Die Reiter sind Links, keine ARIA-Tablist; ein Deep Link öffnet genau diesen Reiter.
 - F1 hat die Reiter Überblick, Konditionen und Zuordnung. Plan, Zahlungen und Bankbestätigungen kommen mit Schritt F2 dazu; bis dahin gibt es für sie keine Platzhalter.
 - Der Personenfilter der Liste heißt „Kreditgeber oder Darlehensnehmer“, weil `partyId` in `GET /loans` beide Rollen trifft.
+- „Darlehen anlegen“ bietet „Person anlegen“ an (PR #413; Entscheidung des Projektinhabers, 2026-12-06): Art und ein einziges Feld „Name“ (gesendet als `partyType` und `displayName`), Rückfrage vor dem Senden; die neue Person ist danach im Feld gewählt, das die Eingabe geöffnet hat. Ein Bestand ohne Personen zeigt zwei Knöpfe, „Person anlegen (Kreditgeber)“ und „Person anlegen (Darlehensnehmer)“.
 
 **Wie gebaut (Schritt F2, #409, PR #414; Freigabe des Projektinhabers, 2026-12-06):**
 
