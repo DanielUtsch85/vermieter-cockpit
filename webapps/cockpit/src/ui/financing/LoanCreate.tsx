@@ -84,8 +84,8 @@ const choiceNote = (party: PartyDto, role: PartyRole) => `Person „${party.disp
  * „Darlehen anlegen“ (Issue #409, step F1; api-design.md §41.1): lender and borrowers from the Realm's active Parties,
  * the Acquisition optional. „Person anlegen“ next to each picker, and in the notice of a Realm without an active Party,
  * creates a Party in place (PartyCreate.tsx) and chooses it in that picker; the Parties are read again, and until the
- * new one is on the list (or when it is not on its first page) it is offered from the answer of `POST /parties`. „Angaben prüfen“ checks what the form can know and opens the confirmation step, which names
- * what will be stored and that principal, contract date, disbursement and Acquisition stay fixed; only „Darlehen jetzt
+ * new one is on the list (or when it is not on its first page) it is offered from the answer of `POST /parties`.
+ * „Angaben prüfen“ checks what the form can know and opens the confirmation step, which names what will be stored and that principal, contract date, disbursement and Acquisition stay fixed; only „Darlehen jetzt
  * anlegen“ sends `POST /loans` with the `Idempotency-Key` of the intent. The answer offers the Loan and its terms.
  */
 export function LoanCreatePage(props: {
@@ -105,13 +105,13 @@ export function LoanCreatePage(props: {
   const [created, setCreated] = useState<LoanDto | undefined>(undefined);
   /** The Parties created on this page, by the answers of `POST /parties`. */
   const [added, setAdded] = useState<readonly PartyDto[]>([]);
-  /** The Party created from the notice, chosen as lender once the form appears. */
+  /** The Party created from the notice, chosen in the picker of its button once the form appears. */
   const [first, setFirst] = useState<PartyChoice | undefined>(undefined);
-  const [notice, setNotice] = useState<'button' | 'panel' | 'cancelled'>('button');
-  const noticeButton = useRef<HTMLButtonElement>(null);
-  // „Abbrechen“ gives the focus back to the button that opened „Person anlegen“.
+  /** The notice's „Person anlegen“ open for a picker, or the one cancelled last (its button gets the focus back). */
+  const [notice, setNotice] = useState<{ readonly role: PartyRole; readonly open: boolean } | undefined>(undefined);
+  const noticeButtons = useRef(new Map<PartyRole, HTMLButtonElement>());
   useEffect(() => {
-    if (notice === 'cancelled') noticeButton.current?.focus();
+    if (notice !== undefined && !notice.open) noticeButtons.current.get(notice.role)?.focus();
   }, [notice]);
   const { parties } = props.names;
   const newKey = props.newKey ?? newIdempotencyKey;
@@ -140,27 +140,38 @@ export function LoanCreatePage(props: {
           <>
             <Notice tone="info">
               <p>
-                Dieser Bestand hat noch keine aktive Person. Kreditgeber und Darlehensnehmer sind Personen oder Organisationen; legen Sie zuerst den Kreditgeber
-                an, etwa die Bank. Weitere Personen lassen sich danach im Formular anlegen.
+                Dieser Bestand hat noch keine aktive Person. Kreditgeber und Darlehensnehmer sind Personen oder Organisationen; legen Sie die erste hier an.
+                Weitere Personen lassen sich danach im Formular anlegen.
               </p>
             </Notice>
-            {notice === 'panel' ? (
+            {notice?.open === true ? (
               <PartyCreatePanel
                 id="person-erste"
-                role="Kreditgeber"
+                role={notice.role}
                 create={props.createParty}
                 newKey={newKey}
-                onCancel={() => setNotice('cancelled')}
+                onCancel={() => setNotice({ role: notice.role, open: false })}
                 onCreated={(party) => {
-                  setFirst({ role: 'Kreditgeber', partyId: party.partyId, note: choiceNote(party, 'Kreditgeber') });
+                  setFirst({ role: notice.role, partyId: party.partyId, note: choiceNote(party, notice.role) });
                   partyCreated(party);
                 }}
               />
             ) : (
-              <div>
-                <button ref={noticeButton} type="button" className={secondaryButtonClass} onClick={() => setNotice('panel')}>
-                  Person anlegen
-                </button>
+              <div className="flex flex-wrap gap-4">
+                {(['Kreditgeber', 'Darlehensnehmer'] as const).map((role) => (
+                  <button
+                    key={role}
+                    ref={(element) => {
+                      if (element === null) noticeButtons.current.delete(role);
+                      else noticeButtons.current.set(role, element);
+                    }}
+                    type="button"
+                    className={secondaryButtonClass}
+                    onClick={() => setNotice({ role, open: true })}
+                  >
+                    {`Person anlegen (${role})`}
+                  </button>
+                ))}
               </div>
             )}
           </>
@@ -221,7 +232,7 @@ function LoanFormView(props: {
   /** The active Parties to choose from: the list's, and those created on this page. */
   readonly active: readonly PartyDto[];
   readonly nameOf: (partyId: string) => string | undefined;
-  /** The Party created from the notice before the form appeared: chosen as lender. */
+  /** The Party created from the notice before the form appeared: chosen as lender or ticked as borrower. */
   readonly first: PartyChoice | undefined;
   readonly create: (body: CreateLoanInputDto, key: string) => Promise<LoanDto>;
   readonly createParty: (body: CreatePartyInputDto, key: string) => Promise<PartyDto>;
@@ -229,7 +240,13 @@ function LoanFormView(props: {
   readonly newKey: () => string;
   readonly onCreated: (loan: LoanDto) => void;
 }) {
-  const [form, setForm] = useState<LoanForm>(() => (props.first === undefined ? EMPTY_LOAN_FORM : { ...EMPTY_LOAN_FORM, lenderPartyId: props.first.partyId }));
+  const [form, setForm] = useState<LoanForm>(() =>
+    props.first === undefined
+      ? EMPTY_LOAN_FORM
+      : props.first.role === 'Kreditgeber'
+        ? { ...EMPTY_LOAN_FORM, lenderPartyId: props.first.partyId }
+        : { ...EMPTY_LOAN_FORM, borrowerPartyIds: [props.first.partyId] },
+  );
   const [tried, setTried] = useState(false);
   const step = useConfirmStep<'create'>();
   const command = useIntentCommand({ run: props.create, newKey: props.newKey, onDone: props.onCreated, onRefused: step.close });

@@ -9,8 +9,8 @@ import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from '.
 /**
  * „Person anlegen“ inside „Darlehen anlegen“ (Issue #409; Entscheidung des Projektinhabers, 2026-12-06: „Person anlegen:
  * ja“, eine Rückfrage, nur Name und Art): a slim part in place, opened from the lender or the borrower picker, so a new
- * Realm without Parties comes to a Loan without any API call. It asks only what `POST /parties` needs to name the Party
- * (api-design.md §19.1; party-draft.ts), checks what it can know, asks before it sends (ConfirmStep) and sends with the
+ * Realm without Parties comes to a Loan without any API call. It asks only what `POST /parties` requires: „Art“ and one
+ * field „Name“ (zu #413: „1 einzelnes Feld Name“; api-design.md §19.1; party-draft.ts), checks what it can know, asks before it sends (ConfirmStep) and sends with the
  * `Idempotency-Key` of the intent (`useIntentCommand`, as the forms of F1). The server's field errors are bound to the
  * inputs. It is no `<form>`: it sits inside the Loan's form, so Enter in one of its inputs checks this part and never
  * submits the Loan.
@@ -18,38 +18,26 @@ import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from '.
 
 export type PartyRole = 'Kreditgeber' | 'Darlehensnehmer';
 
-type Control = 'type' | 'firstName' | 'lastName' | 'legalName';
+type Control = 'type' | 'name';
 
 const PARTY_TYPE_TEXT: Readonly<Record<PartyType, string>> = { PERSON: 'Person', ORGANIZATION: 'Organisation' };
 
 export const PARTY_PROBLEM_TEXTS: Readonly<Record<PartyProblem, string>> = {
   TYPE_MISSING: 'Bitte wählen: Person oder Organisation.',
-  FIRST_NAME_TOO_LONG: 'Höchstens 200 Zeichen.',
-  LAST_NAME_MISSING: 'Bitte den Nachnamen angeben.',
-  LAST_NAME_TOO_LONG: 'Höchstens 200 Zeichen.',
-  NAME_TOO_LONG: 'Vorname und Nachname zusammen höchstens 200 Zeichen.',
-  LEGAL_NAME_MISSING: 'Bitte den Namen der Organisation angeben.',
-  LEGAL_NAME_TOO_LONG: 'Höchstens 200 Zeichen.',
+  NAME_MISSING: 'Bitte den Namen angeben.',
+  NAME_TOO_LONG: 'Höchstens 200 Zeichen.',
 };
 
-const PROBLEM_CONTROL: Readonly<Record<PartyProblem, Control>> = {
-  TYPE_MISSING: 'type',
-  FIRST_NAME_TOO_LONG: 'firstName',
-  LAST_NAME_MISSING: 'lastName',
-  LAST_NAME_TOO_LONG: 'lastName',
-  NAME_TOO_LONG: 'lastName',
-  LEGAL_NAME_MISSING: 'legalName',
-  LEGAL_NAME_TOO_LONG: 'legalName',
-};
+const PROBLEM_CONTROL: Readonly<Record<PartyProblem, Control>> = { TYPE_MISSING: 'type', NAME_MISSING: 'name', NAME_TOO_LONG: 'name' };
 
-/** `details.fields` of §19.1; `displayName` is made from the last name (a person) or the legal name (an organization). */
-const serverFields = (partyType: PartyType | ''): Readonly<Record<string, Control>> => ({
+/** `details.fields` of §19.1: the type to „Art“, every name of the Party to the one field „Name“ (only `displayName` is sent). */
+const SERVER_FIELDS: Readonly<Record<string, Control>> = {
   partyType: 'type',
-  firstName: 'firstName',
-  lastName: 'lastName',
-  legalName: 'legalName',
-  displayName: partyType === 'ORGANIZATION' ? 'legalName' : 'lastName',
-});
+  displayName: 'name',
+  firstName: 'name',
+  lastName: 'name',
+  legalName: 'name',
+};
 
 export function PartyCreatePanel(props: {
   /** Unique on the page: the ids of the inputs start with it. */
@@ -68,7 +56,7 @@ export function PartyCreatePanel(props: {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const checked = checkParty(form);
-  const server = boundFieldErrors(command.refusal?.error, serverFields(form.partyType));
+  const server = boundFieldErrors(command.refusal?.error, SERVER_FIELDS);
   const problems = (control: Control) =>
     tried && !checked.ok ? checked.problems.filter((p) => PROBLEM_CONTROL[p] === control).map((p) => PARTY_PROBLEM_TEXTS[p]) : [];
   const set = <K extends keyof PartyForm>(key: K, value: PartyForm[K]) => {
@@ -86,27 +74,7 @@ export function PartyCreatePanel(props: {
     ask();
   };
   const locked = step.asking !== undefined || command.sending;
-  const ids = { type: `${props.id}-art`, firstName: `${props.id}-vorname`, lastName: `${props.id}-nachname`, legalName: `${props.id}-name` };
-  const text = (control: 'firstName' | 'lastName' | 'legalName', label: string, hint?: string) => (
-    <FormField
-      id={ids[control]}
-      label={label}
-      {...(hint === undefined ? {} : { hint })}
-      problems={problems(control)}
-      server={server.get(control)}
-      render={(aria) => (
-        <input
-          id={ids[control]}
-          type="text"
-          autoComplete="off"
-          className={inputClass}
-          value={form[control]}
-          onChange={(e) => set(control, e.target.value)}
-          {...aria}
-        />
-      )}
-    />
-  );
+  const ids = { type: `${props.id}-art`, name: `${props.id}-name` };
   const body = checked.ok ? checked.body : undefined;
 
   return (
@@ -144,13 +112,24 @@ export function PartyCreatePanel(props: {
             </select>
           )}
         />
-        {form.partyType === 'PERSON' && (
-          <>
-            {text('firstName', 'Vorname (optional)')}
-            {text('lastName', 'Nachname')}
-          </>
-        )}
-        {form.partyType === 'ORGANIZATION' && text('legalName', 'Name der Organisation', 'Der Name laut Register oder Vertrag, z. B. „Testbank Nord eG“.')}
+        <FormField
+          id={ids.name}
+          label="Name"
+          hint="Wie die Person in Listen erscheinen soll, z. B. „Nora Nehmer“ oder „Testbank Nord eG“; höchstens 200 Zeichen."
+          problems={problems('name')}
+          server={server.get('name')}
+          render={(aria) => (
+            <input
+              id={ids.name}
+              type="text"
+              autoComplete="off"
+              className={inputClass}
+              value={form.name}
+              onChange={(e) => set('name', e.target.value)}
+              {...aria}
+            />
+          )}
+        />
       </fieldset>
       {step.asking === 'create' && body !== undefined ? (
         <ConfirmStep

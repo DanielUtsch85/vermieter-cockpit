@@ -23,17 +23,16 @@ const type = (label: string | RegExp, value: string) => fireEvent.change(screen.
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const panel = (role: string) => screen.getByRole('region', { name: `Person anlegen (${role})` });
 
-const BANK_BODY = { partyType: 'ORGANIZATION', displayName: 'Testbank Nord eG', legalName: 'Testbank Nord eG' };
+const BANK_BODY = { partyType: 'ORGANIZATION', displayName: 'Testbank Nord eG' };
 const PIA = person({ partyId: NEW_PERSON, displayName: 'Pia Probe', firstName: 'Pia', lastName: 'Probe' });
-const PIA_BODY = { partyType: 'PERSON', displayName: 'Pia Probe', firstName: 'Pia', lastName: 'Probe' };
+const PIA_BODY = { partyType: 'PERSON', displayName: 'Pia Probe' };
 
 beforeEach(() => window.history.pushState(null, '', '/'));
 afterEach(cleanup);
 
 function fillPia() {
   type('Art', 'PERSON');
-  type('Vorname (optional)', ' Pia ');
-  type('Nachname', 'Probe ');
+  type('Name', ' Pia Probe ');
 }
 
 describe('a Realm without an active Party: „Person anlegen“ in the notice', () => {
@@ -47,17 +46,17 @@ describe('a Realm without an active Party: „Person anlegen“ in the notice', 
     );
     expect(await screen.findByText(/Dieser Bestand hat noch keine aktive Person/)).toBeTruthy();
     expect(screen.queryByRole('form', { name: 'Darlehen anlegen' })).toBeNull();
-    click('Person anlegen');
+    expect(screen.getByRole('button', { name: 'Person anlegen (Darlehensnehmer)' })).toBeTruthy();
+    click('Person anlegen (Kreditgeber)');
     expect(document.activeElement?.textContent).toBe('Person anlegen (Kreditgeber)');
+    expect(screen.queryByRole('button', { name: 'Person anlegen (Darlehensnehmer)' })).toBeNull();
     click('Person prüfen');
     expect(screen.getByText('Bitte wählen: Person oder Organisation.')).toBeTruthy();
+    expect(screen.getByText('Bitte den Namen angeben.')).toBeTruthy();
+    expect(screen.getByLabelText('Name').getAttribute('aria-invalid')).toBe('true');
     expect(screen.queryByRole('dialog')).toBeNull();
     type('Art', 'ORGANIZATION');
-    expect(screen.queryByLabelText('Nachname')).toBeNull();
-    click('Person prüfen');
-    expect(screen.getByText('Bitte den Namen der Organisation angeben.')).toBeTruthy();
-    expect(screen.getByLabelText('Name der Organisation').getAttribute('aria-invalid')).toBe('true');
-    type('Name der Organisation', ' Testbank Nord eG ');
+    type('Name', ' Testbank Nord eG ');
     click('Person prüfen');
     const dialog = screen.getByRole('dialog', { name: 'Person jetzt anlegen?' });
     expect(dialog.textContent).toContain('Art: Organisation');
@@ -74,19 +73,42 @@ describe('a Realm without an active Party: „Person anlegen“ in the notice', 
     await waitFor(() => expect(callsOf(calls, PARTIES_GET)).toHaveLength(2));
   });
 
+  it('the second button: the new person is ticked as borrower, no lender is chosen', async () => {
+    const { calls } = financingArea(
+      {
+        [PARTIES_GET]: [() => json(200, page([])), () => json(200, page([PIA]))],
+        [PARTY_POST]: [() => json(201, PIA)],
+      },
+      newLoanPath(REALM_A),
+    );
+    await screen.findByText(/Dieser Bestand hat noch keine aktive Person/);
+    click('Person anlegen (Darlehensnehmer)');
+    expect(document.activeElement?.textContent).toBe('Person anlegen (Darlehensnehmer)');
+    fillPia();
+    click('Person prüfen');
+    expect(screen.getByRole('dialog', { name: 'Person jetzt anlegen?' }).textContent).toContain('als Darlehensnehmer gewählt');
+    click('Person jetzt anlegen');
+    const box = await screen.findByRole('checkbox', { name: 'Pia Probe' });
+    expect((box as HTMLInputElement).checked).toBe(true);
+    expect(document.activeElement).toBe(box);
+    expect(screen.getByLabelText<HTMLSelectElement>('Kreditgeber').value).toBe('');
+    expect(screen.getByRole('status').textContent).toBe('Person „Pia Probe“ angelegt und als Darlehensnehmer gewählt.');
+    expect(sent(calls, PARTY_POST)).toEqual([{ body: PIA_BODY, key: 'key-1' }]);
+  });
+
   it('„Abbrechen“ sends nothing and gives the focus back to „Person anlegen“', async () => {
     const { calls } = financingArea({ [PARTIES_GET]: [() => json(200, page([]))] }, newLoanPath(REALM_A));
     await screen.findByText(/Dieser Bestand hat noch keine aktive Person/);
-    click('Person anlegen');
+    click('Person anlegen (Darlehensnehmer)');
     type('Art', 'ORGANIZATION');
-    type('Name der Organisation', 'Testbank Nord eG');
+    type('Name', 'Testbank Nord eG');
     click('Person prüfen');
     click('Abbrechen');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement?.textContent).toBe('Person prüfen');
     click('Abbrechen');
     expect(screen.queryByRole('region', { name: /Person anlegen/ })).toBeNull();
-    expect(document.activeElement?.textContent).toBe('Person anlegen');
+    expect(document.activeElement?.textContent).toBe('Person anlegen (Darlehensnehmer)');
     await settle();
     expect(callsOf(calls, PARTY_POST)).toHaveLength(0);
   });
@@ -158,7 +180,7 @@ describe('„Person anlegen“ at the pickers of „Darlehen anlegen“', () => 
     await screen.findByRole('form', { name: 'Darlehen anlegen' });
     fireEvent.click(screen.getByRole('button', { name: 'Person anlegen (Kreditgeber)' }));
     fillPia();
-    fireEvent.keyDown(screen.getByLabelText('Nachname'), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByLabelText('Name'), { key: 'Enter' });
     expect(screen.getByRole('dialog', { name: 'Person jetzt anlegen?' })).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Darlehen jetzt anlegen?' })).toBeNull();
     expect(screen.queryByText('Bitte den Kreditgeber wählen.')).toBeNull();
@@ -173,22 +195,21 @@ describe('„Person anlegen“ at the pickers of „Darlehen anlegen“', () => 
     await screen.findByRole('form', { name: 'Darlehen anlegen' });
     fireEvent.click(screen.getByRole('button', { name: 'Person anlegen (Darlehensnehmer)' }));
     type('Art', 'PERSON');
-    type('Nachname', 'Prob');
+    type('Name', 'Pia Prob');
     fireEvent.click(within(panel('Darlehensnehmer')).getByRole('button', { name: 'Person prüfen' }));
     click('Person jetzt anlegen');
     expect(await screen.findByText(/Ob die Person angelegt wurde, ist unklar/)).toBeTruthy();
     click('Erneut senden');
     await waitFor(() => expect(callsOf(calls, PARTY_POST)).toHaveLength(2));
     await screen.findByRole('button', { name: 'Erneut senden' });
-    type('Vorname (optional)', 'Pia');
-    type('Nachname', 'Probe');
+    type('Name', 'Pia Probe');
     expect(screen.queryByRole('button', { name: 'Erneut senden' })).toBeNull();
     fireEvent.click(within(panel('Darlehensnehmer')).getByRole('button', { name: 'Person prüfen' }));
     click('Person jetzt anlegen');
     await screen.findByText('Person „Pia Probe“ angelegt und als Darlehensnehmer gewählt.');
     expect(sent(calls, PARTY_POST)).toEqual([
-      { body: { partyType: 'PERSON', displayName: 'Prob', lastName: 'Prob' }, key: 'key-1' },
-      { body: { partyType: 'PERSON', displayName: 'Prob', lastName: 'Prob' }, key: 'key-1' },
+      { body: { partyType: 'PERSON', displayName: 'Pia Prob' }, key: 'key-1' },
+      { body: { partyType: 'PERSON', displayName: 'Pia Prob' }, key: 'key-1' },
       { body: PIA_BODY, key: 'key-2' },
     ]);
   });
@@ -201,7 +222,7 @@ describe('„Person anlegen“ at the pickers of „Darlehen anlegen“', () => 
             envelope(400, 'VALIDATION_ERROR', {
               fields: [
                 { field: 'displayName', code: 'REQUIRED' },
-                { field: 'firstName', code: 'OUT_OF_RANGE' },
+                { field: 'partyType', code: 'INVALID_FORMAT' },
                 { field: 'legalName', code: 'NOT_ALLOWED_FOR_TYPE' },
               ],
             }),
@@ -217,9 +238,10 @@ describe('„Person anlegen“ at the pickers of „Darlehen anlegen“', () => 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Keine Person angelegt: der Server hat die Angaben abgelehnt. Die betroffenen Felder sind markiert.');
     expect(alert.textContent).toContain('legalName: bei dieser Art (Person oder Organisation) nicht vorgesehen');
-    expect(screen.getByLabelText('Nachname').getAttribute('aria-invalid')).toBe('true');
-    expect(screen.getByText('Vom Server abgelehnt: fehlt.')).toBeTruthy();
-    expect(screen.getByLabelText('Vorname (optional)').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByLabelText('Name').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Vom Server abgelehnt: fehlt. Vom Server abgelehnt: bei dieser Art (Person oder Organisation) nicht vorgesehen.')).toBeTruthy();
+    expect(screen.getByLabelText('Art').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Vom Server abgelehnt: ungültig oder nicht vorgesehen.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Erneut senden' })).toBeNull();
     expect(screen.getByLabelText<HTMLSelectElement>('Kreditgeber').value).toBe('');
     expect(screen.queryByRole('checkbox', { name: 'Pia Probe' })).toBeNull();

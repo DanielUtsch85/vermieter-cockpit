@@ -127,26 +127,28 @@ describe('a Realm without Parties: „Person anlegen“ in „Darlehen anlegen�
     fireEvent.click(await screen.findByRole('link', { name: 'Darlehen anlegen' }));
     expect(await screen.findByText(/Dieser Bestand hat noch keine aktive Person/)).toBeTruthy();
     expect(screen.queryByRole('option', { name: FOREIGN_BANK_NAME })).toBeNull();
-    click('Person anlegen');
-    type(label('Art'), 'ORGANIZATION');
-    type(label('Name der Organisation'), BANK_NAME);
+    // The notice's second button: the borrower first, ticked once the form appears.
+    click('Person anlegen (Darlehensnehmer)');
+    type(label('Art'), 'PERSON');
+    type(label('Name'), BORROWER_NAME);
     click('Person prüfen');
     click('Person jetzt anlegen');
     await screen.findByRole('form', { name: 'Darlehen anlegen' });
-    await screen.findByText(`Person „${BANK_NAME}“ angelegt und als Kreditgeber gewählt.`);
-    const bank = backend().financing.parties.find((p) => p.mreRealmId === REALM_A && p.displayName === BANK_NAME);
-    expect((label('Kreditgeber') as HTMLSelectElement).value).toBe(bank?.id);
+    await screen.findByText(`Person „${BORROWER_NAME}“ angelegt und als Darlehensnehmer gewählt.`);
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: BORROWER_NAME }).checked).toBe(true);
+    const borrower = backend().financing.parties.find((p) => p.mreRealmId === REALM_A && p.displayName === BORROWER_NAME);
+    expect([borrower?.partyType, borrower?.firstName, borrower?.lastName, borrower?.legalName]).toEqual(['PERSON', null, null, null]);
 
-    click('Person anlegen (Darlehensnehmer)');
-    type(label('Art'), 'PERSON');
-    type(label('Vorname (optional)'), 'Nora');
-    type(label('Nachname'), 'Nehmer');
+    // The lender from the form's picker.
+    click('Person anlegen (Kreditgeber)');
+    type(label('Art'), 'ORGANIZATION');
+    type(label('Name'), BANK_NAME);
     click('Person prüfen');
     click('Person jetzt anlegen');
-    const box = await screen.findByRole('checkbox', { name: BORROWER_NAME });
-    expect((box as HTMLInputElement).checked).toBe(true);
-    const borrower = backend().financing.parties.find((p) => p.mreRealmId === REALM_A && p.displayName === BORROWER_NAME);
-    expect([borrower?.partyType, borrower?.firstName, borrower?.lastName, borrower?.legalName]).toEqual(['PERSON', 'Nora', 'Nehmer', null]);
+    await screen.findByText(`Person „${BANK_NAME}“ angelegt und als Kreditgeber gewählt.`);
+    const bank = backend().financing.parties.find((p) => p.mreRealmId === REALM_A && p.displayName === BANK_NAME);
+    expect(label('Kreditgeber')).toHaveProperty('value', bank?.id);
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: BORROWER_NAME }).checked).toBe(true);
 
     type(label('Ursprungsbetrag in Euro'), '250.000,00');
     type(label('Vertragsdatum'), '2026-01-15');
@@ -154,8 +156,8 @@ describe('a Realm without Parties: „Person anlegen“ in „Darlehen anlegen�
     click('Darlehen jetzt anlegen');
     await screen.findByText(new RegExp(`Darlehen bei ${BANK_NAME} über 250\\.000,00\\s€ angelegt`));
     expect(bodies('/api/v1/parties')).toEqual([
-      { partyType: 'ORGANIZATION', displayName: BANK_NAME, legalName: BANK_NAME },
-      { partyType: 'PERSON', displayName: BORROWER_NAME, firstName: 'Nora', lastName: 'Nehmer' },
+      { partyType: 'PERSON', displayName: BORROWER_NAME },
+      { partyType: 'ORGANIZATION', displayName: BANK_NAME },
     ]);
     expect(bodies('/api/v1/loans')).toEqual([
       { lenderPartyId: bank?.id, borrowerPartyIds: [borrower?.id], principalOriginal: { amount: '250000.00', currency: 'EUR' }, startDate: '2026-01-15' },
@@ -172,10 +174,10 @@ describe('a Realm without Parties: „Person anlegen“ in „Darlehen anlegen�
     for (let i = fake.length - 1; i >= 0; i -= 1) if (fake[i]?.mreRealmId === REALM_A) fake.splice(i, 1);
     backend().fault('POST /api/v1/parties', { lose: true });
     await openApp(backend(), `${FINANZIERUNG}/neu`);
-    await screen.findByRole('button', { name: 'Person anlegen' });
-    click('Person anlegen');
+    await screen.findByRole('button', { name: 'Person anlegen (Kreditgeber)' });
+    click('Person anlegen (Kreditgeber)');
     type(label('Art'), 'ORGANIZATION');
-    type(label('Name der Organisation'), BANK_NAME);
+    type(label('Name'), BANK_NAME);
     click('Person prüfen');
     click('Person jetzt anlegen');
     await screen.findByRole('button', { name: 'Erneut senden' });
@@ -186,7 +188,7 @@ describe('a Realm without Parties: „Person anlegen“ in „Darlehen anlegen�
     expect(keys[0]).toBe(keys[1]);
     const own = backend().financing.parties.filter((p) => p.mreRealmId === REALM_A);
     expect(own.map((p) => p.displayName)).toEqual([BANK_NAME]);
-    expect((label('Kreditgeber') as HTMLSelectElement).value).toBe(own[0]?.id);
+    expect(label('Kreditgeber')).toHaveProperty('value', own[0]?.id);
   });
 });
 

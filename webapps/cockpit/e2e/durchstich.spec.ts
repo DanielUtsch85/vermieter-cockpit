@@ -287,13 +287,14 @@ test('Finanzierung F1: a Loan with terms and an allocation set, made in the brow
 
   await page.getByRole('link', { name: 'Darlehen anlegen' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Darlehen anlegen' })).toBeFocused();
-  // No Party yet: the notice offers „Person anlegen“; the bank becomes the lender.
+  // No Party yet: the notice offers „Person anlegen“ for the lender and for a borrower; the bank becomes the lender.
   await expect(page.getByText(/Dieser Bestand hat noch keine aktive Person/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Person anlegen (Darlehensnehmer)' })).toBeVisible();
   await expectNoSideScroll(page, 'loan form without parties');
-  await page.getByRole('button', { name: 'Person anlegen', exact: true }).click();
+  await page.getByRole('button', { name: 'Person anlegen (Kreditgeber)' }).click();
   await expect(page.getByRole('heading', { name: 'Person anlegen (Kreditgeber)' })).toBeFocused();
   await page.getByLabel('Art', { exact: true }).selectOption({ label: 'Organisation' });
-  await page.getByLabel('Name der Organisation').fill(LENDER_NAME);
+  await page.getByLabel('Name', { exact: true }).fill(LENDER_NAME);
   await expectNoSideScroll(page, 'party form');
   await page.getByRole('button', { name: 'Person prüfen' }).click();
   await expect(page.getByRole('dialog', { name: 'Person jetzt anlegen?' })).toContainText(`Name: ${LENDER_NAME}`);
@@ -303,24 +304,18 @@ test('Finanzierung F1: a Loan with terms and an allocation set, made in the brow
   const lender = await createLender;
   expect(lender.status()).toBe(201);
   expect(lender.request().headers()['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/);
-  expect(lender.request().postDataJSON()).toEqual({ partyType: 'ORGANIZATION', displayName: LENDER_NAME, legalName: LENDER_NAME });
+  expect(lender.request().postDataJSON()).toEqual({ partyType: 'ORGANIZATION', displayName: LENDER_NAME });
   await expect(page.getByText(`Person „${LENDER_NAME}“ angelegt und als Kreditgeber gewählt.`)).toBeVisible();
   await expect(page.getByLabel('Kreditgeber', { exact: true })).toBeFocused();
   await expect(page.getByLabel('Kreditgeber', { exact: true }).locator('option:checked')).toHaveText(LENDER_NAME);
   // The borrower from the borrowers' picker: a person, ticked at once.
   await page.getByRole('button', { name: 'Person anlegen (Darlehensnehmer)' }).click();
   await page.getByLabel('Art', { exact: true }).selectOption({ label: 'Person' });
-  await page.getByLabel('Vorname (optional)').fill('E2E');
-  await page.getByLabel('Nachname').fill('Darlehensnehmerin');
+  await page.getByLabel('Name', { exact: true }).fill(BORROWER_NAME);
   await page.getByRole('button', { name: 'Person prüfen' }).click();
   const createBorrower = page.waitForResponse((r) => r.url().endsWith('/api/v1/parties') && r.request().method() === 'POST');
   await page.getByRole('button', { name: 'Person jetzt anlegen' }).click();
-  expect((await createBorrower).request().postDataJSON()).toEqual({
-    partyType: 'PERSON',
-    displayName: BORROWER_NAME,
-    firstName: 'E2E',
-    lastName: 'Darlehensnehmerin',
-  });
+  expect((await createBorrower).request().postDataJSON()).toEqual({ partyType: 'PERSON', displayName: BORROWER_NAME });
   await expect(page.getByRole('checkbox', { name: BORROWER_NAME })).toBeChecked();
   await page.getByLabel('Ursprungsbetrag in Euro').fill('250.000,00');
   await page.getByLabel('Vertragsdatum').fill('2026-01-15');

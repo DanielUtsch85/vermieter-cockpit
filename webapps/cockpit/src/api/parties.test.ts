@@ -18,8 +18,8 @@ function client(...answers: Parameters<typeof scriptedFetch>) {
   return { client: createDeClient({ tokens: countingTokens(), realmId: REALM_A, fetch }), calls };
 }
 
-const BANK_BODY: CreatePartyInputDto = { partyType: 'ORGANIZATION', displayName: 'Testbank Nord eG', legalName: 'Testbank Nord eG' };
-const NORA_BODY: CreatePartyInputDto = { partyType: 'PERSON', displayName: 'Nora Nehmer', firstName: 'Nora', lastName: 'Nehmer' };
+const BANK_BODY: CreatePartyInputDto = { partyType: 'ORGANIZATION', displayName: 'Testbank Nord eG' };
+const NORA_BODY: CreatePartyInputDto = { partyType: 'PERSON', displayName: 'Nora Nehmer' };
 
 describe('POST /parties (api-design.md §19.1)', () => {
   it('one JSON request with the Realm, the token and the Idempotency-Key of the intent, no If-Match; a replay is the Party', async () => {
@@ -36,7 +36,7 @@ describe('POST /parties (api-design.md §19.1)', () => {
     expect(calls[1]?.headers.get('idempotency-key')).toBe('key-1');
   });
 
-  it('a person is sent with first and last name and accepted', async () => {
+  it('a person is sent with its type and name only and accepted', async () => {
     const { client: de, calls } = client(json(201, person()));
     expect((await createParty(de, NORA_BODY, 'k')).partyId).toBe(NORA);
     expect(JSON.parse(calls[0]?.body ?? 'null')).toEqual(NORA_BODY);
