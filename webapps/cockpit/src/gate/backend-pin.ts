@@ -89,4 +89,14 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   ['POST', '/api/v1/loans/:loanId/allocations'],
   ['GET', '/api/v1/parties'],
   ['GET', '/api/v1/acquisitions'],
+  // Finanzierung, step F2 (Issue #409; ui-guide.md §6.8): the plan (api-design.md §41.4), the remaining debt on a day and
+  // the payments of a year, each also per property, and the lender's statements read and recorded with an
+  // `Idempotency-Key` of the intent (§41.6). All routes are in the pinned inventory; their DTOs did not change since the
+  // pin (`git log c644974..` over loan-terms.ts, loan-debt.ts, cents.ts and domains/financing names only the F1 commit,
+  // which exported `createBody`): the pin stays. F2 only exports `toScheduleDto`, `toDebtDto` and `createBody` for types.
+  ['GET', '/api/v1/loans/:loanId/schedule'],
+  ['GET', '/api/v1/loans/:loanId/remaining-debt'],
+  ['GET', '/api/v1/loans/:loanId/payments'],
+  ['GET', '/api/v1/loans/:loanId/balance-statements'],
+  ['POST', '/api/v1/loans/:loanId/balance-statements'],
 ];

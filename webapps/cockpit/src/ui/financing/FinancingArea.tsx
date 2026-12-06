@@ -12,17 +12,23 @@ import {
   listParties,
   type LoanRead,
 } from '../../api/loans';
+import { createBalanceStatement, getLoanPayments, getLoanSchedule, getRemainingDebt, listBalanceStatements } from '../../api/loan-figures';
 import { listPropertyReferences } from '../../api/transactions';
+import { asOfSearch, readAsOf, readYear, yearSearch } from '../../financing/figure-params';
 import { readLoanListParams, toLoanApiQuery, toLoanSearch, type LoanListParams } from '../../financing/loan-list-params';
 import { navigate } from '../../navigation';
 import { realmKey } from '../../query';
-import { AREAS, areaPath, loanPath, newLoanPath, type LoanTab } from '../../routing';
+import { AREAS, areaPath, loanPath, newLoanPath, transactionPath, type LoanTab } from '../../routing';
 import { transactionKeys } from '../transactions/TransactionsArea';
 import { AllocationTab } from './AllocationTab';
 import { LoanCreatePage } from './LoanCreate';
 import { LoanDetailView, LoanOverview } from './LoanDetail';
 import { LoanListView } from './LoanList';
 import type { FinancingNames } from './names';
+import { PaymentsTab } from './PaymentsTab';
+import { PlanTab } from './PlanTab';
+import { RemainingDebtSection, type PerPropertyRead } from './RemainingDebt';
+import { StatementsTab } from './StatementsTab';
 import { TermsTab } from './TermsTab';
 
 /**
@@ -35,6 +41,14 @@ export const financingKeys = {
   detail: (realmId: string, epoch: number, loanId: string) => realmKey(realmId, epoch, 'loans', 'detail', loanId),
   terms: (realmId: string, epoch: number, loanId: string) => realmKey(realmId, epoch, 'loans', 'terms', loanId),
   allocations: (realmId: string, epoch: number, loanId: string) => realmKey(realmId, epoch, 'loans', 'allocations', loanId),
+  schedule: (realmId: string, epoch: number, loanId: string) => realmKey(realmId, epoch, 'loans', 'schedule', loanId),
+  /** Every day and both forms of one Loan's remaining debt (a prefix: a new statement makes all of them stale). */
+  debtOf: (realmId: string, epoch: number, loanId: string) => realmKey(realmId, epoch, 'loans', 'debt', loanId),
+  debt: (realmId: string, epoch: number, loanId: string, asOf: string | undefined, perProperty: boolean) =>
+    realmKey(realmId, epoch, 'loans', 'debt', loanId, asOf ?? 'heute', perProperty),
+  payments: (realmId: string, epoch: number, loanId: string, year: string, perProperty: boolean) =>
+    realmKey(realmId, epoch, 'loans', 'payments', loanId, year, perProperty),
+  statements: (realmId: string, epoch: number, loanId: string) => realmKey(realmId, epoch, 'loans', 'statements', loanId),
   parties: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'parties', 'picker'),
   acquisitions: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'acquisitions', 'picker'),
 };
@@ -47,6 +61,8 @@ interface AreaProps {
   readonly epoch: number;
   /** A test's own `Idempotency-Key`s; `crypto.randomUUID` otherwise. */
   readonly newKey?: () => string;
+  /** A test's own clock (the default year of „Zahlungen“); the browser's otherwise. */
+  readonly now?: () => Date;
 }
 
 /**
@@ -111,7 +127,15 @@ function LoanListPage(props: AreaProps & { readonly search: string; readonly nam
   );
 }
 
-function LoanPage(props: AreaProps & { readonly loanId: string; readonly tab: LoanTab; readonly names: FinancingNames; readonly listHref: string }) {
+type LoanPageProps = AreaProps & {
+  readonly loanId: string;
+  readonly tab: LoanTab;
+  readonly search: string;
+  readonly names: FinancingNames;
+  readonly listHref: string;
+};
+
+function LoanPage(props: LoanPageProps) {
   const read = useQuery({
     queryKey: financingKeys.detail(props.realmId, props.epoch, props.loanId),
     queryFn: ({ signal }) => getLoan(props.client, props.loanId, signal),
@@ -130,8 +154,17 @@ function LoanPage(props: AreaProps & { readonly loanId: string; readonly tab: Lo
           <TermsPart {...props} read={loaded} />
         ) : props.tab === 'zuordnung' ? (
           <AllocationPart {...props} read={loaded} />
+        ) : props.tab === 'plan' ? (
+          <PlanPart {...props} />
+        ) : props.tab === 'zahlungen' ? (
+          <PaymentsPart {...props} read={loaded} />
+        ) : props.tab === 'bankbestaetigungen' ? (
+          <StatementsPart {...props} read={loaded} />
         ) : (
-          <LoanOverview read={loaded} names={props.names} />
+          <>
+            <LoanOverview read={loaded} names={props.names} />
+            <DebtPart {...props} read={loaded} />
+          </>
         )
       }
     </LoanDetailView>
@@ -174,6 +207,131 @@ function AllocationPart(props: AreaProps & { readonly loanId: string; readonly r
       }}
       create={(body, idempotencyKey) => createLoanAllocation(props.client, props.loanId, body, idempotencyKey)}
       onCreated={() => void queryClient.invalidateQueries({ queryKey: key })}
+      {...(props.newKey === undefined ? {} : { newKey: props.newKey })}
+    />
+  );
+}
+
+const useProperties = (props: AreaProps) =>
+  useQuery({ queryKey: transactionKeys.properties(props.realmId, props.epoch), queryFn: ({ signal }) => listPropertyReferences(props.client, signal) });
+
+/**
+ * Whether the Loan has a `VALID` allocation set (§6.8: amounts per property only with an allocation). Which set covers a
+ * day is the backend's: a day before every set is answered `LOAN_NOT_ALLOCATED` and explained.
+ */
+function useAllocated(props: AreaProps & { readonly loanId: string }, enabled: boolean): PerPropertyRead<never> | 'allocated' {
+  const sets = useQuery({
+    queryKey: financingKeys.allocations(props.realmId, props.epoch, props.loanId),
+    queryFn: ({ signal }) => listLoanAllocations(props.client, props.loanId, signal),
+    enabled,
+  });
+  if (sets.status === 'pending') return { kind: 'pending' };
+  if (sets.status === 'error') return { kind: 'error', error: sets.error };
+  return sets.data.some((set) => set.status === 'VALID') ? 'allocated' : { kind: 'unallocated' };
+}
+
+function PlanPart(props: LoanPageProps) {
+  const schedule = useQuery({
+    queryKey: financingKeys.schedule(props.realmId, props.epoch, props.loanId),
+    queryFn: ({ signal }) => getLoanSchedule(props.client, props.loanId, signal),
+  });
+  return (
+    <PlanTab
+      schedule={schedule}
+      onRetry={() => void schedule.refetch()}
+      termsHref={loanPath(props.realmId, props.loanId, 'konditionen')}
+      transactionHref={(id) => transactionPath(props.realmId, id)}
+    />
+  );
+}
+
+/** „Restschuld“ under the Loan's data: the day from the URL (`?stichtag=`), the server's today without it. */
+function DebtPart(props: LoanPageProps & { readonly read: LoanRead }) {
+  const voided = props.read.loan.status === 'VOID';
+  const asOf = readAsOf(props.search);
+  const allocated = useAllocated(props, !voided);
+  const properties = useProperties(props);
+  const debt = useQuery({
+    queryKey: financingKeys.debt(props.realmId, props.epoch, props.loanId, asOf, false),
+    queryFn: ({ signal }) => getRemainingDebt(props.client, props.loanId, { asOf, perProperty: false }, signal),
+    enabled: !voided,
+  });
+  const perProperty = useQuery({
+    queryKey: financingKeys.debt(props.realmId, props.epoch, props.loanId, asOf, true),
+    queryFn: ({ signal }) => getRemainingDebt(props.client, props.loanId, { asOf, perProperty: true }, signal),
+    enabled: !voided && allocated === 'allocated',
+  });
+  return (
+    <RemainingDebtSection
+      voided={voided}
+      debt={voided ? undefined : debt}
+      perProperty={allocated === 'allocated' ? { kind: 'read', value: perProperty } : allocated}
+      properties={properties}
+      asOf={asOf}
+      onChoose={(day) => navigate(loanPath(props.realmId, props.loanId, 'ueberblick', asOfSearch(day)))}
+      todayHref={loanPath(props.realmId, props.loanId)}
+      allocationHref={loanPath(props.realmId, props.loanId, 'zuordnung')}
+      statementsHref={loanPath(props.realmId, props.loanId, 'bankbestaetigungen')}
+      transactionHref={(id) => transactionPath(props.realmId, id)}
+      onRetry={() => {
+        if (debt.isError) void debt.refetch();
+        if (perProperty.isError) void perProperty.refetch();
+      }}
+    />
+  );
+}
+
+/** „Zahlungen“ of the year in the URL (`?jahr=`), the current year in Berlin without it. */
+function PaymentsPart(props: LoanPageProps & { readonly read: LoanRead }) {
+  const voided = props.read.loan.status === 'VOID';
+  const year = readYear(props.search, (props.now ?? (() => new Date()))());
+  const allocated = useAllocated(props, !voided);
+  const properties = useProperties(props);
+  const payments = useQuery({
+    queryKey: financingKeys.payments(props.realmId, props.epoch, props.loanId, year, false),
+    queryFn: ({ signal }) => getLoanPayments(props.client, props.loanId, { year, perProperty: false }, signal),
+    enabled: !voided,
+  });
+  const perProperty = useQuery({
+    queryKey: financingKeys.payments(props.realmId, props.epoch, props.loanId, year, true),
+    queryFn: ({ signal }) => getLoanPayments(props.client, props.loanId, { year, perProperty: true }, signal),
+    enabled: !voided && allocated === 'allocated' && payments.isSuccess,
+  });
+  const yearHref = (next: string) => loanPath(props.realmId, props.loanId, 'zahlungen', yearSearch(next));
+  return (
+    <PaymentsTab
+      voided={voided}
+      year={year}
+      payments={voided ? undefined : payments}
+      perProperty={allocated === 'allocated' ? { kind: 'read', value: perProperty } : allocated}
+      properties={properties}
+      yearHref={yearHref}
+      onChoose={(next) => navigate(yearHref(next))}
+      allocationHref={loanPath(props.realmId, props.loanId, 'zuordnung')}
+      onRetry={() => {
+        if (payments.isError) void payments.refetch();
+        if (perProperty.isError) void perProperty.refetch();
+      }}
+    />
+  );
+}
+
+function StatementsPart(props: LoanPageProps & { readonly read: LoanRead }) {
+  const queryClient = useQueryClient();
+  const voided = props.read.loan.status === 'VOID';
+  const key = financingKeys.statements(props.realmId, props.epoch, props.loanId);
+  const statements = useQuery({ queryKey: key, queryFn: ({ signal }) => listBalanceStatements(props.client, props.loanId, signal), enabled: !voided });
+  return (
+    <StatementsTab
+      loan={props.read.loan}
+      statements={voided ? undefined : statements}
+      onRetry={() => void statements.refetch()}
+      create={(body, idempotencyKey) => createBalanceStatement(props.client, props.loanId, body, idempotencyKey)}
+      onCreated={() => {
+        void queryClient.invalidateQueries({ queryKey: key });
+        // The latest statement is part of the remaining debt (§41.6).
+        void queryClient.invalidateQueries({ queryKey: financingKeys.debtOf(props.realmId, props.epoch, props.loanId) });
+      }}
       {...(props.newKey === undefined ? {} : { newKey: props.newKey })}
     />
   );

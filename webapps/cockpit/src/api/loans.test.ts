@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { USED_ROUTES } from '../gate/backend-pin';
-import { acquisition, allocationSet, BANK, KAI, LOAN, LOAN_OTHER, loan, NORA, PARTIES, terms } from '../financing/fixtures.test-support';
+import { acquisition, allocationSet, BANK, INACTIVE, KAI, LOAN, LOAN_OTHER, loan, NORA, PARTIES, terms } from '../financing/fixtures.test-support';
 import { page, PROPERTY, REALM_A, REALM_B } from '../transactions/fixtures.test-support';
 import { createDeClient } from './client';
 import { CLIENT_CODES } from './errors';
@@ -105,6 +105,17 @@ describe('POST /loans (api-design.md §41.1)', () => {
     );
     await expect(createLoan(de, LOAN_BODY, 'k')).rejects.toMatchObject({ code: CLIENT_CODES.realmMismatch });
     for (let i = 0; i < 6; i += 1) await expect(createLoan(de, LOAN_BODY, 'k')).rejects.toMatchObject({ code: CLIENT_CODES.unexpected });
+  });
+
+  it('an answer with one borrower more than sent is refused (aus dem Review von #411)', async () => {
+    // Request [NORA, BANK] (lender KAI), answer [NORA, BANK, X]: every sent borrower is in place, one is added at the end.
+    const body: CreateLoanInputDto = { ...LOAN_BODY, lenderPartyId: KAI, borrowerPartyIds: [NORA, BANK] };
+    const { client: de } = client(
+      json(201, { ...created, lenderPartyId: KAI, borrowerPartyIds: [NORA, BANK, INACTIVE] }),
+      json(201, { ...created, lenderPartyId: KAI, borrowerPartyIds: [NORA, BANK] }),
+    );
+    await expect(createLoan(de, body, 'k')).rejects.toMatchObject({ code: CLIENT_CODES.unexpected });
+    expect((await createLoan(de, body, 'k')).borrowerPartyIds).toEqual([NORA, BANK]);
   });
 
   it('ids in another letter case are the same ids (the backend answers them in lower case)', async () => {
@@ -220,14 +231,19 @@ describe('integration gate: F1 calls only routes of the pinned inventory (gate/b
     await listAcquisitions(de);
     const reached = calls.map(routeOf);
     expect(reached).not.toContain(undefined);
-    const financing = USED_ROUTES.filter(([, path]) => path.startsWith('/api/v1/loans') || path === '/api/v1/parties' || path === '/api/v1/acquisitions');
+    // The F2 routes are the figures' (loan-figures.test.ts checks them the same way).
+    const F2 = ['schedule', 'remaining-debt', 'payments', 'balance-statements'];
+    const financing = USED_ROUTES.filter(
+      ([, path]) =>
+        (path.startsWith('/api/v1/loans') && !F2.some((tail) => path.endsWith(`/${tail}`))) || path === '/api/v1/parties' || path === '/api/v1/acquisitions',
+    );
     expect(new Set(reached)).toEqual(new Set(financing.map(([method, path]) => `${method} ${path}`)));
   });
 
-  it('counter-check: the F2 to F4 routes are not used yet', () => {
+  it('counter-check: the F3 and F4 routes are not used yet', () => {
     for (const [method, path] of [
-      ['GET', `/api/v1/loans/${LOAN}/schedule`],
-      ['GET', `/api/v1/loans/${LOAN}/remaining-debt`],
+      ['GET', `/api/v1/loans/${LOAN}/payment-proposal`],
+      ['POST', `/api/v1/loans/${LOAN}/balance-statements/x/void`],
       ['POST', `/api/v1/loans/${LOAN}/void`],
       ['POST', `/api/v1/loans/${LOAN}/amend`],
       ['POST', `/api/v1/loans/${LOAN}/terms/x/void`],

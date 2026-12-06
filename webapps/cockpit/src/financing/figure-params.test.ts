@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { asOfSearch, berlinToday, readAsOf, readYear, stepYear, yearSearch } from './figure-params';
+import { checkStatement, EMPTY_STATEMENT_FORM } from './statement-draft';
+
+/**
+ * The day and year of the financing figures in the URL, today as a business date in Berlin, and „Bankbestätigung
+ * erfassen“ as a pure function (Issue #409, step F2; api-design.md §41.6; ui-guide.md §5.2). Synthetic values only.
+ */
+
+describe('the day and the year in the URL', () => {
+  it('stichtag is read as given and trimmed; empty or missing is the server today', () => {
+    expect(readAsOf('?stichtag=2027-03-15')).toBe('2027-03-15');
+    expect(readAsOf('?stichtag=%202027-03-15%20')).toBe('2027-03-15');
+    expect(readAsOf('?stichtag=')).toBeUndefined();
+    expect(readAsOf('')).toBeUndefined();
+    // Not judged here: the backend refuses what it cannot read (field asOf).
+    expect(readAsOf('?stichtag=15.03.2027')).toBe('15.03.2027');
+    expect(asOfSearch('2027-03-15')).toBe('?stichtag=2027-03-15');
+    expect(asOfSearch('  ')).toBe('');
+  });
+
+  it('jahr is read as given, else the current year in Berlin; the steps stay within 2000 to 2100', () => {
+    const now = new Date('2027-06-15T10:00:00.000Z');
+    expect(readYear('?jahr=2026', now)).toBe('2026');
+    expect(readYear('', now)).toBe('2027');
+    expect(readYear('?jahr=', now)).toBe('2027');
+    expect(yearSearch('2026')).toBe('?jahr=2026');
+    expect(stepYear('2027', -1)).toBe('2026');
+    expect(stepYear('2027', 1)).toBe('2028');
+    expect(stepYear('2000', -1)).toBeUndefined();
+    expect(stepYear('2100', 1)).toBeUndefined();
+    expect(stepYear('20x7', 1)).toBeUndefined();
+  });
+
+  it('today is the calendar day in Berlin, never the UTC day of toISOString', () => {
+    // 23:30 UTC on 31 December is 00:30 on 1 January in Berlin (winter, UTC+1).
+    expect(berlinToday(new Date('2027-12-31T23:30:00.000Z'))).toBe('2028-01-01');
+    // 22:30 UTC in summer is 00:30 the next day (UTC+2).
+    expect(berlinToday(new Date('2027-06-30T22:30:00.000Z'))).toBe('2027-07-01');
+    expect(berlinToday(new Date('2027-06-30T21:59:00.000Z'))).toBe('2027-06-30');
+    expect(readYear('', new Date('2027-12-31T23:30:00.000Z'))).toBe('2028');
+  });
+});
+
+describe('„Bankbestätigung erfassen“ (api-design.md §41.6)', () => {
+  const form = { statementDate: '2027-02-28', balance: '180.000,00', source: '  Jahreskontoauszug 2027  ', notes: '' };
+
+  it('the minimal body: day, balance as the API decimal string, trimmed source; notes only when given', () => {
+    expect(checkStatement(form)).toEqual({
+      ok: true,
+      body: { statementDate: '2027-02-28', balance: { amount: '180000.00', currency: 'EUR' }, source: 'Jahreskontoauszug 2027' },
+    });
+    expect(checkStatement({ ...form, notes: ' Brief vom Kundenservice ' })).toMatchObject({ ok: true, body: { notes: 'Brief vom Kundenservice' } });
+  });
+
+  it('0 is a valid balance; 18 integer digits stay exact', () => {
+    expect(checkStatement({ ...form, balance: '0' })).toMatchObject({ ok: true, body: { balance: { amount: '0.00' } } });
+    expect(checkStatement({ ...form, balance: '123456789012345678,99' })).toMatchObject({ ok: true, body: { balance: { amount: '123456789012345678.99' } } });
+  });
+
+  it('every problem the form can know, and nothing to send', () => {
+    expect(checkStatement(EMPTY_STATEMENT_FORM)).toEqual({ ok: false, problems: ['DATE_MISSING', 'BALANCE_MISSING', 'SOURCE_MISSING'] });
+    expect(checkStatement({ ...form, balance: '-1,00' })).toEqual({ ok: false, problems: ['BALANCE_NEGATIVE'] });
+    expect(checkStatement({ ...form, balance: '1.234' })).toEqual({ ok: false, problems: ['BALANCE_INVALID'] });
+    expect(checkStatement({ ...form, balance: '1,001' })).toEqual({ ok: false, problems: ['BALANCE_INVALID'] });
+    expect(checkStatement({ ...form, statementDate: '28.02.2027' })).toEqual({ ok: false, problems: ['DATE_MISSING'] });
+    expect(checkStatement({ ...form, source: 'x'.repeat(200) })).toMatchObject({ ok: true });
+    expect(checkStatement({ ...form, source: 'x'.repeat(201) })).toEqual({ ok: false, problems: ['SOURCE_TOO_LONG'] });
+    expect(checkStatement({ ...form, notes: 'x'.repeat(2000) })).toMatchObject({ ok: true });
+    expect(checkStatement({ ...form, notes: 'x'.repeat(2001) })).toEqual({ ok: false, problems: ['NOTES_TOO_LONG'] });
+  });
+});

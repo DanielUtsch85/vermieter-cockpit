@@ -15,11 +15,14 @@ import { closingReasonText, loanStatusLabel } from './financing-labels';
 import { DataRow, OptionalText, TextList } from './form-parts';
 import { acquisitionName, partyName, type FinancingNames } from './names';
 
-/** The tabs of step F1, in the order of ui-guide.md §6.8; Plan, Zahlungen and Bankbestätigungen follow with F2. */
+/** The tabs in the order of ui-guide.md §6.8 (steps F1 and F2 of Issue #409); each tab is its own URL. */
 const TABS: readonly (readonly [tab: LoanTab, label: string])[] = [
   ['ueberblick', 'Überblick'],
   ['konditionen', 'Konditionen'],
+  ['plan', 'Plan'],
+  ['zahlungen', 'Zahlungen'],
   ['zuordnung', 'Zuordnung'],
+  ['bankbestaetigungen', 'Bankbestätigungen'],
 ];
 
 /** The page's title while the Loan is not read (yet). */
@@ -32,7 +35,7 @@ export function loanTitle(loan: LoanDto, names: FinancingNames): string {
 }
 
 /**
- * One Loan (ui-guide.md §6.8; Issue #409, step F1): the title names the lender, the tabs are links (each tab has its own
+ * One Loan (ui-guide.md §6.8; Issue #409, steps F1 and F2): the title names the lender, the tabs are links (each tab has its own
  * URL, so a tab is reproducible and Back works), and the tab shown is the page's content. A `404` says "not found or
  * not accessible", never where it might exist. The tab's content is passed by the page (`children`).
  */

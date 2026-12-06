@@ -33,7 +33,7 @@ const paymentsQuery = z.object({
   perProperty,
 });
 
-const createBody = z
+export const createBody = z
   .object({
     statementDate: businessDate,
     // `money` refuses a negative amount (NEGATIVE_AMOUNT); 0.00 is a valid balance.
@@ -170,7 +170,7 @@ export function loanDebtRoutes(commands: LoanDebtCommands): Router {
 /** Signed cents as Money (an actual remaining debt or a difference may be negative). */
 const signedOrNull = (cents: bigint | null) => (cents === null ? null : signedEurCents(cents));
 
-function toDebtDto(loanId: string, d: RemainingDebt | RemainingDebtPerProperty) {
+export function toDebtDto(loanId: string, d: RemainingDebt | RemainingDebtPerProperty) {
   return {
     loanId,
     asOf: d.asOf,

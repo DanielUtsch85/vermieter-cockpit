@@ -207,6 +207,19 @@ describe('„Neue Periode anhängen“ (api-design.md §41.2)', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Gültig ab').value).toBe('');
   });
 
+  it('a Loan whose only period is void has no follow-up: no „Restschuld zu Beginn“ (aus dem Review von #411)', async () => {
+    financingArea(
+      {
+        [LOAN_GET]: [() => json(200, loan())],
+        [TERMS_GET]: [() => json(200, { items: [terms({ status: 'VOID', voidedAt: '2026-02-02T09:00:00.000Z', voidReason: 'Tippfehler' })] })],
+      },
+      loanPath(REALM_A, LOAN, 'konditionen'),
+    );
+    await screen.findByRole('form', { name: 'Periode anhängen' });
+    expect(screen.getByRole('list', { name: 'Perioden' }).textContent).toContain('Ungültig');
+    expect(screen.queryByLabelText(/Restschuld zu Beginn/)).toBeNull();
+  });
+
   it('interest only hides the payment and sends none', async () => {
     const { calls } = financingArea(
       {

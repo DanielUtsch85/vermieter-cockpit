@@ -7,6 +7,8 @@ import {
   LENDER_NAME,
   CREATED_ACCOUNT_IBAN,
   CREATED_ACCOUNT_NAME,
+  FIGURES_LENDER_NAME,
+  FIGURES_PROPERTY_NAME,
   mrePayments,
   PROPERTY_NAME,
   SECOND_PROPERTY_NAME,
@@ -349,4 +351,78 @@ test('Finanzierung F1: a Loan with terms and an allocation set, made in the brow
   await nav(page, 'Finanzierung');
   await expect(page.getByRole('link', { name: `Darlehen vom 15.01.2026 bei ${LENDER_NAME} öffnen` })).toBeVisible();
   await expectNoSideScroll(page, 'loan list');
+});
+
+/**
+ * Finanzierung, step F2 (Issue #409; ui-guide.md §6.8): the plan, the remaining debt on a chosen day, the payments of a
+ * year and a lender's statement for the seed's Loan in Realm F, whose first rate is booked with another split than the
+ * plan's. Every figure is the backend's (api-design.md §41.4, §41.6); the browser only shows it, each view without side
+ * scroll at 390 px. The jsdom tests hold the refusals, the edge cases and the Realm isolation.
+ */
+test('Finanzierung F2: plan, remaining debt, payments and a lender statement of a booked Loan', async ({ page }) => {
+  const s = seed();
+  const F = s.realmF.id;
+  const loan = `/cockpit/r/${F}/finanzierung/${s.loanF}`;
+  await page.goto(realmPath(F, 'finanzierung'));
+  await signIn(page, s.admin);
+  await page.getByRole('link', { name: `Darlehen vom 15.01.2026 bei ${FIGURES_LENDER_NAME} öffnen` }).click();
+  await expect(page.getByRole('heading', { level: 1, name: `Darlehen bei ${FIGURES_LENDER_NAME}` })).toBeFocused();
+
+  // Überblick: the remaining debt on 15.03.2026, chosen in the page; 10 000,00 less 940,00 booked principal.
+  await page.getByLabel('Stichtag', { exact: true }).fill('2026-03-15');
+  await page.getByRole('button', { name: 'Anzeigen' }).click();
+  await expect(page).toHaveURL(`${loan}?stichtag=2026-03-15`);
+  const debt = page.getByLabel('Restschuld am 15.03.2026');
+  await expect(debt).toContainText(`Restschuld (Ist)${euro('9.060,00')}Aus bestätigten Buchungen`);
+  await expect(debt).toContainText(`Restschuld (Plan)${euro('9.060,00')}`);
+  await expect(debt).toContainText(`Restschuld laut Vertragsplan${euro('9.050,00')}`);
+  await expect(debt).toContainText(`Abweichung zum Vertragsplan${euro('10,00')}`);
+  await expect(page.getByRole('table', { name: 'Restschuld je Objekt am 15.03.2026' })).toContainText(`${FIGURES_PROPERTY_NAME}1/1${euro('9.060,00')}`);
+  await expectNoSideScroll(page, 'loan overview with remaining debt');
+
+  // Plan: the entries from the terms, the booked split differing from the first one, the rebasing on the booking.
+  const tabs = page.getByRole('navigation', { name: 'Teile des Darlehens' });
+  await tabs.getByRole('link', { name: 'Plan' }).click();
+  await expect(page).toHaveURL(`${loan}/plan`);
+  const plan = page.getByRole('table', { name: /^Planeinträge, \d+ Zahlungen$/ });
+  await expect(plan.getByRole('row').nth(1)).toHaveText(
+    `1. · 28.02.2026${euro('10.000,00')}${euro('50,00')}${euro('950,00')}${euro('1.000,00')}${euro('9.050,00')}`,
+  );
+  await expect(page.getByRole('list', { name: 'Hinweise zu Zahlung 1' })).toContainText(
+    `gebucht Zinsen ${euro('60,00')}, Tilgung ${euro('940,00')}; geplant Zinsen ${euro('50,00')}, Tilgung ${euro('950,00')}`,
+  );
+  await expect(page.getByLabel('Zusammenfassung des Plans')).toContainText('Der Zins nach der Zinsbindung ist noch nicht bekannt');
+  await expectNoSideScroll(page, 'loan plan');
+
+  // Zahlungen 2026: what the confirmed booking says, per object.
+  await page.goto(`${loan}/zahlungen?jahr=2026`);
+  await expect(page.getByLabel('Zahlungen 2026 insgesamt')).toHaveText(
+    `Gezahlte Zinsen${euro('60,00')}Gezahlte Tilgung${euro('940,00')}Buchungen1 bestätigte Buchung`,
+  );
+  await expect(page.getByRole('table', { name: 'Zahlungen 2026 je Objekt' })).toContainText(`${FIGURES_PROPERTY_NAME}${euro('60,00')}${euro('940,00')}`);
+  await expectNoSideScroll(page, 'loan payments');
+
+  // Bankbestätigungen: amount, day and source with the confirmation step; DE compares it with the actual debt.
+  await tabs.getByRole('link', { name: 'Bankbestätigungen' }).click();
+  await expect(page.getByText('Noch keine Bankbestätigung erfasst.')).toBeVisible();
+  await page.getByLabel('Datum der Bestätigung').fill('2026-03-31');
+  await page.getByLabel('Saldo laut Bank in Euro').fill('9.000,00');
+  await page.getByLabel('Quelle', { exact: true }).fill('E2E Saldenmitteilung (synthetisch)');
+  await expectNoSideScroll(page, 'statement form');
+  await page.getByRole('button', { name: 'Angaben prüfen' }).click();
+  await expectNoSideScroll(page, 'statement confirmation');
+  const created = page.waitForResponse((r) => r.url().endsWith('/balance-statements') && r.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Bankbestätigung jetzt erfassen' }).click();
+  const answer = await created;
+  expect(answer.status()).toBe(201);
+  expect(answer.request().headers()['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/);
+  expect(answer.request().postDataJSON()).toEqual({
+    statementDate: '2026-03-31',
+    balance: { amount: '9000.00', currency: 'EUR' },
+    source: 'E2E Saldenmitteilung (synthetisch)',
+  });
+  const statements = page.getByRole('list', { name: 'Bankbestätigungen' });
+  await expect(statements).toContainText(`Ist-Restschuld an dem Tag${euro('9.060,00')}`);
+  await expect(statements).toContainText(`Abweichung${euro('-60,00')}`);
+  await expectNoSideScroll(page, 'loan statements');
 });

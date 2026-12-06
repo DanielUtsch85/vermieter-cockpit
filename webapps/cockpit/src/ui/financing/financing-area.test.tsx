@@ -130,9 +130,9 @@ describe('one Loan: Überblick (ui-guide.md §6.8)', () => {
       within(tabs)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Überblick', 'Konditionen', 'Zuordnung']);
+    ).toEqual(['Überblick', 'Konditionen', 'Plan', 'Zahlungen', 'Zuordnung', 'Bankbestätigungen']);
     expect(within(tabs).getByRole('link', { name: 'Überblick' }).getAttribute('aria-current')).toBe('page');
-    for (const later of ['Plan', 'Zahlungen', 'Bankbestätigungen']) expect(within(tabs).queryByRole('link', { name: later })).toBeNull();
+    expect(within(tabs).getByRole('link', { name: 'Bankbestätigungen' }).getAttribute('href')).toBe(loanPath(REALM_A, LOAN, 'bankbestaetigungen'));
   });
 
   it('a void and a closed Loan say so; a Party not in the list keeps its id', async () => {

@@ -36,10 +36,10 @@ export type {
  * asked for is refused, never shown (ui-guide.md §7.3: no data of another context).
  */
 
-const withSignal = (signal: AbortSignal | undefined) => (signal === undefined ? {} : { signal });
+export const withSignal = (signal: AbortSignal | undefined) => (signal === undefined ? {} : { signal });
 
 /** An answer for another Loan than the one asked for is refused, never shown. */
-function checkLoan<T extends { readonly loanId: string }>(loanId: string, items: readonly T[]): readonly T[] {
+export function checkLoan<T extends { readonly loanId: string }>(loanId: string, items: readonly T[]): readonly T[] {
   if (items.some((item) => typeof item.loanId !== 'string' || item.loanId.toLowerCase() !== loanId.toLowerCase())) {
     throw new ApiError(200, CLIENT_CODES.unexpected, 'The answer names another Loan than the one asked for.');
   }

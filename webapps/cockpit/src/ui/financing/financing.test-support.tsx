@@ -17,6 +17,12 @@ import { FinancingArea } from './FinancingArea';
 export const routeOf = (call: Call) => `${call.method} ${new URL(call.url, 'https://cockpit.internal').pathname}`;
 export const callsOf = (calls: Call[], route: string) => calls.filter((call) => routeOf(call) === route);
 
+/**
+ * The tests' clock: 31.12.2027 23:30 UTC, already 01.01.2028 00:30 in Berlin, so a default year taken from UTC would be
+ * the wrong one (financing/figure-params.ts).
+ */
+export const TEST_NOW = new Date('2027-12-31T23:30:00.000Z');
+
 function Routed({ client, newKey }: { readonly client: ReturnType<typeof createDeClient>; readonly newKey: () => string }) {
   const route = parseRoute(useLocationPath());
   const search = useLocationSearch();
@@ -31,6 +37,7 @@ function Routed({ client, newKey }: { readonly client: ReturnType<typeof createD
       newLoan={area?.newLoan === true}
       search={search}
       newKey={newKey}
+      now={() => TEST_NOW}
     />
   );
 }

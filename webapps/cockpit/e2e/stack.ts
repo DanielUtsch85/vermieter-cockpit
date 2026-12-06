@@ -20,6 +20,14 @@ export const CREATED_ACCOUNT_IBAN = 'DE02120300000000202051';
 /** The Parties of the financing walk (Issue #409, step F1): a made-up bank and a made-up borrower, no real person. */
 export const LENDER_NAME = 'E2E Testbank eG';
 export const BORROWER_NAME = 'E2E Darlehensnehmerin';
+/**
+ * Finanzierung F2 (#409): the Realm F of the figures walk, with a Loan the seed makes through the API (its making in the
+ * browser is the F1 walk in Realm W): 10 000,00 from 01.02.2026, one annuity period at 6 % with 1 000,00 monthly from
+ * 28.02.2026 and a fixed rate until 30.06.2026, all of it on one object, and the first rate booked and confirmed with a
+ * split of 60,00 interest and 940,00 principal where the plan says 50,00 and 950,00. Made-up names and amounts.
+ */
+export const FIGURES_LENDER_NAME = 'E2E Planbank eG';
+export const FIGURES_PROPERTY_NAME = 'E2E Darlehenswohnung';
 /** The October 2026 term of the synthetic Tenant (MRE's key `YYYYMMDDHH`). */
 export const TERM_OCT = '2026100100';
 
@@ -59,6 +67,9 @@ export interface Seed {
   /** The Realm of the walk (steps 1–8), with its MRE Property and Tenant and the DE account and Property link. */
   readonly realmW: Realm;
   readonly tenantId: string;
+  /** The Realm of the Finanzierung F2 walk, with its Loan (administrator: `admin`). */
+  readonly realmF: Realm;
+  readonly loanF: string;
 }
 
 async function call(base: string, method: string, path: string, init: { token?: string; realm?: string; json?: unknown; form?: FormData } = {}) {
@@ -135,7 +146,70 @@ export async function seedStack(): Promise<Seed> {
   form.set('file', new Blob([EARLIER_CSV], { type: 'text/csv' }), 'e2e-umsaetze-frueher.csv');
   await inW(DE, 'POST', '/imports/bank-transactions', { form });
 
-  return { run, password, admin, renter, realmA, realmB, realmW, tenantId: idOf(tenant, '_id') };
+  const { realmF, loanF } = await seedFigures(token, admin, realm);
+  return { run, password, admin, renter, realmA, realmB, realmW, tenantId: idOf(tenant, '_id'), realmF, loanF };
+}
+
+/** Realm F with its Loan, terms, allocation set and one confirmed payment (the constants above). */
+async function seedFigures(
+  token: (address: string) => Promise<string>,
+  admin: string,
+  realm: (owner: string, name: string, members: unknown[]) => Promise<Realm>,
+): Promise<{ realmF: Realm; loanF: string }> {
+  const realmF = await realm(admin, `E2E Finanzierung ${Date.now()}`, [{ name: 'Admin', email: admin, role: 'administrator', registered: true }]);
+  const inF = async (base: string, method: string, path: string, json?: unknown) =>
+    call(base, method, path, { json, token: await token(admin), realm: realmF.id });
+  const property = idOf(await inF(MRE, 'POST', '/properties', { type: 'apartment', name: FIGURES_PROPERTY_NAME, surface: 50, price: 600 }), '_id');
+  const reference = idOf(await inF(DE, 'POST', '/property-references/link', { mreRealmId: realmF.id, mrePropertyId: property }), 'propertyReferenceId');
+  const account = idOf(
+    await inF(DE, 'POST', '/financial-accounts', { accountType: 'CASH', displayName: 'E2E Darlehenskasse', currency: 'EUR' }),
+    'financialAccountId',
+  );
+  const lender = idOf(
+    await inF(DE, 'POST', '/parties', { partyType: 'ORGANIZATION', displayName: FIGURES_LENDER_NAME, legalName: FIGURES_LENDER_NAME }),
+    'partyId',
+  );
+  const borrower = idOf(
+    await inF(DE, 'POST', '/parties', { partyType: 'PERSON', displayName: 'E2E Planerin', firstName: 'E2E', lastName: 'Planerin' }),
+    'partyId',
+  );
+  const eur = (amount: string) => ({ amount, currency: 'EUR' });
+  const loanF = idOf(
+    await inF(DE, 'POST', '/loans', {
+      lenderPartyId: lender,
+      borrowerPartyIds: [borrower],
+      principalOriginal: eur('10000.00'),
+      startDate: '2026-01-15',
+      disbursementDate: '2026-02-01',
+    }),
+    'loanId',
+  );
+  await inF(DE, 'POST', `/loans/${loanF}/terms`, {
+    validFrom: '2026-02-01',
+    interestRate: '6',
+    repaymentModel: 'ANNUITY',
+    scheduledPayment: eur('1000.00'),
+    firstPaymentDate: '2026-02-28',
+    paymentIntervalMonths: 1,
+    fixedRateUntil: '2026-06-30',
+  });
+  await inF(DE, 'POST', `/loans/${loanF}/allocations`, {
+    validFrom: '2026-02-01',
+    basis: 'MANUAL',
+    allocations: [{ propertyReferenceId: reference, share: '1/1' }],
+  });
+  const payment = idOf(
+    await inF(DE, 'POST', '/transactions', { financialAccountId: account, amount: eur('1000.00'), direction: 'OUTFLOW', bookingDate: '2026-02-28' }),
+    'transactionId',
+  );
+  await inF(DE, 'PUT', `/transactions/${payment}/splits`, {
+    splits: [
+      { amount: eur('60.00'), financialCategoryCode: 'LOAN_INTEREST', loanId: loanF },
+      { amount: eur('940.00'), financialCategoryCode: 'LOAN_PRINCIPAL', loanId: loanF },
+    ],
+  });
+  await inF(DE, 'POST', `/transactions/${payment}/confirm`);
+  return { realmF, loanF };
 }
 
 /** The seed of this run, handed from the global setup to the workers through the environment. */

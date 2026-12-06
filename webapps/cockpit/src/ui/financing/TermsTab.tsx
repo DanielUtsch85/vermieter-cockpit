@@ -74,7 +74,7 @@ const day = (value: string | null | undefined) => (value === null || value === u
 /**
  * The tab „Konditionen“ (ui-guide.md §6.8; api-design.md §41.2): the Loan's periods as the API lists them, `VOID` ones
  * included and marked, and „Neue Periode anhängen“: periods are appended, never overwritten (§6.8). The schedule is not
- * computed here (no plan in the browser, §6.8): it comes with step F2 from `/schedule`.
+ * computed here (no plan in the browser, §6.8): the tab „Plan“ reads it from `/schedule` (step F2).
  */
 export function TermsTab(props: {
   readonly loan: LoanDto;
