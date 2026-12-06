@@ -362,6 +362,21 @@ Liste über /loans, Detail über /loans/{id}. Tabs: Überblick, Konditionen, Pla
 - Bankbestätigung ist Betrag/Datum/Quelle, kein vorhandener PDF-Upload. Abweichung verändert keine Buchung.
 - /close mit passendem Grund; Refinanzierung referenziert Nachfolgedarlehen. Voraussetzungen aus Fehlerdetails erklären.
 
+**Wie gebaut (Schritt F1, #409, PR #411; Nachtrag mit Freigabe des Projektinhabers, 2026-12-06):**
+
+- Jeder Reiter ist eine eigene Seite mit eigener URL: `…/finanzierung/<loanId>` (Überblick), `…/<loanId>/konditionen`, `…/<loanId>/zuordnung`; anlegen unter `…/finanzierung/neu`. Die Reiter sind Links, keine ARIA-Tablist; ein Deep Link öffnet genau diesen Reiter.
+- F1 hat die Reiter Überblick, Konditionen und Zuordnung. Plan, Zahlungen und Bankbestätigungen kommen mit Schritt F2 dazu; bis dahin gibt es für sie keine Platzhalter.
+- Der Personenfilter der Liste heißt „Kreditgeber oder Darlehensnehmer“, weil `partyId` in `GET /loans` beide Rollen trifft.
+- „Darlehen anlegen“ bietet „Person anlegen“ an (PR #413; Entscheidung des Projektinhabers, 2026-12-06): Art und ein einziges Feld „Name“ (gesendet als `partyType` und `displayName`), Rückfrage vor dem Senden; die neue Person ist danach im Feld gewählt, das die Eingabe geöffnet hat. Ein Bestand ohne Personen zeigt zwei Knöpfe, „Person anlegen (Kreditgeber)“ und „Person anlegen (Darlehensnehmer)“.
+
+**Wie gebaut (Schritt F2, #409, PR #414; Freigabe des Projektinhabers, 2026-12-06):**
+
+- Das Detail hat alle sechs Reiter, jeder mit eigener URL: dazu `…/<loanId>/plan`, `…/<loanId>/zahlungen` und `…/<loanId>/bankbestaetigungen`.
+- Plan (`GET /schedule`, Beschriftung „Plan aus Konditionen“): `rebasedOn` mit Link auf die auslösende Buchung, je Eintrag der Hinweis `BOOKED_SPLIT_DIFFERS_FROM_PLAN` mit gebuchter und geplanter Aufteilung; `fixedRateEnd` als Planwert mit dem Hinweis auf den unbekannten Folgezins. Die Einträge zeigt die Seite je Jahr (`?jahr=`, Standard das laufende Jahr nach deutscher Zeit, Links „Vorjahr“ und „Folgejahr“); der Filter ist reine Darstellung, die Route liefert den ganzen Plan, Zusammenfassung und `rebasedOn` bleiben ungefiltert. Ein Jahr ohne Einträge nennt den Grund und den Planzeitraum.
+- Restschuld im Überblick (`GET /remaining-debt`, Stichtag in der URL als `?stichtag=`): `actual` („Aus bestätigten Buchungen“), `planned`, `difference`, `plannedAsContracted`, `differenceAsContracted`; `planned=null` als „Nicht verfügbar“. Die Verteilung je Objekt nur bei gültiger Objektzuordnung; sonst die Erklärung, bei `LOAN_NOT_ALLOCATED` mit Link auf die Zuordnung.
+- Zahlungen eines Jahres (`GET /payments?year=`, Jahr in der URL als `?jahr=`): gezahlte Zinsen und Tilgung, Zahl der bestätigten Buchungen, je Objekt wie bei der Restschuld; ein Jahr ohne Beträge je Objekt sagt „Keine Beträge je Objekt in diesem Jahr.“
+- Bankbestätigungen (`balance-statements`): Liste mit dem Vergleich zur Ist-Restschuld des Tages („verändert keine Buchung“), Erfassen mit Tag, Saldo, Quelle und Notiz nach Rückfrage, ohne Datei. Ungültig setzen kommt mit Schritt F4.
+
 ### 6.9 Kautionen
 
 Liste und Detail vorhanden. Im Detail expectedAmount und die abgeleiteten received, interestCredited, returned, outstanding, held sowie Status/Flags anzeigen. Der gespeicherte status ACTIVE/CLOSED/VOID und der abgeleitete Fachzustand sind verschieden.
