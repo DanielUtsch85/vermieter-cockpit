@@ -362,6 +362,12 @@ Liste über /loans, Detail über /loans/{id}. Tabs: Überblick, Konditionen, Pla
 - Bankbestätigung ist Betrag/Datum/Quelle, kein vorhandener PDF-Upload. Abweichung verändert keine Buchung.
 - /close mit passendem Grund; Refinanzierung referenziert Nachfolgedarlehen. Voraussetzungen aus Fehlerdetails erklären.
 
+**Wie gebaut (Schritt F1, #409, PR #411; Nachtrag mit Freigabe des Projektinhabers, 2026-12-06):**
+
+- Jeder Reiter ist eine eigene Seite mit eigener URL: `…/finanzierung/<loanId>` (Überblick), `…/<loanId>/konditionen`, `…/<loanId>/zuordnung`; anlegen unter `…/finanzierung/neu`. Die Reiter sind Links, keine ARIA-Tablist; ein Deep Link öffnet genau diesen Reiter.
+- F1 hat die Reiter Überblick, Konditionen und Zuordnung. Plan, Zahlungen und Bankbestätigungen kommen mit Schritt F2 dazu; bis dahin gibt es für sie keine Platzhalter.
+- Der Personenfilter der Liste heißt „Kreditgeber oder Darlehensnehmer“, weil `partyId` in `GET /loans` beide Rollen trifft.
+
 ### 6.9 Kautionen
 
 Liste und Detail vorhanden. Im Detail expectedAmount und die abgeleiteten received, interestCredited, returned, outstanding, held sowie Status/Flags anzeigen. Der gespeicherte status ACTIVE/CLOSED/VOID und der abgeleitete Fachzustand sind verschieden.
