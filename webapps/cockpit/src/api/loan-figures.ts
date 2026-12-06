@@ -1,6 +1,7 @@
 import type {
   CreateLoanBalanceStatementInputDto,
   LoanBalanceStatementDto,
+  LoanPaymentProposalDto,
   LoanPaymentsDto,
   LoanScheduleDto,
   LoanScheduleEntryDto,
@@ -10,7 +11,15 @@ import { apiPath, type DeClient } from './client';
 import { ApiError, CLIENT_CODES } from './errors';
 import { checkLoan, withSignal } from './loans';
 
-export type { CreateLoanBalanceStatementInputDto, LoanBalanceStatementDto, LoanPaymentsDto, LoanScheduleDto, LoanScheduleEntryDto, RemainingDebtDto };
+export type {
+  CreateLoanBalanceStatementInputDto,
+  LoanBalanceStatementDto,
+  LoanPaymentProposalDto,
+  LoanPaymentsDto,
+  LoanScheduleDto,
+  LoanScheduleEntryDto,
+  RemainingDebtDto,
+};
 
 /**
  * The financing area's figures, step F2 of Issue #409 (ui-guide.md §6.8; api-design.md §41.4, §41.6): the plan, the
@@ -99,5 +108,22 @@ export async function createBalanceStatement(
   });
   checkLoan(loanId, [data]);
   if (data.statementDate !== body.statementDate) throw unexpected('The answer names another statement than the one recorded.');
+  return data;
+}
+
+/**
+ * `GET /loans/{loanId}/payment-proposal?transactionId=` (§41.5; Finanzierung F3, Issue #409): a proposal for one
+ * unconfirmed outflow, never a write. The answer must name the Loan and the Transaction asked for, and each proposed split
+ * that Loan with `LOAN_INTEREST` or `LOAN_PRINCIPAL`; anything else is refused, never taken into a draft (§7.3).
+ */
+export async function getPaymentProposal(client: DeClient, loanId: string, transactionId: string, signal?: AbortSignal): Promise<LoanPaymentProposalDto> {
+  const { data } = await client.get<LoanPaymentProposalDto>(apiPath`/loans/${loanId}/payment-proposal`, { query: { transactionId }, ...withSignal(signal) });
+  checkLoan(loanId, [data, ...data.splits]);
+  if (typeof data.transactionId !== 'string' || data.transactionId.toLowerCase() !== transactionId.toLowerCase()) {
+    throw unexpected('The answer names another Transaction than the one asked for.');
+  }
+  if (data.splits.some((split) => split.financialCategoryCode !== 'LOAN_INTEREST' && split.financialCategoryCode !== 'LOAN_PRINCIPAL')) {
+    throw unexpected('The answer proposes a category a Loan split cannot have.');
+  }
   return data;
 }

@@ -8,7 +8,7 @@ import { Link } from '../Link';
 import type { Loadable } from '../RealmChoice';
 import { LoadingState, Notice, ReadProblem } from '../states';
 import { ACTUAL_SOURCE, figureRefusalText } from './figure-labels';
-import { amountCellClass, ChooseForm, FigureCell, FigureTable, figureRowClass, PropertyName, SourceNote } from './figure-parts';
+import { amountCellClass, FigureCell, FigureTable, figureRowClass, PropertyName, SourceNote, YearChoice } from './figure-parts';
 import { DataRow } from './form-parts';
 import type { PerPropertyRead } from './RemainingDebt';
 
@@ -45,19 +45,17 @@ export function PaymentsTab(props: {
         </Notice>
       ) : (
         <>
-          <ChooseForm
+          <YearChoice
             id="zahlungen-jahr"
-            label="Jahr"
-            type="text"
-            value={props.year}
+            navLabel="Jahre der Zahlungen"
+            year={props.year}
+            previous={previous}
+            next={next}
+            yearHref={props.yearHref}
+            onChoose={props.onChoose}
             hint="Ein Kalenderjahr von 2000 bis 2100."
             invalid={refusedYear ? 'Vom Server abgelehnt: kein Jahr von 2000 bis 2100.' : undefined}
-            onChoose={props.onChoose}
           />
-          <nav aria-label="Andere Jahre" className="flex flex-wrap gap-4">
-            {previous !== undefined && <Link href={props.yearHref(previous)}>{`Jahr ${previous}`}</Link>}
-            {next !== undefined && <Link href={props.yearHref(next)}>{`Jahr ${next}`}</Link>}
-          </nav>
           {payments === undefined || payments.status === 'pending' ? (
             <LoadingState label="Zahlungen werden geladen …" />
           ) : payments.status === 'error' ? (

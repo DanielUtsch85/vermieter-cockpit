@@ -149,17 +149,49 @@ describe('step 3, the request body (api-design.md §33.2, ui-guide.md §5.3)', (
     ]);
   });
 
-  it('changing the kind removes the ids the new kind does not use; a kept reference can come back, a new one cannot be made', () => {
+  it('changing the kind removes the ids the new kind does not use; a kept reference can come back; a new Loan starts without an id', () => {
     const loanRow = row({ reference: { kind: 'loan', loanId: LOAN }, kept: { kind: 'loan', loanId: LOAN } });
     expect(referenceKinds(loanRow)).toEqual(['none', 'property', 'loan']);
     expect(referenceKinds(row())).toEqual(['none', 'property']);
     const property = withReferenceKind(loanRow, 'property');
     expect(property.reference).toEqual({ kind: 'property', propertyReferenceId: '' });
     expect(withReferenceKind(property, 'loan').reference).toEqual({ kind: 'loan', loanId: LOAN });
-    expect(withReferenceKind(row(), 'loan').reference).toEqual({ kind: 'none' });
+    // F3 (Issue #409): a Loan chosen anew starts without an id; the row names it as missing.
+    expect(withReferenceKind(row(), 'loan').reference).toEqual({ kind: 'loan', loanId: '' });
     const statement = row({ reference: { kind: 'wegAnnualStatement', wegAnnualStatementId: STATEMENT, propertyReferenceId: PROPERTY } });
     expect(withReferenceKind(statement, 'property').reference).toEqual({ kind: 'property', propertyReferenceId: PROPERTY });
     expect(withReferenceKind(statement, 'none').reference).toEqual({ kind: 'none' });
+  });
+});
+
+describe('F3: a Loan chosen in the split editor of an outflow (Issue #409; api-design.md §41.5)', () => {
+  it('offered only with the Loan list and for LOAN_INTEREST or LOAN_PRINCIPAL, or where the row has a Loan already', () => {
+    expect(referenceKinds(row({ financialCategoryCode: 'LOAN_PRINCIPAL' }))).toEqual(['none', 'property']);
+    expect(referenceKinds(row({ financialCategoryCode: 'LOAN_PRINCIPAL' }), true)).toEqual(['none', 'property', 'loan']);
+    expect(referenceKinds(row({ financialCategoryCode: 'LOAN_INTEREST' }), true)).toEqual(['none', 'property', 'loan']);
+    expect(referenceKinds(row({ financialCategoryCode: 'RENT_BASE' }), true)).toEqual(['none', 'property']);
+    expect(referenceKinds(row({ financialCategoryCode: '' }), true)).toEqual(['none', 'property']);
+    expect(referenceKinds(row({ financialCategoryCode: 'RENT_BASE', reference: { kind: 'loan', loanId: LOAN } }), true)).toEqual(['none', 'property', 'loan']);
+    const kept = { kind: 'wegAnnualStatement', wegAnnualStatementId: STATEMENT, propertyReferenceId: PROPERTY } as const;
+    expect(referenceKinds(row({ financialCategoryCode: 'LOAN_INTEREST', kept }), true)).toEqual(['none', 'property', 'loan', 'wegAnnualStatement']);
+  });
+
+  it('a Loan without an id or with another category keeps the draft from being sent; a principal-only split with its Loan is complete', () => {
+    const loanRow = (code: string, loanId: string) => row({ amount: '1000', financialCategoryCode: code, reference: { kind: 'loan', loanId } });
+    expect(checkDraft([loanRow('LOAN_PRINCIPAL', '')], '1000.00').problems).toEqual([['LOAN_MISSING']]);
+    expect(checkDraft([loanRow('RENT_BASE', LOAN)], '1000.00').problems).toEqual([['LOAN_CATEGORY']]);
+    expect(checkDraft([loanRow('', LOAN)], '1000.00').problems).toEqual([['CATEGORY_MISSING']]);
+    const principal = checkDraft([loanRow('LOAN_PRINCIPAL', LOAN)], '1000.00');
+    expect(principal.complete).toBe(true);
+    expect(toSplitsRequest([loanRow('LOAN_PRINCIPAL', LOAN)], 'EUR').splits).toEqual([
+      { amount: { amount: '1000.00', currency: 'EUR' }, financialCategoryCode: 'LOAN_PRINCIPAL', loanId: LOAN },
+    ]);
+  });
+
+  it('choosing Loan again keeps the chosen id; another kind drops it', () => {
+    const chosen = row({ financialCategoryCode: 'LOAN_PRINCIPAL', reference: { kind: 'loan', loanId: LOAN } });
+    expect(withReferenceKind(chosen, 'loan').reference).toEqual({ kind: 'loan', loanId: LOAN });
+    expect(withReferenceKind(chosen, 'none').reference).toEqual({ kind: 'none' });
   });
 });
 

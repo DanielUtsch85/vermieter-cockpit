@@ -13,6 +13,8 @@ import {
   reverseTransaction,
   type TransactionRead,
 } from '../../api/transactions';
+import { listLoanChoices } from '../../api/loans';
+import { getPaymentProposal } from '../../api/loan-figures';
 import { createReconciliation, getSplitProposal, getTenantTerms, getTransactionRentCoverage, listRentTenants } from '../../api/rent-reconciliations';
 import { navigate } from '../../navigation';
 import { realmKey } from '../../query';
@@ -25,6 +27,7 @@ import { SplitProposal } from '../rent/SplitProposal';
 import type { RentChoiceSource } from '../rent/TenantTermChoice';
 import { TransactionRentSection } from '../rent/TransactionRent';
 import { ConfirmAction } from './ConfirmAction';
+import { LoanProposal } from './LoanProposal';
 import { CorrectionForm } from './CorrectionForm';
 import { ReverseForm } from './ReverseForm';
 import type { References } from './references';
@@ -44,6 +47,10 @@ export const transactionKeys = {
   accounts: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'financial-accounts', 'picker'),
   properties: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'property-references', 'picker'),
   categories: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'financial-categories'),
+  /** The Loans the split editor of an outflow offers (F3); under the financing area's prefix, so its changes reach it. */
+  loans: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'loans', 'picker'),
+  /** Every read of the financing area (`financingKeys.all`): a saved or confirmed Loan split changes its figures. */
+  financing: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'loans'),
 };
 
 function useReferences(client: DeClient, realmId: string, epoch: number): References {
@@ -139,10 +146,19 @@ function TransactionDetailPage(props: {
     queryKey: rentKeys.transaction(props.realmId, props.epoch, props.transactionId),
     queryFn: ({ signal }) => getTransactionRentCoverage(props.client, props.transactionId, signal),
   });
-  // A confirm or a correction changes what counts as rent cash: the rent coverage is read again too (§7.3).
+  // F3 (Issue #409): the split editor of an outflow offers the Realm's Loans (first page of 200) and the payment proposal.
+  const loanSplits = editorShown && first !== undefined && first.transaction.direction === 'OUTFLOW';
+  const loans = useQuery({
+    queryKey: transactionKeys.loans(props.realmId, props.epoch),
+    queryFn: ({ signal }) => listLoanChoices(props.client, signal),
+    enabled: loanSplits,
+  });
+  const editorReferences: References = loanSplits ? { ...props.references, loans } : props.references;
+  // A confirm or a correction changes what counts as rent cash and as a Loan's payment: both are read again too (§7.3).
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: transactionKeys.all(props.realmId, props.epoch) });
     void queryClient.invalidateQueries({ queryKey: rentKeys.all(props.realmId, props.epoch) });
+    void queryClient.invalidateQueries({ queryKey: transactionKeys.financing(props.realmId, props.epoch), refetchType: 'none' });
   };
   // #364: the Tenant and the term chosen from lists in both rent forms (api-design.md §37.7).
   const choiceSource: RentChoiceSource = {
@@ -191,20 +207,28 @@ function TransactionDetailPage(props: {
           key={props.transactionId}
           transaction={first.transaction}
           etag={first.etag}
-          references={props.references}
+          references={editorReferences}
           save={(body, ifMatch) => putSplits(props.client, props.transactionId, body, ifMatch)}
           reload={reload}
           onSaved={invalidate}
           onDraftChange={setDraftUnsaved}
           // Step 8: the rent split proposal fills the draft only; saving stays „Aufteilung speichern“ (§6.6 steps 2 and 3).
+          // F3: the payment proposal of a Loan's plan, for an outflow, fills the draft the same way (§6.8, api-design.md §41.5).
           proposal={(slot) => (
-            <SplitProposal
-              slot={slot}
-              references={props.references}
-              load={(term, signal) => getSplitProposal(props.client, props.transactionId, term, signal)}
-              queryKey={(term, version) => rentKeys.proposal(props.realmId, props.epoch, props.transactionId, version, term)}
-              {...(choices === undefined ? {} : { choices })}
-            />
+            <>
+              <SplitProposal
+                slot={slot}
+                references={props.references}
+                load={(term, signal) => getSplitProposal(props.client, props.transactionId, term, signal)}
+                queryKey={(term, version) => rentKeys.proposal(props.realmId, props.epoch, props.transactionId, version, term)}
+                {...(choices === undefined ? {} : { choices })}
+              />
+              <LoanProposal
+                slot={slot}
+                references={editorReferences}
+                load={(loanId, signal) => getPaymentProposal(props.client, loanId, props.transactionId, signal)}
+              />
+            </>
           )}
         />
       )}

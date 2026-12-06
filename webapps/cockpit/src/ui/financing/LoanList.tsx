@@ -259,13 +259,16 @@ function Row({ loan, names, href }: { readonly loan: LoanDto; readonly names: Fi
         </Link>
       </Cell>
       <Cell label="Kreditgeber">
-        <IdText name={lender} id={loan.lenderPartyId} />
+        {/* The lender's name opens the Loan too (Entscheidung des Projektinhabers, 2026-12-06): the name is what one looks for. */}
+        <Link href={href}>
+          <IdText name={lender} id={loan.lenderPartyId} />
+        </Link>
       </Cell>
       <Cell label="Ursprungsbetrag" className="whitespace-nowrap sm:text-right">
         <MoneyText money={loan.principalOriginal} />
       </Cell>
       <Cell label="Auszahlung">
-        <DateText value={loan.disbursementDate} />
+        <DateText value={loan.disbursementDate} missing="Keine Angabe" />
       </Cell>
       <Cell label="Status">
         <Badge label={loanStatusLabel(loan.status)} />

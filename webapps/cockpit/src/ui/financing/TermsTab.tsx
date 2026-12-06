@@ -12,7 +12,7 @@ import { buttonClass, LoadingState, Notice, ReadProblem } from '../states';
 import { TechnicalDetails } from '../technical';
 import { inputClass } from '../transactions/SplitRows';
 import { entryStatusLabel, intervalText, loanStatusLabel, rateText, repaymentModelText, TERMS_PROBLEM_TEXTS } from './financing-labels';
-import { boundFieldErrors, CommandRefusal, DataRow, FormField, OptionalText, useIntentCommand } from './form-parts';
+import { boundFieldErrors, CommandRefusal, DataRow, FormField, NO_ENTRY, OptionalText, useIntentCommand } from './form-parts';
 
 type Control =
   'validFrom' | 'rate' | 'model' | 'payment' | 'interval' | 'firstPayment' | 'atStart' | 'fixedRateUntil' | 'initialRate' | 'specialLimit' | 'notes';
@@ -152,17 +152,17 @@ function Period({ period: p }: { readonly period: LoanTermsDto }) {
           <DateText value={p.firstPaymentDate} />
         </DataRow>
         <DataRow label="Restschuld zu Beginn">
-          <MoneyText money={p.principalAtStart} />
+          <MoneyText money={p.principalAtStart} missing={NO_ENTRY} />
         </DataRow>
         <DataRow label="Zinsbindung bis">
-          <DateText value={p.fixedRateUntil} />
+          <DateText value={p.fixedRateUntil} missing={NO_ENTRY} />
           {p.fixedRateUntil !== null && <span className="block text-label text-muted">Ein Planwert; der Zins danach ist noch nicht bekannt.</span>}
         </DataRow>
         <DataRow label="Anfängliche Tilgung">
           {p.initialRepaymentRate === null ? <OptionalText value={null} /> : `${rateText(p.initialRepaymentRate)} p. a.`}
         </DataRow>
         <DataRow label="Sondertilgung je Kalenderjahr">
-          <MoneyText money={p.specialRepaymentLimit} />
+          <MoneyText money={p.specialRepaymentLimit} missing={NO_ENTRY} />
         </DataRow>
         <DataRow label="Notizen">
           <OptionalText value={p.notes} />
@@ -171,7 +171,7 @@ function Period({ period: p }: { readonly period: LoanTermsDto }) {
           <DataRow label="Ungültig gesetzt">
             <TimestampText value={p.voidedAt} />
             <span className="block">
-              Grund: <OptionalText value={p.voidReason} />
+              Grund: <OptionalText value={p.voidReason} expected />
             </span>
           </DataRow>
         )}

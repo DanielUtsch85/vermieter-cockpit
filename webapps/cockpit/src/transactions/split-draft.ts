@@ -42,8 +42,9 @@ export interface DraftRow {
   readonly financialCategoryCode: string;
   readonly reference: SplitReference;
   /**
-   * The Loan, deposit or WEG reference the stored split had. Those are kept and can be removed, but not chosen anew:
-   * their lists belong to the Finanzierung, Kautionen and WEG areas, which come after the first slice (§10).
+   * The Loan, deposit or WEG reference the stored split had. Deposit and WEG references are kept and can be removed, but
+   * not chosen anew: their lists belong to the Kautionen and WEG areas (§10). A Loan can be chosen in the split editor
+   * from Finanzierung F3 on (Issue #409; `referenceKinds` with `loansChoosable`); elsewhere it is kept as the others.
    */
   readonly kept: SplitReference | undefined;
   readonly description: string;
@@ -89,9 +90,21 @@ export function draftFromSplits(splits: readonly TransactionSplitDto[], amount: 
 
 export const draftFromDetail = (t: TransactionDetailDto, newKey: () => string): DraftRow[] => draftFromSplits(t.splits, t.amount.amount, newKey);
 
-/** The kinds a row offers: none, an object, and the kept reference of its stored split. */
-export function referenceKinds(row: DraftRow): readonly ReferenceKind[] {
-  return row.kept === undefined ? ['none', 'property'] : ['none', 'property', row.kept.kind];
+/** The categories a split with a Loan may have (api-design.md §41.5: else `422 INVALID_LOAN_SPLIT`, `CATEGORY`). */
+export const LOAN_CATEGORIES: readonly string[] = ['LOAN_INTEREST', 'LOAN_PRINCIPAL'];
+export const isLoanCategory = (code: string): boolean => LOAN_CATEGORIES.includes(code);
+
+/**
+ * The kinds a row offers: none, an object, and the kept reference of its stored split. With `loansChoosable` (the split
+ * editor of an outflow, Finanzierung F3, Issue #409) a Loan is offered too, but only where the backend takes it: for the
+ * categories `LOAN_INTEREST` and `LOAN_PRINCIPAL` (§41.5), or where the row has a Loan already (its category is then
+ * named as a problem, `LOAN_CATEGORY`, rather than the Loan dropped silently).
+ */
+export function referenceKinds(row: DraftRow, loansChoosable = false): readonly ReferenceKind[] {
+  const kinds: ReferenceKind[] = ['none', 'property'];
+  if (loansChoosable && (isLoanCategory(row.financialCategoryCode) || row.reference.kind === 'loan')) kinds.push('loan');
+  if (row.kept !== undefined && !kinds.includes(row.kept.kind)) kinds.push(row.kept.kind);
+  return kinds;
 }
 
 /** Changing the kind removes the ids the new kind does not use (§6.4: "Nicht verwendete Referenzen … gezielt entfernen"). */
@@ -101,7 +114,10 @@ export function withReferenceKind(row: DraftRow, kind: ReferenceKind): DraftRow 
     const property = 'propertyReferenceId' in row.reference ? row.reference.propertyReferenceId : '';
     return { ...row, reference: { kind: 'property', propertyReferenceId: property } };
   }
-  return row.kept?.kind === kind ? { ...row, reference: row.kept } : row;
+  if (row.kept?.kind === kind) return { ...row, reference: row.kept };
+  // A Loan chosen anew (F3): its id comes from the Loan list of the row.
+  if (kind === 'loan') return row.reference.kind === 'loan' ? row : { ...row, reference: { kind: 'loan', loanId: '' } };
+  return row;
 }
 
 export function addRow(rows: readonly DraftRow[], newKey: () => string): readonly DraftRow[] {
@@ -113,7 +129,7 @@ export function removeRow(rows: readonly DraftRow[], key: string): readonly Draf
   return rows.length <= MIN_SPLITS ? rows : rows.filter((row) => row.key !== key);
 }
 
-export type RowProblem = AmountProblem | 'CATEGORY_MISSING' | 'PROPERTY_MISSING';
+export type RowProblem = AmountProblem | 'CATEGORY_MISSING' | 'PROPERTY_MISSING' | 'LOAN_MISSING' | 'LOAN_CATEGORY';
 
 export interface DraftCheck {
   /** Per row, in order: what keeps it from being sent. */
@@ -138,6 +154,8 @@ export function checkDraft(rows: readonly DraftRow[], transactionAmount: string)
     else found.push(parsed.problem);
     if (row.financialCategoryCode === '') found.push('CATEGORY_MISSING');
     if ('propertyReferenceId' in row.reference && row.reference.propertyReferenceId === '') found.push('PROPERTY_MISSING');
+    if (row.reference.kind === 'loan' && row.reference.loanId === '') found.push('LOAN_MISSING');
+    if (row.reference.kind === 'loan' && row.financialCategoryCode !== '' && !isLoanCategory(row.financialCategoryCode)) found.push('LOAN_CATEGORY');
     return found;
   });
   const total = decimalToCents(transactionAmount);
@@ -223,7 +241,7 @@ function referenceIds(reference: SplitReference): Partial<SplitInputDto> {
 }
 
 /** The controls of one row, in screen order. */
-export const ROW_CONTROLS = ['category', 'amount', 'reference', 'property', 'description'] as const;
+export const ROW_CONTROLS = ['category', 'amount', 'reference', 'property', 'loan', 'description'] as const;
 export type RowControl = (typeof ROW_CONTROLS)[number];
 
 export const controlId = (index: number, control: RowControl): string => `split-${index}-${control}`;

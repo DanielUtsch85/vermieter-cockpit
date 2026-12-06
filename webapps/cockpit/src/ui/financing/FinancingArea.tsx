@@ -240,12 +240,14 @@ function PlanPart(props: LoanPageProps) {
     queryFn: ({ signal }) => getLoanSchedule(props.client, props.loanId, signal),
   });
   const { year, invalid } = readPlanYear(props.search, (props.now ?? (() => new Date()))());
+  const yearHref = (next: string) => loanPath(props.realmId, props.loanId, 'plan', yearSearch(next));
   return (
     <PlanTab
       schedule={schedule}
       year={year}
       invalidYear={invalid}
-      yearHref={(next) => loanPath(props.realmId, props.loanId, 'plan', yearSearch(next))}
+      yearHref={yearHref}
+      onChoose={(next) => navigate(yearHref(next))}
       onRetry={() => void schedule.refetch()}
       termsHref={loanPath(props.realmId, props.loanId, 'konditionen')}
       transactionHref={(id) => transactionPath(props.realmId, id)}

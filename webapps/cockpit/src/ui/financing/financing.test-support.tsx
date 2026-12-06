@@ -1,4 +1,4 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { act as testingLibraryAct, render } from '@testing-library/react';
 import { createDeClient } from '../../api/client';
 import { json, countingTokens, routedFetch, type Call } from '../../api/fetch.test-support';
@@ -42,8 +42,11 @@ function Routed({ client, newKey }: { readonly client: ReturnType<typeof createD
   );
 }
 
-/** Renders the area at `path`; the Parties and Acquisitions answer from the fixtures unless a test names them. */
-export function financingArea(routes: Record<string, (() => Response)[]>, path: string) {
+/**
+ * Renders the area at `path`; the Parties and Acquisitions answer from the fixtures unless a test names them. A test may
+ * pass its own QueryClient (e.g. one whose answers never go stale by time, to see what is invalidated).
+ */
+export function financingArea(routes: Record<string, (() => Response)[]>, path: string, options: { readonly queryClient?: QueryClient } = {}) {
   window.history.pushState(null, '', path);
   const { fetch, calls } = routedFetch({
     'GET /api/v1/parties': [() => json(200, page(PARTIES))],
@@ -57,7 +60,7 @@ export function financingArea(routes: Record<string, (() => Response)[]>, path: 
     return `key-${keys}`;
   };
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={options.queryClient ?? createQueryClient()}>
       <Routed client={client} newKey={newKey} />
     </QueryClientProvider>,
   );

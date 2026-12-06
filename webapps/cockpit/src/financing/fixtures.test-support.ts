@@ -1,6 +1,13 @@
-import type { LoanBalanceStatementDto, LoanPaymentsDto, LoanScheduleDto, LoanScheduleEntryDto, RemainingDebtDto } from '../api/loan-figures';
+import type {
+  LoanBalanceStatementDto,
+  LoanPaymentProposalDto,
+  LoanPaymentsDto,
+  LoanScheduleDto,
+  LoanScheduleEntryDto,
+  RemainingDebtDto,
+} from '../api/loan-figures';
 import type { AcquisitionDto, LoanAllocationSetDto, LoanDto, LoanTermsDto, PartyDto } from '../api/loans';
-import { PROPERTY, REALM_A } from '../transactions/fixtures.test-support';
+import { PROPERTY, REALM_A, TX } from '../transactions/fixtures.test-support';
 
 /**
  * Synthetic DTOs of the financing area (Issue #409, step F1), shaped as the backend's mappings (`loans.ts`,
@@ -275,6 +282,38 @@ export function statement(overrides: Partial<LoanBalanceStatementDto> = {}): Loa
     createdAt: '2027-03-01T09:00:00.000Z',
     version: 1,
     comparison: { actualOnDate: eur('408.53'), difference: eur('1.47') },
+    ...overrides,
+  };
+}
+
+/**
+ * `GET /loans/{id}/payment-proposal` (api-design.md §41.5, F3): a rate of 1.000,00 on 28.02.2026 matched to entry 1 of a
+ * 6 % plan, the plan's split, no rest, no flag; as `toProposalDto` (loan-terms.ts) shapes it.
+ */
+export function paymentProposal(overrides: Partial<LoanPaymentProposalDto> = {}): LoanPaymentProposalDto {
+  return {
+    loanId: LOAN,
+    transactionId: TX,
+    bookingDate: '2026-02-28',
+    amount: eur('1000.00'),
+    scheduleEntry: {
+      number: 1,
+      paymentDate: '2026-02-28',
+      termsId: TERMS,
+      interest: eur('60.00'),
+      principal: eur('940.00'),
+      payment: eur('1000.00'),
+      balanceBefore: eur('10000.00'),
+    },
+    splits: [
+      { financialCategoryCode: 'LOAN_INTEREST', loanId: LOAN, amount: eur('60.00') },
+      { financialCategoryCode: 'LOAN_PRINCIPAL', loanId: LOAN, amount: eur('940.00') },
+    ],
+    unallocated: eur('0.00'),
+    source: 'SCHEDULE',
+    purposeFormat: null,
+    scheduleSplit: { interest: eur('60.00'), principal: eur('940.00') },
+    flags: [],
     ...overrides,
   };
 }

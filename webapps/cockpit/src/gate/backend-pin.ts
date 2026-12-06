@@ -103,4 +103,9 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   ['GET', '/api/v1/loans/:loanId/payments'],
   ['GET', '/api/v1/loans/:loanId/balance-statements'],
   ['POST', '/api/v1/loans/:loanId/balance-statements'],
+  // Finanzierung, step F3 (Issue #409; ui-guide.md §6.8): the payment proposal of the plan for an unconfirmed outflow
+  // (api-design.md §41.5), a read applied only through the split editor's draft; the Loans the editor offers come from
+  // `GET /loans` above. In the pinned inventory; its DTO is unchanged (F3 only exports `toProposalDto` and extracts
+  // `toPaymentsDto` for types, the answers byte for byte as before): the pin stays.
+  ['GET', '/api/v1/loans/:loanId/payment-proposal'],
 ];

@@ -173,14 +173,29 @@ export function DataRow({ label, children }: { readonly label: string; readonly 
   );
 }
 
-/** A text the API may send as `null`: „Nicht verfügbar“ then (ui-guide.md §4.4: never an invented value). */
-export function OptionalText({ value }: { readonly value: string | null | undefined }) {
-  return value === null || value === undefined || value === '' ? <span className="text-muted">Nicht verfügbar</span> : <>{value}</>;
+/**
+ * „Keine Angabe“ for an optional field left empty, „Nicht verfügbar“ only where a value should be there and is missing
+ * (Entscheidung des Projektinhabers, 2026-12-06, zu den Ansichten von F2; ui-guide.md §4.4: never an invented value).
+ */
+export const NO_ENTRY = 'Keine Angabe';
+export const NOT_AVAILABLE = 'Nicht verfügbar';
+
+/** A text the API may send as `null`: „Keine Angabe“ then, or „Nicht verfügbar“ where it is `expected`. */
+export function OptionalText({ value, expected = false }: { readonly value: string | null | undefined; readonly expected?: boolean }) {
+  return value === null || value === undefined || value === '' ? <span className="text-muted">{expected ? NOT_AVAILABLE : NO_ENTRY}</span> : <>{value}</>;
 }
 
-/** A list of texts (Nachweise): one per line, or „Nicht verfügbar“. */
-export function TextList({ items, label }: { readonly items: readonly string[] | null | undefined; readonly label: string }) {
-  if (items === null || items === undefined || items.length === 0) return <span className="text-muted">Nicht verfügbar</span>;
+/** A list of texts (Nachweise): one per line, or „Keine Angabe“ („Nicht verfügbar“ where it is `expected`). */
+export function TextList({
+  items,
+  label,
+  expected = false,
+}: {
+  readonly items: readonly string[] | null | undefined;
+  readonly label: string;
+  readonly expected?: boolean;
+}) {
+  if (items === null || items === undefined || items.length === 0) return <span className="text-muted">{expected ? NOT_AVAILABLE : NO_ENTRY}</span>;
   return (
     <ul aria-label={label} className="flex flex-col gap-1">
       {items.map((item, i) => (

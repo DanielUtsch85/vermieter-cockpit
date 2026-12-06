@@ -253,7 +253,7 @@ export const rebasedOnDto = (r: RebasedOn | null) =>
         flags: r.flags.map(bookedSplitFlag),
       };
 
-function toProposalDto(p: PaymentProposalResult) {
+export function toProposalDto(p: PaymentProposalResult) {
   const splits = [
     { financialCategoryCode: 'LOAN_INTEREST', amount: p.interest },
     { financialCategoryCode: 'LOAN_PRINCIPAL', amount: p.principal },

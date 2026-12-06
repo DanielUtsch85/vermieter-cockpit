@@ -12,7 +12,7 @@ import type { Loadable } from '../RealmChoice';
 import { LoadingState, ReadProblem } from '../states';
 import { TechnicalDetails, versionText } from '../technical';
 import { closingReasonText, loanStatusLabel } from './financing-labels';
-import { DataRow, OptionalText, TextList } from './form-parts';
+import { DataRow, NO_ENTRY, OptionalText, TextList } from './form-parts';
 import { acquisitionName, partyName, type FinancingNames } from './names';
 
 /** The tabs in the order of ui-guide.md §6.8 (steps F1 and F2 of Issue #409); each tab is its own URL. */
@@ -122,21 +122,21 @@ export function LoanOverview({ read, names }: { readonly read: LoanRead; readonl
           <DateText value={loan.startDate} />
         </DataRow>
         <DataRow label="Auszahlung">
-          <DateText value={loan.disbursementDate} />
+          <DateText value={loan.disbursementDate} missing={NO_ENTRY} />
         </DataRow>
         <DataRow label="Geschuldet ab">
           <DateText value={loan.debtFrom} />
           <span className="block text-label text-muted">Die Auszahlung, ohne sie das Vertragsdatum.</span>
         </DataRow>
         <DataRow label="Fälligkeit">
-          <DateText value={loan.maturityDate} />
+          <DateText value={loan.maturityDate} missing={NO_ENTRY} />
         </DataRow>
         <DataRow label="Vertragsnummer">
           <OptionalText value={loan.contractNumber} />
         </DataRow>
         <DataRow label="Finanzierter Erwerb">
           {loan.acquisitionId === null ? (
-            <span className="text-muted">Nicht verfügbar</span>
+            <span className="text-muted">{NO_ENTRY}</span>
           ) : (
             <IdText name={acquisitionName(names, loan.acquisitionId)} id={loan.acquisitionId} />
           )}
@@ -151,7 +151,7 @@ export function LoanOverview({ read, names }: { readonly read: LoanRead; readonl
           <DataRow label="Ungültig gesetzt">
             <TimestampText value={loan.voidedAt} />
             <span className="block">
-              Grund: <OptionalText value={loan.voidReason} />
+              Grund: <OptionalText value={loan.voidReason} expected />
             </span>
           </DataRow>
         )}
