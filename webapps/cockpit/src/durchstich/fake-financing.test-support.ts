@@ -1,6 +1,7 @@
 import { envelope, json } from '../api/fetch.test-support';
 import type { PropertyReferenceDto } from '../api/transactions';
 import { page, REALM_A, REALM_B } from '../transactions/fixtures.test-support';
+import { createFiguresFake, type FiguresFake } from './fake-financing-figures.test-support';
 import { newId, NOW } from './fake-model.test-support';
 import type { Money, RealMappings, Schema } from './real-mappings.test-support';
 
@@ -75,6 +76,8 @@ export interface FinancingFake {
   readonly loans: Map<string, Loan>;
   readonly terms: Entry[];
   readonly sets: Entry[];
+  /** Step F2: the statements recorded and the payments a test books (fake-financing-figures.test-support.ts). */
+  readonly figures: FiguresFake;
   /** Realm B's Loan: the id a test opens in Realm A. */
   readonly foreignLoanId: string;
   readonly bankId: string;
@@ -301,6 +304,30 @@ export function createFinancingFake(real: RealMappings, references: () => readon
     });
   };
 
+  /** The sets as the domain reads them (§41.3): `validUntil` derived, the shares as parsed by the route's schema. */
+  const setViews = () =>
+    withValidUntil(sets).map((e) => ({
+      id: e.id,
+      loanId: e.loanId,
+      mreRealmId: loans.get(e.loanId)?.mreRealmId ?? '',
+      status: e.status,
+      validFrom: e.validFrom,
+      validUntil: e.validUntil,
+      basis: e.data['basis'],
+      allocations: (e.data['allocations'] as { propertyReferenceId: string; share?: unknown; acquisitionId?: string }[]).map((a) => ({
+        propertyReferenceId: a.propertyReferenceId,
+        share: a.share,
+        acquisitionId: a.acquisitionId ?? null,
+      })),
+      outsideLetting: (e.data['outsideLetting'] as { share: unknown } | null | undefined) ?? null,
+      useEvidence: null,
+      notes: null,
+      voidedAt: null,
+      voidReason: null,
+      createdAt: NOW,
+      version: 1,
+    }));
+  const figures = createFiguresFake(real, { terms, sets: setViews, idempotent });
   /**
    * `POST /parties` (§19.1): the route's schema and `readBody`, then a field of the other type (`NOT_ALLOWED_FOR_TYPE`,
    * checked before the key as `createParty` does), then `Idempotency-Key` (scope `party.create`). Active, version 1.
@@ -345,6 +372,7 @@ export function createFinancingFake(real: RealMappings, references: () => readon
     loans,
     terms,
     sets,
+    figures,
     foreignLoanId,
     bankId: bank.id,
     borrowerId: borrower.id,
@@ -362,7 +390,7 @@ export function createFinancingFake(real: RealMappings, references: () => readon
       if (method === 'POST' && sub === 'terms') return createTerms(realm, loan, headers, body);
       if (method === 'GET' && sub === 'allocations') return json(200, { items: sets.filter((e) => e.loanId === loan.id).map(setDto) });
       if (method === 'POST' && sub === 'allocations') return createSet(realm, loan, headers, body);
-      return undefined;
+      return sub === undefined ? undefined : figures.route(realm, loan, method, sub, search, headers, body);
     },
   };
 }

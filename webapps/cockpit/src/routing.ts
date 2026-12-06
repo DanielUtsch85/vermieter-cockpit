@@ -16,6 +16,9 @@
  *   /cockpit/r/<realmId>/finanzierung/<loanId>               one Loan, tab „Überblick“ (ui-guide.md §6.8)
  *   /cockpit/r/<realmId>/finanzierung/<loanId>/konditionen   its tab „Konditionen“
  *   /cockpit/r/<realmId>/finanzierung/<loanId>/zuordnung     its tab „Zuordnung“
+ *   /cockpit/r/<realmId>/finanzierung/<loanId>/plan          its tab „Plan“ (step F2)
+ *   /cockpit/r/<realmId>/finanzierung/<loanId>/zahlungen     its tab „Zahlungen“ (`?jahr=`, step F2)
+ *   /cockpit/r/<realmId>/finanzierung/<loanId>/bankbestaetigungen  its tab „Bankbestätigungen“ (step F2)
  *
  * The list's filters and page are the search part of the area's URL (transactions/list-params.ts).
  * „Alle Zeilen“ of an import's row table is `?zeilen=alle` of the import's URL (imports/row-view.ts).
@@ -87,11 +90,17 @@ const SETUP_SEGMENT = 'einrichtung';
 const SETUP_PAGES: readonly SetupPage[] = ['konto', 'objekte'];
 
 /**
- * The tabs of one Loan in step F1 (ui-guide.md §6.8; Issue #409): „Überblick“ is the Loan's own path, the others a
- * segment after it. Plan, Zahlungen and Bankbestätigungen come with step F2 and have no path before.
+ * The tabs of one Loan (ui-guide.md §6.8; Issue #409, steps F1 and F2): „Überblick“ is the Loan's own path, the others a
+ * segment after it.
  */
-export type LoanTab = 'ueberblick' | 'konditionen' | 'zuordnung';
-const LOAN_TAB_SEGMENTS: Readonly<Record<Exclude<LoanTab, 'ueberblick'>, string>> = { konditionen: 'konditionen', zuordnung: 'zuordnung' };
+export type LoanTab = 'ueberblick' | 'konditionen' | 'plan' | 'zahlungen' | 'zuordnung' | 'bankbestaetigungen';
+const LOAN_TAB_SEGMENTS: Readonly<Record<Exclude<LoanTab, 'ueberblick'>, string>> = {
+  konditionen: 'konditionen',
+  plan: 'plan',
+  zahlungen: 'zahlungen',
+  zuordnung: 'zuordnung',
+  bankbestaetigungen: 'bankbestaetigungen',
+};
 /** „Darlehen anlegen“: a literal segment, never a Loan id (ids are UUIDs). */
 const NEW_LOAN_SEGMENT = 'neu';
 
@@ -164,9 +173,9 @@ export function transactionPath(realmId: string, transactionId: string): string 
 }
 
 /** One Loan of the Realm (Issue #409, step F1), on one of its tabs; „Überblick“ is the Loan's own path. */
-export function loanPath(realmId: string, loanId: string, tab: LoanTab = 'ueberblick'): string {
+export function loanPath(realmId: string, loanId: string, tab: LoanTab = 'ueberblick', search = ''): string {
   const base = `${BASE_PATH}r/${encodeURIComponent(realmId)}/finanzierung/${encodeURIComponent(loanId)}`;
-  return tab === 'ueberblick' ? base : `${base}/${LOAN_TAB_SEGMENTS[tab]}`;
+  return `${tab === 'ueberblick' ? base : `${base}/${LOAN_TAB_SEGMENTS[tab]}`}${search}`;
 }
 
 /** „Darlehen anlegen“ (Issue #409, step F1). */

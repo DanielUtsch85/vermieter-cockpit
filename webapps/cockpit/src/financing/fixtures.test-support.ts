@@ -1,3 +1,4 @@
+import type { LoanBalanceStatementDto, LoanPaymentsDto, LoanScheduleDto, LoanScheduleEntryDto, RemainingDebtDto } from '../api/loan-figures';
 import type { AcquisitionDto, LoanAllocationSetDto, LoanDto, LoanTermsDto, PartyDto } from '../api/loans';
 import { PROPERTY, REALM_A } from '../transactions/fixtures.test-support';
 
@@ -16,6 +17,8 @@ export const KAI = 'b09ed1c3-ef45-4067-9289-2a3b4c5d6e7f';
 export const INACTIVE = 'c1afe2d4-f056-4178-83a9-3b4c5d6e7f80';
 export const ACQUISITION = 'd2b0f3e5-0167-4289-94ba-4c5d6e7f8091';
 export const PROPERTY_2 = 'e3c104f6-1278-439a-a5cb-5d6e7f8091a2';
+export const STATEMENT = 'f4d21507-2389-44ab-b6dc-6e7f8091a2b3';
+export const BOOKED_TX = '05e32618-349a-45bc-87ed-7f8091a2b3c4';
 
 export function loan(overrides: Partial<LoanDto> = {}): LoanDto {
   return {
@@ -165,6 +168,113 @@ export function acquisition(overrides: Partial<AcquisitionDto> = {}): Acquisitio
     createdAt: '2025-11-20T09:00:00.000Z',
     version: 2,
     flags: [],
+    ...overrides,
+  };
+}
+
+/* Step F2 (Issue #409; api-design.md §41.4, §41.6): figures as the backend's `toScheduleDto`, `toDebtDto`, the payments
+   route and `toStatementDto` answer them. Every amount is a made-up figure of §41.4's example scaled to 1 000.00. */
+
+const eur = (amount: string) => ({ amount, currency: 'EUR' });
+
+export function scheduleEntry(overrides: Partial<LoanScheduleEntryDto> = {}): LoanScheduleEntryDto {
+  return {
+    number: 1,
+    paymentDate: '2027-01-31',
+    termsId: TERMS,
+    balanceBefore: eur('1000.00'),
+    interest: eur('5.00'),
+    principal: eur('295.00'),
+    payment: eur('300.00'),
+    balanceAfter: eur('705.00'),
+    flags: [],
+    ...overrides,
+  };
+}
+
+export function schedule(overrides: Partial<LoanScheduleDto> = {}): LoanScheduleDto {
+  return {
+    loanId: LOAN,
+    from: null,
+    to: null,
+    items: [
+      scheduleEntry(),
+      scheduleEntry({
+        number: 2,
+        paymentDate: '2027-02-28',
+        balanceBefore: eur('705.00'),
+        interest: eur('3.53'),
+        principal: eur('296.47'),
+        balanceAfter: eur('408.53'),
+      }),
+    ],
+    summary: {
+      payments: 4,
+      firstPaymentDate: '2027-01-31',
+      lastPaymentDate: '2027-04-30',
+      totalInterest: eur('11.12'),
+      totalPrincipal: eur('1000.00'),
+      balanceDue: eur('0.00'),
+      endReason: 'PAID_OFF',
+      fixedRateEnd: { date: '2027-02-28', balance: eur('408.53') },
+    },
+    rebasedOn: null,
+    ...overrides,
+  };
+}
+
+export function remainingDebt(overrides: Partial<RemainingDebtDto> = {}): RemainingDebtDto {
+  return {
+    loanId: LOAN,
+    asOf: '2027-03-15',
+    debtFrom: '2027-01-01',
+    principalOriginal: eur('1000.00'),
+    principalPaid: eur('591.47'),
+    actual: eur('408.53'),
+    planned: eur('408.53'),
+    difference: eur('0.00'),
+    plannedAsContracted: eur('408.53'),
+    differenceAsContracted: eur('0.00'),
+    rebasedOn: null,
+    planEndReason: 'PAID_OFF',
+    latestStatement: null,
+    closing: null,
+    fixedRateEnd: null,
+    ...overrides,
+  };
+}
+
+/** `perProperty=true`: §41.6's example of 2/3 and 1/3. */
+export function remainingDebtPerProperty(overrides: Partial<RemainingDebtDto> = {}): RemainingDebtDto {
+  return remainingDebt({
+    allocationSetId: SET,
+    items: [
+      { propertyReferenceId: PROPERTY, share: '2/3', actual: eur('272.35'), planned: eur('272.35'), difference: eur('0.00') },
+      { propertyReferenceId: PROPERTY_2, share: '1/3', actual: eur('136.18'), planned: eur('136.18'), difference: eur('0.00') },
+    ],
+    outsideLetting: null,
+    ...overrides,
+  });
+}
+
+export function payments(overrides: Partial<LoanPaymentsDto> = {}): LoanPaymentsDto {
+  return { loanId: LOAN, year: 2027, interest: eur('8.53'), principal: eur('591.47'), payments: 2, ...overrides };
+}
+
+export function statement(overrides: Partial<LoanBalanceStatementDto> = {}): LoanBalanceStatementDto {
+  return {
+    statementId: STATEMENT,
+    loanId: LOAN,
+    status: 'VALID',
+    statementDate: '2027-02-28',
+    balance: eur('410.00'),
+    source: 'Jahreskontoauszug 2027 (synthetisch)',
+    notes: null,
+    voidedAt: null,
+    voidReason: null,
+    createdAt: '2027-03-01T09:00:00.000Z',
+    version: 1,
+    comparison: { actualOnDate: eur('408.53'), difference: eur('1.47') },
     ...overrides,
   };
 }

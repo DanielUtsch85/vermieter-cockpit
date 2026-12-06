@@ -57,7 +57,9 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
       `/cockpit/r/${REALM}/buchungen/termin/64b7f0c2a1b2c3d4e5f60720/2026030100`,
       `/cockpit/r/${REALM}/finanzierung/x`,
       `/cockpit/r/${REALM}/finanzierung/neu/x`,
-      `/cockpit/r/${REALM}/finanzierung/${TX}/plan`,
+      `/cockpit/r/${REALM}/finanzierung/${TX}/tilgungsplan`,
+      `/cockpit/r/${REALM}/finanzierung/${TX}/plan/x`,
+      `/cockpit/r/${REALM}/finanzierung/${TX}/bankbestätigungen`,
       `/cockpit/r/${REALM}/finanzierung/${TX}/ueberblick`,
       `/cockpit/r/${REALM}/finanzierung/${TX}/konditionen/x`,
       `/cockpit/r/${REALM}/finanzierung/termin/64b7f0c2a1b2c3d4e5f60720/2026030100`,
@@ -137,7 +139,10 @@ describe('Finanzierung F1: a Loan, its tabs and „Darlehen anlegen“ have thei
     expect(loanPath(REALM, TX)).toBe(`/cockpit/r/${REALM}/finanzierung/${TX}`);
     expect(loanPath(REALM, TX, 'konditionen')).toBe(`/cockpit/r/${REALM}/finanzierung/${TX}/konditionen`);
     expect(loanPath(REALM, TX, 'zuordnung')).toBe(`/cockpit/r/${REALM}/finanzierung/${TX}/zuordnung`);
-    for (const tab of ['ueberblick', 'konditionen', 'zuordnung'] as const) {
+    expect(loanPath(REALM, TX, 'plan')).toBe(`/cockpit/r/${REALM}/finanzierung/${TX}/plan`);
+    expect(loanPath(REALM, TX, 'zahlungen', '?jahr=2027')).toBe(`/cockpit/r/${REALM}/finanzierung/${TX}/zahlungen?jahr=2027`);
+    expect(loanPath(REALM, TX, 'bankbestaetigungen')).toBe(`/cockpit/r/${REALM}/finanzierung/${TX}/bankbestaetigungen`);
+    for (const tab of ['ueberblick', 'konditionen', 'plan', 'zahlungen', 'zuordnung', 'bankbestaetigungen'] as const) {
       expect(parseRoute(loanPath(REALM, TX, tab))).toEqual({ kind: 'area', realmId: REALM, area: financing, loanId: TX, loanTab: tab });
       expect(parseRoute(`${loanPath(REALM, TX.toUpperCase(), tab)}/`)).toEqual({ kind: 'area', realmId: REALM, area: financing, loanId: TX, loanTab: tab });
     }

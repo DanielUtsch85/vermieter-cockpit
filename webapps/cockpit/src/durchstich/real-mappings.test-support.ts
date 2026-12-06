@@ -1,6 +1,7 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ImportBatchDto, ImportBatchSummaryDto, ReviewItemDto } from '../api/imports';
+import type { LoanBalanceStatementDto, LoanScheduleDto, RemainingDebtDto } from '../api/loan-figures';
 import type { AcquisitionDto, LoanAllocationSetDto, LoanDto, LoanTermsDto, PartyDto } from '../api/loans';
 import type {
   RentReconciliationDto,
@@ -94,6 +95,30 @@ export interface RealMappings {
   readonly loanTerms: (t: unknown) => LoanTermsDto;
   readonly allocationSet: (s: unknown) => LoanAllocationSetDto;
   readonly party: (p: unknown) => PartyDto;
+  /**
+   * §41.4, §41.6: step F2 of the financing area. The financing domain's own derivations (the plan rebased on the
+   * booked payments, the remaining debt, the payments of a year, the statements with their comparison, the statement's
+   * order of checks) and the routes' own mappings, so a figure the cockpit shows is exactly the backend's.
+   */
+  readonly figures: {
+    readonly reconciledPlan: (
+      loan: unknown,
+      periods: readonly unknown[],
+      splits: readonly unknown[],
+    ) => { plan: { schedule: unknown }; rebases: readonly unknown[]; deviations: unknown };
+    readonly remainingDebt: (inputs: unknown, asOf: string, perProperty: boolean) => { kind: string; debt?: unknown; asOf?: string; status?: string };
+    readonly paymentsInYear: (
+      inputs: unknown,
+      year: number,
+      perProperty: boolean,
+    ) => { kind: string; payments?: unknown; items?: unknown; outsideLetting?: unknown; bookingDate?: string; status?: string };
+    readonly statementViews: (inputs: unknown) => unknown[];
+    readonly checkStatement: (loan: unknown, statementDate: string) => { kind: string; debtFrom?: string; closingDate?: string } | undefined;
+    readonly toScheduleDto: (loanId: string, from: null, to: null, schedule: unknown) => LoanScheduleDto;
+    readonly toDebtDto: (loanId: string, debt: unknown) => RemainingDebtDto;
+    readonly toStatementDto: (statement: unknown) => LoanBalanceStatementDto;
+    readonly eurCents: (cents: bigint) => { amount: string; currency: string };
+  };
   readonly acquisition: (a: unknown) => AcquisitionDto;
   /**
    * The routes' own body reader (validation.ts `readBody`): the parsed body, or the field errors exactly as the route
@@ -120,6 +145,8 @@ export interface RealMappings {
     readonly createLoan: Schema;
     readonly createTerms: Schema;
     readonly createAllocation: Schema;
+    /** `POST /loans/{id}/balance-statements` (§41.6, step F2). */
+    readonly createStatement: Schema;
     /** `POST /parties` (§19.1): „Person anlegen“ in „Darlehen anlegen“ (Issue #409). */
     readonly createParty: Schema;
   };
@@ -168,6 +195,10 @@ export async function loadRealMappings(): Promise<RealMappings> {
   const allocations = await load<{ toDto: RealMappings['allocationSet']; createBody: Schema }>('api/loan-allocations.ts');
   const parties = await load<{ toDto: RealMappings['party']; createBody: Schema }>('api/parties.ts');
   const acquisitions = await load<{ toDto: RealMappings['acquisition'] }>('api/acquisitions.ts');
+  const financing = await load<Omit<RealMappings['figures'], 'toScheduleDto' | 'toDebtDto' | 'toStatementDto' | 'eurCents'>>('domains/financing/index.ts');
+  const debt = await load<Pick<RealMappings['figures'], 'toDebtDto' | 'toStatementDto'> & { createBody: Schema }>('api/loan-debt.ts');
+  const scheduleDto = await load<Pick<RealMappings['figures'], 'toScheduleDto'>>('api/loan-terms.ts');
+  const cents = await load<Pick<RealMappings['figures'], 'eurCents'>>('api/cents.ts');
   const validation = await load<{ readBody: (schema: Schema, req: { body: unknown }) => ReturnType<RealMappings['readBody']> }>('api/validation.ts');
   return {
     Money: shared.Money,
@@ -176,6 +207,17 @@ export async function loadRealMappings(): Promise<RealMappings> {
     allocationSet: allocations.toDto,
     party: parties.toDto,
     acquisition: acquisitions.toDto,
+    figures: {
+      reconciledPlan: financing.reconciledPlan,
+      remainingDebt: financing.remainingDebt,
+      paymentsInYear: financing.paymentsInYear,
+      statementViews: financing.statementViews,
+      checkStatement: financing.checkStatement,
+      toScheduleDto: scheduleDto.toScheduleDto,
+      toDebtDto: debt.toDebtDto,
+      toStatementDto: debt.toStatementDto,
+      eurCents: cents.eurCents,
+    },
     readBody: (schema, body) => validation.readBody(schema, { body }),
     transaction: dto.toDto,
     rentAllocation: ({ status, correctionRole, ...rest }) =>
@@ -210,6 +252,7 @@ export async function loadRealMappings(): Promise<RealMappings> {
       createLoan: loans.createBody,
       createTerms: loanTerms.createBody,
       createAllocation: allocations.createBody,
+      createStatement: debt.createBody,
       createParty: parties.createBody,
     },
   };

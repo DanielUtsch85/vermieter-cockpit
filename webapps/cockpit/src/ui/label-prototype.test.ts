@@ -11,6 +11,7 @@ import {
   loanStatusLabel,
   repaymentModelText,
 } from './financing/financing-labels';
+import { endReasonText, flagText } from './financing/figure-labels';
 import {
   ambiguityText,
   batchStatusText,
@@ -73,6 +74,8 @@ const TABLES: readonly (readonly [table: string, actual: (key: string) => unknow
     (k) => financingRefusalText(new ApiError(409, 'CONFLICT', 'x', { reason: k }), 'Nichts'),
     () => 'Nichts: derselbe Vorgang wurde schon mit anderen Angaben gesendet. Bitte die Liste prüfen und bei Bedarf neu erfassen.',
   ],
+  ['financing END_REASON', (k) => endReasonText(k), (k) => `Unbekanntes Planende (${k}).`],
+  ['financing plan flags', (k) => flagText({ code: k, details: { transactionId: k } }).text, (k) => `Hinweis des Servers ohne deutsche Beschreibung (${k}).`],
   ['error-text SPECIAL_FIELD_NAMES and FIELD_CODE_TEXTS', (k) => describeFieldError({ field: k, code: k }), (k) => ({ name: k, text: `Code ${k}` })],
 ];
 

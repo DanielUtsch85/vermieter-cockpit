@@ -134,7 +134,7 @@ const moneyIn = (details: Readonly<Record<string, unknown>> | undefined, key: st
   return formatMoney({ amount, currency }) ?? `${amount} ${currency}`;
 };
 
-/** The `422` refusals of §41.1–§41.3 (the code is the kind), with what each means for the entry. */
+/** The `422` refusals of §41.1–§41.3 and §41.6 (the code is the kind), with what each means for the entry. */
 const UNPROCESSABLE: Readonly<Record<string, (details: Readonly<Record<string, unknown>> | undefined) => string>> = {
   PARTY_INACTIVE: () => 'Eine gewählte Person ist deaktiviert und bekommt keine neue Rolle. Bitte eine aktive Person wählen.',
   TERMS_BEFORE_DEBT: (d) =>
@@ -153,6 +153,9 @@ const UNPROCESSABLE: Readonly<Record<string, (details: Readonly<Record<string, u
   ALLOCATION_NOT_APPENDED: (d) =>
     `Zuordnungen werden nur angehängt: „Gültig ab“ muss nach dem Beginn der letzten gültigen Zuordnung (${dateIn(d, 'lastValidFrom')}) liegen.`,
   ACQUISITION_CANCELLED: () => 'Der gewählte Erwerb ist storniert.',
+  STATEMENT_BEFORE_DEBT: (d) =>
+    `Die Bankbestätigung liegt vor dem Schuldbeginn des Darlehens (${dateIn(d, 'debtFrom')}). Das Datum muss an diesem Tag oder danach liegen.`,
+  STATEMENT_AFTER_CLOSING: (d) => `Das Darlehen ist zum ${dateIn(d, 'closingDate')} abgeschlossen; eine Bankbestätigung danach wird nicht angenommen.`,
 };
 
 /** What a `404` names (§41.1–§41.3: `details.partyId`, `details.acquisitionId`, `details.propertyReferenceId`, `details.loanId`). */

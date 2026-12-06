@@ -281,7 +281,7 @@ function toProposalDto(p: PaymentProposalResult) {
   };
 }
 
-function toScheduleDto(loanId: string, from: string | null, to: string | null, { entries, summary, rebasedOn, deviations }: LoanScheduleResult) {
+export function toScheduleDto(loanId: string, from: string | null, to: string | null, { entries, summary, rebasedOn, deviations }: LoanScheduleResult) {
   const entry = (e: NumberedScheduleEntry) => ({
     number: e.number,
     paymentDate: e.paymentDate,

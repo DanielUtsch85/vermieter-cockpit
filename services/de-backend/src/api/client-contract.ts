@@ -11,7 +11,9 @@ import type { toDto as toFinancialCategoryDto } from './financial-categories.js'
 import type { metadataSchema, resolveBody, toConflictDto, toDto as toImportBatchDto, toItemDto, toSummaryDto as toImportBatchSummaryDto } from './imports.js';
 import type { toDto as toAcquisitionDto } from './acquisitions.js';
 import type { createBody as createLoanAllocationBody, toDto as toLoanAllocationSetDto } from './loan-allocations.js';
-import type { createBody as createLoanTermsBody, toDto as toLoanTermsDto } from './loan-terms.js';
+import type { eurCents } from './cents.js';
+import type { createBody as createBalanceStatementBody, toDebtDto, toStatementDto } from './loan-debt.js';
+import type { createBody as createLoanTermsBody, toDto as toLoanTermsDto, toScheduleDto } from './loan-terms.js';
 import type { createBody as createLoanBody, toDto as toLoanDto } from './loans.js';
 import type { createBody as createPartyBody, toDto as toPartyDto } from './parties.js';
 import type { linkBody, toDto as toPropertyReferenceDto } from './property-references.js';
@@ -152,6 +154,35 @@ export type CreateLoanTermsInputDto = z.input<typeof createLoanTermsBody>;
 export type LoanAllocationSetDto = Wire<ReturnType<typeof toLoanAllocationSetDto>>;
 /** The request of `POST /loans/{id}/allocations` (api-design.md §41.3), as the backend's schema reads it. */
 export type CreateLoanAllocationInputDto = z.input<typeof createLoanAllocationBody>;
+/** `GET /loans/{id}/schedule` (api-design.md §41.4): the plan derived from the terms, rebased on the booked payments. */
+export type LoanScheduleDto = Wire<ReturnType<typeof toScheduleDto>>;
+/** One entry of the plan (§41.4), with its flags (`BOOKED_SPLIT_DIFFERS_FROM_PLAN`, §58O question 12 (c)). */
+export type LoanScheduleEntryDto = LoanScheduleDto['items'][number];
+/**
+ * `GET /loans/{id}/remaining-debt` (api-design.md §41.6): the Loan-level figures, and with `perProperty=true` also
+ * `allocationSetId`, `items` and `outsideLetting` (optional members: they exist only in that answer).
+ */
+export type RemainingDebtDto = Wire<ReturnType<typeof toDebtDto>>;
+/** A lender's statement with its comparison, as `GET/POST /loans/{id}/balance-statements` answer it (api-design.md §41.6). */
+export type LoanBalanceStatementDto = Wire<ReturnType<typeof toStatementDto>>;
+/** The request of `POST /loans/{id}/balance-statements` (api-design.md §41.6), as the backend's schema reads it. */
+export type CreateLoanBalanceStatementInputDto = z.input<typeof createBalanceStatementBody>;
+/** Money as the financing reads answer it (`cents.ts`; signed where §41.6 says so). */
+type CentsMoneyDto = Wire<ReturnType<typeof eurCents>>;
+/**
+ * `GET /loans/{id}/payments?year=` (api-design.md §41.6). The route builds its answer inline (loan-debt.ts), so the type
+ * is spelled here from the same parts, member for member: the totals, and with `perProperty=true` `items` and
+ * `outsideLetting` (§58V rule 7).
+ */
+export interface LoanPaymentsDto {
+  readonly loanId: string;
+  readonly year: number;
+  readonly interest: CentsMoneyDto;
+  readonly principal: CentsMoneyDto;
+  readonly payments: number;
+  readonly items?: readonly { readonly propertyReferenceId: string; readonly interest: CentsMoneyDto; readonly principal: CentsMoneyDto }[];
+  readonly outsideLetting?: { readonly interest: CentsMoneyDto; readonly principal: CentsMoneyDto } | null;
+}
 /** `GET /parties` items (api-design.md §19.1): a PERSON or an ORGANIZATION with its display name. */
 export type PartyDto = Wire<ReturnType<typeof toPartyDto>>;
 /**
