@@ -29,7 +29,7 @@ services:
   #############################################################################
   de-postgres:
     restart: unless-stopped
-    image: postgres:16@sha256:f9a7b9ebf6f56201f949db745e47bc423c0f0f8294bafe991cc10bf74b029657
+    image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
     environment:
       POSTGRES_USER: ${DE_DB_USER:-de}
       POSTGRES_PASSWORD: ${DE_DB_PASSWORD:-de_dev_password}
@@ -64,13 +64,13 @@ services:
   #############################################################################
   redis:
     restart: unless-stopped
-    image: redis:7.4-bookworm@sha256:2e3eb11462c4e3759e6972678dd051d150ff54b1e60714b3c33b701260172a90
+    image: redis:7.4-bookworm@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738
     command: ['sh', '-c', 'docker-entrypoint.sh --requirepass ${REDIS_PASSWORD:-redis_password} --loglevel warning']
     networks: [net]
 
   mongo:
     restart: unless-stopped
-    image: mongo:7@sha256:9896df581dfd0718b7abe112f4c37598d0986c54060e4ec1384997e6503c8c71
+    image: mongo:7@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1
     command: --quiet --logpath /dev/null
     volumes:
       - mre-mongo-data:/data/db
