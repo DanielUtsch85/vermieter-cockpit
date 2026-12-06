@@ -44,7 +44,7 @@ const dataFields = {
 };
 
 /** Field names verbatim from data-model.md §7.2–7.4; `organizationType` and `dateOfBirth` are not accepted yet. */
-const createBody = z
+export const createBody = z
   .object({
     partyType: z.enum(PARTY_TYPES),
     displayName,

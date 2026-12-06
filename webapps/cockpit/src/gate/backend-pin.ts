@@ -87,6 +87,10 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   ['POST', '/api/v1/loans/:loanId/terms'],
   ['GET', '/api/v1/loans/:loanId/allocations'],
   ['POST', '/api/v1/loans/:loanId/allocations'],
+  // „Person anlegen“ in „Darlehen anlegen“ (Issue #409; Entscheidung des Projektinhabers, 2026-12-06): a Party with type and
+  // name only, with an `Idempotency-Key` of the intent (api-design.md §19.1). In the pinned inventory; its schema and DTO
+  // are unchanged since the pin (only `createBody` is exported for client-contract.ts): the pin stays.
+  ['POST', '/api/v1/parties'],
   ['GET', '/api/v1/parties'],
   ['GET', '/api/v1/acquisitions'],
 ];

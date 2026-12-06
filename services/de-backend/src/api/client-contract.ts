@@ -13,7 +13,7 @@ import type { toDto as toAcquisitionDto } from './acquisitions.js';
 import type { createBody as createLoanAllocationBody, toDto as toLoanAllocationSetDto } from './loan-allocations.js';
 import type { createBody as createLoanTermsBody, toDto as toLoanTermsDto } from './loan-terms.js';
 import type { createBody as createLoanBody, toDto as toLoanDto } from './loans.js';
-import type { toDto as toPartyDto } from './parties.js';
+import type { createBody as createPartyBody, toDto as toPartyDto } from './parties.js';
 import type { linkBody, toDto as toPropertyReferenceDto } from './property-references.js';
 import type {
   confirmBody,
@@ -154,5 +154,11 @@ export type LoanAllocationSetDto = Wire<ReturnType<typeof toLoanAllocationSetDto
 export type CreateLoanAllocationInputDto = z.input<typeof createLoanAllocationBody>;
 /** `GET /parties` items (api-design.md §19.1): a PERSON or an ORGANIZATION with its display name. */
 export type PartyDto = Wire<ReturnType<typeof toPartyDto>>;
+/**
+ * The request of `POST /parties` (api-design.md §19.1; „Person anlegen“, Issue #409). The route's schema is typed by its
+ * output (`z.ZodType<…>`, whose input is `unknown`); the fields are strings in and out (trimmed, empty → `null`), so the
+ * output type is the request's shape.
+ */
+export type CreatePartyInputDto = z.output<typeof createPartyBody>;
 /** `GET /acquisitions` items (api-design.md §27.1). */
 export type AcquisitionDto = Wire<ReturnType<typeof toAcquisitionDto>>;

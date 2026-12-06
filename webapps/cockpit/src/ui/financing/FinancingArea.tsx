@@ -12,6 +12,7 @@ import {
   listParties,
   type LoanRead,
 } from '../../api/loans';
+import { createParty } from '../../api/parties';
 import { listPropertyReferences } from '../../api/transactions';
 import { readLoanListParams, toLoanApiQuery, toLoanSearch, type LoanListParams } from '../../financing/loan-list-params';
 import { navigate } from '../../navigation';
@@ -79,6 +80,9 @@ export function FinancingArea(
         names={names}
         create={(body, key) => createLoan(props.client, body, key)}
         onCreated={invalidateLoans}
+        createParty={(body, key) => createParty(props.client, body, key)}
+        // Every list of the Realm's Parties is read again (the pickers here and any other reader of them).
+        onPartyCreated={() => void queryClient.invalidateQueries({ queryKey: realmKey(props.realmId, props.epoch, 'parties') })}
         onRetryNames={() => void parties.refetch()}
         listHref={listHref()}
         loanHref={(loanId, tab) => loanPath(props.realmId, loanId, tab)}

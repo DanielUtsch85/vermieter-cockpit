@@ -2,7 +2,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { loanPath } from '../routing';
-import { PROPERTY, REALM_A } from '../transactions/fixtures.test-support';
+import { PROPERTY, REALM_A, REALM_B } from '../transactions/fixtures.test-support';
 import { BANK_NAME, BORROWER_NAME, FOREIGN_BANK_NAME, INACTIVE_NAME } from './fake-financing.test-support';
 import { click, go, openApp, requests, settle, type, useDurchstich } from './walk.test-support';
 
@@ -115,6 +115,78 @@ describe('a new Realm comes to a Loan with terms and an allocation in the cockpi
       },
     ]);
     expect(bodies(/\/allocations$/)).toEqual([{ validFrom: '2026-02-01', basis: 'MANUAL', allocations: [{ propertyReferenceId: PROPERTY, share: '1/1' }] }]);
+  });
+});
+
+describe('a Realm without Parties: „Person anlegen“ in „Darlehen anlegen“ (#409 acceptance; Entscheidung 2026-12-06)', () => {
+  it('lender and borrower made in the form, then the Loan; every command once, with its key, through the real schema', async () => {
+    // Realm A starts without any Party (the production start: an empty database); Realm B keeps its own.
+    const fake = backend().financing.parties;
+    for (let i = fake.length - 1; i >= 0; i -= 1) if (fake[i]?.mreRealmId === REALM_A) fake.splice(i, 1);
+    await openApp(backend(), FINANZIERUNG);
+    fireEvent.click(await screen.findByRole('link', { name: 'Darlehen anlegen' }));
+    expect(await screen.findByText(/Dieser Bestand hat noch keine aktive Person/)).toBeTruthy();
+    expect(screen.queryByRole('option', { name: FOREIGN_BANK_NAME })).toBeNull();
+    click('Person anlegen');
+    type(label('Art'), 'ORGANIZATION');
+    type(label('Name der Organisation'), BANK_NAME);
+    click('Person prüfen');
+    click('Person jetzt anlegen');
+    await screen.findByRole('form', { name: 'Darlehen anlegen' });
+    await screen.findByText(`Person „${BANK_NAME}“ angelegt und als Kreditgeber gewählt.`);
+    const bank = backend().financing.parties.find((p) => p.mreRealmId === REALM_A && p.displayName === BANK_NAME);
+    expect((label('Kreditgeber') as HTMLSelectElement).value).toBe(bank?.id);
+
+    click('Person anlegen (Darlehensnehmer)');
+    type(label('Art'), 'PERSON');
+    type(label('Vorname (optional)'), 'Nora');
+    type(label('Nachname'), 'Nehmer');
+    click('Person prüfen');
+    click('Person jetzt anlegen');
+    const box = await screen.findByRole('checkbox', { name: BORROWER_NAME });
+    expect((box as HTMLInputElement).checked).toBe(true);
+    const borrower = backend().financing.parties.find((p) => p.mreRealmId === REALM_A && p.displayName === BORROWER_NAME);
+    expect([borrower?.partyType, borrower?.firstName, borrower?.lastName, borrower?.legalName]).toEqual(['PERSON', 'Nora', 'Nehmer', null]);
+
+    type(label('Ursprungsbetrag in Euro'), '250.000,00');
+    type(label('Vertragsdatum'), '2026-01-15');
+    click('Angaben prüfen');
+    click('Darlehen jetzt anlegen');
+    await screen.findByText(new RegExp(`Darlehen bei ${BANK_NAME} über 250\\.000,00\\s€ angelegt`));
+    expect(bodies('/api/v1/parties')).toEqual([
+      { partyType: 'ORGANIZATION', displayName: BANK_NAME, legalName: BANK_NAME },
+      { partyType: 'PERSON', displayName: BORROWER_NAME, firstName: 'Nora', lastName: 'Nehmer' },
+    ]);
+    expect(bodies('/api/v1/loans')).toEqual([
+      { lenderPartyId: bank?.id, borrowerPartyIds: [borrower?.id], principalOriginal: { amount: '250000.00', currency: 'EUR' }, startDate: '2026-01-15' },
+    ]);
+    const commands = backend().sent.filter((s) => s.method !== 'GET');
+    expect(commands.map((s) => `${s.method} ${s.path}`)).toEqual(['POST /api/v1/parties', 'POST /api/v1/parties', 'POST /api/v1/loans']);
+    expect(new Set(commands.map((s) => s.headers.get('idempotency-key'))).size).toBe(3);
+    expect(commands.every((s) => s.headers.get('organizationid') === REALM_A)).toBe(true);
+    expect(backend().financing.parties.filter((p) => p.mreRealmId === REALM_B)).toHaveLength(1);
+  });
+
+  it('a lost answer and „Erneut senden“: the same key, one Party, chosen as lender', async () => {
+    const fake = backend().financing.parties;
+    for (let i = fake.length - 1; i >= 0; i -= 1) if (fake[i]?.mreRealmId === REALM_A) fake.splice(i, 1);
+    backend().fault('POST /api/v1/parties', { lose: true });
+    await openApp(backend(), `${FINANZIERUNG}/neu`);
+    await screen.findByRole('button', { name: 'Person anlegen' });
+    click('Person anlegen');
+    type(label('Art'), 'ORGANIZATION');
+    type(label('Name der Organisation'), BANK_NAME);
+    click('Person prüfen');
+    click('Person jetzt anlegen');
+    await screen.findByRole('button', { name: 'Erneut senden' });
+    click('Erneut senden');
+    await screen.findByRole('form', { name: 'Darlehen anlegen' });
+    const keys = posts('/api/v1/parties').map((s) => s.headers.get('idempotency-key'));
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+    const own = backend().financing.parties.filter((p) => p.mreRealmId === REALM_A);
+    expect(own.map((p) => p.displayName)).toEqual([BANK_NAME]);
+    expect((label('Kreditgeber') as HTMLSelectElement).value).toBe(own[0]?.id);
   });
 });
 

@@ -120,6 +120,8 @@ export interface RealMappings {
     readonly createLoan: Schema;
     readonly createTerms: Schema;
     readonly createAllocation: Schema;
+    /** `POST /parties` (§19.1): „Person anlegen“ in „Darlehen anlegen“ (Issue #409). */
+    readonly createParty: Schema;
   };
 }
 
@@ -164,7 +166,7 @@ export async function loadRealMappings(): Promise<RealMappings> {
   const loans = await load<{ toDto: RealMappings['loan']; createBody: Schema }>('api/loans.ts');
   const loanTerms = await load<{ toDto: RealMappings['loanTerms']; createBody: Schema }>('api/loan-terms.ts');
   const allocations = await load<{ toDto: RealMappings['allocationSet']; createBody: Schema }>('api/loan-allocations.ts');
-  const parties = await load<{ toDto: RealMappings['party'] }>('api/parties.ts');
+  const parties = await load<{ toDto: RealMappings['party']; createBody: Schema }>('api/parties.ts');
   const acquisitions = await load<{ toDto: RealMappings['acquisition'] }>('api/acquisitions.ts');
   const validation = await load<{ readBody: (schema: Schema, req: { body: unknown }) => ReturnType<RealMappings['readBody']> }>('api/validation.ts');
   return {
@@ -208,6 +210,7 @@ export async function loadRealMappings(): Promise<RealMappings> {
       createLoan: loans.createBody,
       createTerms: loanTerms.createBody,
       createAllocation: allocations.createBody,
+      createParty: parties.createBody,
     },
   };
 }
