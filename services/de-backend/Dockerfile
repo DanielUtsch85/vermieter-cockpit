@@ -2,7 +2,7 @@
 #   docker build -f services/de-backend/Dockerfile .
 # Yarn is the release pinned in the repository (.yarn/releases), as in MRE.
 
-FROM node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS build
+FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS build
 WORKDIR /app
 COPY package.json yarn.lock .yarnrc.yml tsconfig.base.json ./
 COPY .yarn/releases .yarn/releases
@@ -15,7 +15,7 @@ RUN node .yarn/releases/yarn-3.3.0.cjs install --immutable
 COPY services/de-backend services/de-backend
 RUN node .yarn/releases/yarn-3.3.0.cjs workspace @vermieter-cockpit/de-backend build
 
-FROM node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS runtime
+FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 COPY package.json yarn.lock .yarnrc.yml ./
