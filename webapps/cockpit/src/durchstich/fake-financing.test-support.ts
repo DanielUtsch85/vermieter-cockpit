@@ -328,6 +328,28 @@ export function createFinancingFake(real: RealMappings, references: () => readon
       version: 1,
     }));
   const figures = createFiguresFake(real, { terms, sets: setViews, idempotent });
+  /**
+   * `POST /parties` (§19.1): the route's schema and `readBody`, then a field of the other type (`NOT_ALLOWED_FOR_TYPE`,
+   * checked before the key as `createParty` does), then `Idempotency-Key` (scope `party.create`). Active, version 1.
+   */
+  const createParty = (realm: string, headers: Headers, body: unknown): Response => {
+    const read = refused(real.schemas.createParty, body);
+    if (read.refusal !== undefined) return read.refusal;
+    const d = read.data as { partyType: Party['partyType']; displayName: string } & Record<string, string | null | undefined>;
+    const other = d.partyType === 'PERSON' ? ['legalName', 'registrationNumber'] : ['firstName', 'lastName'];
+    const notAllowed = other.filter((field) => d[field] !== undefined && d[field] !== null);
+    if (notAllowed.length > 0) return envelope(400, 'VALIDATION_ERROR', { fields: notAllowed.map((field) => ({ field, code: 'NOT_ALLOWED_FOR_TYPE' })) });
+    return idempotent(realm, 'party.create', headers, body, () => {
+      const created: Party = {
+        ...party(realm, d.partyType, d.displayName),
+        firstName: d['firstName'] ?? null,
+        lastName: d['lastName'] ?? null,
+        legalName: d['legalName'] ?? null,
+      };
+      parties.push(created);
+      return { dto: real.party(created) };
+    });
+  };
 
   const listLoans = (realm: string, search: URLSearchParams): Response => {
     const known = new Set(['status', 'partyId', 'acquisitionId', 'page', 'pageSize']);
@@ -357,6 +379,7 @@ export function createFinancingFake(real: RealMappings, references: () => readon
     route: (realm, method, parts, search, headers, body) => {
       const [head, id, sub, ...rest] = parts;
       if (head === 'parties' && id === undefined && method === 'GET') return json(200, page(parties.filter((p) => p.mreRealmId === realm).map(real.party)));
+      if (head === 'parties' && id === undefined && method === 'POST') return createParty(realm, headers, body);
       if (head === 'acquisitions' && id === undefined && method === 'GET') return json(200, page([]));
       if (head !== 'loans' || rest.length > 0) return undefined;
       if (id === undefined) return method === 'GET' ? listLoans(realm, search) : method === 'POST' ? createLoan(realm, headers, body) : undefined;

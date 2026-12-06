@@ -68,6 +68,8 @@ const FIELD_CODE_TEXTS: Readonly<Record<string, string>> = {
   NOT_ALLOWED_FOR_MODEL: 'bei dieser Tilgungsart nicht vorgesehen',
   NOT_ALLOWED_FOR_BASIS: 'bei dieser Grundlage der Zuordnung nicht vorgesehen',
   SHARE_SUM_NOT_ONE: 'die Anteile ergeben zusammen nicht genau 1',
+  // Parties (api-design.md §19.1): a field of the other type, e.g. `legalName` on a PERSON („Person anlegen“, #409).
+  NOT_ALLOWED_FOR_TYPE: 'bei dieser Art (Person oder Organisation) nicht vorgesehen',
 };
 
 /** The names that are no input of the request: the whole body, the whole query, the empty name of `?=1` or `{"":1}`. */

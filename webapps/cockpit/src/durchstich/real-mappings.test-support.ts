@@ -147,6 +147,8 @@ export interface RealMappings {
     readonly createAllocation: Schema;
     /** `POST /loans/{id}/balance-statements` (§41.6, step F2). */
     readonly createStatement: Schema;
+    /** `POST /parties` (§19.1): „Person anlegen“ in „Darlehen anlegen“ (Issue #409). */
+    readonly createParty: Schema;
   };
 }
 
@@ -191,7 +193,7 @@ export async function loadRealMappings(): Promise<RealMappings> {
   const loans = await load<{ toDto: RealMappings['loan']; createBody: Schema }>('api/loans.ts');
   const loanTerms = await load<{ toDto: RealMappings['loanTerms']; createBody: Schema }>('api/loan-terms.ts');
   const allocations = await load<{ toDto: RealMappings['allocationSet']; createBody: Schema }>('api/loan-allocations.ts');
-  const parties = await load<{ toDto: RealMappings['party'] }>('api/parties.ts');
+  const parties = await load<{ toDto: RealMappings['party']; createBody: Schema }>('api/parties.ts');
   const acquisitions = await load<{ toDto: RealMappings['acquisition'] }>('api/acquisitions.ts');
   const financing = await load<Omit<RealMappings['figures'], 'toScheduleDto' | 'toDebtDto' | 'toStatementDto' | 'eurCents'>>('domains/financing/index.ts');
   const debt = await load<Pick<RealMappings['figures'], 'toDebtDto' | 'toStatementDto'> & { createBody: Schema }>('api/loan-debt.ts');
@@ -251,6 +253,7 @@ export async function loadRealMappings(): Promise<RealMappings> {
       createTerms: loanTerms.createBody,
       createAllocation: allocations.createBody,
       createStatement: debt.createBody,
+      createParty: parties.createBody,
     },
   };
 }

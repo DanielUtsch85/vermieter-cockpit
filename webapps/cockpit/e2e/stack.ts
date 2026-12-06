@@ -17,7 +17,10 @@ export const SECOND_PROPERTY_NAME = 'E2E Zweitwohnung';
 /** The account the browser creates (Issue #365), with a second published example IBAN (no real account). */
 export const CREATED_ACCOUNT_NAME = 'E2E Kautionskonto';
 export const CREATED_ACCOUNT_IBAN = 'DE02120300000000202051';
-/** The Parties of the financing walk (Issue #409, step F1): a made-up bank and a made-up borrower, no real person. */
+/**
+ * The Parties of the financing walk (Issue #409): a made-up bank and a made-up borrower, no real person. The seed creates
+ * no Party: the walk makes both in the browser with „Person anlegen“ in „Darlehen anlegen“ (Entscheidung 2026-12-06).
+ */
 export const LENDER_NAME = 'E2E Testbank eG';
 export const BORROWER_NAME = 'E2E Darlehensnehmerin';
 /**
@@ -137,10 +140,6 @@ export async function seedStack(): Promise<Seed> {
     await inW(DE, 'POST', '/financial-accounts', { json: { accountType: 'BANK', displayName: ACCOUNT_NAME, currency: 'EUR', iban: ACCOUNT_IBAN } }),
     'financialAccountId',
   );
-  // Finanzierung F1 (#409): lender and borrower are Parties of DE; the cockpit has no Personen area yet, so the seed
-  // creates them through the API, as it links the property. The Loan, its terms and its allocation are made in the browser.
-  await inW(DE, 'POST', '/parties', { json: { partyType: 'ORGANIZATION', displayName: LENDER_NAME, legalName: LENDER_NAME } });
-  await inW(DE, 'POST', '/parties', { json: { partyType: 'PERSON', displayName: BORROWER_NAME, firstName: 'E2E', lastName: 'Darlehensnehmerin' } });
   const form = new FormData();
   form.set('metadata', JSON.stringify({ financialAccountId: account, adapterId: 'generic-csv', adapterVersion: '2', preset: 'vr-banking' }));
   form.set('file', new Blob([EARLIER_CSV], { type: 'text/csv' }), 'e2e-umsaetze-frueher.csv');
