@@ -384,7 +384,9 @@ test('Finanzierung F2: plan, remaining debt, payments and a lender statement of 
   const tabs = page.getByRole('navigation', { name: 'Teile des Darlehens' });
   await tabs.getByRole('link', { name: 'Plan' }).click();
   await expect(page).toHaveURL(`${loan}/plan`);
-  const plan = page.getByRole('table', { name: /^Planeinträge, \d+ Zahlungen$/ });
+  // The year in the URL (Entscheidung des Projektinhabers, 2026-12-06, zu #414 Frage 2); the seed's plan runs in 2026.
+  await page.goto(`${loan}/plan?jahr=2026`);
+  const plan = page.getByRole('table', { name: /^Planeinträge 2026, \d+ Zahlungen$/ });
   await expect(plan.getByRole('row').nth(1)).toHaveText(
     `1. · 28.02.2026${euro('10.000,00')}${euro('50,00')}${euro('950,00')}${euro('1.000,00')}${euro('9.050,00')}`,
   );
@@ -393,6 +395,14 @@ test('Finanzierung F2: plan, remaining debt, payments and a lender statement of 
   );
   await expect(page.getByLabel('Zusammenfassung des Plans')).toContainText('Der Zins nach der Zinsbindung ist noch nicht bekannt');
   await expectNoSideScroll(page, 'loan plan');
+  const years = page.getByRole('navigation', { name: 'Jahre des Plans' });
+  await years.getByRole('link', { name: 'Folgejahr' }).click();
+  await expect(page).toHaveURL(`${loan}/plan?jahr=2027`);
+  await expect(page.getByText(/^Im Jahr 2027 ist keine Zahlung geplant; der Plan läuft vom 28\.02\.2026 bis zum/)).toBeVisible();
+  await expectNoSideScroll(page, 'loan plan, year without entries');
+  await years.getByRole('link', { name: 'Vorjahr' }).click();
+  await expect(page).toHaveURL(`${loan}/plan?jahr=2026`);
+  await expect(plan.getByRole('row').nth(1)).toContainText('1. · 28.02.2026');
 
   // Zahlungen 2026: what the confirmed booking says, per object.
   await page.goto(`${loan}/zahlungen?jahr=2026`);

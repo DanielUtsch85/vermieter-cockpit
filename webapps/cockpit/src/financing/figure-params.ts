@@ -41,3 +41,26 @@ export function stepYear(year: string, step: -1 | 1): string | undefined {
   const next = Number(year) + step;
   return next < 2000 || next > 2100 ? undefined : String(next);
 }
+
+/**
+ * The year of the tab „Plan“ (Entscheidung des Projektinhabers, 2026-12-06, zu #414 Frage 2: `?jahr=`, Standard das
+ * laufende Jahr, Links „Vorjahr“ und „Folgejahr“). Pure presentation: the route still answers the whole plan. A value
+ * that is not a four-digit year falls back to the current year in Berlin and is named (`invalid`), never guessed.
+ */
+export function readPlanYear(search: string, now: Date): { readonly year: string; readonly invalid: string | undefined } {
+  const given = first(search, YEAR_PARAM);
+  const current = berlinToday(now).slice(0, 4);
+  if (given === undefined) return { year: current, invalid: undefined };
+  return /^\d{4}$/.test(given) ? { year: given, invalid: undefined } : { year: current, invalid: given };
+}
+
+/** The plan's entries due in `year`, by the text of their business date (`2027-…`), never through `Date`. */
+export const entriesInYear = <T extends { readonly paymentDate: string }>(entries: readonly T[], year: string): readonly T[] =>
+  entries.filter((entry) => entry.paymentDate.startsWith(`${year}-`));
+
+/** The year before or after a four-digit year (`2027` → `2026`, `2028`); undefined beyond 1000–9999. */
+export function neighbourYear(year: string, step: -1 | 1): string | undefined {
+  if (!/^\d{4}$/.test(year)) return undefined;
+  const next = Number(year) + step;
+  return next < 1000 || next > 9999 ? undefined : String(next);
+}

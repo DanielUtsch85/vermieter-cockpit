@@ -3,7 +3,8 @@ import { formatBusinessDate } from '../../format/dates';
 import { DateText, MoneyText } from '../format';
 import { Link } from '../Link';
 import type { Loadable } from '../RealmChoice';
-import { LoadingState, ReadProblem } from '../states';
+import { LoadingState, Notice, ReadProblem } from '../states';
+import { entriesInYear, neighbourYear } from '../../financing/figure-params';
 import { endReasonText, PLAN_SOURCE } from './figure-labels';
 import { amountCellClass, FigureCell, FigureTable, figureRowClass, FlagList, SourceNote } from './figure-parts';
 import { DataRow } from './form-parts';
@@ -18,6 +19,11 @@ const day = (value: string) => formatBusinessDate(value) ?? value;
  */
 export function PlanTab(props: {
   readonly schedule: Loadable<LoanScheduleDto>;
+  /** The year whose entries are listed (`?jahr=`); summary and rebasing always cover the whole plan. */
+  readonly year: string;
+  /** A `jahr` of the URL that is no year: named, and the current year is shown instead. */
+  readonly invalidYear: string | undefined;
+  readonly yearHref: (year: string) => string;
   readonly onRetry: () => void;
   readonly termsHref: string;
   readonly transactionHref: (transactionId: string) => string;
@@ -40,21 +46,14 @@ export function PlanTab(props: {
       ) : schedule.status === 'error' ? (
         <ReadProblem error={schedule.error} onRetry={props.onRetry} />
       ) : (
-        <PlanView plan={schedule.data} termsHref={props.termsHref} transactionHref={props.transactionHref} />
+        <PlanView {...props} plan={schedule.data} />
       )}
     </section>
   );
 }
 
-function PlanView({
-  plan,
-  termsHref,
-  transactionHref,
-}: {
-  readonly plan: LoanScheduleDto;
-  readonly termsHref: string;
-  readonly transactionHref: (id: string) => string;
-}) {
+function PlanView(props: Parameters<typeof PlanTab>[0] & { readonly plan: LoanScheduleDto }) {
+  const { plan, termsHref, transactionHref } = props;
   const { summary, rebasedOn } = plan;
   return (
     <>
@@ -102,18 +101,59 @@ function PlanView({
       ) : plan.items.length === 0 ? (
         <p className="text-muted">Der Plan hat keine Zahlungen.</p>
       ) : (
+        <YearEntries {...props} />
+      )}
+    </>
+  );
+}
+
+/**
+ * The entries of one year (Entscheidung des Projektinhabers, 2026-12-06, zu #414 Frage 2): a filter of the page only, by
+ * the text of each due date; the plan read is the whole one. „Vorjahr“ and „Folgejahr“ keep the year in the URL. A year
+ * without an entry says so and where the plan runs (§4.4: a reasoned empty state).
+ */
+function YearEntries(props: Parameters<typeof PlanView>[0]) {
+  const { plan, year } = props;
+  const entries = entriesInYear(plan.items, year);
+  const previous = neighbourYear(year, -1);
+  const next = neighbourYear(year, 1);
+  const first = plan.summary.firstPaymentDate;
+  const last = plan.summary.lastPaymentDate;
+  return (
+    <section aria-labelledby="plan-jahr" className="flex flex-col gap-3">
+      <h3 id="plan-jahr" className="font-semibold">{`Zahlungen im Jahr ${year}`}</h3>
+      {props.invalidYear !== undefined && (
+        <Notice tone="warning">
+          <p>{`„${props.invalidYear}“ ist kein Jahr; gezeigt wird das laufende Jahr ${year}.`}</p>
+        </Notice>
+      )}
+      <nav aria-label="Jahre des Plans" className="flex flex-wrap gap-4">
+        {previous !== undefined && <Link href={props.yearHref(previous)}>Vorjahr</Link>}
+        {next !== undefined && <Link href={props.yearHref(next)}>Folgejahr</Link>}
+      </nav>
+      {entries.length === 0 ? (
+        <p>
+          {`Im Jahr ${year} ist keine Zahlung geplant; der Plan läuft vom ${first === null ? 'unbekannt' : day(first)} bis zum ${last === null ? 'unbekannt' : day(last)}.`}
+          {first !== null && first.slice(0, 4) !== year && (
+            <>
+              {' '}
+              <Link href={props.yearHref(first.slice(0, 4))}>Zum ersten Planjahr</Link>
+            </>
+          )}
+        </p>
+      ) : (
         <div className="rounded-card border border-border p-4 lg:p-0">
           <FigureTable
-            caption={`Planeinträge, ${plan.items.length} Zahlungen`}
+            caption={`Planeinträge ${year}, ${entries.length} ${entries.length === 1 ? 'Zahlung' : 'Zahlungen'}`}
             heads={['Nr. und Zahlungstag', 'Restschuld vorher', 'Zinsen', 'Tilgung', 'Rate', 'Restschuld danach']}
           >
-            {plan.items.map((entry) => (
-              <Entry key={entry.number} entry={entry} transactionHref={transactionHref} />
+            {entries.map((entry) => (
+              <Entry key={entry.number} entry={entry} transactionHref={props.transactionHref} />
             ))}
           </FigureTable>
         </div>
       )}
-    </>
+    </section>
   );
 }
 

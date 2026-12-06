@@ -69,8 +69,8 @@ describe('plan, remaining debt and payments as the backend derives them (#409 ac
     const loanId = await loanWithTermsAndSet();
     bookFirstRate(loanId);
 
-    fireEvent.click(screen.getByRole('link', { name: 'Plan' }));
-    const table = await screen.findByRole('table', { name: /^Planeinträge, \d+ Zahlungen$/ });
+    await go(`${loanPath(REALM_A, loanId, 'plan')}?jahr=2026`);
+    const table = await screen.findByRole('table', { name: 'Planeinträge 2026, 11 Zahlungen' });
     const first = within(table).getAllByRole('row')[1];
     expect(first?.textContent).toBe(`1. · 28.02.2026${euro('250.000,00')}${euro('718,75')}${euro('416,67')}${euro('1.135,42')}${euro('249.583,33')}`);
     const flag = screen.getByRole('list', { name: 'Hinweise zu Zahlung 1' });

@@ -14,7 +14,7 @@ import {
 } from '../../api/loans';
 import { createBalanceStatement, getLoanPayments, getLoanSchedule, getRemainingDebt, listBalanceStatements } from '../../api/loan-figures';
 import { listPropertyReferences } from '../../api/transactions';
-import { asOfSearch, readAsOf, readYear, yearSearch } from '../../financing/figure-params';
+import { asOfSearch, readAsOf, readPlanYear, readYear, yearSearch } from '../../financing/figure-params';
 import { readLoanListParams, toLoanApiQuery, toLoanSearch, type LoanListParams } from '../../financing/loan-list-params';
 import { navigate } from '../../navigation';
 import { realmKey } from '../../query';
@@ -235,9 +235,13 @@ function PlanPart(props: LoanPageProps) {
     queryKey: financingKeys.schedule(props.realmId, props.epoch, props.loanId),
     queryFn: ({ signal }) => getLoanSchedule(props.client, props.loanId, signal),
   });
+  const { year, invalid } = readPlanYear(props.search, (props.now ?? (() => new Date()))());
   return (
     <PlanTab
       schedule={schedule}
+      year={year}
+      invalidYear={invalid}
+      yearHref={(next) => loanPath(props.realmId, props.loanId, 'plan', yearSearch(next))}
       onRetry={() => void schedule.refetch()}
       termsHref={loanPath(props.realmId, props.loanId, 'konditionen')}
       transactionHref={(id) => transactionPath(props.realmId, id)}

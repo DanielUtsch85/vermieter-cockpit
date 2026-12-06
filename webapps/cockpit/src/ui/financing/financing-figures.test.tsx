@@ -36,6 +36,7 @@ const PAYMENTS = `GET /api/v1/loans/${LOAN}/payments`;
 const SETS_GET = `GET /api/v1/loans/${LOAN}/allocations`;
 const PROPERTIES = 'GET /api/v1/property-references';
 const urlOf = (calls: ReturnType<typeof financingArea>['calls'], route: string) => callsOf(calls, route).map((call) => call.url);
+const PLAN_2027 = `${loanPath(REALM_A, LOAN, 'plan')}?jahr=2027`;
 const objects = () => json(200, page([property(), property({ propertyReferenceId: PROPERTY_2, displayName: 'Testhaus Wohnung 2' })]));
 
 beforeEach(() => window.history.pushState(null, '', '/'));
@@ -43,9 +44,9 @@ afterEach(cleanup);
 
 describe('the tab „Plan“ (api-design.md §41.4)', () => {
   it('the plan as the server sent it: its source, the summary, the fixed-rate end as a planned value and every entry', async () => {
-    const { calls } = financingArea({ [LOAN_GET]: [() => json(200, loan())], [SCHEDULE]: [() => json(200, schedule())] }, loanPath(REALM_A, LOAN, 'plan'));
+    const { calls } = financingArea({ [LOAN_GET]: [() => json(200, loan())], [SCHEDULE]: [() => json(200, schedule())] }, PLAN_2027);
     const plan = await screen.findByRole('region', { name: 'Tilgungsplan' });
-    await within(plan).findByRole('table', { name: 'Planeinträge, 2 Zahlungen' });
+    await within(plan).findByRole('table', { name: 'Planeinträge 2027, 2 Zahlungen' });
     expect(urlOf(calls, SCHEDULE)).toEqual([`/api/v1/loans/${LOAN}/schedule`]);
     expect(plan.textContent).toContain('Plan aus Konditionen');
     expect(plan.textContent).toContain('kein Bankauszug');
@@ -94,7 +95,7 @@ describe('the tab „Plan“ (api-design.md §41.4)', () => {
             ),
         ],
       },
-      loanPath(REALM_A, LOAN, 'plan'),
+      PLAN_2027,
     );
     const flags = await screen.findByRole('list', { name: 'Hinweise zu Zahlung 1' });
     const items = within(flags).getAllByRole('listitem');
@@ -138,7 +139,7 @@ describe('the tab „Plan“ (api-design.md §41.4)', () => {
             ),
         ],
       },
-      loanPath(REALM_A, LOAN, 'plan'),
+      PLAN_2027,
     );
     expect(await screen.findByRole('link', { name: 'Konditionen erfassen' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Konditionen erfassen' }).getAttribute('href')).toBe(loanPath(REALM_A, LOAN, 'konditionen'));
@@ -149,10 +150,7 @@ describe('the tab „Plan“ (api-design.md §41.4)', () => {
   });
 
   it('Realm isolation: a plan of another Loan is refused; a Loan of another Realm shows no plan at all', async () => {
-    const { calls } = financingArea(
-      { [LOAN_GET]: [() => json(200, loan())], [SCHEDULE]: [() => json(200, schedule({ loanId: LOAN_OTHER }))] },
-      loanPath(REALM_A, LOAN, 'plan'),
-    );
+    const { calls } = financingArea({ [LOAN_GET]: [() => json(200, loan())], [SCHEDULE]: [() => json(200, schedule({ loanId: LOAN_OTHER }))] }, PLAN_2027);
     expect(await screen.findByText('Unerwartete Antwort')).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
     expect(callsOf(calls, SCHEDULE)).toHaveLength(1);
@@ -160,6 +158,58 @@ describe('the tab „Plan“ (api-design.md §41.4)', () => {
     const other = financingArea({ [LOAN_GET]: [() => json(200, loan({ mreRealmId: REALM_B }))] }, loanPath(REALM_A, LOAN, 'plan'));
     expect(await screen.findByText('Antwort eines anderen Bestands')).toBeTruthy();
     expect(callsOf(other.calls, SCHEDULE)).toHaveLength(0);
+  });
+});
+
+describe('the year of the tab „Plan“ (Entscheidung des Projektinhabers, 2026-12-06, zu #414 Frage 2)', () => {
+  const threeYears = () =>
+    json(
+      200,
+      schedule({
+        items: [
+          scheduleEntry(),
+          scheduleEntry({ number: 2, paymentDate: '2027-12-31' }),
+          scheduleEntry({ number: 3, paymentDate: '2028-01-31' }),
+          scheduleEntry({ number: 4, paymentDate: '2030-01-31' }),
+        ],
+        summary: { ...schedule().summary, payments: 4, lastPaymentDate: '2030-01-31' },
+      }),
+    );
+  const rowsOf = (year: string, count: string) =>
+    within(screen.getByRole('table', { name: `Planeinträge ${year}, ${count}` }))
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => row.textContent?.slice(0, 15));
+
+  it('without a year the current year in Berlin (not UTC); Vorjahr and Folgejahr keep the year in the URL; the plan is read once, whole', async () => {
+    const { calls } = financingArea({ [LOAN_GET]: [() => json(200, loan())], [SCHEDULE]: [threeYears] }, loanPath(REALM_A, LOAN, 'plan'));
+    // financing.test-support.tsx: 31.12.2027 23:30 UTC is already 2028 in Berlin.
+    await screen.findByRole('table', { name: 'Planeinträge 2028, 1 Zahlung' });
+    expect(rowsOf('2028', '1 Zahlung')).toEqual(['3. · 31.01.2028']);
+    expect(screen.getByRole('heading', { level: 3, name: 'Zahlungen im Jahr 2028' })).toBeTruthy();
+    const years = screen.getByRole('navigation', { name: 'Jahre des Plans' });
+    expect(within(years).getByRole('link', { name: 'Vorjahr' }).getAttribute('href')).toBe(`${loanPath(REALM_A, LOAN, 'plan')}?jahr=2027`);
+    expect(within(years).getByRole('link', { name: 'Folgejahr' }).getAttribute('href')).toBe(`${loanPath(REALM_A, LOAN, 'plan')}?jahr=2029`);
+    fireEvent.click(within(years).getByRole('link', { name: 'Vorjahr' }));
+    await screen.findByRole('table', { name: 'Planeinträge 2027, 2 Zahlungen' });
+    expect(window.location.search).toBe('?jahr=2027');
+    expect(rowsOf('2027', '2 Zahlungen')).toEqual(['1. · 31.01.2027', '2. · 31.12.2027']);
+    // The summary covers the whole plan whatever the year; the filter is the page's only.
+    expect(screen.getByLabelText('Zusammenfassung des Plans').textContent).toContain('Zahlungen im Plan4');
+    expect(urlOf(calls, SCHEDULE)).toEqual([`/api/v1/loans/${LOAN}/schedule`]);
+  });
+
+  it('a year without an entry says so and where the plan runs, with a way to its first year', async () => {
+    financingArea({ [LOAN_GET]: [() => json(200, loan())], [SCHEDULE]: [threeYears] }, `${loanPath(REALM_A, LOAN, 'plan')}?jahr=2029`);
+    expect(await screen.findByText('Im Jahr 2029 ist keine Zahlung geplant; der Plan läuft vom 31.01.2027 bis zum 31.01.2030.', { exact: false })).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Zum ersten Planjahr' }).getAttribute('href')).toBe(`${loanPath(REALM_A, LOAN, 'plan')}?jahr=2027`);
+  });
+
+  it('a jahr that is no year is named, and the current year is shown', async () => {
+    financingArea({ [LOAN_GET]: [() => json(200, loan())], [SCHEDULE]: [threeYears] }, `${loanPath(REALM_A, LOAN, 'plan')}?jahr=20x8`);
+    expect(await screen.findByText('„20x8“ ist kein Jahr; gezeigt wird das laufende Jahr 2028.')).toBeTruthy();
+    expect(rowsOf('2028', '1 Zahlung')).toEqual(['3. · 31.01.2028']);
   });
 });
 
@@ -360,6 +410,21 @@ describe('the tab „Zahlungen“ (api-design.md §41.6)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Anzeigen' }));
     expect((await screen.findByLabelText('Zahlungen 2030 insgesamt')).textContent).toContain('Keine bestätigte Zahlung in diesem Jahr');
     expect(window.location.search).toBe('?jahr=2030');
+  });
+
+  it('a year without amounts per property says so; the block stays (§4.4)', async () => {
+    financingArea(
+      {
+        [LOAN_GET]: [() => json(200, loan())],
+        [SETS_GET]: [() => json(200, { items: [allocationSet()] })],
+        [PROPERTIES]: [objects],
+        [PAYMENTS]: [() => json(200, payments({ payments: 0 })), () => json(200, payments({ payments: 0, items: [], outsideLetting: null }))],
+      },
+      `${loanPath(REALM_A, LOAN, 'zahlungen')}?jahr=2027`,
+    );
+    expect(await screen.findByText('Keine Beträge je Objekt in diesem Jahr.')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Zahlungen je Objekt' })).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
   });
 
   it('a refused year is bound to „Jahr“; LOAN_NOT_ALLOCATED names the booking day; another year in the answer is refused', async () => {
