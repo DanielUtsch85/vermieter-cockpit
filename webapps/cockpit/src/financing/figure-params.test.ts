@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asOfSearch, berlinToday, readAsOf, readYear, stepYear, yearSearch } from './figure-params';
+import { asOfSearch, berlinToday, entriesInYear, neighbourYear, readAsOf, readPlanYear, readYear, stepYear, yearSearch } from './figure-params';
 import { checkStatement, EMPTY_STATEMENT_FORM } from './statement-draft';
 
 /**
@@ -39,6 +39,24 @@ describe('the day and the year in the URL', () => {
     expect(berlinToday(new Date('2027-06-30T22:30:00.000Z'))).toBe('2027-07-01');
     expect(berlinToday(new Date('2027-06-30T21:59:00.000Z'))).toBe('2027-06-30');
     expect(readYear('', new Date('2027-12-31T23:30:00.000Z'))).toBe('2028');
+  });
+});
+
+describe('the year of the plan (Entscheidung des Projektinhabers, 2026-12-06, zu #414 Frage 2)', () => {
+  it('a four-digit jahr is taken; none is the current year in Berlin; anything else is named and replaced by it', () => {
+    const now = new Date('2027-12-31T23:30:00.000Z');
+    expect(readPlanYear('?jahr=2031', now)).toEqual({ year: '2031', invalid: undefined });
+    expect(readPlanYear('', now)).toEqual({ year: '2028', invalid: undefined });
+    expect(readPlanYear('?jahr=27', now)).toEqual({ year: '2028', invalid: '27' });
+    expect(neighbourYear('2027', -1)).toBe('2026');
+    expect(neighbourYear('2099', 1)).toBe('2100');
+    expect(neighbourYear('9999', 1)).toBeUndefined();
+  });
+
+  it('entries by the text of their due date: only that year, not the years before or after', () => {
+    const entries = ['2026-12-31', '2027-01-01', '2027-12-31', '2028-01-01'].map((paymentDate) => ({ paymentDate }));
+    expect(entriesInYear(entries, '2027').map((e) => e.paymentDate)).toEqual(['2027-01-01', '2027-12-31']);
+    expect(entriesInYear(entries, '2029')).toEqual([]);
   });
 });
 
