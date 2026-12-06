@@ -207,7 +207,7 @@ describe('step 1, a Realm in the URL (§47.2 point 3, ui-guide.md §7.3)', () =>
   });
 
   it('a path that is no page of the cockpit is not found, never another Realm', async () => {
-    const html = render(await signedIn(), `/cockpit/r/${A}/finanzierung`);
+    const html = render(await signedIn(), `/cockpit/r/${A}/kautionen`);
     expect(html).toContain('Seite nicht gefunden');
     expect(html).not.toContain('Hauptnavigation');
   });

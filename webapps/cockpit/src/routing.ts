@@ -12,13 +12,17 @@
  *   /cockpit/r/<realmId>/mietabgleich/termin/<mreTenantId>/<mreRentTerm>   the coverage of one MRE rent term (step 6)
  *   /cockpit/r/<realmId>/einrichtung/konto     „Konto anlegen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/einrichtung/objekte   „Objekte verknüpfen“, a sub-page of the overview (Issue #365)
+ *   /cockpit/r/<realmId>/finanzierung/neu                    „Darlehen anlegen“ (Issue #409, step F1)
+ *   /cockpit/r/<realmId>/finanzierung/<loanId>               one Loan, tab „Überblick“ (ui-guide.md §6.8)
+ *   /cockpit/r/<realmId>/finanzierung/<loanId>/konditionen   its tab „Konditionen“
+ *   /cockpit/r/<realmId>/finanzierung/<loanId>/zuordnung     its tab „Zuordnung“
  *
  * The list's filters and page are the search part of the area's URL (transactions/list-params.ts).
  * „Alle Zeilen“ of an import's row table is `?zeilen=alle` of the import's URL (imports/row-view.ts).
  */
 export const BASE_PATH = '/cockpit/';
 
-export type AreaId = 'uebersicht' | 'buchungen' | 'import' | 'mietabgleich';
+export type AreaId = 'uebersicht' | 'buchungen' | 'import' | 'mietabgleich' | 'finanzierung';
 
 export interface Area {
   readonly id: AreaId;
@@ -32,7 +36,10 @@ export interface Area {
   readonly available?: string;
 }
 
-/** Version 1: exactly the P0 areas and the overview as working navigation (ui-guide.md §3.1, decision of 30.10.2026). */
+/**
+ * Version 1: the P0 areas and the overview as working navigation (ui-guide.md §3.1, decision of 30.10.2026). The P1
+ * areas follow in the order of §3.1, each when it is done: „Finanzierung“ with step F1 of Issue #409.
+ */
 export const AREAS: readonly Area[] = [
   { id: 'uebersicht', label: 'Übersicht', segment: '' },
   {
@@ -47,6 +54,12 @@ export const AREAS: readonly Area[] = [
     label: 'Mietabgleich',
     segment: 'mietabgleich',
     available: 'Vorschläge ermitteln und prüfen, Zuordnung bestätigen, an MRE übertragen, aufheben und aus MRE entfernen, Abdeckung je Termin',
+  },
+  {
+    id: 'finanzierung',
+    label: 'Finanzierung',
+    segment: 'finanzierung',
+    available: 'Darlehen anlegen und lesen, Konditionen erfassen, Zuordnung zu Objekten',
   },
 ];
 
@@ -73,6 +86,15 @@ export type SetupPage = 'konto' | 'objekte';
 const SETUP_SEGMENT = 'einrichtung';
 const SETUP_PAGES: readonly SetupPage[] = ['konto', 'objekte'];
 
+/**
+ * The tabs of one Loan in step F1 (ui-guide.md §6.8; Issue #409): „Überblick“ is the Loan's own path, the others a
+ * segment after it. Plan, Zahlungen and Bankbestätigungen come with step F2 and have no path before.
+ */
+export type LoanTab = 'ueberblick' | 'konditionen' | 'zuordnung';
+const LOAN_TAB_SEGMENTS: Readonly<Record<Exclude<LoanTab, 'ueberblick'>, string>> = { konditionen: 'konditionen', zuordnung: 'zuordnung' };
+/** „Darlehen anlegen“: a literal segment, never a Loan id (ids are UUIDs). */
+const NEW_LOAN_SEGMENT = 'neu';
+
 export type Route =
   | { readonly kind: 'realmChoice' }
   | {
@@ -84,6 +106,11 @@ export type Route =
       readonly reconciliationId?: string;
       readonly rentTerm?: RentTermKey;
       readonly setup?: SetupPage;
+      /** A Loan of the Finanzierung area and the tab shown. */
+      readonly loanId?: string;
+      readonly loanTab?: LoanTab;
+      /** „Darlehen anlegen“ of the Finanzierung area. */
+      readonly newLoan?: true;
     }
   | { readonly kind: 'notFound' };
 
@@ -108,6 +135,7 @@ export function parseRoute(pathname: string): Route {
     if (!MRE_TENANT_ID.test(mreTenantId) || !MRE_RENT_TERM.test(mreRentTerm)) return { kind: 'notFound' };
     return { kind: 'area', realmId, area, rentTerm: { mreTenantId, mreRentTerm } };
   }
+  if (area.id === 'finanzierung') return loanRoute(realmId, area, rest);
   const [id, ...more] = rest;
   if (more.length > 0 || id === undefined || !RESOURCE_ID.test(id)) return { kind: 'notFound' };
   if (area.id === 'buchungen') return { kind: 'area', realmId, area, transactionId: id.toLowerCase() };
@@ -116,12 +144,34 @@ export function parseRoute(pathname: string): Route {
   return { kind: 'notFound' };
 }
 
+function loanRoute(realmId: string, area: Area, rest: readonly string[]): Route {
+  const [id, tabSegment, ...extra] = rest;
+  if (id === undefined || extra.length > 0) return { kind: 'notFound' };
+  if (id === NEW_LOAN_SEGMENT) return tabSegment === undefined ? { kind: 'area', realmId, area, newLoan: true } : { kind: 'notFound' };
+  if (!RESOURCE_ID.test(id)) return { kind: 'notFound' };
+  const loanId = id.toLowerCase();
+  if (tabSegment === undefined) return { kind: 'area', realmId, area, loanId, loanTab: 'ueberblick' };
+  const tab = (Object.keys(LOAN_TAB_SEGMENTS) as (keyof typeof LOAN_TAB_SEGMENTS)[]).find((candidate) => LOAN_TAB_SEGMENTS[candidate] === tabSegment);
+  return tab === undefined ? { kind: 'notFound' } : { kind: 'area', realmId, area, loanId, loanTab: tab };
+}
+
 export function areaPath(realmId: string, area: Area, search = ''): string {
   return `${BASE_PATH}r/${encodeURIComponent(realmId)}/${area.segment}${search}`;
 }
 
 export function transactionPath(realmId: string, transactionId: string): string {
   return `${BASE_PATH}r/${encodeURIComponent(realmId)}/buchungen/${encodeURIComponent(transactionId)}`;
+}
+
+/** One Loan of the Realm (Issue #409, step F1), on one of its tabs; „Überblick“ is the Loan's own path. */
+export function loanPath(realmId: string, loanId: string, tab: LoanTab = 'ueberblick'): string {
+  const base = `${BASE_PATH}r/${encodeURIComponent(realmId)}/finanzierung/${encodeURIComponent(loanId)}`;
+  return tab === 'ueberblick' ? base : `${base}/${LOAN_TAB_SEGMENTS[tab]}`;
+}
+
+/** „Darlehen anlegen“ (Issue #409, step F1). */
+export function newLoanPath(realmId: string): string {
+  return `${BASE_PATH}r/${encodeURIComponent(realmId)}/finanzierung/${NEW_LOAN_SEGMENT}`;
 }
 
 /** A setup page of the Realm: „Konto anlegen“ or „Objekte verknüpfen“ (Issue #365). */

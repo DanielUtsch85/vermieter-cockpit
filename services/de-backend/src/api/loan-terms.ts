@@ -58,7 +58,7 @@ const paymentInterval = zod3.transform(z.unknown(), (value, ctx) => {
   return z.NEVER;
 });
 
-const createBody = z
+export const createBody = z
   .object({
     validFrom: businessDate,
     interestRate: rate,

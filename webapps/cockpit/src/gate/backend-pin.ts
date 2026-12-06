@@ -75,4 +75,18 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   // „Aufteilungsvorschlag aus MRE“ and „Manuell zuordnen“. Both are reads; the typed id and key stay possible.
   ['GET', '/api/v1/rent-reconciliations/tenants'],
   ['GET', '/api/v1/rent-reconciliations/terms/:mreTenantId'],
+  // Finanzierung, step F1 (Issue #409; ui-guide.md §6.8): the Loans with their filters and one Loan, „Darlehen anlegen“,
+  // its terms and its allocation sets, each create with an `Idempotency-Key` of the intent (api-design.md §41.1–§41.3),
+  // and the Realm's Parties and Acquisitions that name lender, borrowers and the financed Acquisition (§19.1, §27.1).
+  // All routes are in the pinned inventory, and none of their DTOs changed since the pin (`git log c644974..` over
+  // loans.ts, loan-terms.ts, loan-allocations.ts, parties.ts, acquisitions.ts and domains/financing is empty): the pin stays.
+  ['GET', '/api/v1/loans'],
+  ['POST', '/api/v1/loans'],
+  ['GET', '/api/v1/loans/:loanId'],
+  ['GET', '/api/v1/loans/:loanId/terms'],
+  ['POST', '/api/v1/loans/:loanId/terms'],
+  ['GET', '/api/v1/loans/:loanId/allocations'],
+  ['POST', '/api/v1/loans/:loanId/allocations'],
+  ['GET', '/api/v1/parties'],
+  ['GET', '/api/v1/acquisitions'],
 ];

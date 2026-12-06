@@ -80,6 +80,9 @@ export function App({
           reconciliationId={route.reconciliationId}
           rentTerm={route.rentTerm}
           setup={route.setup}
+          loanId={route.loanId}
+          loanTab={route.loanTab}
+          newLoan={route.newLoan}
           search={search}
           path={path}
           epoch={state.epoch}

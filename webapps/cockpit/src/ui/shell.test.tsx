@@ -30,7 +30,7 @@ describe('app shell (ui-guide.md §3.2)', () => {
   const transactions = AREAS[1];
   if (overview === undefined || transactions === undefined) throw new Error('areas missing');
 
-  it('shows the navigation of version 1 with Realm links, the Realm and the session', () => {
+  it('shows the navigation (version 1 and Finanzierung, #409) with Realm links, the Realm and the session', () => {
     const html = render(
       <AppShell realmId={REALM} realmName="Bestand Nord" area={transactions} email="admin1@example.com" access={null}>
         <p>Inhalt</p>
@@ -42,7 +42,9 @@ describe('app shell (ui-guide.md §3.2)', () => {
     expect(html).toContain('Bestand Nord');
     expect(html).toContain('Angemeldet als admin1@example.com');
     expect(html).toContain('<h1 tabindex="-1" class="text-title font-semibold">Buchungen</h1>');
-    for (const later of ['Finanzierung', 'Kautionen', 'WEG', 'Steuern', 'Investment']) expect(html).not.toContain(later);
+    expect(html).toContain(`href="/cockpit/r/${REALM}/finanzierung"`);
+    // The P1 areas after Finanzierung appear when they are done (ui-guide.md §3.1); Steuern and Investment are not planned.
+    for (const later of ['Kautionen', 'WEG', 'Personen', 'Erwerbe', 'Steuern', 'Investment']) expect(html).not.toContain(later);
   });
 
   it('a Realm page waits for the access check of DE before it shows content', () => {

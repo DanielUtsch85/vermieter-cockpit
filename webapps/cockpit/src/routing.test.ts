@@ -4,6 +4,8 @@ import {
   areaPath,
   createRealmLock,
   importBatchPath,
+  loanPath,
+  newLoanPath,
   parseRoute,
   realmSwitchEffect,
   realmSwitching,
@@ -31,8 +33,8 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
     }
   });
 
-  it('version 1 has exactly the overview and the three P0 areas (ui-guide.md §3.1)', () => {
-    expect(AREAS.map((area) => area.label)).toEqual(['Übersicht', 'Buchungen', 'Import', 'Mietabgleich']);
+  it('the navigation is the overview, the three P0 areas and Finanzierung, the first P1 area, done with F1 (ui-guide.md §3.1, #409)', () => {
+    expect(AREAS.map((area) => area.label)).toEqual(['Übersicht', 'Buchungen', 'Import', 'Mietabgleich', 'Finanzierung']);
   });
 
   it('anything else is not found, never another Realm', () => {
@@ -41,7 +43,7 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
       '/cockpit/r',
       '/cockpit/r/',
       `/cockpit/x/${REALM}/`,
-      `/cockpit/r/${REALM}/finanzierung`,
+      `/cockpit/r/${REALM}/kautionen`,
       `/cockpit/r/${REALM}/buchungen/x`,
       `/cockpit/r/${REALM}/buchungen/${TX}/splits`,
       `/cockpit/r/${REALM}/import/${TX}/review-items`,
@@ -53,6 +55,14 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
       `/cockpit/r/${REALM}/mietabgleich/termin/64b7f0c2a1b2c3d4e5f60720/202603010`,
       `/cockpit/r/${REALM}/mietabgleich/termin/64b7f0c2a1b2c3d4e5f60720/2026030100/x`,
       `/cockpit/r/${REALM}/buchungen/termin/64b7f0c2a1b2c3d4e5f60720/2026030100`,
+      `/cockpit/r/${REALM}/finanzierung/x`,
+      `/cockpit/r/${REALM}/finanzierung/neu/x`,
+      `/cockpit/r/${REALM}/finanzierung/${TX}/plan`,
+      `/cockpit/r/${REALM}/finanzierung/${TX}/ueberblick`,
+      `/cockpit/r/${REALM}/finanzierung/${TX}/konditionen/x`,
+      `/cockpit/r/${REALM}/finanzierung/termin/64b7f0c2a1b2c3d4e5f60720/2026030100`,
+      `/cockpit/r/${REALM}/buchungen/neu`,
+      `/cockpit/r/${REALM}/buchungen/${TX}/konditionen`,
       `/cockpit/r/${REALM}/${TX}`,
       `/cockpit/r/${REALM}//${TX}`,
       `/cockpit/r/${REALM}/buchungen/${TX}x`,
@@ -119,6 +129,34 @@ describe('step 6: a rent reconciliation and an MRE rent term have their own URL 
   });
 });
 
+describe('Finanzierung F1: a Loan, its tabs and „Darlehen anlegen“ have their own URL (ui-guide.md §3.2, §6.8; #409)', () => {
+  const financing = AREAS[4];
+
+  it('the Loan path round-trips on each tab; the id is read in lower case; „Überblick“ is the Loan path itself', () => {
+    expect(financing?.id).toBe('finanzierung');
+    expect(loanPath(REALM, TX)).toBe(`/cockpit/r/${REALM}/finanzierung/${TX}`);
+    expect(loanPath(REALM, TX, 'konditionen')).toBe(`/cockpit/r/${REALM}/finanzierung/${TX}/konditionen`);
+    expect(loanPath(REALM, TX, 'zuordnung')).toBe(`/cockpit/r/${REALM}/finanzierung/${TX}/zuordnung`);
+    for (const tab of ['ueberblick', 'konditionen', 'zuordnung'] as const) {
+      expect(parseRoute(loanPath(REALM, TX, tab))).toEqual({ kind: 'area', realmId: REALM, area: financing, loanId: TX, loanTab: tab });
+      expect(parseRoute(`${loanPath(REALM, TX.toUpperCase(), tab)}/`)).toEqual({ kind: 'area', realmId: REALM, area: financing, loanId: TX, loanTab: tab });
+    }
+  });
+
+  it('„Darlehen anlegen“ is the literal segment neu, never a Loan id', () => {
+    expect(newLoanPath(REALM)).toBe(`/cockpit/r/${REALM}/finanzierung/neu`);
+    expect(parseRoute(newLoanPath(REALM))).toEqual({ kind: 'area', realmId: REALM, area: financing, newLoan: true });
+    expect(parseRoute(newLoanPath(REALM))).not.toHaveProperty('loanId');
+  });
+
+  it('counter-check: a Loan id is no Transaction, import or reconciliation, and their ids are no Loan', () => {
+    for (const key of ['transactionId', 'importBatchId', 'reconciliationId', 'rentTerm', 'setup'])
+      expect(parseRoute(loanPath(REALM, TX))).not.toHaveProperty(key);
+    for (const path of [transactionPath(REALM, TX), importBatchPath(REALM, TX), reconciliationPath(REALM, TX)])
+      expect(parseRoute(path)).not.toHaveProperty('loanId');
+  });
+});
+
 describe('the Realm lock reloads the page (review of #322, hint 1)', () => {
   it('a route of another Realm than the document is switching; its effect reloads exactly once', () => {
     const lock = createRealmLock();
@@ -133,7 +171,7 @@ describe('the Realm lock reloads the page (review of #322, hint 1)', () => {
   it('counter-check: the document Realm, the choice and a page not found never reload', () => {
     const lock = createRealmLock();
     let reloads = 0;
-    for (const path of [`/cockpit/r/${REALM}/`, '/cockpit/', `/cockpit/r/${OTHER}/finanzierung`, `/cockpit/r/${REALM}/buchungen/${TX}`]) {
+    for (const path of [`/cockpit/r/${REALM}/`, '/cockpit/', `/cockpit/r/${OTHER}/kautionen`, `/cockpit/r/${REALM}/buchungen/${TX}`]) {
       realmSwitchEffect(realmSwitching(parseRoute(path), lock), () => (reloads += 1))();
     }
     realmSwitchEffect(realmSwitching(undefined, lock), () => (reloads += 1))();

@@ -2,6 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '../api/errors';
 import { describeFieldError } from './error-text';
 import {
+  acquisitionStatusText,
+  basisText,
+  closingReasonText,
+  entryStatusLabel,
+  financingRefusalText,
+  intervalText,
+  loanStatusLabel,
+  repaymentModelText,
+} from './financing/financing-labels';
+import {
   ambiguityText,
   batchStatusText,
   importRefusalText,
@@ -50,6 +60,19 @@ const TABLES: readonly (readonly [table: string, actual: (key: string) => unknow
   ['import ROW_FIELDS', (k) => rowFieldText(k), (k) => `Unbekanntes Feld (${k})`],
   ['import IMPORT_ERROR', (k) => importRefusalText(new ApiError(422, 'IMPORT_ERROR', 'x', { reason: k }))[0], (k) => `Grund ${k}.`],
   ['import IBAN_REASONS', (k) => importRefusalText(new ApiError(422, 'ACCOUNT_IBAN_MISMATCH', 'x', { reason: k }))[0], (k) => `Grund ${k}.`],
+  ['financing LOAN_STATUS', (k) => loanStatusLabel(k).text, (k) => `Unbekannter Status (${k})`],
+  ['financing ENTRY_STATUS', (k) => entryStatusLabel(k).text, (k) => `Unbekannter Status (${k})`],
+  ['financing REPAYMENT_MODEL', (k) => repaymentModelText(k), (k) => `Unbekannte Tilgungsart (${k})`],
+  ['financing BASIS', (k) => basisText(k), (k) => `Unbekannte Grundlage (${k})`],
+  ['financing CLOSING_REASON', (k) => closingReasonText(k), (k) => `Unbekannter Grund (${k})`],
+  ['financing ACQUISITION_STATUS', (k) => acquisitionStatusText(k), (k) => `unbekannter Status (${k})`],
+  ['financing INTERVAL', (k) => intervalText(k as unknown as number), (k) => `alle ${k} Monate`],
+  ['financing UNPROCESSABLE', (k) => financingRefusalText(new ApiError(422, k, 'x'), 'Nichts'), (k) => `Nichts: der Server hat die Angaben abgelehnt (${k}).`],
+  [
+    'financing CONFLICT_REASONS',
+    (k) => financingRefusalText(new ApiError(409, 'CONFLICT', 'x', { reason: k }), 'Nichts'),
+    () => 'Nichts: derselbe Vorgang wurde schon mit anderen Angaben gesendet. Bitte die Liste prüfen und bei Bedarf neu erfassen.',
+  ],
   ['error-text SPECIAL_FIELD_NAMES and FIELD_CODE_TEXTS', (k) => describeFieldError({ field: k, code: k }), (k) => ({ name: k, text: `Code ${k}` })],
 ];
 

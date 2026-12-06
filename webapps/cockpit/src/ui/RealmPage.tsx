@@ -4,12 +4,13 @@ import { createDeClient } from '../api/client';
 import { ApiError } from '../api/errors';
 import { fetchHealth, type HealthDto } from '../api/health';
 import { realmKey } from '../query';
-import { leaveRealm, type Area, type RentTermKey, type SetupPage } from '../routing';
+import { leaveRealm, type Area, type LoanTab, type RentTermKey, type SetupPage } from '../routing';
 import { useSession } from '../session/use-session';
 import { AppShell } from './AppShell';
 import { OverviewPage } from './OverviewPage';
 import { useRealms } from './RealmChoice';
 import { ErrorState, LoadingState, secondaryButtonClass } from './states';
+import { FinancingArea } from './financing/FinancingArea';
 import { ImportArea } from './imports/ImportArea';
 import { RentArea } from './rent/RentArea';
 import { AccountSetup } from './setup/AccountSetup';
@@ -35,6 +36,11 @@ export function RealmPage(props: {
   readonly rentTerm?: RentTermKey | undefined;
   /** A setup page of the overview (`…/einrichtung/konto`, `…/einrichtung/objekte`; Issue #365). */
   readonly setup?: SetupPage | undefined;
+  /** A Loan of the Finanzierung area and its tab (`…/finanzierung/<loanId>[/konditionen|/zuordnung]`; Issue #409). */
+  readonly loanId?: string | undefined;
+  readonly loanTab?: LoanTab | undefined;
+  /** „Darlehen anlegen“ (`…/finanzierung/neu`). */
+  readonly newLoan?: boolean | undefined;
   /** The URL's search part: the list's filters and page, the import's „Alle Zeilen“. */
   readonly search?: string;
   /** The URL's path: the focus moves to the page title when it changes (AppShell). */
@@ -76,6 +82,9 @@ function AreaContent(props: {
   readonly reconciliationId?: string | undefined;
   readonly rentTerm?: RentTermKey | undefined;
   readonly setup?: SetupPage | undefined;
+  readonly loanId?: string | undefined;
+  readonly loanTab?: LoanTab | undefined;
+  readonly newLoan?: boolean | undefined;
   readonly search?: string;
   readonly epoch: number;
   readonly health: HealthDto;
@@ -100,6 +109,18 @@ function AreaContent(props: {
           epoch={props.epoch}
           reconciliationId={props.reconciliationId}
           rentTerm={props.rentTerm}
+          search={props.search ?? ''}
+        />
+      );
+    case 'finanzierung':
+      return (
+        <FinancingArea
+          client={props.client}
+          realmId={props.realmId}
+          epoch={props.epoch}
+          loanId={props.loanId}
+          loanTab={props.loanTab}
+          newLoan={props.newLoan === true}
           search={props.search ?? ''}
         />
       );

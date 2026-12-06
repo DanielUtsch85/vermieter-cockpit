@@ -57,6 +57,17 @@ const FIELD_CODE_TEXTS: Readonly<Record<string, string>> = {
   UNSUPPORTED_CURRENCY: 'Währung wird nicht unterstützt',
   CURRENCY_MISMATCH: 'Währungen passen nicht zusammen',
   INVALID_RANGE: 'Ende liegt vor dem Beginn',
+  NOT_SUPPORTED: 'wird nicht unterstützt',
+  // Financing (api-design.md §41.1–§41.3, §58V; Issue #409, step F1).
+  NOT_POSITIVE: 'muss größer als 0 sein',
+  DUPLICATE: 'doppelt angegeben',
+  LENDER_IS_BORROWER: 'der Kreditgeber kann nicht zugleich Darlehensnehmer sein',
+  BEFORE_START_DATE: 'liegt vor dem Vertragsdatum',
+  NOT_AFTER_DISBURSEMENT: 'muss nach der Auszahlung liegen (ohne Auszahlung: nach dem Vertragsdatum)',
+  BEFORE_VALID_FROM: 'liegt vor „Gültig ab“',
+  NOT_ALLOWED_FOR_MODEL: 'bei dieser Tilgungsart nicht vorgesehen',
+  NOT_ALLOWED_FOR_BASIS: 'bei dieser Grundlage der Zuordnung nicht vorgesehen',
+  SHARE_SUM_NOT_ONE: 'die Anteile ergeben zusammen nicht genau 1',
 };
 
 /** The names that are no input of the request: the whole body, the whole query, the empty name of `?=1` or `{"":1}`. */
