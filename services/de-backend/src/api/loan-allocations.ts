@@ -50,7 +50,7 @@ const outsideShare = zod3.transform(z.string(), (value, ctx) => {
 /** §58V rule 4: 1–10 references of 1–500 characters, trimmed. */
 export const MAX_USE_EVIDENCE = 10;
 
-const createBody = z
+export const createBody = z
   .object({
     validFrom: businessDate,
     basis: z.enum(ALLOCATION_BASES).default('MANUAL'),

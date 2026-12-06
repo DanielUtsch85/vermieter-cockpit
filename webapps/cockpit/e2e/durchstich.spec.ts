@@ -3,6 +3,8 @@ import { expectAccess, expectNoSideScroll, realmPath, signIn } from './session';
 import {
   ACCOUNT_IBAN,
   ACCOUNT_NAME,
+  BORROWER_NAME,
+  LENDER_NAME,
   CREATED_ACCOUNT_IBAN,
   CREATED_ACCOUNT_NAME,
   mrePayments,
@@ -27,7 +29,7 @@ import {
 const NBSP = ' ';
 const euro = (amount: string) => `${amount}${NBSP}€`;
 
-async function nav(page: Page, area: 'Buchungen' | 'Import' | 'Mietabgleich') {
+async function nav(page: Page, area: 'Buchungen' | 'Import' | 'Mietabgleich' | 'Finanzierung') {
   await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: area }).click();
   await expect(page.getByRole('heading', { level: 1, name: area })).toBeVisible();
 }
@@ -264,4 +266,87 @@ test('import, review items, split from the MRE proposal, confirm, rent suggestio
   await nav(page, 'Buchungen');
   await expect(page.getByText('Miete zugeordnet', { exact: true })).toHaveCount(1);
   await expect(page.getByText('Miete nicht zugeordnet', { exact: true })).toHaveCount(0);
+});
+
+/**
+ * Finanzierung, step F1 (Issue #409; ui-guide.md §6.8): a Loan created in the browser with its confirmation step, one
+ * period of terms and one allocation set on the seed's linked property, each a `POST` with its `Idempotency-Key`, and
+ * every new view without side scroll at 390 px. Lender and borrower are the seed's Parties (no Personen area yet).
+ * The jsdom Durchstich (src/durchstich/durchstich-finanzierung.test.tsx) holds the refusals and the Realm isolation.
+ */
+test('Finanzierung F1: a Loan with terms and an allocation set, made in the browser', async ({ page }) => {
+  const s = seed();
+  const W = s.realmW.id;
+  await page.goto(realmPath(W));
+  await signIn(page, s.admin);
+  await expectAccess(page, W);
+  await nav(page, 'Finanzierung');
+  await expect(page.getByText('In diesem Bestand gibt es noch kein Darlehen.')).toBeVisible();
+  await expectNoSideScroll(page, 'loan list, empty');
+
+  await page.getByRole('link', { name: 'Darlehen anlegen' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Darlehen anlegen' })).toBeFocused();
+  await page.getByLabel('Kreditgeber').selectOption({ label: LENDER_NAME });
+  await page.getByRole('checkbox', { name: BORROWER_NAME }).check();
+  await page.getByLabel('Ursprungsbetrag in Euro').fill('250.000,00');
+  await page.getByLabel('Vertragsdatum').fill('2026-01-15');
+  await page.getByLabel('Auszahlung (optional)').fill('2026-02-01');
+  await expectNoSideScroll(page, 'loan form');
+  await page.getByRole('button', { name: 'Angaben prüfen' }).click();
+  await expect(page.getByRole('dialog', { name: 'Darlehen jetzt anlegen?' })).toContainText(`Kreditgeber: ${LENDER_NAME}`);
+  await expectNoSideScroll(page, 'loan confirmation');
+  const createLoan = page.waitForResponse((r) => r.url().endsWith('/api/v1/loans') && r.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Darlehen jetzt anlegen' }).click();
+  const created = await createLoan;
+  expect(created.status()).toBe(201);
+  expect(created.request().headers()['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/);
+  expect(created.request().postDataJSON()).toMatchObject({
+    principalOriginal: { amount: '250000.00', currency: 'EUR' },
+    startDate: '2026-01-15',
+    disbursementDate: '2026-02-01',
+  });
+  await expect(page.getByText(`Darlehen bei ${LENDER_NAME} über ${euro('250.000,00')} angelegt (Vertragsdatum 15.01.2026).`)).toBeVisible();
+
+  await page.getByRole('link', { name: 'Darlehen öffnen' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: `Darlehen bei ${LENDER_NAME}` })).toBeFocused();
+  const overview = page.getByRole('region', { name: 'Angaben zum Darlehen' });
+  await expect(overview).toContainText(BORROWER_NAME);
+  await expect(overview).toContainText(euro('250.000,00'));
+  await expectNoSideScroll(page, 'loan overview');
+
+  await page.getByRole('navigation', { name: 'Teile des Darlehens' }).getByRole('link', { name: 'Konditionen' }).click();
+  await expect(page).toHaveURL(/\/konditionen$/);
+  await page.getByLabel('Gültig ab').fill('2026-02-01');
+  await page.getByLabel('Zinssatz in % p. a.').fill('3,45');
+  await page.getByLabel('Rate in Euro').fill('1.135,42');
+  await page.getByLabel('Erste Zahlung').fill('2026-02-28');
+  await page.getByLabel('Zinsbindung bis (optional)').fill('2036-01-31');
+  await expectNoSideScroll(page, 'terms form');
+  await page.getByRole('button', { name: 'Angaben prüfen' }).click();
+  const createTerms = page.waitForResponse((r) => /\/api\/v1\/loans\/[^/]+\/terms$/.test(r.url()) && r.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Periode jetzt anhängen' }).click();
+  expect((await createTerms).status()).toBe(201);
+  const periods = page.getByRole('list', { name: 'Perioden' });
+  await expect(periods).toContainText(`3,450${NBSP}% p. a.`);
+  await expect(periods).toContainText(euro('1.135,42'));
+  await expectNoSideScroll(page, 'loan terms');
+
+  await page.getByRole('navigation', { name: 'Teile des Darlehens' }).getByRole('link', { name: 'Zuordnung' }).click();
+  await expect(page).toHaveURL(/\/zuordnung$/);
+  await page.getByLabel('Gültig ab').fill('2026-02-01');
+  await page.getByLabel('Objekt 1').selectOption({ label: PROPERTY_NAME });
+  await page.getByLabel('Anteil 1').fill('1/1');
+  await expectNoSideScroll(page, 'allocation form');
+  await page.getByRole('button', { name: 'Angaben prüfen' }).click();
+  const createSet = page.waitForResponse((r) => /\/api\/v1\/loans\/[^/]+\/allocations$/.test(r.url()) && r.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Zuordnung jetzt anhängen' }).click();
+  const set = await createSet;
+  expect(set.status()).toBe(201);
+  expect(set.request().postDataJSON()).toMatchObject({ validFrom: '2026-02-01', basis: 'MANUAL', allocations: [{ share: '1/1' }] });
+  await expect(page.getByRole('list', { name: 'Anteile je Objekt' })).toContainText(`${PROPERTY_NAME}1/1`);
+  await expectNoSideScroll(page, 'loan allocation');
+
+  await nav(page, 'Finanzierung');
+  await expect(page.getByRole('link', { name: `Darlehen vom 15.01.2026 bei ${LENDER_NAME} öffnen` })).toBeVisible();
+  await expectNoSideScroll(page, 'loan list');
 });

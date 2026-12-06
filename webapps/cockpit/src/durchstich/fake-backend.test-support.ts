@@ -26,6 +26,7 @@ import {
   unreachable,
 } from './fake-model.test-support';
 import { createRentFake, type MreTermState } from './fake-rent.test-support';
+import { createFinancingFake, type FinancingFake } from './fake-financing.test-support';
 import { createSetupFake, MRE_LINKED, type SetupFake } from './fake-setup.test-support';
 import type { Money, RealMappings } from './real-mappings.test-support';
 
@@ -84,6 +85,8 @@ export interface Backend {
   fault(route: string, ...faults: Fault[]): void;
   /** The Realms' accounts, PropertyReferences and MRE properties (Issue #365, fake-setup.test-support.ts). */
   readonly setup: SetupFake;
+  /** The Realms' Parties and Loans with their terms and allocation sets (Issue #409, fake-financing.test-support.ts). */
+  readonly financing: FinancingFake;
   /** Realm A as a fresh Realm: no account, no linked object and no booking in DE; its properties stay in MRE. */
   fresh(): void;
   /** The MRE session ends: the access token and the refresh cookie are no longer accepted. */
@@ -125,6 +128,7 @@ export function createBackend(real: RealMappings): Backend {
   const items = new Map<string, Item>();
   const reconciliations = new Map<string, Rec>();
   const setup = createSetupFake(real);
+  const financing = createFinancingFake(real, () => setup.references);
   const corrections = new Map<string, { fingerprint: string; body: unknown }>();
   // `reverse` has its own key scope (`transaction.reverse`, api-design.md §35.9): a correction's key never answers it.
   const reversals = new Map<string, { fingerprint: string; body: unknown }>();
@@ -580,6 +584,8 @@ export function createBackend(real: RealMappings): Backend {
       default:
         break;
     }
+    const financed = financing.route(realm, method, parts, search, headers, body);
+    if (financed !== undefined) return financed;
     if (method === 'GET' && head === 'rent-reconciliations' && id === 'split-proposal' && sub === undefined) return splitProposal(realm, search);
     if (method === 'GET' && head === 'rent-reconciliations' && id === 'tenants' && sub === undefined) return tenantList(realm, search);
     if (method === 'GET' && head === 'rent-reconciliations' && id === 'terms' && rest.length === 0) return tenantTerms(realm, sub ?? '', search);
@@ -662,6 +668,7 @@ export function createBackend(real: RealMappings): Backend {
     counters,
     forbidden,
     setup,
+    financing,
     fresh: () => {
       setup.fresh();
       for (const [id, t] of transactions) if (t.mreRealmId === REALM_A) transactions.delete(id);

@@ -1,6 +1,7 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ImportBatchDto, ImportBatchSummaryDto, ReviewItemDto } from '../api/imports';
+import type { AcquisitionDto, LoanAllocationSetDto, LoanDto, LoanTermsDto, PartyDto } from '../api/loans';
 import type {
   RentReconciliationDto,
   RentReconciliationReadDto,
@@ -88,6 +89,17 @@ export interface RealMappings {
   /** §29.2's account and §23.1's reference (the setup, Issue #365). */
   readonly account: (a: unknown) => FinancialAccountDto;
   readonly propertyReference: (r: unknown) => PropertyReferenceDto;
+  /** §41.1–§41.3, §19.1, §27.1: the financing area of step F1 (Issue #409). */
+  readonly loan: (l: unknown) => LoanDto;
+  readonly loanTerms: (t: unknown) => LoanTermsDto;
+  readonly allocationSet: (s: unknown) => LoanAllocationSetDto;
+  readonly party: (p: unknown) => PartyDto;
+  readonly acquisition: (a: unknown) => AcquisitionDto;
+  /**
+   * The routes' own body reader (validation.ts `readBody`): the parsed body, or the field errors exactly as the route
+   * sends them in `details.fields` (codes of §90 and of the schema's refinements, `BEFORE_START_DATE`, `SHARE_SUM_NOT_ONE`, …).
+   */
+  readonly readBody: (schema: Schema, body: unknown) => { ok: true; data: unknown } | { ok: false; errors: readonly { field: string; code: string }[] };
   readonly schemas: {
     /** One split of `PUT …/splits` and of a correction's replacement. */
     readonly split: Schema;
@@ -104,6 +116,10 @@ export interface RealMappings {
     /** `POST /financial-accounts` (§29.1) and `POST /property-references/link` (§23.1), Issue #365. */
     readonly createAccount: Schema;
     readonly link: Schema;
+    /** `POST /loans`, `POST /loans/{id}/terms`, `POST /loans/{id}/allocations` (Issue #409). */
+    readonly createLoan: Schema;
+    readonly createTerms: Schema;
+    readonly createAllocation: Schema;
   };
 }
 
@@ -145,8 +161,20 @@ export async function loadRealMappings(): Promise<RealMappings> {
   }>('api/rent-reconciliations.ts');
   const accounts = await load<{ toDto: RealMappings['account']; createBody: Schema }>('api/financial-accounts.ts');
   const references = await load<{ toDto: RealMappings['propertyReference']; linkBody: Schema }>('api/property-references.ts');
+  const loans = await load<{ toDto: RealMappings['loan']; createBody: Schema }>('api/loans.ts');
+  const loanTerms = await load<{ toDto: RealMappings['loanTerms']; createBody: Schema }>('api/loan-terms.ts');
+  const allocations = await load<{ toDto: RealMappings['allocationSet']; createBody: Schema }>('api/loan-allocations.ts');
+  const parties = await load<{ toDto: RealMappings['party'] }>('api/parties.ts');
+  const acquisitions = await load<{ toDto: RealMappings['acquisition'] }>('api/acquisitions.ts');
+  const validation = await load<{ readBody: (schema: Schema, req: { body: unknown }) => ReturnType<RealMappings['readBody']> }>('api/validation.ts');
   return {
     Money: shared.Money,
+    loan: loans.toDto,
+    loanTerms: loanTerms.toDto,
+    allocationSet: allocations.toDto,
+    party: parties.toDto,
+    acquisition: acquisitions.toDto,
+    readBody: (schema, body) => validation.readBody(schema, { body }),
     transaction: dto.toDto,
     rentAllocation: ({ status, correctionRole, ...rest }) =>
       dto.toRentAllocationDto(rule.rentAllocationOf({ counted: rule.isCounted(status, correctionRole), ...rest })),
@@ -177,6 +205,9 @@ export async function loadRealMappings(): Promise<RealMappings> {
       create: rent.createBody,
       createAccount: accounts.createBody,
       link: references.linkBody,
+      createLoan: loans.createBody,
+      createTerms: loanTerms.createBody,
+      createAllocation: allocations.createBody,
     },
   };
 }

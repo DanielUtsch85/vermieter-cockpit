@@ -1,0 +1,196 @@
+import { ApiError } from '../../api/errors';
+import { formatBusinessDate } from '../../format/dates';
+import { formatDecimal, formatMoney } from '../../format/money';
+import type { AllocationProblem, LoanProblem, TermsProblem } from '../../financing/loan-draft';
+import type { CodeLabel, Tone } from '../transactions/labels';
+
+/**
+ * German texts of the financing area (Issue #409, step F1; ui-guide.md §4.4: API keys unchanged in the client, the
+ * display translated; §7.4: refusals from status and code, never from the backend's English message). Every table is
+ * read with `Object.hasOwn`, so a code that names an `Object.prototype` member is an unknown code (label-prototype.test.ts).
+ * The field codes of §41 are in error-text.ts with the other field codes.
+ */
+
+const has = <T>(table: Readonly<Record<string, T>>, code: string): T | undefined => (Object.hasOwn(table, code) ? table[code] : undefined);
+
+const LOAN_STATUS: Readonly<Record<string, readonly [text: string, tone: Tone]>> = {
+  ACTIVE: ['Aktiv', 'success'],
+  VOID: ['Ungültig', 'neutral'],
+  CLOSED: ['Abgeschlossen', 'neutral'],
+};
+
+export function loanStatusLabel(code: string): CodeLabel {
+  const entry = has(LOAN_STATUS, code);
+  return entry === undefined ? { text: `Unbekannter Status (${code})`, tone: 'info', known: false } : { text: entry[0], tone: entry[1], known: true };
+}
+
+/** The statuses the list's filter offers, in the order of §41.1. */
+export const LOAN_STATUS_CODES: readonly string[] = Object.keys(LOAN_STATUS);
+
+/** A period of the terms or an allocation set (§41.2, §41.3): `VALID` or `VOID`. */
+const ENTRY_STATUS: Readonly<Record<string, readonly [text: string, tone: Tone]>> = {
+  VALID: ['Gültig', 'success'],
+  VOID: ['Ungültig', 'neutral'],
+};
+
+export function entryStatusLabel(code: string): CodeLabel {
+  const entry = has(ENTRY_STATUS, code);
+  return entry === undefined ? { text: `Unbekannter Status (${code})`, tone: 'info', known: false } : { text: entry[0], tone: entry[1], known: true };
+}
+
+const REPAYMENT_MODEL: Readonly<Record<string, string>> = {
+  ANNUITY: 'Annuität',
+  INTEREST_ONLY: 'Nur Zinsen (endfällig)',
+};
+
+export const repaymentModelText = (code: string): string => has(REPAYMENT_MODEL, code) ?? `Unbekannte Tilgungsart (${code})`;
+
+const INTERVAL: Readonly<Record<string, string>> = { '1': 'monatlich', '3': 'vierteljährlich', '6': 'halbjährlich', '12': 'jährlich' };
+
+export const intervalText = (months: number): string => has(INTERVAL, String(months)) ?? `alle ${months} Monate`;
+
+const BASIS: Readonly<Record<string, string>> = { MANUAL: 'Anteile von Hand', PURCHASE_PRICE: 'Nach Kaufpreisen der Erwerbe' };
+
+export const basisText = (code: string): string => has(BASIS, code) ?? `Unbekannte Grundlage (${code})`;
+
+const CLOSING_REASON: Readonly<Record<string, string>> = {
+  REPAID: 'Zurückgezahlt',
+  REFINANCED: 'Umgeschuldet',
+  OTHER: 'Sonstiges',
+};
+
+export const closingReasonText = (code: string): string => has(CLOSING_REASON, code) ?? `Unbekannter Grund (${code})`;
+
+const ACQUISITION_STATUS: Readonly<Record<string, string>> = { DRAFT: 'Entwurf', CONFIRMED: 'bestätigt', CANCELLED: 'abgebrochen' };
+
+export const acquisitionStatusText = (code: string): string => has(ACQUISITION_STATUS, code) ?? `unbekannter Status (${code})`;
+
+const NBSP = '\u00a0';
+
+/** A rate as the API sends it (`"3.450"`) in German (`3,450 %`); the raw text when it is not a decimal. */
+export function rateText(rate: string): string {
+  const number = formatDecimal(rate, 0);
+  return number === undefined ? `${rate} %` : `${number}${NBSP}%`;
+}
+
+/** The form's own checks (financing/loan-draft.ts), in German. */
+export const LOAN_PROBLEM_TEXTS: Readonly<Record<LoanProblem, string>> = {
+  LENDER_MISSING: 'Bitte den Kreditgeber wählen.',
+  BORROWER_MISSING: 'Bitte mindestens einen Darlehensnehmer wählen.',
+  TOO_MANY_BORROWERS: 'Höchstens 20 Darlehensnehmer.',
+  LENDER_IS_BORROWER: 'Der Kreditgeber kann nicht zugleich Darlehensnehmer sein.',
+  PRINCIPAL_MISSING: 'Bitte den Ursprungsbetrag angeben.',
+  PRINCIPAL_INVALID: 'Kein Betrag: bitte wie 250.000,00 oder 250000 schreiben.',
+  PRINCIPAL_NOT_POSITIVE: 'Der Ursprungsbetrag muss größer als 0 sein.',
+  START_DATE_MISSING: 'Bitte das Vertragsdatum angeben.',
+  DISBURSEMENT_DATE_INVALID: 'Kein gültiges Datum.',
+  MATURITY_DATE_INVALID: 'Kein gültiges Datum.',
+  CONTRACT_NUMBER_TOO_LONG: 'Höchstens 100 Zeichen.',
+  TOO_MANY_REFERENCES: 'Höchstens 10 Nachweise (eine Zeile je Nachweis).',
+  REFERENCE_TOO_LONG: 'Ein Nachweis hat höchstens 500 Zeichen.',
+  NOTES_TOO_LONG: 'Höchstens 2000 Zeichen.',
+};
+
+export const TERMS_PROBLEM_TEXTS: Readonly<Record<TermsProblem, string>> = {
+  VALID_FROM_MISSING: 'Bitte „Gültig ab“ angeben.',
+  RATE_MISSING: 'Bitte den Zinssatz angeben.',
+  RATE_INVALID: 'Kein Zinssatz: bitte wie 3,45 schreiben.',
+  RATE_TOO_MANY_DECIMALS: 'Höchstens drei Nachkommastellen.',
+  RATE_OUT_OF_RANGE: 'Der Zinssatz liegt unter 100 %.',
+  PAYMENT_MISSING: 'Bei einer Annuität ist die Rate Pflicht.',
+  PAYMENT_INVALID: 'Kein Betrag: bitte wie 1.250,00 schreiben.',
+  PAYMENT_NOT_POSITIVE: 'Die Rate muss größer als 0 sein.',
+  FIRST_PAYMENT_MISSING: 'Bitte das Datum der ersten Zahlung angeben.',
+  PRINCIPAL_AT_START_INVALID: 'Kein Betrag: bitte wie 180.000,00 schreiben.',
+  PRINCIPAL_AT_START_NOT_POSITIVE: 'Die Restschuld zu Beginn muss größer als 0 sein.',
+  FIXED_RATE_UNTIL_INVALID: 'Kein gültiges Datum.',
+  INITIAL_RATE_INVALID: 'Kein Prozentsatz: bitte wie 2,00 schreiben, höchstens drei Nachkommastellen, unter 100.',
+  SPECIAL_LIMIT_INVALID: 'Kein Betrag: bitte wie 5.000,00 schreiben.',
+  NOTES_TOO_LONG: 'Höchstens 2000 Zeichen.',
+};
+
+export const ALLOCATION_PROBLEM_TEXTS: Readonly<Record<AllocationProblem, string>> = {
+  VALID_FROM_MISSING: 'Bitte „Gültig ab“ angeben.',
+  ROW_PROPERTY_MISSING: 'Bitte in jeder Zeile ein Objekt wählen.',
+  ROW_SHARE_INVALID: 'Jeder Anteil ist ein Bruch wie 1/2 oder 3/10.',
+  TOO_MANY_ROWS: 'Höchstens 50 Objekte.',
+  OUTSIDE_SHARE_INVALID: 'Der Anteil ist ein Bruch wie 1/5.',
+  EVIDENCE_MISSING: 'Mit einem Anteil außerhalb der Vermietung ist der Nachweis der Mittelverwendung Pflicht.',
+  TOO_MANY_REFERENCES: 'Höchstens 10 Nachweise (eine Zeile je Nachweis).',
+  REFERENCE_TOO_LONG: 'Ein Nachweis hat höchstens 500 Zeichen.',
+  NOTES_TOO_LONG: 'Höchstens 2000 Zeichen.',
+};
+
+const dateIn = (details: Readonly<Record<string, unknown>> | undefined, key: string): string => {
+  const value = details?.[key];
+  return typeof value === 'string' ? (formatBusinessDate(value) ?? value) : 'unbekannt';
+};
+
+const moneyIn = (details: Readonly<Record<string, unknown>> | undefined, key: string): string => {
+  const value = details?.[key];
+  if (typeof value !== 'object' || value === null) return 'unbekannt';
+  const { amount, currency } = value as { amount?: unknown; currency?: unknown };
+  if (typeof amount !== 'string' || typeof currency !== 'string') return 'unbekannt';
+  return formatMoney({ amount, currency }) ?? `${amount} ${currency}`;
+};
+
+/** The `422` refusals of §41.1–§41.3 (the code is the kind), with what each means for the entry. */
+const UNPROCESSABLE: Readonly<Record<string, (details: Readonly<Record<string, unknown>> | undefined) => string>> = {
+  PARTY_INACTIVE: () => 'Eine gewählte Person ist deaktiviert und bekommt keine neue Rolle. Bitte eine aktive Person wählen.',
+  TERMS_BEFORE_DEBT: (d) =>
+    `Die Periode beginnt vor dem Schuldbeginn des Darlehens (${dateIn(d, 'debtFrom')}). „Gültig ab“ muss an diesem Tag oder danach liegen.`,
+  TERMS_NOT_APPENDED: (d) =>
+    `Perioden werden nur angehängt: „Gültig ab“ muss nach dem Beginn der letzten gültigen Periode (${dateIn(d, 'lastValidFrom')}) liegen.`,
+  PREVIOUS_TERMS_WITHOUT_PAYMENT: (d) =>
+    `Die vorige Periode hätte keine einzige Zahlung: „Gültig ab“ muss nach ihrer ersten Zahlung (${dateIn(d, 'firstPaymentDate')}) liegen.`,
+  PRINCIPAL_AT_START_ON_FIRST_TERMS: () =>
+    'Die erste Periode beginnt mit dem Ursprungsbetrag. „Restschuld zu Beginn“ gibt es erst für eine Folgeperiode; bitte das Feld leeren.',
+  PRINCIPAL_AT_START_EXCEEDS_ORIGINAL: (d) => `„Restschuld zu Beginn“ liegt über dem Ursprungsbetrag des Darlehens (${moneyIn(d, 'principalOriginal')}).`,
+  PAYMENT_DOES_NOT_COVER_INTEREST: (d) =>
+    `Die Rate deckt die Zinsen der ersten Zahlung nicht: ${moneyIn(d, 'firstInterest')} Zinsen auf ${moneyIn(d, 'balance')}. Bei einer Annuität muss die Rate darüber liegen.`,
+  ALLOCATION_BEFORE_DEBT: (d) =>
+    `Die Zuordnung beginnt vor dem Schuldbeginn des Darlehens (${dateIn(d, 'debtFrom')}). „Gültig ab“ muss an diesem Tag oder danach liegen.`,
+  ALLOCATION_NOT_APPENDED: (d) =>
+    `Zuordnungen werden nur angehängt: „Gültig ab“ muss nach dem Beginn der letzten gültigen Zuordnung (${dateIn(d, 'lastValidFrom')}) liegen.`,
+  ACQUISITION_CANCELLED: () => 'Der gewählte Erwerb ist storniert.',
+};
+
+/** What a `404` names (§41.1–§41.3: `details.partyId`, `details.acquisitionId`, `details.propertyReferenceId`, `details.loanId`). */
+const NOT_FOUND: readonly (readonly [key: string, text: string])[] = [
+  ['partyId', 'Eine gewählte Person ist in diesem Bestand nicht (mehr) vorhanden. Bitte die Liste neu laden.'],
+  ['acquisitionId', 'Der gewählte Erwerb ist in diesem Bestand nicht (mehr) vorhanden.'],
+  ['propertyReferenceId', 'Ein gewähltes Objekt ist in diesem Bestand nicht (mehr) verknüpft.'],
+  ['loanId', 'Das Darlehen ist in diesem Bestand nicht (mehr) vorhanden.'],
+];
+
+const CONFLICT_REASONS: Readonly<Record<string, (details: Readonly<Record<string, unknown>> | undefined) => string>> = {
+  LOAN_NOT_ACTIVE: (d) =>
+    `Das Darlehen ist nicht mehr aktiv (${typeof d?.['status'] === 'string' ? loanStatusLabel(d['status']).text : 'Status unbekannt'}) und nimmt nichts Neues mehr an. Bitte die Seite neu laden.`,
+};
+
+/**
+ * A refusal of a financing command beyond the general text of error-text.ts: what it means for the entry, with the
+ * dates and amounts the answer names. `what` names the entry (`Kein Darlehen angelegt`, …). Undefined when there is
+ * nothing to add (a network error, a `503`: the general text and the retry say it).
+ */
+export function financingRefusalText(error: unknown, what: string): string | undefined {
+  if (!(error instanceof ApiError)) return undefined;
+  const d = error.details;
+  if (error.status === 422) {
+    const text = has(UNPROCESSABLE, error.code);
+    return text === undefined ? `${what}: der Server hat die Angaben abgelehnt (${error.code}).` : `${what}. ${text(d)}`;
+  }
+  if (error.status === 400) return `${what}: der Server hat die Angaben abgelehnt. Die betroffenen Felder sind markiert.`;
+  if (error.status === 404) {
+    const found = NOT_FOUND.find(([key]) => d !== undefined && Object.hasOwn(d, key));
+    return `${what}. ${found?.[1] ?? 'Ein genannter Eintrag ist in diesem Bestand nicht vorhanden.'}`;
+  }
+  if (error.status === 409) {
+    const reason = typeof d?.['reason'] === 'string' ? d['reason'] : '';
+    const text = has(CONFLICT_REASONS, reason);
+    if (text !== undefined) return `${what}. ${text(d)}`;
+    return `${what}: derselbe Vorgang wurde schon mit anderen Angaben gesendet. Bitte die Liste prüfen und bei Bedarf neu erfassen.`;
+  }
+  if (error.status === 403) return `${what}.`;
+  return undefined;
+}

@@ -50,7 +50,7 @@ const texts = {
   notes: optionalText(2000).nullish(),
 };
 
-const createBody = z
+export const createBody = z
   .object({
     lenderPartyId: uuid,
     borrowerPartyIds: borrowers,

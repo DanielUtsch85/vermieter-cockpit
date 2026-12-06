@@ -9,6 +9,11 @@
 import type { createBody as createAccountBody, toDto as toFinancialAccountDto } from './financial-accounts.js';
 import type { toDto as toFinancialCategoryDto } from './financial-categories.js';
 import type { metadataSchema, resolveBody, toConflictDto, toDto as toImportBatchDto, toItemDto, toSummaryDto as toImportBatchSummaryDto } from './imports.js';
+import type { toDto as toAcquisitionDto } from './acquisitions.js';
+import type { createBody as createLoanAllocationBody, toDto as toLoanAllocationSetDto } from './loan-allocations.js';
+import type { createBody as createLoanTermsBody, toDto as toLoanTermsDto } from './loan-terms.js';
+import type { createBody as createLoanBody, toDto as toLoanDto } from './loans.js';
+import type { toDto as toPartyDto } from './parties.js';
 import type { linkBody, toDto as toPropertyReferenceDto } from './property-references.js';
 import type {
   confirmBody,
@@ -134,3 +139,20 @@ export type TransactionRentCoverageDto = Wire<ReturnType<typeof toTransactionCov
 export type RentTenantDto = Wire<ReturnType<typeof toTenantDto>>;
 /** `GET /rent-reconciliations/terms/{mreTenantId}?from&to` (api-design.md §37.7 (b)): a Tenant's terms in a window. */
 export type TenantTermsDto = Wire<ReturnType<typeof toTenantTermsDto>>;
+
+/** A Loan as `GET /loans`, `GET /loans/{id}` and `POST /loans` answer it (api-design.md §41.1). */
+export type LoanDto = Wire<ReturnType<typeof toLoanDto>>;
+/** The request of `POST /loans` (api-design.md §41.1), as the backend's schema reads it. */
+export type CreateLoanInputDto = z.input<typeof createLoanBody>;
+/** One period of a Loan's terms, as `GET /loans/{id}/terms` lists it and `POST …/terms` answers it (api-design.md §41.2). */
+export type LoanTermsDto = Wire<ReturnType<typeof toLoanTermsDto>>;
+/** The request of `POST /loans/{id}/terms` (api-design.md §41.2), as the backend's schema reads it. */
+export type CreateLoanTermsInputDto = z.input<typeof createLoanTermsBody>;
+/** One allocation set of a Loan, as `GET /loans/{id}/allocations` lists it and `POST …/allocations` answers it (api-design.md §41.3). */
+export type LoanAllocationSetDto = Wire<ReturnType<typeof toLoanAllocationSetDto>>;
+/** The request of `POST /loans/{id}/allocations` (api-design.md §41.3), as the backend's schema reads it. */
+export type CreateLoanAllocationInputDto = z.input<typeof createLoanAllocationBody>;
+/** `GET /parties` items (api-design.md §19.1): a PERSON or an ORGANIZATION with its display name. */
+export type PartyDto = Wire<ReturnType<typeof toPartyDto>>;
+/** `GET /acquisitions` items (api-design.md §27.1). */
+export type AcquisitionDto = Wire<ReturnType<typeof toAcquisitionDto>>;
