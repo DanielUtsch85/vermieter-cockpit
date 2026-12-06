@@ -19,6 +19,7 @@ import {
   type CreateLoanInputDto,
   type CreateLoanTermsInputDto,
 } from './loans';
+import { createParty } from './parties';
 
 /**
  * Client contract of the financing area, step F1 (Issue #409; api-design.md §41.1–§41.3, §19.1, §27.1): the requests
@@ -208,6 +209,7 @@ describe('integration gate: F1 calls only routes of the pinned inventory (gate/b
       json(201, allocationSet()),
       json(200, page(PARTIES)),
       json(200, page([])),
+      json(201, PARTIES[0]),
     );
     await listLoans(de, {});
     await getLoan(de, LOAN);
@@ -218,6 +220,8 @@ describe('integration gate: F1 calls only routes of the pinned inventory (gate/b
     await createLoanAllocation(de, LOAN, SET_BODY, 'k3');
     await listParties(de);
     await listAcquisitions(de);
+    // „Person anlegen“ in „Darlehen anlegen“ (Entscheidung des Projektinhabers, 2026-12-06).
+    await createParty(de, { partyType: 'ORGANIZATION', displayName: 'Testbank Nord eG', legalName: 'Testbank Nord eG' }, 'k4');
     const reached = calls.map(routeOf);
     expect(reached).not.toContain(undefined);
     const financing = USED_ROUTES.filter(([, path]) => path.startsWith('/api/v1/loans') || path === '/api/v1/parties' || path === '/api/v1/acquisitions');
