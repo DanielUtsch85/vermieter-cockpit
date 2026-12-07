@@ -60,8 +60,8 @@ describe('the tab „Plan“ (api-design.md §41.4)', () => {
     expect(summary).toContain('Noch keine gebuchte Zahlung: der Plan ist der Vertragsplan.');
     const rows = within(plan).getAllByRole('row').slice(1);
     expect(rows.map((row) => row.textContent)).toEqual([
-      `1. · 31.01.2027${euro('1.000,00')}${euro('5,00')}${euro('295,00')}${euro('300,00')}${euro('705,00')}`,
-      `2. · 28.02.2027${euro('705,00')}${euro('3,53')}${euro('296,47')}${euro('300,00')}${euro('408,53')}`,
+      `Nr. 1 · 31.01.2027${euro('1.000,00')}${euro('5,00')}${euro('295,00')}${euro('300,00')}${euro('705,00')}`,
+      `Nr. 2 · 28.02.2027${euro('705,00')}${euro('3,53')}${euro('296,47')}${euro('300,00')}${euro('408,53')}`,
     ]);
   });
 
@@ -113,7 +113,12 @@ describe('the tab „Plan“ (api-design.md §41.4)', () => {
     expect(summary.textContent).toContain(
       `Seit der Zahlung vom 31.01.2027 rechnet der Plan nach Eintrag 1 von der tatsächlichen Restschuld ${euro('706,00')} aus.`,
     );
-    expect(within(summary).getByRole('list', { name: 'Hinweise zur letzten Ausrichtung' }).textContent).toContain('gebucht Zinsen');
+    // Once only (Entscheidung des Projektinhabers, 2026-12-06): above a sentence with a link to the entry, the flag at the entry.
+    expect(summary.textContent).toContain('Die gebuchte Aufteilung dieser Zahlung weicht vom Plan ab; der Hinweis steht bei Eintrag 1.');
+    expect(summary.textContent).not.toContain('gebucht Zinsen');
+    expect(within(summary).queryByRole('list', { name: 'Hinweise zur letzten Ausrichtung' })).toBeNull();
+    expect(within(summary).getByRole('link', { name: 'Eintrag 1' }).getAttribute('href')).toBe(`${loanPath(REALM_A, LOAN, 'plan')}?jahr=2027#eintrag-1`);
+    expect(screen.getAllByText(/gebucht Zinsen/)).toHaveLength(1);
   });
 
   it('NO_TERMS has no entries and leads to „Konditionen“; no fixed-rate end is said, not invented', async () => {
@@ -145,7 +150,7 @@ describe('the tab „Plan“ (api-design.md §41.4)', () => {
     expect(screen.getByRole('link', { name: 'Konditionen erfassen' }).getAttribute('href')).toBe(loanPath(REALM_A, LOAN, 'konditionen'));
     const summary = screen.getByLabelText('Zusammenfassung des Plans').textContent ?? '';
     expect(summary).toContain('Keine gültigen Konditionen: das Darlehen hat keinen Plan.');
-    expect(summary).toContain('Nicht verfügbar (die letzte Periode nennt keine Zinsbindung)');
+    expect(summary).toContain('Restschuld nach ZinsbindungNicht verfügbar (kein Plan: keine gültigen Konditionen)');
     expect(screen.queryByRole('table')).toBeNull();
   });
 
@@ -179,13 +184,13 @@ describe('the year of the tab „Plan“ (Entscheidung des Projektinhabers, 2026
     within(screen.getByRole('table', { name: `Planeinträge ${year}, ${count}` }))
       .getAllByRole('row')
       .slice(1)
-      .map((row) => row.textContent?.slice(0, 15));
+      .map((row) => row.textContent?.slice(0, 18));
 
   it('without a year the current year in Berlin (not UTC); Vorjahr and Folgejahr keep the year in the URL; the plan is read once, whole', async () => {
     const { calls } = financingArea({ [LOAN_GET]: [() => json(200, loan())], [SCHEDULE]: [threeYears] }, loanPath(REALM_A, LOAN, 'plan'));
     // financing.test-support.tsx: 31.12.2027 23:30 UTC is already 2028 in Berlin.
     await screen.findByRole('table', { name: 'Planeinträge 2028, 1 Zahlung' });
-    expect(rowsOf('2028', '1 Zahlung')).toEqual(['3. · 31.01.2028']);
+    expect(rowsOf('2028', '1 Zahlung')).toEqual(['Nr. 3 · 31.01.2028']);
     expect(screen.getByRole('heading', { level: 3, name: 'Zahlungen im Jahr 2028' })).toBeTruthy();
     const years = screen.getByRole('navigation', { name: 'Jahre des Plans' });
     expect(within(years).getByRole('link', { name: 'Vorjahr' }).getAttribute('href')).toBe(`${loanPath(REALM_A, LOAN, 'plan')}?jahr=2027`);
@@ -193,7 +198,7 @@ describe('the year of the tab „Plan“ (Entscheidung des Projektinhabers, 2026
     fireEvent.click(within(years).getByRole('link', { name: 'Vorjahr' }));
     await screen.findByRole('table', { name: 'Planeinträge 2027, 2 Zahlungen' });
     expect(window.location.search).toBe('?jahr=2027');
-    expect(rowsOf('2027', '2 Zahlungen')).toEqual(['1. · 31.01.2027', '2. · 31.12.2027']);
+    expect(rowsOf('2027', '2 Zahlungen')).toEqual(['Nr. 1 · 31.01.2027', 'Nr. 2 · 31.12.2027']);
     // The summary covers the whole plan whatever the year; the filter is the page's only.
     expect(screen.getByLabelText('Zusammenfassung des Plans').textContent).toContain('Zahlungen im Plan4');
     expect(urlOf(calls, SCHEDULE)).toEqual([`/api/v1/loans/${LOAN}/schedule`]);
@@ -209,7 +214,7 @@ describe('the year of the tab „Plan“ (Entscheidung des Projektinhabers, 2026
   it('a jahr that is no year is named, and the current year is shown', async () => {
     financingArea({ [LOAN_GET]: [() => json(200, loan())], [SCHEDULE]: [threeYears] }, `${loanPath(REALM_A, LOAN, 'plan')}?jahr=20x8`);
     expect(await screen.findByText('„20x8“ ist kein Jahr; gezeigt wird das laufende Jahr 2028.')).toBeTruthy();
-    expect(rowsOf('2028', '1 Zahlung')).toEqual(['3. · 31.01.2028']);
+    expect(rowsOf('2028', '1 Zahlung')).toEqual(['Nr. 3 · 31.01.2028']);
   });
 });
 
@@ -358,6 +363,13 @@ describe('„Restschuld“ on „Überblick“ (api-design.md §41.6)', () => {
 });
 
 describe('the tab „Zahlungen“ (api-design.md §41.6)', () => {
+  it('a void Loan reads no payments: no GET …/payments, it counts nowhere (review of #414, F6)', async () => {
+    const { calls } = financingArea({ [LOAN_GET]: [() => json(200, loan({ status: 'VOID' }))] }, `${loanPath(REALM_A, LOAN, 'zahlungen')}?jahr=2027`);
+    expect(await screen.findByText('Das Darlehen ist ungültig gesetzt und zählt nirgends: es hat keine Zahlungen.')).toBeTruthy();
+    expect(callsOf(calls, PAYMENTS)).toHaveLength(0);
+    expect(callsOf(calls, SETS_GET)).toHaveLength(0);
+  });
+
   it('the year of the URL in the request; interest, principal and count as sent; per property with the part outside letting', async () => {
     const { calls } = financingArea(
       {
@@ -390,7 +402,11 @@ describe('the tab „Zahlungen“ (api-design.md §41.6)', () => {
         .map((row) => row.textContent),
     ).toEqual([`Testhaus Wohnung 1${euro('4,27')}${euro('295,74')}`, `Außerhalb der Vermietung${euro('4,26')}${euro('295,73')}`]);
     expect(urlOf(calls, PAYMENTS)).toEqual([`/api/v1/loans/${LOAN}/payments?year=2027`, `/api/v1/loans/${LOAN}/payments?year=2027&perProperty=true`]);
-    expect(screen.getByRole('link', { name: 'Jahr 2026' }).getAttribute('href')).toBe(`${loanPath(REALM_A, LOAN, 'zahlungen')}?jahr=2026`);
+    // The same year choice as „Plan“ (Entscheidung des Projektinhabers, 2026-12-06): a field and „Vorjahr“, „Folgejahr“.
+    const years = screen.getByRole('navigation', { name: 'Jahre der Zahlungen' });
+    expect(within(years).getByRole('link', { name: 'Vorjahr' }).getAttribute('href')).toBe(`${loanPath(REALM_A, LOAN, 'zahlungen')}?jahr=2026`);
+    expect(within(years).getByRole('link', { name: 'Folgejahr' }).getAttribute('href')).toBe(`${loanPath(REALM_A, LOAN, 'zahlungen')}?jahr=2028`);
+    expect(screen.getByLabelText<HTMLInputElement>('Jahr').value).toBe('2027');
   });
 
   it('without a year the current year in Berlin (not UTC); a chosen year goes into the URL; one payment is singular', async () => {

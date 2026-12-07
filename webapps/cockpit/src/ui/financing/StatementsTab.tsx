@@ -140,7 +140,7 @@ function Statement({ statement: s }: { readonly statement: LoanBalanceStatementD
           <DataRow label="Ungültig gesetzt">
             <TimestampText value={s.voidedAt} />
             <span className="block">
-              Grund: <OptionalText value={s.voidReason} />
+              Grund: <OptionalText value={s.voidReason} expected />
             </span>
           </DataRow>
         )}

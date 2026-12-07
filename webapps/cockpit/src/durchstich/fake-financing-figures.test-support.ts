@@ -7,7 +7,7 @@ import type { Money, RealMappings } from './real-mappings.test-support';
  * fake-financing.test-support.ts to keep each file within its size limit. Every figure is the financing domain's own
  * (`reconciledPlan`, `remainingDebt`, `paymentsInYear`, `statementViews`, `checkStatement`) over the fake's Loans,
  * periods and sets, and every answer goes through the routes' own mappings (`toScheduleDto`, `toDebtDto`,
- * `toStatementDto`); the statement's body is read with the route's own schema. Booked payments are the test's
+ * `toPaymentsDto`, `toStatementDto`); the statement's body is read with the route's own schema. Booked payments are the test's
  * (`payments`): the cockpit cannot book a Loan payment before step F3.
  */
 
@@ -105,7 +105,7 @@ export function createFiguresFake(
     return json(200, f.toDebtDto(loan.id, outcome.debt));
   };
 
-  /** The route's inline answer (loan-debt.ts), member for member. */
+  /** The route's own mapping (`toPaymentsDto`, loan-debt.ts). */
   const yearPayments = (loan: LoanLike, search: URLSearchParams): Response => {
     const refused = strict(search, ['year', 'perProperty']);
     if (refused !== undefined) return refused;
@@ -116,20 +116,8 @@ export function createFiguresFake(
     const outcome = f.paymentsInYear(inputs(loan), year, search.get('perProperty') === 'true');
     if (outcome.kind === 'LOAN_NOT_ACTIVE') return notActive(outcome.status);
     if (outcome.kind === 'LOAN_NOT_ALLOCATED') return envelope(409, 'CONFLICT', { reason: 'LOAN_NOT_ALLOCATED', bookingDate: outcome.bookingDate });
-    const p = outcome.payments as { year: number; interest: bigint; principal: bigint; payments: number };
-    const split = (s: { interest: bigint; principal: bigint }) => ({ interest: f.eurCents(s.interest), principal: f.eurCents(s.principal) });
-    const items = outcome.items as { propertyReferenceId: string; interest: bigint; principal: bigint }[] | undefined;
-    const outside = outcome.outsideLetting as { interest: bigint; principal: bigint } | null | undefined;
-    return json(200, {
-      loanId: loan.id,
-      year: p.year,
-      interest: f.eurCents(p.interest),
-      principal: f.eurCents(p.principal),
-      payments: p.payments,
-      ...(items === undefined
-        ? {}
-        : { items: items.map((i) => ({ propertyReferenceId: i.propertyReferenceId, ...split(i) })), outsideLetting: outside == null ? null : split(outside) }),
-    });
+    const perProperty = outcome.items === undefined ? {} : { items: outcome.items, outsideLetting: outcome.outsideLetting };
+    return json(200, f.toPaymentsDto(loan.id, { ...(outcome.payments as object), ...perProperty }));
   };
 
   const listStatements = (loan: LoanLike): Response => {

@@ -77,23 +77,7 @@ export function loanDebtRoutes(commands: LoanDebtCommands): Router {
     if (refuseQuery(res, parsed)) return;
     commands
       .payments({ principal: principalOf(res), loanId, year: parsed.data.year, perProperty: parsed.data.perProperty ?? false })
-      .then((p) =>
-        res.json({
-          loanId,
-          year: p.year,
-          interest: eurCents(p.interest),
-          principal: eurCents(p.principal),
-          payments: p.payments,
-          ...(p.items === undefined
-            ? {}
-            : {
-                items: p.items.map((i) => ({ propertyReferenceId: i.propertyReferenceId, interest: eurCents(i.interest), principal: eurCents(i.principal) })),
-                // §58V rule 7: beside items, never one of them; null when no split of the year had a part outside letting.
-                outsideLetting:
-                  p.outsideLetting == null ? null : { interest: eurCents(p.outsideLetting.interest), principal: eurCents(p.outsideLetting.principal) },
-              }),
-        }),
-      )
+      .then((p) => res.json(toPaymentsDto(loanId, p)))
       .catch(next);
   });
 
@@ -218,6 +202,24 @@ export function toDebtDto(loanId: string, d: RemainingDebt | RemainingDebtPerPro
                 },
         }
       : {}),
+  };
+}
+
+/** `GET /loans/{id}/payments?year=` (api-design.md §41.6): the totals, and with `perProperty=true` `items` and `outsideLetting`. */
+export function toPaymentsDto(loanId: string, p: Awaited<ReturnType<GetLoanPayments>>) {
+  return {
+    loanId,
+    year: p.year,
+    interest: eurCents(p.interest),
+    principal: eurCents(p.principal),
+    payments: p.payments,
+    ...(p.items === undefined
+      ? {}
+      : {
+          items: p.items.map((i) => ({ propertyReferenceId: i.propertyReferenceId, interest: eurCents(i.interest), principal: eurCents(i.principal) })),
+          // §58V rule 7: beside items, never one of them; null when no split of the year had a part outside letting.
+          outsideLetting: p.outsideLetting == null ? null : { interest: eurCents(p.outsideLetting.interest), principal: eurCents(p.outsideLetting.principal) },
+        }),
   };
 }
 

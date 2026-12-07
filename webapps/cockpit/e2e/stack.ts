@@ -30,6 +30,11 @@ export const BORROWER_NAME = 'E2E Darlehensnehmerin';
  * split of 60,00 interest and 940,00 principal where the plan says 50,00 and 950,00. Made-up names and amounts.
  */
 export const FIGURES_LENDER_NAME = 'E2E Planbank eG';
+/**
+ * Finanzierung F3 (#409): the second rate of the Loan in Realm F, 1 000,00 on 31.03.2026, made by the seed through the
+ * API as an unconfirmed outflow; the browser splits it from the plan's payment proposal and confirms it.
+ */
+export const RATE_PURPOSE = 'E2E Darlehensrate Maerz (synthetisch)';
 export const FIGURES_PROPERTY_NAME = 'E2E Darlehenswohnung';
 /** The October 2026 term of the synthetic Tenant (MRE's key `YYYYMMDDHH`). */
 export const TERM_OCT = '2026100100';
@@ -73,6 +78,8 @@ export interface Seed {
   /** The Realm of the Finanzierung F2 walk, with its Loan (administrator: `admin`). */
   readonly realmF: Realm;
   readonly loanF: string;
+  /** The unconfirmed second rate of that Loan (F3 walk). */
+  readonly rateF: string;
 }
 
 async function call(base: string, method: string, path: string, init: { token?: string; realm?: string; json?: unknown; form?: FormData } = {}) {
@@ -145,16 +152,16 @@ export async function seedStack(): Promise<Seed> {
   form.set('file', new Blob([EARLIER_CSV], { type: 'text/csv' }), 'e2e-umsaetze-frueher.csv');
   await inW(DE, 'POST', '/imports/bank-transactions', { form });
 
-  const { realmF, loanF } = await seedFigures(token, admin, realm);
-  return { run, password, admin, renter, realmA, realmB, realmW, tenantId: idOf(tenant, '_id'), realmF, loanF };
+  const { realmF, loanF, rateF } = await seedFigures(token, admin, realm);
+  return { run, password, admin, renter, realmA, realmB, realmW, tenantId: idOf(tenant, '_id'), realmF, loanF, rateF };
 }
 
-/** Realm F with its Loan, terms, allocation set and one confirmed payment (the constants above). */
+/** Realm F with its Loan, terms, allocation set, one confirmed payment and one unconfirmed rate (the constants above). */
 async function seedFigures(
   token: (address: string) => Promise<string>,
   admin: string,
   realm: (owner: string, name: string, members: unknown[]) => Promise<Realm>,
-): Promise<{ realmF: Realm; loanF: string }> {
+): Promise<{ realmF: Realm; loanF: string; rateF: string }> {
   const realmF = await realm(admin, `E2E Finanzierung ${Date.now()}`, [{ name: 'Admin', email: admin, role: 'administrator', registered: true }]);
   const inF = async (base: string, method: string, path: string, json?: unknown) =>
     call(base, method, path, { json, token: await token(admin), realm: realmF.id });
@@ -208,7 +215,17 @@ async function seedFigures(
     ],
   });
   await inF(DE, 'POST', `/transactions/${payment}/confirm`);
-  return { realmF, loanF };
+  const rateF = idOf(
+    await inF(DE, 'POST', '/transactions', {
+      financialAccountId: account,
+      amount: eur('1000.00'),
+      direction: 'OUTFLOW',
+      bookingDate: '2026-03-31',
+      description: RATE_PURPOSE,
+    }),
+    'transactionId',
+  );
+  return { realmF, loanF, rateF };
 }
 
 /** The seed of this run, handed from the global setup to the workers through the environment. */

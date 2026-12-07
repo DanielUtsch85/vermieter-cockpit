@@ -235,8 +235,8 @@ describe('integration gate: F1 calls only routes of the pinned inventory (gate/b
     await createParty(de, { partyType: 'ORGANIZATION', displayName: 'Testbank Nord eG', legalName: 'Testbank Nord eG' }, 'k4');
     const reached = calls.map(routeOf);
     expect(reached).not.toContain(undefined);
-    // The F2 routes are the figures' (loan-figures.test.ts checks them the same way).
-    const F2 = ['schedule', 'remaining-debt', 'payments', 'balance-statements'];
+    // The F2 and F3 routes are the figures' (loan-figures.test.ts checks them the same way).
+    const F2 = ['schedule', 'remaining-debt', 'payments', 'balance-statements', 'payment-proposal'];
     const financing = USED_ROUTES.filter(
       ([, path]) =>
         (path.startsWith('/api/v1/loans') && !F2.some((tail) => path.endsWith(`/${tail}`))) || path === '/api/v1/parties' || path === '/api/v1/acquisitions',
@@ -244,9 +244,8 @@ describe('integration gate: F1 calls only routes of the pinned inventory (gate/b
     expect(new Set(reached)).toEqual(new Set(financing.map(([method, path]) => `${method} ${path}`)));
   });
 
-  it('counter-check: the F3 and F4 routes are not used yet', () => {
+  it('counter-check: the F4 routes are not used yet', () => {
     for (const [method, path] of [
-      ['GET', `/api/v1/loans/${LOAN}/payment-proposal`],
       ['POST', `/api/v1/loans/${LOAN}/balance-statements/x/void`],
       ['POST', `/api/v1/loans/${LOAN}/void`],
       ['POST', `/api/v1/loans/${LOAN}/amend`],

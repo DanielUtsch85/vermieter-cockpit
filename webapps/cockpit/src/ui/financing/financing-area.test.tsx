@@ -49,10 +49,22 @@ describe('the Loan list (api-design.md §41.1)', () => {
     expect(rows[0]?.textContent).toContain('15.01.2026');
     expect(rows[0]?.textContent).toContain('01.02.2026');
     expect(rows[0]?.textContent).toContain('Aktiv');
-    expect(rows[1]?.textContent).toContain('Nicht verfügbar');
+    // No disbursement date is an optional field left empty (Entscheidung des Projektinhabers, 2026-12-06).
+    expect(rows[1]?.textContent).toContain('Keine Angabe');
     expect(rows[1]?.textContent).toContain('Ungültig');
     expect(screen.getByText('Seite 1 von 1 · 2 Darlehen')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Darlehen anlegen' }).getAttribute('href')).toBe(newLoanPath(REALM_A));
+    // The lender's name is a link to the Loan as well (Entscheidung des Projektinhabers, 2026-12-06).
+    expect(
+      within(rows[0] as HTMLElement)
+        .getByRole('link', { name: 'Testbank Nord eG' })
+        .getAttribute('href'),
+    ).toBe(loanPath(REALM_A, LOAN));
+    expect(
+      within(rows[1] as HTMLElement)
+        .getByRole('link', { name: 'Testbank Nord eG' })
+        .getAttribute('href'),
+    ).toBe(loanPath(REALM_A, LOAN_OTHER));
     fireEvent.click(within(rows[0] as HTMLElement).getByRole('link', { name: 'Darlehen vom 15.01.2026 bei Testbank Nord eG öffnen' }));
     expect(window.location.pathname).toBe(loanPath(REALM_A, LOAN));
   });
@@ -108,7 +120,7 @@ describe('the Loan list (api-design.md §41.1)', () => {
 });
 
 describe('one Loan: Überblick (ui-guide.md §6.8)', () => {
-  it('the lender names the page; every field, null as „Nicht verfügbar“; the version with its ETag in „Technische Angaben“', async () => {
+  it('the lender names the page; every field, an optional null as „Keine Angabe“; the version with its ETag in „Technische Angaben“', async () => {
     financingArea(
       { [LOAN_GET]: [() => json(200, loan({ borrowerPartyIds: [NORA, KAI], acquisitionId: ACQUISITION }), { etag: '"1"' })] },
       loanPath(REALM_A, LOAN),
@@ -120,8 +132,9 @@ describe('one Loan: Überblick (ui-guide.md §6.8)', () => {
     expect(card.textContent).toContain('Erwerb vom 20.11.2025');
     expect(card.textContent).toContain('Darlehensvertrag vom 15.01.2026 (synthetisch)');
     expect(card.textContent).toContain('TB-2026-001');
-    // maturityDate and notes are null.
-    expect(within(card).getAllByText('Nicht verfügbar')).toHaveLength(2);
+    // maturityDate and notes are null: optional fields, „Keine Angabe“ (Entscheidung des Projektinhabers, 2026-12-06).
+    expect(within(card).getAllByText('Keine Angabe')).toHaveLength(2);
+    expect(within(card).queryByText('Nicht verfügbar')).toBeNull();
     expect(card.textContent).toContain('Technische Angaben');
     expect(card.textContent).toContain('1 (ETag "1")');
     expect(card.textContent).toContain(LOAN);

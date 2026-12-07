@@ -144,7 +144,7 @@ function AllocationSet({ set: s, properties }: { readonly set: LoanAllocationSet
           {s.outsideLetting === null ? <OptionalText value={null} /> : <span className="font-mono tabular-nums">{s.outsideLetting.share}</span>}
         </DataRow>
         <DataRow label="Nachweise der Mittelverwendung">
-          <TextList items={s.useEvidence} label="Nachweise der Mittelverwendung" />
+          <TextList items={s.useEvidence} label="Nachweise der Mittelverwendung" expected={s.outsideLetting !== null} />
         </DataRow>
         <DataRow label="Notizen">
           <OptionalText value={s.notes} />
@@ -153,7 +153,7 @@ function AllocationSet({ set: s, properties }: { readonly set: LoanAllocationSet
           <DataRow label="Ungültig gesetzt">
             <TimestampText value={s.voidedAt} />
             <span className="block">
-              Grund: <OptionalText value={s.voidReason} />
+              Grund: <OptionalText value={s.voidReason} expected />
             </span>
           </DataRow>
         )}

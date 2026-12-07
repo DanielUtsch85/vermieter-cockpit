@@ -417,7 +417,7 @@ test('Finanzierung F2: plan, remaining debt, payments and a lender statement of 
   await page.goto(`${loan}/plan?jahr=2026`);
   const plan = page.getByRole('table', { name: /^Planeinträge 2026, \d+ Zahlungen$/ });
   await expect(plan.getByRole('row').nth(1)).toHaveText(
-    `1. · 28.02.2026${euro('10.000,00')}${euro('50,00')}${euro('950,00')}${euro('1.000,00')}${euro('9.050,00')}`,
+    `Nr. 1 · 28.02.2026${euro('10.000,00')}${euro('50,00')}${euro('950,00')}${euro('1.000,00')}${euro('9.050,00')}`,
   );
   await expect(page.getByRole('list', { name: 'Hinweise zu Zahlung 1' })).toContainText(
     `gebucht Zinsen ${euro('60,00')}, Tilgung ${euro('940,00')}; geplant Zinsen ${euro('50,00')}, Tilgung ${euro('950,00')}`,
@@ -431,7 +431,7 @@ test('Finanzierung F2: plan, remaining debt, payments and a lender statement of 
   await expectNoSideScroll(page, 'loan plan, year without entries');
   await years.getByRole('link', { name: 'Vorjahr' }).click();
   await expect(page).toHaveURL(`${loan}/plan?jahr=2026`);
-  await expect(plan.getByRole('row').nth(1)).toContainText('1. · 28.02.2026');
+  await expect(plan.getByRole('row').nth(1)).toContainText('Nr. 1 · 28.02.2026');
 
   // Zahlungen 2026: what the confirmed booking says, per object.
   await page.goto(`${loan}/zahlungen?jahr=2026`);
@@ -464,4 +464,65 @@ test('Finanzierung F2: plan, remaining debt, payments and a lender statement of 
   await expect(statements).toContainText(`Ist-Restschuld an dem Tag${euro('9.060,00')}`);
   await expect(statements).toContainText(`Abweichung${euro('-60,00')}`);
   await expectNoSideScroll(page, 'loan statements');
+});
+
+/**
+ * Finanzierung, step F3 (Issue #409; ui-guide.md §6.8, api-design.md §41.5): the second rate of the Loan in Realm F, an
+ * unconfirmed outflow of the seed on 31.03.2026, is split in the browser from „Zahlungsvorschlag aus dem Tilgungsplan“ (the plan's
+ * nearest entry 2 of 28.03.2026: 45,25 interest, 954,75 principal on 9 050,00), saved with „Aufteilung speichern“ and confirmed as its own step;
+ * then the Loan's tab „Zahlungen“ counts it. Nothing is saved or confirmed by the proposal itself. Runs after F2, whose
+ * figures are of the first rate only.
+ */
+test('Finanzierung F3: a Loan rate split from the payment proposal, saved, confirmed and counted', async ({ page }) => {
+  const s = seed();
+  const F = s.realmF.id;
+  await page.goto(realmPath(F, `buchungen/${s.rateF}`));
+  await signIn(page, s.admin);
+  await expect(page.getByRole('heading', { level: 1, name: 'Buchung vom 31.03.2026' })).toBeVisible();
+
+  const rate = page.getByRole('region', { name: 'Darlehensrate' });
+  // The Realm's only Loan is chosen already; the button only reads.
+  await expect(rate.getByLabel('Darlehen', { exact: true })).toHaveValue(s.loanF);
+  const proposed = page.waitForResponse((r) => r.url().includes('/payment-proposal?') && r.request().method() === 'GET');
+  await rate.getByRole('button', { name: 'Zahlungsvorschlag aus dem Tilgungsplan' }).click();
+  const answer = await proposed;
+  expect(answer.status()).toBe(200);
+  expect(new URL(answer.url()).searchParams.get('transactionId')).toBe(s.rateF);
+  await expect(rate.getByText(/Vorschlag in den Entwurf übernommen/)).toBeVisible();
+  await expect(rate).toContainText('Aus dem Tilgungsplan (Plan aus Konditionen)');
+  await expect(rate).toContainText(`Nr. 2 · 28.03.2026: Rate ${euro('1.000,00')}, Restschuld vorher ${euro('9.050,00')}`);
+  await expect(rate).toContainText(`Zinsen ${euro('45,25')}, Tilgung ${euro('954,75')}`);
+  await expect(rate.getByRole('list', { name: 'Vorgeschlagene Teilbeträge' })).toContainText(`Nicht zugeordneter Rest${euro('0,00')}`);
+  const editor = page.getByRole('region', { name: 'Aufteilung bearbeiten' });
+  await expect(editor.getByLabel('Betrag in EUR').first()).toHaveValue('45,25');
+  await expect(editor.getByLabel('Betrag in EUR').nth(1)).toHaveValue('954,75');
+  // Nothing is saved yet: without a stored split set the booking offers no „Buchung bestätigen“.
+  await expect(page.getByRole('button', { name: 'Buchung bestätigen' })).toHaveCount(0);
+  await expectNoSideScroll(page, 'payment proposal in the split editor');
+
+  const split = page.waitForResponse((r) => /\/api\/v1\/transactions\/[^/]+\/splits$/.test(r.url()) && r.request().method() === 'PUT');
+  await editor.getByRole('button', { name: 'Aufteilung speichern' }).click();
+  expect((await split).status()).toBe(200);
+  expect((await split).request().postDataJSON()).toEqual({
+    splits: [
+      { amount: { amount: '45.25', currency: 'EUR' }, financialCategoryCode: 'LOAN_INTEREST', loanId: s.loanF },
+      { amount: { amount: '954.75', currency: 'EUR' }, financialCategoryCode: 'LOAN_PRINCIPAL', loanId: s.loanF },
+    ],
+  });
+  await expect(editor.getByText('Aufteilung gespeichert (Status „Aufgeteilt“).', { exact: true })).toBeVisible();
+  await expectNoSideScroll(page, 'loan rate saved');
+
+  await page.getByRole('button', { name: 'Buchung bestätigen' }).click();
+  const confirmed = page.waitForResponse((r) => r.url().endsWith(`/transactions/${s.rateF}/confirm`) && r.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Jetzt bestätigen' }).click();
+  expect((await confirmed).status()).toBe(200);
+  await expect(page.getByText('Buchung bestätigt (Status „Bestätigt“). Die Aufteilung ist jetzt unveränderlich.', { exact: true })).toBeVisible();
+
+  // The Loan's payments of 2026 now count both rates: 60,00 + 45,25 interest, 940,00 + 954,75 principal (DE's sums).
+  await page.goto(`/cockpit/r/${F}/finanzierung/${s.loanF}/zahlungen?jahr=2026`);
+  await expect(page.getByLabel('Zahlungen 2026 insgesamt')).toHaveText(
+    `Gezahlte Zinsen${euro('105,25')}Gezahlte Tilgung${euro('1.894,75')}Buchungen2 bestätigte Buchungen`,
+  );
+  await expect(page.getByRole('table', { name: 'Zahlungen 2026 je Objekt' })).toContainText(`${FIGURES_PROPERTY_NAME}${euro('105,25')}${euro('1.894,75')}`);
+  await expectNoSideScroll(page, 'loan payments after the booked rate');
 });

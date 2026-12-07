@@ -15,7 +15,7 @@ import { MoneyText } from '../format';
 import { secondaryButtonClass } from '../states';
 import { IdText } from '../IdText';
 import { NoLinkedProperties } from '../setup/setup-links';
-import { categoryName, propertyName, type References } from './references';
+import { categoryName, choosableLoans, loanChoiceText, propertyName, type References } from './references';
 
 /**
  * The rows of a split set and their sum (ui-guide.md §6.4): shared by the split editor (step 3) and the replacement's
@@ -33,7 +33,17 @@ export const AMOUNT_TEXTS: Readonly<Record<RowProblem, string>> = {
   TOO_LARGE: 'Höchstens 18 Stellen vor dem Komma.',
   CATEGORY_MISSING: 'Kategorie wählen.',
   PROPERTY_MISSING: 'Objekt wählen.',
+  LOAN_MISSING: 'Darlehen wählen.',
+  LOAN_CATEGORY: 'Ein Darlehen passt nur zu den Kategorien Darlehenszinsen und Darlehenstilgung.',
 };
+
+/** The problems each row control shows; the amount control shows every other one (split-amount.ts). */
+const CONTROL_PROBLEMS: Readonly<Partial<Record<RowControl, readonly RowProblem[]>>> = {
+  category: ['CATEGORY_MISSING'],
+  property: ['PROPERTY_MISSING'],
+  loan: ['LOAN_MISSING', 'LOAN_CATEGORY'],
+};
+const NOT_AMOUNT: readonly RowProblem[] = Object.values(CONTROL_PROBLEMS).flat();
 
 export const REFERENCE_LABELS: Readonly<Record<ReferenceKind, string>> = {
   none: 'Kein Bezug',
@@ -101,15 +111,7 @@ export function SplitRow(props: {
   const { row, index, references } = props;
   const prefix = props.idPrefix ?? '';
   const local = (control: RowControl): readonly string[] =>
-    props.problems
-      .filter((p) =>
-        control === 'category'
-          ? p === 'CATEGORY_MISSING'
-          : control === 'property'
-            ? p === 'PROPERTY_MISSING'
-            : control === 'amount' && p !== 'CATEGORY_MISSING' && p !== 'PROPERTY_MISSING',
-      )
-      .map((p) => AMOUNT_TEXTS[p]);
+    props.problems.filter((p) => (control === 'amount' ? !NOT_AMOUNT.includes(p) : (CONTROL_PROBLEMS[control] ?? []).includes(p))).map((p) => AMOUNT_TEXTS[p]);
   const field = (control: RowControl, label: string, render: (aria: Record<string, string | boolean | undefined>) => ReactNode) => (
     <Field id={prefix + controlId(index, control)} label={label} local={local(control)} server={props.bound.get(controlId(index, control))} render={render} />
   );
@@ -118,6 +120,9 @@ export function SplitRow(props: {
   const current = row.financialCategoryCode;
   const properties = references.properties.status === 'success' ? references.properties.data.items : [];
   const reference = row.reference;
+  // F3 (Issue #409): the split editor of an outflow hands the Loan list; then a Loan is chosen, not only kept.
+  const loansChoosable = references.loans !== undefined;
+  const loans = choosableLoans(references);
 
   return (
     <fieldset className="grid gap-3 rounded-card border border-border p-4 md:grid-cols-2">
@@ -161,9 +166,9 @@ export function SplitRow(props: {
           onChange={(event) => props.onChange((r) => withReferenceKind(r, event.target.value as ReferenceKind))}
           {...aria}
         >
-          {referenceKinds(row).map((kind) => (
+          {referenceKinds(row, loansChoosable).map((kind) => (
             <option key={kind} value={kind}>
-              {REFERENCE_LABELS[kind]}
+              {kind === 'loan' && loansChoosable ? 'Darlehen' : REFERENCE_LABELS[kind]}
             </option>
           ))}
         </select>
@@ -193,7 +198,31 @@ export function SplitRow(props: {
           <NoLinkedProperties id={`${prefix}${controlId(index, 'property')}-leer`} />
         </div>
       )}
-      {reference.kind !== 'none' && reference.kind !== 'property' && (
+      {reference.kind === 'loan' &&
+        loansChoosable &&
+        field('loan', 'Darlehen', (aria) => (
+          <select
+            id={prefix + controlId(index, 'loan')}
+            value={reference.loanId}
+            className={inputClass}
+            onChange={(event) => props.onChange((r) => ({ ...r, reference: { kind: 'loan', loanId: event.target.value } }))}
+            {...aria}
+          >
+            <option value="">Darlehen wählen</option>
+            {loans.map((loan) => (
+              <option key={loan.loanId} value={loan.loanId}>
+                {loanChoiceText(loan)}
+              </option>
+            ))}
+            {reference.loanId !== '' && !loans.some((loan) => loan.loanId === reference.loanId) && (
+              <option value={reference.loanId}>{`Darlehen ${reference.loanId}`}</option>
+            )}
+          </select>
+        ))}
+      {reference.kind === 'loan' && loansChoosable && references.loans?.status === 'success' && loans.length === 0 && (
+        <p className="text-label text-muted md:col-span-2">Im Bestand gibt es kein wählbares Darlehen; Darlehen entstehen im Bereich „Finanzierung“.</p>
+      )}
+      {reference.kind !== 'none' && reference.kind !== 'property' && !(reference.kind === 'loan' && loansChoosable) && (
         <KeptReference idPrefix={prefix} index={index} reference={reference} references={references} bound={props.bound} />
       )}
       {field('description', 'Beschreibung (optional)', (aria) => (
@@ -284,6 +313,7 @@ export function ReferenceNotes({ references }: { readonly references: References
   const lists = [
     ['Objekte', references.properties],
     ['Kategorien', references.categories],
+    ...(references.loans === undefined ? [] : ([['Darlehen', references.loans]] as const)),
   ] as const;
   for (const [label, list] of lists) {
     if (list.status === 'pending') notes.push(`${label} werden geladen …`);

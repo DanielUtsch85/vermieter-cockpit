@@ -53,6 +53,13 @@ export async function listLoans(client: DeClient, query: Readonly<Record<string,
   return data;
 }
 
+/**
+ * The Loans a split may name (Finanzierung F3, Issue #409): `GET /loans`, first page of 200 as the other pickers
+ * (Entscheidung des Projektinhabers, 2026-11-10); the split editor says when the Realm has more.
+ */
+export const listLoanChoices = (client: DeClient, signal?: AbortSignal): Promise<PageDto<LoanDto>> =>
+  listLoans(client, { page: '1', pageSize: String(PICKER_PAGE_SIZE) }, signal);
+
 export interface LoanRead {
   readonly loan: LoanDto;
   /** The `ETag` read with it (shown in „Technische Angaben“; the commands of F4 send it as `If-Match`). */

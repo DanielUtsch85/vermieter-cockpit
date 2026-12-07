@@ -230,6 +230,33 @@ describe('GET /api/v1/loans/{id}/payments', () => {
     });
   });
 
+  it('the answer text is unchanged by toPaymentsDto: member order and outsideLetting null or set (review of #414)', async () => {
+    const base = await start({
+      loanDebt: {
+        payments: async ({ perProperty, year }) => ({
+          year,
+          interest: 853n,
+          principal: 59_147n,
+          payments: 2,
+          ...(perProperty
+            ? {
+                items: [{ propertyReferenceId: 'p-a', interest: 800n, principal: 50_000n }],
+                outsideLetting: year === 2027 ? null : { interest: 53n, principal: 9_147n },
+              }
+            : {}),
+        }),
+      },
+    });
+    const money = (amount: string) => `{"amount":"${amount}","currency":"EUR"}`;
+    const head = (year: number) => `{"loanId":"${LOAN}","year":${year},"interest":${money('8.53')},"principal":${money('591.47')},"payments":2`;
+    const items = `"items":[{"propertyReferenceId":"p-a","interest":${money('8.00')},"principal":${money('500.00')}}]`;
+    expect(await (await call(base, 'GET', `/loans/${LOAN}/payments?year=2027`)).text()).toBe(`${head(2027)}}`);
+    expect(await (await call(base, 'GET', `/loans/${LOAN}/payments?year=2027&perProperty=true`)).text()).toBe(`${head(2027)},${items},"outsideLetting":null}`);
+    expect(await (await call(base, 'GET', `/loans/${LOAN}/payments?year=2028&perProperty=true`)).text()).toBe(
+      `${head(2028)},${items},"outsideLetting":{"interest":${money('0.53')},"principal":${money('91.47')}}}`,
+    );
+  });
+
   it('400: year missing, malformed or out of range; LOAN_NOT_ALLOCATED with bookingDate', async () => {
     const base = await start({ loanDebt: { payments: async () => Promise.reject(new LoanNotAllocatedError(LOAN, { bookingDate: '2027-01-31' as never })) } });
     expect(await fieldsOf(await call(base, 'GET', `/loans/${LOAN}/payments`))).toEqual([{ field: 'year', code: 'REQUIRED' }]);

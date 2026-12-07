@@ -11,9 +11,8 @@ import type { toDto as toFinancialCategoryDto } from './financial-categories.js'
 import type { metadataSchema, resolveBody, toConflictDto, toDto as toImportBatchDto, toItemDto, toSummaryDto as toImportBatchSummaryDto } from './imports.js';
 import type { toDto as toAcquisitionDto } from './acquisitions.js';
 import type { createBody as createLoanAllocationBody, toDto as toLoanAllocationSetDto } from './loan-allocations.js';
-import type { eurCents } from './cents.js';
-import type { createBody as createBalanceStatementBody, toDebtDto, toStatementDto } from './loan-debt.js';
-import type { createBody as createLoanTermsBody, toDto as toLoanTermsDto, toScheduleDto } from './loan-terms.js';
+import type { createBody as createBalanceStatementBody, toDebtDto, toPaymentsDto, toStatementDto } from './loan-debt.js';
+import type { createBody as createLoanTermsBody, toDto as toLoanTermsDto, toProposalDto, toScheduleDto } from './loan-terms.js';
 import type { createBody as createLoanBody, toDto as toLoanDto } from './loans.js';
 import type { createBody as createPartyBody, toDto as toPartyDto } from './parties.js';
 import type { linkBody, toDto as toPropertyReferenceDto } from './property-references.js';
@@ -167,22 +166,16 @@ export type RemainingDebtDto = Wire<ReturnType<typeof toDebtDto>>;
 export type LoanBalanceStatementDto = Wire<ReturnType<typeof toStatementDto>>;
 /** The request of `POST /loans/{id}/balance-statements` (api-design.md §41.6), as the backend's schema reads it. */
 export type CreateLoanBalanceStatementInputDto = z.input<typeof createBalanceStatementBody>;
-/** Money as the financing reads answer it (`cents.ts`; signed where §41.6 says so). */
-type CentsMoneyDto = Wire<ReturnType<typeof eurCents>>;
 /**
- * `GET /loans/{id}/payments?year=` (api-design.md §41.6). The route builds its answer inline (loan-debt.ts), so the type
- * is spelled here from the same parts, member for member: the totals, and with `perProperty=true` `items` and
- * `outsideLetting` (§58V rule 7).
+ * `GET /loans/{id}/payments?year=` (api-design.md §41.6): the totals, and with `perProperty=true` `items` and
+ * `outsideLetting` (§58V rule 7; optional members: they exist only in that answer).
  */
-export interface LoanPaymentsDto {
-  readonly loanId: string;
-  readonly year: number;
-  readonly interest: CentsMoneyDto;
-  readonly principal: CentsMoneyDto;
-  readonly payments: number;
-  readonly items?: readonly { readonly propertyReferenceId: string; readonly interest: CentsMoneyDto; readonly principal: CentsMoneyDto }[];
-  readonly outsideLetting?: { readonly interest: CentsMoneyDto; readonly principal: CentsMoneyDto } | null;
-}
+export type LoanPaymentsDto = Wire<ReturnType<typeof toPaymentsDto>>;
+/**
+ * `GET /loans/{id}/payment-proposal?transactionId=` (api-design.md §41.5): a proposal only (interest and principal splits
+ * with the Loan, `unallocated`, `source`, the plan's split as the counter-check and the flags); never written by itself.
+ */
+export type LoanPaymentProposalDto = Wire<ReturnType<typeof toProposalDto>>;
 /** `GET /parties` items (api-design.md §19.1): a PERSON or an ORGANIZATION with its display name. */
 export type PartyDto = Wire<ReturnType<typeof toPartyDto>>;
 /**

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import type { LoanScheduleDto, LoanScheduleEntryDto } from '../../api/loan-figures';
 import { formatBusinessDate } from '../../format/dates';
 import { DateText, MoneyText } from '../format';
@@ -5,11 +6,49 @@ import { Link } from '../Link';
 import type { Loadable } from '../RealmChoice';
 import { LoadingState, Notice, ReadProblem } from '../states';
 import { entriesInYear, neighbourYear } from '../../financing/figure-params';
+import { entryText } from '../../financing/payment-proposal';
 import { endReasonText, PLAN_SOURCE } from './figure-labels';
-import { amountCellClass, FigureCell, FigureTable, figureRowClass, FlagList, SourceNote } from './figure-parts';
+import { amountCellClass, FigureCell, FigureTable, figureRowClass, FlagList, SourceNote, YearChoice } from './figure-parts';
 import { DataRow } from './form-parts';
 
 const day = (value: string) => formatBusinessDate(value) ?? value;
+
+/** The anchor of a plan entry (`#eintrag-10`): a link names the entry by its number, the year page scrolls to it. */
+const entryAnchor = (number: number) => `eintrag-${number}`;
+
+/**
+ * The flags of the last re-anchoring (Entscheidung des Projektinhabers, 2026-12-06, zu den Ansichten von F2: „nur noch ein
+ * Satz mit Link ‚Eintrag 10‘, der Hinweis selbst bleibt am Eintrag“). A `BOOKED_SPLIT_DIFFERS_FROM_PLAN` that an entry of
+ * the plan carries is named by a link to that entry; any other flag, or one no entry carries, is shown in full (§7.4).
+ */
+function RebasedFlags(props: {
+  readonly flags: LoanScheduleDto['items'][number]['flags'];
+  readonly plan: LoanScheduleDto;
+  readonly yearHref: (year: string) => string;
+  readonly transactionHref: (id: string) => string;
+}) {
+  const carrier = (flag: (typeof props.flags)[number]) =>
+    flag.code === 'BOOKED_SPLIT_DIFFERS_FROM_PLAN'
+      ? props.plan.items.find((entry) => entry.flags.some((f) => f.code === flag.code && f.details.transactionId === flag.details.transactionId))
+      : undefined;
+  const named = props.flags.flatMap((flag) => {
+    const entry = carrier(flag);
+    return entry === undefined ? [] : [entry];
+  });
+  const rest = props.flags.filter((flag) => carrier(flag) === undefined);
+  return (
+    <>
+      {named.map((entry) => (
+        <p key={entry.number}>
+          {'Die gebuchte Aufteilung dieser Zahlung weicht vom Plan ab; der Hinweis steht bei '}
+          <Link href={`${props.yearHref(entry.paymentDate.slice(0, 4))}#${entryAnchor(entry.number)}`}>{`Eintrag ${entry.number}`}</Link>
+          {'.'}
+        </p>
+      ))}
+      <FlagList flags={rest} label="Hinweise zur letzten Ausrichtung" transactionHref={props.transactionHref} />
+    </>
+  );
+}
 
 /**
  * The tab „Plan“ (ui-guide.md §6.8; api-design.md §41.4): the plan exactly as `/schedule` derives it from the Loan's
@@ -24,6 +63,7 @@ export function PlanTab(props: {
   /** A `jahr` of the URL that is no year: named, and the current year is shown instead. */
   readonly invalidYear: string | undefined;
   readonly yearHref: (year: string) => string;
+  readonly onChoose: (year: string) => void;
   readonly onRetry: () => void;
   readonly termsHref: string;
   readonly transactionHref: (transactionId: string) => string;
@@ -76,7 +116,7 @@ function PlanView(props: Parameters<typeof PlanTab>[0] & { readonly plan: LoanSc
           <MoneyText money={summary.balanceDue} />
         </DataRow>
         <DataRow label="Restschuld nach Zinsbindung">
-          <FixedRateEnd value={summary.fixedRateEnd} />
+          <FixedRateEnd value={summary.fixedRateEnd} endReason={summary.endReason} />
         </DataRow>
         <DataRow label="An Buchungen ausgerichtet">
           {rebasedOn === null ? (
@@ -89,7 +129,7 @@ function PlanView(props: Parameters<typeof PlanTab>[0] & { readonly plan: LoanSc
                 {' aus. '}
                 <Link href={transactionHref(rebasedOn.transactionId)}>Buchung öffnen</Link>
               </p>
-              <FlagList flags={rebasedOn.flags} label="Hinweise zur letzten Ausrichtung" transactionHref={transactionHref} />
+              <RebasedFlags flags={rebasedOn.flags} plan={plan} yearHref={props.yearHref} transactionHref={transactionHref} />
             </div>
           )}
         </DataRow>
@@ -115,6 +155,15 @@ function PlanView(props: Parameters<typeof PlanTab>[0] & { readonly plan: LoanSc
 function YearEntries(props: Parameters<typeof PlanView>[0]) {
   const { plan, year } = props;
   const entries = entriesInYear(plan.items, year);
+  // A link „Eintrag 10“ lands here with `#eintrag-10`: the entry is brought into view and focused once its year is shown.
+  const shown = entries.map((entry) => entry.number).join(',');
+  useEffect(() => {
+    const target = window.location.hash.slice(1);
+    if (!target.startsWith('eintrag-')) return;
+    const row = document.getElementById(target);
+    row?.scrollIntoView?.({ block: 'center' });
+    row?.focus({ preventScroll: true });
+  }, [shown]);
   const previous = neighbourYear(year, -1);
   const next = neighbourYear(year, 1);
   const first = plan.summary.firstPaymentDate;
@@ -127,10 +176,16 @@ function YearEntries(props: Parameters<typeof PlanView>[0]) {
           <p>{`„${props.invalidYear}“ ist kein Jahr; gezeigt wird das laufende Jahr ${year}.`}</p>
         </Notice>
       )}
-      <nav aria-label="Jahre des Plans" className="flex flex-wrap gap-4">
-        {previous !== undefined && <Link href={props.yearHref(previous)}>Vorjahr</Link>}
-        {next !== undefined && <Link href={props.yearHref(next)}>Folgejahr</Link>}
-      </nav>
+      <YearChoice
+        id="plan-jahr-wahl"
+        navLabel="Jahre des Plans"
+        year={year}
+        previous={previous}
+        next={next}
+        yearHref={props.yearHref}
+        onChoose={props.onChoose}
+        hint="Ein Kalenderjahr, vierstellig; gezeigt werden die Planeinträge dieses Jahres."
+      />
       {entries.length === 0 ? (
         <p>
           {`Im Jahr ${year} ist keine Zahlung geplant; der Plan läuft vom ${first === null ? 'unbekannt' : day(first)} bis zum ${last === null ? 'unbekannt' : day(last)}.`}
@@ -158,8 +213,11 @@ function YearEntries(props: Parameters<typeof PlanView>[0]) {
 }
 
 /** §41.4 `fixedRateEnd` (#119): a planned value; the rate after it is not known yet (§6.8). */
-export function FixedRateEnd({ value }: { readonly value: LoanScheduleDto['summary']['fixedRateEnd'] }) {
-  if (value === null) return <span className="text-muted">Nicht verfügbar (die letzte Periode nennt keine Zinsbindung)</span>;
+export function FixedRateEnd({ value, endReason }: { readonly value: LoanScheduleDto['summary']['fixedRateEnd']; readonly endReason: string }) {
+  // Without valid terms there is no plan: the value is missing. Otherwise the last period names no fixed-rate end (an
+  // optional field) and nothing is missing that should be there (Entscheidung des Projektinhabers, 2026-12-06).
+  if (value === null && endReason === 'NO_TERMS') return <span className="text-muted">Nicht verfügbar (kein Plan: keine gültigen Konditionen)</span>;
+  if (value === null) return <span className="text-muted">Keine Angabe (die letzte Periode nennt keine Zinsbindung)</span>;
   return (
     <>
       <span>
@@ -176,8 +234,8 @@ export function FixedRateEnd({ value }: { readonly value: LoanScheduleDto['summa
 function Entry({ entry: e, transactionHref }: { readonly entry: LoanScheduleEntryDto; readonly transactionHref: (id: string) => string }) {
   return (
     <>
-      <tr className={figureRowClass}>
-        <FigureCell label="Nr. und Zahlungstag">{`${e.number}. · ${day(e.paymentDate)}`}</FigureCell>
+      <tr id={entryAnchor(e.number)} tabIndex={-1} className={figureRowClass}>
+        <FigureCell label="Nr. und Zahlungstag">{entryText(e)}</FigureCell>
         <FigureCell label="Restschuld vorher" className={amountCellClass}>
           <MoneyText money={e.balanceBefore} />
         </FigureCell>

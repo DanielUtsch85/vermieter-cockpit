@@ -141,3 +141,30 @@ export function ChooseForm(props: {
     </form>
   );
 }
+
+/**
+ * The year of „Plan“ and „Zahlungen“, the same on both tabs (Entscheidung des Projektinhabers, 2026-12-06, zu den
+ * Ansichten von F2): a field „Jahr“ with „Anzeigen“, and the links „Vorjahr“ and „Folgejahr“ (each keeps the year in the
+ * URL). A neighbour beyond the tab's range is not offered.
+ */
+export function YearChoice(props: {
+  readonly id: string;
+  readonly navLabel: string;
+  readonly year: string;
+  readonly previous: string | undefined;
+  readonly next: string | undefined;
+  readonly yearHref: (year: string) => string;
+  readonly onChoose: (year: string) => void;
+  readonly hint?: string | undefined;
+  readonly invalid?: string | undefined;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      <ChooseForm id={props.id} label="Jahr" type="text" value={props.year} hint={props.hint} invalid={props.invalid} onChoose={props.onChoose} />
+      <nav aria-label={props.navLabel} className="flex flex-wrap gap-4">
+        {props.previous !== undefined && <Link href={props.yearHref(props.previous)}>Vorjahr</Link>}
+        {props.next !== undefined && <Link href={props.yearHref(props.next)}>Folgejahr</Link>}
+      </nav>
+    </div>
+  );
+}

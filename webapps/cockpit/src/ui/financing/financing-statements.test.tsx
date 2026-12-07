@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { QueryClient } from '@tanstack/react-query';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { envelope, json } from '../../api/fetch.test-support';
@@ -20,6 +21,7 @@ const LOAN_GET = `GET /api/v1/loans/${LOAN}`;
 const LIST = `GET /api/v1/loans/${LOAN}/balance-statements`;
 const CREATE = `POST /api/v1/loans/${LOAN}/balance-statements`;
 const DEBT = `GET /api/v1/loans/${LOAN}/remaining-debt`;
+const SETS = `GET /api/v1/loans/${LOAN}/allocations`;
 const TAB = loanPath(REALM_A, LOAN, 'bankbestaetigungen');
 const sent = (calls: ReturnType<typeof financingArea>['calls']) =>
   callsOf(calls, CREATE).map((call) => ({ body: JSON.parse(call.body ?? 'null') as unknown, key: call.headers.get('idempotency-key') }));
@@ -125,6 +127,33 @@ describe('„Bankbestätigung erfassen“ (api-design.md §41.6)', () => {
     await screen.findByRole('list', { name: 'Bankbestätigungen' });
     expect(callsOf(calls, LIST)).toHaveLength(2);
     expect(screen.getByLabelText<HTMLInputElement>('Quelle').value).toBe('');
+  });
+
+  it('after recording, „Überblick“ reads the remaining debt again, even where nothing goes stale by time (F2 mutation M24)', async () => {
+    // Answers never go stale by time here: only the invalidation after recording makes „Überblick“ read again.
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: Infinity } } });
+    const { calls } = financingArea(
+      {
+        [LOAN_GET]: [() => json(200, loan())],
+        [SETS]: [() => json(200, { items: [] })],
+        [DEBT]: [() => json(200, remainingDebt()), () => json(200, remainingDebt({ latestStatement: statement() }))],
+        [LIST]: [() => json(200, { items: [] }), () => json(200, { items: [statement()] })],
+        [CREATE]: [() => json(201, statement())],
+      },
+      loanPath(REALM_A, LOAN),
+      { queryClient },
+    );
+    await screen.findByLabelText(/^Restschuld am/);
+    expect(callsOf(calls, DEBT)).toHaveLength(1);
+    const tabs = screen.getByRole('navigation', { name: 'Teile des Darlehens' });
+    fireEvent.click(within(tabs).getByRole('link', { name: 'Bankbestätigungen' }));
+    await fill();
+    click('Angaben prüfen');
+    click('Bankbestätigung jetzt erfassen');
+    await screen.findByText(/Bankbestätigung vom 28\.02\.2027 über .* erfasst\./);
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Teile des Darlehens' })).getByRole('link', { name: 'Überblick' }));
+    await waitFor(() => expect(callsOf(calls, DEBT)).toHaveLength(2));
+    expect((await screen.findByLabelText(/^Restschuld am/)).textContent).toContain('Jahreskontoauszug 2027 (synthetisch)');
   });
 
   it('„Abbrechen“ sends nothing and gives the focus back; what the form can know is said at the inputs', async () => {

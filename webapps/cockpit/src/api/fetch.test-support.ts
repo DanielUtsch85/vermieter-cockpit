@@ -72,11 +72,13 @@ export function fakeJwt(payload: Record<string, unknown>): string {
 const RENT_OF_TRANSACTION = /^GET \/api\/v1\/transactions\/([^/]+)\/rent-reconciliations$/;
 
 /**
- * The answer of the Buchungsdetail's rent section when a test does not script that route (review on #339, H2): shaped
+ * The answer of the Buchungsdetail's rent section (and of the Loan list of the split editor) when a test does not script that route (review on #339, H2): shaped
  * as the backend's `toTransactionDto` for a Transaction without a rent share and without matches. A test that scripts
  * the route gets only its own answers, and an exhausted queue stays an unexpected call.
  */
 function defaultAnswer(key: string): (() => Response) | undefined {
+  // Finanzierung F3 (Issue #409): the split editor of an outflow reads the Realm's Loans; unscripted, the Realm has none.
+  if (key === 'GET /api/v1/loans') return () => json(200, { items: [], page: 1, pageSize: 200, total: 0 });
   const rent = RENT_OF_TRANSACTION.exec(key);
   if (rent === null) return undefined;
   const coverage: TransactionRentCoverageDto = {

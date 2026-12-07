@@ -134,7 +134,7 @@ function DebtFigures(props: Parameters<typeof RemainingDebtSection>[0] & { reado
           )}
         </DataRow>
         <DataRow label="Restschuld nach Zinsbindung">
-          <FixedRateEnd value={d.fixedRateEnd} />
+          <FixedRateEnd value={d.fixedRateEnd} endReason={d.planEndReason} />
         </DataRow>
         <DataRow label="Letzte Bankbestätigung">
           {d.latestStatement === null ? (

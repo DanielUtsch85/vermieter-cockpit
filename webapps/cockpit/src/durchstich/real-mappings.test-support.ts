@@ -1,7 +1,7 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ImportBatchDto, ImportBatchSummaryDto, ReviewItemDto } from '../api/imports';
-import type { LoanBalanceStatementDto, LoanScheduleDto, RemainingDebtDto } from '../api/loan-figures';
+import type { LoanBalanceStatementDto, LoanPaymentsDto, LoanScheduleDto, RemainingDebtDto } from '../api/loan-figures';
 import type { AcquisitionDto, LoanAllocationSetDto, LoanDto, LoanTermsDto, PartyDto } from '../api/loans';
 import type {
   RentReconciliationDto,
@@ -116,6 +116,8 @@ export interface RealMappings {
     readonly checkStatement: (loan: unknown, statementDate: string) => { kind: string; debtFrom?: string; closingDate?: string } | undefined;
     readonly toScheduleDto: (loanId: string, from: null, to: null, schedule: unknown) => LoanScheduleDto;
     readonly toDebtDto: (loanId: string, debt: unknown) => RemainingDebtDto;
+    /** `GET …/payments` (loan-debt.ts, extracted in F3 from the route's inline answer). */
+    readonly toPaymentsDto: (loanId: string, payments: unknown) => LoanPaymentsDto;
     readonly toStatementDto: (statement: unknown) => LoanBalanceStatementDto;
     readonly eurCents: (cents: bigint) => { amount: string; currency: string };
   };
@@ -195,8 +197,9 @@ export async function loadRealMappings(): Promise<RealMappings> {
   const allocations = await load<{ toDto: RealMappings['allocationSet']; createBody: Schema }>('api/loan-allocations.ts');
   const parties = await load<{ toDto: RealMappings['party']; createBody: Schema }>('api/parties.ts');
   const acquisitions = await load<{ toDto: RealMappings['acquisition'] }>('api/acquisitions.ts');
-  const financing = await load<Omit<RealMappings['figures'], 'toScheduleDto' | 'toDebtDto' | 'toStatementDto' | 'eurCents'>>('domains/financing/index.ts');
-  const debt = await load<Pick<RealMappings['figures'], 'toDebtDto' | 'toStatementDto'> & { createBody: Schema }>('api/loan-debt.ts');
+  const financing =
+    await load<Omit<RealMappings['figures'], 'toScheduleDto' | 'toDebtDto' | 'toPaymentsDto' | 'toStatementDto' | 'eurCents'>>('domains/financing/index.ts');
+  const debt = await load<Pick<RealMappings['figures'], 'toDebtDto' | 'toPaymentsDto' | 'toStatementDto'> & { createBody: Schema }>('api/loan-debt.ts');
   const scheduleDto = await load<Pick<RealMappings['figures'], 'toScheduleDto'>>('api/loan-terms.ts');
   const cents = await load<Pick<RealMappings['figures'], 'eurCents'>>('api/cents.ts');
   const validation = await load<{ readBody: (schema: Schema, req: { body: unknown }) => ReturnType<RealMappings['readBody']> }>('api/validation.ts');
@@ -215,6 +218,7 @@ export async function loadRealMappings(): Promise<RealMappings> {
       checkStatement: financing.checkStatement,
       toScheduleDto: scheduleDto.toScheduleDto,
       toDebtDto: debt.toDebtDto,
+      toPaymentsDto: debt.toPaymentsDto,
       toStatementDto: debt.toStatementDto,
       eurCents: cents.eurCents,
     },
