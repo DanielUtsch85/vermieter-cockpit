@@ -37,7 +37,7 @@ jobs:
         run: .github/scripts/image-pin-check.sh
       - name: MRE pdfgenerator overlay = originals of 479d0ad + realm-396.patch, nothing else (issue 396; betrieb.md §11.7)
         run: .github/scripts/mre-overlay-check.sh
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: yarn
@@ -83,7 +83,7 @@ jobs:
         run: .github/scripts/compose-auth-smoke.sh
       - name: Backup and restore (issue 281 item 1; betrieb.md) — backup.sh, restore-de.sh and mongorestore into side databases, counts compared
         run: .github/scripts/compose-backup-smoke.sh
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: yarn
@@ -132,7 +132,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build the images of this checkout (de-backend of docker-compose.yml, cockpit-ui of docker-compose.proxy.yml)
         run: docker compose -f docker-compose.yml -f docker-compose.proxy.yml build de-backend cockpit-ui
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: yarn
