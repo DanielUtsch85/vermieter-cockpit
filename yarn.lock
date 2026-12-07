@@ -77,14 +77,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@eslint/config-array@npm:^0.23.6":
-  version: 0.23.6
-  resolution: "@eslint/config-array@npm:0.23.6"
+"@eslint/config-array@npm:^0.23.7":
+  version: 0.23.7
+  resolution: "@eslint/config-array@npm:0.23.7"
   dependencies:
     "@eslint/object-schema": ^3.0.5
     debug: ^4.3.1
     minimatch: ^11.0.5
-  checksum: 5b991767affff57929a34207d0787e5a23eb74e268efafce04464c3d760b3125d207b90bc1304ae32cf104a5f9c8a2c3611c6c186e87a68dbb8293a12a3740c0
+  checksum: 2bdd3924c919879c60a035e434b608802bc01b3a4e258485414316599780a29482d534a922e52b8c59ca24f5dda654addde168fa66a0a27eec261175adf2e6ab
   languageName: node
   linkType: hard
 
@@ -844,7 +844,7 @@ __metadata:
     react-dom: 18.3.1
     tailwindcss: 3.4.19
     typescript: ~5.9
-    vite: 8.4.0
+    vite: 8.4.1
     vitest: ^5
   languageName: unknown
   linkType: soft
@@ -864,7 +864,7 @@ __metadata:
     kysely: 0.29.9
     pg: ^8
     typescript: ~5.9
-    vite: 8.4.0
+    vite: 8.4.1
     vitest: ^5
     zod: ^4
   languageName: unknown
@@ -1415,13 +1415,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint@npm:10.15.0":
-  version: 10.15.0
-  resolution: "eslint@npm:10.15.0"
+"eslint@npm:10.16.0":
+  version: 10.16.0
+  resolution: "eslint@npm:10.16.0"
   dependencies:
     "@eslint-community/eslint-utils": ^4.8.0
     "@eslint-community/regexpp": ^4.12.2
-    "@eslint/config-array": ^0.23.6
+    "@eslint/config-array": ^0.23.7
     "@eslint/config-helpers": ^0.7.0
     "@eslint/core": ^1.2.1
     "@eslint/plugin-kit": ^0.7.3
@@ -1456,7 +1456,7 @@ __metadata:
       optional: true
   bin:
     eslint: bin/eslint.js
-  checksum: 3238a6aceab653bc172e2c0de65c0308a9e4a9cf31546a5e3c284fdb60a1a7c2cab728c81ac836599a1c1ff0ad61f4e0401056145959b050e0fcbc5465d03810
+  checksum: f6b6c99195633815e64ff713049bc76ee87ff8f7c7f0d344d239fd6d2242e82cc49718e16e74b86d9bfb27d6140aa623990f49de044132ef5d2a597e4e108488
   languageName: node
   linkType: hard
 
@@ -2760,7 +2760,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"postcss@npm:^8.4.47, postcss@npm:^8.5.33":
+"postcss@npm:^8.4.47, postcss@npm:^8.5.34":
   version: 8.5.34
   resolution: "postcss@npm:8.5.34"
   dependencies:
@@ -2976,7 +2976,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"rolldown@npm:~1.3.2":
+"rolldown@npm:~1.3.4":
   version: 1.3.4
   resolution: "rolldown@npm:1.3.4"
   dependencies:
@@ -3538,22 +3538,22 @@ __metadata:
   resolution: "vermieter-cockpit@workspace:."
   dependencies:
     "@eslint/js": 10.0.1
-    eslint: 10.15.0
+    eslint: 10.16.0
     prettier: 3.10.2
     typescript-eslint: 8.74.0
   languageName: unknown
   linkType: soft
 
-"vite@npm:8.4.0":
-  version: 8.4.0
-  resolution: "vite@npm:8.4.0"
+"vite@npm:8.4.1":
+  version: 8.4.1
+  resolution: "vite@npm:8.4.1"
   dependencies:
     fsevents: ~2.3.3
     lightningcss: ^1.33.0
     napi-windows-process-start-time: ^0.1.0
     picomatch: ^4.0.7
-    postcss: ^8.5.33
-    rolldown: ~1.3.2
+    postcss: ^8.5.34
+    rolldown: ~1.3.4
     tinyglobby: ^0.2.17
   peerDependencies:
     "@types/node": ^20.19.0 || >=22.12.0
@@ -3600,7 +3600,7 @@ __metadata:
       optional: true
   bin:
     vite: bin/vite.js
-  checksum: feb4c573a107f433a60e178d9e67a3156aa0e8e6ad51a1c32b864814853e26e1dfe89f238bc43ea96d935890f0133469eb88ab33f2f57c62eb0dcfbe33959e52
+  checksum: 0d677e91de65274436aca96f729571fb36265f95db666e8c33f4c79c2a3317d757b6c92f7075c98eac05385cd2da8e19b0d26e376d0de31ebfdb2a6d54c42f93
   languageName: node
   linkType: hard
 
