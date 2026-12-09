@@ -458,7 +458,8 @@ describe('step 2, one Transaction (ui-guide.md §6.3, §6.1: the correction chai
     expect(html).toContain(`>150,00${NBSP}€<`);
     expect(plain).toContain('Objekt: Testhaus Wohnung 1');
     expect(html).toContain(`<span title="${PROPERTY}">Testhaus Wohnung 1</span>`);
-    expect(plain).toContain(`Darlehen: ${TX_REPLACEMENT}`);
+    // Without the Loan list (not read here) the Loan keeps its id visible; named by the list, see loan-proposal.test.tsx.
+    expect(plain).toContain(`Darlehen: Name nicht verfügbar ${TX_REPLACEMENT}`);
     expect(plain).toContain('Unbekannte Kategorie NEW_CODE');
     expect(plain).toContain('Zinsanteil');
     expect(plain).not.toContain('ETag');

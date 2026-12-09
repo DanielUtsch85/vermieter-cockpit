@@ -141,7 +141,12 @@ function AllocationSet({ set: s, properties }: { readonly set: LoanAllocationSet
           </ul>
         </DataRow>
         <DataRow label="Außerhalb der Vermietung">
-          {s.outsideLetting === null ? <OptionalText value={null} /> : <span className="font-mono tabular-nums">{s.outsideLetting.share}</span>}
+          {/* `null` says something here (Issue #420 point 6): the whole Loan serves the letting. */}
+          {s.outsideLetting === null ? (
+            <span className="text-muted">Kein Anteil außerhalb der Vermietung</span>
+          ) : (
+            <span className="font-mono tabular-nums">{s.outsideLetting.share}</span>
+          )}
         </DataRow>
         <DataRow label="Nachweise der Mittelverwendung">
           <TextList items={s.useEvidence} label="Nachweise der Mittelverwendung" expected={s.outsideLetting !== null} />

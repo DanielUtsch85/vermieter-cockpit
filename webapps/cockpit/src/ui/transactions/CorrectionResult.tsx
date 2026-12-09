@@ -7,6 +7,7 @@ import { Link } from '../Link';
 import { secondaryButtonClass } from '../states';
 import { TechnicalDetails } from '../technical';
 import { statusLabel } from './labels';
+import { loanSplitRefusalText } from './references';
 import { StatusBadge } from './TransactionList';
 
 function TransactionLink({ realmId, id, children }: { readonly realmId: string; readonly id: string; readonly children: ReactNode }) {
@@ -159,6 +160,9 @@ export function CorrectionRefusal({
       </>
     );
   }
+  // A replacement split's Loan refused (§41.5; Issue #420 point 5: the Loan is chosen in „Korrigieren“ too).
+  const loan = loanSplitRefusalText(error);
+  if (loan !== undefined) return <p className="mt-2">{loan}</p>;
   const details = error.details ?? {};
   const reason = details['reason'];
   if (typeof reason !== 'string') return null;

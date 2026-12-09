@@ -337,4 +337,11 @@ describe('one Loan: Zuordnung (api-design.md §41.3, §58V)', () => {
     expect(await screen.findByText('Antwort eines anderen Bestands')).toBeTruthy();
     expect(screen.queryByRole('form', { name: 'Zuordnung anhängen' })).toBeNull();
   });
+
+  it('a set without a share outside the letting says so (Issue #420 point 6: null is a statement there, not a missing entry)', async () => {
+    financingArea({ [LOAN_GET]: [() => json(200, loan())], [SETS_GET]: [() => json(200, { items: [allocationSet()] })] }, loanPath(REALM_A, LOAN, 'zuordnung'));
+    const sets = await screen.findByRole('list', { name: 'Zuordnungen' });
+    expect(sets.textContent).toContain('Außerhalb der VermietungKein Anteil außerhalb der Vermietung');
+    expect(sets.textContent).not.toContain('Außerhalb der VermietungKeine Angabe');
+  });
 });

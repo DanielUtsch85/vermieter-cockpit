@@ -11,7 +11,7 @@ import { Link } from '../Link';
 import { PageTitle } from '../PageTitle';
 import { TechnicalDetails, versionText } from '../technical';
 import { correctionRoleLabel, directionLabel, provenanceLabel } from './labels';
-import { accountName, categoryName, propertyName, type References } from './references';
+import { accountName, categoryName, loanName, propertyName, type References } from './references';
 import { StatusBadge } from './TransactionList';
 
 function Row({ label, children }: { readonly label: string; readonly children: ReactNode }) {
@@ -191,8 +191,15 @@ function SplitReferences({ split, references }: { readonly split: TransactionSpl
       </li>,
     );
   }
+  // A Loan by its name, the id in the `title` as for account and object (Issue #420 point 1); the same text as the editor.
+  if (split.loanId !== null) {
+    entries.push(
+      <li key="loan">
+        Darlehen: <IdText name={loanName(references, split.loanId)} id={split.loanId} />
+      </li>,
+    );
+  }
   const ids = [
-    ['loan', 'Darlehen', split.loanId],
     ['deposit', 'Kaution', split.securityDepositId],
     ['statement', 'WEG-Jahresabrechnung', split.wegAnnualStatementId],
     ['assessment', 'Sonderumlage', split.wegSpecialAssessmentId],

@@ -33,7 +33,7 @@ function refusalText(error: unknown): string | undefined {
 }
 
 /**
- * Finanzierung F3 (Issue #409; ui-guide.md §6.8, api-design.md §41.5): „Zahlungsvorschlag aus dem Tilgungsplan“ for an
+ * Finanzierung F3 (Issue #409; ui-guide.md §6.8, api-design.md §41.5): „Zinsen und Tilgung vorschlagen“ (Issue #420) for an
  * unconfirmed outflow. The user chooses the Loan; the button reads `GET /loans/{id}/payment-proposal?transactionId=` and
  * puts its splits into the split editor's draft, as the rent proposal does: nothing is saved before „Aufteilung
  * speichern“, nothing is confirmed (§6.8: „keine unbeaufsichtigte Split-/Confirm-Kette“). Shown beside it: the source
@@ -104,13 +104,13 @@ export function LoanProposal(props: {
             <option value="">Darlehen wählen</option>
             {loans.map((loan) => (
               <option key={loan.loanId} value={loan.loanId}>
-                {loanChoiceText(loan)}
+                {loanChoiceText(loan, props.references)}
               </option>
             ))}
           </select>
         </div>
         <button type="button" className={secondaryButtonClass} disabled={loanId === '' || props.slot.disabled || read?.status === 'reading'} onClick={propose}>
-          Zahlungsvorschlag aus dem Tilgungsplan
+          Zinsen und Tilgung vorschlagen
         </button>
       </div>
       {props.references.loans.status === 'pending' && <LoadingState label="Darlehen werden geladen …" />}
@@ -118,7 +118,7 @@ export function LoanProposal(props: {
       {props.references.loans.status === 'success' && loans.length === 0 && (
         <p className="text-muted">Im Bestand gibt es kein wählbares Darlehen; Darlehen entstehen im Bereich „Finanzierung“.</p>
       )}
-      {read?.status === 'reading' && <LoadingState label="Vorschlag wird aus dem Tilgungsplan gelesen …" />}
+      {read?.status === 'reading' && <LoadingState label="Vorschlag für Zinsen und Tilgung wird gelesen …" />}
       {read?.status === 'error' && (
         <ErrorState error={read.error}>{refusalText(read.error) !== undefined && <p className="mt-2">{refusalText(read.error)}</p>}</ErrorState>
       )}
@@ -164,17 +164,14 @@ function ProposalView(props: { readonly proposal: LoanPaymentProposalDto; readon
         </li>
       </ul>
       {p.unallocated.amount !== '0.00' && <p className="text-muted">Der Rest wird als eigene Zeile ohne Kategorie übernommen; bitte selbst zuordnen.</p>}
+      {/* One style for the card (Issue #420 point 4): each flag a warning `Notice`, the outcome an info or warning one. */}
       {p.flags.length > 0 && (
-        <ul aria-label="Hinweise zum Vorschlag" className="flex flex-col gap-1">
-          {p.flags.map((flag, i) => {
-            const text = proposalFlagText(flag, entry.payment);
-            return (
-              <li key={i} className="rounded-input border border-warning-text bg-warning-bg px-3 py-2 text-label text-text">
-                <span className="font-semibold">{text.known ? 'Hinweis: ' : 'Hinweis (unbekannt): '}</span>
-                {text.text}
-              </li>
-            );
-          })}
+        <ul aria-label="Hinweise zum Vorschlag" className="flex flex-col gap-2">
+          {p.flags.map((flag, i) => (
+            <li key={i}>
+              <Notice tone="warning">{proposalFlagText(flag, entry.payment).text}</Notice>
+            </li>
+          ))}
         </ul>
       )}
       <div role="status">

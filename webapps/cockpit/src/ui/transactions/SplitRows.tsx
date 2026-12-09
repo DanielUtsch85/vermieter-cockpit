@@ -15,7 +15,7 @@ import { MoneyText } from '../format';
 import { secondaryButtonClass } from '../states';
 import { IdText } from '../IdText';
 import { NoLinkedProperties } from '../setup/setup-links';
-import { categoryName, choosableLoans, loanChoiceText, propertyName, type References } from './references';
+import { categoryName, choosableLoans, loanChoiceText, loanName, propertyName, type References } from './references';
 
 /**
  * The rows of a split set and their sum (ui-guide.md §6.4): shared by the split editor (step 3) and the replacement's
@@ -104,6 +104,12 @@ export function SplitRow(props: {
   readonly problems: readonly RowProblem[];
   readonly bound: ReadonlyMap<string, readonly FieldError[]>;
   readonly references: References;
+  /**
+   * Whether a row without a Loan is offered one where `references` has the Loans (default). „Korrigieren“ offers it
+   * only while the replacement is an outflow (Issue #420 point 5; api-design.md §41.5 `DIRECTION`); a row that names a
+   * Loan keeps its choice, so it can be changed or removed, and a refusal names the direction.
+   */
+  readonly loansOffered?: boolean;
   readonly canRemove: boolean;
   readonly onChange: (update: (row: DraftRow) => DraftRow) => void;
   readonly onRemove: () => void;
@@ -122,6 +128,7 @@ export function SplitRow(props: {
   const reference = row.reference;
   // F3 (Issue #409): the split editor of an outflow hands the Loan list; then a Loan is chosen, not only kept.
   const loansChoosable = references.loans !== undefined;
+  const offerLoan = loansChoosable && (props.loansOffered !== false || reference.kind === 'loan');
   const loans = choosableLoans(references);
 
   return (
@@ -166,7 +173,7 @@ export function SplitRow(props: {
           onChange={(event) => props.onChange((r) => withReferenceKind(r, event.target.value as ReferenceKind))}
           {...aria}
         >
-          {referenceKinds(row, loansChoosable).map((kind) => (
+          {referenceKinds(row, offerLoan).map((kind) => (
             <option key={kind} value={kind}>
               {kind === 'loan' && loansChoosable ? 'Darlehen' : REFERENCE_LABELS[kind]}
             </option>
@@ -211,11 +218,11 @@ export function SplitRow(props: {
             <option value="">Darlehen wählen</option>
             {loans.map((loan) => (
               <option key={loan.loanId} value={loan.loanId}>
-                {loanChoiceText(loan)}
+                {loanChoiceText(loan, references)}
               </option>
             ))}
             {reference.loanId !== '' && !loans.some((loan) => loan.loanId === reference.loanId) && (
-              <option value={reference.loanId}>{`Darlehen ${reference.loanId}`}</option>
+              <option value={reference.loanId}>{loanName(references, reference.loanId) ?? `Darlehen ${reference.loanId}`}</option>
             )}
           </select>
         ))}
