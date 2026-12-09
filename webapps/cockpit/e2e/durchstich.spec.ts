@@ -1,4 +1,4 @@
-import { devices, expect, test, type Page } from '@playwright/test';
+import { devices, expect, test, type Locator, type Page } from '@playwright/test';
 import { expectAccess, expectNoSideScroll, realmPath, signIn } from './session';
 import {
   ACCOUNT_IBAN,
@@ -7,6 +7,7 @@ import {
   LENDER_NAME,
   CREATED_ACCOUNT_IBAN,
   CREATED_ACCOUNT_NAME,
+  FIGURES_CONTRACT_NUMBER,
   FIGURES_LENDER_NAME,
   FIGURES_PROPERTY_NAME,
   mrePayments,
@@ -468,12 +469,14 @@ test('Finanzierung F2: plan, remaining debt, payments and a lender statement of 
 
 /**
  * Finanzierung, step F3 (Issue #409; ui-guide.md §6.8, api-design.md §41.5): the second rate of the Loan in Realm F, an
- * unconfirmed outflow of the seed on 31.03.2026, is split in the browser from „Zahlungsvorschlag aus dem Tilgungsplan“ (the plan's
+ * unconfirmed outflow of the seed on 31.03.2026, is split in the browser from „Zinsen und Tilgung vorschlagen“ (the plan's
  * nearest entry 2 of 28.03.2026: 45,25 interest, 954,75 principal on 9 050,00), saved with „Aufteilung speichern“ and confirmed as its own step;
  * then the Loan's tab „Zahlungen“ counts it. Nothing is saved or confirmed by the proposal itself. Runs after F2, whose
- * figures are of the first rate only.
+ * figures are of the first rate only. Issue #420: the Loan is named the same in the card, the rows and the stored split
+ * set (its contract number first, visible at 390 px), and the confirmed rate is corrected with its Loan chosen in
+ * „Korrigieren“ (§41.5: a wrong split of a Loan is fixed by `correct`); the payments then count the replacement.
  */
-test('Finanzierung F3: a Loan rate split from the payment proposal, saved, confirmed and counted', async ({ page }) => {
+test('Finanzierung F3: a Loan rate split from the payment proposal, saved, confirmed, counted and corrected', async ({ page }) => {
   const s = seed();
   const F = s.realmF.id;
   await page.goto(realmPath(F, `buchungen/${s.rateF}`));
@@ -482,9 +485,13 @@ test('Finanzierung F3: a Loan rate split from the payment proposal, saved, confi
 
   const rate = page.getByRole('region', { name: 'Darlehensrate' });
   // The Realm's only Loan is chosen already; the button only reads.
-  await expect(rate.getByLabel('Darlehen', { exact: true })).toHaveValue(s.loanF);
+  const choice = rate.getByLabel('Darlehen', { exact: true });
+  await expect(choice).toHaveValue(s.loanF);
+  const loanName = `${FIGURES_CONTRACT_NUMBER} · ${FIGURES_LENDER_NAME} · ${euro('10.000,00')} · 15.01.2026`;
+  await expect(choice.locator('option:checked')).toHaveText(loanName);
+  await expectContractNumberShown(page, choice);
   const proposed = page.waitForResponse((r) => r.url().includes('/payment-proposal?') && r.request().method() === 'GET');
-  await rate.getByRole('button', { name: 'Zahlungsvorschlag aus dem Tilgungsplan' }).click();
+  await rate.getByRole('button', { name: 'Zinsen und Tilgung vorschlagen' }).click();
   const answer = await proposed;
   expect(answer.status()).toBe(200);
   expect(new URL(answer.url()).searchParams.get('transactionId')).toBe(s.rateF);
@@ -510,6 +517,10 @@ test('Finanzierung F3: a Loan rate split from the payment proposal, saved, confi
     ],
   });
   await expect(editor.getByText('Aufteilung gespeichert (Status „Aufgeteilt“).', { exact: true })).toBeVisible();
+  // The stored split set names the Loan as the editor does; its id only in the title (Issue #420 point 1).
+  const stored = page.getByRole('region', { name: 'Aufteilung', exact: true });
+  await expect(stored.getByRole('listitem').filter({ hasText: `Darlehen: ${loanName}` })).toHaveCount(2);
+  await expect(stored).not.toContainText(s.loanF);
   await expectNoSideScroll(page, 'loan rate saved');
 
   await page.getByRole('button', { name: 'Buchung bestätigen' }).click();
@@ -525,4 +536,59 @@ test('Finanzierung F3: a Loan rate split from the payment proposal, saved, confi
   );
   await expect(page.getByRole('table', { name: 'Zahlungen 2026 je Objekt' })).toContainText(`${FIGURES_PROPERTY_NAME}${euro('105,25')}${euro('1.894,75')}`);
   await expectNoSideScroll(page, 'loan payments after the booked rate');
+
+  // „Korrigieren“ (Issue #420 point 5): the rate was split 25 cents off; the replacement's splits name the Loan again,
+  // the second one chosen anew from the Loan list, with the split editor's rules.
+  await page.goto(realmPath(F, `buchungen/${s.rateF}`));
+  await page.getByRole('button', { name: 'Korrektur erfassen' }).click();
+  await page.locator('#korrektur-reason').fill('Aufteilung laut Bankmitteilung');
+  await page.getByRole('checkbox', { name: 'Aufteilung der Ersatzbuchung ändern' }).check();
+  await page.locator('#korrektur-split-0-amount').fill('45,00');
+  await page.locator('#korrektur-split-1-amount').fill('955,00');
+  await page.locator('#korrektur-split-1-reference').selectOption('none');
+  await page.locator('#korrektur-split-1-reference').selectOption('loan');
+  await page.locator('#korrektur-split-1-loan').selectOption({ label: loanName });
+  await expectContractNumberShown(page, page.locator('#korrektur-split-1-loan'));
+  await expectNoSideScroll(page, 'correction with a Loan');
+  await page.getByRole('button', { name: 'Korrektur ausführen' }).click();
+  const corrected = page.waitForResponse((r) => r.url().endsWith(`/transactions/${s.rateF}/correct`) && r.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Jetzt korrigieren' }).click();
+  expect((await corrected).status()).toBe(201);
+  expect((await corrected).request().postDataJSON()).toEqual({
+    reason: 'Aufteilung laut Bankmitteilung',
+    replacement: {
+      splits: [
+        { amount: { amount: '45.00', currency: 'EUR' }, financialCategoryCode: 'LOAN_INTEREST', loanId: s.loanF },
+        { amount: { amount: '955.00', currency: 'EUR' }, financialCategoryCode: 'LOAN_PRINCIPAL', loanId: s.loanF },
+      ],
+    },
+  });
+  await expect(page.getByRole('heading', { name: 'Korrektur ausgeführt' })).toBeVisible();
+
+  // The replacement counts, the corrected original and its reversal do not: 60,00 + 45,00 and 940,00 + 955,00.
+  await page.goto(`/cockpit/r/${F}/finanzierung/${s.loanF}/zahlungen?jahr=2026`);
+  await expect(page.getByLabel('Zahlungen 2026 insgesamt')).toHaveText(
+    `Gezahlte Zinsen${euro('105,00')}Gezahlte Tilgung${euro('1.895,00')}Buchungen2 bestätigte Buchungen`,
+  );
+  await expectNoSideScroll(page, 'loan payments after the correction');
 });
+
+/**
+ * At 390 px the chosen Loan's text starts with its contract number and the number fits into the select (Issue #420
+ * point 3: before, the end with the number was cut off). Measured with the select's own font, so no guess of a width.
+ */
+async function expectContractNumberShown(page: Page, select: Locator): Promise<void> {
+  const before = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(select.locator('option:checked')).toHaveText(new RegExp(`^${FIGURES_CONTRACT_NUMBER} · `));
+  const fits = await select.evaluate((element, number) => {
+    const style = getComputedStyle(element);
+    const context = document.createElement('canvas').getContext('2d');
+    if (context === null) return false;
+    context.font = style.font;
+    const room = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    return element.getBoundingClientRect().right <= 390 && context.measureText(number).width < room;
+  }, FIGURES_CONTRACT_NUMBER);
+  expect(fits, 'the contract number fits into the Loan choice at 390 px').toBe(true);
+  if (before !== null) await page.setViewportSize(before);
+}

@@ -21,7 +21,7 @@ import { decimalToCents } from '../../transactions/split-amount';
 import { buttonClass, ErrorState, isRetryable, Notice, secondaryButtonClass } from '../states';
 import { TechnicalDetails, versionText } from '../technical';
 import { statusLabel } from './labels';
-import type { References } from './references';
+import { loanSplitRefusalText, type References } from './references';
 import { SplitConflict, type ConflictState } from './SplitConflict';
 import { ReferenceNotes, SplitRow, Totals } from './SplitRows';
 
@@ -334,23 +334,10 @@ const REASONS: Readonly<Record<string, string>> = {
   LOAN_CLOSED: 'Das Darlehen eines Teilbetrags ist zum Buchungsdatum bereits abgeschlossen.',
 };
 
-/** `422 INVALID_LOAN_SPLIT` (§41.5): why a split cannot name its Loan, with the split's position. */
-const LOAN_SPLIT_REASONS: Readonly<Record<string, string>> = {
-  CATEGORY: 'Ein Teilbetrag mit Darlehen braucht die Kategorie Darlehenszinsen oder Darlehenstilgung.',
-  DIRECTION: 'Ein Darlehen kann nur an einem Ausgang hängen.',
-};
-
 function ConflictReason({ error }: { readonly error: unknown }) {
   const reason = error instanceof ApiError ? error.details?.['reason'] : undefined;
-  if (error instanceof ApiError && error.code === 'INVALID_LOAN_SPLIT') {
-    const position = error.details?.['position'];
-    const where = typeof position === 'number' ? `Teilbetrag ${position}: ` : '';
-    const why = typeof reason === 'string' && Object.hasOwn(LOAN_SPLIT_REASONS, reason) ? LOAN_SPLIT_REASONS[reason] : `Grund ${String(reason)}.`;
-    return <p className="mt-2">{`${where}${why ?? ''}`}</p>;
-  }
-  if (error instanceof ApiError && error.status === 404 && typeof error.details?.['loanId'] === 'string') {
-    return <p className="mt-2">Das Darlehen eines Teilbetrags wurde in diesem Bestand nicht gefunden.</p>;
-  }
+  const loan = loanSplitRefusalText(error);
+  if (loan !== undefined) return <p className="mt-2">{loan}</p>;
   if (typeof reason !== 'string') return null;
   return <p className="mt-2">{Object.hasOwn(REASONS, reason) ? REASONS[reason] : `Grund ${reason}.`}</p>;
 }

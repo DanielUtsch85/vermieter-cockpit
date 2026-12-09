@@ -50,7 +50,8 @@ export const financingKeys = {
   payments: (realmId: string, epoch: number, loanId: string, year: string, perProperty: boolean) =>
     realmKey(realmId, epoch, 'loans', 'payments', loanId, year, perProperty),
   statements: (realmId: string, epoch: number, loanId: string) => realmKey(realmId, epoch, 'loans', 'statements', loanId),
-  parties: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'parties', 'picker'),
+  /** The Buchungen area's key (Issue #420 point 3): one read of the Realm's Parties for both areas. */
+  parties: transactionKeys.parties,
   acquisitions: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'acquisitions', 'picker'),
 };
 

@@ -394,6 +394,7 @@ function CorrectionFields(props: {
               problems={check.splits?.problems[index] ?? []}
               bound={props.bound.rows}
               references={props.references}
+              loansOffered={draft.direction === 'OUTFLOW'}
               canRemove={rows.length > 1}
               onChange={(update) => change((current) => ({ ...current, rows: current.rows.map((r) => (r.key === row.key ? update(r) : r)) }))}
               onRemove={() => props.restructure(removeRow(rows, row.key))}

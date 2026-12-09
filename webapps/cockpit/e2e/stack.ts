@@ -30,6 +30,8 @@ export const BORROWER_NAME = 'E2E Darlehensnehmerin';
  * split of 60,00 interest and 940,00 principal where the plan says 50,00 and 950,00. Made-up names and amounts.
  */
 export const FIGURES_LENDER_NAME = 'E2E Planbank eG';
+/** The contract number of that Loan (Issue #420 point 3: it leads the Loan's name in the Buchungen area). */
+export const FIGURES_CONTRACT_NUMBER = 'E2E-PLAN-001';
 /**
  * Finanzierung F3 (#409): the second rate of the Loan in Realm F, 1 000,00 on 31.03.2026, made by the seed through the
  * API as an unconfirmed outflow; the browser splits it from the plan's payment proposal and confirms it.
@@ -187,6 +189,7 @@ async function seedFigures(
       principalOriginal: eur('10000.00'),
       startDate: '2026-01-15',
       disbursementDate: '2026-02-01',
+      contractNumber: FIGURES_CONTRACT_NUMBER,
     }),
     'loanId',
   );

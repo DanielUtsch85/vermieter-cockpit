@@ -5,14 +5,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createDeClient } from '../../api/client';
 import { countingTokens, envelope, json, routedFetch, type Call } from '../../api/fetch.test-support';
 import type { TransactionDetailDto } from '../../api/transactions';
-import { LOAN, LOAN_OTHER, loan, paymentProposal } from '../../financing/fixtures.test-support';
+import { LOAN, LOAN_OTHER, loan, organization, paymentProposal } from '../../financing/fixtures.test-support';
 import { createQueryClient } from '../../query';
 import { category, detail, page, property, REALM_A, REALM_B, split, TX } from '../../transactions/fixtures.test-support';
 import { TransactionsArea } from './TransactionsArea';
 
 /**
  * Finanzierung F3 (Issue #409; ui-guide.md §6.8, api-design.md §41.5): in the split editor of an outflow a Loan is a
- * reference to choose, for `LOAN_INTEREST` and `LOAN_PRINCIPAL` only, and „Zahlungsvorschlag aus dem Tilgungsplan“ fills
+ * reference to choose, for `LOAN_INTEREST` and `LOAN_PRINCIPAL` only, and „Zinsen und Tilgung vorschlagen“ fills
  * the draft from `GET /loans/{id}/payment-proposal`. Nothing is saved before „Aufteilung speichern“, nothing confirmed.
  * The whole Buchungen area in jsdom with `fireEvent`, the real client over a routed fetch, synthetic data only.
  */
@@ -25,6 +25,7 @@ const settle = () =>
 const NBSP = ' ';
 const DETAIL = `GET /api/v1/transactions/${TX}`;
 const LOANS = 'GET /api/v1/loans';
+const PARTIES = 'GET /api/v1/parties';
 const PROPOSAL = `GET /api/v1/loans/${LOAN}/payment-proposal`;
 const PUT = `PUT /api/v1/transactions/${TX}/splits`;
 const routeOf = (call: Call) => `${call.method} ${new URL(call.url, 'https://cockpit.internal').pathname}`;
@@ -89,6 +90,7 @@ describe('F3: a Loan as the reference of a split (lifts #333 for Loans; deposit 
     const calls = area({
       [DETAIL]: [() => outflow()],
       [LOANS]: [() => json(200, page([loan(), loan({ loanId: LOAN_OTHER, status: 'VOID', contractNumber: 'TB-ALT' })], { pageSize: 200 }))],
+      [PARTIES]: [() => json(200, page([organization()], { pageSize: 200 }))],
     });
     await screen.findByRole('form', { name: 'Aufteilung bearbeiten' });
     await settle();
@@ -98,10 +100,16 @@ describe('F3: a Loan as the reference of a split (lifts #333 for Loans; deposit 
     type(control('split-0-category'), 'LOAN_PRINCIPAL');
     expect(options('split-0-reference')).toEqual(['none', 'property', 'loan']);
     type(control('split-0-reference'), 'loan');
+    // Issue #420 point 3: what tells the Loan apart first, the lender named by the Parties (first page of 200).
     expect([...control('split-0-loan').options].map((o) => o.text)).toEqual([
       'Darlehen wählen',
-      `Darlehen vom 15.01.2026 · 250.000,00${NBSP}€ · Vertrag TB-2026-001`,
+      `TB-2026-001 · Testbank Nord eG · 250.000,00${NBSP}€ · 15.01.2026`,
     ]);
+    expect([...control('vorschlag-darlehen').options].map((o) => o.text)).toEqual([
+      'Darlehen wählen',
+      `TB-2026-001 · Testbank Nord eG · 250.000,00${NBSP}€ · 15.01.2026`,
+    ]);
+    expect(Object.fromEntries(new URL(callsTo(calls, PARTIES)[0]?.url ?? '', 'https://cockpit.internal').searchParams)).toEqual({ page: '1', pageSize: '200' });
     // Without a Loan chosen nothing is saved: the row names it.
     expect(button('Aufteilung speichern').disabled).toBe(true);
     expect(screen.getByText('Darlehen wählen.')).toBeTruthy();
@@ -149,7 +157,7 @@ describe('F3: a Loan as the reference of a split (lifts #333 for Loans; deposit 
     await settle();
     type(control('split-0-category'), 'LOAN_INTEREST');
     expect(options('split-0-reference')).toEqual(['none', 'property']);
-    expect(screen.queryByRole('button', { name: 'Zahlungsvorschlag aus dem Tilgungsplan' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Zinsen und Tilgung vorschlagen' })).toBeNull();
     expect(callsTo(calls, LOANS)).toHaveLength(0);
   });
 
@@ -166,7 +174,7 @@ describe('F3: a Loan as the reference of a split (lifts #333 for Loans; deposit 
   });
 });
 
-describe('F3: Zahlungsvorschlag aus dem Tilgungsplan (§41.5; §6.8: only a proposal, no unattended split or confirm chain)', () => {
+describe('F3: Zinsen und Tilgung vorschlagen (§41.5; §6.8: only a proposal, no unattended split or confirm chain)', () => {
   it('reads the proposal for this Transaction and fills the draft only; saving stays „Aufteilung speichern“, confirming stays locked', async () => {
     const stored = [split({ amount: { amount: '1000.00', currency: 'EUR' } })];
     const calls = area({
@@ -179,7 +187,7 @@ describe('F3: Zahlungsvorschlag aus dem Tilgungsplan (§41.5; §6.8: only a prop
     expect(button('Buchung bestätigen').disabled).toBe(false);
     // The Realm's only Loan is chosen already.
     expect(control('vorschlag-darlehen').value).toBe(LOAN);
-    fireEvent.click(button('Zahlungsvorschlag aus dem Tilgungsplan'));
+    fireEvent.click(button('Zinsen und Tilgung vorschlagen'));
     await screen.findByText(/Vorschlag in den Entwurf übernommen/);
     expect(new URL(callsTo(calls, PROPOSAL)[0]?.url ?? '', 'https://cockpit.internal').search).toBe(`?transactionId=${TX}`);
     expect(rows()).toEqual([
@@ -226,7 +234,7 @@ describe('F3: Zahlungsvorschlag aus dem Tilgungsplan (§41.5; §6.8: only a prop
     });
     await screen.findByRole('form', { name: 'Aufteilung bearbeiten' });
     await settle();
-    fireEvent.click(button('Zahlungsvorschlag aus dem Tilgungsplan'));
+    fireEvent.click(button('Zinsen und Tilgung vorschlagen'));
     await screen.findByText(/Vorschlag in den Entwurf übernommen/);
     expect(rows()).toEqual([
       ['LOAN_INTEREST', '60,00', 'loan', LOAN],
@@ -234,18 +242,20 @@ describe('F3: Zahlungsvorschlag aus dem Tilgungsplan (§41.5; §6.8: only a prop
     ]);
     const region = screen.getByRole('region', { name: 'Darlehensrate' });
     expect(region.textContent).toContain('Aus dem Verwendungszweck der Buchung (Darlehenslastschrift der BBBank): die Bank nennt Zinsen und Tilgung.');
-    const flags = within(region)
-      .getAllByRole('listitem')
-      .filter((item) => item.textContent?.startsWith('Hinweis'))
-      .map((item) => item.textContent);
+    // Issue #420 point 4: one style in the card, each flag a warning Notice, without the word „Hinweis:“.
+    const items = within(within(region).getByRole('list', { name: 'Hinweise zum Vorschlag' })).getAllByRole('listitem');
+    expect(items.every((item) => item.firstElementChild?.className.includes('bg-warning-bg') === true)).toBe(true);
+    expect(region.textContent).not.toContain('Hinweis:');
+    expect(region.querySelector('[role="status"] > div')?.className).toContain('bg-info-bg');
+    const flags = items.map((item) => item.textContent);
     expect(flags).toEqual([
-      `Hinweis: Die Zahlung liegt 100,00${NBSP}€ über der Rate laut Plan (1.000,00${NBSP}€); die Tilgung nimmt die Differenz auf. Das kann eine geänderte Rate oder eine zusätzliche Tilgung sein.`,
-      'Hinweis: Die Zahlung deckt die Zinsen des Planeintrags nicht; vorgeschlagen sind Zinsen in Höhe der Zahlung, keine Tilgung.',
-      'Hinweis: Der Planeintrag sieht nur Zinsen vor (tilgungsfrei); der Rest der Zahlung ist nicht verplant und bleibt als nicht zugeordneter Rest stehen.',
-      'Hinweis: Der Verwendungszweck passt zu Darlehenslastschrift der BBBank, nennt aber keine lesbare Aufteilung. Vorgeschlagen ist die Aufteilung laut Plan.',
-      `Hinweis: Die Aufteilung laut Verwendungszweck (Zinsen 61,00${NBSP}€, Tilgung 939,00${NBSP}€) weicht vom Plan ab (Zinsen 60,00${NBSP}€, Tilgung 940,00${NBSP}€). Vorgeschlagen ist die Aufteilung laut Verwendungszweck.`,
-      'Hinweis: Die Buchung ist schon aufgeteilt; der Vorschlag beachtet die gespeicherte Aufteilung nicht.',
-      'Hinweis (unbekannt): Hinweis des Servers ohne deutsche Beschreibung (NEW_FLAG).',
+      `Die Zahlung liegt 100,00${NBSP}€ über der Rate laut Plan (1.000,00${NBSP}€); die Tilgung nimmt die Differenz auf. Das kann eine geänderte Rate oder eine zusätzliche Tilgung sein.`,
+      'Die Zahlung deckt die Zinsen des Planeintrags nicht; vorgeschlagen sind Zinsen in Höhe der Zahlung, keine Tilgung.',
+      'Der Planeintrag sieht nur Zinsen vor (tilgungsfrei); der Rest der Zahlung ist nicht verplant und bleibt als nicht zugeordneter Rest stehen.',
+      'Der Verwendungszweck passt zu Darlehenslastschrift der BBBank, nennt aber keine lesbare Aufteilung. Vorgeschlagen ist die Aufteilung laut Plan.',
+      `Die Aufteilung laut Verwendungszweck (Zinsen 61,00${NBSP}€, Tilgung 939,00${NBSP}€) weicht vom Plan ab (Zinsen 60,00${NBSP}€, Tilgung 940,00${NBSP}€). Vorgeschlagen ist die Aufteilung laut Verwendungszweck.`,
+      'Die Buchung ist schon aufgeteilt; der Vorschlag beachtet die gespeicherte Aufteilung nicht.',
+      'Hinweis des Servers ohne deutsche Beschreibung (NEW_FLAG).',
     ]);
     expect(region.textContent).toContain('Der Rest wird als eigene Zeile ohne Kategorie übernommen; bitte selbst zuordnen.');
   });
@@ -267,7 +277,7 @@ describe('F3: Zahlungsvorschlag aus dem Tilgungsplan (§41.5; §6.8: only a prop
     await settle();
     const before = rows();
     for (let i = 0; i < 2; i += 1) {
-      fireEvent.click(button('Zahlungsvorschlag aus dem Tilgungsplan'));
+      fireEvent.click(button('Zinsen und Tilgung vorschlagen'));
       expect((await within(screen.getByRole('region', { name: 'Darlehensrate' })).findByRole('alert')).textContent).toContain('Unerwartete Antwort');
       expect(rows()).toEqual(before);
     }
@@ -291,7 +301,7 @@ describe('F3: Zahlungsvorschlag aus dem Tilgungsplan (§41.5; §6.8: only a prop
       'Das Darlehen ist ungültig gesetzt; es nimmt keine Zahlung an.',
     ];
     for (const text of texts) {
-      fireEvent.click(button('Zahlungsvorschlag aus dem Tilgungsplan'));
+      fireEvent.click(button('Zinsen und Tilgung vorschlagen'));
       expect((await screen.findByText(new RegExp(text.slice(0, 30)))).textContent).toContain(text);
     }
   });
@@ -305,18 +315,28 @@ describe('F3: Zahlungsvorschlag aus dem Tilgungsplan (§41.5; §6.8: only a prop
     await screen.findByRole('form', { name: 'Aufteilung bearbeiten' });
     await settle();
     const before = rows();
-    fireEvent.click(button('Zahlungsvorschlag aus dem Tilgungsplan'));
+    fireEvent.click(button('Zinsen und Tilgung vorschlagen'));
     expect(await screen.findByText(/er wurde nicht übernommen/)).toBeTruthy();
     expect(rows()).toEqual(before);
   });
 
   it('with several Loans none is guessed: the button waits for a choice', async () => {
-    const calls = area({ [DETAIL]: [() => outflow()], [LOANS]: [() => json(200, page([loan(), loan({ loanId: LOAN_OTHER, contractNumber: null })]))] });
+    const calls = area({
+      [DETAIL]: [() => outflow()],
+      [LOANS]: [() => json(200, page([loan(), loan({ loanId: LOAN_OTHER, contractNumber: null, status: 'CLOSED' })]))],
+      [PARTIES]: [() => json(200, page([organization()]))],
+    });
     await screen.findByRole('form', { name: 'Aufteilung bearbeiten' });
     await settle();
     expect(control('vorschlag-darlehen').value).toBe('');
-    expect(button('Zahlungsvorschlag aus dem Tilgungsplan').disabled).toBe(true);
-    fireEvent.click(button('Zahlungsvorschlag aus dem Tilgungsplan'));
+    // Without a contract number the option starts with the lender (Issue #420 point 3).
+    expect([...control('vorschlag-darlehen').options].map((o) => o.text)).toEqual([
+      'Darlehen wählen',
+      `TB-2026-001 · Testbank Nord eG · 250.000,00${NBSP}€ · 15.01.2026`,
+      `Testbank Nord eG · 250.000,00${NBSP}€ · 15.01.2026 · abgeschlossen`,
+    ]);
+    expect(button('Zinsen und Tilgung vorschlagen').disabled).toBe(true);
+    fireEvent.click(button('Zinsen und Tilgung vorschlagen'));
     expect(callsTo(calls, PROPOSAL)).toHaveLength(0);
   });
 });

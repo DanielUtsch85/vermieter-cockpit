@@ -79,6 +79,8 @@ const RENT_OF_TRANSACTION = /^GET \/api\/v1\/transactions\/([^/]+)\/rent-reconci
 function defaultAnswer(key: string): (() => Response) | undefined {
   // Finanzierung F3 (Issue #409): the split editor of an outflow reads the Realm's Loans; unscripted, the Realm has none.
   if (key === 'GET /api/v1/loans') return () => json(200, { items: [], page: 1, pageSize: 200, total: 0 });
+  // Issue #420: the lender's name of a Loan; unscripted, the Realm has no Parties (the Loan is named without one).
+  if (key === 'GET /api/v1/parties') return () => json(200, { items: [], page: 1, pageSize: 200, total: 0 });
   const rent = RENT_OF_TRANSACTION.exec(key);
   if (rent === null) return undefined;
   const coverage: TransactionRentCoverageDto = {

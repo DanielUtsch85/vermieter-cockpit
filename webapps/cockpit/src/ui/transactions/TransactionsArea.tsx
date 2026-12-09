@@ -13,7 +13,7 @@ import {
   reverseTransaction,
   type TransactionRead,
 } from '../../api/transactions';
-import { listLoanChoices } from '../../api/loans';
+import { listLoanChoices, listParties } from '../../api/loans';
 import { getPaymentProposal } from '../../api/loan-figures';
 import { createReconciliation, getSplitProposal, getTenantTerms, getTransactionRentCoverage, listRentTenants } from '../../api/rent-reconciliations';
 import { navigate } from '../../navigation';
@@ -49,6 +49,11 @@ export const transactionKeys = {
   categories: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'financial-categories'),
   /** The Loans the split editor of an outflow offers (F3); under the financing area's prefix, so its changes reach it. */
   loans: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'loans', 'picker'),
+  /**
+   * The Realm's Parties, which name a Loan's lender (Issue #420 point 3). One key for both areas: the financing area
+   * reads them under this key too (`financingKeys.parties`), so there is one read and one cache of them, not two.
+   */
+  parties: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'parties', 'picker'),
   /** Every read of the financing area (`financingKeys.all`): a saved or confirmed Loan split changes its figures. */
   financing: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'loans'),
 };
@@ -147,13 +152,24 @@ function TransactionDetailPage(props: {
     queryFn: ({ signal }) => getTransactionRentCoverage(props.client, props.transactionId, signal),
   });
   // F3 (Issue #409): the split editor of an outflow offers the Realm's Loans (first page of 200) and the payment proposal.
-  const loanSplits = editorShown && first !== undefined && first.transaction.direction === 'OUTFLOW';
+  // #420: the detail names the Loans its stored splits name, and „Korrigieren“ of an outflow offers them as the editor does;
+  // the lender's name comes from the Parties, read only when there is a Loan to name.
+  const t = first?.transaction;
+  const loanSplits = editorShown && t !== undefined && t.direction === 'OUTFLOW';
+  const correctionLoans = correctionShown && t !== undefined && t.direction === 'OUTFLOW';
+  const namesLoan = t !== undefined && t.splits.some((split) => split.loanId !== null);
   const loans = useQuery({
     queryKey: transactionKeys.loans(props.realmId, props.epoch),
     queryFn: ({ signal }) => listLoanChoices(props.client, signal),
-    enabled: loanSplits,
+    enabled: loanSplits || correctionLoans || namesLoan,
   });
-  const editorReferences: References = loanSplits ? { ...props.references, loans } : props.references;
+  const parties = useQuery({
+    queryKey: transactionKeys.parties(props.realmId, props.epoch),
+    queryFn: ({ signal }) => listParties(props.client, signal),
+    enabled: loans.status === 'success' && loans.data.items.length > 0,
+  });
+  const withLoans: References = loanSplits || correctionLoans || namesLoan ? { ...props.references, loans, parties } : props.references;
+  const editorReferences = loanSplits ? withLoans : props.references;
   // A confirm or a correction changes what counts as rent cash and as a Loan's payment: both are read again too (§7.3).
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: transactionKeys.all(props.realmId, props.epoch) });
@@ -175,7 +191,7 @@ function TransactionDetailPage(props: {
   };
   return (
     <>
-      <TransactionDetailView realmId={props.realmId} read={read} references={props.references} listHref={props.listHref} onRetry={() => void read.refetch()} />
+      <TransactionDetailView realmId={props.realmId} read={read} references={withLoans} listHref={props.listHref} onRetry={() => void read.refetch()} />
       {read.status === 'success' && (
         <TransactionRentSection
           realmId={props.realmId}
@@ -238,7 +254,7 @@ function TransactionDetailPage(props: {
           transaction={first.transaction}
           etag={first.etag}
           stale={stale}
-          references={props.references}
+          references={withLoans}
           correct={(body, ifMatch, key) => correctTransaction(props.client, props.transactionId, body, ifMatch, key)}
           onCorrected={() => {
             setDoneHere('corrected');
