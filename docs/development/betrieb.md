@@ -404,6 +404,17 @@ curl -s -o /dev/null -w '%{http_code} %{content_type}\n' https://cockpit.interna
 
 Von außerhalb des VPN darf weder `443` noch ein anderer Port der Installation antworten.
 
+#### 9.6.1 Apple Silicon (arm64): wie die Installation auf dem Mac mini läuft
+
+Stand 2026-12-09, auf dem Rechner abgelesen (Issue #422). Der Mac mini hat einen Apple M2 (arm64); die sieben MRE-Images gibt es nur für `linux/amd64` (Abschnitt 11.1). Die Installation läuft ohne Override-Datei, mit genau dem Aufruf aus Abschnitt 9.6.
+
+- **Laufzeit:** Colima 0.10.3 aus Homebrew, Docker 29.5.2 in einer arm64-VM (Ubuntu 24.04, `vmType: vz`, also das Virtualization.Framework von macOS). Angelegt mit `colima start --cpu 4 --memory 4 --disk 60 --vm-type vz`, danach als Dienst mit `brew services start colima`. Die Einstellungen stehen in `~/.colima/default/colima.yaml`.
+- **Die Einstellung, auf die es ankommt:** `binfmt: true`, der Standard von Colima. Damit registriert Colima in der VM QEMU als Emulator für fremde Architekturen (`qemu-x86_64`), und der Kernel der VM startet amd64-Programme darüber. `rosetta` steht auf `false`: Rosetta ist **nicht** im Spiel, auch wenn `vmType: vz` es erlauben würde (`colima start --vz-rosetta`). Das ist auf dieser Installation nicht ausprobiert.
+- **Was emuliert läuft:** `gateway`, `landlord-frontend`, `authenticator`, `emailer` und die drei Overlays `api`, `tenantapi`, `pdfgenerator` (Image-Architektur `amd64`; im Container meldet Node `process.arch` `x64`). Nativ arm64 laufen `de-postgres`, `mongo`, `redis`, `caddy`, `de-backend` und `cockpit-ui`.
+- **Warum `pull` und `up` ohne `platform` durchgehen:** nicht untersucht. Naheliegend ist, dass die Digests in `docker-compose.yml` und in `deploy/mre-*/Dockerfile` unmittelbar das amd64-Image benennen und Docker es dann ohne Plattformwahl holt; der Fehler „no matching manifest for linux/arm64“ aus Issue #422 trat hier nicht auf, weder beim Holen noch beim Bau der drei Overlays.
+- **Neu aufsetzen:** Colima wie oben starten und `binfmt` nicht abschalten. Ohne `binfmt` (und ohne Rosetta) starten die sieben MRE-Container nicht („exec format error“ ist zu erwarten; nicht ausprobiert).
+- **Folgen:** Die emulierten Dienste starten langsamer; der erste Start des ganzen Stacks dauerte hier mit Bau einige Minuten, ein Wiederanlauf rund eine Minute. `scripts/ops/backup.sh` braucht keinen anderen `COMPOSE_CMD`, weil es keine dritte Compose-Datei gibt; es braucht auf macOS `sha256sum` aus Homebrew `coreutils` im `PATH` (`/opt/homebrew/opt/coreutils/libexec/gnubin`).
+
 CI prüft im Job `compose-smoke` mit `.github/scripts/compose-proxy-check.sh` (Entscheidung des Projektinhabers, 2026-11-06), dass:
 
 - das Override zusammen mit `docker-compose.yml` rendert;
