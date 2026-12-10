@@ -138,8 +138,10 @@ describe('Offene Aufgaben on the overview (#439)', () => {
   });
 
   it('nothing open: „Keine offenen Aufgaben“ with the time of the reads, no list', async () => {
-    // The clock stands at NOW; the fake MRE's refresh cookie was set on the real clock, so the user signs in at NOW.
+    // The clock stands at NOW. The fake MRE's refresh cookie was set on the real clock, so whether it is still valid at
+    // NOW depends on the day the test runs; the session is ended explicitly, and the user signs in at NOW.
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOW) });
+    backend().expireSession();
     backend().fresh();
     await openApp(backend(), OVERVIEW);
     type(await screen.findByLabelText('E-Mail-Adresse'), EMAIL);
