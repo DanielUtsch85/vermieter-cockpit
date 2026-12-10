@@ -22,6 +22,9 @@
 # `up` changes nothing) with sign-up opened by MRE_SIGNUP=true for the synthetic accounts; the gate closes it again at
 # its end. Every request goes over HTTPS to 127.0.0.1:443 under the cockpit hostname, verified against the root of
 # Caddy's local CA (no --insecure). Needs docker, curl, jq and openssl. Synthetic data only (pdf-*@example.com).
+# ShellCheck (ci-checks.md, VC-X-84 part 5): realm_<x> and tenant_<x> are set with `printf -v "realm_$1"` and the like in the
+# set-up function below, which ShellCheck cannot follow; `set -u` still stops the script on any that is unset.
+# shellcheck disable=SC2154
 set -euo pipefail
 
 host=${COCKPIT_HOSTNAME:-cockpit.internal}

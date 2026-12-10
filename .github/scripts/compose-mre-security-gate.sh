@@ -33,6 +33,9 @@
 # authenticator signs it (no e-mail in this stack); the secret never leaves the container. Every request to Caddy goes
 # over HTTPS to 127.0.0.1:443 under the cockpit hostname, verified against Caddy's local CA (no --insecure). Needs
 # docker, curl, jq and openssl. Synthetic data only (sec-*@example.com).
+# ShellCheck (ci-checks.md, VC-X-84 part 5): realm_<x>, tenant_<x>, lease_<x>, property_<x> and email_<x> are set with `printf -v "realm_$1"` and the like in the
+# set-up function below, which ShellCheck cannot follow; `set -u` still stops the script on any that is unset.
+# shellcheck disable=SC2154
 set -euo pipefail
 
 host=${COCKPIT_HOSTNAME:-cockpit.internal}
