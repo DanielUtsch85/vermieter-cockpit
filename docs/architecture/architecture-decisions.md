@@ -1892,7 +1892,7 @@ This terminology must remain aligned with the Domain Model, Data Model, Glossary
 
 # Decision Hierarchy
 
-In case of conflict, project decisions should be interpreted using the canonical authority hierarchy (identical across `docs/constitution.md` governance, `docs/project-brief.md`, `AGENTS.md`, and `README.md`):
+In case of conflict, project decisions should be interpreted using the canonical authority hierarchy (identical across `docs/constitution.md` governance, `docs/project-brief.md` and `AGENTS.md`):
 
 1. `docs/constitution.md` — Constitution
 2. accepted decisions in `docs/architecture/architecture-decisions.md` — Accepted Architecture Decisions
