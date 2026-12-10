@@ -1173,7 +1173,7 @@ PostgreSQL provides a strong fit for the DE model through:
 - mature migration, backup and restore tooling
 - straightforward self-hosting
 
-The separation also protects MRE upgradeability.
+The separation also protects MRE upgradeability. (Since 2026-12-10 there is no MRE upgrade: the base stays at `479d0ad`, VC-X-06; the separation keeps changes of the pinned MRE images and overlays manageable.)
 
 ## Consequences
 
@@ -1460,7 +1460,7 @@ Separate repositories do not imply a separate user experience.
 
 Deployment may orchestrate MRE and DE components together.
 
-MRE upgrades require integration/contract compatibility verification.
+MRE upgrades require integration/contract compatibility verification. (Since 2026-12-10 there is no MRE upgrade, VC-X-06; this applies to every change of the pinned MRE images and overlays.)
 
 ---
 

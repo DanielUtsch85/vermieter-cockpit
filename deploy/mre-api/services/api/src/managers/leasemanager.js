@@ -6,7 +6,8 @@
 // And usedByTenants compares String(_id) (the set holds the tenants' leaseId strings; with the ObjectId it was always
 // false, and /landlord never locked the schedule fields of a lease in use).
 // This is our own change against the MIT-licensed base 479d0ad; no code of MRE 1.x is used (it is under
-// another licence, docs/development/betrieb.md §11.7). deploy/mre-api/realm-401.patch holds the change;
+// another licence, docs/development/betrieb.md §11.7). update() was written anew in VC-X-92: an earlier form followed
+// the update() of MRE 1.0.0 and is left only in the git history. deploy/mre-api/realm-401.patch holds the change;
 // .github/scripts/mre-overlay-check.sh checks it reproduces this file from the original. The overlay stays as long as
 // 479d0ad is the base (VC-X-06: MRE 1.x is excluded).
 import { Collections, logger, ServiceError } from '@microrealestate/common';
@@ -62,27 +63,22 @@ export async function update(req, res) {
 
   const setOfUsedLeases = await _leaseUsedByTenant(realm);
 
-  // if lease already used by tenants, only allow to update name, description, active fields
-  let updatedLease = lease;
-  if (setOfUsedLeases.has(lease._id)) {
-    updatedLease = { name: lease.name };
-    if (lease.description != null) {
-      updatedLease.description = lease.description;
-    }
-    if (lease.active != null) {
-      updatedLease.active = lease.active;
-    }
-    if (lease.stepperMode != null) {
-      updatedLease.stepperMode = lease.stepperMode;
-    }
-  }
+  // A lease a tenant uses keeps its schedule: of the request, only these fields are written, and only those that carry
+  // a value (the name always does, it is checked above).
+  const changes = setOfUsedLeases.has(lease._id)
+    ? Object.fromEntries(
+        ['name', 'description', 'active', 'stepperMode']
+          .filter((field) => lease[field] != null)
+          .map((field) => [field, lease[field]])
+      )
+    : lease;
 
   const dbLease = await Collections.Lease.findOneAndUpdate(
     {
       realmId: realm._id,
       _id: lease._id
     },
-    updatedLease,
+    changes,
     { new: true }
   ).lean();
 
