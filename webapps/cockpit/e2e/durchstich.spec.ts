@@ -1,4 +1,4 @@
-import { devices, expect, test, type Locator, type Page } from '@playwright/test';
+import { devices, expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import { expectAccess, expectNoSideScroll, realmPath, signIn } from './session';
 import {
   ACCOUNT_IBAN,
@@ -36,6 +36,13 @@ async function nav(page: Page, area: 'Buchungen' | 'Import' | 'Mietabgleich' | '
   await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: area }).click();
   await expect(page.getByRole('heading', { level: 1, name: area })).toBeVisible();
 }
+
+async function openOverview(page: Page) {
+  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: 'Übersicht' }).click();
+  await expect(page.getByRole('region', { name: 'Verbindung' })).toBeVisible();
+}
+
+const openTasks = (page: Page) => page.getByRole('region', { name: 'Offene Aufgaben' });
 
 test('import, review items, split from the MRE proposal, confirm, rent suggestion confirmed and written back to MRE', async ({ page }) => {
   const s = seed();
@@ -254,6 +261,27 @@ test('import, review items, split from the MRE proposal, confirm, rent suggestio
   await expect(page.getByText('Zuordnung bestätigt', { exact: false }).first()).toBeVisible();
   expect(await mrePayments(s, TERM_OCT)).toEqual([]);
 
+  // Issue #439: „Offene Aufgaben“ on the overview counts the confirmed match not yet in MRE and links the rent list with
+  // exactly that filter (VC-X-87); opening the overview sends nothing but reads.
+  const commandsSent: string[] = [];
+  const watch = (r: Request) => {
+    if (r.method() !== 'GET' && new URL(r.url()).pathname.startsWith('/api/')) commandsSent.push(`${r.method()} ${r.url()}`);
+  };
+  page.on('request', watch);
+  await openOverview(page);
+  const rentTask = openTasks(page).getByRole('listitem', { name: 'Übertragung an MRE ausstehend' });
+  await expect(rentTask).toContainText('1 bestätigte Zuordnung nicht an MRE übertragen');
+  await expect(openTasks(page).getByText(/^Abgerufen /)).toBeVisible();
+  await expectNoSideScroll(page, 'overview with open tasks');
+  page.off('request', watch);
+  expect(commandsSent).toEqual([]);
+  await rentTask.getByRole('link', { name: 'Übertragung an MRE ausstehend' }).click();
+  await expect(page).toHaveURL(/\/mietabgleich\?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN%2CFAILED$/);
+  const pendingList = page.getByRole('list', { name: /^Zuordnungen, Seite 1 von 1/ });
+  await expect(pendingList.getByRole('listitem')).toHaveCount(1);
+  await pendingList.getByRole('link', { name: 'Zuordnung öffnen' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Zuordnung' })).toBeFocused();
+
   const writeBack = page.waitForResponse((r) => r.url().endsWith('/write-back-to-mre'));
   await page.getByRole('button', { name: 'An MRE übertragen' }).click();
   await page.getByRole('button', { name: 'Jetzt an MRE übertragen' }).click();
@@ -264,6 +292,11 @@ test('import, review items, split from the MRE proposal, confirm, rent suggestio
   await expectNoSideScroll(page, 'rent reconciliation');
   const reconciliation = new URL(page.url()).pathname.split('/').at(-1) ?? '';
   expect(await mrePayments(s, TERM_OCT)).toEqual([{ amount: 850, reference: `DE-RPR-${reconciliation}` }]);
+  // Issue #439: once written back, the overview no longer counts it.
+  await openOverview(page);
+  await expect(openTasks(page).getByRole('listitem', { name: 'Übertragung an MRE ausstehend' })).toContainText(
+    '0 bestätigte Zuordnungen nicht an MRE übertragen',
+  );
 
   // #381 part 2: after the confirmed match the list reads „Miete zugeordnet“; the status stays „Bestätigt“ (P4-D3).
   await nav(page, 'Buchungen');

@@ -119,6 +119,18 @@ describe('step 6: the reads (api-design.md §37.1, §37.2)', () => {
     await expect(listReconciliations(de, { status: 'SUGGESTED', page: 1 })).rejects.toMatchObject({ code: CLIENT_CODES.unexpected });
   });
 
+  it('GET /rent-reconciliations with mreWriteBackState sends the comma list (VC-X-87); an item of another state is refused', async () => {
+    const { client: de, calls } = client(
+      json(200, { items: [confirmed()], page: 1, pageSize: 50, total: 1 }),
+      json(200, { items: [written()], page: 1, pageSize: 50, total: 1 }),
+    );
+    await listReconciliations(de, { status: 'CONFIRMED', mreWriteBackState: ['NOT_WRITTEN', 'FAILED'], page: 1 });
+    expect(calls.map((call) => call.url)).toEqual(['/api/v1/rent-reconciliations?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN%2CFAILED&page=1&pageSize=50']);
+    await expect(listReconciliations(de, { status: 'CONFIRMED', mreWriteBackState: ['NOT_WRITTEN', 'FAILED'], page: 1 })).rejects.toMatchObject({
+      code: CLIENT_CODES.unexpected,
+    });
+  });
+
   it('GET /rent-reconciliations/{id} without checkMre, with its ETag; another id or Realm is refused', async () => {
     const { client: de, calls } = client(
       json(200, read(), { etag: '"1"' }),

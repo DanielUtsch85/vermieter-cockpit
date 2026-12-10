@@ -27,20 +27,22 @@ export const reconciliationStatusLabel = table(
   'Unbekannter Status',
 );
 
+const WRITE_BACK_STATE_LABELS: Readonly<Record<string, readonly [string, Tone]>> = {
+  NOT_WRITTEN: ['MRE: nicht übertragen', 'neutral'],
+  PENDING: ['MRE: Übertragung läuft', 'info'],
+  WRITTEN: ['MRE: übertragen', 'success'],
+  FAILED: ['MRE: Übertragung fehlgeschlagen', 'warning'],
+  REMOVAL_REQUIRED: ['MRE: Entfernen erforderlich', 'warning'],
+  REMOVING: ['MRE: Entfernen läuft', 'info'],
+  REMOVED: ['MRE: entfernt', 'neutral'],
+  REMOVAL_FAILED: ['MRE: Entfernen fehlgeschlagen', 'warning'],
+};
+
 /** `mreWriteBackState` (§37.4, §37.5): what DE knows about its payment in MRE, separate from the status. */
-export const writeBackStateLabel = table(
-  {
-    NOT_WRITTEN: ['MRE: nicht übertragen', 'neutral'],
-    PENDING: ['MRE: Übertragung läuft', 'info'],
-    WRITTEN: ['MRE: übertragen', 'success'],
-    FAILED: ['MRE: Übertragung fehlgeschlagen', 'warning'],
-    REMOVAL_REQUIRED: ['MRE: Entfernen erforderlich', 'warning'],
-    REMOVING: ['MRE: Entfernen läuft', 'info'],
-    REMOVED: ['MRE: entfernt', 'neutral'],
-    REMOVAL_FAILED: ['MRE: Entfernen fehlgeschlagen', 'warning'],
-  },
-  'MRE: unbekannter Stand',
-);
+export const writeBackStateLabel = table(WRITE_BACK_STATE_LABELS, 'MRE: unbekannter Stand');
+
+/** The write-back states the client knows: the only values the list's filter `mreWriteBackState` sends (§37.1, VC-X-87). */
+export const WRITE_BACK_STATES: readonly string[] = Object.keys(WRITE_BACK_STATE_LABELS);
 
 export const STATUS_FILTERS: readonly (readonly [code: string | undefined, label: string])[] = [
   ['SUGGESTED', 'Offene Vorschläge'],

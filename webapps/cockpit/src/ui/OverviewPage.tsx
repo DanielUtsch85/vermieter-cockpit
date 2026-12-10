@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import type { DeClient } from '../api/client';
 import type { HealthDto } from '../api/health';
 import { AREAS, areaPath, setupPath } from '../routing';
 import { useSession } from '../session/use-session';
@@ -6,6 +7,7 @@ import { describeError } from './error-text';
 import { secondaryButtonClass } from './states';
 import { IdText } from './IdText';
 import { Link } from './Link';
+import { OpenTasks } from './OpenTasks';
 import { TechnicalDetails } from './technical';
 
 const berlinDate = new Intl.DateTimeFormat('de-DE', { dateStyle: 'full', timeZone: 'Europe/Berlin' });
@@ -26,9 +28,12 @@ function Row({ label, children }: { readonly label: string; readonly children: R
  * authenticator with its last renewal and the Realm DE verified; the Realm's ids are technical details, collapsed at
  * the end; the pinned backend state is not shown, it is kept in the repository (gate/backend-pin.ts; Issue #352 des
  * Projektinhabers, 2026-11-12, point 2). „Einrichtung“ links the setup a fresh Realm needs before its first import and
- * its first split with an object (Issue #365).
+ * its first split with an object (Issue #365). „Offene Aufgaben“ counts what is left to do in the Bestand and links each
+ * list with its filter, by reads only (Issue #439, OpenTasks.tsx).
  */
 export function OverviewPage(props: {
+  readonly client: DeClient;
+  readonly epoch: number;
   readonly realmId: string;
   readonly realmName: string | undefined;
   readonly health: HealthDto | undefined;
@@ -72,6 +77,7 @@ export function OverviewPage(props: {
           </Row>
         </dl>
       </section>
+      <OpenTasks client={props.client} realmId={props.realmId} epoch={props.epoch} />
       <section aria-labelledby="bereiche" className="rounded-card border border-border bg-surface p-6">
         <h2 id="bereiche" className="mb-2 text-section font-semibold">
           Arbeitsbereiche

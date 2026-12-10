@@ -5,15 +5,15 @@
  * route the cockpit calls is missing, so a new backend state is checked (routes and DTOs, ui-guide.md §2) before the pin
  * moves. Moving the pin is a change of this file with that check, never a side effect.
  *
- * The pin is the backend commit of „Mietzuordnung in der Buchungsliste“ (#381 part 2, VC-X-81; api-design.md §30.1A):
- * no route changes (177, the inventory and its hash as at a4b18bf), but the DTO the cockpit reads does — each item of
- * `GET /transactions` carries `rentAllocation`, and the list takes the filter `rentAllocation` — so the pin moves with
- * it, as it did for VC-X-69 and VC-X-75..78. The DTO was checked against that commit; it reaches `main` with the pull
- * request that carries it (a merge, not a squash). Before it the pin was 215f447 („Import und Vorschlag, Nachträge“,
- * VC-X-75, VC-X-77, VC-X-78; DTOs only).
+ * The pin is the backend commit of „Offene Aufgaben“ (Issue #439, VC-X-87; api-design.md §37.1 "Reads"): no route
+ * changes (177, the inventory and its hash as before), but the query the cockpit sends does — `GET /rent-reconciliations`
+ * takes the filter `mreWriteBackState` (a comma list) — so the pin moves with it, as it did for VC-X-81. The filter was
+ * checked against that commit; it reaches `main` with the pull request that carries it (a merge, not a squash). Before
+ * it the pin was c644974 („Mietzuordnung in der Buchungsliste“, #381 part 2, VC-X-81: `rentAllocation` on each item of
+ * `GET /transactions` and as its filter).
  */
 export const BACKEND_PIN = {
-  commit: 'c644974b68e387546526c0aed372686d17c0d092',
+  commit: '8de2aed9d8814c9ae3646aceacc79dd50d9881c8',
   /** `Routes: 177.` in the inventory. */
   routes: 177,
   /** SHA-256 of `docs/development/api-inventory.md` at the pinned commit. */
@@ -50,6 +50,9 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   // Step 6 (ui-guide.md §6.6, §10): suggest, the list and one reconciliation, confirm and reject (`If-Match`), and as
   // separate commands the write-back to MRE, the release and the removal from MRE (api-design.md §37.1–§37.5); the
   // coverage of a term and of a Transaction (§37.2). No `Idempotency-Key` on any of them (§7.3).
+  // „Offene Aufgaben“ on the overview (Issue #439; Entscheidung des Projektinhabers, 2026-12-10) reads `total` of three
+  // lists above with `pageSize=1`: `GET /imports?status=NEEDS_REVIEW`, `GET /transactions?reviewable=true` and
+  // `GET /rent-reconciliations?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN,FAILED` (VC-X-87, the reason of the pin).
   ['POST', '/api/v1/rent-reconciliations/suggest'],
   ['GET', '/api/v1/rent-reconciliations'],
   ['GET', '/api/v1/rent-reconciliations/:reconciliationId'],

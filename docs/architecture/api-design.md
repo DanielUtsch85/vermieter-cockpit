@@ -2233,7 +2233,7 @@ Decisions P4-D1, P4-D2, P4-D3 and P4-D7 (release and the correction rule) of `do
 
 - `GET /rent-reconciliations/{reconciliationId}`: one reconciliation with `ETag`.
 - `GET /rent-reconciliations`: `{ items, page, pageSize, total }` (§11), newest `createdAt` first, then `reconciliationId`; count and page in one snapshot.
-  - Filters, all optional and combined with AND: `status` (a comma-separated list, any of them), `transactionId`, `mreTenantId`, `mreRentTerm`.
+  - Filters, all optional and combined with AND: `status` (a comma-separated list, any of them), `mreWriteBackState` (a comma-separated list of §37.4/§37.5's write-back states, any of them; VC-X-87, "Amendment: the filter `mreWriteBackState`" below), `transactionId`, `mreTenantId`, `mreRentTerm`.
   - `page` from 1, `pageSize` 1–200 (default 50); unknown parameters are `400`. An unknown or foreign `transactionId` filter is an empty page, not `404`, as a read filter (§30.1).
   - `…/suggestions` of the route list above is `?status=SUGGESTED` (VC-4-03) and gets no route of its own.
 - Reads never call MRE. The coverage of a term and of a Transaction (P4-D5) is VC-4-02 (§37.2).
@@ -2288,6 +2288,40 @@ Decisions P4-D1, P4-D2, P4-D3 and P4-D7 (release and the correction rule) of `do
 - **Schema past the repository**, each with a counter-check: every CHECK; the frozen fields and status steps; `DELETE`; the cash guard's four refusals; the unique index.
 - **MRE client:** `rentTermExists(token, realm, tenantId, term)` parsed to existence only (the term key must come back); MRE `404` → not found, `401` / `403` / other as the existing client. The fake MRE gains Tenants with rent terms (the term read only; the PATCH is VC-4-04). `mre.contract.test.ts` pins the term read against the baseline: a known term, an unknown term and an unknown Tenant are `404`.
 - **API:** every `400` code above; the error mapping (`422 MRE_RENT_TERM_NOT_FOUND`, `503 EXTERNAL_SYSTEM_ERROR`, nothing written on either, end to end against the fake MRE); idempotent replay and a refusal without an MRE call; release no-op, `412`, `NOT_RELEASABLE`; the list filters and order; Realm isolation end to end.
+
+### Amendment: the filter `mreWriteBackState` (VC-X-87, implemented: no migration)
+
+**Status:** **implemented** (VC-X-87, issue #439; no migration, no new route). Specified and implemented in one pull request by the owner's decision of 2026-12-10 ("The decided basis (verbatim)"), which settles the questions a separate spec pull request would have asked; the one interpretation it leaves open is listed under "Open questions" with its proposal, which the code follows until the owner decides otherwise.
+
+**What it amends:** the list read `GET /rent-reconciliations` of "Reads" above gains one optional filter. **Unchanged guarantees:** the answer's shape and order, paging and `total` in one snapshot, Realm isolation, the other filters, every status and write-back state and their steps (§37.4, §37.5), and every command. Reads still never call MRE.
+
+**The decided basis (verbatim):** „**#439, offene Aufgaben auf der Übersicht:** nur Lese-Zugriffe, nichts wird ausgelöst. Drei Zähler aus `total` der vorhandenen Listen: Importe mit `status=NEEDS_REVIEW`, Buchungen mit `reviewable=true`, Mietzuordnungen `status=CONFIRMED` ohne Übertragung. Für den dritten fehlt ein Filter: Dafür ein kleiner Spec-Zusatz in §37.1, Filter `mreWriteBackState` als Komma-Liste auf `GET /rent-reconciliations`, nach dem Muster von §58W. Keine neue Route, keine Migration. Jeder Eintrag verlinkt die Liste mit genau diesem Filter in der URL. Leerstand: „Keine offenen Aufgaben“ mit Datum des Abrufs (§3.3: Ladezeitpunkt beschriften).“ (Entscheidung des Projektinhabers, 2026-12-10.)
+
+**As the code stood (main `502ea3d`):** `listQuery` in `services/de-backend/src/api/rent-reconciliations.ts` read `status` (a comma list parsed into an array of `RECONCILIATION_STATUSES`), `transactionId`, `mreTenantId`, `mreRentTerm` and the paging; `ReconciliationFilter` (`domains/rent-reconciliation/reconciliation.ts`) and the repository's `list` had no write-back state. The column `mre_write_back_state` holds the eight states of `WRITE_BACK_STATES` (migrations 0032, 0033).
+
+**The rule:**
+
+1. `mreWriteBackState` (optional): a comma-separated list of `NOT_WRITTEN`, `PENDING`, `WRITTEN`, `FAILED`, `REMOVAL_REQUIRED`, `REMOVING`, `REMOVED`, `REMOVAL_FAILED`; a reconciliation matches when its state is any of them. Combined with every other filter by AND.
+2. Parsed exactly as `status` on the same route (§58W's pattern): an unknown value, an empty value, an empty element (`NOT_WRITTEN,`), another case (`failed`) or a space in the list is `400 VALIDATION_ERROR` with `{ "field": "mreWriteBackState", "code": "INVALID_FORMAT" }` (the plain name, §58W rule 7); the key given twice is refused as every repeated key (§58W decision 5). A value repeated inside the list (`FAILED,FAILED`) is accepted and means the same as once, as for `status`.
+3. **„Ohne Übertragung“ (#439):** the overview counts `status=CONFIRMED&mreWriteBackState=NOT_WRITTEN,FAILED` — a confirmed match whose payment is not in MRE: never written (`NOT_WRITTEN`, which is also the return of a not-round-trippable attempt, §37.4) or failed (`FAILED`, retried by the same command). Not counted: `PENDING` (an attempt runs; open question 1), `WRITTEN` (done), and the states that exist only on `RELEASED` (§37.5). The filter itself takes any list; the choice of these two states is the cockpit's.
+
+**Edge cases:** a state no row has is an empty page (`total = 0`), not `404`; with `status=RELEASED&mreWriteBackState=NOT_WRITTEN` the released matches never written back are listed (`NOT_WRITTEN` exists on both statuses); another Realm's rows are never counted.
+
+**Effect on existing clients and tests:** none; a request without the parameter answers as before. The route inventory is unchanged (177 routes). §58W's parameter catalogue names the parameter on `/rent-reconciliations`.
+
+**Migration:** none.
+
+**Open questions:**
+
+1. **An expired `PENDING`.** A `PENDING` whose lease has expired is an abandoned attempt: the next write-back claims it again or fails it (`LEASE_EXPIRED`, §37.4), but until then it reads `PENDING`. **Proposal (built):** not counted as „ohne Übertragung“ — the conservative reading of the decision's „ohne Übertragung“: a running attempt may still reach MRE, and the list cannot tell a live lease from an expired one without a filter on `mreWriteBackLeaseUntil`. **Alternatives:** (a) count every `PENDING` (`NOT_WRITTEN,PENDING,FAILED`): an attempt that is running for seconds shows as a task; (b) a further filter for an expired lease (a spec change of its own).
+
+### As implemented (VC-X-87)
+
+1. **API:** `listQuery` gains `mreWriteBackState`, parsed by the same transform as `status` (split on `,`, each an element of `WRITE_BACK_STATES`, at least one); `ReconciliationFilter.mreWriteBackState`; the repository adds `mre_write_back_state IN (…)` to the count and the page of the one snapshot.
+2. **Cockpit (#439):** „Offene Aufgaben“ on the overview reads `GET /imports?page=1&pageSize=1&status=NEEDS_REVIEW` (§32.6), `GET /transactions?reviewable=true&page=1&pageSize=1` (§30.1) and `GET /rent-reconciliations?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN,FAILED&page=1&pageSize=1` and shows `total` of each; each entry links its list with exactly that filter (`…/import?status=NEEDS_REVIEW`, `…/buchungen?reviewable=true`, `…/mietabgleich?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN%2CFAILED`). The rent list reads `mreWriteBackState` from its URL (a list with a state the client does not know is no filter) and sends it; the import and transaction lists already read `status=NEEDS_REVIEW` and `reviewable=true` from theirs. No command is sent by opening the overview. `BACKEND_PIN` moves to the backend commit of this filter (the query the cockpit sends changed; the route inventory did not).
+3. **Tests:** `api/rent-reconciliations.test.ts` (the list passes the filter; every state accepted; a value twice in the list accepted; unknown, empty, an empty element, lower case and a space refused with `INVALID_FORMAT` on `mreWriteBackState`; the key twice refused; no command called on a refusal); `api/query-parameters-rules.test.ts` (the comma list named without an index, §58W rule 7); `infrastructure/postgres/rent-write-back-store.test.ts` (against PostgreSQL: rows in `NOT_WRITTEN`, `PENDING`, `WRITTEN`, `FAILED`, `REMOVAL_REQUIRED` and a released `NOT_WRITTEN`; each state alone, the pair with and without `status=CONFIRMED`, a state no row has, `total` with `pageSize=1`, Realm isolation); in the cockpit `api/open-tasks.test.ts`, `durchstich/durchstich-offene-aufgaben.test.tsx` and a step of the browser walk (`e2e/durchstich.spec.ts`).
+4. **Mutations** (each applied alone and restored byte for byte, each turned a test red; the table is in the pull request): backend — the repository's `IN` dropped; the filter applied to `status` instead; the parameter left out of the query schema; any string accepted as a state; the values trimmed and upper-cased; cockpit — `PENDING` counted too; the rent list ignoring `mreWriteBackState` in its URL; the rent link and the transaction link without their filter; „Keine offenen Aufgaben“ although a read failed; one failed read hiding the other counts; no time of the reads; an answer outside the filter counted; `pageSize` 50 instead of 1; a count read sent as a `POST`.
+5. **No deviation** from the decision.
 
 ## 37.2 Coverage reads: per term and per Transaction (VC-4-02, implemented)
 
@@ -11304,7 +11338,7 @@ Read from the code and checked by a probe against the app as `createApp` builds 
 | `/property-references/:propertyReferenceId/tax-years/:year/acknowledgements` | `status` (comma list) | S |
 | `/property-references/:propertyReferenceId/transactions` | as `/transactions` without `propertyReferenceId` (`rentAllocation` included, VC-X-81) | B |
 | `/property-references/:propertyReferenceId/weg-memberships` | `asOf` or paging (not both: `NOT_SUPPORTED` on `page`) | B |
-| `/rent-reconciliations` | `status` (list), `transactionId`, `mreTenantId`, `mreRentTerm`, paging | B |
+| `/rent-reconciliations` | `status` (list), `mreWriteBackState` (list, since VC-X-87, §37.1), `transactionId`, `mreTenantId`, `mreRentTerm`, paging | B |
 | `/rent-reconciliations/:reconciliationId` | `checkMre` (`true`/`false`) | B |
 | `/rent-reconciliations/split-proposal` | *`transactionId`*, *`mreTenantId`*, *`mreRentTerm`* | B |
 | `/rent-reconciliations/terms/:mreTenantId/:mreRentTerm` | none | B |

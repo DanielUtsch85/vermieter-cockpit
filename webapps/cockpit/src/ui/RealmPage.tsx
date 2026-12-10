@@ -94,7 +94,16 @@ function AreaContent(props: {
     case 'uebersicht':
       if (props.setup === 'konto') return <AccountSetup client={props.client} realmId={props.realmId} epoch={props.epoch} />;
       if (props.setup === 'objekte') return <PropertySetup client={props.client} realmId={props.realmId} epoch={props.epoch} />;
-      return <OverviewPage realmId={props.realmId} realmName={props.realmName} health={props.health} renewedAt={props.renewedAt} />;
+      return (
+        <OverviewPage
+          client={props.client}
+          epoch={props.epoch}
+          realmId={props.realmId}
+          realmName={props.realmName}
+          health={props.health}
+          renewedAt={props.renewedAt}
+        />
+      );
     case 'buchungen':
       return (
         <TransactionsArea client={props.client} realmId={props.realmId} epoch={props.epoch} transactionId={props.transactionId} search={props.search ?? ''} />
