@@ -1,0 +1,82 @@
+# Open decisions and settings for the project owner
+
+**As of:** 2026-12-10. This file collects what waits for the project owner after the pull requests #425 to #436: the
+merge order, the decisions with a proposal each, and the repository settings only the owner can change. It is a
+working list. A decision taken is recorded in the document it affects (backlog, ADR, `release.md`, …) as
+„Entscheidung des Projektinhabers, YYYY-MM-DD“, and its row here is ticked with a link; when every row is done, this file
+is deleted in a pull request of its own.
+
+Operational points about the productive installation are not listed here: they concern the security of a concrete
+installation and were sent to the owner privately.
+
+## 1. Merge order
+
+All checks are green on every pull request below (state 2026-12-10). The pull requests are stacked; this order keeps
+every diff small. Each description says which commit is its own.
+
+**Chain A: CI security checks (VC-X-84), agent skills, project site (VC-X-85)**
+
+- [ ] #425 CodeQL, CI catalog `docs/development/ci-checks.md`, skill `add-ci-check` (VC-X-84 part 1)
+- [ ] #426 Dependency Review (part 2)
+- [ ] #427 ShellCheck (part 5)
+- [ ] #428 actionlint and zizmor (part 4)
+- [ ] #429 Markdown link check (part 6)
+- [ ] #430 Trivy image scan, report only, ADR-045 (part 3)
+- [ ] #431 skill `spec-first-change`
+- [ ] #432 skill `db-migration`
+- [ ] #433 skill `tax-rule-change`
+- [ ] #435 project site for GitHub Pages; merging publishes nothing
+
+**Chain B: independent of chain A**
+
+- [ ] #434 skill `finish-change`
+- [ ] #436 release process (proposal)
+- [ ] this pull request
+
+## 2. Decisions
+
+Each has a proposal; "as proposed" is a complete answer.
+
+| # | Decision | Proposal | Where | Decided |
+|---|---|---|---|---|
+| D1 | Accept ADR-045: image scans report only until their first findings are reviewed | accept, by merging #430 | #430, `architecture-decisions.md` | [ ] |
+| D2 | After the first image scan on `main`: does it block, and from which severity? | images built here block on HIGH and CRITICAL findings with a fixed version; pulled MRE images keep reporting until the MRE upgrade (VC-X-06) | ADR-045 rule 4 | [ ] |
+| D3 | Licence policy of Dependency Review | an allow-list of permissive licences (MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD, CC0-1.0, …) derived from the licences actually in `yarn.lock`; no GPL, AGPL or SSPL | #426, VC-X-84 | [ ] |
+| D4 | Dependabot cooldown (zizmor recommends 7 days before a new release is proposed) | 7 days for all ecosystems; the exception in `.github/zizmor.yml` is then removed | #428, VC-X-84 | [ ] |
+| D5 | The project site's number check: block every pull request that changes routes, migrations or test files until the site is updated, or only report | block; the fix is one command, `python3 .github/scripts/site-check.py --write` | #435, VC-X-85 | [ ] |
+| D6 | Publish the project site at https://danielutsch85.github.io/vermieter-cockpit/ | yes, once Impressum and Datenschutz are filled in by the owner | #435, VC-X-85 | [ ] |
+| D7 | Adopt the release process | yes | #436 | [ ] |
+| D8 | Tag `v0.1.0` as a pre-release once chain A is merged | yes; `v1.0.0` at the documented go-live (Phase-7 freeze point) | #436 | [ ] |
+| D9 | Signed tags | yes | #436 | [ ] |
+| D10 | Commit message format: `coding-guidelines.md` §14 says `<domain>: <summary>`, the history uses `<type>(<scope>): <summary>` | align §14 to the practice, in a one-line follow-up pull request | #434 | [ ] |
+
+## 3. Repository settings
+
+Only the owner can change these; tick each with the date.
+
+- [x] Dependency graph (2026-12-10; Dependency Review is green since)
+- [ ] Settings → Advanced Security: private vulnerability reporting (the reporting path of `SECURITY.md`)
+- [ ] Settings → Advanced Security: secret scanning with push protection
+- [ ] Settings → Advanced Security: Dependabot alerts
+- [ ] Settings → Actions → General: approval required for workflows from outside contributors
+- [ ] Labels `bug`, `proposal`, `domain` (used by the issue forms; a missing label is ignored silently)
+- [ ] Settings → Branches: protection on `main` (pull request required, the CI jobs as required checks). If the owner's
+      own or agent pull requests run under the owner's account, "Require review from Code Owners" would block them:
+      leave it bypassable for admins
+- [ ] The entry in `.github/CODEOWNERS` checked
+- [ ] The contact address in `CODE_OF_CONDUCT.md` (marked TODO)
+
+For the project site, after D6 (steps in `docs/development/projektseite.md` section 3, added by #435):
+
+- [ ] Impressum and Datenschutz filled in and checked
+- [ ] Settings → Pages → Source: GitHub Actions
+- [ ] Environment `github-pages`: deployment from `main` only
+- [ ] Repository variable `SITE_PUBLISH` = `true`, then the workflow run once
+
+## 4. Follow-ups by the contributor after the merges
+
+- [ ] The first green runs ticked in `docs/development/ci-checks.md` (date and run). Dependency Review stays open until a
+      pull request changes `yarn.lock`; the image scan until its first findings on `main` are reviewed (D2)
+- [ ] The dependency graph as a row under "Repository settings" in the catalog
+- [ ] `ci-checks.md` and `projektseite.md` in the documentation index, the catalog linked from `CONTRIBUTING.md`
+- [ ] The owner's answers recorded in the documents they affect, and ticked here
