@@ -1748,6 +1748,68 @@ A check that fails on such findings stays red, blocks pull requests that have no
 
 ---
 
+# ADR-046 — One User Interface: the Cockpit Rebuilds the MRE Screens Step by Step
+
+**Status:** Proposed. Decided by the project owner on 2026-12-10 (decision E1 of `docs/development/weiterfuehrung.md` §6.1): way C, step by step, not way B; accepted once Daniel has read this ADR.
+**Origin:** contributor proposal `docs/development/weiterfuehrung.md` (stage 3, #446).
+**Language:** English below, German version („Deutsche Fassung“) after it. Both say the same; the English text is the reference when they differ.
+
+## Context
+
+For a landlord the project feels like two applications: properties, tenants, leases and rents live in the MRE landlord app (`/landlord`, opened in a new tab), bookings, finance and tax in the Cockpit (`webapps/cockpit`). The owner decided on 2026-10-30 (`docs/development/ui-guide.md` §7.1) that the Cockpit is an application of its own and that the MRE landlord app is not touched, so that MRE stays pinned and upgradable (ADR-036; `mre-integration.md` §56). MRE runs pinned at `479d0ad`; three images already carry security overlays (`deploy/mre-api`, `deploy/mre-tenantapi`, `deploy/mre-pdfgenerator`).
+
+The proposal names three ways to one user interface:
+
+- **A:** fork MRE completely and move the DE logic into it;
+- **B:** take over the MRE landlord app (Next.js) into this repository and merge the Cockpit screens into it;
+- **C:** the Cockpit is the one user interface and rebuilds the MRE screens a landlord needs.
+
+The Cockpit is no longer an add-on: about 22,000 lines, about 1,100 tests, a browser test against the real stack, the session contract of `mre-integration.md` §47.2 and the style guide of `ui-guide.md` §4. It already reads MRE directly through the shared origin (`/api/v2/realms`, `/api/v2/properties`).
+
+## Decision
+
+1. **The Cockpit becomes the one user interface (way C).** It rebuilds, step by step, only the MRE screens a landlord uses weekly, in the order the trial stage (stage 0: the owner's live operation plus the five test scenarios) shows.
+2. **The MRE landlord app stays reachable** for everything not yet rebuilt, until nobody opens it any more. This is the strangler pattern (principle 5 of the proposal) applied to the user interface.
+3. **No MRE user-interface code in this repository.** The decision of 2026-10-30 (`ui-guide.md` §7.1) stays in force; a full fork of MRE stays excluded. MRE remains pinned; the Cockpit talks to it only through its HTTP API behind the shared origin.
+4. **Feasibility check first, for way C.** Before the first screen is rebuilt, a short check answers: which MRE screens does the landlord use weekly; which `/api/v2` calls do they need; how stable are those calls at the pinned commit `479d0ad`. Its result is recorded as an amendment of this ADR.
+5. **Every MRE call the Cockpit makes is pinned and tested.** Each new call gets a contract test against the pinned version (`mre-integration.md` §49) and is reached through one adapter, not from individual components (`ui-guide.md` §7.1).
+
+## Consequences
+
+- MRE upgrades (VC-X-06) stay possible for the backend services and the user interface alike; upstream improvements to MRE's own screens still arrive in the parts not yet rebuilt.
+- Security responsibility for MRE code does not grow: no MRE frontend code is carried here.
+- The landlord keeps switching tabs for the screens not yet rebuilt; "one application" is reached last, screen by screen.
+- The risk is MRE's API, which is no stable public contract. Pinning and contract tests (`mre-integration.md` §49) carry it; a call that breaks on an upgrade fails a test, not a landlord.
+- Writing MRE data from the Cockpit (for example tenants or leases) is a change of the integration contract and follows the spec-first process each time; this ADR does not by itself allow any new MRE write.
+
+## Rejected Alternatives
+
+- **A, full fork of MRE:** the project would own all MRE services and their vulnerabilities, upstream upgrades would end, and the DE finance architecture would be pulled into MRE's world. Excluded by the proposal itself.
+- **B, take over the MRE landlord app and merge:** reverses the decision of 2026-10-30 and the reason for it; a taken-over MRE user interface is a fork, only a smaller one: from that day on upstream improvements of the user interface no longer arrive, and the three overlays already show what responsibility for MRE code costs. Moving the Cockpit into a Next.js app with MRE's conventions is the larger rebuild with the smaller benefit.
+- **Staying with two applications:** leaves the main problem of the proposal unsolved.
+
+## Deutsche Fassung
+
+**Titel:** Eine Oberfläche: Das Cockpit baut die MRE-Bildschirme schrittweise nach.
+
+**Status:** Vorgeschlagen. Vom Projektinhaber am 2026-12-10 entschieden (Entscheidung E1 in `docs/development/weiterfuehrung.md` §6.1): Weg C, schrittweise, nicht Weg B; angenommen, wenn Daniel diesen ADR gelesen hat.
+
+**Kontext.** Für Vermieter fühlt sich das Projekt wie zwei Anwendungen an: Objekte, Mieter, Verträge und Mieten in der MRE-Vermieter-App (`/landlord`, im neuen Tab), Buchungen, Finanzen und Steuer im Cockpit (`webapps/cockpit`). Am 2026-10-30 hat der Projektinhaber entschieden (`docs/development/ui-guide.md` §7.1), dass das Cockpit eine eigene Anwendung ist und die MRE-Vermieter-App nicht angefasst wird, damit MRE gepinnt und upgradefähig bleibt (ADR-036; `mre-integration.md` §56). MRE läuft gepinnt auf `479d0ad`; drei Images tragen schon Sicherheits-Overlays (`deploy/mre-api`, `deploy/mre-tenantapi`, `deploy/mre-pdfgenerator`). Der Vorschlag nennt drei Wege zu einer Oberfläche: A, MRE komplett forken und die DE-Logik hineinziehen; B, die MRE-Vermieter-App (Next.js) ins Repository übernehmen und die Cockpit-Bildschirme hineinführen; C, das Cockpit ist die eine Oberfläche und baut die MRE-Bildschirme nach, die ein Vermieter braucht. Das Cockpit ist kein Anhängsel mehr: rund 22.000 Zeilen, rund 1.100 Tests, ein Browsertest gegen den echten Stack, der Sitzungsvertrag aus `mre-integration.md` §47.2 und das Designsystem aus `ui-guide.md` §4. Es liest MRE schon heute direkt über die gemeinsame Origin (`/api/v2/realms`, `/api/v2/properties`).
+
+**Entscheidung.**
+
+1. **Das Cockpit wird die eine Oberfläche (Weg C).** Es baut schrittweise nur die MRE-Bildschirme nach, die ein Vermieter wöchentlich nutzt, in der Reihenfolge, die Etappe 0 zeigt (der Echtbetrieb des Projektinhabers und die fünf Szenarien in der Testumgebung).
+2. **Die MRE-Vermieter-App bleibt erreichbar** für alles noch nicht Nachgebaute, bis sie niemand mehr öffnet. Das ist das Strangler-Muster (Prinzip 5 des Vorschlags), auf die Oberfläche angewandt.
+3. **Kein MRE-Oberflächencode in diesem Repository.** Die Entscheidung vom 2026-10-30 (`ui-guide.md` §7.1) bleibt bestehen; ein Komplett-Fork von MRE bleibt ausgeschlossen. MRE bleibt gepinnt; das Cockpit spricht nur über seine HTTP-API hinter der gemeinsamen Origin mit ihm.
+4. **Zuerst ein Machbarkeits-Check, für Weg C.** Bevor der erste Bildschirm nachgebaut wird, klärt ein kurzer Check: Welche MRE-Bildschirme nutzt der Vermieter wöchentlich, welche `/api/v2`-Aufrufe brauchen sie, und wie stabil sind diese im gepinnten Stand `479d0ad`. Das Ergebnis wird als Ergänzung dieses ADR festgehalten.
+5. **Jeder MRE-Aufruf des Cockpits ist gepinnt und getestet.** Jeder neue Aufruf bekommt einen Vertragstest gegen die gepinnte Version (`mre-integration.md` §49) und läuft über einen Adapter, nicht aus einzelnen Komponenten (`ui-guide.md` §7.1).
+
+**Folgen.** MRE-Upgrades (VC-X-06) bleiben für die Backend-Dienste und die Oberfläche möglich; Upstream-Verbesserungen an MREs eigenen Bildschirmen kommen in den noch nicht nachgebauten Teilen weiter an. Die Sicherheitsverantwortung für MRE-Code wächst nicht, weil hier kein MRE-Oberflächencode liegt. Für noch nicht nachgebaute Bildschirme wechselt der Vermieter weiter den Tab; „eine Anwendung“ wird zuletzt erreicht, Bildschirm für Bildschirm. Das Risiko ist die MRE-API, die kein stabiler öffentlicher Vertrag ist; Pinning und Vertragstests (`mre-integration.md` §49) tragen es, ein Aufruf, der bei einem Upgrade bricht, lässt einen Test scheitern und nicht den Vermieter. MRE-Daten aus dem Cockpit zu schreiben (etwa Mieter oder Verträge) ändert den Integrationsvertrag und folgt jedes Mal dem Spec-first-Ablauf; dieser ADR erlaubt für sich keinen neuen Schreibzugriff auf MRE.
+
+**Verworfene Alternativen.** A, MRE komplett forken: Das Projekt trüge alle MRE-Dienste und ihre Schwachstellen, Upstream-Upgrades wären vorbei, und die DE-Finanzarchitektur würde in MREs Welt gezogen; schon der Vorschlag schließt das aus. B, die MRE-Vermieter-App übernehmen und zusammenführen: kehrt die Entscheidung vom 2026-10-30 und ihren Grund um; eine übernommene MRE-Oberfläche ist ein Fork, nur kleiner: Ab dem Tag kommen Upstream-Verbesserungen der Oberfläche nicht mehr an, und die drei Overlays zeigen schon heute, was Verantwortung für MRE-Code kostet. Das Cockpit in eine Next.js-App mit MREs Konventionen zu heben, ist der größere Umbau mit dem kleineren Nutzen. Bei zwei Anwendungen bleiben: lässt das Hauptproblem des Vorschlags ungelöst.
+
+---
+
 # Open Decisions
 
 All decisions originally recorded here have been resolved (see the "Resolved by" status on each). The entries are retained as a historical record of the open questions and their resolutions. Should new architectural questions arise, add them here as `ADR-OPEN-*` with status `Open` until a resolving ADR is accepted.

@@ -5,6 +5,10 @@ Dokument entscheidet nichts. Es beschreibt eine mögliche Richtung und sammelt d
 entscheiden muss (Abschnitt 6). Was er entscheidet, wird wie üblich mit „Entscheidung des Projektinhabers, Datum“
 eingetragen; bis dahin gilt alles hier als Vorschlag.
 
+**Entscheidungen des Projektinhabers, 2026-12-10:** E1 bis E7 sind entschieden, siehe Abschnitt 6.1. Wo sie vom
+Vorschlag abweichen (vor allem E1: Weg C statt B), gilt die Entscheidung; der Text des Vorschlags bleibt unverändert
+stehen.
+
 Grundlage ist `main` bei `4991d72` (2026-12-10) und die Testumgebung, die am selben Tag aufgesetzt wurde.
 
 ## 1. Kurzfassung
@@ -127,6 +131,8 @@ Wochen, groß = mehrere Wochen.
 
 Drei Wege, Entscheidung durch den Projektinhaber über ein ADR (Abschnitt 6, E1):
 
+**Entschieden (E1, 2026-12-10): Weg C, schrittweise**, festgehalten in ADR-046; siehe Abschnitt 6.1.
+
 | | A: MRE komplett forken | **B: MRE-Oberfläche übernehmen und zusammenführen** | C: Cockpit baut die MRE-Bildschirme nach |
 |---|---|---|---|
 | eine App für Benutzer | sofort | bald | erst am Ende |
@@ -180,6 +186,27 @@ der Erkenntnisliste und dem echten Betrieb.
 | E5 | Umfang von Version 1.0: welche Bereiche sichtbar, welche vorerst ausgeblendet (Etappe 4)? | nach der Erkenntnisliste aus Etappe 0 entscheiden | heute festlegen |
 | E6 | MRE-Upgrade (VC-X-06) vor oder nach dem Go-live? | bewerten vor dem Go-live, umsetzen je nach Ergebnis | nach dem Go-live |
 | E7 | Beiträge an MicroRealEstate (Übersetzung, kleine Verbesserungen) über ein eigenes Konto? | ja, wo es dem Projekt nützt | keine Upstream-Beiträge |
+
+### 6.1 Entscheidungen des Projektinhabers, 2026-12-10
+
+Der Projektinhaber hat das Dokument und das Review gelesen. Die Analyse trifft in weiten Teilen zu (zwei Oberflächen,
+zwei Begriffswelten, ein Dokument-Monolith, viel Tiefe vor der Nutzung), der Rhythmus „erst nutzen und ordnen, dann
+vereinen, dann ausbauen“ ist richtig. Anders gewichtet: Erprobt wird nicht nur in der Testumgebung, sondern vor allem im
+laufenden Betrieb des Projektinhabers; der erste echte Monat liefert mehr als fünf Szenarien mit erfundenen Daten.
+Beides zusammen ist Etappe 0.
+
+| Nr. | Entscheidung |
+|---|---|
+| E1 | **Weg C, schrittweise, nicht B.** Das Cockpit ist die eine Oberfläche und baut nur die Bildschirme nach, die ein Vermieter wöchentlich braucht, in der Reihenfolge, die Etappe 0 zeigt; die MRE-Oberfläche bleibt für den Rest erreichbar, bis sie niemand mehr öffnet (Strangler-Muster, Prinzip 5). Die Entscheidung vom 2026-10-30 (`ui-guide.md` §7.1) bleibt bestehen, ein Komplett-Fork bleibt ausgeschlossen. Der Machbarkeits-Check bleibt, mit der Frage für C: Welche MRE-Bildschirme nutzt der Vermieter wöchentlich, welche `/api/v2`-Aufrufe brauchen sie, und wie stabil sind die im gepinnten Stand `479d0ad`. Festgehalten in ADR-046 (Proposed; angenommen, wenn Daniel ihn gelesen hat). |
+| E2 | **Ja**, als Echtbetrieb des Projektinhabers plus die fünf Szenarien in der Testumgebung. Die Pipeline der Testumgebung läuft nur auf `schedule` und `workflow_dispatch` auf `main`, nie auf `pull_request` oder `pull_request_target`; ihre Secrets liegen in einem Environment mit Schutzregel. |
+| E3 | **Ja, in dieser Reihenfolge:** zuerst die Landkarte, dann das Backlog kürzen, dann `api-design.md` aufteilen, ein Fachbereich je PR. Bedingung für die Aufteilung: Jede alte Abschnittsnummer bleibt als Anker erreichbar, weil Code, Tests und PR-Texte sie zu Hunderten zitieren; der Link-Check hält das. |
+| E4 | **„Objekt“**; im Cockpit ist es das schon. Dazu die Übersetzung upstream, siehe E7. |
+| E5 | **Nach Etappe 0**, mit dem heutigen Stand als Mindestmaß: Buchungen, Import, Mietabgleich, Finanzierung. Was nur über die API geht, bleibt in 1.0 ausgeblendet, nicht gelöscht. |
+| E6 | **Jetzt bewerten, nach dem Go-live umsetzen.** Die Bewertung ist Dokumentation: Was hat sich seit `479d0ad` geändert, welche der drei Overlays sind upstream behoben, was bricht am Vertrag. Umgesetzt wird erst nach dem ersten Monat, denn ein Upgrade des Mieter- und Vertragsspeichers ist nichts für den Go-live-Tag. |
+| E7 | **Ja**, über das eigene Konto des Mitwirkenden, zuerst die Übersetzung „Objekt“ statt „Grundstück“. |
+
+Wo Abschnitt 5 und 10 etwas anderes sagen (Vorschlag B in Etappe 3, „bei Variante B“ in Etappe 5, ADR-046 erst nach
+dem Machbarkeits-Check), gilt diese Tabelle.
 
 ## 7. Was ausdrücklich nicht vorgeschlagen wird
 
