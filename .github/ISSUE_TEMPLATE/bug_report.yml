@@ -1,0 +1,64 @@
+name: Bug report
+description: Something does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting. English or German is fine.
+        **Security problem?** Do not use this form; see SECURITY.md.
+        **No real personal data:** no real names, IBANs, tax figures, addresses or bank files, not even your own. Use synthetic examples.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Cockpit UI
+        - DE backend / API
+        - Bank import
+        - Rent reconciliation / MRE write-back
+        - Financing
+        - Taxation / depreciation (AfA)
+        - WEG / security deposits
+        - Operations (Compose, Caddy, backup)
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What did you do, and what did you see?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: Where possible, name the document that describes the expected behaviour (e.g. api-design §32.1).
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: With synthetic data. A request and its response, or a small CSV with invented rows, help most.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Commit or version
+      description: Output of `git rev-parse --short HEAD`, or the release tag.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS and architecture (e.g. macOS arm64 with Colima, Linux amd64), Docker version, browser for UI problems.
+  - type: checkboxes
+    id: data
+    attributes:
+      label: Data
+      options:
+        - label: This report contains no real personal or financial data.
+          required: true

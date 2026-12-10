@@ -1,0 +1,77 @@
+# Documentation
+
+The repository documentation is part of the product specification and architecture. Before implementing significant functionality, read the relevant documents rather than inferring domain behavior from names alone. When documents overlap, the canonical authority hierarchy in [`AGENTS.md`](../AGENTS.md) applies; for verified upstream MRE semantics, [`architecture/mre-integration.md`](architecture/mre-integration.md) is the authoritative reference.
+
+Where to start: [`project-brief.md`](project-brief.md) for orientation, [`STATUS.md`](STATUS.md) for the current state, [`CONTRIBUTING.md`](../CONTRIBUTING.md) for local development.
+
+## Foundation
+
+| Document | Purpose |
+|---|---|
+| [`project-brief.md`](project-brief.md) | Implementation kickoff: what's decided, what's open, what to build first — read this first |
+| [`constitution.md`](constitution.md) | Non-negotiable project principles and governance |
+| [`vision.md`](vision.md) | Product vision and long-term direction |
+| [`glossary.md`](glossary.md) | Canonical terminology |
+| [`roadmap.md`](roadmap.md) | Product and implementation roadmap |
+| [`STATUS.md`](STATUS.md) | Current project status: implemented, next work, current limits |
+
+## Product
+
+| Document | Purpose |
+|---|---|
+| [`product/product-specification.md`](product/product-specification.md) | Product scope and requirements |
+| [`product/business-rules.md`](product/business-rules.md) | Business rules by domain (BR-…), referenced by the specifications and the invariant suite |
+| [`product/use-cases.md`](product/use-cases.md) | User-oriented use cases |
+| [`product/workflows.md`](product/workflows.md) | End-to-end product workflows |
+| [`product/dashboards.md`](product/dashboards.md) | Dashboard definitions |
+| [`product/reports.md`](product/reports.md) | Reporting requirements |
+
+## Architecture
+
+| Document | Purpose |
+|---|---|
+| [`architecture/architecture-overview.md`](architecture/architecture-overview.md) | System-level architecture |
+| [`architecture/architecture-decisions.md`](architecture/architecture-decisions.md) | Accepted and open architecture decisions |
+| [`architecture/domain-model.md`](architecture/domain-model.md) | Canonical domain concepts and invariants |
+| [`architecture/data-model.md`](architecture/data-model.md) | Logical persistence-oriented data model |
+| [`architecture/api-design.md`](architecture/api-design.md) | Business API design and contracts |
+| [`architecture/mre-integration.md`](architecture/mre-integration.md) | MRE integration boundary and verified upstream semantics |
+| [`architecture/data-flow.md`](architecture/data-flow.md) | Cross-domain and integration data flows |
+| [`architecture/technology.md`](architecture/technology.md) | Technology choices and technical constraints |
+| [`architecture/technology-adrs.md`](architecture/technology-adrs.md) | Detailed rationale for the accepted technology ADRs (merged into `architecture-decisions.md`) |
+
+## Germany-specific domains
+
+| Document | Purpose |
+|---|---|
+| [`germany/taxation.md`](germany/taxation.md) | German rental-tax domain |
+| [`germany/depreciation.md`](germany/depreciation.md) | AfA and depreciation rules |
+| [`germany/weg.md`](germany/weg.md) | WEG-specific concepts and processing |
+| [`germany/rent-and-operating-costs.md`](germany/rent-and-operating-costs.md) | Rent, operating costs, settlement, and related financial treatment |
+| [`germany/verification-checklist.md`](germany/verification-checklist.md) | Consolidated `VERIFY` points with their research result and, per point, who confirmed it ("Bestätigt durch": research, primary source or a professional) |
+| [`germany/beratungsfragen.md`](germany/beratungsfragen.md) | The questions for the tax advisor, where money and uncertainty meet, with the spec's current state and the answers of the tax review of 2026-11-01 |
+| [`germany/pruefbericht-2026-11-01.md`](germany/pruefbericht-2026-11-01.md) | The tax review of 2026-11-01 (24 questions) compared with what DE does: what matched, what had to change (the VC-X-27 to VC-X-44 items), the release stages it recommends |
+
+## Development
+
+| Document | Purpose |
+|---|---|
+| [`development/coding-guidelines.md`](development/coding-guidelines.md) | Implementation conventions and coding rules |
+| [`development/backlog.md`](development/backlog.md) | Implementation backlog and item status |
+| [`development/phase-2-plan.md`](development/phase-2-plan.md) | Party, Ownership and Acquisition implementation plan |
+| [`development/phase-3-plan.md`](development/phase-3-plan.md) | Financing (Loans) implementation plan |
+| [`development/phase-4-plan.md`](development/phase-4-plan.md) | Rent reconciliation and MRE write-back implementation plan |
+| [`development/phase-5-plan.md`](development/phase-5-plan.md) | Security Deposit implementation plan (decisions P5-D1–D9 ahead of the item specs) |
+| [`development/phase-6-plan.md`](development/phase-6-plan.md) | WEG implementation plan (decisions P6-D1–D9) |
+| [`development/phase-7-plan.md`](development/phase-7-plan.md) | Taxation implementation plan (decisions P7-D1–D9: rules as versioned code, the tax year, WEG money when spent, owners' shares, the tax-year view) |
+| [`development/phase-8-plan.md`](development/phase-8-plan.md) | Depreciation implementation plan (decisions P8-D1–D13) |
+| [`development/freigabe-afa-erfassung.md`](development/freigabe-afa-erfassung.md) | Release protocol for the productive AfA recording: the three release stages, their prerequisites and the owner's decisions (none released yet) |
+| [`development/real-data-run.md`](development/real-data-run.md) | Run of the implemented API with a real bank export, a real loan and real rent payments; findings F1–F11 and their follow-ups |
+| [`development/betrieb.md`](development/betrieb.md) | Operations (German): daily backup of DE (PostgreSQL), MRE (MongoDB) and the MRE files, encryption before the off-site copy, retention, monitoring, restore step by step, restore rehearsals (`scripts/ops/`); reverse proxy (Caddy), access only over the VPN, TLS with the local CA, secrets (`deploy/caddy/`, `docker-compose.proxy.yml`, `.env.example`) |
+| [`development/invariant-suite.md`](development/invariant-suite.md) | Implemented invariants and their test coverage |
+| [`development/ui-guide.md`](development/ui-guide.md) | Hand-over guide for the first user interface (draft): information architecture, style guide, data contracts, view-by-view fit to the implemented API, open decisions |
+| [`development/api-inventory.md`](development/api-inventory.md) | Generated list of the routes the backend registers (`yarn api:inventory`, checked in CI) |
+
+Documents that no longer apply are kept under [`archive/`](archive/) with a note on what superseded them.
+
+The `germany/*` documents are versioned domain knowledge with statutory references; they are not legal or tax advice. Who confirmed each point is listed in [`germany/verification-checklist.md`](germany/verification-checklist.md).

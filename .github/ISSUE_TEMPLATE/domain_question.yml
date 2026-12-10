@@ -1,0 +1,40 @@
+name: Domain question (tax, WEG, rent)
+description: Question or challenge how a German tax, WEG or rent rule is modelled.
+labels: ["domain"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is about how the software models a rule, not advice for a personal case; nobody here gives tax or legal advice.
+        **No real personal or financial data**; use invented figures.
+  - type: input
+    id: rule
+    attributes:
+      label: Rule or document concerned
+      description: e.g. "10-day rule, § 11 EStG, api-design §58F" or "DE_AFA_BUILDING_LINEAR@2"
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: What the software does today
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you believe is correct
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source
+      description: Law, BMF letter, ruling, EStR/EStH, or commentary, with paragraph and date. Without a source the question stays open.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example with invented figures
+      description: A small case with expected result helps to turn this into a test.

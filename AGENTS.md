@@ -35,7 +35,7 @@ Do not turn Vermieter Cockpit DE into:
 
 Before making a significant change, read the relevant project documentation.
 
-The canonical authority hierarchy (identical across `docs/project-brief.md`, `docs/architecture/architecture-decisions.md`, and `README.md`) is:
+The canonical authority hierarchy (identical across `docs/project-brief.md` and `docs/architecture/architecture-decisions.md`; `README.md` and `docs/README.md` only link here) is:
 
 1. `docs/constitution.md` — Constitution
 2. accepted decisions in `docs/architecture/architecture-decisions.md` — Accepted Architecture Decisions

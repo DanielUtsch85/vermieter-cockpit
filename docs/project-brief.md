@@ -11,7 +11,7 @@
 
 This is the **first document to read before writing any code**. It is a compact orientation, not a replacement for the detailed specs. It tells you *what* is being built, *what is already decided*, *what is deliberately still open*, and *what to build first*.
 
-For anything beyond orientation, follow the canonical authority hierarchy (identical across `docs/constitution.md` governance, `AGENTS.md`, `docs/architecture/architecture-decisions.md`, and `README.md`):
+For anything beyond orientation, follow the canonical authority hierarchy (identical across `docs/constitution.md` governance, `AGENTS.md` and `docs/architecture/architecture-decisions.md`):
 
 1. `docs/constitution.md` — Constitution
 2. accepted decisions in `docs/architecture/architecture-decisions.md` — Accepted Architecture Decisions

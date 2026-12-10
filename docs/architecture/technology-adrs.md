@@ -7,7 +7,7 @@
 
 This document closes the initial Technology ADRs identified in `docs/architecture/technology.md`.
 
-> **Canonicalization status:** These decisions have been merged into the canonical decision log `docs/architecture/architecture-decisions.md` as **ADR-026** (modular monolith) and **ADR-031 through ADR-036**. That file is authoritative per the README "Sources of Truth" hierarchy and the AGENTS.md reading order. This document is retained as the **detailed rationale** (context, rejected alternatives) behind those ADRs. If this file and `architecture-decisions.md` ever disagree, `architecture-decisions.md` wins. The mapping is:
+> **Canonicalization status:** These decisions have been merged into the canonical decision log `docs/architecture/architecture-decisions.md` as **ADR-026** (modular monolith) and **ADR-031 through ADR-036**. That file is authoritative per the authority hierarchy and reading order of AGENTS.md §2. This document is retained as the **detailed rationale** (context, rejected alternatives) behind those ADRs. If this file and `architecture-decisions.md` ever disagree, `architecture-decisions.md` wins. The mapping is:
 >
 > | This document | Canonical ADR |
 > |---|---|
