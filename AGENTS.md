@@ -100,6 +100,8 @@ and the applicable domain/data-model sections.
 
 If the relevant Germany-specific document is still a placeholder, do not invent detailed legal or tax rules merely to complete an implementation.
 
+For every change of a rule, follow `.claude/skills/tax-rule-change/SKILL.md` (versioned rule modules, pinned hashes and freeze points, sources and "Bestätigt durch", advisor questions, AfA release stages).
+
 ## Any public API change
 
 Read:
@@ -764,6 +766,8 @@ Do not encode a legal interpretation without a source/provenance strategy where 
 Where project documentation intentionally leaves a rule unresolved, surface the gap.
 
 The application supports landlord administration and tax preparation. It is not a substitute for legal or tax advice.
+
+The procedure for changing a rule, including when a change must be a new rule version, is `.claude/skills/tax-rule-change/SKILL.md`.
 
 ---
 
