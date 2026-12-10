@@ -8,7 +8,7 @@ Implemented routes only: a route in `docs/architecture/api-design.md` that is no
 Contracts, payloads and error codes are in `api-design.md`; the business routes need `Authorization: Bearer <MRE token>` and
 `organizationid: <mreRealmId>` (`mre-integration.md` §47.2).
 
-Routes: 177.
+Routes: 178.
 
 | Method | Path |
 |---|---|
@@ -118,6 +118,7 @@ Routes: 177.
 | POST | `/api/v1/rent-reconciliations/:reconciliationId/release` |
 | POST | `/api/v1/rent-reconciliations/:reconciliationId/remove-from-mre` |
 | POST | `/api/v1/rent-reconciliations/:reconciliationId/write-back-to-mre` |
+| GET | `/api/v1/rent-reconciliations/months/:month` |
 | GET | `/api/v1/rent-reconciliations/split-proposal` |
 | POST | `/api/v1/rent-reconciliations/suggest` |
 | GET | `/api/v1/rent-reconciliations/tenants` |
@@ -338,6 +339,7 @@ Routes: 177.
 - POST `/api/v1/rent-reconciliations/:reconciliationId/release`
 - POST `/api/v1/rent-reconciliations/:reconciliationId/remove-from-mre`
 - POST `/api/v1/rent-reconciliations/:reconciliationId/write-back-to-mre`
+- GET `/api/v1/rent-reconciliations/months/:month`
 - GET `/api/v1/rent-reconciliations/split-proposal`
 - POST `/api/v1/rent-reconciliations/suggest`
 - GET `/api/v1/rent-reconciliations/tenants`

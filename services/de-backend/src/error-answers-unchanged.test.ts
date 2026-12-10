@@ -69,9 +69,15 @@ const DUMP = process.env['VC_X65_DUMP'];
 const TENANT = '6512f0c2a1b2c3d4e5f60a61';
 /**
  * GET routes added after both records: §32.6 (#369), tested in `api/imports.test.ts` and `bank-import.e2e.test.ts`; §37.7
- * (#364), tested in `api/rent-reconciliations.test.ts`. In inventory order.
+ * (#364), tested in `api/rent-reconciliations.test.ts`; §37.8 (#440), tested in `api/rent-month-terms.test.ts`. In
+ * inventory order.
  */
-const ADDED_SINCE_RECORD = ['/api/v1/imports', '/api/v1/rent-reconciliations/tenants', '/api/v1/rent-reconciliations/terms/:mreTenantId'];
+const ADDED_SINCE_RECORD = [
+  '/api/v1/imports',
+  '/api/v1/rent-reconciliations/months/:month',
+  '/api/v1/rent-reconciliations/tenants',
+  '/api/v1/rent-reconciliations/terms/:mreTenantId',
+];
 const EXEMPT_BODY = ['/api/v1/imports/bank-transactions'];
 const EXEMPT_QUERY = ['/health/live', '/health/ready'];
 

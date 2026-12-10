@@ -362,7 +362,7 @@ describe.skipIf(databaseUrl === undefined)('Phase 4 acceptance (roadmap exit)', 
     expect((await json<{ version: number }>(await A('GET', `/transactions/${r1}`), 200)).version).toBe(transaction.version);
 
     // Realm isolation: every Phase-4 route, called by Realm B with Realm A's ids, answers as its row expects.
-    const ids: Record<string, string> = { reconciliationId: m1, transactionId: r1, mreTenantId: T1, mreRentTerm: MARCH };
+    const ids: Record<string, string> = { reconciliationId: m1, transactionId: r1, mreTenantId: T1, mreRentTerm: MARCH, month: '2027-03' };
     type Row = { readonly expect: 404 | ((body: unknown) => void); readonly body?: unknown; readonly query?: string };
     const emptyPage = (body: unknown) => expect(body).toMatchObject({ items: [], total: 0 });
     const routes: Record<string, readonly Row[]> = {
@@ -400,6 +400,8 @@ describe.skipIf(databaseUrl === undefined)('Phase 4 acceptance (roadmap exit)', 
           query: 'from=2027-03&to=2027-04',
         },
       ],
+      // #440 (§37.8): A's month, read by B, lists neither A's MRE terms nor A's matches.
+      'GET /rent-reconciliations/months/:month': [{ expect: (body) => expect(body).toEqual({ month: '2027-03', mreStatus: 'AVAILABLE', items: [] }) }],
     };
     // The table is the app's Phase-4 routes, no more and no fewer: a new route without a row turns this red.
     expect(Object.keys(routes).sort()).toEqual(

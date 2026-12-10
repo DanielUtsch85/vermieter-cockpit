@@ -1,0 +1,210 @@
+import { describe, expect, it } from 'vitest';
+import type { MonthTermReconciliation, RentTenantTermQueries } from '../domains/rent-reconciliation/index.js';
+import { Money } from '../shared/index.js';
+import { AccessError } from './access.js';
+import { MreUnavailableError } from './errors.js';
+import { compareMonthTerms, getMonthTerms, type MonthTermItem } from './rent-month-terms.js';
+import type { MreMonthRentView } from './rent-reconciliations.js';
+
+/** §37.8 (#440, VC-X-86) with stub ports: the merge of MRE's month and DE's matches, the order and when MRE degrades. */
+const REALM = '64b0c0ffee00000000000017';
+const A = '6512f0c2a1b2c3d4e5f60a01';
+const B = '6512f0c2a1b2c3d4e5f60a02';
+const C = '6512f0c2a1b2c3d4e5f60a03';
+const principal = { email: 'anna@example.com', mreRealmId: REALM, mreRole: 'administrator' } as const;
+const eur = (amount: string) => Money.of(amount, 'EUR');
+const rec = (mreTenantId: string, mreRentTerm: string, status: MonthTermReconciliation['status'], amount: string): MonthTermReconciliation => ({
+  mreTenantId,
+  mreRentTerm,
+  status,
+  matchedAmount: eur(amount),
+});
+const rent = (mreTenantId: string, term: string, amount: string): MreMonthRentView => ({ mreTenantId, term, amountDue: eur(amount) });
+
+function harness(options: { readonly mre?: readonly MreMonthRentView[] | Error; readonly de?: readonly MonthTermReconciliation[] }) {
+  const monthsRead: unknown[][] = [];
+  const deReads: unknown[][] = [];
+  const queries: RentTenantTermQueries = {
+    tenants: async () => Promise.reject(new Error('not used')),
+    tenantTerms: async () => Promise.reject(new Error('not used')),
+    monthTerms: async (...args) => (deReads.push(args), options.de ?? []),
+  };
+  const use = getMonthTerms({
+    queries,
+    readMreMonth: async (...args) => {
+      monthsRead.push(args);
+      if (options.mre instanceof Error) throw options.mre;
+      return options.mre ?? [];
+    },
+  });
+  const run = (month = '2026-12') => use({ principal, authorizationHeader: 'Bearer t', month });
+  return { run, monthsRead, deReads };
+}
+
+const item = (over: Partial<MonthTermItem> & Pick<MonthTermItem, 'mreTenantId' | 'mreRentTerm'>): MonthTermItem => ({
+  inMre: true,
+  amountDue: eur('800.00'),
+  matchedTotal: eur('0.00'),
+  reconciliationCount: 0,
+  coverage: 'UNMATCHED',
+  openAmount: eur('800.00'),
+  ...over,
+});
+
+describe('getMonthTerms (§37.8)', () => {
+  it('AVAILABLE: a term on both sides, on the MRE side only (no reconciliation) and on the DE side only (inMre false); one MRE call', async () => {
+    const { run, monthsRead, deReads } = harness({
+      mre: [rent(A, '2026120100', '850.00'), rent(B, '2026120100', '650.00')],
+      de: [rec(A, '2026120100', 'CONFIRMED', '400.00'), rec(C, '2026121500', 'CONFIRMED', '100.00')],
+    });
+    const result = await run();
+    expect(monthsRead).toEqual([['Bearer t', REALM, 2026, 12]]);
+    // December: the upper bound is the first key of January of the next year, exclusive.
+    expect(deReads).toEqual([[REALM, '2026120000', '2027010000']]);
+    expect(result).toEqual({
+      month: '2026-12',
+      mreStatus: 'AVAILABLE',
+      items: [
+        item({ mreTenantId: B, mreRentTerm: '2026120100', amountDue: eur('650.00'), openAmount: eur('650.00') }),
+        item({
+          mreTenantId: A,
+          mreRentTerm: '2026120100',
+          amountDue: eur('850.00'),
+          matchedTotal: eur('400.00'),
+          reconciliationCount: 1,
+          coverage: 'PARTIALLY_MATCHED',
+          openAmount: eur('450.00'),
+        }),
+        item({
+          mreTenantId: C,
+          mreRentTerm: '2026121500',
+          inMre: false,
+          amountDue: null,
+          matchedTotal: eur('100.00'),
+          reconciliationCount: 1,
+          coverage: null,
+          openAmount: null,
+        }),
+      ],
+    });
+  });
+
+  it('matchedTotal sums CONFIRMED only; RELEASED, REJECTED and SUGGESTED are counted, not summed; two transfers are one item', async () => {
+    const { run } = harness({
+      mre: [rent(A, '2026120100', '800.00')],
+      de: [
+        rec(A, '2026120100', 'CONFIRMED', '500.00'),
+        rec(A, '2026120100', 'CONFIRMED', '300.00'),
+        rec(A, '2026120100', 'RELEASED', '800.00'),
+        rec(A, '2026120100', 'REJECTED', '800.00'),
+        rec(A, '2026120100', 'SUGGESTED', '800.00'),
+      ],
+    });
+    expect((await run()).items).toEqual([
+      item({ mreTenantId: A, mreRentTerm: '2026120100', matchedTotal: eur('800.00'), reconciliationCount: 5, coverage: 'MATCHED', openAmount: eur('0.00') }),
+    ]);
+  });
+
+  it('coverage at its boundaries: 0 of 0, 0 of due, a cent short, exact, a cent over (signed openAmount)', async () => {
+    const { run } = harness({
+      mre: [
+        rent(A, '2026120100', '0.00'),
+        rent(A, '2026120200', '800.00'),
+        rent(A, '2026120300', '800.00'),
+        rent(A, '2026120400', '800.00'),
+        rent(A, '2026120500', '800.00'),
+      ],
+      de: [rec(A, '2026120300', 'CONFIRMED', '799.99'), rec(A, '2026120400', 'CONFIRMED', '800.00'), rec(A, '2026120500', 'CONFIRMED', '800.01')],
+    });
+    const byTerm = Object.fromEntries((await run()).items.map((i) => [i.mreRentTerm, [i.coverage, i.openAmount?.amount]]));
+    expect(byTerm).toEqual({
+      '2026120100': ['MATCHED', '0.00'],
+      '2026120200': ['UNMATCHED', '800.00'],
+      '2026120300': ['PARTIALLY_MATCHED', '0.01'],
+      '2026120400': ['MATCHED', '0.00'],
+      '2026120500': ['OVERPAID', '-0.01'],
+    });
+  });
+
+  it('a rent of another month in MRE answer is left out; a key listed twice for one Tenant keeps the last amount', async () => {
+    const { run } = harness({
+      mre: [rent(A, '2026110100', '800.00'), rent(A, '2027010100', '800.00'), rent(B, '2026120100', '600.00'), rent(B, '2026120100', '650.00')],
+    });
+    expect((await run()).items).toEqual([item({ mreTenantId: B, mreRentTerm: '2026120100', amountDue: eur('650.00'), openAmount: eur('650.00') })]);
+  });
+
+  it('UNAVAILABLE: no MRE term and no figure, not even of rents that parsed; DE matched terms stay with null coverage', async () => {
+    const { run, deReads } = harness({
+      mre: new MreUnavailableError('down'),
+      de: [rec(A, '2026120100', 'CONFIRMED', '400.00'), rec(B, '2026120100', 'RELEASED', '400.00')],
+    });
+    expect(await run()).toEqual({
+      month: '2026-12',
+      mreStatus: 'UNAVAILABLE',
+      items: [
+        item({
+          mreTenantId: A,
+          mreRentTerm: '2026120100',
+          inMre: null,
+          amountDue: null,
+          matchedTotal: eur('400.00'),
+          reconciliationCount: 1,
+          coverage: null,
+          openAmount: null,
+        }),
+        item({ mreTenantId: B, mreRentTerm: '2026120100', inMre: null, amountDue: null, reconciliationCount: 1, coverage: null, openAmount: null }),
+      ],
+    });
+    expect(deReads).toHaveLength(1);
+  });
+
+  it('a month without anything is AVAILABLE with no items; a refused token or caller is passed through, DE never read', async () => {
+    expect(await harness({}).run('2027-02')).toEqual({ month: '2027-02', mreStatus: 'AVAILABLE', items: [] });
+    for (const error of [new AccessError('UNAUTHENTICATED', 'x'), new AccessError('FORBIDDEN', 'x')]) {
+      const { run, deReads } = harness({ mre: error });
+      await expect(run()).rejects.toBe(error);
+      expect(deReads).toEqual([]);
+    }
+  });
+
+  it('order (decision 5): no reconciliation first, then other open ones, then MATCHED; each by Tenant id, then term; input order does not matter', async () => {
+    const mre = [
+      rent(B, '2026120100', '800.00'), // group 3: matched
+      rent(A, '2026120100', '800.00'), // group 3: matched
+      rent(C, '2026120200', '800.00'), // group 1: no reconciliation
+      rent(B, '2026120200', '800.00'), // group 1: no reconciliation
+      rent(B, '2026120300', '800.00'), // group 2: partial
+      rent(A, '2026120300', '800.00'), // group 2: only a RELEASED one, UNMATCHED
+      rent(C, '2026120400', '800.00'), // group 2: overpaid
+    ];
+    const de = [
+      rec(B, '2026120100', 'CONFIRMED', '800.00'),
+      rec(A, '2026120100', 'CONFIRMED', '800.00'),
+      rec(B, '2026120300', 'CONFIRMED', '100.00'),
+      rec(A, '2026120300', 'RELEASED', '800.00'),
+      rec(C, '2026120400', 'CONFIRMED', '900.00'),
+      rec(A, '2026121500', 'CONFIRMED', '100.00'), // group 2: DE only, coverage null
+    ];
+    const expected = [
+      [B, '2026120200', 'UNMATCHED'],
+      [C, '2026120200', 'UNMATCHED'],
+      [A, '2026120300', 'UNMATCHED'],
+      [A, '2026121500', null],
+      [B, '2026120300', 'PARTIALLY_MATCHED'],
+      [C, '2026120400', 'OVERPAID'],
+      [A, '2026120100', 'MATCHED'],
+      [B, '2026120100', 'MATCHED'],
+    ];
+    const order = async (m: readonly MreMonthRentView[], d: readonly MonthTermReconciliation[]) =>
+      (await harness({ mre: m, de: d }).run()).items.map((i) => [i.mreTenantId, i.mreRentTerm, i.coverage]);
+    expect(await order(mre, de)).toEqual(expected);
+    expect(await order([...mre].reverse(), [...de].reverse())).toEqual(expected);
+  });
+
+  it('a null coverage without any reconciliation would be group 1, never group 3', () => {
+    const unknown = item({ mreTenantId: B, mreRentTerm: '2026120100', amountDue: null, coverage: null, openAmount: null });
+    const partial = item({ mreTenantId: A, mreRentTerm: '2026120100', reconciliationCount: 1, coverage: 'PARTIALLY_MATCHED' });
+    const matched = item({ mreTenantId: A, mreRentTerm: '2026120200', reconciliationCount: 1, coverage: 'MATCHED' });
+    expect([matched, partial, unknown].sort(compareMonthTerms)).toEqual([unknown, partial, matched]);
+  });
+});
