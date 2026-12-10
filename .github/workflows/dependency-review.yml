@@ -1,0 +1,38 @@
+name: Dependency Review
+
+# VC-X-84 part 2 (docs/development/ci-checks.md): a pull request must not add or upgrade to a dependency with a known
+# vulnerability. Compares the dependency graph of the pull request's base and head (from yarn.lock and the manifests)
+# against the GitHub Advisory Database. Free for public repositories. Results in the job summary; no comment on the
+# pull request, so the job needs no write permission (pull requests from forks get a read-only token anyway).
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          # Block from "moderate" up, in runtime and development dependencies alike: development dependencies run in CI
+          # and on every contributor's machine, so they are part of the supply chain too.
+          fail-on-severity: moderate
+          fail-on-scopes: runtime, development
+          vulnerability-check: true
+          # The licence policy is an open decision of the project owner (ci-checks.md, VC-X-84 part 2); until it is
+          # decided the check reports vulnerabilities only. deny-licenses is deprecated in this action, so the policy
+          # will be an allow-list (allow-licenses).
+          license-check: false
+          show-patched-versions: true
+          comment-summary-in-pr: never
