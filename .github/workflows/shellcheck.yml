@@ -1,0 +1,42 @@
+name: ShellCheck
+
+# VC-X-84 part 5 (docs/development/ci-checks.md): static analysis of every shell script in the repository
+# (`git ls-files '*.sh'`: the CI gates in .github/scripts/ and the backup, restore and erasure scripts in scripts/ops/).
+# Fails on findings of severity "warning" and above; ShellCheck's style notes are shown in the log but do not fail.
+# A false positive is suppressed in the script itself, for one rule, with the reason (see compose-mre-security-gate.sh).
+#
+# ShellCheck comes from PyPI (shellcheck-py, which ships the official binary) at a fixed version, so a change of the
+# runner image never changes the findings; Dependabot does not update it, raise SHELLCHECK_PY by hand.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shellcheck-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  SHELLCHECK_PY: '0.11.0.1'
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install ShellCheck ${{ env.SHELLCHECK_PY }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/shellcheck"
+          "$RUNNER_TEMP/shellcheck/bin/pip" install --quiet "shellcheck-py==$SHELLCHECK_PY"
+          echo "$RUNNER_TEMP/shellcheck/bin" >> "$GITHUB_PATH"
+      - name: ShellCheck every tracked shell script
+        run: |
+          shellcheck --version
+          git ls-files -z '*.sh' | xargs -0 --no-run-if-empty shellcheck --severity=warning --format=gcc

@@ -100,6 +100,8 @@ and the applicable domain/data-model sections.
 
 If the relevant Germany-specific document is still a placeholder, do not invent detailed legal or tax rules merely to complete an implementation.
 
+For every change of a rule, follow `.claude/skills/tax-rule-change/SKILL.md` (versioned rule modules, pinned hashes and freeze points, sources and "Bestätigt durch", advisor questions, AfA release stages).
+
 ## Any public API change
 
 Read:
@@ -118,6 +120,24 @@ Read:
 - `docs/architecture/architecture-decisions.md`
 
 Architecture changes may require a new ADR before implementation.
+
+## Any change to specified behaviour
+
+An API contract, the data or domain model, a business or German tax rule, a calculation, MRE integration behaviour, or an operations decision about data. Follow `.claude/skills/spec-first-change/SKILL.md`: backlog item, spec pull request with numbered open questions, the project owner's recorded decision, then the code pull request with "As implemented". Only the project owner decides open questions; anything else is a proposal.
+
+## Any change that moves the project's status, features, limits or numbers
+
+The public project site in `site/` (GitHub Pages, VC-X-85) is updated in the same pull request. Follow `.claude/skills/update-project-site/SKILL.md`; its numbers are checked by `.github/scripts/site-check.py` on every pull request. Impressum and Datenschutz are filled only by the project owner, and publishing is the owner's switch.
+
+## Any CI or workflow change
+
+Anything under `.github/workflows/` or `.github/scripts/`, and every new automated check. Read and follow:
+
+- `.claude/skills/add-ci-check/SKILL.md` — the fixed procedure (free tools only, safe permissions for pull requests from forks, pins, proof by a green run)
+- `docs/development/ci-checks.md` — the catalog of every check and its state
+- `docs/development/betrieb.md` §11 — pinning of images and actions
+
+A check is ticked in the catalog only after it has run green on GitHub. A check over content this repository does not control (container images, third-party packages) starts report only and becomes blocking only by an owner decision (ADR-045).
 
 ---
 
@@ -707,6 +727,8 @@ Do not change persistence schemas without checking:
 
 Schema changes must include an appropriate migration strategy once persistence technology and migration tooling are established.
 
+For every migration follow `.claude/skills/db-migration/SKILL.md` (numbering at implementation, Realm scoping, money columns, invariants in the schema, `down`, and the schema, concurrency, down/up and plan tests).
+
 Do not solve modeling uncertainty by storing arbitrary unstructured blobs unless explicitly justified.
 
 ---
@@ -748,6 +770,8 @@ Do not encode a legal interpretation without a source/provenance strategy where 
 Where project documentation intentionally leaves a rule unresolved, surface the gap.
 
 The application supports landlord administration and tax preparation. It is not a substitute for legal or tax advice.
+
+The procedure for changing a rule, including when a change must be a new rule version, is `.claude/skills/tax-rule-change/SKILL.md`.
 
 ---
 

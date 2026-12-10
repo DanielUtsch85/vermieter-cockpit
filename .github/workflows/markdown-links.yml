@@ -1,0 +1,30 @@
+name: Markdown links
+
+# VC-X-84 part 6 (docs/development/ci-checks.md): every relative link and anchor in the tracked Markdown files resolves,
+# so a moved or renamed document or heading cannot leave dead references behind. External links are not fetched (the
+# check must not depend on other sites). The checker is .github/scripts/markdown-links.py, Python standard library only.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: markdown-links-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  markdown-links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Relative links and anchors of every tracked Markdown file
+        run: |
+          python3 --version
+          python3 .github/scripts/markdown-links.py

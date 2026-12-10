@@ -1,0 +1,90 @@
+# CI checks
+
+The catalog of every automated check of this repository: what it proves, where it runs, and its state. It is the one
+place for this list; the backlog item of a new check (e.g. VC-X-84) points here instead of repeating it. Adding a check
+follows the skill [`.claude/skills/add-ci-check/SKILL.md`](../../.claude/skills/add-ci-check/SKILL.md).
+
+**Cost rule:** every check must be free. For a public repository GitHub-hosted runners, code scanning (CodeQL, SARIF
+uploads), Dependency Review and secret scanning cost nothing. Paid services, self-hosted runners and tools that need a
+licence for this repository are not used. If the repository were made private, CodeQL and Dependency Review would need
+GitHub Advanced Security, and the runner minutes would count against the free quota.
+
+## How a check is ticked
+
+- `[x]` **active:** the check is in a workflow **and has run green on GitHub at least once**. The column "First green
+  run" names the date and the run (a link or the run id). Creating the file is not enough.
+- `[ ]` **planned / waiting:** specified here, not yet in a workflow, or in a workflow without a green run yet.
+- A check that is switched off again goes back to `[ ]` with the reason in its notes; it is never deleted from the list.
+
+## Existing checks
+
+Workflow [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), on every pull request and every push to `main`. These checks ran on `main` before this catalog was written, so they carry no "first green run" entry.
+
+### Job `build-test`
+
+| State | Check | Command / script | Proves |
+|---|---|---|---|
+| [x] | Image and action pins | `.github/scripts/image-pin-check.sh` | every image by digest, every action by commit SHA with version comment (VC-X-09, `betrieb.md` §11) |
+| [x] | MRE overlay integrity | `.github/scripts/mre-overlay-check.sh` | the MRE overlays are the pinned originals plus the documented patches, nothing else (`betrieb.md` §11.7, §11.8) |
+| [x] | Build | `yarn build` | every workspace compiles |
+| [x] | Typecheck | `yarn typecheck` | strict TypeScript in backend and UI |
+| [x] | Lint | `yarn lint` | ESLint rules incl. the project's own restrictions (`coding-guidelines.md`) |
+| [x] | File-size limit | `yarn size:check` | 600 lines of production code, 900 of tests per file |
+| [x] | Format | `yarn format:check` | Prettier |
+| [x] | Route inventory | `yarn api:inventory:check` | `api-inventory.md` matches the registered routes |
+| [x] | Unit, integration and database tests | `yarn test` with PostgreSQL | the Vitest suites of backend and UI, incl. the acceptance tests ACC to ACC8 and the invariant suite |
+
+### Job `compose-smoke`
+
+| State | Check | Command / script | Proves |
+|---|---|---|---|
+| [x] | Proxy configuration | `compose-proxy-check.sh` | the proxy override renders, Caddy binds no wildcard, sign-up off, restart policies, `caddy validate` (`betrieb.md` §9) |
+| [x] | Stack start and health | `docker compose up --wait`, health endpoints | DE, MRE and the databases start; migrations applied; unauthenticated calls refused |
+| [x] | DE against real MRE | `compose-auth-smoke.sh` | sign-up, sign-in, Realm, property link, account, transaction through the real MRE |
+| [x] | Backup and restore | `compose-backup-smoke.sh` | `backup.sh`, `restore-de.sh` and `mongorestore` into side databases, counts compared |
+| [x] | MRE contract tests | `mre.contract.test.ts` | the MRE API behaves as DE expects, against the pinned images (VC-0-09) |
+| [x] | PDF Realm isolation | `compose-pdf-realm-gate.sh` | no PDF of another Realm through Caddy (issue 396) |
+| [x] | MRE Realm isolation | `compose-mre-security-gate.sh` | the hardening of issue 398 holds; every attack red on the plain images |
+| [x] | Cockpit gate | `compose-cockpit-gate.sh` | UI, sign-in, refresh cookie attributes, sign-up closed through Caddy |
+| [x] | Automatic restart | `compose-restart-check.sh` | every service comes back after a Docker daemon restart (`betrieb.md` §9.9) |
+
+### Job `browser-e2e`
+
+| State | Check | Command / script | Proves |
+|---|---|---|---|
+| [x] | Browser run | `compose-browser-e2e.sh` (Playwright, Chromium) | the cockpit's flows in a real browser through Caddy (VC-X-70) |
+
+## Security checks (VC-X-84)
+
+| State | # | Check | Where | Proves | First green run | Notes |
+|---|---|---|---|---|---|---|
+| [ ] | 1 | CodeQL, `javascript-typescript` and `actions`, `security-extended` | `.github/workflows/codeql.yml` | no known vulnerability patterns in our code and workflows | — | workflow added; waiting for its first run |
+| [ ] | 2 | Dependency Review, `fail-on-severity: moderate`, runtime and development scopes | `.github/workflows/dependency-review.yml` (pull requests only) | a pull request adds or upgrades to no dependency with a known vulnerability | — | workflow added; waiting for its first run. **Proof needs a pull request that changes `yarn.lock`** (e.g. the next Dependabot bundle): only then does the run show that GitHub's dependency graph reads the Yarn 3 lockfile; a green run without dependency changes proves nothing. Licence check off until the owner decides the licence policy (open decision) |
+| [ ] | 3 | Trivy v0.77.0 image scan, HIGH and CRITICAL, **report only** (ADR-045) | `.github/workflows/image-scan.yml`, `.github/scripts/image-scan-ref.sh` | known vulnerabilities in every image of the stack (built here and pulled), one job per service, the list read from the compose files | — | workflow added; waiting for its first run. Never fails on a finding (ADR-045): findings in the job summary, on `main`/weekly/by hand also in the Security tab (`image/<service>`). After the first run on `main` the owner reviews the list and decides on blocking (ADR-045 rule 4). Tested locally: the service list (13 services) and the references of pulled and built images; the scan itself only runs on GitHub. `TRIVY_VERSION` is raised by hand |
+| [ ] | 4 | actionlint 1.7.12 (with ShellCheck over every `run:` script) and zizmor 1.33.1 (offline audits), from PyPI at fixed versions | `.github/workflows/workflow-lint.yml`, exceptions in `.github/zizmor.yml` | the workflows and `dependabot.yml` have valid syntax, no script injection, no excessive permissions, no persisted credentials | — | workflow added; waiting for its first run. Run locally on 2026-12-10: actionlint found `ls \| grep` in `ci.yml` (replaced by a glob, same 79 migrations), zizmor found three checkouts in `ci.yml` without `persist-credentials: false` (set) and no Dependabot cooldown (four ecosystems). **Open decision of the owner:** a cooldown of 7 days changes the update rhythm decided on #291 and #303; until decided, `dependabot-cooldown` is ignored for `dependabot.yml` only. Online audits of zizmor (e.g. that a pinned SHA belongs to the action's repository) are not enabled yet |
+| [ ] | 5 | ShellCheck 0.11.0 (`shellcheck-py` from PyPI, fixed version), severity `warning` and above | `.github/workflows/shellcheck.yml` | every tracked `*.sh` (the CI gates in `.github/scripts/`, backup, restore and erasure in `scripts/ops/`) has no quoting, variable or error-handling faults | — | workflow added; waiting for its first run. Run locally on 2026-12-10 over all 14 scripts: `scripts/ops/` without findings; the two Realm gates had 12 false positives (SC2154, variables set by `printf -v`), suppressed per file with the reason; 23 style notes (SC2116, SC2086, SC2015) remain visible, not failing. The version is raised by hand (`SHELLCHECK_PY`), Dependabot does not cover it |
+| [ ] | 6 | Markdown links (own checker, Python standard library) | `.github/workflows/markdown-links.yml`, `.github/scripts/markdown-links.py` | every relative link and anchor in the tracked Markdown files resolves (anchors derived as GitHub derives them); external links are not fetched | — | workflow added; waiting for its first run. Run locally on 2026-12-10: no broken link on this branch (52 files) nor on `docs/readme-and-contributing` (58 files); counter-check with a test file: a missing file, a missing anchor in another file, a missing anchor in the same file and a reference definition reported, umlauts, duplicate headings, folders, `<a id>`, code blocks and external links handled |
+| [ ] | 7 | hadolint (optional) | workflow | Dockerfile best practices | — | optional |
+| [ ] | 8 | OpenSSF Scorecard (optional) | workflow | public rating of the repository's security practice | — | optional |
+
+## Project site (VC-X-85)
+
+Workflow [`.github/workflows/pages.yml`](../../.github/workflows/pages.yml); guide `docs/development/projektseite.md`.
+
+| State | Check | Where | Proves | First green run | Notes |
+|---|---|---|---|---|---|
+| [ ] | Site check | job `check`, `.github/scripts/site-check.py` | the site's numbers match the repository (routes, migrations, test files, acceptance tests), no resource from another server, every local link and anchor resolves | — | on every pull request and push to `main`; blocks. Run locally on 2026-12-10: 0 problems; counter-check with a wrong number, an external stylesheet, an external CSS `url()`, a missing file and a missing anchor: all five reported, `--write` repairs the number |
+| [ ] | Release check and deploy | jobs `build`, `deploy` | no placeholder left in Impressum and Datenschutz; the site published to GitHub Pages | — | only on `main` and only with the repository variable `SITE_PUBLISH = true`, set by the owner (guide section 3); today 8 placeholders, so not publishable yet |
+
+## Repository settings (not code)
+
+These are switched on by the owner in the repository settings; they are ticked here with the date they were switched on.
+
+| State | Setting | Where | Why |
+|---|---|---|---|
+| [ ] | Secret scanning with push protection | Settings → Code security | blocks pushes that contain a token, password or key |
+| [ ] | Private vulnerability reporting | Settings → Code security | the reporting path of `SECURITY.md` |
+| [ ] | Dependabot alerts | Settings → Code security | alerts on known vulnerabilities in dependencies (the updates themselves are configured in `.github/dependabot.yml`) |
+| [ ] | Approval of workflows from outside contributors | Settings → Actions → General | code from a fork runs only after a maintainer has looked at it |
+| [ ] | Branch protection on `main` | Settings → Branches | pull request required; the jobs above as required checks |
+| [ ] | GitHub Pages: source "GitHub Actions", environment `github-pages` limited to `main`, variable `SITE_PUBLISH` | Settings → Pages, Environments, Variables | the project site is published from `main` only, by the workflow only (`docs/development/projektseite.md` section 3) |

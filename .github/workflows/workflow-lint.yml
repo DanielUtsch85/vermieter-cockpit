@@ -1,0 +1,51 @@
+name: Workflow lint
+
+# VC-X-84 part 4 (docs/development/ci-checks.md): the GitHub Actions workflows and the Dependabot configuration
+# themselves, because pull requests come from forks.
+#  - actionlint: syntax, expressions, job and step references, and ShellCheck over every `run:` script.
+#  - zizmor: security audits (script injection from untrusted input, excessive permissions, persisted credentials,
+#    dangerous triggers such as pull_request_target, unpinned actions). Offline audits only, so the result does not depend
+#    on the GitHub API; its configuration and the reason for each exception are in .github/zizmor.yml.
+# All three tools come from PyPI at fixed versions (actionlint-py ships the official actionlint binary, shellcheck-py the
+# official ShellCheck binary), so a runner image update never changes the findings; Dependabot does not update them,
+# raise the versions below by hand.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workflow-lint-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  ACTIONLINT_PY: '1.7.12.25'
+  ZIZMOR: '1.33.1'
+  SHELLCHECK_PY: '0.11.0.1'
+
+jobs:
+  workflow-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install actionlint ${{ env.ACTIONLINT_PY }}, zizmor ${{ env.ZIZMOR }} and ShellCheck ${{ env.SHELLCHECK_PY }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/workflow-lint"
+          "$RUNNER_TEMP/workflow-lint/bin/pip" install --quiet \
+            "actionlint-py==$ACTIONLINT_PY" "zizmor==$ZIZMOR" "shellcheck-py==$SHELLCHECK_PY"
+          echo "$RUNNER_TEMP/workflow-lint/bin" >> "$GITHUB_PATH"
+      - name: actionlint
+        run: |
+          actionlint -version
+          actionlint
+      - name: zizmor
+        run: |
+          zizmor --version
+          zizmor --offline --format github .github/
