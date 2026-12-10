@@ -59,7 +59,7 @@ Workflow [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), on every 
 | State | # | Check | Where | Proves | First green run | Notes |
 |---|---|---|---|---|---|---|
 | [ ] | 1 | CodeQL, `javascript-typescript` and `actions`, `security-extended` | `.github/workflows/codeql.yml` | no known vulnerability patterns in our code and workflows | — | workflow added; waiting for its first run |
-| [ ] | 2 | Dependency Review | pull requests | a pull request adds no dependency with a known vulnerability or a disallowed licence | — | planned |
+| [ ] | 2 | Dependency Review, `fail-on-severity: moderate`, runtime and development scopes | `.github/workflows/dependency-review.yml` (pull requests only) | a pull request adds or upgrades to no dependency with a known vulnerability | — | workflow added; waiting for its first run. **Proof needs a pull request that changes `yarn.lock`** (e.g. the next Dependabot bundle): only then does the run show that GitHub's dependency graph reads the Yarn 3 lockfile; a green run without dependency changes proves nothing. Licence check off until the owner decides the licence policy (open decision) |
 | [ ] | 3 | Trivy image scan | job `compose-smoke` | known vulnerabilities in our images and the pinned MRE images; SARIF to code scanning | — | planned |
 | [ ] | 4 | zizmor and actionlint | workflow | the workflows have no script injection, no excessive permissions, valid syntax | — | planned |
 | [ ] | 5 | ShellCheck | workflow | the scripts in `.github/scripts/` and `scripts/ops/` (backup, restore) have no quoting or error-handling faults | — | planned |
