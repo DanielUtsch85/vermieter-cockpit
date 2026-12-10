@@ -144,7 +144,7 @@ Drei Wege, Entscheidung durch den Projektinhaber über ein ADR (Abschnitt 6, E1)
 **Vorschlag: B.** Die Vermieter-Oberfläche von MRE (MIT-Lizenz) wird ins Repository übernommen, die Cockpit-Bildschirme
 werden dort hineingeführt, ein Design nach `ui-guide.md` §4. Die MRE-Dienste laufen weiter gepinnt im Hintergrund,
 `de-backend` bleibt unverändert die Fachlogik. Damit lösen sich nebenbei Wünsche wie die Art der Immobilie
-„Einfamilienhaus“ (VC-X-88) ohne Overlay.
+„Einfamilienhaus“ (VC-X-91) ohne Overlay.
 
 **Vor der Entscheidung:** ein Machbarkeits-Check von höchstens einigen Tagen. Er klärt:
 - Größe und Aufbau der MRE-Oberfläche und wie stark sie an MRE-Interna hängt;
@@ -197,12 +197,12 @@ Beides zusammen ist Etappe 0.
 
 | Nr. | Entscheidung |
 |---|---|
-| E1 | **Weg C, schrittweise, nicht B.** Das Cockpit ist die eine Oberfläche und baut nur die Bildschirme nach, die ein Vermieter wöchentlich braucht, in der Reihenfolge, die Etappe 0 zeigt; die MRE-Oberfläche bleibt für den Rest erreichbar, bis sie niemand mehr öffnet (Strangler-Muster, Prinzip 5). Die Entscheidung vom 2026-10-30 (`ui-guide.md` §7.1) bleibt bestehen, ein Komplett-Fork bleibt ausgeschlossen. Der Machbarkeits-Check bleibt, mit der Frage für C: Welche MRE-Bildschirme nutzt der Vermieter wöchentlich, welche `/api/v2`-Aufrufe brauchen sie, und wie stabil sind die im gepinnten Stand `479d0ad`. Festgehalten in ADR-046 (Proposed; angenommen, wenn Daniel ihn gelesen hat). |
+| E1 | **Weg C, schrittweise, nicht B.** Das Cockpit ist die eine Oberfläche und baut nur die Bildschirme nach, die ein Vermieter wöchentlich braucht, in der Reihenfolge, die Etappe 0 zeigt; die MRE-Oberfläche bleibt für den Rest erreichbar, bis sie niemand mehr öffnet (Strangler-Muster, Prinzip 5). Die Entscheidung vom 2026-10-30 (`ui-guide.md` §7.1) bleibt bestehen, ein Komplett-Fork bleibt ausgeschlossen. Der Machbarkeits-Check bleibt, mit der Frage für C: Welche MRE-Bildschirme nutzt der Vermieter wöchentlich, welche `/api/v2`-Aufrufe brauchen sie, und wie stabil sind die im gepinnten Stand `479d0ad`. Festgehalten in ADR-046 (Proposed; angenommen, wenn Daniel ihn gelesen hat). Machbarkeits-Check: VC-X-88; Objektart „Einfamilienhaus“: VC-X-91. |
 | E2 | **Ja**, als Echtbetrieb des Projektinhabers plus die fünf Szenarien in der Testumgebung. Die Pipeline der Testumgebung läuft nur auf `schedule` und `workflow_dispatch` auf `main`, nie auf `pull_request` oder `pull_request_target`; ihre Secrets liegen in einem Environment mit Schutzregel. |
-| E3 | **Ja, in dieser Reihenfolge:** zuerst die Landkarte, dann das Backlog kürzen, dann `api-design.md` aufteilen, ein Fachbereich je PR. Bedingung für die Aufteilung: Jede alte Abschnittsnummer bleibt als Anker erreichbar, weil Code, Tests und PR-Texte sie zu Hunderten zitieren; der Link-Check hält das. |
+| E3 | **Ja, in dieser Reihenfolge:** zuerst die Landkarte, dann das Backlog kürzen, dann `api-design.md` aufteilen, ein Fachbereich je PR. Bedingung für die Aufteilung: Jede alte Abschnittsnummer bleibt als Anker erreichbar, weil Code, Tests und PR-Texte sie zu Hunderten zitieren; der Link-Check hält das. Landkarte: VC-X-89. |
 | E4 | **„Objekt“**; im Cockpit ist es das schon. Dazu die Übersetzung upstream, siehe E7. |
 | E5 | **Nach Etappe 0**, mit dem heutigen Stand als Mindestmaß: Buchungen, Import, Mietabgleich, Finanzierung. Was nur über die API geht, bleibt in 1.0 ausgeblendet, nicht gelöscht. |
-| E6 | **Jetzt bewerten, nach dem Go-live umsetzen.** Die Bewertung ist Dokumentation: Was hat sich seit `479d0ad` geändert, welche der drei Overlays sind upstream behoben, was bricht am Vertrag. Umgesetzt wird erst nach dem ersten Monat, denn ein Upgrade des Mieter- und Vertragsspeichers ist nichts für den Go-live-Tag. |
+| E6 | **Jetzt bewerten, nach dem Go-live umsetzen.** Die Bewertung ist Dokumentation: Was hat sich seit `479d0ad` geändert, welche der drei Overlays sind upstream behoben, was bricht am Vertrag. Umgesetzt wird erst nach dem ersten Monat, denn ein Upgrade des Mieter- und Vertragsspeichers ist nichts für den Go-live-Tag. Bewertung: VC-X-90. |
 | E7 | **Ja**, über das eigene Konto des Mitwirkenden, zuerst die Übersetzung „Objekt“ statt „Grundstück“. |
 
 Wo Abschnitt 5 und 10 etwas anderes sagen (Vorschlag B in Etappe 3, „bei Variante B“ in Etappe 5, ADR-046 erst nach
