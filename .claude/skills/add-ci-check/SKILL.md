@@ -1,6 +1,6 @@
 ---
 name: add-ci-check
-description: Add, change or switch off an automated check in this repository's GitHub Actions (CodeQL, Trivy, ShellCheck, link check, a new test job). Use for every change under .github/workflows or .github/scripts and for every item of VC-X-84. Keeps the CI catalog docs/development/ci-checks.md, the pins and betrieb.md in step.
+description: Add, change or switch off an automated check in this repository's GitHub Actions (CodeQL, Trivy, ShellCheck, link check, a new test job), and decide whether it reports or blocks (ADR-045). Use for every change under .github/workflows or .github/scripts and for every item of VC-X-84. Keeps the CI catalog docs/development/ci-checks.md, the pins and betrieb.md in step.
 ---
 
 # Add a CI check
@@ -44,23 +44,37 @@ This skill is the fixed procedure for changing it. Follow the steps in order; do
 - Add the workflow file and its actions to the table in `docs/development/betrieb.md` §11.1.
 - Dependabot keeps the pins current; nothing to configure for a new action of an existing ecosystem.
 
-## 4. Findings and false positives
+## 4. Report or block
+
+- A check over **what a pull request itself changes** blocks from the start: code and configuration of this repository
+  (linters, CodeQL, link check, tests) and a dependency the pull request adds or upgrades (Dependency Review). Every
+  finding is the pull request's to fix.
+- A check over **existing content we do not control** (container images, upstream MRE, the installed third-party
+  packages as a whole) starts **report only**,
+  as decided for the image scan in ADR-045 (`docs/architecture/architecture-decisions.md`): no finding fails the job,
+  findings go to the job summary and, outside pull requests, to the Security tab. It becomes blocking only by a decision
+  of the project owner after the first findings have been reviewed, recorded as an ADR or an amendment of ADR-045, with
+  the severity and the images or packages it applies to.
+- A report-only check says so in its catalog row ("report only" and the ADR). Its "green run" is a run that completed
+  and delivered its findings; it is ticked like any other check.
+- Never switch a blocking check to report only to get a pull request green: fix the finding or suppress it narrowly (below).
+
+## 5. Findings and false positives
 
 - A new check on existing code may find real problems. Fixing them is its own change; do not mix fixes into the
   workflow pull request unless they are trivial.
 - Suppress a false positive narrowly (one rule at one place, with a comment saying why), never by switching off the
   whole check or a whole rule set.
-- A check meant to block must fail the job on a finding. A check that only reports (e.g. scheduled scans) says so in its
-  catalog notes.
+- A blocking check fails the job on a finding; whether a check blocks at all is decided by section 4.
 
-## 5. Prove it runs, then tick it
+## 6. Prove it runs, then tick it
 
 - Push the branch to the fork (`origin`); GitHub Actions must be enabled in the fork. Wait for the run.
 - Only after a **green run on GitHub** set the row to `[x]` and fill "First green run" with the date (`YYYY-MM-DD`) and
   the run link or id. Creating the workflow file is not a green run, and a local run is not either.
 - If the run is red, the row stays `[ ]` and the note says why.
 
-## 6. Documents and handing over
+## 7. Documents and handing over
 
 - Update in the same change: `docs/development/ci-checks.md`, `docs/development/betrieb.md` §11.1 (pins), the backlog
   row of the item (state only; the list of checks stays in the catalog).

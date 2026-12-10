@@ -1,0 +1,120 @@
+name: Image scan
+
+# VC-X-84 part 3 (docs/development/ci-checks.md): Trivy scans every image of the stack (docker-compose.yml plus
+# docker-compose.proxy.yml) for known vulnerabilities of severity HIGH and CRITICAL: the images built here (de-backend,
+# cockpit-ui, the MRE overlays api, tenantapi, pdfgenerator) and the pinned images pulled as they are (MRE, MongoDB,
+# Redis, PostgreSQL, Caddy).
+#
+# REPORT ONLY, by ADR-045 (docs/architecture/architecture-decisions.md): no finding fails a job. On a pull request the
+# findings appear in the job summary; on a push to `main`, weekly and by hand they are also uploaded to the Security tab
+# (code scanning, one category per service). Pull requests from forks get a read-only token, so they never upload.
+# Whether the scan blocks, and from which severity, is decided after the first list of findings has been reviewed (ADR-045).
+#
+# Trivy runs through aquasecurity/trivy-action (pinned by commit SHA, updated by Dependabot) at the fixed Trivy version
+# TRIVY_VERSION, which Dependabot does not update: raise it by hand. The vulnerability database is downloaded on each run.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Weekly, also without a push: new advisories concern unchanged images.
+    - cron: '41 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-scan-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TRIVY_VERSION: 'v0.77.0'
+  COMPOSE_PROJECT_NAME: image-scan
+
+jobs:
+  services:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Services of the stack
+        id: list
+        run: echo "list=$(.github/scripts/image-scan-ref.sh list)" >> "$GITHUB_OUTPUT"
+
+  scan:
+    needs: services
+    name: Scan (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.services.outputs.list) }}
+    env:
+      SERVICE: ${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Image of the service (built here or pinned)
+        id: image
+        run: .github/scripts/image-scan-ref.sh "$SERVICE" >> "$GITHUB_OUTPUT"
+      - name: Trivy (JSON for the summary)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          image-ref: ${{ steps.image.outputs.ref }}
+          severity: HIGH,CRITICAL
+          format: json
+          output: trivy.json
+          exit-code: '0'
+      - name: Findings in the job summary (report only, ADR-045)
+        env:
+          REF: ${{ steps.image.outputs.ref }}
+          KIND: ${{ steps.image.outputs.kind }}
+        run: |
+          {
+            echo "### $SERVICE ($KIND)"
+            echo
+            echo "\`$REF\`"
+            echo
+            jq -r '[.Results[]?.Vulnerabilities[]?] as $v
+              | "| Severity | Findings | With a fixed version |", "|---|---|---|",
+                ( ["CRITICAL", "HIGH"][] as $s
+                  | ([$v[] | select(.Severity == $s)]) as $f
+                  | "| \($s) | \($f | length) | \([$f[] | select(.FixedVersion != null and .FixedVersion != "")] | length) |" )' trivy.json
+            echo
+            echo "<details><summary>Findings (at most 100)</summary>"
+            echo
+            echo "| Severity | Id | Package | Installed | Fixed |"
+            echo "|---|---|---|---|---|"
+            jq -r '[.Results[]?.Vulnerabilities[]?] | sort_by(.Severity, .VulnerabilityID) | .[:100][]
+              | "| \(.Severity) | \(.VulnerabilityID) | \(.PkgName) | \(.InstalledVersion) | \(.FixedVersion // "") |"' trivy.json
+            echo
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Trivy (SARIF for the Security tab)
+        if: github.event_name != 'pull_request'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          image-ref: ${{ steps.image.outputs.ref }}
+          severity: HIGH,CRITICAL
+          format: sarif
+          output: trivy.sarif
+          exit-code: '0'
+      - name: Upload to code scanning
+        if: github.event_name != 'pull_request'
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: trivy.sarif
+          category: image/${{ matrix.service }}
