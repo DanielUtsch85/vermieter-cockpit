@@ -127,6 +127,8 @@ describe('the month overview (Issue #440, §37.8)', () => {
     expect(text).toContain('Soll laut MRE: unbekannt');
     expect(text).toContain('Bestätigt zugeordnet: 300,00 €');
     expect(text).toContain('Offen: unbekannt');
+    // `inMre` is null without MRE: the row never claims MRE left the term out (review of #447, M10).
+    expect(text).not.toContain('In MRE für diesen Monat nicht geliefert');
     expect(document.body.textContent).not.toMatch(/bezahlt|Vollständig/);
   });
 
