@@ -112,6 +112,24 @@ export function coverageText(code: string | null): string {
   }
 }
 
+/** The coverage of one row of the „Monatsübersicht“ (Issue #440): `coverageText` shortened; `null` is unknown, never paid. */
+export function coverageShortText(code: string | null): string {
+  switch (code) {
+    case null:
+      return 'Deckung unbekannt';
+    case 'UNMATCHED':
+      return 'Nicht zugeordnet';
+    case 'PARTIALLY_MATCHED':
+      return 'Teilweise zugeordnet';
+    case 'MATCHED':
+      return 'Vollständig zugeordnet';
+    case 'OVERPAID':
+      return 'Überzahlt';
+    default:
+      return `Unbekannte Deckung (${code})`;
+  }
+}
+
 const WRITE_BACK_ERRORS: Readonly<Record<string, string>> = {
   MRE_RENT_TERM_NOT_FOUND: 'MRE hat den Termin nicht geliefert',
   MRE_UNAVAILABLE: 'MRE war nicht erreichbar',

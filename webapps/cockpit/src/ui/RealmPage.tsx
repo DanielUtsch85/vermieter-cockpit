@@ -34,6 +34,8 @@ export function RealmPage(props: {
   readonly reconciliationId?: string | undefined;
   /** An MRE rent term of the Mietabgleich area (`…/mietabgleich/termin/<mreTenantId>/<mreRentTerm>`). */
   readonly rentTerm?: RentTermKey | undefined;
+  /** The month of the Mietabgleich's „Monatsübersicht“ (`…/mietabgleich/monat/<YYYY-MM>`; Issue #440). */
+  readonly rentMonth?: string | undefined;
   /** A setup page of the overview (`…/einrichtung/konto`, `…/einrichtung/objekte`; Issue #365). */
   readonly setup?: SetupPage | undefined;
   /** A Loan of the Finanzierung area and its tab (`…/finanzierung/<loanId>[/konditionen|/zuordnung]`; Issue #409). */
@@ -81,6 +83,7 @@ function AreaContent(props: {
   readonly importBatchId?: string | undefined;
   readonly reconciliationId?: string | undefined;
   readonly rentTerm?: RentTermKey | undefined;
+  readonly rentMonth?: string | undefined;
   readonly setup?: SetupPage | undefined;
   readonly loanId?: string | undefined;
   readonly loanTab?: LoanTab | undefined;
@@ -118,6 +121,7 @@ function AreaContent(props: {
           epoch={props.epoch}
           reconciliationId={props.reconciliationId}
           rentTerm={props.rentTerm}
+          rentMonth={props.rentMonth}
           search={props.search ?? ''}
         />
       );

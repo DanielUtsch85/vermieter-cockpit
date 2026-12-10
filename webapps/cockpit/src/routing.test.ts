@@ -10,6 +10,7 @@ import {
   realmSwitchEffect,
   realmSwitching,
   reconciliationPath,
+  rentMonthPath,
   rentTermPath,
   setupPath,
   transactionPath,
@@ -54,6 +55,12 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
       `/cockpit/r/${REALM}/mietabgleich/termin/64B7F0C2A1B2C3D4E5F60720/2026030100`,
       `/cockpit/r/${REALM}/mietabgleich/termin/64b7f0c2a1b2c3d4e5f60720/202603010`,
       `/cockpit/r/${REALM}/mietabgleich/termin/64b7f0c2a1b2c3d4e5f60720/2026030100/x`,
+      `/cockpit/r/${REALM}/mietabgleich/monat`,
+      `/cockpit/r/${REALM}/mietabgleich/monat/2026-13`,
+      `/cockpit/r/${REALM}/mietabgleich/monat/2026-1`,
+      `/cockpit/r/${REALM}/mietabgleich/monat/202612`,
+      `/cockpit/r/${REALM}/mietabgleich/monat/2026-12/x`,
+      `/cockpit/r/${REALM}/buchungen/monat/2026-12`,
       `/cockpit/r/${REALM}/buchungen/termin/64b7f0c2a1b2c3d4e5f60720/2026030100`,
       `/cockpit/r/${REALM}/finanzierung/x`,
       `/cockpit/r/${REALM}/finanzierung/neu/x`,
@@ -121,6 +128,14 @@ describe('step 6: a rent reconciliation and an MRE rent term have their own URL 
     const term = { mreTenantId: TENANT, mreRentTerm: '2026030100' };
     expect(rentTermPath(REALM, term)).toBe(`/cockpit/r/${REALM}/mietabgleich/termin/${TENANT}/2026030100`);
     expect(parseRoute(rentTermPath(REALM, term))).toEqual({ kind: 'area', realmId: REALM, area: rent, rentTerm: term });
+  });
+
+  it('the month overview path holds YYYY-MM of a real month (Issue #440)', () => {
+    const rent = AREAS[3];
+    expect(rentMonthPath(REALM, '2026-12')).toBe(`/cockpit/r/${REALM}/mietabgleich/monat/2026-12`);
+    expect(parseRoute(rentMonthPath(REALM, '2026-12'))).toEqual({ kind: 'area', realmId: REALM, area: rent, rentMonth: '2026-12' });
+    expect(parseRoute(`${rentMonthPath(REALM, '2027-01')}/`)).toEqual({ kind: 'area', realmId: REALM, area: rent, rentMonth: '2027-01' });
+    expect(parseRoute(rentMonthPath(REALM, '2026-12'))).not.toHaveProperty('reconciliationId');
   });
 
   it('counter-check: a reconciliation id is no Transaction or import, and a term is no reconciliation', () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { USED_ROUTES } from '../gate/backend-pin';
 import {
   confirmed,
+  monthTerms,
   reconciliation,
   read,
   REC,
@@ -24,6 +25,7 @@ import { countingTokens, envelope, json, scriptedFetch, type Call } from './fetc
 import {
   confirmReconciliation,
   createReconciliation,
+  getMonthTerms,
   getReconciliation,
   getSplitProposal,
   getTenantTerms,
@@ -306,6 +308,7 @@ describe('integration gate: step 6 calls only routes of the pinned inventory', (
       json(201, confirmed('850.00', { confidence: null, suggestionReason: null })),
       json(200, { items: [rentTenant()], page: 1, pageSize: 200, total: 1 }),
       json(200, tenantTerms()),
+      json(200, monthTerms()),
     );
     await suggestReconciliations(de, { from: '2026-03', to: '2026-04' });
     await listReconciliations(de, { status: undefined, page: 1 });
@@ -322,16 +325,19 @@ describe('integration gate: step 6 calls only routes of the pinned inventory', (
     // #364 (§37.7): the Tenants and a Tenant's terms; `…/tenants` is the literal route, never `…/:reconciliationId`.
     await listRentTenants(de);
     await getTenantTerms(de, TENANT, { from: '2026-01', to: '2026-04' });
+    // #440 (§37.8): two segments after `/rent-reconciliations/`, never `…/:reconciliationId`.
+    await getMonthTerms(de, '2026-03');
     const reached = calls.map(routeOf);
     expect(reached).not.toContain(undefined);
     const rent = USED_ROUTES.filter(([, path]) => path.includes('rent-reconciliations')).map(([method, path]) => `${method} ${path}`);
     expect(new Set(reached)).toEqual(new Set(rent));
-    expect(rent).toHaveLength(14);
-    expect(reached.slice(-4)).toEqual([
+    expect(rent).toHaveLength(15);
+    expect(reached.slice(-5)).toEqual([
       'GET /api/v1/rent-reconciliations/split-proposal',
       'POST /api/v1/rent-reconciliations',
       'GET /api/v1/rent-reconciliations/tenants',
       'GET /api/v1/rent-reconciliations/terms/:mreTenantId',
+      'GET /api/v1/rent-reconciliations/months/:month',
     ]);
   });
 

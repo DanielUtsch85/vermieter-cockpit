@@ -79,6 +79,7 @@ export function App({
           importBatchId={route.importBatchId}
           reconciliationId={route.reconciliationId}
           rentTerm={route.rentTerm}
+          rentMonth={route.rentMonth}
           setup={route.setup}
           loanId={route.loanId}
           loanTab={route.loanTab}

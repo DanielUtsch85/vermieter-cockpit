@@ -321,6 +321,29 @@ test('import, review items, split from the MRE proposal, confirm, rent suggestio
     '0 bestätigte Zuordnungen nicht an MRE übertragen',
   );
 
+  // Issue #440 (api-design.md §37.8): the „Monatsübersicht“ is linked from the Mietabgleich and shows a month's terms
+  // read-only: October matched in DE, November without any match (the owner's case), each opening its coverage.
+  page.on('request', watch);
+  await nav(page, 'Mietabgleich');
+  await page.getByRole('link', { name: 'Monatsübersicht', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Monatsübersicht', exact: true })).toBeFocused();
+  await page.goto(realmPath(W, 'mietabgleich/monat/2026-10'));
+  const october = page.getByRole('list', { name: 'Miettermine Oktober 2026', exact: true });
+  await expect(page.getByText('0 von 1 Termin offen', { exact: true })).toBeVisible();
+  await expect(october.getByRole('listitem')).toHaveCount(1);
+  await expect(october.getByRole('listitem')).toContainText('Vollständig zugeordnet');
+  await expect(october.getByRole('listitem')).toContainText(TERM_OCT);
+  await expectNoSideScroll(page, 'month overview');
+  await page.getByRole('link', { name: 'Nächster Monat', exact: true }).click();
+  const november = page.getByRole('list', { name: 'Miettermine November 2026', exact: true });
+  await expect(page.getByText('1 von 1 Termin offen', { exact: true })).toBeVisible();
+  await expect(november.getByRole('listitem')).toContainText('Nicht zugeordnet');
+  await expect(november.getByRole('listitem')).toContainText('ohne Zuordnung');
+  await november.getByRole('link', { name: 'Termin öffnen', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Abdeckung eines Termins', exact: true })).toBeFocused();
+  page.off('request', watch);
+  expect(commandsSent).toEqual([]);
+
   // #381 part 2: after the confirmed match the list reads „Miete zugeordnet“; the status stays „Bestätigt“ (P4-D3).
   await nav(page, 'Buchungen');
   await expect(page.getByText('Miete zugeordnet', { exact: true })).toHaveCount(1);

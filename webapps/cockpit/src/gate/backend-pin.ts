@@ -5,19 +5,18 @@
  * route the cockpit calls is missing, so a new backend state is checked (routes and DTOs, ui-guide.md §2) before the pin
  * moves. Moving the pin is a change of this file with that check, never a side effect.
  *
- * The pin is the backend commit of „Offene Aufgaben“ (Issue #439, VC-X-87; api-design.md §37.1 "Reads"): no route
- * changes (177, the inventory and its hash as before), but the query the cockpit sends does — `GET /rent-reconciliations`
- * takes the filter `mreWriteBackState` (a comma list) — so the pin moves with it, as it did for VC-X-81. The filter was
- * checked against that commit; it reaches `main` with the pull request that carries it (a merge, not a squash). Before
- * it the pin was c644974 („Mietzuordnung in der Buchungsliste“, #381 part 2, VC-X-81: `rentAllocation` on each item of
- * `GET /transactions` and as its filter).
+ * The pin is the backend commit of „Monatsübersicht des Mietabgleichs“ (Issue #440, VC-X-86; api-design.md §37.8): one
+ * route more (`GET /rent-reconciliations/months/{month}`, 177 → 178, so the inventory and its hash change) and its DTO
+ * `MonthTermsDto`, which the cockpit reads; no other route or DTO changed. The route and its DTO were checked against
+ * that commit; it reaches `main` with the pull request that carries it (a merge, not a squash). Before it the pin was
+ * 8de2aed („Offene Aufgaben“, Issue #439, VC-X-87: the filter `mreWriteBackState` on `GET /rent-reconciliations`).
  */
 export const BACKEND_PIN = {
-  commit: '8de2aed9d8814c9ae3646aceacc79dd50d9881c8',
-  /** `Routes: 177.` in the inventory. */
-  routes: 177,
+  commit: 'b98656b2e4faed22dce64a29a72c2c426673b1f4',
+  /** `Routes: 178.` in the inventory. */
+  routes: 178,
   /** SHA-256 of `docs/development/api-inventory.md` at the pinned commit. */
-  inventorySha256: '299363cfd3d74b1a77c2ded89e2b6a6b780d9647fe2b5652a641fc036a889d1d',
+  inventorySha256: 'b077e604b292ea61c669176512430c260aeb732fb43fa1cfa7c8a1b496dc5594',
 } as const;
 
 /** Every DE route the cockpit calls, as the inventory names it (method, path with `:parameter`). */
@@ -78,6 +77,9 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   // „Aufteilungsvorschlag aus MRE“ and „Manuell zuordnen“. Both are reads; the typed id and key stay possible.
   ['GET', '/api/v1/rent-reconciliations/tenants'],
   ['GET', '/api/v1/rent-reconciliations/terms/:mreTenantId'],
+  // „Monatsübersicht“ of the Mietabgleich (Issue #440; Entscheidung des Projektinhabers, 2026-12-10): every rent term of
+  // a month, open terms first (api-design.md §37.8). A read; the reason of the pin (a new route and its DTO).
+  ['GET', '/api/v1/rent-reconciliations/months/:month'],
   // Finanzierung, step F1 (Issue #409; ui-guide.md §6.8): the Loans with their filters and one Loan, „Darlehen anlegen“,
   // its terms and its allocation sets, each create with an `Idempotency-Key` of the intent (api-design.md §41.1–§41.3),
   // and the Realm's Parties and Acquisitions that name lender, borrowers and the financed Acquisition (§19.1, §27.1).

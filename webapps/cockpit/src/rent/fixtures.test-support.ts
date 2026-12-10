@@ -5,6 +5,7 @@ import type {
   RentTenantDto,
   SuggestResultDto,
   TenantTermsDto,
+  MonthTermsDto,
   TermCoverageDto,
   TransactionRentCoverageDto,
 } from '../api/rent-reconciliations';
@@ -235,6 +236,74 @@ export function tenantTerms(overrides: Partial<TenantTermsDto> = {}): TenantTerm
         reconciliationCount: 1,
         coverage: 'PARTIALLY_MATCHED',
         openAmount: { amount: '550.00', currency: 'EUR' },
+      },
+    ],
+    ...overrides,
+  };
+}
+
+export const TENANT_3 = '64b7f0c2a1b2c3d4e5f60722';
+export const TENANT_4 = '64b7f0c2a1b2c3d4e5f60723';
+const eurValue = (amount: string) => ({ amount, currency: 'EUR' });
+
+/**
+ * #440 (§37.8): March 2026 in the route's order: a term without any reconciliation (group 1); a partial payment, a term
+ * MRE did not list and an overpayment (group 2, by Tenant id); a matched term (group 3). Four of five open.
+ */
+export function monthTerms(overrides: Partial<MonthTermsDto> = {}): MonthTermsDto {
+  return {
+    month: '2026-03',
+    mreStatus: 'AVAILABLE',
+    items: [
+      {
+        mreTenantId: TENANT_2,
+        mreRentTerm: TERM,
+        inMre: true,
+        amountDue: eurValue('650.00'),
+        matchedTotal: eurValue('0.00'),
+        reconciliationCount: 0,
+        coverage: 'UNMATCHED',
+        openAmount: eurValue('650.00'),
+      },
+      {
+        mreTenantId: TENANT,
+        mreRentTerm: TERM,
+        inMre: true,
+        amountDue: eurValue('850.00'),
+        matchedTotal: eurValue('300.00'),
+        reconciliationCount: 1,
+        coverage: 'PARTIALLY_MATCHED',
+        openAmount: eurValue('550.00'),
+      },
+      {
+        mreTenantId: TENANT,
+        mreRentTerm: '2026031500',
+        inMre: false,
+        amountDue: null,
+        matchedTotal: eurValue('100.00'),
+        reconciliationCount: 1,
+        coverage: null,
+        openAmount: null,
+      },
+      {
+        mreTenantId: TENANT_3,
+        mreRentTerm: TERM,
+        inMre: true,
+        amountDue: eurValue('800.00'),
+        matchedTotal: eurValue('900.00'),
+        reconciliationCount: 1,
+        coverage: 'OVERPAID',
+        openAmount: eurValue('-100.00'),
+      },
+      {
+        mreTenantId: TENANT_4,
+        mreRentTerm: TERM,
+        inMre: true,
+        amountDue: eurValue('700.00'),
+        matchedTotal: eurValue('700.00'),
+        reconciliationCount: 1,
+        coverage: 'MATCHED',
+        openAmount: eurValue('0.00'),
       },
     ],
     ...overrides,

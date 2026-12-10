@@ -10,6 +10,7 @@
  *   /cockpit/r/<realmId>/import/<importBatchId>      one import's result and review items (step 5)
  *   /cockpit/r/<realmId>/mietabgleich/<reconciliationId>                   one rent reconciliation (step 6)
  *   /cockpit/r/<realmId>/mietabgleich/termin/<mreTenantId>/<mreRentTerm>   the coverage of one MRE rent term (step 6)
+ *   /cockpit/r/<realmId>/mietabgleich/monat/<YYYY-MM>   „Monatsübersicht“, every rent term of a month (Issue #440)
  *   /cockpit/r/<realmId>/einrichtung/konto     „Konto anlegen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/einrichtung/objekte   „Objekte verknüpfen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/finanzierung/neu                    „Darlehen anlegen“ (Issue #409, step F1)
@@ -56,7 +57,7 @@ export const AREAS: readonly Area[] = [
     id: 'mietabgleich',
     label: 'Mietabgleich',
     segment: 'mietabgleich',
-    available: 'Vorschläge ermitteln und prüfen, Zuordnung bestätigen, an MRE übertragen, aufheben und aus MRE entfernen, Abdeckung je Termin',
+    available: 'Vorschläge ermitteln und prüfen, Zuordnung bestätigen, an MRE übertragen, aufheben und aus MRE entfernen, Abdeckung je Termin, Monatsübersicht',
   },
   {
     id: 'finanzierung',
@@ -73,6 +74,8 @@ const RESOURCE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 /** An MRE Tenant id (api-design.md §20.1: 24 hex digits) and MRE's rent term key `YYYYMMDDHH` (§37.1: its form only). */
 const MRE_TENANT_ID = /^[0-9a-f]{24}$/;
 const MRE_RENT_TERM = /^[0-9]{10}$/;
+/** A month as api-design.md §37.8 takes it: `YYYY-MM` of a real month. */
+const RENT_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /** One MRE rent term of a Tenant: the key of the coverage read (api-design.md §37.2). */
 export interface RentTermKey {
@@ -114,6 +117,8 @@ export type Route =
       readonly importBatchId?: string;
       readonly reconciliationId?: string;
       readonly rentTerm?: RentTermKey;
+      /** The month of the Mietabgleich's „Monatsübersicht“ (`YYYY-MM`, Issue #440). */
+      readonly rentMonth?: string;
       readonly setup?: SetupPage;
       /** A Loan of the Finanzierung area and the tab shown. */
       readonly loanId?: string;
@@ -143,6 +148,11 @@ export function parseRoute(pathname: string): Route {
     if (extra.length > 0 || mreTenantId === undefined || mreRentTerm === undefined) return { kind: 'notFound' };
     if (!MRE_TENANT_ID.test(mreTenantId) || !MRE_RENT_TERM.test(mreRentTerm)) return { kind: 'notFound' };
     return { kind: 'area', realmId, area, rentTerm: { mreTenantId, mreRentTerm } };
+  }
+  if (area.id === 'mietabgleich' && rest[0] === 'monat') {
+    const [, rentMonth, ...extra] = rest;
+    if (extra.length > 0 || rentMonth === undefined || !RENT_MONTH.test(rentMonth)) return { kind: 'notFound' };
+    return { kind: 'area', realmId, area, rentMonth };
   }
   if (area.id === 'finanzierung') return loanRoute(realmId, area, rest);
   const [id, ...more] = rest;
@@ -201,6 +211,11 @@ export function reconciliationPath(realmId: string, reconciliationId: string): s
 /** The coverage of one MRE rent term (step 6, api-design.md §37.2). */
 export function rentTermPath(realmId: string, term: RentTermKey): string {
   return `${BASE_PATH}r/${encodeURIComponent(realmId)}/mietabgleich/termin/${encodeURIComponent(term.mreTenantId)}/${encodeURIComponent(term.mreRentTerm)}`;
+}
+
+/** The „Monatsübersicht“ of one month (`YYYY-MM`; Issue #440, api-design.md §37.8). */
+export function rentMonthPath(realmId: string, month: string): string {
+  return `${BASE_PATH}r/${encodeURIComponent(realmId)}/mietabgleich/monat/${encodeURIComponent(month)}`;
 }
 
 /**
