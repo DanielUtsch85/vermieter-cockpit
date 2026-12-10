@@ -287,9 +287,11 @@ test('import, review items, split from the MRE proposal, confirm, rent suggestio
   // Issue #439: „Offene Aufgaben“ on the overview counts the confirmed match not yet in MRE and links the rent list with
   // exactly that filter (VC-X-87); opening the overview sends nothing but reads.
   const commandsSent: string[] = [];
-  // Commands of the DE API only: the session's token refresh (`POST /api/v2/authenticator/…`) may fall into any step.
+  // Every command under /api/ except the session's token refresh (`POST /api/v2/authenticator/…`), which may fall into any
+  // step; a write to MRE stays visible (review of #447).
   const watch = (r: Request) => {
-    if (r.method() !== 'GET' && new URL(r.url()).pathname.startsWith('/api/v1/')) commandsSent.push(`${r.method()} ${r.url()}`);
+    const path = new URL(r.url()).pathname;
+    if (r.method() !== 'GET' && path.startsWith('/api/') && !path.startsWith('/api/v2/authenticator/')) commandsSent.push(`${r.method()} ${r.url()}`);
   };
   page.on('request', watch);
   await openOverview(page);

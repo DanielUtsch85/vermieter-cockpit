@@ -41,6 +41,11 @@ describe('#440: GET /rent-reconciliations/months/{month} (§37.8)', () => {
       monthTerms({ items: [first, first] }),
       monthTerms({ items: [{ ...first, mreTenantId: 'Erika Beispiel' }] }),
       monthTerms({ mreStatus: 'UNAVAILABLE' }),
+      // `inMre` without MRE, even with no amount due (review of #447, M19).
+      monthTerms({
+        mreStatus: 'UNAVAILABLE',
+        items: [{ ...first, inMre: false, amountDue: null, coverage: null, openAmount: null }],
+      }),
     ]) {
       const { client: de } = client(json(200, answer));
       expect(await refused(getMonthTerms(de, '2026-03'))).toBe(CLIENT_CODES.unexpected);
