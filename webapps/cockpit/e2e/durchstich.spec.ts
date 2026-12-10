@@ -1,4 +1,5 @@
-import { devices, expect, test, type Locator, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { devices, expect, test, type Download, type Locator, type Page } from '@playwright/test';
 import { expectAccess, expectNoSideScroll, realmPath, signIn } from './session';
 import {
   ACCOUNT_IBAN,
@@ -35,6 +36,14 @@ const euro = (amount: string) => `${amount}${NBSP}€`;
 async function nav(page: Page, area: 'Buchungen' | 'Import' | 'Mietabgleich' | 'Finanzierung') {
   await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: area }).click();
   await expect(page.getByRole('heading', { level: 1, name: area })).toBeVisible();
+}
+
+/** Clicks a download button and reads the file the browser saved: its suggested name and its text (BOM kept). */
+async function download(page: Page, button: string): Promise<{ name: string; text: string }> {
+  const saved: Promise<Download> = page.waitForEvent('download');
+  await page.getByRole('button', { name: button, exact: true }).click();
+  const file = await saved;
+  return { name: file.suggestedFilename(), text: await readFile(await file.path(), 'utf8') };
 }
 
 test('import, review items, split from the MRE proposal, confirm, rent suggestion confirmed and written back to MRE', async ({ page }) => {
@@ -239,6 +248,20 @@ test('import, review items, split from the MRE proposal, confirm, rent suggestio
   await expect(page).toHaveURL(/\?rentAllocation=NONE%2CPARTIAL$/);
   await expect(page.getByRole('link', { name: 'Buchung vom 01.10.2026 öffnen' })).toHaveCount(1);
   await expectNoSideScroll(page, 'transaction list with the rent allocation');
+
+  // Issue #441: the Kassenbuch of this filtered list as a file, fetched through the client with token and Realm header,
+  // in both dialects of api-design.md §58S; the scope over the buttons comes from the list's total.
+  await expect(page.getByText('Mit den aktuellen Filtern, 1 Buchung.', { exact: true })).toBeVisible();
+  const plain = await download(page, 'Kassenbuch herunterladen');
+  expect(plain.name).toMatch(/^kassenbuch-\d{4}-\d{2}-\d{2}\.csv$/);
+  expect(plain.text.startsWith('transactionId,bookingDate,valueDate,')).toBe(true);
+  expect(plain.text.split('\r\n').filter((line) => line !== '')).toHaveLength(2);
+  expect(plain.text).toContain(',850.00,850.00,EUR,CONFIRMED,BANK_CSV,Miete Oktober Testwohnung,');
+  const excel = await download(page, 'Kassenbuch herunterladen für Excel');
+  expect(excel.name).toMatch(/^kassenbuch-\d{4}-\d{2}-\d{2}-excel-de\.csv$/);
+  expect(excel.text.startsWith('\ufefftransactionId;bookingDate;valueDate;')).toBe(true);
+  expect(excel.text).toContain(';850,00;850,00;EUR;CONFIRMED;BANK_CSV;Miete Oktober Testwohnung;');
+  await expect(page.getByText(/^Heruntergeladen: kassenbuch-.*-excel-de\.csv, 1 Buchung\.$/)).toBeVisible();
 
   // Step 6: suggest October, confirm the one suggestion, then write it back to MRE as its own step.
   await nav(page, 'Mietabgleich');

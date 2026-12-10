@@ -13,6 +13,7 @@ Planned (proposal, not yet decided by the owner; [`docs/development/release.md`]
 - Contribution guidelines for external contributors, security policy, code of conduct, issue and pull request templates.
 - `docs/STATUS.md` as the one place for the project status; `docs/README.md` as the documentation index; a German README (`README.de.md`).
 - A release process with version scheme and tagging steps (`docs/development/release.md`), as a proposal.
+- Cockpit: „Kassenbuch herunterladen“ and „Kassenbuch herunterladen für Excel“ over the transaction list download the Kassenbuch as CSV (both dialects of api-design §58S) with the list's current filters, and say how many bookings the file holds (Issue #441).
 
 ### Changed
 

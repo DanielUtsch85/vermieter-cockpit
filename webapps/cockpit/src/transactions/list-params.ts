@@ -95,16 +95,22 @@ export function paramsFromForm(entries: Entries): ListParams {
   return { ...params, filters };
 }
 
-/** The query of `GET /transactions`: the filters in a fixed order, then page and page size (also the query key). */
-export function toApiQuery(params: ListParams): Readonly<Record<string, string>> {
+/**
+ * The list's filters alone, in a fixed order: what the Kassenbuch export takes (api-design.md §58S: exactly §30.1's
+ * filters, built by the same function as the list; `page` and `pageSize` are refused there, the file is every page).
+ */
+export function toFilterQuery(params: ListParams): Readonly<Record<string, string>> {
   const query: Record<string, string> = {};
   for (const name of FILTER_NAMES) {
     const value = params.filters[name];
     if (value !== undefined) query[name] = value;
   }
-  query['page'] = params.page;
-  query['pageSize'] = params.pageSize;
   return query;
+}
+
+/** The query of `GET /transactions`: the filters in a fixed order, then page and page size (also the query key). */
+export function toApiQuery(params: ListParams): Readonly<Record<string, string>> {
+  return { ...toFilterQuery(params), page: params.page, pageSize: params.pageSize };
 }
 
 /** The URL's search part for the parameters; the defaults (page 1, page size 50) are left out. */
