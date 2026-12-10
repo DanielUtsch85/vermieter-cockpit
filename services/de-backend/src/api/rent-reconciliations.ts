@@ -15,6 +15,7 @@ import {
   type SuggestReconciliations,
   MRE_EXTERNAL_ID,
   RECONCILIATION_STATUSES,
+  WRITE_BACK_STATES,
   isTermKey,
   type CreateReconciliation,
   type GetReconciliation,
@@ -102,8 +103,12 @@ export const confirmBody = z
 /** `status` as a comma-separated list, any of them. */
 const statusList = zod3.transform(z.string(), (value) => value.split(',')).pipe(zod3.array(z.enum(RECONCILIATION_STATUSES)).min(1));
 
+/** `mreWriteBackState` as a comma-separated list, any of them (§37.1 "Reads", VC-X-87; the pattern of `status`, §58W). */
+const writeBackStateList = zod3.transform(z.string(), (value) => value.split(',')).pipe(zod3.array(z.enum(WRITE_BACK_STATES)).min(1));
+
 const listQuery = z.object({
   status: statusList.optional(),
+  mreWriteBackState: writeBackStateList.optional(),
   transactionId: uuid.optional(),
   mreTenantId: mreTenantId.optional(),
   mreRentTerm: mreRentTerm.optional(),
