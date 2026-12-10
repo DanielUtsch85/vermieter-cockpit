@@ -36,6 +36,8 @@ import type { correctBody, reverseBody, split, toDto as toTransactionDto, toRent
 import type { toSplitsDto } from './transaction-splits.js';
 
 export type { FieldError } from './validation.js';
+/** The two dialects of the Kassenbuch export, `rfc4180` (default) and `excel-de` (api-design.md §58S). */
+export type { CsvDialect } from './transaction-csv.js';
 
 /**
  * A DTO as it arrives as JSON. The backend brands some strings (ids, business dates) for its own type checks; on the

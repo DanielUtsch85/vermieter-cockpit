@@ -111,4 +111,9 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   // `GET /loans` above. In the pinned inventory; its DTO is unchanged (F3 only exports `toProposalDto` and extracts
   // `toPaymentsDto` for types, the answers byte for byte as before): the pin stays.
   ['GET', '/api/v1/loans/:loanId/payment-proposal'],
+  // „Kassenbuch herunterladen“ over the transaction list (Issue #441; Entscheidung des Projektinhabers, 2026-12-10): the
+  // Kassenbuch export of api-design.md §58S, both dialects, with the list's filters. In the pinned inventory; the route,
+  // its query and its file are unchanged since the pin (`git log c644974..` over api/exports.ts, api/transaction-csv.ts
+  // and application/exports.ts is empty; VC-X-81's `rentAllocation` filter is in the pin): the pin stays.
+  ['GET', '/api/v1/exports/transactions.csv'],
 ];

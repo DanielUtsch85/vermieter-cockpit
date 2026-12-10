@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { ApiError, partitionFieldErrors, type FieldError } from '../../api/errors';
 import type { PageDto, RentAllocationDto, TransactionListItemDto } from '../../api/transactions';
 import { AREAS, areaPath, transactionPath } from '../../routing';
@@ -49,6 +49,8 @@ export function TransactionListView(props: {
   readonly references: References;
   readonly onFilter: (params: ListParams) => void;
   readonly onRetry: () => void;
+  /** Over the list, under „Ergebnis“: the Kassenbuch download (Issue #441), when the page offers it. */
+  readonly actions?: ReactNode;
 }) {
   const area = AREAS.find((candidate) => candidate.id === 'buchungen') ?? AREAS[0];
   const listHref = (params: ListParams) => (area === undefined ? '' : areaPath(props.realmId, area, toSearch(params)));
@@ -71,6 +73,7 @@ export function TransactionListView(props: {
         <h2 id="ergebnis" className="text-section font-semibold">
           Ergebnis
         </h2>
+        {props.actions}
         <ListContent {...props} listHref={listHref} resetHref={resetHref} />
       </section>
     </>

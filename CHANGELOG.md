@@ -14,6 +14,7 @@ Planned (proposal, not yet decided by the owner; [`docs/development/release.md`]
 - `docs/STATUS.md` as the one place for the project status; `docs/README.md` as the documentation index; a German README (`README.de.md`).
 - A release process with version scheme and tagging steps (`docs/development/release.md`), as a proposal.
 - Cockpit: „Offene Aufgaben“ on the overview counts, for the chosen Bestand, imports with open review items, bookings still to review and confirmed rent matches not transferred to MRE, each linking its list with that filter, labelled with the time of the reads; reads only (Issue #439). The API's rent reconciliation list takes the filter `mreWriteBackState` (a comma list; api-design §37.1, VC-X-87).
+- Cockpit: „Kassenbuch herunterladen“ and „Kassenbuch herunterladen für Excel“ over the transaction list download the Kassenbuch as CSV (both dialects of api-design §58S) with the list's current filters, and say how many bookings the file holds (Issue #441).
 
 ### Changed
 
