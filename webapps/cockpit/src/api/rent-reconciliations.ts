@@ -78,18 +78,25 @@ export async function suggestReconciliations(client: DeClient, body: SuggestInpu
   return data;
 }
 
-/** `GET /rent-reconciliations` (§37.1): one page, optionally of one status; only these parameters are sent (§58W). */
+/**
+ * `GET /rent-reconciliations` (§37.1): one page, optionally of one status and of some write-back states
+ * (`mreWriteBackState`, VC-X-87); only these parameters are sent (§58W). Items of another status or state are refused.
+ */
 export async function listReconciliations(
   client: DeClient,
-  query: { readonly status: string | undefined; readonly page: number },
+  query: { readonly status: string | undefined; readonly mreWriteBackState?: readonly string[] | undefined; readonly page: number },
   signal?: AbortSignal,
 ): Promise<PageDto<RentReconciliationDto>> {
   const { data } = await client.get<PageDto<RentReconciliationDto>>('/rent-reconciliations', {
-    query: { status: query.status, page: query.page, pageSize: RECONCILIATION_PAGE_SIZE },
+    query: { status: query.status, mreWriteBackState: query.mreWriteBackState, page: query.page, pageSize: RECONCILIATION_PAGE_SIZE },
     ...(signal === undefined ? {} : { signal }),
   });
   checkRealm(client.realmId, data.items);
   if (query.status !== undefined && data.items.some((item) => item.status !== query.status)) throw unexpected('The answer lists another status than asked.');
+  const states = query.mreWriteBackState;
+  if (states !== undefined && data.items.some((item) => !states.includes(item.mreWriteBackState))) {
+    throw unexpected('The answer lists another write-back state than asked.');
+  }
   return data;
 }
 

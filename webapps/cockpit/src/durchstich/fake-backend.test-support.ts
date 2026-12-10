@@ -528,6 +528,13 @@ export function createBackend(real: RealMappings): Backend {
 
   /* ---------------------------------------------------------------- routing */
 
+  /** One page as the backend answers it (§11): `page` and `pageSize` of the query (defaults 1 and 50), `total` of all. */
+  const paged = <T>(items: readonly T[], search: URLSearchParams) => {
+    const number = Number(search.get('page') ?? '1');
+    const size = Number(search.get('pageSize') ?? '50');
+    return page(items.slice((number - 1) * size, number * size), { page: number, pageSize: size, total: items.length });
+  };
+
   const route = async (realm: string, method: string, path: string, search: URLSearchParams, headers: Headers, body: unknown, form: FormData | undefined) => {
     const parts = path.replace(/^\/api\/v1\//, '').split('/');
     const [head, id = '', sub, ...rest] = parts;
@@ -550,11 +557,14 @@ export function createBackend(real: RealMappings): Backend {
         // §30.1A: each item with its rentAllocation; the filter keeps the items whose state is in the list (never a null one).
         const states = search.get('rentAllocation')?.split(',');
         if (states !== undefined && !states.every((state) => ['NONE', 'PARTIAL', 'FULL'].includes(state))) return invalid('rentAllocation');
+        // §30.1: `reviewable=true` is IMPORTED or UNREVIEWED (the overview's „Zu prüfende Buchungen“, #439).
+        const reviewable = search.get('reviewable') === 'true';
         const list = [...transactions.values()]
           .filter((t) => t.mreRealmId === realm && (statuses === undefined || statuses.includes(t.status)))
+          .filter((t) => !reviewable || ['IMPORTED', 'UNREVIEWED'].includes(t.status))
           .map((t) => ({ ...real.transaction(t), rentAllocation: rentAllocation(t) }))
           .filter((item) => states === undefined || (item.rentAllocation !== null && states.includes(item.rentAllocation.state)));
-        return json(200, page(list));
+        return json(200, paged(list, search));
       }
       case 'GET imports':
         return listBatches(realm, search);
@@ -573,9 +583,16 @@ export function createBackend(real: RealMappings): Backend {
       case 'POST imports/{id}/review-items/…':
         return resolve(realm, id, rest[0] ?? '', body);
       case 'GET rent-reconciliations': {
-        const status = search.get('status');
-        const list = [...reconciliations.values()].filter((r) => r.mreRealmId === realm && (status === null || r.status === status));
-        return json(200, page(list.map(real.reconciliation)));
+        // §37.1: `status` and, since VC-X-87, `mreWriteBackState` as comma lists, any of them.
+        const statuses = search.get('status')?.split(',');
+        const writeBack = search.get('mreWriteBackState')?.split(',');
+        const list = [...reconciliations.values()].filter(
+          (r) =>
+            r.mreRealmId === realm &&
+            (statuses === undefined || statuses.includes(r.status)) &&
+            (writeBack === undefined || writeBack.includes(r.mreWriteBackState)),
+        );
+        return json(200, paged(list.map(real.reconciliation), search));
       }
       case 'POST rent-reconciliations':
         return createMatch(realm, headers, body);

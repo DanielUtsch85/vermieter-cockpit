@@ -337,6 +337,8 @@ export type ReleaseOutcome =
 
 export interface ReconciliationFilter {
   readonly status?: readonly ReconciliationStatus[];
+  /** Any of these write-back states (§37.1 "Reads", VC-X-87): the cockpit's „Übertragung an MRE ausstehend“. */
+  readonly mreWriteBackState?: readonly MreWriteBackState[];
   readonly transactionId?: string;
   readonly mreTenantId?: string;
   readonly mreRentTerm?: string;

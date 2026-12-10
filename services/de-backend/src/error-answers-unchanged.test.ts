@@ -58,7 +58,8 @@ const RECORD = process.env['VC_X65_RECORD_BEFORE'] === '1';
  * record of VC-X-65 stays as it is. VC-X-81 (§30.1A) wrote it again (the whole file run, `VC_X66_EXPRESS=4.22.3`): it
  * differs only in the three routes that gained the query key `rentAllocation` (`GET /transactions`, the
  * PropertyReference's list, `GET /exports/transactions.csv`): the key among `known` and `paths`, and those routes'
- * request count and hash; every other route and every body is the earlier record.
+ * request count and hash; every other route and every body is the earlier record. VC-X-87 (§37.1, Issue #439) wrote it
+ * again the same way: it differs only in `GET /rent-reconciliations`, which gained the query key `mreWriteBackState`.
  */
 const schemaGolden = join(dirname(fileURLToPath(import.meta.url)), 'error-answers-golden', 'schema-fields-before-vc-x-66.json');
 const RECORD_SCHEMA = process.env['VC_X66_RECORD_BEFORE'] === '1';

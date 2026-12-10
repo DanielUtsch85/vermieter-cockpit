@@ -3,6 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act as testingLibraryAct, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDeClient } from '../../api/client';
+import { ApiError, CLIENT_CODES } from '../../api/errors';
 import { countingTokens, envelope, json, routedFetch, type Call } from '../../api/fetch.test-support';
 import { createQueryClient } from '../../query';
 import { account, category, listItem, page, property, REALM_A } from '../../transactions/fixtures.test-support';
@@ -265,5 +266,50 @@ describe('saveFile', () => {
     expect(revoke).not.toHaveBeenCalled();
     vi.advanceTimersByTime(OBJECT_URL_LIFETIME_MS);
     expect(revoke).toHaveBeenCalledWith('blob:kassenbuch');
+  });
+});
+
+describe('Kassenbuch follow-ups from the review of #444', () => {
+  it('K1: after a download, switching to other (already cached) filters shows no „Heruntergeladen“ of the old file', async () => {
+    stubDownloads();
+    const list = (total: number) => () => json(200, page([listItem()], { total }));
+    const { fetch } = routedFetch({
+      'GET /api/v1/financial-accounts': [() => json(200, page([account()])), () => json(200, page([account()]))],
+      'GET /api/v1/property-references': [() => json(200, page([property()])), () => json(200, page([property()]))],
+      'GET /api/v1/financial-categories': [() => json(200, { items: [category()] }), () => json(200, { items: [category()] })],
+      'GET /api/v1/transactions': [list(58), list(3), list(58), list(3)],
+      [EXPORT]: [csvAnswer('rfc4180')],
+    });
+    const client = createDeClient({ tokens: countingTokens(), realmId: REALM_A, fetch });
+    const queryClient = createQueryClient();
+    const at = (search: string) => (
+      <QueryClientProvider client={queryClient}>
+        <TransactionsArea client={client} realmId={REALM_A} epoch={1} transactionId={undefined} search={search} />
+      </QueryClientProvider>
+    );
+    const view = render(at(''));
+    expect(await screen.findByText('Alle Buchungen des Bestands, 58 Buchungen.')).toBeTruthy();
+    view.rerender(at('?status=CONFIRMED'));
+    expect(await screen.findByText('Mit den aktuellen Filtern, 3 Buchungen.')).toBeTruthy();
+    fireEvent.click(button(PLAIN));
+    expect(await screen.findByText(/Heruntergeladen: kassenbuch-2026-12-10\.csv/)).toBeTruthy();
+    view.rerender(at(''));
+    expect(await screen.findByText('Alle Buchungen des Bestands, 58 Buchungen.')).toBeTruthy();
+    expect(screen.queryByText(/Heruntergeladen/)).toBeNull();
+  });
+
+  it('K5: a file broken off before its end is an ErrorState with the hint that nothing was saved', async () => {
+    const save = vi.fn();
+    const download = vi.fn(() => Promise.reject(new ApiError(0, CLIENT_CODES.network, 'The file was broken off before its end.')));
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <KassenbuchDownload realmId={REALM_A} epoch={1} filtered={false} total={4} download={download} save={save} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(button(PLAIN));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Die Datei ist nicht vollständig angekommen; es wurde nichts gespeichert.');
+    expect(alert.textContent).not.toContain('zu groß');
+    expect(save).not.toHaveBeenCalled();
   });
 });

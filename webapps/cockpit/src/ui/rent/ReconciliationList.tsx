@@ -3,35 +3,54 @@ import type { PageDto } from '../../api/transactions';
 import { MoneyText } from '../format';
 import type { Loadable } from '../RealmChoice';
 import { LoadingState, ReadProblem } from '../states';
-import { STATUS_FILTERS } from './rent-labels';
+import { STATUS_FILTERS, WRITE_BACK_STATES, writeBackStateLabel } from './rent-labels';
 import { IdText } from '../IdText';
 import { Link } from '../Link';
 import { ReconciliationBadges, ReconciliationLink, TermDate } from './RentParts';
 
-/** The list's filter and page in the URL (ui-guide.md §3.2): `?status=CONFIRMED&page=2`; `alle` lists every status. */
+/**
+ * The list's filters and page in the URL (ui-guide.md §3.2): `?status=CONFIRMED&page=2`; `alle` lists every status.
+ * `mreWriteBackState` is a comma list of write-back states (api-design.md §37.1, VC-X-87), set by the overview's „Offene
+ * Aufgaben“ (#439): `?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN,FAILED`. A list with a state the client does not
+ * know is read as no filter, never sent.
+ */
 export interface RentListParams {
   /** undefined: every status. */
   readonly status: string | undefined;
+  /** undefined: every write-back state. */
+  readonly mreWriteBackState?: readonly string[] | undefined;
   readonly page: number;
 }
 
 const ALL = 'alle';
 
+function readWriteBackStates(value: string | null): readonly string[] | undefined {
+  if (value === null) return undefined;
+  const states = value.split(',');
+  return states.every((state) => WRITE_BACK_STATES.includes(state)) ? states : undefined;
+}
+
 export function readRentListParams(search: string): RentListParams {
   const params = new URLSearchParams(search);
   const status = params.get('status');
   const page = params.get('page') ?? '1';
+  const mreWriteBackState = readWriteBackStates(params.get('mreWriteBackState'));
   return {
     status: status === ALL ? undefined : STATUS_FILTERS.some(([code]) => code !== undefined && code === status) ? (status ?? undefined) : 'SUGGESTED',
+    ...(mreWriteBackState === undefined ? {} : { mreWriteBackState }),
     page: /^[1-9]\d{0,5}$/.test(page) ? Number(page) : 1,
   };
 }
 
 export function rentListSearch(params: RentListParams): string {
   const search = new URLSearchParams({ status: params.status ?? ALL });
+  if (params.mreWriteBackState !== undefined) search.set('mreWriteBackState', params.mreWriteBackState.join(','));
   if (params.page > 1) search.set('page', String(params.page));
   return `?${search.toString()}`;
 }
+
+/** „nicht übertragen oder Übertragung fehlgeschlagen“: the filter's states as the badges name them, without „MRE: “. */
+const writeBackFilterText = (states: readonly string[]) => states.map((state) => writeBackStateLabel(state).text.replace(/^MRE: /, '')).join(' oder ');
 
 const EMPTY: Readonly<Record<string, string>> = {
   SUGGESTED: 'Keine offenen Vorschläge. Das heißt nicht, dass alle Mieten bezahlt sind: oben einen Zeitraum ermitteln.',
@@ -76,12 +95,24 @@ export function ReconciliationListView(props: {
           ))}
         </ul>
       </nav>
+      {params.mreWriteBackState !== undefined && (
+        <p className="mb-3">
+          {`Nur mit MRE-Stand: ${writeBackFilterText(params.mreWriteBackState)}. `}
+          <Link href={props.href({ status: params.status, page: 1 })}>Filter MRE-Stand zurücksetzen</Link>
+        </p>
+      )}
       {list.status === 'pending' ? (
         <LoadingState label="Zuordnungen werden geladen …" />
       ) : list.status === 'error' ? (
         <ReadProblem error={list.error} onRetry={props.onRetry} />
       ) : list.data.total === 0 ? (
-        <p className="text-muted">{params.status === undefined ? 'Noch keine Vorschläge oder Zuordnungen.' : (EMPTY[params.status] ?? 'Keine Einträge.')}</p>
+        <p className="text-muted">
+          {params.mreWriteBackState !== undefined
+            ? 'Keine Zuordnungen mit diesem MRE-Stand.'
+            : params.status === undefined
+              ? 'Noch keine Vorschläge oder Zuordnungen.'
+              : (EMPTY[params.status] ?? 'Keine Einträge.')}
+        </p>
       ) : (
         <Rows {...props} page={list.data} />
       )}

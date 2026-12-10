@@ -303,6 +303,41 @@ describe('GET /api/v1/rent-reconciliations', () => {
       expect((await call(base, 'GET', `/rent-reconciliations?${bad}`)).status, bad).toBe(400);
     }
   });
+
+  it('mreWriteBackState: a comma list of the write-back states, any of them; unknown, empty, lower case or repeated is 400 INVALID_FORMAT (VC-X-87, §58W)', async () => {
+    const seen: unknown[] = [];
+    const base = await start({
+      rentReconciliations: {
+        list: async (input) => {
+          seen.push(input);
+          return { items: [], page: 1, pageSize: 1, total: 0 };
+        },
+      },
+    });
+    const ok = await call(base, 'GET', '/rent-reconciliations?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN,FAILED&pageSize=1');
+    expect(ok.status).toBe(200);
+    expect(seen[0]).toMatchObject({ filter: { status: ['CONFIRMED'], mreWriteBackState: ['NOT_WRITTEN', 'FAILED'] }, page: { page: 1, pageSize: 1 } });
+    // Every state of §37.4 and §37.5 is accepted; a value given twice in the list is the same filter, as `status` on this route.
+    const all = 'NOT_WRITTEN,PENDING,WRITTEN,FAILED,REMOVAL_REQUIRED,REMOVING,REMOVED,REMOVAL_FAILED';
+    expect((await call(base, 'GET', `/rent-reconciliations?mreWriteBackState=${all}`)).status).toBe(200);
+    expect((await call(base, 'GET', '/rent-reconciliations?mreWriteBackState=FAILED,FAILED')).status).toBe(200);
+    expect(seen[2]).toMatchObject({ filter: { mreWriteBackState: ['FAILED', 'FAILED'] } });
+    // Without the parameter the filter is absent, not an empty list.
+    await call(base, 'GET', '/rent-reconciliations');
+    expect((seen[3] as { filter: object }).filter).toEqual({});
+    const calls = seen.length;
+    for (const bad of ['NOPE', '', 'failed', 'NOT_WRITTEN,', ',FAILED', 'NOT_WRITTEN,NOPE', 'NOT_WRITTEN FAILED']) {
+      const res = await call(base, 'GET', `/rent-reconciliations?mreWriteBackState=${encodeURIComponent(bad)}`);
+      expect(res.status, bad).toBe(400);
+      expect(await errorOf(res), bad).toEqual(
+        expect.objectContaining({ code: 'VALIDATION_ERROR', details: { fields: [{ field: 'mreWriteBackState', code: 'INVALID_FORMAT' }] } }),
+      );
+    }
+    const repeated = await call(base, 'GET', '/rent-reconciliations?mreWriteBackState=FAILED&mreWriteBackState=NOT_WRITTEN');
+    expect(repeated.status).toBe(400);
+    expect((await errorOf(repeated)).details).toEqual({ fields: [{ field: 'mreWriteBackState', code: 'INVALID_FORMAT' }] });
+    expect(seen).toHaveLength(calls);
+  });
 });
 
 describe('GET /api/v1/rent-reconciliations/terms/{mreTenantId}/{mreRentTerm} (§37.2)', () => {
