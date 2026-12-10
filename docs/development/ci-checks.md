@@ -67,6 +67,15 @@ Workflow [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), on every 
 | [ ] | 7 | hadolint (optional) | workflow | Dockerfile best practices | — | optional |
 | [ ] | 8 | OpenSSF Scorecard (optional) | workflow | public rating of the repository's security practice | — | optional |
 
+## Project site (VC-X-85)
+
+Workflow [`.github/workflows/pages.yml`](../../.github/workflows/pages.yml); guide `docs/development/projektseite.md`.
+
+| State | Check | Where | Proves | First green run | Notes |
+|---|---|---|---|---|---|
+| [ ] | Site check | job `check`, `.github/scripts/site-check.py` | the site's numbers match the repository (routes, migrations, test files, acceptance tests), no resource from another server, every local link and anchor resolves | — | on every pull request and push to `main`; blocks. Run locally on 2026-12-10: 0 problems; counter-check with a wrong number, an external stylesheet, an external CSS `url()`, a missing file and a missing anchor: all five reported, `--write` repairs the number |
+| [ ] | Release check and deploy | jobs `build`, `deploy` | no placeholder left in Impressum and Datenschutz; the site published to GitHub Pages | — | only on `main` and only with the repository variable `SITE_PUBLISH = true`, set by the owner (guide section 3); today 8 placeholders, so not publishable yet |
+
 ## Repository settings (not code)
 
 These are switched on by the owner in the repository settings; they are ticked here with the date they were switched on.
@@ -78,3 +87,4 @@ These are switched on by the owner in the repository settings; they are ticked h
 | [ ] | Dependabot alerts | Settings → Code security | alerts on known vulnerabilities in dependencies (the updates themselves are configured in `.github/dependabot.yml`) |
 | [ ] | Approval of workflows from outside contributors | Settings → Actions → General | code from a fork runs only after a maintainer has looked at it |
 | [ ] | Branch protection on `main` | Settings → Branches | pull request required; the jobs above as required checks |
+| [ ] | GitHub Pages: source "GitHub Actions", environment `github-pages` limited to `main`, variable `SITE_PUBLISH` | Settings → Pages, Environments, Variables | the project site is published from `main` only, by the workflow only (`docs/development/projektseite.md` section 3) |

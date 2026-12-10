@@ -488,6 +488,7 @@ Jedes Container-Image steht als `tag@sha256:…`, jede GitHub Action als `owner/
 | `.github/workflows/codeql.yml` | `actions/checkout`, `github/codeql-action/init` und `github/codeql-action/analyze` (VC-X-84 Teil 1) |
 | `.github/workflows/dependency-review.yml` | `actions/checkout` und `actions/dependency-review-action` (VC-X-84 Teil 2) |
 | `.github/workflows/shellcheck.yml` | `actions/checkout`; ShellCheck selbst als `shellcheck-py` in fester Version aus PyPI (`SHELLCHECK_PY`, von Hand anzuheben, VC-X-84 Teil 5) |
+| `.github/workflows/pages.yml` | `actions/checkout`, `actions/upload-pages-artifact` und `actions/deploy-pages`; der Prüfer `.github/scripts/site-check.py` braucht nur Python aus dem Runner (VC-X-85, `docs/development/projektseite.md`) |
 | `.github/workflows/image-scan.yml` | `actions/checkout`, `aquasecurity/trivy-action` und `github/codeql-action/upload-sarif`; Trivy selbst in fester Version (`TRIVY_VERSION`, von Hand anzuheben, VC-X-84 Teil 3, ADR-045) |
 | `.github/workflows/markdown-links.yml` | `actions/checkout`; der Prüfer `.github/scripts/markdown-links.py` braucht nur Python aus dem Runner (VC-X-84 Teil 6) |
 | `.github/workflows/workflow-lint.yml` | `actions/checkout`; actionlint, zizmor und ShellCheck in fester Version aus PyPI (`ACTIONLINT_PY`, `ZIZMOR`, `SHELLCHECK_PY`, von Hand anzuheben, VC-X-84 Teil 4) |

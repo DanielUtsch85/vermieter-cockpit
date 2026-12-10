@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vermieter Cockpit DE – selbst gehostetes Cockpit für private Vermieter</title>
+<meta name="description" content="Open-Source-Erweiterung für MicroRealEstate: Kassenbuch, Bankimport, Darlehen, WEG, Steuerjahr und AfA für private Vermieter in Deutschland. Selbst gehostet, exakt gerechnet, jede Zahl belegt.">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<!--
+  Maintained by .claude/skills/update-project-site/SKILL.md. The numbers in data-fact elements are checked by
+  .github/scripts/site-check.py on every pull request; `python3 .github/scripts/site-check.py --write` updates them.
+-->
+<a class="skip" href="#inhalt">Zum Inhalt springen</a>
+
+<header class="header">
+<nav class="wrap nav" aria-label="Hauptnavigation">
+<a class="brand" href="./">
+<svg aria-hidden="true" width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="#0b5e52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15 16 5l12 10"/><path d="M7 13v14h18V13"/><path d="M12 19h8M12 23h5"/></svg>
+Vermieter Cockpit DE
+</a>
+<div class="nav-links">
+<a href="#funktionen">Funktionen</a>
+<a href="#stand">Stand</a>
+<a href="#fuer-wen">Für wen</a>
+<a href="#selbst-hosten">Selbst hosten</a>
+<a href="#mitmachen">Mitmachen</a>
+<a class="btn btn-dark" href="https://github.com/DanielUtsch85/vermieter-cockpit">GitHub</a>
+</div>
+</nav>
+</header>
+
+<main id="inhalt">
+
+<section class="wrap hero">
+<div class="hero-text">
+<div class="badges">
+<span class="badge">Open Source · MIT</span>
+<span class="badge">Selbst gehostet</span>
+<span class="badge badge-warn">Noch nicht im Produktivbetrieb</span>
+</div>
+<h1>Jede Zahl Ihrer Vermietung, belegt bis zur Bankbuchung.</h1>
+<p class="lead">Vermieter Cockpit DE erweitert MicroRealEstate um das, was private Vermieter in Deutschland zusätzlich brauchen: Kassenbuch und Bankimport, Darlehen, Eigentum und Erwerb, WEG, Kautionen, Steuerjahr und AfA. Exakt gerechnet, auf Ihrem eigenen Server.</p>
+<div class="buttons">
+<a class="btn btn-primary" href="https://github.com/DanielUtsch85/vermieter-cockpit">Auf GitHub ansehen</a>
+<a class="btn btn-ghost" href="#stand">Was schon geht</a>
+</div>
+</div>
+<figure class="trace" aria-label="Beispiel: wie eine Zahl im Steuerjahr bis zur Bankbuchung zurückverfolgt wird">
+<div class="eyebrow">Herkunft einer Zahl · Beispiel</div>
+<div class="trace-step"><small>Steuerjahr · Werbungskosten</small><strong>Schuldzinsen, Anteil Eigentümerin A</strong></div>
+<div class="trace-arrow" aria-hidden="true">↓ abgeleitet aus</div>
+<div class="trace-step"><small>Split einer Buchung</small><strong>Zinsanteil, Darlehen über zwei Objekte</strong></div>
+<div class="trace-arrow" aria-hidden="true">↓ belegt durch</div>
+<div class="trace-step"><small>Bankbuchung · CSV-Import</small><strong>Bestätigt, danach unveränderlich</strong></div>
+<div class="trace-arrow" aria-hidden="true">↓ gerechnet nach</div>
+<div class="trace-step trace-rule"><small>Regelversion</small><code>DE_CASH_TIMING@1 · § 11 EStG</code></div>
+</figure>
+</section>
+
+<section id="funktionen" class="band">
+<div class="wrap section stack" style="gap:40px">
+<div class="stack">
+<h2>Was es kann</h2>
+<p class="lead">MicroRealEstate bleibt der Kern für Objekte, Mieter und Mietsoll. Das Cockpit ergänzt die finanzielle und steuerliche Seite.</p>
+</div>
+<div class="grid">
+<div class="card"><h3>Kassenbuch und Bankimport</h3><p>Nur echte Geldbewegungen. CSV-Import mit Dublettenerkennung und Saldo-Kontinuität, Splits nach Kategorie, Korrektur als Storno plus Ersatz.</p></div>
+<div class="card"><h3>Mietabgleich mit MRE</h3><p>Vorschläge, welche Zahlung zu welcher Miete gehört. Ein Mensch bestätigt, erst dann wird genau einmal an MicroRealEstate zurückgeschrieben.</p></div>
+<div class="card"><h3>Darlehen</h3><p>Tilgungsplan, Zins und Tilgung aus der Bankbuchung, ein Darlehen verteilt auf mehrere Objekte, Restschuld Soll gegen Ist.</p></div>
+<div class="card"><h3>Eigentum und Erwerb</h3><p>Anteile als exakte Brüche über die Zeit, Erwerbe mit Kosten und Zahlungen, Aufteilung in Grund und Gebäude.</p></div>
+<div class="card"><h3>WEG und Kautionen</h3><p>Wirtschaftsplan, Jahresabrechnung, Rücklage und Sonderumlage. Kautionen getrennt vom Mietgeld geführt.</p></div>
+<div class="card"><h3>Steuerjahr und AfA</h3><p>Einnahmen und Werbungskosten je Objekt und Eigentümer, mit 10-Tage-Regel und anschaffungsnahen Kosten. AfA-Pläne je Eigentümer, die Erfassung ist noch ausgeschaltet.</p></div>
+</div>
+</div>
+</section>
+
+<section class="wrap section stack" style="gap:40px">
+<h2>Drei Grundsätze</h2>
+<div class="grid" style="gap:32px">
+<div class="principle"><h3>Nur echtes Geld im Kassenbuch</h3><p>Pläne, Steuerdeutungen und Bewertungen werden abgeleitet, nie als Buchung gespeichert. Ob eine Miete als bezahlt gilt und ob Geld floss, bleiben zwei getrennte Fragen.</p></div>
+<div class="principle"><h3>Herkunft jeder Zahl</h3><p>Bestätigte Buchungen sind unveränderlich, jede Änderung ist protokolliert, jede Steuerzahl führt zurück bis zur Bankbuchung.</p></div>
+<div class="principle"><h3>Regeln als versionierter Code</h3><p>Jede deutsche Regel ist ein Modul mit Rechtsgrundlage und Version. Ungeklärtes bleibt sichtbar offen, statt still angenommen zu werden.</p></div>
+</div>
+</section>
+
+<section id="stand" class="dark">
+<div class="wrap section stack" style="gap:36px">
+<div class="stack">
+<h2>Ehrlicher Stand, <span data-fact-date>Dezember 2026</span></h2>
+<p class="lead">Das Backend ist weit, die Oberfläche wächst, der Produktivbetrieb steht noch aus.</p>
+</div>
+<div class="grid">
+<div class="panel">
+<div class="eyebrow label-done">Umgesetzt</div>
+<ul>
+<li>Backend Phasen 0 bis 8, jede mit Abnahmetest</li>
+<li>Oberfläche: Buchungen, Import, Mietabgleich, Finanzierung</li>
+<li>Export als CSV und JSON, Backup und Restore</li>
+<li>Sicherheitsprüfungen in der CI</li>
+</ul>
+</div>
+<div class="panel">
+<div class="eyebrow label-open">Noch offen</div>
+<ul>
+<li>Oberfläche für Erwerb, Kautionen, WEG und Steuerjahr</li>
+<li>Erster Produktivbetrieb mit echten Daten</li>
+<li>Schriftliche Bestätigung der Steuerregeln durch eine Steuerberatung</li>
+<li>Freigabe der AfA-Erfassung</li>
+</ul>
+</div>
+<div class="panel">
+<div class="eyebrow" style="color:var(--dark-text)">In Zahlen</div>
+<dl class="facts">
+<div><dt>API-Routen</dt><dd data-fact="routes">177</dd></div>
+<div><dt>Migrationen</dt><dd data-fact="migrations">79</dd></div>
+<div><dt>Testdateien</dt><dd data-fact="test-files">498</dd></div>
+<div><dt>Abnahmetests</dt><dd data-fact="acceptance-tests">8</dd></div>
+</dl>
+</div>
+</div>
+<a href="https://github.com/DanielUtsch85/vermieter-cockpit/blob/main/docs/STATUS.md">Ausführlicher Projektstand auf GitHub →</a>
+</div>
+</section>
+
+<section id="fuer-wen" class="wrap section stack" style="gap:36px">
+<h2>Für wen es passt</h2>
+<div class="grid fit">
+<div class="card" style="padding:28px;gap:12px">
+<h3 class="yes">Passt, wenn Sie …</h3>
+<ul>
+<li>mehrere Einheiten mit Miteigentum, WEG oder gemeinsamen Darlehen haben</li>
+<li>jede Steuerzahl nachvollziehen und mit der Steuerberatung belegen wollen</li>
+<li>Ihre Daten auf dem eigenen Server behalten möchten</li>
+<li>einen Server mit Docker selbst betreiben können</li>
+</ul>
+</div>
+<div class="card" style="padding:28px;gap:12px">
+<h3 class="no">Passt eher nicht, wenn Sie …</h3>
+<ul>
+<li>ein, zwei Wohnungen ohne Besonderheiten vermieten</li>
+<li>einen fertigen Online-Dienst ohne eigenen Betrieb suchen</li>
+<li>heute schon eine Nebenkostenabrechnung oder einen ELSTER-Export brauchen</li>
+<li>eine Steuerberatung ersetzen möchten</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section id="selbst-hosten" class="band">
+<div class="wrap section row">
+<div class="stack">
+<h2>Selbst hosten</h2>
+<p class="lead">Ein Docker-Compose-Stack aus DE-Backend, Cockpit, PostgreSQL und MicroRealEstate. Gedacht für ein privates Netz, etwa hinter einem VPN. Für den Betrieb mit echten Daten gilt die Betriebsanleitung mit Reverse-Proxy, Secrets und Sicherung.</p>
+<a href="https://github.com/DanielUtsch85/vermieter-cockpit/blob/main/docs/development/betrieb.md">Betriebsanleitung lesen →</a>
+</div>
+<pre class="code"><span class="c"># zum Ausprobieren, lokal</span>
+git clone https://github.com/DanielUtsch85/vermieter-cockpit.git
+cd vermieter-cockpit
+cp .env.example .env   <span class="c"># eigene Secrets eintragen</span>
+docker compose up -d --build --wait
+yarn install
+yarn workspace @vermieter-cockpit/cockpit dev</pre>
+</div>
+</section>
+
+<section class="wrap section row">
+<div class="stack">
+<h2>Wie es entsteht</h2>
+<p class="lead">Der Großteil des Codes wird von Coding-Agenten geschrieben, nach festen Regeln: erst die Spezifikation, dann die Entscheidung des Projektinhabers, dann der Code. Jede Änderung muss eine strenge CI bestehen, mit Tests gegen PostgreSQL, dem kompletten Stack und Sicherheitsprüfungen.</p>
+</div>
+<div id="mitmachen" class="stack">
+<h2>Mitmachen</h2>
+<p class="lead">Jeder mit einem GitHub-Konto kann beitragen: Fehler melden, Fragen zu Steuerregeln mit Quelle stellen, Doku verbessern, Code schreiben. Sicherheitslücken bitte nur privat melden.</p>
+<div class="buttons">
+<a class="btn btn-primary" href="https://github.com/DanielUtsch85/vermieter-cockpit/blob/main/CONTRIBUTING.md">Beitragen</a>
+<a class="btn btn-ghost" href="https://github.com/DanielUtsch85/vermieter-cockpit/issues">Issues</a>
+<a class="btn btn-ghost" href="https://github.com/DanielUtsch85/vermieter-cockpit/blob/main/SECURITY.md">Sicherheit melden</a>
+</div>
+</div>
+</section>
+
+</main>
+
+<footer class="footer">
+<div class="wrap">
+<div class="legal">
+<strong>Keine Steuer- oder Rechtsberatung.</strong>
+<span>Das Cockpit unterstützt die Vorbereitung und Auswertung. Steuerliche Regeln sind teils nur recherchiert; maßgeblich ist Ihre Steuerberatung.</span>
+<span>Open Source unter MIT-Lizenz. Aufgebaut auf <a href="https://github.com/microrealestate/microrealestate">MicroRealEstate</a>. Diese Seite setzt keine Cookies und lädt nichts von fremden Servern.</span>
+</div>
+<nav aria-label="Rechtliches">
+<a href="impressum.html">Impressum</a>
+<a href="datenschutz.html">Datenschutz</a>
+</nav>
+</div>
+</footer>
+</body>
+</html>
