@@ -1,0 +1,80 @@
+# CI checks
+
+The catalog of every automated check of this repository: what it proves, where it runs, and its state. It is the one
+place for this list; the backlog item of a new check (e.g. VC-X-84) points here instead of repeating it. Adding a check
+follows the skill [`.claude/skills/add-ci-check/SKILL.md`](../../.claude/skills/add-ci-check/SKILL.md).
+
+**Cost rule:** every check must be free. For a public repository GitHub-hosted runners, code scanning (CodeQL, SARIF
+uploads), Dependency Review and secret scanning cost nothing. Paid services, self-hosted runners and tools that need a
+licence for this repository are not used. If the repository were made private, CodeQL and Dependency Review would need
+GitHub Advanced Security, and the runner minutes would count against the free quota.
+
+## How a check is ticked
+
+- `[x]` **active:** the check is in a workflow **and has run green on GitHub at least once**. The column "First green
+  run" names the date and the run (a link or the run id). Creating the file is not enough.
+- `[ ]` **planned / waiting:** specified here, not yet in a workflow, or in a workflow without a green run yet.
+- A check that is switched off again goes back to `[ ]` with the reason in its notes; it is never deleted from the list.
+
+## Existing checks
+
+Workflow [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), on every pull request and every push to `main`. These checks ran on `main` before this catalog was written, so they carry no "first green run" entry.
+
+### Job `build-test`
+
+| State | Check | Command / script | Proves |
+|---|---|---|---|
+| [x] | Image and action pins | `.github/scripts/image-pin-check.sh` | every image by digest, every action by commit SHA with version comment (VC-X-09, `betrieb.md` §11) |
+| [x] | MRE overlay integrity | `.github/scripts/mre-overlay-check.sh` | the MRE overlays are the pinned originals plus the documented patches, nothing else (`betrieb.md` §11.7, §11.8) |
+| [x] | Build | `yarn build` | every workspace compiles |
+| [x] | Typecheck | `yarn typecheck` | strict TypeScript in backend and UI |
+| [x] | Lint | `yarn lint` | ESLint rules incl. the project's own restrictions (`coding-guidelines.md`) |
+| [x] | File-size limit | `yarn size:check` | 600 lines of production code, 900 of tests per file |
+| [x] | Format | `yarn format:check` | Prettier |
+| [x] | Route inventory | `yarn api:inventory:check` | `api-inventory.md` matches the registered routes |
+| [x] | Unit, integration and database tests | `yarn test` with PostgreSQL | the Vitest suites of backend and UI, incl. the acceptance tests ACC to ACC8 and the invariant suite |
+
+### Job `compose-smoke`
+
+| State | Check | Command / script | Proves |
+|---|---|---|---|
+| [x] | Proxy configuration | `compose-proxy-check.sh` | the proxy override renders, Caddy binds no wildcard, sign-up off, restart policies, `caddy validate` (`betrieb.md` §9) |
+| [x] | Stack start and health | `docker compose up --wait`, health endpoints | DE, MRE and the databases start; migrations applied; unauthenticated calls refused |
+| [x] | DE against real MRE | `compose-auth-smoke.sh` | sign-up, sign-in, Realm, property link, account, transaction through the real MRE |
+| [x] | Backup and restore | `compose-backup-smoke.sh` | `backup.sh`, `restore-de.sh` and `mongorestore` into side databases, counts compared |
+| [x] | MRE contract tests | `mre.contract.test.ts` | the MRE API behaves as DE expects, against the pinned images (VC-0-09) |
+| [x] | PDF Realm isolation | `compose-pdf-realm-gate.sh` | no PDF of another Realm through Caddy (issue 396) |
+| [x] | MRE Realm isolation | `compose-mre-security-gate.sh` | the hardening of issue 398 holds; every attack red on the plain images |
+| [x] | Cockpit gate | `compose-cockpit-gate.sh` | UI, sign-in, refresh cookie attributes, sign-up closed through Caddy |
+| [x] | Automatic restart | `compose-restart-check.sh` | every service comes back after a Docker daemon restart (`betrieb.md` §9.9) |
+
+### Job `browser-e2e`
+
+| State | Check | Command / script | Proves |
+|---|---|---|---|
+| [x] | Browser run | `compose-browser-e2e.sh` (Playwright, Chromium) | the cockpit's flows in a real browser through Caddy (VC-X-70) |
+
+## Security checks (VC-X-84)
+
+| State | # | Check | Where | Proves | First green run | Notes |
+|---|---|---|---|---|---|---|
+| [ ] | 1 | CodeQL, `javascript-typescript` and `actions`, `security-extended` | `.github/workflows/codeql.yml` | no known vulnerability patterns in our code and workflows | — | workflow added; waiting for its first run |
+| [ ] | 2 | Dependency Review | pull requests | a pull request adds no dependency with a known vulnerability or a disallowed licence | — | planned |
+| [ ] | 3 | Trivy image scan | job `compose-smoke` | known vulnerabilities in our images and the pinned MRE images; SARIF to code scanning | — | planned |
+| [ ] | 4 | zizmor and actionlint | workflow | the workflows have no script injection, no excessive permissions, valid syntax | — | planned |
+| [ ] | 5 | ShellCheck | workflow | the scripts in `.github/scripts/` and `scripts/ops/` (backup, restore) have no quoting or error-handling faults | — | planned |
+| [ ] | 6 | Markdown links | workflow | relative links and anchors in the Markdown files resolve | — | planned |
+| [ ] | 7 | hadolint (optional) | workflow | Dockerfile best practices | — | optional |
+| [ ] | 8 | OpenSSF Scorecard (optional) | workflow | public rating of the repository's security practice | — | optional |
+
+## Repository settings (not code)
+
+These are switched on by the owner in the repository settings; they are ticked here with the date they were switched on.
+
+| State | Setting | Where | Why |
+|---|---|---|---|
+| [ ] | Secret scanning with push protection | Settings → Code security | blocks pushes that contain a token, password or key |
+| [ ] | Private vulnerability reporting | Settings → Code security | the reporting path of `SECURITY.md` |
+| [ ] | Dependabot alerts | Settings → Code security | alerts on known vulnerabilities in dependencies (the updates themselves are configured in `.github/dependabot.yml`) |
+| [ ] | Approval of workflows from outside contributors | Settings → Actions → General | code from a fork runs only after a maintainer has looked at it |
+| [ ] | Branch protection on `main` | Settings → Branches | pull request required; the jobs above as required checks |

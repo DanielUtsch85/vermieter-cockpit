@@ -119,6 +119,16 @@ Read:
 
 Architecture changes may require a new ADR before implementation.
 
+## Any CI or workflow change
+
+Anything under `.github/workflows/` or `.github/scripts/`, and every new automated check. Read and follow:
+
+- `.claude/skills/add-ci-check/SKILL.md` — the fixed procedure (free tools only, safe permissions for pull requests from forks, pins, proof by a green run)
+- `docs/development/ci-checks.md` — the catalog of every check and its state
+- `docs/development/betrieb.md` §11 — pinning of images and actions
+
+A check is ticked in the catalog only after it has run green on GitHub.
+
 ---
 
 # 4. MRE Is the Operational Core

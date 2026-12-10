@@ -1,0 +1,58 @@
+name: CodeQL
+
+# Static security analysis of the repository's own code (VC-X-84 part 1): the TypeScript and JavaScript of the DE
+# backend, the cockpit UI, the scripts and the patched MRE overlay files under deploy/, and the GitHub Actions
+# workflows themselves (script injection, excessive permissions, untrusted checkouts). Results appear in the
+# repository's Security tab under Code scanning. Free for public repositories (GitHub-hosted runners and code scanning).
+#
+# Pull requests from forks run with a read-only token; CodeQL still reports their results on the pull request.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Weekly, also without a push: new queries of the CodeQL release find problems in unchanged code.
+    - cron: '23 4 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # No build step needed: CodeQL extracts TypeScript/JavaScript and workflow files from the source.
+        language: [javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          # security-extended: the default security queries plus those with lower precision; no style or quality queries.
+          queries: security-extended
+          config: |
+            paths-ignore:
+              # The vendored Yarn release (one minified file) and generated output are not our code.
+              - .yarn
+              - '**/dist'
+              - '**/node_modules'
+              - docs/archive
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: /language:${{ matrix.language }}
