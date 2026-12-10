@@ -3,9 +3,11 @@
 // record comes from the authorized request (req.realm, set by Middlewares.checkOrganization()) and never from the
 // body: every route of the api drops `realmId` from the JSON body and refuses a body with an update operator (a top-level
 // key starting with `$`), before any manager sees it. Without it, PATCH /properties/:id, /leases/:id and /tenants/:id
-// with `"realmId": "<other Realm>"` (or `"$set": { "realmId": … }`) moved the record into that Realm. MRE 1.0.0 still
-// passes the body on for properties. deploy/mre-api/realm-398.patch holds the change; .github/scripts/mre-overlay-check.sh
-// checks it reproduces this file from the original. Remove with the MRE upgrade (VC-X-06) once the managers do the same.
+// with `"realmId": "<other Realm>"` (or `"$set": { "realmId": … }`) moved the record into that Realm.
+// This is our own change against the MIT-licensed base 479d0ad; no code of MRE 1.x is used (it is under
+// another licence, docs/development/betrieb.md §11.7). deploy/mre-api/realm-398.patch holds the change;
+// .github/scripts/mre-overlay-check.sh checks it reproduces this file from the original. The overlay stays as long as
+// 479d0ad is the base (VC-X-06: MRE 1.x is excluded).
 import * as accountingManager from './managers/accountingmanager.js';
 import * as dashboardManager from './managers/dashboardmanager.js';
 import * as emailManager from './managers/emailmanager.js';

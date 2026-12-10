@@ -1,20 +1,22 @@
 // Vermieter Cockpit overlay (issue #396, backlog VC-X-82; docs/development/betrieb.md §11.7): this file is
 // services/pdfgenerator/data/index.js of MicroRealEstate 479d0ad703436071b64dfdf4e48321c121d8efb5 (the pinned image),
-// changed only where the realm fix of upstream microrealestate/microrealestate#273 (in v1.0.0) needs it: the tenant is
-// read by its id AND the realm the route authorized, so a tenant id of another realm finds nothing (and a request
-// without a realm, realmId undefined, matches no tenant: the driver sends it as null). The same lines as upstream; the
-// rest of upstream's diff to v1.0.0 is not taken. deploy/mre-pdfgenerator/realm-396.patch holds the change;
-// .github/scripts/mre-overlay-check.sh checks it reproduces this file from the original. Remove with the MRE upgrade
-// (VC-X-06).
+// changed only so that the tenant is read by its id AND the realm the route authorized (params.realmId, set by
+// routes/documents.js): a tenant id of another realm finds nothing, and a request without a realm (realmId undefined)
+// matches no tenant, because the driver sends it as null.
+// This is our own change against the MIT-licensed base 479d0ad. The problem was reported upstream as
+// microrealestate/microrealestate#273, named here only as the place it was found; no code of MRE 1.x is used (it is
+// under another licence, docs/development/betrieb.md §11.7). deploy/mre-pdfgenerator/realm-396.patch holds the change;
+// .github/scripts/mre-overlay-check.sh checks it reproduces this file from the original. The overlay stays as long as
+// 479d0ad is the base (VC-X-06: MRE 1.x is excluded).
 import { Collections, logger } from '@microrealestate/common';
 import moment from 'moment';
 
 export async function getRentsData(params) {
-  const { id: tenantId, term, realmId } = params;
+  const { id: tenantId, term } = params;
 
   let dbTenant;
   try {
-    dbTenant = await Collections.Tenant.findOne({ _id: tenantId, realmId })
+    dbTenant = await Collections.Tenant.findOne({ _id: tenantId, realmId: params.realmId })
       .populate('realmId')
       .populate('leaseId')
       .populate('properties.propertyId');
