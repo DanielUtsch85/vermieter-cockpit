@@ -1,10 +1,12 @@
 // Vermieter Cockpit overlay (issue #396, backlog VC-X-82; docs/development/betrieb.md §11.7): this file is
 // services/pdfgenerator/src/routes/documents.js of MicroRealEstate 479d0ad703436071b64dfdf4e48321c121d8efb5 (the pinned
-// image), changed only where the realm fix of upstream microrealestate/microrealestate#273 (in v1.0.0) needs it: the
-// PDF route passes the realm that Middlewares.checkOrganization() authorized (req.realm) on to the data of the
-// document, which reads the tenant by id and realm (data/index.js). deploy/mre-pdfgenerator/realm-396.patch holds the
-// change; .github/scripts/mre-overlay-check.sh checks it reproduces this file from the original. Remove with the MRE
-// upgrade (VC-X-06).
+// image), changed only so that the PDF route passes the realm that Middlewares.checkOrganization() authorized
+// (req.realm) on to the data of the document, which reads the tenant by id and realm (data/index.js).
+// This is our own change against the MIT-licensed base 479d0ad. The problem was reported upstream as
+// microrealestate/microrealestate#273, named here only as the place it was found; no code of MRE 1.x is used (it is
+// under another licence, docs/development/betrieb.md §11.7). deploy/mre-pdfgenerator/realm-396.patch holds the change;
+// .github/scripts/mre-overlay-check.sh checks it reproduces this file from the original. The overlay stays as long as
+// 479d0ad is the base (VC-X-06: MRE 1.x is excluded).
 // Issue #398 (deploy/mre-pdfgenerator/realm-398.patch, on top of realm-396.patch): the Realm of the list, update and
 // delete routes is req.realm instead of the organizationid header, and a file document's url must lie in the upload
 // folder of its own Realm to be stored, read or deleted (_isOwnFile).
@@ -271,10 +273,9 @@ export default function () {
     Middlewares.asyncWrapper(async (req, res) => {
       try {
         logger.debug(`generate pdf file for ${JSON.stringify(req.params)}`);
-        const pdfFile = await pdf.generate(req.params.document, {
-          ...req.params,
-          realmId: req.realm?._id
-        });
+        // the realm the middleware authorized, read with the tenant (issue #396)
+        const authorizedRealmId = req.realm ? req.realm._id : undefined;
+        const pdfFile = await pdf.generate(req.params.document, { ...req.params, realmId: authorizedRealmId });
         return res.download(pdfFile);
       } catch (error) {
         throw new ServiceError(error, 404);

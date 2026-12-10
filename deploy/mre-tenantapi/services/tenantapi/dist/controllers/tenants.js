@@ -4,10 +4,11 @@
 // session is compared exactly (case-insensitive, as an escaped and anchored pattern), no longer used as a regular
 // expression, so `.*` or a prefix no longer matches every tenant; and a request that carries a Realm (an account that is
 // a member of a Realm with the role tenant, req.realm set by Middlewares.checkOrganization()) sees only tenants of that
-// Realm. The tenant session of the OTP sign-in (no Realm) keeps seeing every tenant with its exact address, as upstream.
-// MRE 1.0.0 compares exactly too. deploy/mre-tenantapi/realm-398.patch holds the change;
-// .github/scripts/mre-overlay-check.sh checks it reproduces this file from the original. Remove with the MRE upgrade
-// (VC-X-06).
+// Realm. The tenant session of the OTP sign-in (no Realm) keeps seeing every tenant with its exact address.
+// This is our own change against the MIT-licensed base 479d0ad; no code of MRE 1.x is used (it is under
+// another licence, docs/development/betrieb.md §11.7). deploy/mre-tenantapi/realm-398.patch holds the change;
+// .github/scripts/mre-overlay-check.sh checks it reproduces this file from the original. The overlay stays as long as
+// 479d0ad is the base (VC-X-06: MRE 1.x is excluded).
 import { Collections, logger, ServiceError } from '@microrealestate/common';
 import moment from 'moment';
 export async function getOneTenant(request, response) {

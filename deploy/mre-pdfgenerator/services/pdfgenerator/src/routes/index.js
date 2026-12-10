@@ -3,7 +3,8 @@
 // image), changed only so that the templates and documents routes answer a request only with a Realm that the
 // middleware authorized (a tenant session has none) and never for the role tenant, as the api does.
 // deploy/mre-pdfgenerator/realm-398.patch holds the change; .github/scripts/mre-overlay-check.sh checks it reproduces
-// this file from the original. Remove with the MRE upgrade (VC-X-06).
+// this file from the original. Our own change against the MIT-licensed base 479d0ad, no code of MRE 1.x (betrieb.md
+// §11.7); the overlay stays as long as 479d0ad is the base (VC-X-06: MRE 1.x is excluded).
 import { Middlewares, Service } from '@microrealestate/common';
 import documents from './documents.js';
 import express from 'express';

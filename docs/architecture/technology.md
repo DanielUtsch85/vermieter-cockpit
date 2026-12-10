@@ -846,7 +846,7 @@ Avoid adding infrastructure services without clear value.
 
 ## 26.2 Upgradeability
 
-The project should make upstream MRE upgrades manageable.
+The project should make upstream MRE upgrades manageable. (Since 2026-12-10 there is no MRE upgrade: the base stays at `479d0ad`, VC-X-06; this applies to changes of the pinned MRE images and overlays.)
 
 Prefer:
 

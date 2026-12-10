@@ -455,7 +455,7 @@ The DE layer should consume these entities rather than maintain a competing Prop
 
 ## 21.1 Pinned contract (VC-0-09, baseline `479d0ad`)
 
-Verified against the real MRE images by `services/de-backend/src/integrations/mre/mre.contract.test.ts` (CI job `compose-smoke`); an MRE upgrade must keep this suite green (§55). The suite writes accounts, Realms and properties — never point `MRE_CONTRACT_API_URL` at a shared or production MRE.
+Verified against the real MRE images by `services/de-backend/src/integrations/mre/mre.contract.test.ts` (CI job `compose-smoke`); any change of the MRE images (a new digest of the same commit, a new overlay) must keep this suite green (§55; MRE 1.x is excluded). The suite writes accounts, Realms and properties — never point `MRE_CONTRACT_API_URL` at a shared or production MRE.
 
 - All property calls need `Authorization: Bearer <landlord token>` and `organizationid: <realmId>`; a missing `organizationid` is answered with **404**.
 - Fields DE reads for `PropertyReference` (data-model §9): `_id` (24-hex ObjectId), `name`, optional `surface` (number) and `address { street1, zipCode, city, country, … }`. `price` is a JS number and is **not** used as Money (§32).
@@ -1145,9 +1145,11 @@ The user may experience one application even if persistence and business-domain 
 
 Production must pin a known-compatible MRE commit or release.
 
+**Permanent baseline (project owner decision, 2026-12-10; VC-X-06):** the pinned commit `479d0ad` (2025-12-09) is the last MRE commit under the MIT licence. From commit `a95d44d` (2026-02-11), i.e. for every 1.x release, upstream is under the "Sustainable Use License v2.0" (private and non-commercial use only, at most five rental units, no hosting or management for third parties). MRE 1.x is therefore excluded in principle, and `479d0ad` stays the base for good. Security fixes are written in this repository as own overlays against `479d0ad` (`docs/development/betrieb.md` §11.7, "Backport-Pfad"), never taken from 1.x. The checks below apply to any change of the MRE images within that base (a new digest of the same commit, a new overlay).
+
 Do not automatically deploy upstream `master`.
 
-Each MRE upgrade should run:
+Each change of the MRE images (digest or overlay) should run:
 
 - API compatibility tests
 - schema/reference tests
@@ -1157,7 +1159,7 @@ Each MRE upgrade should run:
 
 Maintain a compatibility record containing MRE version and compatible DE version.
 
-**Deviation from the pinned baseline (issues #396 and #398):** three MRE services do not run as the plain pinned images but as small overlays built in this repository: `pdfgenerator` (realm fix of the PDF route, the same lines as upstream 1.0.0, PR #397; plus the Realm checks for templates, documents and uploads, PR #398), `api` (no `realmId` from request bodies) and `tenantapi` (exact e-mail match), each `FROM` the pinned image of commit `479d0ad` by digest with only the patched files on top (`deploy/mre-*`, checked by `mre-overlay-check.sh` and `image-pin-check.sh`). No fork, no foreign registry. Way back with the upgrade (VC-X-06): `docs/development/betrieb.md` §11.4, §11.7 and §11.8; the gates `compose-pdf-realm-gate.sh` and `compose-mre-security-gate.sh` must stay green against the new release.
+**Deviation from the pinned baseline (issues #396 and #398):** three MRE services do not run as the plain pinned images but as small overlays built in this repository: `pdfgenerator` (realm fix of the PDF route, PR #397, written independently of upstream since VC-X-92; plus the Realm checks for templates, documents and uploads, PR #398), `api` (no `realmId` from request bodies) and `tenantapi` (exact e-mail match), each `FROM` the pinned image of commit `479d0ad` by digest with only the patched files on top (`deploy/mre-*`, checked by `mre-overlay-check.sh` and `image-pin-check.sh`). No fork, no foreign registry. The overlays are own changes against the MIT base, with no code of MRE 1.x; they stay as long as `479d0ad` is the base (VC-X-06, VC-X-92; `docs/development/betrieb.md` §11.7 and §11.8), and the gates `compose-pdf-realm-gate.sh` and `compose-mre-security-gate.sh` stay green.
 
 ---
 
