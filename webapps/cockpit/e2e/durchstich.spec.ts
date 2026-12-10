@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { devices, expect, test, type Download, type Locator, type Page } from '@playwright/test';
+import { devices, expect, test, type Download, type Locator, type Page, type Request } from '@playwright/test';
 import { expectAccess, expectNoSideScroll, realmPath, signIn } from './session';
 import {
   ACCOUNT_IBAN,
@@ -37,6 +37,13 @@ async function nav(page: Page, area: 'Buchungen' | 'Import' | 'Mietabgleich' | '
   await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: area }).click();
   await expect(page.getByRole('heading', { level: 1, name: area })).toBeVisible();
 }
+
+async function openOverview(page: Page) {
+  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: 'Übersicht' }).click();
+  await expect(page.getByRole('region', { name: 'Verbindung', exact: true })).toBeVisible();
+}
+
+const openTasks = (page: Page) => page.getByRole('region', { name: 'Offene Aufgaben' });
 
 /** Clicks a download button and reads the file the browser saved: its suggested name and its text (BOM kept). */
 async function download(page: Page, button: string): Promise<{ name: string; text: string }> {
@@ -277,6 +284,30 @@ test('import, review items, split from the MRE proposal, confirm, rent suggestio
   await expect(page.getByText('Zuordnung bestätigt', { exact: false }).first()).toBeVisible();
   expect(await mrePayments(s, TERM_OCT)).toEqual([]);
 
+  // Issue #439: „Offene Aufgaben“ on the overview counts the confirmed match not yet in MRE and links the rent list with
+  // exactly that filter (VC-X-87); opening the overview sends nothing but reads.
+  const commandsSent: string[] = [];
+  // Every command under /api/ except the session's token refresh (`POST /api/v2/authenticator/…`), which may fall into any
+  // step; a write to MRE stays visible (review of #447).
+  const watch = (r: Request) => {
+    const path = new URL(r.url()).pathname;
+    if (r.method() !== 'GET' && path.startsWith('/api/') && !path.startsWith('/api/v2/authenticator/')) commandsSent.push(`${r.method()} ${r.url()}`);
+  };
+  page.on('request', watch);
+  await openOverview(page);
+  const rentTask = openTasks(page).getByRole('listitem', { name: 'Übertragung an MRE ausstehend' });
+  await expect(rentTask).toContainText('1 bestätigte Zuordnung nicht an MRE übertragen');
+  await expect(openTasks(page).getByText(/^Abgerufen /)).toBeVisible();
+  await expectNoSideScroll(page, 'overview with open tasks');
+  page.off('request', watch);
+  expect(commandsSent).toEqual([]);
+  await rentTask.getByRole('link', { name: 'Übertragung an MRE ausstehend' }).click();
+  await expect(page).toHaveURL(/\/mietabgleich\?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN%2CFAILED$/);
+  const pendingList = page.getByRole('list', { name: /^Zuordnungen, Seite 1 von 1/ });
+  await expect(pendingList.getByRole('listitem')).toHaveCount(1);
+  await pendingList.getByRole('link', { name: 'Zuordnung öffnen' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Zuordnung' })).toBeFocused();
+
   const writeBack = page.waitForResponse((r) => r.url().endsWith('/write-back-to-mre'));
   await page.getByRole('button', { name: 'An MRE übertragen' }).click();
   await page.getByRole('button', { name: 'Jetzt an MRE übertragen' }).click();
@@ -287,6 +318,34 @@ test('import, review items, split from the MRE proposal, confirm, rent suggestio
   await expectNoSideScroll(page, 'rent reconciliation');
   const reconciliation = new URL(page.url()).pathname.split('/').at(-1) ?? '';
   expect(await mrePayments(s, TERM_OCT)).toEqual([{ amount: 850, reference: `DE-RPR-${reconciliation}` }]);
+  // Issue #439: once written back, the overview no longer counts it.
+  await openOverview(page);
+  await expect(openTasks(page).getByRole('listitem', { name: 'Übertragung an MRE ausstehend' })).toContainText(
+    '0 bestätigte Zuordnungen nicht an MRE übertragen',
+  );
+
+  // Issue #440 (api-design.md §37.8): the „Monatsübersicht“ is linked from the Mietabgleich and shows a month's terms
+  // read-only: October matched in DE, November without any match (the owner's case), each opening its coverage.
+  page.on('request', watch);
+  await nav(page, 'Mietabgleich');
+  await page.getByRole('link', { name: 'Monatsübersicht', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Monatsübersicht', exact: true })).toBeFocused();
+  await page.goto(realmPath(W, 'mietabgleich/monat/2026-10'));
+  const october = page.getByRole('list', { name: 'Miettermine Oktober 2026', exact: true });
+  await expect(page.getByText('0 von 1 Termin offen', { exact: true })).toBeVisible();
+  await expect(october.getByRole('listitem')).toHaveCount(1);
+  await expect(october.getByRole('listitem')).toContainText('Vollständig zugeordnet');
+  await expect(october.getByRole('listitem')).toContainText(TERM_OCT);
+  await expectNoSideScroll(page, 'month overview');
+  await page.getByRole('link', { name: 'Nächster Monat', exact: true }).click();
+  const november = page.getByRole('list', { name: 'Miettermine November 2026', exact: true });
+  await expect(page.getByText('1 von 1 Termin offen', { exact: true })).toBeVisible();
+  await expect(november.getByRole('listitem')).toContainText('Nicht zugeordnet');
+  await expect(november.getByRole('listitem')).toContainText('ohne Zuordnung');
+  await november.getByRole('link', { name: 'Termin öffnen', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Abdeckung eines Termins', exact: true })).toBeFocused();
+  page.off('request', watch);
+  expect(commandsSent).toEqual([]);
 
   // #381 part 2: after the confirmed match the list reads „Miete zugeordnet“; the status stays „Bestätigt“ (P4-D3).
   await nav(page, 'Buchungen');

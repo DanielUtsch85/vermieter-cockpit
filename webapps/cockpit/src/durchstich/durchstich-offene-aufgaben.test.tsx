@@ -1,0 +1,240 @@
+// @vitest-environment jsdom
+import { fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { envelope } from '../api/fetch.test-support';
+import { REALM_A, REALM_B } from '../transactions/fixtures.test-support';
+import { fetchedText } from '../ui/OpenTasks';
+import { readRentListParams, rentListSearch } from '../ui/rent/ReconciliationList';
+import { EMAIL } from './fake-backend.test-support';
+import { click, commands, importCsv, IMPORT, openApp, requests, settle, type, useDurchstich } from './walk.test-support';
+
+/**
+ * Issue #439 (Entscheidung des Projektinhabers, 2026-12-10): „Offene Aufgaben“ on the overview against the App and the
+ * stateful fake backend (`fireEvent` only). Three counts from `total` of the existing lists, each read with `pageSize=1`;
+ * each entry links its list with exactly the filter it was counted with; „Keine offenen Aufgaben“ with the time of the
+ * reads (ui-guide.md §3.3); a failed read is its own error and hides neither of the others; opening the overview sends
+ * no command.
+ */
+
+const backend = useDurchstich();
+const OVERVIEW = `/cockpit/r/${REALM_A}/`;
+const card = () => screen.findByRole('region', { name: 'Offene Aufgaben' });
+const entry = async (name: string) => within(await card()).findByRole('listitem', { name });
+const NOW = '2026-12-10T13:04:05.000Z';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** The reads of the card: exactly these three, each the first page of one item, of Realm A. */
+function cardReads() {
+  return [
+    ...requests(backend(), 'GET', '/api/v1/imports'),
+    ...requests(backend(), 'GET', '/api/v1/transactions'),
+    ...requests(backend(), 'GET', '/api/v1/rent-reconciliations'),
+  ].map((s) => `${s.path}${s.search} ${s.headers.get('organizationid') ?? ''}`);
+}
+
+/** Every Transaction of Realm A that `reviewable=true` counts (§30.1). */
+const reviewableOfA = () =>
+  [...backend().transactions.values()].filter((t) => t.mreRealmId === REALM_A && ['IMPORTED', 'UNREVIEWED'].includes(t.status)).length;
+
+/** A confirmed reconciliation of a confirmed rent payment, in the given write-back state. */
+function confirmedRec(state: string, realm = REALM_A) {
+  const t = backend().seedRent('CONFIRMED');
+  if (realm !== REALM_A) t.mreRealmId = realm;
+  return backend().seedReconciliation(t, {
+    mreRealmId: realm,
+    status: 'CONFIRMED',
+    confirmedAt: new Date('2026-10-02T08:00:00Z'),
+    confirmedBy: EMAIL,
+    mreWriteBackState: state,
+    ...(state === 'FAILED' ? { mreWriteBackError: 'MRE_UNAVAILABLE', mreWriteBackFailedAt: new Date('2026-10-02T09:00:00Z') } : {}),
+    ...(state === 'WRITTEN'
+      ? {
+          mreWrittenBackAt: new Date('2026-10-02T09:00:00Z'),
+          mreWrittenBackBy: EMAIL,
+          mrePayment: { date: '01/10/2026', amount: t.amount, type: 'transfer', reference: 'DE-RPR-x' },
+        }
+      : {}),
+  });
+}
+
+describe('Offene Aufgaben on the overview (#439)', () => {
+  it('three counts of the chosen Bestand from total, read with pageSize=1; each entry links its list with exactly that filter', async () => {
+    // Realm A: an import with an open review item, its imported rows, two confirmed matches not in MRE (one never
+    // written, one failed) and one written; Realm B: one more not written, which Realm A must not count.
+    await openApp(backend(), IMPORT);
+    await importCsv();
+    confirmedRec('NOT_WRITTEN');
+    confirmedRec('FAILED');
+    confirmedRec('WRITTEN');
+    confirmedRec('NOT_WRITTEN', REALM_B);
+    backend().seedReconciliation(backend().seedRent('CONFIRMED'));
+    const reviewable = reviewableOfA();
+    expect(reviewable).toBeGreaterThan(1);
+    backend().sent.length = 0;
+
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Hauptnavigation' })).getByRole('link', { name: 'Übersicht' }), { button: 0 });
+    const imports = await entry('Klärfälle im Import');
+    expect(await within(imports).findByText('1 Import mit offenen Klärfällen')).toBeTruthy();
+    const transactions = await entry('Zu prüfende Buchungen');
+    expect(await within(transactions).findByText(`${reviewable} Buchungen noch nicht geprüft`)).toBeTruthy();
+    const rent = await entry('Übertragung an MRE ausstehend');
+    expect(await within(rent).findByText('2 bestätigte Zuordnungen nicht an MRE übertragen (nicht übertragen oder fehlgeschlagen)')).toBeTruthy();
+
+    expect(within(imports).getByRole('link', { name: 'Klärfälle im Import' }).getAttribute('href')).toBe(`/cockpit/r/${REALM_A}/import?status=NEEDS_REVIEW`);
+    expect(within(transactions).getByRole('link', { name: 'Zu prüfende Buchungen' }).getAttribute('href')).toBe(
+      `/cockpit/r/${REALM_A}/buchungen?reviewable=true`,
+    );
+    expect(within(rent).getByRole('link', { name: 'Übertragung an MRE ausstehend' }).getAttribute('href')).toBe(
+      `/cockpit/r/${REALM_A}/mietabgleich?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN%2CFAILED`,
+    );
+    expect(cardReads().sort()).toEqual(
+      [
+        `/api/v1/imports?page=1&pageSize=1&status=NEEDS_REVIEW ${REALM_A}`,
+        `/api/v1/transactions?reviewable=true&page=1&pageSize=1 ${REALM_A}`,
+        `/api/v1/rent-reconciliations?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN%2CFAILED&page=1&pageSize=1 ${REALM_A}`,
+      ].sort(),
+    );
+    // Reads only: opening the overview triggers no booking and no transfer.
+    expect(commands(backend())).toEqual([]);
+    expect(within(await card()).getByText(/^Abgerufen (am|zwischen) /)).toBeTruthy();
+  });
+
+  it('the links open the lists with their filter: the rent list reads mreWriteBackState from the URL and sends it', async () => {
+    const open = confirmedRec('NOT_WRITTEN');
+    const failed = confirmedRec('FAILED');
+    confirmedRec('WRITTEN');
+    await openApp(backend(), OVERVIEW);
+    const rent = await entry('Übertragung an MRE ausstehend');
+    await within(rent).findByText(/^2 bestätigte Zuordnungen/);
+    backend().sent.length = 0;
+    fireEvent.click(within(rent).getByRole('link', { name: 'Übertragung an MRE ausstehend' }), { button: 0 });
+    const list = await screen.findByRole('list', { name: /^Zuordnungen, Seite 1 von 1/ });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(list).getAllByText('MRE: nicht übertragen')).toHaveLength(1);
+    expect(within(list).getAllByText('MRE: Übertragung fehlgeschlagen')).toHaveLength(1);
+    expect(screen.getByText(/Nur mit MRE-Stand: nicht übertragen oder Übertragung fehlgeschlagen\./)).toBeTruthy();
+    expect(requests(backend(), 'GET', '/api/v1/rent-reconciliations').map((s) => s.search)).toEqual([
+      '?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN%2CFAILED&page=1&pageSize=50',
+    ]);
+    expect([open.id, failed.id].every((id) => document.querySelector(`a[href$="/mietabgleich/${id}"]`) !== null)).toBe(true);
+
+    // „Filter MRE-Stand zurücksetzen“ keeps the status and lists every confirmed match again, the written one too.
+    fireEvent.click(screen.getByRole('link', { name: 'Filter MRE-Stand zurücksetzen' }), { button: 0 });
+    expect(window.location.search).toBe('?status=CONFIRMED');
+    await screen.findByText('MRE: übertragen');
+    expect(within(await screen.findByRole('list', { name: /^Zuordnungen, Seite 1 von 1/ })).getAllByRole('listitem')).toHaveLength(3);
+    expect(commands(backend())).toEqual([]);
+  });
+
+  it('the rent list ignores a write-back state it does not know: no filter is sent', async () => {
+    confirmedRec('NOT_WRITTEN');
+    await openApp(backend(), `/cockpit/r/${REALM_A}/mietabgleich?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN,NOPE`);
+    await screen.findByRole('list', { name: /^Zuordnungen, Seite 1 von 1/ });
+    expect(requests(backend(), 'GET', '/api/v1/rent-reconciliations').map((s) => s.search)).toEqual(['?status=CONFIRMED&page=1&pageSize=50']);
+    expect(screen.queryByText(/Nur mit MRE-Stand/)).toBeNull();
+  });
+
+  it('nothing open: „Keine offenen Aufgaben“ with the time of the reads, no list', async () => {
+    // The clock stands at NOW. The fake MRE's refresh cookie was set on the real clock, so whether it is still valid at
+    // NOW depends on the day the test runs; the session is ended explicitly, and the user signs in at NOW.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOW) });
+    backend().expireSession();
+    backend().fresh();
+    await openApp(backend(), OVERVIEW);
+    type(await screen.findByLabelText('E-Mail-Adresse'), EMAIL);
+    type(screen.getByLabelText('Passwort'), 'synthetisch');
+    click('Anmelden');
+    const region = await card();
+    expect(await within(region).findByText('Keine offenen Aufgaben')).toBeTruthy();
+    expect(within(region).queryByRole('list')).toBeNull();
+    // 13:04:05 UTC is 14:04:05 in Berlin.
+    expect(within(region).getByText('Abgerufen am 10.12.2026, 14:04:05')).toBeTruthy();
+    expect(commands(backend())).toEqual([]);
+  });
+
+  it('one failed read is shown as its error with „Erneut laden“; the other two counts stay; a retry reads only that list again', async () => {
+    backend().fresh();
+    confirmedRec('FAILED');
+    backend().fault('GET /api/v1/transactions', { answer: () => envelope(503, 'EXTERNAL_SYSTEM_ERROR', undefined, { 'retry-after': '5' }) });
+    await openApp(backend(), OVERVIEW);
+    const transactions = await entry('Zu prüfende Buchungen');
+    expect(await within(transactions).findByRole('alert')).toBeTruthy();
+    expect(within(await entry('Klärfälle im Import')).getByText('0 Importe mit offenen Klärfällen')).toBeTruthy();
+    expect(within(await entry('Übertragung an MRE ausstehend')).getByText(/^1 bestätigte Zuordnung nicht an MRE übertragen/)).toBeTruthy();
+    // The link of the failed entry still leads to its list.
+    expect(within(transactions).getByRole('link', { name: 'Zu prüfende Buchungen' }).getAttribute('href')).toBe(
+      `/cockpit/r/${REALM_A}/buchungen?reviewable=true`,
+    );
+    // Not „Keine offenen Aufgaben“ while a read failed, even with the others at 0.
+    expect(screen.queryByText('Keine offenen Aufgaben')).toBeNull();
+
+    const before = { imports: requests(backend(), 'GET', '/api/v1/imports').length, rent: requests(backend(), 'GET', '/api/v1/rent-reconciliations').length };
+    fireEvent.click(within(transactions).getByRole('button', { name: 'Erneut laden' }));
+    expect(await within(transactions).findByText('0 Buchungen noch nicht geprüft')).toBeTruthy();
+    expect(requests(backend(), 'GET', '/api/v1/imports')).toHaveLength(before.imports);
+    expect(requests(backend(), 'GET', '/api/v1/rent-reconciliations')).toHaveLength(before.rent);
+    expect(commands(backend())).toEqual([]);
+  });
+
+  it('every read failing: three errors, no count, no empty state; „Neu laden“ reads all three again, still GET only', async () => {
+    backend().fresh();
+    for (const route of ['GET /api/v1/imports', 'GET /api/v1/transactions', 'GET /api/v1/rent-reconciliations']) {
+      backend().fault(route, { answer: () => envelope(503, 'EXTERNAL_SYSTEM_ERROR') });
+    }
+    await openApp(backend(), OVERVIEW);
+    const region = await card();
+    for (const name of ['Klärfälle im Import', 'Zu prüfende Buchungen', 'Übertragung an MRE ausstehend']) {
+      expect(await within(await entry(name)).findByRole('alert')).toBeTruthy();
+    }
+    expect(within(region).queryByText(/^Abgerufen/)).toBeNull();
+    fireEvent.click(within(region).getByRole('button', { name: 'Neu laden' }));
+    expect(await within(region).findByText('Keine offenen Aufgaben')).toBeTruthy();
+    await settle();
+    expect(cardReads()).toHaveLength(6);
+    expect(commands(backend())).toEqual([]);
+  });
+
+  it('an answer outside the filter asked is refused, not counted', async () => {
+    backend().fresh();
+    const written = confirmedRec('WRITTEN');
+    backend().fault('GET /api/v1/rent-reconciliations', {
+      answer: () =>
+        new Response(JSON.stringify({ items: [{ ...written, reconciliationId: written.id }], page: 1, pageSize: 1, total: 1 }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+    });
+    await openApp(backend(), OVERVIEW);
+    const rent = await entry('Übertragung an MRE ausstehend');
+    expect(await within(rent).findByRole('alert')).toBeTruthy();
+    expect(within(rent).queryByText(/bestätigte Zuordnung/)).toBeNull();
+  });
+});
+
+describe('the time of the reads (ui-guide.md §3.3)', () => {
+  it('one time when the reads share their second, else the range of the separate reads', () => {
+    const at = Date.parse(NOW);
+    expect(fetchedText([at, at + 200, at + 900])).toBe('Abgerufen am 10.12.2026, 14:04:05');
+    expect(fetchedText([at + 2_000, at])).toBe('Abgerufen zwischen 10.12.2026, 14:04:05 und 10.12.2026, 14:04:07 (einzelne Abrufe)');
+  });
+});
+
+describe('the rent list filter mreWriteBackState in the URL (VC-X-87)', () => {
+  it('read when every state is known, written back as one comma list; an unknown state or an empty one is no filter', () => {
+    expect(readRentListParams('?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN,FAILED')).toEqual({
+      status: 'CONFIRMED',
+      mreWriteBackState: ['NOT_WRITTEN', 'FAILED'],
+      page: 1,
+    });
+    expect(rentListSearch({ status: 'CONFIRMED', mreWriteBackState: ['NOT_WRITTEN', 'FAILED'], page: 2 })).toBe(
+      '?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN%2CFAILED&page=2',
+    );
+    for (const bad of ['NOPE', '', 'not_written', 'NOT_WRITTEN,', 'NOT_WRITTEN,NOPE']) {
+      expect(readRentListParams(`?status=CONFIRMED&mreWriteBackState=${bad}`), bad).toEqual({ status: 'CONFIRMED', page: 1 });
+    }
+    expect(rentListSearch(readRentListParams('?status=CONFIRMED'))).toBe('?status=CONFIRMED');
+  });
+});

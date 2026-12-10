@@ -25,6 +25,7 @@ import type {
   toDto as toReconciliationDto,
   toReadDto as toReconciliationReadDto,
   toSuggestDto,
+  toMonthTermsDto,
   toTenantDto,
   toTenantTermsDto,
   toTermDto,
@@ -188,3 +189,5 @@ export type PartyDto = Wire<ReturnType<typeof toPartyDto>>;
 export type CreatePartyInputDto = z.output<typeof createPartyBody>;
 /** `GET /acquisitions` items (api-design.md §27.1). */
 export type AcquisitionDto = Wire<ReturnType<typeof toAcquisitionDto>>;
+/** `GET /rent-reconciliations/months/{month}` (api-design.md §37.8): every rent term of a month, open terms first. */
+export type MonthTermsDto = Wire<ReturnType<typeof toMonthTermsDto>>;

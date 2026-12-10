@@ -1,5 +1,11 @@
 import { sql, type Kysely } from 'kysely';
-import type { ReconciliationStatus, RentTenantPage, RentTenantTermQueries, TenantTermReconciliation } from '../../domains/rent-reconciliation/index.js';
+import type {
+  MonthTermReconciliation,
+  ReconciliationStatus,
+  RentTenantPage,
+  RentTenantTermQueries,
+  TenantTermReconciliation,
+} from '../../domains/rent-reconciliation/index.js';
 import { fromNumericAmount } from './money-column.js';
 import type { Database } from './schema.js';
 
@@ -7,6 +13,7 @@ import type { Database } from './schema.js';
  * DE's side of api-design.md §37.7 (#364, VC-X-72): the Realm's Tenants grouped from its reconciliations and one
  * Tenant's reconciliations in a window of term keys, each in one `REPEATABLE READ READ ONLY` snapshot and filtered to
  * the Realm. Served by `rent_payment_reconciliation_term_idx (mre_realm_id, mre_tenant_id, mre_rent_term)`; no write.
+ * The month overview of §37.8 (#440, VC-X-86) reads the Realm's reconciliations of every Tenant in a month's keys.
  */
 export class PostgresRentTenantTermQueries implements RentTenantTermQueries {
   constructor(private readonly db: Kysely<Database>) {}
@@ -71,6 +78,37 @@ export class PostgresRentTenantTermQueries implements RentTenantTermQueries {
           .execute(),
       );
     return rows.map((r) => ({
+      mreRentTerm: r.mre_rent_term,
+      status: r.status as ReconciliationStatus,
+      matchedAmount: fromNumericAmount(r.matched_amount, r.currency),
+    }));
+  }
+
+  /**
+   * §37.8: every Tenant's reconciliations in [`fromTerm`, `beforeTerm`), any status, of the Realm only, in one snapshot.
+   * No index has the term key right after the Realm (no migration, decided): it reads the Realm's range of
+   * `rent_payment_reconciliation_term_idx` or the Realm's rows.
+   */
+  async monthTerms(mreRealmId: string, fromTerm: string, beforeTerm: string): Promise<readonly MonthTermReconciliation[]> {
+    const rows = await this.db
+      .transaction()
+      .setIsolationLevel('repeatable read')
+      .setAccessMode('read only')
+      .execute((trx) =>
+        trx
+          .selectFrom('rent_payment_reconciliation')
+          .select(['mre_tenant_id', 'mre_rent_term', 'status', sql<string>`matched_amount::text`.as('matched_amount'), 'currency'])
+          .where('mre_realm_id', '=', mreRealmId)
+          .where('mre_rent_term', '>=', fromTerm)
+          .where('mre_rent_term', '<', beforeTerm)
+          .orderBy('mre_tenant_id')
+          .orderBy('mre_rent_term')
+          .orderBy('created_at')
+          .orderBy('id')
+          .execute(),
+      );
+    return rows.map((r) => ({
+      mreTenantId: r.mre_tenant_id,
       mreRentTerm: r.mre_rent_term,
       status: r.status as ReconciliationStatus,
       matchedAmount: fromNumericAmount(r.matched_amount, r.currency),

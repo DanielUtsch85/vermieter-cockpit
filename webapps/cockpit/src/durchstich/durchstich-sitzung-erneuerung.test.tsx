@@ -165,6 +165,8 @@ describe('the limits of the background renewal in the App', () => {
 
   it('a hidden tab does not renew; the session then runs out as today', async () => {
     await openApp(backend(), `/cockpit/r/${REALM_A}/`);
+    // The overview's reads (Offene Aufgaben, #439) are done before the tab is hidden: only the renewal is left to time.
+    expect(await screen.findByText('Keine offenen Aufgaben')).toBeTruthy();
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
     try {
       fireEvent(document, new Event('visibilitychange'));

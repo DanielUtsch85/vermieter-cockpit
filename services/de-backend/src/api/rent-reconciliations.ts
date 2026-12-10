@@ -2,8 +2,10 @@ import express, { type Response, type Router } from 'express';
 import { z } from 'zod';
 import {
   type GetRentSplitProposal,
+  type GetMonthTerms,
   type GetTenantTerms,
   type ListRentTenants,
+  type MonthTerms,
   type TenantTerms,
   type RentTenantSummary,
   type RentSplitProposalView,
@@ -15,6 +17,7 @@ import {
   type SuggestReconciliations,
   MRE_EXTERNAL_ID,
   RECONCILIATION_STATUSES,
+  WRITE_BACK_STATES,
   isTermKey,
   type CreateReconciliation,
   type GetReconciliation,
@@ -102,8 +105,12 @@ export const confirmBody = z
 /** `status` as a comma-separated list, any of them. */
 const statusList = zod3.transform(z.string(), (value) => value.split(',')).pipe(zod3.array(z.enum(RECONCILIATION_STATUSES)).min(1));
 
+/** `mreWriteBackState` as a comma-separated list, any of them (§37.1 "Reads", VC-X-87; the pattern of `status`, §58W). */
+const writeBackStateList = zod3.transform(z.string(), (value) => value.split(',')).pipe(zod3.array(z.enum(WRITE_BACK_STATES)).min(1));
+
 const listQuery = z.object({
   status: statusList.optional(),
+  mreWriteBackState: writeBackStateList.optional(),
   transactionId: uuid.optional(),
   mreTenantId: mreTenantId.optional(),
   mreRentTerm: mreRentTerm.optional(),
@@ -132,6 +139,7 @@ export interface RentReconciliationCommands {
   readonly splitProposal: GetRentSplitProposal;
   readonly tenants: ListRentTenants;
   readonly tenantTerms: GetTenantTerms;
+  readonly monthTerms: GetMonthTerms;
 }
 
 /** Rent reconciliation API (api-design.md §37.1, backlog VC-4-01). */
@@ -198,6 +206,24 @@ export function rentReconciliationRoutes(commands: RentReconciliationCommands): 
     commands
       .tenants({ principal: principalOf(res), page: parsed.data })
       .then((result) => res.json({ ...result, items: result.items.map(toTenantDto) }))
+      .catch(next);
+  });
+
+  // §37.8, #440: every term of a month, MRE's month read beside DE's matches, open terms first. Registered before
+  // `/rent-reconciliations/:reconciliationId` for clarity only: that pattern takes one segment, so the two-segment path
+  // `months/{month}` never matches it (Express matches whole segments), and no other two-segment GET pattern ends in
+  // anything but a fixed word (`/:reconciliationId/…` are POSTs).
+  router.get('/rent-reconciliations/months/:month', (req, res, next) => {
+    const query = readQuery(NO_QUERY, req);
+    const parsed = parse(z.object({ month: yearMonth }), req.params);
+    if (!parsed.success) {
+      sendValidationError(res, fieldErrors(parsed.error));
+      return;
+    }
+    if (refuseQuery(res, query)) return;
+    commands
+      .monthTerms({ principal: principalOf(res), authorizationHeader: req.headers.authorization ?? '', month: parsed.data.month })
+      .then((result) => res.json(toMonthTermsDto(result)))
       .catch(next);
   });
 
@@ -474,6 +500,24 @@ export function toTenantTermsDto(t: TenantTerms) {
     items: t.items.map((i) => ({
       mreRentTerm: i.mreRentTerm,
       month: i.month,
+      inMre: i.inMre,
+      amountDue: i.amountDue?.toJSON() ?? null,
+      matchedTotal: i.matchedTotal.toJSON(),
+      reconciliationCount: i.reconciliationCount,
+      coverage: i.coverage,
+      openAmount: i.openAmount?.toJSON() ?? null,
+    })),
+  };
+}
+
+/** The answer of `GET /rent-reconciliations/months/{month}` (§37.8): ids and figures only, in the route's order. */
+export function toMonthTermsDto(t: MonthTerms) {
+  return {
+    month: t.month,
+    mreStatus: t.mreStatus,
+    items: t.items.map((i) => ({
+      mreTenantId: i.mreTenantId,
+      mreRentTerm: i.mreRentTerm,
       inMre: i.inMre,
       amountDue: i.amountDue?.toJSON() ?? null,
       matchedTotal: i.matchedTotal.toJSON(),

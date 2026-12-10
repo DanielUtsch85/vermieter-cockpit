@@ -17,4 +17,6 @@ export const rentKeys = {
   tenants: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'rent-reconciliations', 'tenants'),
   tenantTerms: (realmId: string, epoch: number, mreTenantId: string, from: string, to: string) =>
     realmKey(realmId, epoch, 'rent-reconciliations', 'tenant-terms', mreTenantId, from, to),
+  /** #440: every term of a month (§37.8). */
+  month: (realmId: string, epoch: number, month: string) => realmKey(realmId, epoch, 'rent-reconciliations', 'month', month),
 };

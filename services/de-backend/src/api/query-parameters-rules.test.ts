@@ -170,6 +170,8 @@ describe('a comma list names the parameter alone, without an index (§58W rule 7
     ['/wegs', 'status'],
     [`/wegs/${P}/memberships`, 'status'],
     ['/rent-reconciliations', 'status'],
+    // §37.1 (VC-X-87): the write-back states, the pattern of `status` on the same route.
+    ['/rent-reconciliations', 'mreWriteBackState'],
     [`/weg-memberships/${P}/annual-statements`, 'status'],
     [`/weg-memberships/${P}/economic-plans`, 'status'],
     [`/weg-memberships/${P}/special-assessments`, 'status'],

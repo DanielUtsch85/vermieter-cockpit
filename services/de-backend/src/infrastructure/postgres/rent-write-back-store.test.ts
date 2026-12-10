@@ -8,6 +8,7 @@ import {
   TENANT,
   actor,
   eur,
+  split,
   waitForLocks,
   reasonOf,
   useRentReconciliationDatabase,
@@ -146,6 +147,47 @@ describe.skipIf(databaseUrl === undefined)('RentPaymentReconciliation MRE write-
       });
       const audit = await pool.query(`SELECT metadata FROM audit_record WHERE entity_id = $1 AND action = 'RELEASED'`, [w.id]);
       expect(audit.rows[0].metadata.mreWriteBackState).toEqual({ from: 'WRITTEN', to: 'REMOVAL_REQUIRED' });
+    });
+
+    it('list by mreWriteBackState (VC-X-87, §37.1 "Reads"): any of the states asked, with status and the other filters, in the Realm; total counts the filtered set', async () => {
+      const t = await transaction([split('600.00')]);
+      const one = async () => created(match(t, '100.00', '2027010100', tenant()));
+      const [notWritten, pending, writtenRow, failed, removal, releasedPlain] = [await one(), await one(), await one(), await one(), await one(), await one()];
+      await claimed(pending.id);
+      await repository.recordWriteBack(
+        writtenRow.id,
+        REALM,
+        (await claimed(writtenRow.id)).attemptId,
+        { kind: 'WRITTEN', payment: written, patched: true },
+        actor,
+      );
+      await repository.recordWriteBack(failed.id, REALM, (await claimed(failed.id)).attemptId, { kind: 'FAILED', error: 'MRE_UNAVAILABLE' }, actor);
+      await repository.recordWriteBack(removal.id, REALM, (await claimed(removal.id)).attemptId, { kind: 'WRITTEN', payment: written, patched: true }, actor);
+      await repository.release(removal.id, REALM, 'x', new Date(), actor);
+      await repository.release(releasedPlain.id, REALM, 'x', new Date(), actor);
+      const page = { page: 1, pageSize: 50 };
+      const ids = async (filter: Parameters<typeof repository.list>[1]) =>
+        (await repository.list(REALM, { transactionId: t, ...filter }, page)).items.map((r) => r.id).sort();
+      const sorted = (...rows: { id: string }[]) => rows.map((r) => r.id).sort();
+      // The cockpit's „Übertragung an MRE ausstehend“: CONFIRMED and NOT_WRITTEN or FAILED.
+      expect(await ids({ status: ['CONFIRMED'], mreWriteBackState: ['NOT_WRITTEN', 'FAILED'] })).toEqual(sorted(notWritten, failed));
+      // Counter-checks: without status the RELEASED NOT_WRITTEN row is in; each state alone; a state no row has.
+      expect(await ids({ mreWriteBackState: ['NOT_WRITTEN', 'FAILED'] })).toEqual(sorted(notWritten, failed, releasedPlain));
+      expect(await ids({ mreWriteBackState: ['PENDING'] })).toEqual(sorted(pending));
+      expect(await ids({ mreWriteBackState: ['WRITTEN'] })).toEqual(sorted(writtenRow));
+      expect(await ids({ mreWriteBackState: ['REMOVAL_REQUIRED'] })).toEqual(sorted(removal));
+      expect(await ids({ mreWriteBackState: ['REMOVED'] })).toEqual([]);
+      expect(await ids({})).toHaveLength(6);
+      const counted = await repository.list(
+        REALM,
+        { transactionId: t, status: ['CONFIRMED'], mreWriteBackState: ['NOT_WRITTEN', 'FAILED'] },
+        { page: 1, pageSize: 1 },
+      );
+      expect(counted).toMatchObject({ total: 2, page: 1, pageSize: 1 });
+      expect(counted.items).toHaveLength(1);
+      // Realm isolation: another Realm sees none of them, with or without the filter.
+      expect((await repository.list(OTHER_REALM, { mreWriteBackState: ['NOT_WRITTEN', 'FAILED'] }, page)).items.map((r) => r.id)).not.toContain(notWritten.id);
+      expect((await repository.list(OTHER_REALM, { transactionId: t, mreWriteBackState: ['NOT_WRITTEN'] }, page)).total).toBe(0);
     });
 
     const pendingStep = (id: string) =>

@@ -34,6 +34,8 @@ export function RealmPage(props: {
   readonly reconciliationId?: string | undefined;
   /** An MRE rent term of the Mietabgleich area (`…/mietabgleich/termin/<mreTenantId>/<mreRentTerm>`). */
   readonly rentTerm?: RentTermKey | undefined;
+  /** The month of the Mietabgleich's „Monatsübersicht“ (`…/mietabgleich/monat/<YYYY-MM>`; Issue #440). */
+  readonly rentMonth?: string | undefined;
   /** A setup page of the overview (`…/einrichtung/konto`, `…/einrichtung/objekte`; Issue #365). */
   readonly setup?: SetupPage | undefined;
   /** A Loan of the Finanzierung area and its tab (`…/finanzierung/<loanId>[/konditionen|/zuordnung]`; Issue #409). */
@@ -81,6 +83,7 @@ function AreaContent(props: {
   readonly importBatchId?: string | undefined;
   readonly reconciliationId?: string | undefined;
   readonly rentTerm?: RentTermKey | undefined;
+  readonly rentMonth?: string | undefined;
   readonly setup?: SetupPage | undefined;
   readonly loanId?: string | undefined;
   readonly loanTab?: LoanTab | undefined;
@@ -94,7 +97,16 @@ function AreaContent(props: {
     case 'uebersicht':
       if (props.setup === 'konto') return <AccountSetup client={props.client} realmId={props.realmId} epoch={props.epoch} />;
       if (props.setup === 'objekte') return <PropertySetup client={props.client} realmId={props.realmId} epoch={props.epoch} />;
-      return <OverviewPage realmId={props.realmId} realmName={props.realmName} health={props.health} renewedAt={props.renewedAt} />;
+      return (
+        <OverviewPage
+          client={props.client}
+          epoch={props.epoch}
+          realmId={props.realmId}
+          realmName={props.realmName}
+          health={props.health}
+          renewedAt={props.renewedAt}
+        />
+      );
     case 'buchungen':
       return (
         <TransactionsArea client={props.client} realmId={props.realmId} epoch={props.epoch} transactionId={props.transactionId} search={props.search ?? ''} />
@@ -109,6 +121,7 @@ function AreaContent(props: {
           epoch={props.epoch}
           reconciliationId={props.reconciliationId}
           rentTerm={props.rentTerm}
+          rentMonth={props.rentMonth}
           search={props.search ?? ''}
         />
       );

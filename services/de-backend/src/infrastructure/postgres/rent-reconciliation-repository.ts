@@ -240,6 +240,7 @@ export class PostgresRentReconciliationRepository implements RentReconciliationR
         const filtered = () => {
           let query = trx.selectFrom('rent_payment_reconciliation').where('mre_realm_id', '=', mreRealmId);
           if (filter.status !== undefined) query = query.where('status', 'in', filter.status);
+          if (filter.mreWriteBackState !== undefined) query = query.where('mre_write_back_state', 'in', filter.mreWriteBackState);
           // An unknown or foreign Transaction is an empty page, not 404 (a read filter, §30.1).
           if (filter.transactionId !== undefined) query = query.where('transaction_id', '=', filter.transactionId);
           if (filter.mreTenantId !== undefined) query = query.where('mre_tenant_id', '=', filter.mreTenantId);

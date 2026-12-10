@@ -265,7 +265,7 @@ describe('step 2, the Buchungen area in the app (ui-guide.md §6.3, §7.3, §10)
     expect(html).not.toContain('Schritt 5');
     // Step 6 replaced the placeholder of the Mietabgleich area.
     expect(html).toContain(
-      '· Vorschläge ermitteln und prüfen, Zuordnung bestätigen, an MRE übertragen, aufheben und aus MRE entfernen, Abdeckung je Termin</span>',
+      '· Vorschläge ermitteln und prüfen, Zuordnung bestätigen, an MRE übertragen, aufheben und aus MRE entfernen, Abdeckung je Termin, Monatsübersicht</span>',
     );
     expect(html).not.toContain('Schritt 6');
   });
