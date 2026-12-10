@@ -202,8 +202,28 @@ Beides zusammen ist Etappe 0.
 | E3 | **Ja, in dieser Reihenfolge:** zuerst die Landkarte, dann das Backlog kürzen, dann `api-design.md` aufteilen, ein Fachbereich je PR. Bedingung für die Aufteilung: Jede alte Abschnittsnummer bleibt als Anker erreichbar, weil Code, Tests und PR-Texte sie zu Hunderten zitieren; der Link-Check hält das. Landkarte: VC-X-89. |
 | E4 | **„Objekt“**; im Cockpit ist es das schon. Dazu die Übersetzung upstream, siehe E7. |
 | E5 | **Nach Etappe 0**, mit dem heutigen Stand als Mindestmaß: Buchungen, Import, Mietabgleich, Finanzierung. Was nur über die API geht, bleibt in 1.0 ausgeblendet, nicht gelöscht. |
-| E6 | **Jetzt bewerten, nach dem Go-live umsetzen.** Die Bewertung ist Dokumentation: Was hat sich seit `479d0ad` geändert, welche der drei Overlays sind upstream behoben, was bricht am Vertrag. Umgesetzt wird erst nach dem ersten Monat, denn ein Upgrade des Mieter- und Vertragsspeichers ist nichts für den Go-live-Tag. Bewertung: VC-X-90. |
-| E7 | **Ja**, über das eigene Konto des Mitwirkenden, zuerst die Übersetzung „Objekt“ statt „Grundstück“. |
+| E6 | **Ersetzt durch die Entscheidung vom 2026-12-10 abends (unten): kein Upgrade auf MRE 1.x.** Zuerst entschieden: jetzt bewerten, nach dem Go-live umsetzen. Die Bewertung (VC-X-90) zeigte, dass die Releases 1.x eine neue Codebasis unter anderer Lizenz sind; VC-X-90 dokumentiert jetzt, dass es kein Upgrade gibt und warum. |
+| E7 | **Ja, aber nur Übersetzungen**, über das eigene Konto des Mitwirkenden, zuerst „Objekt“ statt „Grundstück“. Keine Code-Beiträge: Was an MRE 1.x geht, steht unter der Sustainable Use License und ließe sich nicht zurücknehmen (siehe unten). |
+
+**Nachtrag, 2026-12-10 abends: MRE 1.x ist grundsätzlich ausgeschlossen** (Entscheidung des Projektinhabers, nach
+Lesen der Lizenz am Upstream-Stand v1.3.0 vom 2026-12-05). Bis Commit `479d0ad` (2025-12-09) steht MRE unter der
+MIT-Lizenz; das ist der gepinnte Stand. Ab Commit `a95d44d` (2026-02-11), also für alle Releases 1.x, gilt die
+„Sustainable Use License v2.0“: nur privat und nicht kommerziell, höchstens fünf Mieteinheiten, kein Hosting und keine
+Verwaltung für Dritte, keine Weitergabe in einem bezahlten Angebot. Gründe:
+
+1. Die Grenze von fünf Einheiten und das Verbot der Nutzung für Dritte schließen jeden Weg aus, den das Projekt
+   offenhalten will (Pilot mit mehreren Vermietern, gehosteter Dienst, Paket für Selbsthoster); auch der Eigenbetrieb
+   hinge am Zählen der Einheiten.
+2. Dieses Repository steht unter MIT und nimmt Beiträge aus Forks an; Code unter der Sustainable Use License darin
+   würde das Projekt als Ganzes lizenzrechtlich belasten.
+3. Von 1.x braucht das Projekt nur Sicherheitsfixes; die löst es mit eigenen Overlays selbst.
+
+Folgen: `479d0ad` bleibt dauerhaft die Basis. VC-X-06 wird von „MRE-Upgrade“ zu „MRE-Baseline pflegen“:
+Sicherheitslücken werden wie #396 mit eigenen, minimalen Overlays behoben, nach Upstream-Meldungen, aber selbst
+geschrieben und nicht aus 1.x übernommen. VC-X-90 dokumentiert, dass es kein Upgrade gibt und warum. Weg C (E1) ist
+damit zugleich der Weg aus der Abhängigkeit von einem Stand, der keine Updates mehr bekommt; langfristig heißt das ein
+eigenes Modul für Mieter und Verträge in DE, als Perspektive in ADR-046, nicht als nächster Schritt. Eine eigene
+Lizenzprüfung nach VC-X-90 entfällt, sie ist mit dieser Entscheidung gemacht.
 
 Wo Abschnitt 5 und 10 etwas anderes sagen (Vorschlag B in Etappe 3, „bei Variante B“ in Etappe 5, ADR-046 erst nach
 dem Machbarkeits-Check), gilt diese Tabelle.
