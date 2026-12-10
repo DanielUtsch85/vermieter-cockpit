@@ -1,6 +1,7 @@
 import type {
   ConfirmReconciliationInputDto,
   CreateReconciliationInputDto,
+  MonthTermsDto,
   PageDto,
   ReconciliationReasonInputDto,
   RentReconciliationDto,
@@ -22,6 +23,7 @@ import { checkRealm } from './transactions';
 export type {
   ConfirmReconciliationInputDto,
   CreateReconciliationInputDto,
+  MonthTermsDto,
   RentSplitProposalDto,
   ReconciliationReasonInputDto,
   RentReconciliationDto,
@@ -339,6 +341,22 @@ export async function getTenantTerms(client: DeClient, mreTenantId: string, wind
   const inWindow = (i: TenantTermsDto['items'][number]) =>
     /^\d{10}$/.test(i.mreRentTerm) && i.month === `${i.mreRentTerm.slice(0, 4)}-${i.mreRentTerm.slice(4, 6)}` && i.month >= window.from && i.month <= window.to;
   if (new Set(keys).size !== keys.length || !data.items.every(inWindow)) throw unexpected('A term outside the window was listed.');
+  if (data.mreStatus !== 'AVAILABLE' && data.items.some((i) => i.inMre !== null || i.amountDue !== null)) throw unexpected('MRE values without MRE.');
+  return data;
+}
+
+/**
+ * `GET /rent-reconciliations/months/{month}` (api-design.md §37.8; Issue #440): every rent term of the month, MRE's amount
+ * due beside DE's matched total, open terms first (the server's order, never re-sorted here). The answer is checked:
+ * this month, each pair of Tenant and term a key of the month listed once, and MRE's side only with `AVAILABLE`.
+ */
+export async function getMonthTerms(client: DeClient, month: string, signal?: AbortSignal): Promise<MonthTermsDto> {
+  const { data } = await client.get<MonthTermsDto>(apiPath`/rent-reconciliations/months/${month}`, signal === undefined ? {} : { signal });
+  if (data.month !== month) throw unexpected('The answer names another month.');
+  const prefix = `${month.slice(0, 4)}${month.slice(5, 7)}`;
+  const pairs = data.items.map((i) => `${i.mreTenantId}/${i.mreRentTerm}`);
+  const inMonth = (i: MonthTermsDto['items'][number]) => MRE_ID.test(i.mreTenantId) && /^\d{10}$/.test(i.mreRentTerm) && i.mreRentTerm.startsWith(prefix);
+  if (new Set(pairs).size !== pairs.length || !data.items.every(inMonth)) throw unexpected('A term outside the month was listed.');
   if (data.mreStatus !== 'AVAILABLE' && data.items.some((i) => i.inMre !== null || i.amountDue !== null)) throw unexpected('MRE values without MRE.');
   return data;
 }

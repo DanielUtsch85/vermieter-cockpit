@@ -29,10 +29,20 @@ export interface TenantTermReconciliation {
   readonly matchedAmount: Money;
 }
 
+/**
+ * What the month overview reads of one reconciliation (api-design.md §37.8, #440, VC-X-86): its Tenant and term, status
+ * and amount. No name of a Tenant.
+ */
+export interface MonthTermReconciliation extends TenantTermReconciliation {
+  readonly mreTenantId: string;
+}
+
 /** Each read in one `REPEATABLE READ READ ONLY` snapshot, filtered to the Realm. */
 export interface RentTenantTermQueries {
   /** The distinct Tenants, `latestCreatedAt` descending, then `mreTenantId`; `total` and `items` in one snapshot. */
   tenants(mreRealmId: string, page: { readonly page: number; readonly pageSize: number }): Promise<RentTenantPage>;
   /** The Tenant's reconciliations whose term key lies in [`fromTerm`, `beforeTerm`), any status. */
   tenantTerms(mreRealmId: string, mreTenantId: string, fromTerm: string, beforeTerm: string): Promise<readonly TenantTermReconciliation[]>;
+  /** §37.8: the reconciliations of **any** Tenant whose term key lies in [`fromTerm`, `beforeTerm`), any status. */
+  monthTerms(mreRealmId: string, fromTerm: string, beforeTerm: string): Promise<readonly MonthTermReconciliation[]>;
 }

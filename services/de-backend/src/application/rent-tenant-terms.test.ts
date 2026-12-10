@@ -28,6 +28,7 @@ function harness(options: {
   const queries: RentTenantTermQueries = {
     tenants: async () => Promise.reject(new Error('not used')),
     tenantTerms: async (...args) => (deReads.push(args), options.de ?? []),
+    monthTerms: async () => Promise.reject(new Error('not used')),
   };
   const use = getTenantTerms({
     queries,
@@ -187,7 +188,11 @@ describe('listRentTenants (§37.7 (a))', () => {
     const page = { items: [], page: 3, pageSize: 10, total: 0 };
     const seen: unknown[] = [];
     const use = listRentTenants({
-      queries: { tenants: async (...args) => (seen.push(args), page), tenantTerms: async () => Promise.reject(new Error('not used')) },
+      queries: {
+        tenants: async (...args) => (seen.push(args), page),
+        tenantTerms: async () => Promise.reject(new Error('not used')),
+        monthTerms: async () => Promise.reject(new Error('not used')),
+      },
     });
     expect(await use({ principal, page: { page: 3, pageSize: 10 } })).toBe(page);
     expect(seen).toEqual([[REALM, { page: 3, pageSize: 10 }]]);

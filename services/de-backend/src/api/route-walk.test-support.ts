@@ -27,6 +27,8 @@ export const PATH_VALUES: Readonly<Record<string, string>> = {
   importBatchId: UUID,
   loanId: UUID,
   membershipId: UUID,
+  /** §37.8's month (#440). */
+  month: '2027-01',
   mreRentTerm: '2027010100',
   mreTenantId: '6512f0c2a1b2c3d4e5f60a61',
   ownershipId: UUID,
@@ -51,7 +53,7 @@ export const PATH_VALUES: Readonly<Record<string, string>> = {
 };
 
 /** A malformed value per path parameter that is checked for its format (`ruleCode` is looked up, never malformed). */
-const MALFORMED: Readonly<Record<string, string>> = { code: 'x', mreRentTerm: '2027', mreTenantId: 'x', position: 'x', year: 'x' };
+const MALFORMED: Readonly<Record<string, string>> = { code: 'x', month: '2027-13', mreRentTerm: '2027', mreTenantId: 'x', position: 'x', year: 'x' };
 export const malformed = (name: string) => (PATH_VALUES[name] === UUID ? 'not-an-id' : MALFORMED[name]);
 
 export const paramsOf = (path: string) => [...path.matchAll(/:(\w+)/g)].map((m) => m[1] as string);

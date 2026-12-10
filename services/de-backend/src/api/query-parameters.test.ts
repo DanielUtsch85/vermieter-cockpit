@@ -84,8 +84,8 @@ const UNKNOWN = [
 ];
 
 describe('every route refuses an unknown query parameter by its name (§58W rules 1–3)', () => {
-  it('the inventory has 177 routes and exactly the two probes outside /api/v1, exempted by a literal', () => {
-    expect(routes).toHaveLength(177);
+  it('the inventory has 178 routes and exactly the two probes outside /api/v1, exempted by a literal', () => {
+    expect(routes).toHaveLength(178);
     expect(routes.filter((r) => !r.path.startsWith('/api/v1/')).map((r) => r.path)).toEqual(EXEMPT);
     // Counter-check: every path parameter of the inventory has a value, so the walk below reaches every handler.
     for (const r of routes) for (const name of paramsOf(r.path)) expect(PATH_VALUES, `${key(r)}: ${name}`).toHaveProperty(name);
@@ -100,7 +100,7 @@ describe('every route refuses an unknown query parameter by its name (§58W rule
       if (!ok) wrong.push(`${key(r)}: ${answer.status} ${JSON.stringify(answer.fields)} calls=${calls.length}`);
     }
     expect(wrong).toEqual([]);
-    expect(apiRoutes).toHaveLength(175);
+    expect(apiRoutes).toHaveLength(176);
   });
 
   it('without a query the same requests reach their command (the refusal above is the query, not the path or the body)', async () => {

@@ -107,6 +107,7 @@ import {
   writeBackToMre,
   getReconciliationWithPresence,
   getRentSplitProposal,
+  getMonthTerms,
   getTenantTerms,
   listRentTenants,
   removeFromMre,
@@ -465,6 +466,8 @@ const app = createApp({
     // §37.7 (#364): the Tenants from DE alone; a Tenant's terms from MRE's month reads beside DE's matches.
     tenants: listRentTenants({ queries: rentTenantTerms }),
     tenantTerms: getTenantTerms({ queries: rentTenantTerms, lookupMreTenant: mreTenantLookup(mreClient), readMreMonth: mreMonthReader(mreClient) }),
+    // §37.8 (#440): every term of a month, one MRE month read beside DE's matches of the month.
+    monthTerms: getMonthTerms({ queries: rentTenantTerms, readMreMonth: mreMonthReader(mreClient) }),
     // §37.5: a removal waits one MRE timeout past the last lease (review on #82).
     removeFromMre: removeFromMre({
       repository: rentReconciliations,

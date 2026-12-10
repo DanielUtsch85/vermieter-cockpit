@@ -4,6 +4,7 @@ import type { DeClient } from '../../api/client';
 import { ApiError } from '../../api/errors';
 import {
   confirmReconciliation,
+  getMonthTerms,
   getReconciliation,
   getTermCoverage,
   listReconciliations,
@@ -14,13 +15,15 @@ import {
   writeBackToMre,
 } from '../../api/rent-reconciliations';
 import { getTransaction } from '../../api/transactions';
-import { AREAS, areaPath, type RentTermKey } from '../../routing';
+import { currentMonth } from '../../rent/month-overview';
+import { AREAS, areaPath, rentMonthPath, type RentTermKey } from '../../routing';
 import { rentKeys } from './rent-keys';
 import { Link } from '../Link';
 import { PageTitle } from '../PageTitle';
 import { LoadingState, ReadProblem, secondaryButtonClass } from '../states';
 import { transactionKeys } from '../transactions/TransactionsArea';
 import { DecisionActions } from './DecisionActions';
+import { MonthOverviewView } from './MonthOverview';
 import { MreActions } from './MreActions';
 import { ReconciliationDetailView } from './ReconciliationDetail';
 import { readRentListParams, ReconciliationListView, rentListSearch } from './ReconciliationList';
@@ -38,12 +41,18 @@ interface AreaProps {
 /**
  * The Mietabgleich area of a Realm (ui-guide.md §3.1, §6.6; step 6 of §10): suggestions and the list at
  * `…/mietabgleich`, one reconciliation with its separate actions at `…/mietabgleich/<id>`, and the coverage of one MRE
- * rent term at `…/mietabgleich/termin/<mreTenantId>/<mreRentTerm>`. Rendering, a refetch or moving between them never
+ * rent term at `…/mietabgleich/termin/<mreTenantId>/<mreRentTerm>`, and every term of a month at
+ * `…/mietabgleich/monat/<YYYY-MM>` („Monatsübersicht“, Issue #440, api-design.md §37.8). Rendering, a refetch or moving between them never
  * sends a command: every command is a click (§11). The two sub-pages give the shell their title („Zuordnung“, „Abdeckung
  * eines Termins“; Issue #353 des Projektinhabers, 2026-11-12, point 5).
  */
 export function RentArea(
-  props: AreaProps & { readonly reconciliationId: string | undefined; readonly rentTerm: RentTermKey | undefined; readonly search: string },
+  props: AreaProps & {
+    readonly reconciliationId: string | undefined;
+    readonly rentTerm: RentTermKey | undefined;
+    readonly rentMonth?: string | undefined;
+    readonly search: string;
+  },
 ) {
   const listHref = rentArea === undefined ? '' : areaPath(props.realmId, rentArea);
   if (props.reconciliationId !== undefined) {
@@ -52,6 +61,7 @@ export function RentArea(
   if (props.rentTerm !== undefined) {
     return <TermPage key={`${props.rentTerm.mreTenantId}/${props.rentTerm.mreRentTerm}`} {...props} rentTerm={props.rentTerm} listHref={listHref} />;
   }
+  if (props.rentMonth !== undefined) return <MonthPage key={props.rentMonth} {...props} month={props.rentMonth} />;
   return <RentOverview {...props} listHref={listHref} />;
 }
 
@@ -64,6 +74,9 @@ function RentOverview(props: AreaProps & { readonly search: string; readonly lis
   });
   return (
     <>
+      <p>
+        <Link href={rentMonthPath(props.realmId, currentMonth(new Date()))}>Monatsübersicht</Link>
+      </p>
       <SuggestForm
         realmId={props.realmId}
         suggest={(body) => suggestReconciliations(props.client, body)}
@@ -174,6 +187,26 @@ function TermPage(props: AreaProps & { readonly rentTerm: RentTermKey; readonly 
         </button>
       </div>
       {body}
+    </>
+  );
+}
+
+/** „Monatsübersicht“ (Issue #440, api-design.md §37.8): one read of the month, never a command. */
+function MonthPage(props: AreaProps & { readonly month: string }) {
+  const read = useQuery({
+    queryKey: rentKeys.month(props.realmId, props.epoch, props.month),
+    queryFn: ({ signal }) => getMonthTerms(props.client, props.month, signal),
+  });
+  return (
+    <>
+      <PageTitle title="Monatsübersicht" />
+      <MonthOverviewView
+        realmId={props.realmId}
+        month={props.month}
+        read={read}
+        onRetry={() => void read.refetch()}
+        authUnreachable={read.error instanceof ApiError && read.error.status === 503}
+      />
     </>
   );
 }
