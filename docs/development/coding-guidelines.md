@@ -179,7 +179,7 @@ Business invariants require tests (`AGENTS.md` §29). At minimum: ownership shar
 # 14. Commits, scope, and "done"
 
 - One coherent change per commit; no opportunistic unrelated refactors (`AGENTS.md` §36).
-- Commit message convention: `<type>(<scope>): <summary>` as one line (e.g. `fix(ledger): enforce split sum invariant`, `docs(betrieb): …`); `type` is one of `feat`, `fix`, `docs`, `ci`, `chore`, `test`, `refactor`. Reference the ADR/phase where relevant (owner decision, 2026-12-10).
+- Commit message convention: `<type>(<scope>): <summary>` as one line (e.g. `fix(ledger): enforce split sum invariant`, `docs(betrieb): …`); `type` is one of `feat`, `fix`, `docs`, `test`, `chore`, `ci`, `refactor`, `ops` (the types in the history of `main`); branch names use their own types (`CONTRIBUTING.md`). Reference the ADR/phase where relevant (owner decision, 2026-12-10).
 - Before "done" (`AGENTS.md` §37): tests/lint/type/format pass; no obsolete terminology; no duplicate source of truth; financial invariants hold; MRE boundaries respected; docs updated; migrations included; no `.DS_Store` or unrelated files; scoped diff. Never claim a check passed unless it was run.
 
 ---
