@@ -2145,6 +2145,7 @@ GET /api/v1/rent-reconciliations/suggestions                        (VC-4-03, §
 GET /api/v1/rent-reconciliations/terms/{mreTenantId}/{mreRentTerm}  (VC-4-02, §37.2)
 GET /api/v1/rent-reconciliations/tenants                            (VC-X-72, §37.7)
 GET /api/v1/rent-reconciliations/terms/{mreTenantId}?from=&to=      (VC-X-72, §37.7)
+GET /api/v1/rent-reconciliations/months/{month}                     (VC-X-86, §37.8: specified, not implemented)
 GET /api/v1/transactions/{transactionId}/rent-reconciliations       (VC-4-02, §37.2)
 ```
 
@@ -2927,6 +2928,160 @@ As specified above, with open questions 2–4 read as their proposals until the 
 2. **Which reconciliations name a Tenant for (a).** **Proposal:** any status: each one names a Tenant MRE returned when it was made, a `REJECTED` suggestion included. **Alternative:** `CONFIRMED` and `RELEASED` only, the matches a person made or confirmed. **Decided by the owner on 2026-11-16: as proposed** (as built in #375; „**Mieterliste über alle Status**, auch abgelehnte: ja.“ and „**§37.7 Fragen 2–4 wie gebaut:** ja.“; Entscheidung des Projektinhabers, 2026-11-16).
 3. **The window of (b).** **Proposal:** `from` and `to` required, at most 12 months, as `suggest`; the cockpit sets them, e.g. from the month before the booking date to the month after. **Alternative:** both optional, default the 12 months up to the current month (Europe/Berlin). **Decided by the owner on 2026-11-16: as proposed for the route** (`from`/`to` required, at most 12 months), **the cockpit's window changed** to the second month before through the month after the booking date (see "As implemented (VC-X-72)"; Entscheidung des Projektinhabers, 2026-11-16).
 4. **An unknown Tenant in (b).** **Proposal:** `200` with `mreStatus = NOT_RETURNED` and the DE side, as §37.2. **Alternative:** `404 NOT_FOUND` with `details.mreTenantId` when MRE does not list the Tenant **and** DE has no reconciliation of it. **Decided by the owner on 2026-11-16: as proposed** (as built in #375; Entscheidung des Projektinhabers, 2026-11-16).
+
+
+## 37.8 The month overview: every rent term of a month with its open amount (#440, VC-X-86, specified: no migration)
+
+**Status:** **specified, open questions pending** (VC-X-86). One read, no write, no migration, no new MRE call. Every rule marked **Proposal** below waits for the owner's answers to the open questions at the end of this section; the implementation follows only after them (backend first, then the cockpit).
+
+**What it amends:** §37's route list gains one route. Nothing of §37.1–§37.7 changes: no status, no field and no answer of an existing route. The route reuses §37.2's `coverageOf` and `matchedTotal`, §37.7's `mreStatus` and its per-term item, and §37.3's MRE month read (`mreMonthReader`).
+
+**Unchanged guarantees:** MRE's amount due and DE's matched cash stay **next to each other, never merged** (ADR-004A, §37.2); MRE's own payments never enter `matchedTotal` or the coverage (BR-RENT-001); Realm isolation (the DE side filtered to the caller's Realm, the MRE call carrying the caller's Realm in `organizationid`); no name or contact data of a Tenant is read, kept, logged or answered (mre-integration §20.1, §37.7 "No names"); BR-MRE-004 (an MRE outage never hides DE's matches); every money sum and every rounding of §37.2. `docs/development/ui-guide.md` is not touched by this spec (open question 9).
+
+**Why a section of its own, numbered 37.8:** it is a read of §37's Rent Reconciliation API beside §37.2 and §37.7; §37.7 is the last subsection of §37 on main `502ea3d` and no remote branch carries a §37.8. Backlog VC-X-86 is the next free cross-cutting number (VC-X-85 is the highest on main and on every remote branch).
+
+### The decided basis (verbatim)
+
+Issue #440 („Mietabgleich: Monatsübersicht mit offenen Mietbeträgen“), its acceptance criteria (verbatim):
+
+> - [ ] Für den gewählten Bestand und Monat zeigt die Übersicht die fälligen Miettermine je Mietverhältnis.
+> - [ ] Pro Termin sind der Sollbetrag laut MicroRealEstate, die Summe bestätigter Zuordnungen und der offene Betrag sichtbar. Teilzahlungen und Überzahlungen sind erkennbar.
+> - [ ] Termine ohne Zuordnung erscheinen ebenfalls. Wenn der Sollbetrag nicht abrufbar ist, wird der offene Betrag als unbekannt angezeigt.
+> - [ ] Aus der Liste lässt sich die vorhandene Detailansicht des jeweiligen Miettermins öffnen.
+
+The owner's decision (Entscheidung des Projektinhabers, 2026-12-10):
+
+> **#440, Monatsübersicht: ja, neue Backend-Route, Spec zuerst.** Mit vorhandenen Abrufen geht es nicht, weil `…/terms/{mreTenantId}` nur Mieter kennt, zu denen DE schon eine Zuordnung hat; das Issue will gerade die Termine ohne Zuordnung. Also §37.8: `GET /rent-reconciliations/months/{YYYY-MM}`, ein MRE-Monatsread über den vorhandenen `mreMonthReader` plus die DE-Zuordnungen des Monats, je Termin Soll, bestätigt zugeordnet, offen, `coverage`, mit `mreStatus` wie in §37.7 und `UNAVAILABLE` ohne Teilliste. Keine Migration, kein neuer MRE-Aufruf. Reihenfolge wie immer: Spec-PR mit Fragen, meine Antworten, dann Backend und UI.
+
+### As the code stands (main `502ea3d`; paths relative to `services/de-backend/src/` unless named otherwise)
+
+1. **The MRE month read exists and is wired.** `mreMonthReader(client)` (`wiring.ts`) wraps `MreClient.listRentTerms(token, realm, year, month)` with the caller's own bearer token; the port is `MreMonthReader` (`application/rent-reconciliations.ts`), each rent an `MreMonthRentView { mreTenantId, term, amountDue }`. `main.ts` hands it to `suggestReconciliations` (§37.3) and `getTenantTerms` (§37.7 (b)).
+2. **What that read parses.** `HttpMreClient.listRentTerms` (`integrations/mre/http-mre-client.ts`) calls `GET /rents/:year/:month` and parses `monthDto`: per rent only `_id` (`^[0-9a-f]{24}$`), `term` (an integer, kept as text and checked `^\d{10}$`) and `totalWithoutBalanceAmount`, rounded half-up to the cent (`toCents`, §37.2). The occupant object with names and contacts, the properties, the lease and MRE's payments are dropped unread. An unexpected shape or amount is `MreClientError('UNAVAILABLE')`; an issue path, never a value, goes into the message. MRE's `404` on this route is read as `FORBIDDEN` (MRE's `checkOrganization` answers `404` for a Realm the caller is not a member of), so it is a `403`, not an outage.
+3. **So the month read knows the Tenant id, the term key and the amount due, nothing else.** In MRE the Tenant document is the occupant with its lease (`leaseId`, `beginDate`/`endDate`/`terminationDate`, mre-integration §6), so `mreTenantId` is the reference of the Mietverhältnis; there is no separate lease id in the read, and none is added here (no new MRE parse).
+4. **§37.7 (b) is per Tenant.** `getTenantTerms` (`application/rent-tenant-terms.ts`) asks `lookupMreTenant` (`GET /tenants`) and then `readMreMonth` for each month, keeps only the rents of one `mreTenantId` whose key starts with the month's `YYYYMM`, and reads DE through `RentTenantTermQueries.tenantTerms(realm, mreTenantId, fromTerm, beforeTerm)` (`domains/rent-reconciliation/tenant-terms.ts`, store `infrastructure/postgres/rent-tenant-terms-store.ts`, one `REPEATABLE READ READ ONLY` transaction filtered by the Realm). A Tenant without any reconciliation is not in §37.7 (a)'s list, so the cockpit cannot reach its terms except by typing the id: the gap the owner names.
+5. **The coverage.** `coverageOf(amountDue, matchedTotal)` and `matchedTotalOf` (`domains/rent-reconciliation/reconciliation.ts`): `COVERAGES = UNMATCHED | PARTIALLY_MATCHED | MATCHED | OVERPAID`; `openAmount` = `amountDue` − `matchedTotal`, signed; `matchedTotal` sums the `CONFIRMED` reconciliations only. A written-back reconciliation stays `CONFIRMED` (its `mreWriteBackState` is a separate field, §37.4), so it is summed; `SUGGESTED`, `REJECTED` and `RELEASED` are not.
+6. **`mreStatus`** is `MreStatus = AVAILABLE | NOT_RETURNED | UNAVAILABLE` (`application/rent-reconciliations.ts`).
+7. **The route file.** `api/rent-reconciliations.ts` validates `YYYY-MM` as `yearMonth = ^\d{4}-(0[1-9]|1[0-2])$` (§37.3's `suggest`, §37.7 (b)'s `from`/`to`); a failed regex is `400 INVALID_FORMAT` (`api/validation.ts`). `GET /rent-reconciliations/:reconciliationId` is registered after the fixed paths (`tenants`, `terms/…`), which it would otherwise answer `400`.
+8. **The DE index.** `rent_payment_reconciliation_term_idx (mre_realm_id, mre_tenant_id, mre_rent_term)` and `rent_payment_reconciliation_list_idx (mre_realm_id, created_at DESC, id DESC)` (migration 0030). Neither has the term key right after the Realm.
+9. **The cockpit.** `webapps/cockpit/src/ui/rent/RentArea.tsx` serves `…/mietabgleich` (suggest form and reconciliation list), `…/mietabgleich/<reconciliationId>` and `…/mietabgleich/termin/<mreTenantId>/<mreRentTerm>`, the latter rendered by `TermCoverageView` (`TermCoverage.tsx`, §37.2's read; URL in `webapps/cockpit/src/routing.ts`). The Tenant is shown by `TenantText` (`RentParts.tsx`): „Mieter in MRE“ and the id, never a name. `rent-labels.ts` has the texts of `mreStatus` and `coverage`, including `null` („Keine Aussage möglich …“).
+
+### `GET /api/v1/rent-reconciliations/months/{month}` (proposal)
+
+- **Domain owner and authorization:** as §37.1 and §37.7. No or an invalid token `401`, a caller without DE access in the Realm `403`, the identity provider not reachable `503` (the access guard, mre-integration §47.1). The Realm is the caller's (`organizationid`); there is no Realm or Bestand parameter.
+- **Path:** `month` as `YYYY-MM` with a real month, exactly §37.3's `yearMonth` (`^\d{4}-(0[1-9]|1[0-2])$`); anything else `400 VALIDATION_ERROR` with `field: "month"`, `code: "INVALID_FORMAT"` (`2026-13`, `2026-1`, `202612`, `2026-12-01`). No range check beyond the form: a past or future month is answered as MRE answers it (open question 4).
+- **Query:** none. Any parameter is `400` (§58W, `INVALID_FORMAT` per parameter).
+- **Route order:** `months` is no UUID, so the route is registered before `GET /rent-reconciliations/{reconciliationId}`, as §37.7's `tenants`.
+- **MRE side,** read first, live, with the caller's token, outside any database transaction (P4-D8): **one** call of the existing `mreMonthReader` for the month (`GET /rents/:year/:month`). No `GET /tenants`, no per-term read, no new parse.
+  - Of each rent only `mreTenantId`, `term` and `amountDue` are used, as the client returns them (point 2 above). A rent whose key does not start with the month's `YYYYMM` is left out, as in §37.7's implementation, so no item lies outside the month.
+  - A key listed twice for the same Tenant keeps the last amount read (as §37.7).
+  - `mreStatus` (the values of §37.7):
+    - `AVAILABLE`: MRE answered; its rents are the month's MRE terms (possibly none);
+    - `UNAVAILABLE`: MRE down, a timeout, or an unexpected answer (`MreUnavailableError`, an unexpected shape or amount included). **No partial MRE list:** no MRE term and no `amountDue` is answered, not even of rents that parsed;
+    - `NOT_RETURNED` does **not** occur here: the read asks no single Tenant or term, and a month without rents is `AVAILABLE` with no MRE terms.
+  - A refused token or caller (`401` / `403`, MRE's `404` on the Realm included, point 2) is answered as that error, never degraded to `UNAVAILABLE` (§37.1).
+- **DE side,** in one `REPEATABLE READ READ ONLY` snapshot after the MRE read, answered whatever `mreStatus` is (BR-MRE-004): the Realm's reconciliations of **any** Tenant whose term key lies in [`YYYYMM0000`, first key of the next month) (text comparison on the 10-digit key, as §37.7), with their status and `matchedAmount`. Through a new method on the existing port (`RentTenantTermQueries`, e.g. `monthTerms(realm, fromTerm, beforeTerm)`); no new table, column or index.
+- **Items:** one per (`mreTenantId`, `mreRentTerm`) found on either side, as §37.7 (b) (open question 3 for the DE-only ones and for `UNAVAILABLE`):
+  - `mreTenantId`: the MRE id of the Tenant, which is the reference of the Mietverhältnis (point 3). No name, no property, no lease field;
+  - `mreRentTerm`: the 10-digit key `YYYYMMDDHH`;
+  - `inMre`: whether MRE's month read listed the pair; `null` unless `AVAILABLE`;
+  - `amountDue`: MRE's amount due without the carried balance (`totalWithoutBalanceAmount`, P4-D4), Money as §31; `null` unless `AVAILABLE` and listed. This is the Soll;
+  - `matchedTotal`: Σ `matchedAmount` of the pair's `CONFIRMED` reconciliations, Money, `0.00` when none (open question 1). This is „bestätigt zugeordnet“;
+  - `reconciliationCount`: the pair's reconciliations of any status (as §37.7);
+  - `coverage` and `openAmount`: `coverageOf(amountDue, matchedTotal)` of §37.2, `null` whenever `amountDue` is `null`. `openAmount` is signed: negative when overpaid (open question 2). This is „offen“.
+- **Order (proposal, open question 5):** `mreTenantId` ascending, then `mreRentTerm` ascending: stable, independent of amounts, and the only order available without names.
+- **Response `200`:**
+
+  ```json
+  {
+    "month": "2026-12",
+    "mreStatus": "AVAILABLE",
+    "items": [
+      {
+        "mreTenantId": "6650f1a2b3c4d5e6f7a8b9c0",
+        "mreRentTerm": "2026120100",
+        "inMre": true,
+        "amountDue": { "amount": "850.00", "currency": "EUR" },
+        "matchedTotal": { "amount": "400.00", "currency": "EUR" },
+        "reconciliationCount": 1,
+        "coverage": "PARTIALLY_MATCHED",
+        "openAmount": { "amount": "450.00", "currency": "EUR" }
+      }
+    ]
+  }
+  ```
+
+  (synthetic ids and amounts). Not paged: a month holds at most the Realm's MRE rents of that month plus DE's matched terms of it, the same set `suggest` already reads per month. No sums over the items (open question 6).
+- **Never `404`:** a month without MRE rents and without DE reconciliations answers `200` with `items: []` and the `mreStatus` of the read.
+- **Realm isolation:** the DE read is filtered to the caller's Realm; the MRE call carries the caller's Realm in `organizationid`, so another Realm's rents are not in the month (pinned in `mre.contract.test.ts` since §37.3: "another Realm's month does not list it").
+- **Cost:** one MRE call per request (as each month of §37.7 (b)), reading the Realm's whole month, plus one DE read. The DE read has no index with the term key right after the Realm (point 8): it reads the Realm's range of `rent_payment_reconciliation_term_idx` or the Realm's rows. With one row per Tenant, term and payment that is small for a private landlord's Realm; the implementation shows the plan in its PR. A new index would need a migration, which the decision excludes; should the plan be unacceptable, that comes back to the owner as a question, not as a silent migration.
+- **In the code (pointer):** a use case beside `getTenantTerms` (`application/rent-tenant-terms.ts`, or a sibling file if the 600-line limit requires it) from `readMreMonth`, the new port method, `matchedTotalOf` and `coverageOf`; a DTO `toMonthTermsDto` beside `toTenantTermsDto` (`api/rent-reconciliations.ts`). The MRE client, the fake MRE and `mre.contract.test.ts` need nothing new: the month read is pinned since §37.3.
+
+### Edge cases (proposal)
+
+1. **A term MRE lists and DE never matched** (a Tenant DE knows nothing about, with no reconciliation and no Party with an MRE reference): an item with `matchedTotal = 0.00`, `reconciliationCount = 0` and `UNMATCHED` (or `MATCHED` when `amountDue = 0.00`). DE needs no record of the Tenant: this is the case the owner's decision is about.
+2. **A term DE matched that MRE's month does not list** (`AVAILABLE`, `inMre: false`): an item with DE's figures and `amountDue`, `coverage`, `openAmount` `null`, as §37.7 (b) (open question 3).
+3. **`amountDue = 0.00`** (a month without rent in MRE's terms): `MATCHED` with nothing matched (0 = 0, §37.2), `OVERPAID` with any confirmed match.
+4. **Two terms of one Tenant in the month** (a frequency other than monthly; DE checks the key's form only, §37.1): two items.
+5. **A partial payment:** `PARTIALLY_MATCHED`, `openAmount` > 0. **An overpayment:** `OVERPAID`, `openAmount` < 0; nothing is carried to another term (BR-RENT-007). **A term paid in two transfers:** one item, `matchedTotal` their sum, `reconciliationCount` 2.
+6. **A `RELEASED` or `REJECTED` reconciliation, an open `SUGGESTED` one:** counted in `reconciliationCount`, not in `matchedTotal` (open question 1).
+7. **MRE down or a malformed month:** `UNAVAILABLE`; no item carries an MRE figure (open question 3 for which items appear at all).
+8. **A month in the future or far in the past:** answered as MRE answers it (open question 4).
+9. **A Tenant whose lease has ended:** listed if and only if MRE's month read lists a term of it in that month; DE does not filter by lease dates, which the read does not carry (open question 7).
+
+### Effect on existing clients and tests
+
+- No existing route, DTO or answer changes. `docs/development/api-inventory.md` gains one route with the implementation (`yarn api:inventory`, 177 → 178 on main `502ea3d`).
+- The records of VC-X-65 and VC-X-66 (`services/de-backend/src/error-answers-unchanged.test.ts`, `express-behaviour-unchanged.test.ts`) leave the route out by their explicit list (as for §37.7's two routes, "As implemented (VC-X-72)"), or the implementation PR records it in them; the §58W walk (`api/query-parameters.test.ts`) and the Phase-4 Realm-isolation table take the new route.
+- The cockpit's `BACKEND_PIN` and `USED_ROUTES` (`webapps/cockpit/src/gate/backend-pin.ts`) move in the UI PR that calls the route.
+
+### Tests the implementation needs
+
+- **API:** the path `400`s (`2026-13`, `2026-00`, `2026-1`, `202612`, `2026-12-01`, `abc`) with `field: "month"`; any query parameter `400`; the route not swallowed by `/{reconciliationId}`; `401` / `403` passed through, MRE's `404` on the Realm as `403`.
+- **Use case:** `AVAILABLE` with a term on both sides, on the MRE side only (a Tenant without any reconciliation) and on the DE side only (`inMre: false`); `matchedTotal` over `CONFIRMED` only, with a `RELEASED`, a `REJECTED` and a `SUGGESTED` one listed in `reconciliationCount` and not summed; coverage at its boundaries (0 of 0, 0 of due, a cent short, exact, a cent over, as §37.2); `UNAVAILABLE` with no MRE figure and the DE side as decided by question 3; a rent of another month in MRE's answer left out; exactly one MRE month call and no `GET /tenants` (the fake's call counts); the order.
+- **Repository:** the month range on both edges (a key of the last hour of the month before and of `{next month}0000` not read); Realm isolation (another Realm's reconciliation of the same Tenant and term never read); one snapshot.
+- **Privacy:** nothing of a Tenant but the id in the result, an error or a log (a fake MRE body with a name and contacts leaves no trace, as §37.3's client test).
+- **End to end** against the fake MRE: two Tenants in a month, one matched in two transfers (`MATCHED`), one without any match (`UNMATCHED`), then an overpayment (`OVERPAID`); MRE down → `UNAVAILABLE`; another Realm sees neither.
+
+### Mutations (each applied alone, restored byte for byte; each must turn a test red)
+
+1. The Realm filter dropped from the DE month read.
+2. `RELEASED` (or `SUGGESTED`) summed into `matchedTotal`.
+3. The MRE-only terms left out (only DE's matched terms answered): the owner's case disappears.
+4. The DE-only terms left out.
+5. The parsed rents kept as a partial list when the read fails (`AVAILABLE` with what parsed).
+6. The month's upper bound inclusive (`{next month}0000` read).
+7. The key-prefix filter on MRE's answer dropped (a rent of another month answered).
+8. `GET /tenants` asked as well (the call count turns red).
+9. An MRE `403` degraded to `UNAVAILABLE`.
+
+### Migration
+
+None (decided). No new table, column, constraint or index.
+
+### Release note
+
+„Mietabgleich: Monatsübersicht. Für einen Monat zeigt das Cockpit alle Miettermine aus MicroRealEstate mit Sollbetrag, bestätigt zugeordneter Summe und offenem Betrag, auch Termine ohne Zuordnung; jeder Termin öffnet seine Detailansicht.“ (with the UI PR; `CHANGELOG.md` under `[Unreleased]`).
+
+### What the cockpit does with it (sketch; UI after the backend, text for ui-guide only with the owner's go)
+
+- **Where:** a sub-page of the Mietabgleich area, `…/mietabgleich/monat/<YYYY-MM>` (the month in the path, so a link is reproducible, as `…/termin/…`), title „Monatsübersicht“. The area's start page (`RentOverview` in `RentArea.tsx`) links to it („Monatsübersicht“, the default month of open question 4).
+- **Month picker:** „Vorheriger Monat“ and „Nächster Monat“ as links, and a month field with „Anzeigen“; changing the month is a page change, never a command.
+- **Table, one row per item, in the route's order:** „Mieter in MRE“ with the id (`TenantText`, as `TermCoverage` and §37.7's choice: no name, nothing guessed from the id), „Termin“ (the key's date and the key, `TermText`), „Soll laut MRE“ (`amountDue`), „Bestätigt zugeordnet“ (`matchedTotal`), „Offen“ (`openAmount`; `null` as „unbekannt“, never „bezahlt“), „Deckung“ (the existing `coverageText` labels, shortened), and „Termin öffnen“ to the existing detail `…/mietabgleich/termin/<mreTenantId>/<mreRentTerm>` (`TermCoverageView`, §37.2), where MRE's own payments and every reconciliation of the term are shown.
+- **Over- and partial payments:** recognisable by the coverage label; an overpayment's negative `openAmount` shown as „Überzahlt“ with the amount (open question 2).
+- **`UNAVAILABLE`:** a notice above the table („MRE war nicht erreichbar … Sollbeträge und offene Beträge unbekannt“, from the existing `mreStatusText`), rows as decided by question 3. A DE-only row (`inMre: false`) says „In MRE für diesen Monat nicht geliefert“.
+- **No totals line** unless question 6 decides otherwise; „Keine offenen Termine“ only when MRE answered and every row is `MATCHED` or `OVERPAID` (ui-guide §6.6: „Keine Vorschläge“ heißt nicht „Alle Mieten bezahlt“).
+
+### Open questions for the owner
+
+1. **Which matches count as „bestätigt zugeordnet“.** **Proposal:** `CONFIRMED` only, exactly §37.2's `matchedTotal` (`matchedTotalOf`), so the month overview, the term detail and the Buchungsliste (§30.1A) agree. A reconciliation written back to MRE stays `CONFIRMED` and is counted; its write-back state is not shown in the overview. **Alternatives:** (a) also show open `SUGGESTED` amounts in a separate field `suggestedTotal` (not in the coverage), so the user sees that a suggestion waits; costs one field and a column, changes no figure. (b) Count only written-back ones (`mreWriteBackState = WRITTEN`): the overview would then differ from §37.2's detail for the same term.
+2. **Over- and partial payments.** **Proposal:** as §37.2, `coverage` (`PARTIALLY_MATCHED`, `OVERPAID`) and a signed `openAmount`, negative when overpaid; the cockpit shows a negative amount as „Überzahlt“ with its absolute value. **Alternatives:** (a) `openAmount` never below `0.00` plus a separate `overpaidAmount`: two fields for what §37.2 says in one, and different from §37.2 and §37.7. (b) A partial or an over-payment flag per item beside the coverage: redundant with `coverage`.
+3. **Which items appear: DE-only terms and `UNAVAILABLE`.** The decision says „`UNAVAILABLE` ohne Teilliste“. **Proposal:** read as §37.7: never a partial **MRE** list, but DE's side is always answered (BR-MRE-004). So with `UNAVAILABLE` the items are the month's terms DE has reconciliations for, each with `amountDue`, `coverage` and `openAmount` `null` and `inMre: null`, and the cockpit says that only terms with a DE match are listed and the open amount is unknown (issue #440: „Wenn der Sollbetrag nicht abrufbar ist, wird der offene Betrag als unbekannt angezeigt“). With `AVAILABLE`, a term DE matched that MRE does not list stays as an item with `inMre: false`. **Alternatives:** (a) `UNAVAILABLE` answers `items: []`: nothing that could be mistaken for the month's complete list, but DE's matches of the month are hidden during an outage (against BR-MRE-004 as §37.2/§37.7 apply it). (b) Leave the DE-only terms out under `AVAILABLE` too: a match on a term MRE no longer lists would disappear from the overview.
+4. **The month: default and range.** **Proposal:** the route takes any `YYYY-MM` of the form (no range check; MRE answers a future month with the terms it has generated, possibly none). The cockpit opens the current month in Europe/Berlin and its picker moves freely. **Alternatives:** (a) open the previous month (the month most likely complete when checking at the start of a month); (b) refuse months after the current month plus one (`400 OUT_OF_RANGE`): a rule MRE does not have.
+5. **Order of the items.** **Proposal:** `mreTenantId` ascending, then `mreRentTerm` ascending: stable and independent of amounts; without names no human order exists. **Alternatives:** (a) open terms first (`UNMATCHED`, `PARTIALLY_MATCHED`, then `OVERPAID`, then `MATCHED`, `null` coverage last), then the ids: the work comes first, but a row moves when it is matched; (b) the largest `openAmount` first. Either could also be a cockpit-side sort over the route's stable order.
+6. **Sums over the month.** **Proposal:** none in the route and none in the cockpit in this item: a sum of signed open amounts hides an underpayment behind an overpayment, and the issue does not ask for one. **Alternative:** `totals { amountDue, matchedTotal, openPositive }` (Σ of positive `openAmount` only), `null` unless `AVAILABLE`.
+7. **Terms of ended leases.** **Proposal:** DE shows what MRE's month read lists and does not filter: the read does not carry lease dates, and filtering would need a new MRE parse, which the decision excludes. Whether MRE lists a term of a lease ended before the month is MRE's behaviour; the implementation PR pins what the baseline does in `mre.contract.test.ts` only if the owner wants it pinned. **Alternative:** read `endDate`/`terminationDate` from the same answer (a new parse of the existing call, no new call) and leave out terms after the end: more parse surface of a body with personal data, for a case MRE's term generation likely already covers.
+8. **A Tenant or Realm DE knows nothing about.** **Proposal:** no DE record is required: an MRE term whose Tenant has no reconciliation and no Party with an MRE reference is listed with `UNMATCHED` (edge case 1); a Realm with no DE data at all (no account, no PropertyReference, no reconciliation) gets the full MRE month with every term `UNMATCHED` (or `MATCHED` at `0.00`). The Realm itself needs no DE mapping: access is decided by MRE (mre-integration §47.1). **Alternative:** a hint in the answer (`deKnowsTenant: boolean` from the Parties' MRE references) so the cockpit can say „in DE noch keiner Person zugeordnet“: one more DE read and a field the issue does not ask for.
+9. **ui-guide.** This spec leaves `docs/development/ui-guide.md` untouched. **Proposal:** the UI PR adds a short paragraph to ui-guide §6.6 („Monatsübersicht“, the sketch above) and the sub-page to §3.1's area description, with the owner's go in that PR. **Alternative:** no ui-guide text; the sketch in this section is the only description of the page.
 
 ---
 
