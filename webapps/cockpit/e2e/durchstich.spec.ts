@@ -39,7 +39,7 @@ async function nav(page: Page, area: 'Buchungen' | 'Import' | 'Mietabgleich' | '
 
 async function openOverview(page: Page) {
   await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: 'Übersicht' }).click();
-  await expect(page.getByRole('region', { name: 'Verbindung' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Verbindung', exact: true })).toBeVisible();
 }
 
 const openTasks = (page: Page) => page.getByRole('region', { name: 'Offene Aufgaben' });
