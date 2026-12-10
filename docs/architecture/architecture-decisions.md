@@ -1688,6 +1688,66 @@ Since VC-X-34 (§58K, requirement 0) `confirm` refuses an Acquisition without `e
 
 ---
 
+# ADR-045 — Image Scans Report Only Until Their First Findings Are Reviewed
+
+**Status:** Proposed. Decided for VC-X-84 part 3 in the contributor's pull request on 2026-12-10 („beides zuerst nur berichtend“: own and pulled images report only at first); accepted when the project owner merges it.
+**Origin:** VC-X-84 part 3 (`docs/development/backlog.md`); the check is row 3 of `docs/development/ci-checks.md`; implemented in `.github/workflows/image-scan.yml`.
+**Language:** English below, German version („Deutsche Fassung“) after it. Both say the same; the English text is the reference when they differ.
+
+## Context
+
+The stack runs two kinds of images:
+
+- **built in this repository:** `de-backend`, `cockpit-ui` and the three MRE overlays `api`, `tenantapi`, `pdfgenerator` (`deploy/mre-*`), which are the pinned MRE images with a few patched files;
+- **pulled as they are, pinned by digest:** the MRE images of commit `479d0ad` (`gateway`, `authenticator`, `emailer`, `landlord-frontend`), and `mongo`, `redis`, `postgres`, `caddy`.
+
+The MRE images stay on one commit and get no security updates until the MRE upgrade (VC-X-06); the overlays inherit their base. A scan is therefore expected to report many HIGH and CRITICAL findings that cannot be fixed in this repository in the short term. Nobody has seen that list yet.
+
+A check that fails on such findings stays red, blocks pull requests that have nothing to do with images, and is soon ignored, which is worse than no check. Dependency Review (VC-X-84 part 2) already blocks new vulnerable npm dependencies at pull-request time; it does not cover the operating-system packages of an image.
+
+## Decision
+
+1. **Scope.** Trivy scans every image of `docker-compose.yml` plus `docker-compose.proxy.yml` (the list is read from the compose files, so a new service is scanned without a workflow change), for known vulnerabilities of severity **HIGH** and **CRITICAL**.
+2. **Report only.** No finding fails a job, for built and pulled images alike (Trivy `exit-code: 0`).
+3. **Visible.** On a pull request the findings per image are in the job summary (counts by severity, with and without a fixed version, and the first 100 findings). On a push to `main`, weekly and by hand they are also uploaded to the Security tab (code scanning, category `image/<service>`). Pull requests from forks never upload.
+4. **Review, then decide on blocking.** After the first run on `main`, the project owner reviews the list. A follow-up decision, recorded as an amendment of this ADR, sets whether the scan blocks and from which severity, separately for built and pulled images. The proposal on the table: built images block on HIGH and CRITICAL findings that have a fixed version; pulled MRE images keep reporting until the MRE upgrade.
+5. **Fixed tool version.** Trivy runs at a fixed version (`TRIVY_VERSION`, raised by hand); the action is pinned by commit SHA (VC-X-09). The vulnerability database is downloaded on every run.
+
+## Consequences
+
+- No pull request fails because of an image vulnerability until the follow-up decision. A newly introduced vulnerable operating-system package in our own images is seen, not stopped: accepted for this phase.
+- The Security tab will show many alerts at first, most of them in the MRE images; they feed the planning of the MRE upgrade (VC-X-06).
+- A failure of Trivy itself (e.g. the database download) still fails the job: that is an operational fault, not a finding.
+- `docs/development/ci-checks.md` row 3 is ticked after the first green run; it states "report only" in its notes.
+
+## Rejected Alternatives
+
+- **Blocking from the start:** red as long as the MRE images are old, blocking unrelated pull requests; the check would be ignored.
+- **Built images blocking, pulled images reporting, from the start:** reasonable, but the thresholds would be chosen before anyone has seen a single finding. It is the proposal for the follow-up decision (rule 4).
+- **Scanning only the built images:** the largest risk, the old MRE images, would stay invisible.
+
+## Deutsche Fassung
+
+**Titel:** Image-Scans berichten nur, bis ihre ersten Befunde gesichtet sind.
+
+**Status:** Vorgeschlagen. Für VC-X-84 Teil 3 im Pull Request des Beitragenden am 2026-12-10 entschieden („beides zuerst nur berichtend“); angenommen, wenn der Projektinhaber ihn merged.
+
+**Kontext.** Der Stack besteht aus Images, die in diesem Repository gebaut werden (`de-backend`, `cockpit-ui` und die drei MRE-Overlays `api`, `tenantapi`, `pdfgenerator`, also die gepinnten MRE-Images mit wenigen gepatchten Dateien), und aus Images, die unverändert per Digest gepinnt gezogen werden (die MRE-Images von Commit `479d0ad` sowie `mongo`, `redis`, `postgres`, `caddy`). Die MRE-Images bleiben bis zum MRE-Upgrade (VC-X-06) auf einem Stand und bekommen keine Sicherheitsupdates; die Overlays erben ihre Basis. Ein Scan wird deshalb viele HIGH- und CRITICAL-Befunde melden, die sich in diesem Repository kurzfristig nicht beheben lassen. Diese Liste hat noch niemand gesehen. Ein Check, der daran scheitert, bleibt rot, blockiert Pull Requests ohne Bezug zu den Images und wird bald ignoriert; das ist schlechter als kein Check. Dependency Review (VC-X-84 Teil 2) blockiert neue verwundbare npm-Abhängigkeiten schon beim Pull Request, deckt aber nicht die Betriebssystempakete eines Images ab.
+
+**Entscheidung.**
+
+1. **Umfang.** Trivy prüft jedes Image aus `docker-compose.yml` und `docker-compose.proxy.yml` (die Liste wird aus den Compose-Dateien gelesen, ein neuer Dienst wird also ohne Änderung am Workflow geprüft) auf bekannte Schwachstellen der Schwere **HIGH** und **CRITICAL**.
+2. **Nur berichten.** Kein Befund lässt einen Job scheitern, für gebaute und gezogene Images gleichermaßen (Trivy `exit-code: 0`).
+3. **Sichtbar.** Bei einem Pull Request stehen die Befunde je Image in der Job-Zusammenfassung (Anzahl je Schwere, mit und ohne behobene Version, die ersten 100 Befunde). Bei einem Push auf `main`, wöchentlich und von Hand gestartet werden sie zusätzlich in den Security-Tab hochgeladen (Code Scanning, Kategorie `image/<service>`). Pull Requests aus Forks laden nie hoch.
+4. **Erst sichten, dann über das Blockieren entscheiden.** Nach dem ersten Lauf auf `main` sichtet der Projektinhaber die Liste. Eine Folgeentscheidung, festgehalten als Ergänzung dieses ADR, legt fest, ob und ab welcher Schwere der Scan blockiert, getrennt für gebaute und gezogene Images. Der vorliegende Vorschlag: Gebaute Images blockieren bei HIGH- und CRITICAL-Befunden, für die es eine behobene Version gibt; die gezogenen MRE-Images berichten weiter bis zum MRE-Upgrade.
+5. **Feste Werkzeugversion.** Trivy läuft in fester Version (`TRIVY_VERSION`, von Hand anzuheben); die Action ist per Commit-SHA gepinnt (VC-X-09). Die Schwachstellendatenbank wird bei jedem Lauf geladen.
+
+**Folgen.** Bis zur Folgeentscheidung scheitert kein Pull Request an einer Schwachstelle in einem Image; ein neu eingeführtes verwundbares Betriebssystempaket in den eigenen Images wird gesehen, aber nicht gestoppt, das wird für diese Phase in Kauf genommen. Der Security-Tab zeigt anfangs viele Meldungen, die meisten in den MRE-Images; sie fließen in die Planung des MRE-Upgrades (VC-X-06) ein. Scheitert Trivy selbst (etwa beim Laden der Datenbank), scheitert der Job weiterhin: Das ist ein Betriebsfehler, kein Befund. Zeile 3 in `docs/development/ci-checks.md` wird nach dem ersten grünen Lauf abgehakt und nennt in ihren Notizen „nur berichtend“.
+
+**Verworfene Alternativen.** Von Anfang an blockieren: rot, solange die MRE-Images alt sind, und blockiert Pull Requests ohne Bezug; der Check würde ignoriert. Von Anfang an gebaute Images blockierend, gezogene berichtend: vernünftig, aber die Schwellen würden gewählt, bevor jemand einen einzigen Befund gesehen hat; das ist der Vorschlag für die Folgeentscheidung (Regel 4). Nur die gebauten Images prüfen: Das größte Risiko, die alten MRE-Images, bliebe unsichtbar.
+
+---
+
 # Open Decisions
 
 All decisions originally recorded here have been resolved (see the "Resolved by" status on each). The entries are retained as a historical record of the open questions and their resolutions. Should new architectural questions arise, add them here as `ADR-OPEN-*` with status `Open` until a resolving ADR is accepted.

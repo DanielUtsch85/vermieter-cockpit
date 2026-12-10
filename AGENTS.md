@@ -127,7 +127,7 @@ Anything under `.github/workflows/` or `.github/scripts/`, and every new automat
 - `docs/development/ci-checks.md` — the catalog of every check and its state
 - `docs/development/betrieb.md` §11 — pinning of images and actions
 
-A check is ticked in the catalog only after it has run green on GitHub.
+A check is ticked in the catalog only after it has run green on GitHub. A check over content this repository does not control (container images, third-party packages) starts report only and becomes blocking only by an owner decision (ADR-045).
 
 ---
 
