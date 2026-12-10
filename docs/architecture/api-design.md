@@ -2966,7 +2966,7 @@ As specified above, with open questions 2–4 read as their proposals until the 
 
 ## 37.8 The month overview: every rent term of a month with its open amount (#440, VC-X-86, implemented: no migration)
 
-**Status:** **implemented** (VC-X-86), backend and cockpit in one pull request; see "As implemented (VC-X-86)" at the end of this section. One read, no write, no migration, no new MRE call. The nine open questions were decided by the owner on 2026-12-10, eight as proposed and question 5 (the order) changed; see "Decisions (Entscheidung des Projektinhabers, 2026-12-10)". The rules below are the decided rules, with the order and the counter as written there.
+**Status:** **implemented in #447** (VC-X-86), backend and cockpit in one pull request; see "As implemented (VC-X-86)" at the end of this section. One read, no write, no migration, no new MRE call. The nine open questions were decided by the owner on 2026-12-10, eight as proposed and question 5 (the order) changed; see "Decisions (Entscheidung des Projektinhabers, 2026-12-10)". The rules below are the decided rules, with the order and the counter as written there.
 
 **What it amends:** §37's route list gains one route. Nothing of §37.1–§37.7 changes: no status, no field and no answer of an existing route. The route reuses §37.2's `coverageOf` and `matchedTotal`, §37.7's `mreStatus` and its per-term item, and §37.3's MRE month read (`mreMonthReader`).
 
