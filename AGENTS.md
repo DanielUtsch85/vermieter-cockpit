@@ -119,6 +119,10 @@ Read:
 
 Architecture changes may require a new ADR before implementation.
 
+## Any change to specified behaviour
+
+An API contract, the data or domain model, a business or German tax rule, a calculation, MRE integration behaviour, or an operations decision about data. Follow `.claude/skills/spec-first-change/SKILL.md`: backlog item, spec pull request with numbered open questions, the project owner's recorded decision, then the code pull request with "As implemented". Only the project owner decides open questions; anything else is a proposal.
+
 ## Any CI or workflow change
 
 Anything under `.github/workflows/` or `.github/scripts/`, and every new automated check. Read and follow:
