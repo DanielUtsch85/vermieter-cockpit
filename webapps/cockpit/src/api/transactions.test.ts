@@ -244,7 +244,8 @@ describe('integration gate: steps 2 to 4 call only routes of the pinned inventor
     const reached = calls.map(routeOf);
     expect(reached).not.toContain(undefined);
     // The import routes of step 5, the rent routes of step 6, the two setup commands (Issue #365) and the financing
-    // routes of F1 (#409) have their own gate tests (imports.test.ts, rent-reconciliations.test.ts, setup.test.ts, loans.test.ts).
+    // routes of F1 (#409) have their own gate tests (imports.test.ts, rent-reconciliations.test.ts, setup.test.ts, loans.test.ts),
+    // and so has the Kassenbuch export of #441 (exports.test.ts).
     const setup = new Set(['POST /api/v1/financial-accounts', 'POST /api/v1/property-references/link']);
     const financing = (path: string) => path.startsWith('/api/v1/loans') || path === '/api/v1/parties' || path === '/api/v1/acquisitions';
     const steps2to4 = USED_ROUTES.filter(
@@ -253,7 +254,8 @@ describe('integration gate: steps 2 to 4 call only routes of the pinned inventor
         !path.startsWith('/api/v1/imports') &&
         !path.includes('rent-reconciliations') &&
         !setup.has(`${method} ${path}`) &&
-        !financing(path),
+        !financing(path) &&
+        !path.startsWith('/api/v1/exports'),
     );
     expect(new Set(reached)).toEqual(new Set(steps2to4.map(([method, path]) => `${method} ${path}`)));
   });

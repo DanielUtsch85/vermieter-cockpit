@@ -13,13 +13,14 @@ import {
   reverseTransaction,
   type TransactionRead,
 } from '../../api/transactions';
+import { downloadKassenbuch } from '../../api/exports';
 import { listLoanChoices, listParties } from '../../api/loans';
 import { getPaymentProposal } from '../../api/loan-figures';
 import { createReconciliation, getSplitProposal, getTenantTerms, getTransactionRentCoverage, listRentTenants } from '../../api/rent-reconciliations';
 import { navigate } from '../../navigation';
 import { realmKey } from '../../query';
 import { AREAS, areaPath } from '../../routing';
-import { readListParams, toApiQuery, toSearch, type ListParams } from '../../transactions/list-params';
+import { hasFilters, readListParams, toApiQuery, toFilterQuery, toSearch, type ListParams } from '../../transactions/list-params';
 import { correctable } from '../../transactions/correction-draft';
 import { splitsEditable } from '../../transactions/split-draft';
 import { rentKeys } from '../rent/rent-keys';
@@ -27,6 +28,7 @@ import { SplitProposal } from '../rent/SplitProposal';
 import type { RentChoiceSource } from '../rent/TenantTermChoice';
 import { TransactionRentSection } from '../rent/TransactionRent';
 import { ConfirmAction } from './ConfirmAction';
+import { KassenbuchDownload } from './KassenbuchDownload';
 import { LoanProposal } from './LoanProposal';
 import { CorrectionForm } from './CorrectionForm';
 import { ReverseForm } from './ReverseForm';
@@ -100,6 +102,20 @@ function TransactionListPage(props: {
     queryFn: ({ signal }) => listTransactions(props.client, query, signal),
   });
   const onFilter = (next: ListParams) => navigate(`${props.listHref}${toSearch(next)}`);
+  // Issue #441: the Kassenbuch of exactly these filters (every page), offered once the list says how many it holds.
+  const filters = toFilterQuery(params);
+  const total = list.status === 'success' ? list.data.total : 0;
+  const actions =
+    total > 0 ? (
+      <KassenbuchDownload
+        key={JSON.stringify(filters)}
+        realmId={props.realmId}
+        epoch={props.epoch}
+        filtered={hasFilters(params)}
+        total={total}
+        download={(dialect) => downloadKassenbuch(props.client, filters, dialect)}
+      />
+    ) : undefined;
   return (
     <TransactionListView
       realmId={props.realmId}
@@ -108,6 +124,7 @@ function TransactionListPage(props: {
       references={props.references}
       onFilter={onFilter}
       onRetry={() => void list.refetch()}
+      actions={actions}
     />
   );
 }
