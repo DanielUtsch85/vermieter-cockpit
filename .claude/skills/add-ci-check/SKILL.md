@@ -31,6 +31,9 @@ This skill is the fixed procedure for changing it. Follow the steps in order; do
 - Triggers like the existing workflows: `pull_request` and `push` to `main`; a `schedule` only where new findings can
   appear without a push (CodeQL, image scans), with a minute that is not `0`.
 - A `concurrency` group that cancels outdated runs of the same pull request, as in `ci.yml`.
+- The workflow lint (`.github/workflows/workflow-lint.yml`: actionlint and zizmor) must stay green for the new file.
+  Run both locally if you can (`pip install actionlint-py zizmor`, then `actionlint` and `zizmor --offline .github/`).
+  An exception goes into `.github/zizmor.yml` for one rule at one file, with the reason.
 
 ## 3. Pin every action and image
 

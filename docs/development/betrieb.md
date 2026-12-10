@@ -488,6 +488,7 @@ Jedes Container-Image steht als `tag@sha256:…`, jede GitHub Action als `owner/
 | `.github/workflows/codeql.yml` | `actions/checkout`, `github/codeql-action/init` und `github/codeql-action/analyze` (VC-X-84 Teil 1) |
 | `.github/workflows/dependency-review.yml` | `actions/checkout` und `actions/dependency-review-action` (VC-X-84 Teil 2) |
 | `.github/workflows/shellcheck.yml` | `actions/checkout`; ShellCheck selbst als `shellcheck-py` in fester Version aus PyPI (`SHELLCHECK_PY`, von Hand anzuheben, VC-X-84 Teil 5) |
+| `.github/workflows/workflow-lint.yml` | `actions/checkout`; actionlint, zizmor und ShellCheck in fester Version aus PyPI (`ACTIONLINT_PY`, `ZIZMOR`, `SHELLCHECK_PY`, von Hand anzuheben, VC-X-84 Teil 4) |
 
 Gepinnt wird der Digest des **Multi-Arch-Index** (`application/vnd.oci.image.index.v1+json`), nicht der einer einzelnen Plattform; so passt derselbe Pin auf amd64 und arm64. Die MRE-Images veröffentlicht Upstream nur für eine Plattform: Ihr Digest ist der des einzigen Manifests (`application/vnd.docker.distribution.manifest.v2+json`).
 

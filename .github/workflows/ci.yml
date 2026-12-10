@@ -33,6 +33,8 @@ jobs:
       DE_TEST_DATABASE_URL: postgres://de_test:de_test@localhost:5432/de_test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Images pinned by digest, actions by commit SHA (VC-X-09; betrieb.md §11)
         run: .github/scripts/image-pin-check.sh
       - name: MRE pdfgenerator overlay = originals of 479d0ad + realm-396.patch, nothing else (issue 396; betrieb.md §11.7)
@@ -57,6 +59,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Proxy override renders and the Caddyfile validates in the Caddy image (issue 281 item 4; betrieb.md §9)
         run: .github/scripts/compose-proxy-check.sh
       - name: Start stack
@@ -75,7 +79,7 @@ jobs:
           applied=$(docker compose exec -T de-postgres psql -U de -d de -tAc "SELECT name FROM kysely_migration ORDER BY name")
           echo "$applied"
           # Every migration file in the repository is applied, no more and no fewer: the list never needs updating.
-          expected=$(ls services/de-backend/src/infrastructure/postgres/migrations | grep -E '^[0-9]{4}_.*\.ts$' | sed 's/\.ts$//' | sort)
+          expected=$(cd services/de-backend/src/infrastructure/postgres/migrations && printf '%s\n' [0-9][0-9][0-9][0-9]_*.ts | sed 's/\.ts$//' | sort)
           diff <(echo "$expected") <(echo "$applied" | sort)
       - name: MRE gateway health
         run: curl -fsS http://localhost:8080/health
@@ -130,6 +134,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Build the images of this checkout (de-backend of docker-compose.yml, cockpit-ui of docker-compose.proxy.yml)
         run: docker compose -f docker-compose.yml -f docker-compose.proxy.yml build de-backend cockpit-ui
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
