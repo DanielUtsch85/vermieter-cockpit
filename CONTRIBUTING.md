@@ -57,6 +57,7 @@ Contributions written with the help of an AI coding agent are welcome under the 
 - The project owner reviews every pull request ([`.github/CODEOWNERS`](.github/CODEOWNERS)) and merges it once CI is green and the open questions are decided.
 - Questions the owner has to decide are asked in the pull request; the answer is recorded in the affected document as „Entscheidung des Projektinhabers“ with its date.
 - Notable changes are listed in [`CHANGELOG.md`](CHANGELOG.md).
+- Versions and tags follow [`docs/development/release.md`](docs/development/release.md). Only the project owner creates tags and releases; a contributor prepares the release pull request.
 
 ## License of contributions
 

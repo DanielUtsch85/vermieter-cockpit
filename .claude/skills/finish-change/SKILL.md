@@ -47,6 +47,7 @@ The rule behind the table: each fact has **one** place; other documents link to 
 | changes operations, backup, proxy or secrets | `docs/development/betrieb.md` |
 | adds a CI check | `docs/development/ci-checks.md` (where the repository has it) |
 | adds a document | `docs/README.md`, the documentation index |
+| prepares a version | `.claude/skills/release/SKILL.md` (only the owner tags) |
 | changes the authority hierarchy or agent rules | `AGENTS.md` and the files that list the hierarchy (`docs/project-brief.md`, `architecture-decisions.md`) |
 
 ## 4. No stale statement left behind

@@ -6,12 +6,13 @@ The detailed history of every item is in [`docs/development/backlog.md`](docs/de
 
 ## [Unreleased]
 
-The first release is planned with the go-live of the first productive installation (go-live checklist, issue #281). Its tag marks the freeze point of the Phase-7 tax rules (api-design §58F), so it records which code and rule state applies from then on.
+Planned (proposal, not yet decided by the owner; [`docs/development/release.md`](docs/development/release.md)): a first pre-release `v0.1.0` once the open pull requests on documentation, contribution and CI are merged, not for real data; `v1.0.0` with the go-live of the first productive installation (go-live checklist, issue #281). The `v1.0.0` tag marks the freeze point of the Phase-7 tax rules (api-design §58F), so it records which code and rule state applies from then on.
 
 ### Added
 
 - Contribution guidelines for external contributors, security policy, code of conduct, issue and pull request templates.
 - `docs/STATUS.md` as the one place for the project status; `docs/README.md` as the documentation index; a German README (`README.de.md`).
+- A release process with version scheme and tagging steps (`docs/development/release.md`), as a proposal.
 
 ### Changed
 

@@ -58,6 +58,7 @@ Where to start: [`project-brief.md`](project-brief.md) for orientation, [`STATUS
 |---|---|
 | [`development/coding-guidelines.md`](development/coding-guidelines.md) | Implementation conventions and coding rules |
 | [`development/backlog.md`](development/backlog.md) | Implementation backlog and item status |
+| [`development/release.md`](development/release.md) | Releases and version tags: version scheme, the planned stages `v0.1.0` and `v1.0.0`, the release pull request, tagging by the owner (proposal) |
 | [`development/phase-2-plan.md`](development/phase-2-plan.md) | Party, Ownership and Acquisition implementation plan |
 | [`development/phase-3-plan.md`](development/phase-3-plan.md) | Financing (Loans) implementation plan |
 | [`development/phase-4-plan.md`](development/phase-4-plan.md) | Rent reconciliation and MRE write-back implementation plan |
