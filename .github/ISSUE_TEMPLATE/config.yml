@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/DanielUtsch85/vermieter-cockpit/security/advisories/new
+    about: Never as a public issue. Report privately; see SECURITY.md.
+  - name: Project status and backlog
+    url: https://github.com/DanielUtsch85/vermieter-cockpit/blob/main/docs/STATUS.md
+    about: What is done, what is next and the current limits, before you propose something.

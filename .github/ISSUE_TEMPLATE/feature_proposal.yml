@@ -1,0 +1,42 @@
+name: Feature proposal
+description: Propose a feature or change, before writing code.
+labels: ["proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check docs/STATUS.md and the backlog (docs/development/backlog.md) first; the idea may already be planned or decided.
+        Changes to the API, the data model or domain rules start as a spec pull request once the approach is agreed here.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What can a landlord not do today, or what is hard? Describe the need, not the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: How could the cockpit solve it?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: input
+    id: backlog
+    attributes:
+      label: Related backlog item
+      description: e.g. VC-X-04 Part 2, or "none"
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: Would you implement it?
+      options:
+        - "Yes, after the approach is agreed"
+        - "Maybe, with guidance"
+        - "No, proposal only"
+    validations:
+      required: true

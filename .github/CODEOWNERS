@@ -1,0 +1,3 @@
+# The project owner reviews every change (CONTRIBUTING.md, "Review and merge").
+# Takes effect together with the branch protection rule "Require review from Code Owners" on main.
+*       @DanielUtsch85

@@ -1,0 +1,22 @@
+# Changelog
+
+Notable changes to Vermieter Cockpit DE. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) once the first release is tagged.
+
+The detailed history of every item is in [`docs/development/backlog.md`](docs/development/backlog.md) and in the pull requests; this file lists what matters to someone running or using the cockpit.
+
+## [Unreleased]
+
+The first release is planned with the go-live of the first productive installation (go-live checklist, issue #281). Its tag marks the freeze point of the Phase-7 tax rules (api-design §58F), so it records which code and rule state applies from then on.
+
+### Added
+
+- Contribution guidelines for external contributors, security policy, code of conduct, issue and pull request templates.
+- `docs/STATUS.md` as the one place for the project status; `docs/README.md` as the documentation index; a German README (`README.de.md`).
+
+### Changed
+
+- The README is reduced to an overview; status, documentation index and development notes moved to their own files.
+
+### State before the first release
+
+Phases 0–8 of the backend, the cockpit's first usable slice and financing; productive AfA recording disabled. See [`docs/STATUS.md`](docs/STATUS.md).
