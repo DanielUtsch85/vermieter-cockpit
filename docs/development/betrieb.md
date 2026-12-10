@@ -485,6 +485,7 @@ Jedes Container-Image steht als `tag@sha256:…`, jede GitHub Action als `owner/
 | `services/de-backend/Dockerfile` | `node:24-bookworm-slim` (beide Stufen, derselbe Digest) |
 | `webapps/cockpit/Dockerfile` | `node:24-bookworm-slim` (Build-Stufe, derselbe Digest wie im Backend), `caddy:2.11.9` (derselbe Digest wie in `docker-compose.proxy.yml`) |
 | `.github/workflows/ci.yml` | Service-Container `postgres:16` (derselbe Digest wie in `docker-compose.yml`), `actions/checkout`, `actions/setup-node`, `actions/cache` und `actions/upload-artifact` (Job `browser-e2e`, VC-X-70) |
+| `.github/workflows/codeql.yml` | `actions/checkout`, `github/codeql-action/init` und `github/codeql-action/analyze` (VC-X-84 Teil 1) |
 
 Gepinnt wird der Digest des **Multi-Arch-Index** (`application/vnd.oci.image.index.v1+json`), nicht der einer einzelnen Plattform; so passt derselbe Pin auf amd64 und arm64. Die MRE-Images veröffentlicht Upstream nur für eine Plattform: Ihr Digest ist der des einzigen Manifests (`application/vnd.docker.distribution.manifest.v2+json`).
 
