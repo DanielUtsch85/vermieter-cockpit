@@ -902,6 +902,8 @@ Before presenting work as complete, verify as applicable:
 
 If a check cannot be run, state that clearly.
 
+The full procedure, including which documents move with a change and how to find stale statements, is `.claude/skills/finish-change/SKILL.md`.
+
 ---
 
 # 38. Change Summary
