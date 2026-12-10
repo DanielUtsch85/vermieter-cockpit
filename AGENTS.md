@@ -928,6 +928,8 @@ If a check cannot be run, state that clearly.
 
 The full procedure, including which documents move with a change and how to find stale statements, is `.claude/skills/finish-change/SKILL.md`.
 
+Preparing a version for a tag follows `.claude/skills/release/SKILL.md` and `docs/development/release.md`; only the project owner creates tags and releases.
+
 ---
 
 # 38. Change Summary
