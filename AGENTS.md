@@ -721,6 +721,8 @@ Do not change persistence schemas without checking:
 
 Schema changes must include an appropriate migration strategy once persistence technology and migration tooling are established.
 
+For every migration follow `.claude/skills/db-migration/SKILL.md` (numbering at implementation, Realm scoping, money columns, invariants in the schema, `down`, and the schema, concurrency, down/up and plan tests).
+
 Do not solve modeling uncertainty by storing arbitrary unstructured blobs unless explicitly justified.
 
 ---
