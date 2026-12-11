@@ -24,6 +24,11 @@
 #      create, and one already stored (written straight into MongoDB) neither reads nor deletes B's file. Control: B
 #      uploads, reads and A uploads, reads, deletes its own file.
 #
+#   M  pdfgenerator, PDF route input checks (VC-X-93, deploy/mre-pdfgenerator/vcx93-pdf-route.patch): an unknown
+#      document type, a tenant id that is no ObjectId and a term that is not 4 to 10 digits answer 404 and write no
+#      file (the pinned image answers 200 for a term that is not a number). Control: a valid call answers 200 with a PDF
+#      and adds exactly one file in pdf_documents (and its HTML in tmp/), none elsewhere under /usr/app; a year (4
+#      digits, as the accounting page asks) answers 200 too.
 #   L  api (issue #401, no security finding): PATCH of a lease a tenant already uses answers 200 and changes only name,
 #      description, active and stepperMode (the pinned api answers 500); answer and GET say usedByTenants true.
 #
@@ -376,6 +381,36 @@ else
     "$work/b" >/dev/null || breach "L: the lease in use was not updated as expected: $(body)"
   jq -e '.usedByTenants == true' "$work/b" >/dev/null || breach "L: GET of the lease in use has no usedByTenants true"
 fi
+
+#############################################################################
+# M (VC-X-93): input checks of the PDF route
+#############################################################################
+app_files() { # the files under /usr/app of the pdfgenerator container, without node_modules, sorted
+  docker compose "${files[@]}" exec -T pdfgenerator find /usr/app -name node_modules -prune -o -type f -print | sort
+}
+pdf_term=2026030100
+as "$email_a" "$realm_a" GET "/api/v2/documents/invoice/$tenant_a/2026"
+echo "M  control: invoice of tenant A for the year 2026: HTTP $code"
+{ [ "$code" = 200 ] && [ "$(head -c 4 "$work/b")" = %PDF ]; } || fail "M control: invoice for a year answers $code, not 200 with a PDF"
+before=$(app_files)
+for path in "unknown/$tenant_a/$pdf_term" "invoice/not-a-tenant-id/$pdf_term" "invoice/$tenant_a/abc" \
+  "rentcall/$tenant_a/2026-03" "rentcall/$tenant_a/20260301000"; do
+  as "$email_a" "$realm_a" GET "/api/v2/documents/$path"
+  echo "M  GET /api/v2/documents/$path: HTTP $code"
+  [ "$code" = 404 ] || breach "M: GET /api/v2/documents/$path answers $code, not 404"
+done
+after=$(app_files)
+[ "$before" = "$after" ] || breach "M: the refused calls wrote files: $(comm -13 <(echo "$before") <(echo "$after") | tr '\n' ' ')"
+as "$email_a" "$realm_a" GET "/api/v2/documents/invoice/$tenant_a/$pdf_term"
+echo "M  control: invoice of tenant A for $pdf_term: HTTP $code"
+{ [ "$code" = 200 ] && [ "$(head -c 4 "$work/b")" = %PDF ]; } || fail "M control: a valid call answers $code, not 200 with a PDF"
+new=$(comm -13 <(echo "$after") <(app_files))
+pdfdir=/usr/app/services/pdfgenerator/pdf_documents/
+tmpdir=/usr/app/services/pdfgenerator/tmp/
+echo "M  control: new files after the valid call: $(tr '\n' ' ' <<<"$new")"
+[ "$(grep -c "^${pdfdir}[^/]*\.pdf$" <<<"$new")" = 1 ] || breach "M: the valid call did not add exactly one PDF in pdf_documents"
+others=$(grep -v -e "^${pdfdir}[^/]*\.pdf$" -e "^${tmpdir}[^/]*\.html$" <<<"$new" || true)
+[ -z "$others" ] || breach "M: the valid call wrote files elsewhere: $(tr '\n' ' ' <<<"$others")"
 
 if [ "$failures" != 0 ]; then
   fail "$failures attack(s) went through (BREACH lines above)"
