@@ -365,6 +365,7 @@ Die Entscheidung des Projektinhabers vom 2026-11-06 legt fest: Die lokale CA von
 - **Gateway:** `CORS_ENABLED: 'false'`, denn es gibt nur eine Origin (§47.2). `APP_DOMAIN` wird `COCKPIT_HOSTNAME`; das Gateway braucht den Wert nur für CORS.
 - **Vermieteroberfläche** (`landlord-frontend`, Abschnitt 9.1.2): `GATEWAY_URL` wird `https://COCKPIT_HOSTNAME`, damit der Browser `/api/v2` auf derselben Origin aufruft und der Refresh-Cookie mitgeht; `CORS_ENABLED: 'false'`; `SIGNUP` kommt wie beim Authenticator aus `MRE_SIGNUP`, Default `false`.
 - **Emailer:** `LANDLORD_APP_URL` und `TENANT_APP_URL` zeigen auf den internen Namen; `LANDLORD_APP_URL` (`https://COCKPIT_HOSTNAME/landlord`) führt seit VC-X-80 auf die Vermieteroberfläche, `TENANT_APP_URL` weiter ins Leere (keine Mieteroberfläche). Der Versand bleibt aus (`ALLOW_SENDING_EMAILS: 'false'`).
+- **Ein Administrator je Bestand** (Entscheidung des Projektinhabers, 2026-12-11, zu #400 Punkt 7): Jeder Bestand (MRE-Realm) hat genau ein Mitglied mit der Rolle `administrator`, das Vermieterkonto selbst. Im gepinnten Stand darf jeder Administrator alle Einstellungen des Bestands ändern, auch die Mitglieder und den SMTP-Zugang; einen Eigentümer mit mehr Rechten gibt es nicht. Deshalb keine weiteren Administratoren eintragen. Braucht ein Bestand doch einen zweiten, wird der Punkt in #400 wieder aufgemacht (Abschnitt 11.8).
 
 ### 9.5 Secrets
 
@@ -610,6 +611,37 @@ Gebaut wie das Overlay aus Abschnitt 11.7: je Dienst ein Verzeichnis `deploy/mre
 - **Nachweis:** `.github/scripts/compose-mre-security-gate.sh` (Teil L für #401: der genutzte Vertrag A wird umbenannt, `200`, `numberOfTerms` bleibt, `usedByTenants` ist `true`; auf dem gepinnten `api` `500`) im Job `compose-smoke`, nach dem PDF-Gate, über Caddy (die Mieter-API über das Gateway selbst, `127.0.0.1:8080`, weil Caddy sie sperrt). Zwei Konten mit je Realm, Vertrag, Objekt und Mieter mit Mieten, eine Mietersitzung wie nach der OTP-Anmeldung. Auf den gepinnten Images ohne Overlays und ohne Proxy-Sperre gehen alle Angriffe durch (Lauf vom 2026-11-18: 46 Treffer in allen fünf Teilen, darunter Befund 4 als HTTP-Angriff bestätigt: A legt ein Dokument mit Bs Pfad an, liest Bs Datei und löscht sie); mit den Overlays werden alle abgewiesen, und die Kontrollfälle (eigene Vorlagen, eigene Uploads lesen und löschen, Mietersitzung sieht den eigenen Mieter, Umbenennen per PATCH) funktionieren. Je Fix einzeln zurückgenommen wird das Gate genau bei diesem Befund rot (Tabelle im PR zu #398). `compose-pdf-realm-gate.sh` (#396) bleibt grün.
 - **Rücksprungpunkt:** je Dienst das unveränderte gepinnte Image (`image:` mit dem Digest aus dem `FROM` des Overlays statt `build:`), die Proxy-Sperre bleibt. Die Lücke des Dienstes ist dann wieder offen; nur als Notfall.
 - **Basis bleibt (VC-X-06, Entscheidung des Projektinhabers, 2026-12-10):** Die Overlays bleiben, solange `479d0ad` die Basis ist, also dauerhaft (Abschnitt 11.7, „Basis bleibt“); sie sind eigene Änderungen gegen diese MIT-Basis, ohne Code aus MRE 1.x (VC-X-92). Neue Lücken folgen dem Backport-Pfad aus Abschnitt 11.7. Die Proxy-Sperre bleibt, solange keine Mieteroberfläche im Stack läuft.
+- **Offene niedrige Punkte (#400):** nach dem Go-live, je mit Overlay und Gate-Fall. Dazu kamen mit der Sichtung von VC-X-90 (Abschnitt 11.9) zwei Punkte der Einstellungen: Punkt 6, das SMTP-Passwort (Fix im `api`-Overlay nach dem Go-live, niedrig), und Punkt 7, die Rechte der Administratoren (kein Code-Fix; Regel „ein Administrator je Realm“, Abschnitt 9.4; Entscheidung des Projektinhabers, 2026-12-11, zu #400 Punkt 7).
+
+### 11.9 Kein Upgrade auf MRE 1.x: Begründung und Sicherheitslage (VC-X-90)
+
+**Entscheidung des Projektinhabers (2026-12-10):** „MRE 1.x ist grundsätzlich ausgeschlossen. … VC-X-90 ändert den Inhalt: nicht „Upgrade bewerten“, sondern dokumentieren, dass es keines gibt und warum“. Inhalt dieses Abschnitts nach der Entscheidung vom 2026-12-11.
+
+**Lizenz.** Die README von MicroRealEstate (Zweig `main`, Abschnitt „License“) sagt wörtlich: „Commits up to `479d0ad7` (December 9, 2025) remain under the MIT License; commits from `a95d44d` (February 11, 2026) onward are under the SUL.“ Die SUL ist die „Sustainable Use License v2.0“: frei nur für private Vermieter mit höchstens fünf Mieteinheiten außerhalb jeder beruflichen oder gewerblichen Tätigkeit; gehostete Bereitstellung, Nutzung für Dritte und mehr als fünf Einheiten brauchen eine kommerzielle Lizenz (README, Abschnitt „License“, und `LICENSE.md`). Das ist keine rechtliche Bewertung. Für dieses Repository heißt es:
+
+- `479d0ad` (2025-12-09) ist der letzte Commit unter MIT und bleibt dauerhaft die Basis (Abschnitt 11.7, „Basis bleibt“; VC-X-06).
+- Alle Releases 1.x (`v1.0.0` bis `v1.3.0`, 2026-09-01 bis 2026-12-05) liegen auf dem neuen Zweig `main`, der mit `a95d44d` (2026-02-11) ohne gemeinsamen Vorgänger mit `479d0ad` beginnt. Keiner enthält `479d0ad`; ein Upgrade wäre ein Wechsel auf ein anderes Produkt unter anderer Lizenz.
+- Dieses Repository steht unter MIT und nimmt PRs von Forks an. Code unter der SUL darf deshalb nicht hinein, auch nicht in die Overlays: Sie sind eigene Änderungen gegen `479d0ad` (Abschnitt 11.7, „Herkunft“ und „Backport-Pfad“).
+- Auch technisch wäre 1.x kein Ersatz (Code von 1.x gelesen am 2026-12-10, vor dem Ausschluss, nicht gestartet): nur eine Organisation je Installation und eine einzige Registrierung, mindestens sechs der elf MRE-Aufrufe von DE ändern sich (Form von `GET /realms`, Header `organizationid`, Kautionsfelder, Datumsformat, `GET /rents/:year/:month` fällt in v1.3.0 weg, Zahlungsdaten beim Lesen und Zurückschreiben), und beim ersten Start migriert 1.x die MongoDB-Daten ohne Weg zurück.
+
+**Sichtung der Sicherheitslage.** Methode: alle Upstream-Commits seit `479d0ad` auf Sicherheitsbezug gesichtet, Stand v1.3.0 (`0c56381`, 2026-12-05) plus die Commits auf `main` bis 2026-12-06 (`f96808f`). Weil `main` eine neue Geschichte ist, sind das alle 26 Commits dieses Zweigs; ihre Texte nennen meist keine Issue, deshalb wurden die Änderungen der Dateien gelesen. Gelesen wurde nur, um Befunde am Stand `479d0ad` zu prüfen; Fixes entstehen nach dem Backport-Pfad ohne Code aus 1.x (Abschnitt 11.7). Ergebnis für die schon abgedeckten Lücken:
+
+| Lücke am Stand `479d0ad` | bei uns | in MRE 1.x |
+| --- | --- | --- |
+| #396 PDF-Route liest den Mieter ohne Realm | behoben, Overlay `pdfgenerator` (`realm-396.patch`, Abschnitt 11.7) | behoben ab v1.0.0 |
+| #398 Befund 1: Mietersitzung bei Vorlagen und Dokumenten | behoben, Overlay `pdfgenerator` (`realm-398.patch`, Abschnitt 11.8) | behoben ab v1.0.0, anders gebaut |
+| #398 Befund 2: E-Mail als regulärer Ausdruck | behoben, Overlay `tenantapi` | behoben ab v1.0.0 |
+| #398 Befund 3: `realmId` im Body | behoben, Overlay `api` | nur für Objekte ab v1.2.0; Verträge und Mieter offen |
+| #398 Befund 4: Dokumentpfad aus `url` | behoben, Overlay `pdfgenerator` | offen (v1.3.0 und `main`) |
+| #401 Vertrag in Benutzung ändern (kein Sicherheitsbefund) | behoben, Overlay `api` (`realm-401.patch`) | behoben ab v1.0.0 |
+| #400 Punkte 1 bis 5 (niedrig, eigene Befunde aus dem Audit zu #396) | geplant nach dem Go-live, je Overlay und Gate-Fall | nicht einzeln geprüft |
+
+Zwei weitere Punkte betreffen nur die Einstellungen eines Bestands und sind nach v1.3.0 upstream geändert worden (`d22f39c` und `f96808f`, 2026-12-06, in keinem Release):
+
+- **SMTP-Passwort (#400 Punkt 6, niedrig):** Ändert ein Administrator SMTP-Server oder -Benutzer, bleibt das gespeicherte Passwort erhalten und wird mit den neuen Angaben verwendet. Fix im `api`-Overlay nach dem Go-live: Bei einer Änderung von Server oder Benutzer wird das gespeicherte Passwort verworfen und muss neu eingegeben werden. Der Versand ist im Stack ohnehin aus (Abschnitt 9.4, Emailer).
+- **Rechte der Administratoren (#400 Punkt 7):** Jeder Administrator darf alle Einstellungen ändern. Kein Code-Fix; es gilt die Regel „ein Administrator je Realm“ (Abschnitt 9.4).
+
+**Stand:** Sichtung abgeschlossen, ein Punkt in Bearbeitung. Er wird hier nachgetragen, sobald er behoben und auf der produktiven Installation eingespielt ist.
 
 ## 12. Personenbezogene Daten im Audit: Pseudonymisierung und Löschung auf Antrag (VC-X-24)
 
