@@ -3167,7 +3167,7 @@ Per question: the rule now, and the alternatives not taken.
 - The DE backend reads, keeps, logs and answers no name or contact data of a Tenant (mre-integration §20.1, §37.7 „No names“). This holds whatever question 2 decides: under its proposal, names reach only the browser, never the DE backend.
 - BR-MRE-004 (an MRE outage never hides DE's matches), `mreStatus` and its rules, the order of §37.8 decision 5.
 - No write. No payment is entered, no notice is sent, nothing in MRE changes from this view.
-- `docs/development/ui-guide.md` is not touched by this pull request; any text for it comes only with the owner's go.
+- `docs/development/ui-guide.md` is not touched by this spec pull request. ui-guide §6.6 says today, for the month overview, „MRE-ID des Mieters“ and „keine Summen“. The code PR brings §6.6 in line with the decisions on questions 2 and 4, with a short paragraph, as §37.8 decision 9 did, and only with the owner's go.
 
 ### The decided basis (verbatim)
 
@@ -3194,7 +3194,7 @@ Paths are relative to `services/de-backend/src/` unless named otherwise.
    - `status`: `''` for a term after the current month. Otherwise `paid` when `totalAmount ≤ 0` or `newBalance ≥ 0`, else `partiallypaid` when `payment > 0`, else `notpaid`. The status therefore includes the carried balance and is measured against today;
    - `emailStatus`, and the occupant with name, contacts and properties.
    
-   The `overview` counts and sums these statuses.
+   The `overview` counts and sums the rents. It does not count `status`, though. It recomputes the paid condition without the date comparison, so for a future month it counts `paid` or `notpaid` where `status` is `''`. DE never shows `overview` (edge case 8).
 3. **What DE parses of it.** `HttpMreClient.listRentTerms` (`integrations/mre/http-mre-client.ts`, `monthDto`) keeps per rent only `_id`, `term` and `totalWithoutBalanceAmount`; everything else is dropped unread (§37.8 point 2). The call is contract-tested (`mre.contract.test.ts`, since §37.3).
 4. **The cockpit's month overview** (`webapps/cockpit/src/ui/rent/MonthOverview.tsx`, §37.8):
    - It shows per term:
@@ -3207,7 +3207,7 @@ Paths are relative to `services/de-backend/src/` unless named otherwise.
      - a link to the term's detail.
    - It has month links and the counter „n von m Terminen offen“; no sums (§37.8 decision 6).
    - So, of MRE's screen, it lacks: names, MRE's own state of a term and its settlement, sums, a filter and search, the notices, and the actions.
-5. **The cockpit already reads MRE in the browser:** `GET /api/v2/realms` (`RealmChoice.tsx`) and `GET /api/v2/properties` (`api/setup.ts`), with the session's token, through the central API client (ui-guide §7.1).
+5. **The cockpit already reads MRE in the browser:** `GET /api/v2/realms` (read in `session/mre-authenticator.ts`, shown by `RealmChoice.tsx`) and `GET /api/v2/properties` (`api/setup.ts`), with the session's token, through the central API client (ui-guide §7.1).
 
 ### The rule (proposal)
 
@@ -3225,7 +3225,13 @@ Paths are relative to `services/de-backend/src/` unless named otherwise.
    
    All three amounts are Money, rounded to the cent as §37.2's `toCents`. Parsed from the same `GET /rents/:year/:month` call, with no second call. An unknown `status` or a missing amount is an unexpected answer, so `UNAVAILABLE` (§37.8, „No partial MRE list“).
    - In the cockpit: a column „Stand laut MRE“ with the state and „gezahlt x von y“. It sits next to „Deckung (Bankabgleich)“, never in the same column and never combined into one verdict.
-4. **Sums** (question 4). The answer gains `totals`, which is `null` unless `AVAILABLE`, with `amountDue`, `matchedTotal` and `openAmount` over the items that have an `amountDue`. The cockpit shows them in one line under the counter. Under `UNAVAILABLE` there is no totals line, as there is no counter.
+4. **Sums** (question 4). The answer gains `totals`, which is `null` unless `AVAILABLE`. All of its fields are Money, summed over the items that have an `amountDue` (MRE listed them in the month):
+   - `amountDue`: Σ `amountDue`;
+   - `matchedTotal`: Σ `matchedTotal` of those items. Confirmed money on a DE-only term (`inMre: false`) is **not** in it, because that term has no Soll to set it against. The line therefore reads „bestätigt zugeordnet auf Termine laut MRE“, not „everything matched in the month“. The DE-only rows stay visible in the table;
+   - `openAmount`: Σ of the **positive** `openAmount`s only, so what is still owed. An overpayment never offsets another term's open amount. If A is 500.00 open and B 500.00 overpaid, `openAmount` is 500.00, not 0.00. This is the same idea as MRE's „Not paid“ card, which sums only the debit balances;
+   - `overpaidAmount`: Σ |`openAmount`| of the items with a negative `openAmount` (`OVERPAID`), shown separately as „überzahlt“.
+   
+   So `amountDue − matchedTotal = openAmount − overpaidAmount` holds exactly; a test pins it. The cockpit shows the four in one line under the counter. Under `UNAVAILABLE` there is no totals line, as there is no counter.
 5. **Filter and search** (question 5), in the cockpit, over the returned items, without a new request:
    - a filter by DE coverage: „offen“ (not `MATCHED`, `null` included), „teilweise“, „gedeckt“, „überzahlt“;
    - a filter by MRE state;
@@ -3248,7 +3254,7 @@ Paths are relative to `services/de-backend/src/` unless named otherwise.
 5. **The tenant list read fails or a Tenant is missing in it** (ended lease, another Realm's id never occurs): the id as today; no name guessed.
 6. **Two Tenants with the same name:** both shown with the name and the first characters of the id.
 7. **A Tenant with several properties:** the first property's name and „+n“.
-8. **Rounding:** MRE's amounts are numbers with up to two decimals; `toCents` rounds half-up, so MRE's own card sums and DE's `totals` may differ by cents. DE shows only its own sums, never MRE's `overview`.
+8. **Rounding:** MRE's amounts are not always cents. Only `grandTotal` is rounded; `balance` (the previous `grandTotal − payment`), `payment` (a sum) and `totalWithoutBalanceAmount` (`grandTotal − balance`) are unrounded floating-point values. `toCents` rounds each half-up to the cent before anything is summed, so MRE's own card sums and DE's `totals` may differ by cents. DE shows only its own sums, never MRE's `overview`.
 
 ### Effect on existing clients and tests
 
@@ -3260,7 +3266,7 @@ Paths are relative to `services/de-backend/src/` unless named otherwise.
 ### Tests the implementation needs
 
 - **Client:** the four fields parsed and rounded; each of MRE's statuses mapped; an unknown status and a missing amount → `UNAVAILABLE`, not a partial list.
-- **Use case and API:** `mre` set only for `AVAILABLE` and `inMre`; `totals` only under `AVAILABLE` and over items with an `amountDue`; DE's coverage unchanged by any MRE state (a term MRE calls `paid` with nothing matched stays `UNMATCHED`).
+- **Use case and API:** `mre` set only for `AVAILABLE` and `inMre`; `totals` only under `AVAILABLE` and over items with an `amountDue`; an overpayment next to an open term (A 500.00 open, B 500.00 overpaid → `openAmount` 500.00, `overpaidAmount` 500.00); a DE-only term's confirmed money not in `totals.matchedTotal`; `amountDue − matchedTotal = openAmount − overpaidAmount` on every fixture; DE's coverage unchanged by any MRE state (a term MRE calls `paid` with nothing matched stays `UNMATCHED`).
 - **Privacy:** a fake MRE body with names and contacts leaves no trace in the DE answer, an error or a log (as §37.8).
 - **Cockpit:**
   - names from the tenant read, the id when it fails;
@@ -3282,6 +3288,8 @@ Paths are relative to `services/de-backend/src/` unless named otherwise.
 6. The tenant name sent in a request to the DE backend.
 7. The search text written into the URL.
 8. The MRE state and the coverage rendered in one column.
+9. `totals.openAmount` nets an overpayment (sums the signed `openAmount`).
+10. `totals.matchedTotal` includes a DE-only term's confirmed money.
 
 ### Migration
 
@@ -3310,7 +3318,7 @@ None. No table, column, constraint or index.
      - (a) DE's coverage only, as today. Payments entered in MRE by hand stay invisible here.
      - (b) MRE's state only, as in MRE's screen. This hides the bank grounding, the point of the Mietabgleich.
 4. **Sums.** §37.8 decision 6 said: „a count, no sum … Not taken: `totals` with money sums.“
-   - *Proposal:* now add `totals` (Soll, bestätigt zugeordnet, offen) under `AVAILABLE`, computed in the backend, because MRE's screen shows sums and the landlord compares them.
+   - *Proposal:* now add `totals` (Soll, bestätigt zugeordnet, offen, überzahlt; rule 4) under `AVAILABLE`, computed in the backend, because MRE's screen shows sums and the landlord compares them. „Offen“ is the sum of what is still owed; overpayments are shown on their own and never offset it.
    - *Alternative:* keep decision 6, with no sums.
 5. **Filter and search.**
    - *Proposal:* filters by DE coverage and by MRE state, kept in the URL; a search over names only, not in the URL.
