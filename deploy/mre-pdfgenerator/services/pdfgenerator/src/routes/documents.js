@@ -10,6 +10,9 @@
 // Issue #398 (deploy/mre-pdfgenerator/realm-398.patch, on top of realm-396.patch): the Realm of the list, update and
 // delete routes is req.realm instead of the organizationid header, and a file document's url must lie in the upload
 // folder of its own Realm to be stored, read or deleted (_isOwnFile).
+// VC-X-93 (deploy/mre-pdfgenerator/vcx93-pdf-route.patch, on top of realm-398.patch): the PDF route takes only the four
+// document types of the pinned templates, a tenant id and a term of digits; anything else is answered 404 before a
+// template, data module or file name is built from it (data/index.js, src/engine/chromeheadless.js).
 import * as pdf from '../pdf.js';
 import * as s3 from '../utils/s3.js';
 import {
@@ -26,6 +29,12 @@ import Handlebars from 'handlebars';
 import moment from 'moment';
 import path from 'path';
 import uploadMiddleware from '../utils/uploadmiddelware.js';
+
+// VC-X-93: what the PDF route accepts. The landlord app asks for a term of 10 digits (YYYYMMDDHH), its accounting page
+// for a year of 4 digits; data/index.js selects the rents whose term starts with it.
+const PDF_DOCUMENT_TYPES = ['invoice', 'rentcall', 'rentcall_reminder', 'rentcall_last_reminder'];
+const PDF_TENANT_ID = /^[0-9a-f]{24}$/i;
+const PDF_TERM = /^\d{4,10}$/;
 
 // issue #398: a file document's url is a path inside the upload folder of its own Realm (`<name>-<realm id>/…`, as the
 // upload route builds it): relative, no empty, `.` or `..` segment, no backslash or NUL, and a first folder that ends
@@ -273,6 +282,10 @@ export default function () {
     Middlewares.asyncWrapper(async (req, res) => {
       try {
         logger.debug(`generate pdf file for ${JSON.stringify(req.params)}`);
+        const { document, id, term } = req.params;
+        if (!PDF_DOCUMENT_TYPES.includes(document) || !PDF_TENANT_ID.test(id) || !PDF_TERM.test(term)) {
+          throw new Error('document not found');
+        }
         // the realm the middleware authorized, read with the tenant (issue #396)
         const authorizedRealmId = req.realm ? req.realm._id : undefined;
         const pdfFile = await pdf.generate(req.params.document, { ...req.params, realmId: authorizedRealmId });
