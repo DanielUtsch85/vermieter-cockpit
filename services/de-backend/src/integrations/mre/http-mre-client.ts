@@ -105,10 +105,26 @@ const rentTermDto = z.object({
     }),
   ),
 });
-/** `GET /rents/:year/:month`: of each rent only the Tenant's `_id`, its term and its amount due are read. */
+/**
+ * `GET /rents/:year/:month`: of each rent only the Tenant's `_id`, its term, its amount due and MRE's own state of the
+ * term (`status`, `totalAmount`, `balance`, `payment`; api-design.md §37.9 rule 3) are read. The occupant, the payments,
+ * `emailStatus` and the rest are dropped unread.
+ */
 const monthDto = z.object({
-  rents: zod3.array(z.object({ _id: z.string().regex(/^[0-9a-f]{24}$/), term: zod3.integer(), totalWithoutBalanceAmount: zod3.number() })),
+  rents: zod3.array(
+    z.object({
+      _id: z.string().regex(/^[0-9a-f]{24}$/),
+      term: zod3.integer(),
+      totalWithoutBalanceAmount: zod3.number(),
+      status: z.enum(['', 'paid', 'partiallypaid', 'notpaid']),
+      totalAmount: zod3.number(),
+      balance: zod3.number(),
+      payment: zod3.number(),
+    }),
+  ),
 });
+/** MRE's `status` (`frontdata.js` `toRentData`) to §37.9's state; any other value fails the parse above. */
+const MRE_TERM_STATE = { '': 'NOT_DUE', paid: 'PAID', partiallypaid: 'PARTIALLY_PAID', notpaid: 'NOT_PAID' } as const;
 /**
  * A rent term for the write-back's round trip (api-design.md §37.4): the Tenant's `_id`, `vatRatio` and the settlement
  * with each payment value kept as MRE sent it. MRE's `toRentData` always answers `promo`, `notepromo`, `extracharge`
@@ -288,8 +304,15 @@ export class HttpMreClient implements MreClient {
     if (!parsed.success) {
       throw new MreClientError('UNAVAILABLE', `Unexpected MRE month shape at ${parsed.error.issues.map((i) => i.path.join('.')).join(', ')}`);
     }
-    const rents = parsed.data.rents.map((r) => ({ mreTenantId: r._id, term: String(r.term), amountDue: toCents(r.totalWithoutBalanceAmount) }));
-    if (rents.some((r) => r.amountDue === undefined || !/^\d{10}$/.test(r.term))) throw new MreClientError('UNAVAILABLE', 'Unexpected MRE month amount');
+    const rents = parsed.data.rents.map((r): MreMonthRent | undefined => {
+      // Each amount rounded to the cent on its own before anything is summed (§37.9 edge case 8).
+      const [amountDue, totalAmount, balance, payment] = [r.totalWithoutBalanceAmount, r.totalAmount, r.balance, r.payment].map(toCents);
+      const term = String(r.term);
+      if (amountDue === undefined || totalAmount === undefined || balance === undefined || payment === undefined || !/^\d{10}$/.test(term)) return undefined;
+      return { mreTenantId: r._id, term, amountDue, mre: { state: MRE_TERM_STATE[r.status], totalAmount, balance, payment } };
+    });
+    // No partial list (§37.8): one rent that does not read makes the whole month UNAVAILABLE.
+    if (rents.some((r) => r === undefined)) throw new MreClientError('UNAVAILABLE', 'Unexpected MRE month amount');
     return rents as MreMonthRent[];
   }
 

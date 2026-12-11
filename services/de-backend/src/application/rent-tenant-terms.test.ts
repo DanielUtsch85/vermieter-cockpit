@@ -50,7 +50,12 @@ function harness(options: {
   return { run, monthsRead, deReads };
 }
 
-const rent = (mreTenantId: string, term: string, amount: string): MreMonthRentView => ({ mreTenantId, term, amountDue: eur(amount) });
+const rent = (mreTenantId: string, term: string, amount: string): MreMonthRentView => ({
+  mreTenantId,
+  term,
+  amountDue: eur(amount),
+  mre: { state: 'NOT_PAID', totalAmount: eur(amount), balance: eur('0.00'), payment: eur('0.00') },
+});
 
 describe('getTenantTerms (§37.7 (b))', () => {
   it('AVAILABLE: a term on both sides, on the MRE side only and on the DE side only (inMre false), newest first', async () => {

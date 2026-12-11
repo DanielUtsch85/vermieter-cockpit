@@ -19,4 +19,6 @@ export const rentKeys = {
     realmKey(realmId, epoch, 'rent-reconciliations', 'tenant-terms', mreTenantId, from, to),
   /** #440: every term of a month (§37.8). */
   month: (realmId: string, epoch: number, month: string) => realmKey(realmId, epoch, 'rent-reconciliations', 'month', month),
+  /** §37.9: the Tenants' names from MRE's own list, read in the browser only and kept in this cache (never in storage). */
+  tenantNames: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'mre-tenant-names'),
 };

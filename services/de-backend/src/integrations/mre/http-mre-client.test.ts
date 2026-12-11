@@ -30,6 +30,19 @@ async function startStub(status: number, body: string, delayMs = 0): Promise<{ u
 const PROPERTY_A = '6512f0c2a1b2c3d4e5f60718';
 const PROPERTY_B = '6512f0c2a1b2c3d4e5f60719';
 const TENANT_A = '6512f0c2a1b2c3d4e5f60a01';
+/** A rent of MRE's month answer with its state (§37.9), the occupant included; a field set to undefined is left out. */
+const monthRent = (over: Record<string, unknown>) =>
+  JSON.stringify({
+    _id: TENANT_A,
+    term: 2027010100,
+    totalWithoutBalanceAmount: 800,
+    status: 'notpaid',
+    totalAmount: 800,
+    balance: 0,
+    payment: 0,
+    occupant: { name: 'Tina' },
+    ...over,
+  });
 const CELLAR = '6512f0c2a1b2c3d4e5f6071a';
 // Realm C for the lease's properties of a term (#368, §37.6), with its own member so realm-a's reads stay as they are.
 const TENANT_C1 = '6512f0c2a1b2c3d4e5f60c01';
@@ -325,10 +338,41 @@ describe('HttpMreClient against a fake MRE', () => {
     expect(await client.readRentTerm(token, 'realm-a', TENANT_A, '2027030100')).toBeUndefined();
   });
 
-  it('listRentTerms reads GET /rents/:year/:month of the Realm: Tenant, term and amount due only; a foreign Realm is FORBIDDEN', async () => {
+  it('listRentTerms maps each MRE status and rounds each amount to the cent on its own, half up (§37.9 edge case 8)', async () => {
+    const rents = [
+      monthRent({ status: 'paid', totalAmount: 0, balance: -800, payment: 0 }),
+      monthRent({ status: 'partiallypaid', totalAmount: 800.005, balance: 0.1 + 0.2, payment: 399.994 }),
+      monthRent({ status: 'notpaid' }),
+      monthRent({ status: '' }),
+    ];
+    const stub = await startStub(200, `{"rents":[${rents.join(',')}]}`);
+    try {
+      const read = await new HttpMreClient({ apiBaseUrl: stub.url, timeoutMs: 2000 }).listRentTerms('a.b.c', 'r', 2027, 1);
+      expect(read.map((r) => [r.mre.state, r.mre.totalAmount.amount, r.mre.balance.amount, r.mre.payment.amount])).toEqual([
+        ['PAID', '0.00', '-800.00', '0.00'],
+        ['PARTIALLY_PAID', '800.01', '0.30', '399.99'],
+        ['NOT_PAID', '800.00', '0.00', '0.00'],
+        ['NOT_DUE', '800.00', '0.00', '0.00'],
+      ]);
+      expect(JSON.stringify(read)).not.toMatch(/Tina/);
+    } finally {
+      stub.close();
+    }
+  });
+
+  it('listRentTerms reads GET /rents/:year/:month of the Realm: Tenant, term, amount due and MRE state only; a foreign Realm is FORBIDDEN', async () => {
     const token = signJwt({ account: { email: 'anna@example.com' } });
     const rents = await client.listRentTerms(token, 'realm-a', 2027, 2);
-    expect(rents).toEqual([{ mreTenantId: TENANT_A, term: '2027020100', amountDue: Money.of('800.00', 'EUR') }]);
+    const eur = (amount: string) => Money.of(amount, 'EUR');
+    expect(rents).toEqual([
+      {
+        mreTenantId: TENANT_A,
+        term: '2027020100',
+        amountDue: eur('800.00'),
+        // 500 + (0.1 + 0.2) paid of 799.9999999999999: each rounded on its own.
+        mre: { state: 'PARTIALLY_PAID', totalAmount: eur('800.00'), balance: eur('0.00'), payment: eur('500.30') },
+      },
+    ]);
     expect(mre.requests.at(-1)).toMatchObject({ path: '/api/v2/rents/2027/02', organizationid: 'realm-a' });
     expect(JSON.stringify(rents)).not.toMatch(/not read by DE|tenant@example.com/);
     expect(await client.listRentTerms(token, 'realm-a', 2027, 3)).toEqual([]);
@@ -514,6 +558,14 @@ describe('HttpMreClient failure handling', () => {
     ['a rent without _id', '{"rents":[{"term":2027010100,"totalWithoutBalanceAmount":800,"occupant":{"name":"Tina"}}]}'],
     ['an amount as text', '{"rents":[{"_id":"6512f0c2a1b2c3d4e5f60a01","term":2027010100,"totalWithoutBalanceAmount":"800","occupant":{"name":"Tina"}}]}'],
     ['a non-finite amount', '{"rents":[{"_id":"6512f0c2a1b2c3d4e5f60a01","term":2027010100,"totalWithoutBalanceAmount":1e400,"occupant":{"name":"Tina"}}]}'],
+    ['an unknown status (§37.9)', `{"rents":[${monthRent({ status: 'overdue' })}]}`],
+    ['a status of another case', `{"rents":[${monthRent({ status: 'PAID' })}]}`],
+    ['no status', `{"rents":[${monthRent({ status: undefined })}]}`],
+    ['no totalAmount', `{"rents":[${monthRent({ totalAmount: undefined })}]}`],
+    ['a balance as text', `{"rents":[${monthRent({ balance: '0' })}]}`],
+    ['a null payment', `{"rents":[${monthRent({ payment: null })}]}`],
+    ['a non-finite payment', `{"rents":[${monthRent({}).replace('"payment":0', '"payment":1e400')}]}`],
+    ['one good rent and one with an unknown status: no partial list', `{"rents":[${monthRent({})},${monthRent({ status: 'x' })}]}`],
   ])('listRentTerms: %s → UNAVAILABLE, without the body in the message', async (_label, body) => {
     const stub = await startStub(200, body);
     try {

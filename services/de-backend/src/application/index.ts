@@ -513,6 +513,7 @@ export type {
   ConfirmReconciliation,
   MreMonthReader,
   MreMonthRentView,
+  MreTermStateView,
   RejectReconciliation,
   SuggestReconciliations,
   MreStatus,

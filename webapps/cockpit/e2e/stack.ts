@@ -245,3 +245,25 @@ export async function mrePayments(s: Seed, term: string): Promise<{ amount: unkn
   const payments = body?.['payments'];
   return Array.isArray(payments) ? payments.map((p: { amount?: unknown; reference?: unknown }) => ({ amount: p.amount, reference: p.reference })) : [];
 }
+
+/** The second Tenant of Realm W (§37.9's browser case, VC-X-94): a synthetic name, created only for the month view. */
+export const SECOND_TENANT_NAME = 'E2E Zweiter Mieter';
+
+/**
+ * A second Tenant in Realm W on the second property, leased from October 2026 at 500,00 with no charges, created through
+ * MRE's API right before the month view, so the steps before it see the seed's one Tenant only.
+ */
+export async function addSecondTenant(s: Seed): Promise<string> {
+  const token = idOf(await call(MRE, 'POST', '/authenticator/landlord/signin', { json: { email: s.admin, password: s.password } }), 'accessToken');
+  const properties = await fetch(`${MRE}/properties`, { headers: { authorization: `Bearer ${token}`, organizationid: s.realmW.id } }).then(
+    (r) => r.json() as Promise<unknown>,
+  );
+  const second = (properties as { _id: string; name: string }[]).find((p) => p.name === SECOND_PROPERTY_NAME);
+  if (second === undefined) throw new Error('second property missing');
+  const tenant = await call(MRE, 'POST', '/tenants', {
+    token,
+    realm: s.realmW.id,
+    json: { name: SECOND_TENANT_NAME, beginDate: '01/10/2026', endDate: '30/09/2027', properties: [{ propertyId: second._id, rent: 500, expenses: [] }] },
+  });
+  return idOf(tenant, '_id');
+}

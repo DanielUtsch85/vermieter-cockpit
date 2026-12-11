@@ -69,6 +69,17 @@ export interface FakeRealm {
 export interface FakeRentTerm {
   totalWithoutBalanceAmount?: unknown;
   payments?: unknown;
+  /** The balance carried into the term; 0 by default. */
+  balance?: unknown;
+  /**
+   * MRE's `status`, `totalAmount` and `payment` (§37.9). By default computed as `toRentData` does: `totalAmount` is the
+   * amount due plus the balance, `payment` the sum of the payments, `status` `paid`, `partiallypaid` or `notpaid`.
+   * MRE's `''` for a term after the current month depends on the clock, so the fake sends it only when given; the
+   * contract test pins it against the image. Given values are sent as given.
+   */
+  status?: unknown;
+  totalAmount?: unknown;
+  payment?: unknown;
   /** The Tenant's `vatRatio`, kept per term here. */
   vatRatio?: number;
   /** Settlement discounts (`promo`) and debts (`extracharge`), net amounts as stored. */
@@ -103,6 +114,7 @@ function termView(tenantId: string, term: number, fields: FakeRentTerm = {}): Re
     year: Number(String(term).slice(0, 4)),
     totalWithoutBalanceAmount: fields.totalWithoutBalanceAmount ?? 800,
     payments: fields.payments ?? [],
+    ...mreState(fields),
     promo: gross(promo),
     notepromo: (fields.discounts ?? []).map((d) => `${d.description}\n`).join(''),
     extracharge: gross(extracharge),
@@ -111,6 +123,24 @@ function termView(tenantId: string, term: number, fields: FakeRentTerm = {}): Re
     vatRatio: vat,
     occupant: { _id: tenantId, name: 'not read by DE', contacts: [{ email: 'tenant@example.com' }] },
   };
+}
+
+/** `toRentData`'s `status`, `totalAmount`, `balance` and `payment` (MRE `479d0ad`, `frontdata.js`), unless given; no clock. */
+function mreState(fields: FakeRentTerm): Record<string, unknown> {
+  const due = typeof fields.totalWithoutBalanceAmount === 'number' ? fields.totalWithoutBalanceAmount : 800;
+  const balance = fields.balance ?? 0;
+  const paid = Array.isArray(fields.payments)
+    ? fields.payments.reduce((sum: number, p: { amount?: unknown }) => sum + (typeof p.amount === 'number' ? p.amount : 0), 0)
+    : 0;
+  const totalAmount = fields.totalAmount ?? (typeof balance === 'number' ? due + balance : due);
+  const payment = fields.payment ?? paid;
+  const computed =
+    typeof totalAmount === 'number' && typeof payment === 'number' && (totalAmount <= 0 || payment - totalAmount >= 0)
+      ? 'paid'
+      : typeof payment === 'number' && payment > 0
+        ? 'partiallypaid'
+        : 'notpaid';
+  return { status: fields.status ?? computed, totalAmount, balance, payment };
 }
 
 export async function startFakeMre(realms: FakeRealm[]): Promise<FakeMre> {

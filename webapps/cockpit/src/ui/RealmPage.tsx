@@ -1,3 +1,4 @@
+import { listMreTenantNames } from '../api/tenant-names';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { createDeClient } from '../api/client';
@@ -93,6 +94,7 @@ function AreaContent(props: {
   readonly health: HealthDto;
   readonly renewedAt: Date | undefined;
 }) {
+  const session = useSession();
   switch (props.area.id) {
     case 'uebersicht':
       if (props.setup === 'konto') return <AccountSetup client={props.client} realmId={props.realmId} epoch={props.epoch} />;
@@ -123,6 +125,8 @@ function AreaContent(props: {
           rentTerm={props.rentTerm}
           rentMonth={props.rentMonth}
           search={props.search ?? ''}
+          realmName={props.realmName}
+          readTenantNames={(signal) => listMreTenantNames(session, props.realmId, undefined, signal)}
         />
       );
     case 'finanzierung':

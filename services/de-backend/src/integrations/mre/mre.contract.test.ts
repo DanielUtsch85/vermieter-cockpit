@@ -305,6 +305,9 @@ describe.skipIf(apiUrl === undefined)('MRE landlord API contract (pinned baselin
         .find((t) => t._id === tenantId);
       // toOccupantData: `delete occupant.rents` (review of #138's first CI run).
       expect(tenant).not.toHaveProperty('rents');
+      // §37.9: the cockpit labels a row with the Tenant's `name` and the `name` of its first property's record,
+      // read in the browser only (webapps/cockpit/src/api/tenant-names.ts); the DE backend never reads either.
+      expect(tenant).toMatchObject({ name: 'Mieter Aufteilung', properties: [{ property: expect.objectContaining({ name: 'Wohnung Aufteilung' }) }] });
       expect(tenant).toMatchObject({
         frequency: 'months',
         properties: [
@@ -404,11 +407,10 @@ describe.skipIf(apiUrl === undefined)('MRE landlord API contract (pinned baselin
         .parse(json).rents;
       expect(rents.find((r) => r._id === tenantId)).toMatchObject({ term: 2027040100, totalWithoutBalanceAmount: 800 });
       const client = new HttpMreClient({ apiBaseUrl: base, timeoutMs: 5000 });
-      expect(await client.listRentTerms(await token(), realmA, 2027, 4)).toContainEqual({
-        mreTenantId: tenantId,
-        term: '2027040100',
-        amountDue: Money.of('800.00', 'EUR'),
-      });
+      // `mre` depends on today's date for a 2027 term; the §37.9 block below pins it on terms that do not.
+      expect(await client.listRentTerms(await token(), realmA, 2027, 4)).toContainEqual(
+        expect.objectContaining({ mreTenantId: tenantId, term: '2027040100', amountDue: Money.of('800.00', 'EUR') }),
+      );
       expect((await client.listRentTerms(await token(), realmB, 2027, 4)).map((r) => r.mreTenantId)).not.toContain(tenantId);
     });
 
@@ -487,6 +489,83 @@ describe.skipIf(apiUrl === undefined)('MRE landlord API contract (pinned baselin
       expect(verifyRemoved(read, after, payment)).toBe('OK');
       expect(storedPayments(after.payments)).toEqual([{ date: '01/06/2027', amount: 150, type: 'cash', reference: '', description: 'Bar' }]);
       expect(after).toMatchObject({ promo: 5, notepromo: 'Rabatt\n', description: 'Juni' });
+    });
+  });
+
+  describe("the month read for the rents month view (§37.9, VC-X-94): MRE's status, totalAmount, balance and payment", () => {
+    // Terms in 2025 are always at or before the current month and terms in 2099 always after it, whatever day the
+    // suite runs, so MRE's date-dependent `status` is pinned without a clock.
+    let pastId = '';
+    let futureId = '';
+
+    beforeAll(async () => {
+      const t = await token();
+      const property = await call('/properties', { method: 'POST', token: t, realm: realmA, body: { type: 'apartment', name: 'Wohnung Monat', price: 800 } });
+      expect(property.status).toBe(200);
+      const propertyId = propertyContract.parse(property.json)._id;
+      const tenant = async (name: string, beginDate: string, endDate: string) => {
+        const { status, json } = await call('/tenants', {
+          method: 'POST',
+          token: t,
+          realm: realmA,
+          body: { name, beginDate, endDate, properties: [{ propertyId, rent: 800, expenses: [] }] },
+        });
+        expect(status).toBe(200);
+        return z.object({ _id: z.string().regex(/^[0-9a-f]{24}$/) }).parse(json)._id;
+      };
+      pastId = await tenant('Mieter Vergangen', '01/01/2025', '31/03/2025');
+      futureId = await tenant('Mieter Zukunft', '01/01/2099', '31/01/2099');
+      // 1000.00 paid on January's 800.00: February starts with a credit (balance < 0) and has no payment of its own.
+      const paid = await call(`/rents/payment/${pastId}/2025010100`, {
+        method: 'PATCH',
+        token: t,
+        realm: realmA,
+        body: { _id: pastId, payments: [{ date: '03/01/2025', amount: 1000, type: 'transfer', reference: 'contract-month' }] },
+      });
+      expect(paid.status).toBe(200);
+    });
+
+    const raw = async (year: number, month: number, tenantId: string) => {
+      const { status, json } = await call(`/rents/${year}/${String(month).padStart(2, '0')}`, { token: await token(), realm: realmA });
+      expect(status).toBe(200);
+      const rents = z.object({ rents: z.array(z.object({ _id: z.string() }).passthrough()) }).parse(json).rents;
+      return rents.find((r) => r._id === tenantId);
+    };
+    const eur = (amount: string) => Money.of(amount, 'EUR');
+
+    it("status '' for a term after the current month, with totalAmount, balance and payment still sent; read as NOT_DUE", async () => {
+      expect(await raw(2099, 1, futureId)).toMatchObject({ status: '', totalAmount: 800, balance: 0, payment: 0, totalWithoutBalanceAmount: 800 });
+      const client = new HttpMreClient({ apiBaseUrl: base, timeoutMs: 5000 });
+      expect((await client.listRentTerms(await token(), realmA, 2099, 1)).find((r) => r.mreTenantId === futureId)).toEqual({
+        mreTenantId: futureId,
+        term: '2099010100',
+        amountDue: eur('800.00'),
+        mre: { state: 'NOT_DUE', totalAmount: eur('800.00'), balance: eur('0.00'), payment: eur('0.00') },
+      });
+    });
+
+    it('a term paid in full is paid; the next term carries the credit (balance < 0) with an empty payments[]; the one after carries a debit', async () => {
+      expect(await raw(2025, 1, pastId)).toMatchObject({ status: 'paid', totalAmount: 800, balance: 0, payment: 1000 });
+      expect(await raw(2025, 2, pastId)).toMatchObject({ status: 'notpaid', totalAmount: 600, balance: -200, payment: 0, payments: [] });
+      expect(await raw(2025, 3, pastId)).toMatchObject({ status: 'notpaid', totalAmount: 1400, balance: 600, payment: 0 });
+      const client = new HttpMreClient({ apiBaseUrl: base, timeoutMs: 5000 });
+      const read = async (month: number) => (await client.listRentTerms(await token(), realmA, 2025, month)).find((r) => r.mreTenantId === pastId)?.mre;
+      expect(await read(1)).toEqual({ state: 'PAID', totalAmount: eur('800.00'), balance: eur('0.00'), payment: eur('1000.00') });
+      expect(await read(2)).toEqual({ state: 'NOT_PAID', totalAmount: eur('600.00'), balance: eur('-200.00'), payment: eur('0.00') });
+      expect(await read(3)).toEqual({ state: 'NOT_PAID', totalAmount: eur('1400.00'), balance: eur('600.00'), payment: eur('0.00') });
+    });
+
+    it('a part payment is partiallypaid and read as PARTIALLY_PAID', async () => {
+      const paid = await call(`/rents/payment/${pastId}/2025030100`, {
+        method: 'PATCH',
+        token: await token(),
+        realm: realmA,
+        body: { _id: pastId, payments: [{ date: '03/03/2025', amount: 100, type: 'transfer', reference: 'contract-month' }] },
+      });
+      expect(paid.status).toBe(200);
+      expect(await raw(2025, 3, pastId)).toMatchObject({ status: 'partiallypaid', totalAmount: 1400, payment: 100 });
+      const client = new HttpMreClient({ apiBaseUrl: base, timeoutMs: 5000 });
+      expect((await client.listRentTerms(await token(), realmA, 2025, 3)).find((r) => r.mreTenantId === pastId)?.mre.state).toBe('PARTIALLY_PAID');
     });
   });
 });
