@@ -1,0 +1,57 @@
+# Angaben, die NUR Menschen festlegen. Die Skill-Anleitung erfindet hier nichts.
+# Leere Felder erscheinen im PDF als "offen", nicht als ausgedachter Wert.
+
+freigabe:
+  # Name des Projektinhabers und Datum, sobald er diesen Stand freigegeben hat.
+  # Solange leer, trägt jede Seite den Vermerk "Entwurf – nicht freigegeben".
+  freigegeben_von: ""
+  freigegeben_am: ""
+
+kontakt:
+  name: ""          # wer präsentiert / Ansprechpartner
+  email: ""
+  web: "https://danielutsch85.github.io/vermieter-cockpit/"
+
+team: []            # Liste von {name: "", rolle: "", hintergrund: ""}; leer = "offen"
+
+geschaeftsmodell:
+  entschieden: false
+  beschreibung: ""  # erst ausfüllen, wenn der Projektinhaber entschieden hat
+
+ask:
+  betrag: ""        # z. B. "250.000 €" – nur vom Projektinhaber
+  verwendung: []    # Liste kurzer Punkte
+  laufzeit: ""
+
+# Marktzahlen: nur mit Quelle und Abrufdatum. Beim Aktualisieren neu prüfen.
+markt:
+  - wert: "16,1 Mio."
+    text: "Wohnungen werden von privaten Kleinvermietern angeboten"
+    quelle: "IW Köln, Gutachten „Private Vermieter in Deutschland“, 26.06.2025 (Zensus 2022, SOEP)"
+    url: "https://www.iwkoeln.de/studien/christian-oberst-pekka-sagner-michael-voigtlaender-private-vermieter-in-deutschland.html"
+    abgerufen: "2026-12-11"
+  - wert: "64,4 %"
+    text: "des Mietwohnungsbestands entfallen auf private Kleinvermieter"
+    quelle: "IW Köln, Gutachten „Private Vermieter in Deutschland“, 26.06.2025"
+    url: "https://www.iwkoeln.de/fileadmin/user_upload/Studien/Gutachten/PDF/2025/Gutachten-Private-Vermieter-in-Deutschland.pdf"
+    abgerufen: "2026-12-11"
+  - wert: "ca. 5,2 Mio."
+    text: "Privatpersonen vermieten Wohnraum"
+    quelle: "Haus & Grund, Vermieterbefragung 2025"
+    url: "https://www.hausundgrund.de/politik/daten-und-fakten/vermieterbefragung"
+    abgerufen: "2026-12-11"
+  - wert: "56,3 %"
+    text: "der befragten Haus-&-Grund-Mitglieder vermieten 1 bis 5 Wohneinheiten"
+    quelle: "Haus & Grund, Vermieterbefragung 2025 (Pressekonferenz)"
+    url: "https://www.hausundgrund.de/sites/default/files/downloads/hug-vermieterbefragung2025pressekonferenz.pdf"
+    abgerufen: "2026-12-11"
+
+wettbewerb:
+  - name: "objego"
+    einordnung: "Cloud-Software für private Vermieter mit kleinen Beständen; Nebenkosten, Finanzen, Anlage-V-Vorbereitung"
+  - name: "immocloud"
+    einordnung: "Cloud-Allrounder für private Vermieter und kleine Verwaltungen; Mieterportal"
+  - name: "vermietet.de"
+    einordnung: "modulare Web-Software für Vermieter und Verwalter"
+  - name: "WISO Vermieter"
+    einordnung: "Vermietersoftware eines Steuersoftware-Anbieters"

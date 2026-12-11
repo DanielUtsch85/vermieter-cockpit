@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>{{ c.titel }} – Investoren-Pitch v{{ version }}</title>
+<style>
+@font-face { font-family: "Inter"; src: url("{{ fonts }}/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Space Grotesk"; src: url("{{ fonts }}/space-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 300 700; }
+@font-face { font-family: "IBM Plex Mono"; src: url("{{ fonts }}/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "IBM Plex Mono"; src: url("{{ fonts }}/ibm-plex-mono-latin-500-normal.woff2") format("woff2"); font-weight: 500; }
+@page { size: 297mm 167mm; margin: 0; }
+:root {
+  --bg: #F5F7F9; --surface: #FFFFFF; --text: #16243A; --muted: #526278; --border: #DDE5ED;
+  --primary: #087F79; --primary-dark: #065F5B; --primary-soft: #E6F3F2;
+  --warn-text: #805300; --warn-bg: #FFF3D8; --info-text: #315A7A; --info-bg: #EDF4FA;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { font-family: "Inter", system-ui, sans-serif; color: var(--text); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.slide { width: 297mm; height: 167mm; padding: 13mm 16mm 11mm; position: relative; overflow: hidden; background: var(--bg); page-break-after: always; display: flex; flex-direction: column; }
+.slide:last-child { page-break-after: auto; }
+h1, h2, h3 { font-family: "Space Grotesk", "Inter", sans-serif; letter-spacing: -0.01em; }
+h2 { font-size: 23pt; font-weight: 600; line-height: 1.1; margin-bottom: 2.5mm; }
+.kicker { font-family: "IBM Plex Mono", monospace; font-size: 8pt; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--primary); margin-bottom: 2mm; }
+.lead { font-size: 12.5pt; color: var(--muted); max-width: 215mm; line-height: 1.45; margin-bottom: 6mm; }
+.foot { position: absolute; left: 16mm; right: 16mm; bottom: 5mm; display: flex; justify-content: space-between; font-family: "IBM Plex Mono", monospace; font-size: 6.5pt; color: var(--muted); }
+.draft { position: absolute; top: 5mm; right: 16mm; font-family: "IBM Plex Mono", monospace; font-size: 7pt; font-weight: 500; color: var(--warn-text); background: var(--warn-bg); padding: 1mm 2.5mm; border-radius: 1.5mm; }
+.grid { display: grid; gap: 4mm; }
+.g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
+.card { background: var(--surface); border: 0.3mm solid var(--border); border-radius: 3mm; padding: 4.5mm 5mm; }
+.card h3 { font-size: 12.5pt; font-weight: 600; margin-bottom: 1.5mm; }
+.card p { font-size: 10.2pt; line-height: 1.45; color: var(--muted); }
+.accent { border-top: 1.2mm solid var(--primary); }
+/* title */
+.title { background: var(--text); color: #fff; }
+.title .brand { font-family: "IBM Plex Mono", monospace; font-size: 8pt; letter-spacing: 0.1em; text-transform: uppercase; color: #7FD3CD; }
+.title h1 { font-size: 34pt; font-weight: 600; line-height: 1.05; margin: 7mm 0 2mm; }
+.title .sub { font-size: 14pt; color: #C9D4E0; margin-bottom: 7mm; }
+.pitch { background: rgba(255,255,255,0.06); border-left: 1.4mm solid #2BB3A9; border-radius: 0 3mm 3mm 0; padding: 6mm 8mm; font-size: 12.2pt; line-height: 1.55; color: #EAF0F6; max-width: 240mm; }
+.title .claim { margin-top: auto; font-family: "Space Grotesk", sans-serif; font-size: 13pt; color: #7FD3CD; }
+.title .foot { color: #8FA0B4; }
+/* numbers */
+.num { font-family: "Space Grotesk", sans-serif; font-size: 26pt; font-weight: 600; color: var(--primary); line-height: 1; }
+.numlabel { font-size: 9.4pt; color: var(--muted); margin-top: 1.5mm; line-height: 1.35; }
+.stat { background: var(--surface); border: 0.3mm solid var(--border); border-radius: 3mm; padding: 4mm 4.5mm; }
+ul.check { list-style: none; columns: 2; column-gap: 8mm; }
+ul.check li { font-size: 10.4pt; line-height: 1.4; padding: 0 0 2mm 5.5mm; position: relative; break-inside: avoid; }
+ul.check li::before { content: ""; position: absolute; left: 0; top: 1.4mm; width: 2.4mm; height: 2.4mm; border-radius: 50%; background: var(--primary); }
+.note { font-size: 9.2pt; line-height: 1.4; color: var(--info-text); background: var(--info-bg); border-radius: 2mm; padding: 2.5mm 3.5mm; margin-top: 2.5mm; }
+/* flow */
+.flow { display: flex; align-items: center; gap: 3mm; margin-bottom: 6mm; }
+.flow .src { background: var(--text); color: #fff; border-radius: 3mm; padding: 4mm 5mm; font-family: "Space Grotesk", sans-serif; font-size: 12pt; font-weight: 600; white-space: nowrap; }
+.flow .arrow { font-size: 16pt; color: var(--primary); }
+/* table */
+table { width: 100%; border-collapse: collapse; font-size: 10pt; }
+th { text-align: left; font-family: "IBM Plex Mono", monospace; font-size: 7pt; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border-bottom: 0.4mm solid var(--border); padding: 0 3mm 2mm 0; }
+td { padding: 2.4mm 3mm 2.4mm 0; border-bottom: 0.3mm solid var(--border); vertical-align: top; line-height: 1.4; }
+td.strong { font-weight: 600; white-space: nowrap; }
+.src { font-size: 7pt; color: var(--muted); line-height: 1.35; }
+/* roadmap */
+.road { display: grid; grid-template-columns: repeat({{ c.fahrplan|length }}, 1fr); gap: 3mm; margin-top: 3mm; }
+.step { border-top: 1.2mm solid var(--border); padding-top: 3mm; }
+.step.now { border-top-color: var(--primary); }
+.step .k { font-family: "IBM Plex Mono", monospace; font-size: 7.5pt; font-weight: 500; color: var(--primary); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 1.5mm; }
+.step p { font-size: 10pt; line-height: 1.42; }
+.open { color: var(--warn-text); background: var(--warn-bg); border-radius: 1.5mm; padding: 0.6mm 2mm; font-size: 8pt; font-weight: 500; display: inline-block; }
+.big { font-family: "Space Grotesk", sans-serif; font-size: 22pt; font-weight: 600; color: var(--primary); }
+</style>
+</head>
+<body>
+{% set foot %}<div class="foot"><span>{{ c.titel }} · Investoren-Pitch v{{ version }} · {{ datum }}</span><span>Stand des Codes: main {{ f.source.commit }} ({{ f.source.commit_date }})</span></div>{% endset %}
+{% set draft %}{% if not freigegeben %}<div class="draft">Entwurf – nicht vom Projektinhaber freigegeben</div>{% endif %}{% endset %}
+
+<section class="slide title">
+  {{ draft }}
+  <div class="brand">Investoren-Pitch · v{{ version }}</div>
+  <h1>{{ c.titel }}</h1>
+  <div class="sub">{{ c.untertitel }}</div>
+  <div class="pitch">{{ elevator }}</div>
+  <div class="claim">{{ c.kernsatz }}</div>
+  {{ foot }}
+</section>
+
+<section class="slide">
+  {{ draft }}
+  <div class="kicker">Problem</div>
+  <h2>Vermieten ist ein Unternehmen.<br>Die Werkzeuge sind es nicht.</h2>
+  <p class="lead">{{ c.problem.einleitung }}</p>
+  <div class="grid g4">
+    {% for p in c.problem.punkte %}<div class="card accent"><h3>{{ p.titel }}</h3><p>{{ p.text }}</p></div>{% endfor %}
+  </div>
+  {{ foot }}
+</section>
+
+<section class="slide">
+  {{ draft }}
+  <div class="kicker">Lösung</div>
+  <h2>{{ c.kernsatz }}</h2>
+  <p class="lead">{{ c.loesung.einleitung }}</p>
+  <div class="flow"><div class="src">Bankbuchung</div><div class="arrow">→</div>
+    <div class="grid g4" style="flex:1">
+      {% for s in c.loesung.saeulen %}<div class="card"><h3>{{ s.titel }}</h3><p>{{ s.text }}</p></div>{% endfor %}
+    </div>
+  </div>
+  {{ foot }}
+</section>
+
+<section class="slide">
+  {{ draft }}
+  <div class="kicker">Stand der Entwicklung</div>
+  <h2>Der fachliche Kern steht.</h2>
+  <p class="lead" style="margin-bottom:4mm">{{ c.gebaut.einleitung }}</p>
+  <div class="grid g4" style="margin-bottom:5mm">
+    <div class="stat"><div class="num">0–{{ f.phases_implemented_up_to }}</div><div class="numlabel">Entwicklungsphasen umgesetzt, je Phase mit Abnahmetest</div></div>
+    <div class="stat"><div class="num">{{ f.routes }}</div><div class="numlabel">API-Routen im Backend</div></div>
+    <div class="stat"><div class="num">{{ f.test_files }}</div><div class="numlabel">Testdateien, davon {{ f.acceptance_tests }} Ende-zu-Ende-Abnahmetests</div></div>
+    <div class="stat"><div class="num">{{ f.migrations }}</div><div class="numlabel">Datenbank-Migrationen mit Regeln gegen inkonsistente Finanzdaten</div></div>
+  </div>
+  <ul class="check">{% for x in c.gebaut.funktionen %}<li>{{ x }}</li>{% endfor %}</ul>
+  <div class="note">{{ c.gebaut.hinweis_oberflaeche }} {{ c.gebaut.hinweis }}</div>
+  {{ foot }}
+</section>
+
+<section class="slide">
+  {{ draft }}
+  <div class="kicker">Was uns unterscheidet</div>
+  <h2>Gebaut für Vertrauen in jede Zahl.</h2>
+  <p class="lead">Der Fokus liegt nicht auf Mieterverwaltung, sondern auf der finanziellen und steuerlichen Wahrheit einer Immobilie.</p>
+  <div class="grid g2">
+    {% for a in c.anders %}<div class="card accent"><h3>{{ a.titel }}</h3><p>{{ a.text }}</p></div>{% endfor %}
+  </div>
+  {{ foot }}
+</section>
+
+<section class="slide">
+  {{ draft }}
+  <div class="kicker">Markt</div>
+  <h2>Die größte Vermietergruppe Deutschlands.</h2>
+  <p class="lead">Zielgruppe sind private Immobilieninvestoren und Bestandshalter mit einer bis wenigen Einheiten – keine Hausverwaltungen, Makler oder Projektentwickler.</p>
+  <div class="grid g4" style="margin-bottom:5mm">
+    {% for m in i.markt %}<div class="stat"><div class="num">{{ m.wert }}</div><div class="numlabel">{{ m.text }}</div></div>{% endfor %}
+  </div>
+  <div class="src">Quellen: {% for m in i.markt %}[{{ loop.index }}] {{ m.quelle }}, {{ m.url }}, abgerufen {{ m.abgerufen }}{% if not loop.last %} · {% endif %}{% endfor %}</div>
+  {{ foot }}
+</section>
+
+<section class="slide">
+  {{ draft }}
+  <div class="kicker">Wettbewerb</div>
+  <h2>Etablierte Vermietersoftware denkt in Verwaltung.</h2>
+  <p class="lead">Es gibt gute Werkzeuge für Mieter, Nebenkosten und Belege. Unser Schwerpunkt ist ein anderer: Finanzierung, Steuer und Rendite aus einer nachvollziehbaren Datenbasis, selbst gehostet.</p>
+  <table>
+    <tr><th>Anbieter</th><th>Einordnung (öffentliche Selbstdarstellung und Testberichte)</th></tr>
+    {% for w in i.wettbewerb %}<tr><td class="strong">{{ w.name }}</td><td>{{ w.einordnung }}</td></tr>{% endfor %}
+    <tr><td class="strong" style="color:var(--primary)">Vermieter Cockpit DE</td><td>Open Source, selbst gehostet; Bank, Darlehen, WEG, Steuerjahr und AfA in einem Datenmodell, jede Zahl bis zur Buchung erklärbar</td></tr>
+  </table>
+  {{ foot }}
+</section>
+
+<section class="slide">
+  {{ draft }}
+  <div class="kicker">Geschäftsmodell</div>
+  {% if i.geschaeftsmodell.entschieden and i.geschaeftsmodell.beschreibung %}
+  <h2>So verdienen wir Geld.</h2>
+  <p class="lead">{{ i.geschaeftsmodell.beschreibung }}</p>
+  {% else %}
+  <h2>Offener Kern – das Modell ist noch zu entscheiden.</h2>
+  <p class="lead">Der Code steht unter MIT-Lizenz und bleibt offen. Das Geschäftsmodell ist <span class="open">offen – Entscheidung des Projektinhabers</span>. Denkbare Optionen:</p>
+  <div class="grid g2">
+    {% for o in c.geschaeftsmodell_optionen %}<div class="card"><p style="color:var(--text);font-size:10pt">{{ o }}</p></div>{% endfor %}
+  </div>
+  {% endif %}
+  {{ foot }}
+</section>
+
+<section class="slide">
+  {{ draft }}
+  <div class="kicker">Fahrplan</div>
+  <h2>Erst nutzen und ordnen, dann vereinen, dann ausbauen.</h2>
+  <div class="road">
+    {% for s in c.fahrplan %}<div class="step{% if loop.first %} now{% endif %}"><div class="k">{{ s.etappe }}</div><p>{{ s.text }}</p></div>{% endfor %}
+  </div>
+  <div style="margin-top:7mm">
+  <table>
+    <tr><th>Risiko</th><th>Wie wir damit umgehen</th></tr>
+    {% for r in c.risiken %}<tr><td class="strong">{{ r.risiko }}</td><td>{{ r.antwort }}</td></tr>{% endfor %}
+  </table>
+  </div>
+  {{ foot }}
+</section>
+
+<section class="slide">
+  {{ draft }}
+  <div class="kicker">Team und Kapitalbedarf</div>
+  <h2>Was wir suchen.</h2>
+  <div class="grid g2" style="margin-top:3mm">
+    <div class="card">
+      <h3>Team</h3>
+      {% if i.team %}{% for t in i.team %}<p><strong style="color:var(--text)">{{ t.name }}</strong> · {{ t.rolle }}{% if t.hintergrund %} – {{ t.hintergrund }}{% endif %}</p>{% endfor %}
+      {% else %}<p><span class="open">offen</span></p>{% endif %}
+    </div>
+    <div class="card">
+      <h3>Kapitalbedarf</h3>
+      {% if i.ask.betrag %}<div class="big">{{ i.ask.betrag }}</div>{% if i.ask.laufzeit %}<p>Laufzeit: {{ i.ask.laufzeit }}</p>{% endif %}
+        {% for v in i.ask.verwendung %}<p>· {{ v }}</p>{% endfor %}
+      {% else %}<p><span class="open">offen – Entscheidung des Projektinhabers</span></p>{% endif %}
+    </div>
+  </div>
+  <div class="card" style="margin-top:4mm">
+    <h3>Kontakt</h3>
+    <p>{% if i.kontakt.name %}{{ i.kontakt.name }} · {% endif %}{% if i.kontakt.email %}{{ i.kontakt.email }} · {% endif %}{{ i.kontakt.web }}</p>
+  </div>
+  {{ foot }}
+</section>
+</body>
+</html>

@@ -1,0 +1,93 @@
+# Inhalt des Pitches. Die Skill-Anleitung (SKILL.md) passt diesen Text an, wenn sich das Projekt ändert.
+# {{ f.<name> }} setzt eine gemessene Zahl aus facts.json ein (collect_facts.py). Keine Zahl von Hand eintragen.
+
+titel: "Vermieter Cockpit DE"
+untertitel: "Das Betriebssystem für private Immobilieninvestoren"
+
+elevator_pitch: >-
+  In Deutschland stellen private Kleinvermieter rund zwei Drittel aller Mietwohnungen – und führen Mieten, Darlehen,
+  Hausgeld, Belege und die Anlage V meist in Excel, Ordnern und mehreren Apps nebeneinander. Vermieter Cockpit DE macht
+  daraus eine einzige, nachvollziehbare Datenbasis: Jede Buchung wird einmal erfasst und wird automatisch zu Cashflow,
+  Steuer und Rendite – belegbar bis zum Kontoauszug, mit deutschem Steuer- und WEG-Recht im Kern, selbst gehostet und
+  Open Source. Der fachliche Kern ist gebaut und mit {{ f.test_files }} Testdateien abgesichert; als Nächstes kommen eine
+  einheitliche Oberfläche und der erste produktive Betrieb.
+
+kernsatz: "Eine Buchung. Vier Sichten. Jede Zahl erklärbar."
+
+problem:
+  einleitung: "Private Vermieter sind nebenberufliche Unternehmer – mit den Pflichten eines Unternehmens, aber ohne dessen Werkzeuge."
+  punkte:
+    - titel: "Zersplitterte Daten"
+      text: "Kontoauszüge, Mietverträge, Darlehen, Hausgeldabrechnung und Belege liegen an verschiedenen Orten und werden mehrfach gepflegt."
+    - titel: "Steuer als Jahresend-Projekt"
+      text: "Anlage V, AfA, anschaffungsnahe Herstellungskosten und die 10-Tage-Regel werden einmal im Jahr mühsam rekonstruiert."
+    - titel: "Keine echte Rendite-Sicht"
+      text: "Was eine Wohnung nach Zinsen, Tilgung, nicht umlagefähigen Kosten und Steuer wirklich abwirft, weiß kaum jemand genau."
+    - titel: "Werkzeuge denken in Verwaltung"
+      text: "Vermietersoftware verwaltet Mieter und Zahlungen; Finanzierung, Steuer und Investment bleiben getrennte Welten."
+
+loesung:
+  einleitung: "Eine finanzielle Wahrheit, aus der alle fachlichen Sichten abgeleitet werden – statt mehrerer Datensätze und Excel-Dateien."
+  saeulen:
+    - titel: "Vermietung"
+      text: "Objekte, Mieter, Verträge und Mietforderungen über MicroRealEstate (Open Source) als operativen Kern."
+    - titel: "Finanzen"
+      text: "Bankimport ohne Dubletten, exakte Aufteilung jeder Buchung, Darlehen mit Zins und Tilgung, Mietabgleich."
+    - titel: "Steuer"
+      text: "Steuerjahr nach § 11 EStG, Werbungskosten, AfA nach Baujahr, anschaffungsnahe Herstellungskosten, WEG-Gelder."
+    - titel: "Investment"
+      text: "Eigenkapital, Cashflow und Rendite aus denselben Buchungen (geplant, Phase 9)."
+
+gebaut:
+  einleitung: "Kein Konzeptpapier: Der fachliche Kern ist implementiert, getestet und Ende-zu-Ende abgenommen."
+  funktionen:
+    - "Bankimport (CSV) mit Dubletten-Erkennung und Vorlagen je Bank"
+    - "Kassenbuch: Buchungen aufteilen, bestätigen, stornieren, korrigieren – mit Prüfpfad"
+    - "Mietabgleich gegen offene Mieten, Rückschreiben der Zahlung an MicroRealEstate"
+    - "Erwerb, Eigentumsanteile über Zeiträume, Grund-/Gebäude-Aufteilung"
+    - "Darlehen mit Zahlungsplan, Restschuld und Zuordnung zu mehreren Objekten"
+    - "Kautionen, WEG mit Wirtschaftsplan, Hausgeld und Abrechnung"
+    - "Steuerjahr je Objekt und Eigentümer (Anlage V), AfA als Vorschau"
+    - "Export: Kassenbuch als CSV, Objektakte als JSON"
+  hinweis_oberflaeche: "Alle Funktionen sind über die API nutzbar. In der Oberfläche fertig sind Buchungen, Import, Mietabgleich, Einrichtung, Darlehen und Kassenbuch-Export; Eigentum, Erwerb, Kautionen, WEG, Steuerjahr und AfA folgen."
+  hinweis: "Die Aufzeichnung der AfA ist bewusst abgeschaltet, bis ein Steuerberater die Regeln schriftlich bestätigt hat. Bis dahin ist die AfA eine Vorschau."
+
+anders:
+  - titel: "Nachvollziehbarkeit als Prinzip"
+    text: "Jede Zahl lässt sich bis zur einzelnen Buchung und zur Regel zurückverfolgen; Regeln sind versioniert."
+  - titel: "Deutsches Recht im Kern"
+    text: "§ 11 EStG, AfA, anschaffungsnahe Herstellungskosten, WEG – spezifiziert, getestet und mündlich mit einem Steuerberater durchgesprochen; die schriftliche Bestätigung steht aus."
+  - titel: "Exakte Geldarithmetik"
+    text: "Keine Fließkommazahlen; Eigentumsanteile als exakte Brüche; Datenbank-Regeln gegen inkonsistente Finanzdaten."
+  - titel: "Daten gehören dem Eigentümer"
+    text: "Selbst gehostet, Open Source (MIT), keine Cloud-Pflicht; Export jederzeit."
+
+fahrplan:
+  - etappe: "Jetzt"
+    text: "Testumgebung mit stündlichem Deploy und Rücksprung; Abläufe von Anfang bis Ende durchspielen"
+  - etappe: "Nächste Schritte"
+    text: "Orientierung schaffen (Landkarte, kleinere Dokumente); einheitliche Begriffe („Objekt“)"
+  - etappe: "Eine Oberfläche"
+    text: "Das Cockpit wird schrittweise die eine Oberfläche; MicroRealEstate bleibt im Hintergrund (Entscheidung des Projektinhabers, 2026-12-10)"
+  - etappe: "Go-live"
+    text: "Erster produktiver Betrieb, Versionsstand v0.1.0; MRE-Upgrade bewerten"
+  - etappe: "Danach"
+    text: "Investment-Auswertungen (Phase 9), Freigabe der AfA-Aufzeichnung in Stufen"
+
+risiken:
+  - risiko: "Steuerliche Korrektheit"
+    antwort: "Regeln spezifiziert und versioniert; Prüfung durch Steuerberater; AfA-Aufzeichnung erst nach schriftlicher Bestätigung"
+  - risiko: "Abhängigkeit von MicroRealEstate"
+    antwort: "Gepinnte, MIT-lizenzierte Version; Sicherheitsfixes als eigene, kleine Overlays; neuere MRE-Versionen stehen unter einer anderen Lizenz und werden nicht übernommen"
+  - risiko: "Zwei Oberflächen heute"
+    antwort: "Beschlossen: schrittweise eine Oberfläche im Cockpit"
+  - risiko: "Umfang vor Nutzung"
+    antwort: "Erst erproben, dann ausbauen; Umfang von Version 1.0 nach den Erkenntnissen festlegen"
+  - risiko: "Noch kein Geschäftsmodell"
+    antwort: "Offen; Optionen siehe Geschäftsmodell – Entscheidung des Projektinhabers"
+
+geschaeftsmodell_optionen:
+  - "Betriebene Version (Managed Hosting) für Vermieter ohne eigenen Server"
+  - "Einrichtung und Support für Selbsthoster"
+  - "Partnerschaften mit Steuerberatern (Export, Mandantenzugang)"
+  - "Zusatzmodule über den offenen Kern hinaus"
