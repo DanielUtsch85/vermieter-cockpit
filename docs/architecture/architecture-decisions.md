@@ -1789,6 +1789,32 @@ The Cockpit is no longer an add-on: about 19,000 lines, about 1,100 tests, a bro
 - **B, take over the MRE landlord app and merge:** reverses the decision of 2026-10-30 and the reason for it; a taken-over MRE user interface is a fork, only a smaller one: taking over MRE code makes this repository responsible for it, and the three overlays already show what responsibility for MRE code costs. Moving the Cockpit into a Next.js app with MRE's conventions is the larger rebuild with the smaller benefit.
 - **Staying with two applications:** leaves the main problem of the proposal unsolved.
 
+## Amendment (VC-X-88): Feasibility of Way C at `479d0ad`
+
+Feasibility check of point 4, 2026-12-11, by reading the code of MRE at `479d0ad` (MIT) and of this repository; no MRE instance was changed, no screen rebuilt. The status of this ADR stays Proposed.
+
+- **Result: feasible.** The landlord app at `479d0ad` (`webapps/landlord/src/pages/[organization]/…`) runs every screen on about 25 REST routes of `/api/v2` (`services/api/src/routes.js`; `/documents` and `/templates` of the `pdfgenerator`, `/authenticator`, through the gateway).
+- **Use, estimated from the code** (stage 0 decides the order):
+  - *Weekly:* the rents month view with its paid and unpaid status, and the dashboard figures. Payment entry itself is already covered by the bank import and the write-back of the Cockpit.
+  - *Monthly:* rent calls and reminders (`POST /emails`, the PDFs), tenant details read-only with the rent history, the lists of tenants and properties.
+  - *Rarely:* editing properties, tenants and leases, templates, the Realm settings, the yearly accounting.
+- **Calls already used and contract-tested by DE:** `GET /realms`, `GET /properties`, `GET /tenants`, `GET /rents/:year/:month`, `GET /rents/tenant/:id/:term`, `PATCH /rents/payment/:id/:term` (`mre.contract.test.ts`). They carry the weekly money workflow.
+- **Calls without a contract test**, each needing one before first use (point 5): `PATCH /properties/:id`, `GET /rents/tenant/:id`, `GET /dashboard`, `GET /leases`, `POST`/`PATCH /tenants`, `POST /emails`, `GET /accounting/:year` and its CSV exports, and the `/documents/*` downloads.
+- **Stability.** The base is frozen (VC-X-06), so a call's behaviour changes only with the image digest or an overlay. What the adapter has to carry:
+  - Write targets come from `_id` in the body, not from the path (`PATCH /rents/payment`, `PATCH /properties`); both are always set to the same value.
+  - Unknown ids answer `500`, not `404`.
+  - Dates are `DD/MM/YYYY` in both directions.
+  - A rent PATCH replaces the whole settlement of its term and recomputes the later terms; `PATCH /tenants/:id` rebuilds the rent schedule.
+  - A tenant holds a copy of its property that a property change does not update.
+  - With the `api` overlay (`realm-398.patch`), `realmId` is removed from every body and a top-level `$` key is refused with `422`; the Cockpit sends plain bodies.
+- **Write path for VC-X-91:** `PATCH /api/v2/properties/:id` with `{"_id": "<id>", "type": "<value>"}` is enough. The handler updates by `realmId` and `_id` with a body without operators, which Mongoose applies as `$set`, so fields not sent stay as they are; `type` is a free string. The MRE property form offers only its eight types: saving such a property there resets a type it does not know.
+- **Suggested order:**
+  1. the rents month view, read-only, on calls already tested;
+  2. the lists of tenants and properties and their details read-only, with the rent history;
+  3. the property editor with `PATCH /properties/:id`, contract-tested, which also carries VC-X-91;
+  4. rent calls, reminders and PDFs;
+  5. editing tenants and leases last, spec-first, because of the recomputed rent schedule.
+
 ## Deutsche Fassung
 
 **Titel:** Eine Oberfläche: Das Cockpit baut die MRE-Bildschirme schrittweise nach.
@@ -1808,6 +1834,30 @@ The Cockpit is no longer an add-on: about 19,000 lines, about 1,100 tests, a bro
 **Folgen.** Hier liegt nichts von MREs Oberfläche, die Pflege der MRE-Basis (VC-X-06) bleibt also allein eine Frage der Backend-Dienste und ihrer API. Ein Upgrade auf MRE 1.x gibt es nicht: Die MIT-Linie von upstream endet am gepinnten Commit `479d0ad`, die Releases 1.x sind eine neue Codebasis unter der Sustainable Use License, und der Projektinhaber hat sie am 2026-12-10 ausgeschlossen (VC-X-90 dokumentiert die Gründe). Die Sicherheitsverantwortung für MRE-Code wächst nicht, weil hier kein MRE-Oberflächencode liegt. Für noch nicht nachgebaute Bildschirme wechselt der Vermieter weiter den Tab; „eine Anwendung“ wird zuletzt erreicht, Bildschirm für Bildschirm. Das Risiko ist die MRE-API, die kein stabiler öffentlicher Vertrag ist; Pinning und Vertragstests (`mre-integration.md` §49) tragen es, ein Aufruf, der bei einer Änderung der MRE-Images (Digest oder Overlay, VC-X-06) bricht, lässt einen Test scheitern und nicht den Vermieter. MRE-Daten aus dem Cockpit zu schreiben (etwa Mieter oder Verträge) ändert den Integrationsvertrag und folgt jedes Mal dem Spec-first-Ablauf; dieser ADR erlaubt für sich keinen neuen Schreibzugriff auf MRE. **Perspektive (kein nächster Schritt):** MRE 1.x ist ausgeschlossen (Entscheidung des Projektinhabers vom 2026-12-10, Lizenz; `weiterfuehrung.md` §6.1), `479d0ad` bekommt also keine Updates mehr. Weg C ist damit zugleich der Weg aus dieser Abhängigkeit: Langfristig heißt das ein eigenes DE-Modul für Mieter und Verträge. Dieser ADR plant oder spezifiziert davon nichts.
 
 **Verworfene Alternativen.** A, MRE komplett forken: Das Projekt trüge alle MRE-Dienste und ihre Schwachstellen, und die DE-Finanzarchitektur würde in MREs Welt gezogen; schon der Vorschlag schließt das aus. B, die MRE-Vermieter-App übernehmen und zusammenführen: kehrt die Entscheidung vom 2026-10-30 und ihren Grund um; eine übernommene MRE-Oberfläche ist ein Fork, nur kleiner: Mit übernommenem MRE-Code wird dieses Repository für ihn verantwortlich, und die drei Overlays zeigen schon heute, was Verantwortung für MRE-Code kostet. Das Cockpit in eine Next.js-App mit MREs Konventionen zu heben, ist der größere Umbau mit dem kleineren Nutzen. Bei zwei Anwendungen bleiben: lässt das Hauptproblem des Vorschlags ungelöst.
+
+**Ergänzung (VC-X-88): Machbarkeit von Weg C am Stand `479d0ad`.** Machbarkeits-Check nach Punkt 4, 2026-12-11, durch Lesen des MRE-Codes am Stand `479d0ad` (MIT) und dieses Repositorys; keine MRE-Instanz geändert, kein Bildschirm nachgebaut. Der Status bleibt Vorgeschlagen.
+
+- **Ergebnis: machbar.** Die Vermieter-App am Stand `479d0ad` stützt alle Bildschirme auf rund 25 REST-Routen von `/api/v2` (`services/api/src/routes.js`; `/documents` und `/templates` des `pdfgenerator`, `/authenticator`, über das Gateway).
+- **Nutzung, aus dem Code geschätzt** (die Reihenfolge entscheidet Etappe 0):
+  - *Wöchentlich:* die Monatsansicht der Mieten mit bezahlt und offen, dazu die Kennzahlen des Dashboards. Das Erfassen der Zahlungen deckt das Cockpit mit Bankimport und Rückschreiben schon ab.
+  - *Monatlich:* Mietaufforderungen und Mahnungen (`POST /emails`, die PDFs), Mieterdetails nur lesend mit dem Mietverlauf, die Listen der Mieter und Objekte.
+  - *Selten:* Objekte, Mieter und Verträge bearbeiten, Vorlagen, Einstellungen des Bestands, die Jahresbuchhaltung.
+- **Schon von DE genutzt und per Vertragstest geprüft:** `GET /realms`, `GET /properties`, `GET /tenants`, `GET /rents/:year/:month`, `GET /rents/tenant/:id/:term`, `PATCH /rents/payment/:id/:term`. Sie tragen den wöchentlichen Geldablauf.
+- **Ohne Vertragstest**, je einer vor der ersten Nutzung (Punkt 5): `PATCH /properties/:id`, `GET /rents/tenant/:id`, `GET /dashboard`, `GET /leases`, `POST`/`PATCH /tenants`, `POST /emails`, `GET /accounting/:year` mit den CSV-Exporten, die Downloads unter `/documents/*`.
+- **Stabilität.** Die Basis ist eingefroren (VC-X-06); ein Aufruf ändert sein Verhalten nur mit dem Image-Digest oder einem Overlay. Der Adapter muss tragen:
+  - Das Ziel eines Schreibaufrufs kommt aus `_id` im Body, nicht aus dem Pfad (`PATCH /rents/payment`, `PATCH /properties`); beide werden immer gleich gesetzt.
+  - Unbekannte IDs antworten mit `500`, nicht `404`.
+  - Datumsangaben sind `DD/MM/YYYY`, in beide Richtungen.
+  - Ein Miet-PATCH ersetzt die ganze Abrechnung seines Termins und rechnet die späteren neu; `PATCH /tenants/:id` baut den Mietplan neu.
+  - Ein Mieter hält eine Kopie seines Objekts, die eine Änderung am Objekt nicht nachzieht.
+  - Mit dem `api`-Overlay (`realm-398.patch`) wird `realmId` aus jedem Body entfernt und ein `$`-Schlüssel auf oberster Ebene mit `422` abgewiesen; das Cockpit schickt einfache Bodies.
+- **Schreibweg für VC-X-91:** `PATCH /api/v2/properties/:id` mit `{"_id": "<id>", "type": "<wert>"}` genügt. Der Handler ändert nach `realmId` und `_id` mit einem Body ohne Operatoren, den Mongoose als `$set` anwendet; nicht gesendete Felder bleiben, `type` ist freier Text. Das MRE-Objektformular bietet nur seine acht Arten: Wer das Objekt dort speichert, setzt eine ihm unbekannte Art zurück.
+- **Vorgeschlagene Reihenfolge:**
+  1. die Monatsansicht der Mieten, nur lesend, auf schon geprüften Aufrufen;
+  2. die Listen der Mieter und Objekte und ihre Details nur lesend, mit dem Mietverlauf;
+  3. der Objekteditor mit `PATCH /properties/:id`, per Vertragstest geprüft, der zugleich VC-X-91 trägt;
+  4. Mietaufforderungen, Mahnungen und PDFs;
+  5. Mieter und Verträge bearbeiten zuletzt, spec-first, wegen des neu berechneten Mietplans.
 
 ---
 
