@@ -28,7 +28,8 @@
 #      document type, a tenant id that is no ObjectId and a term that is not 4 to 10 digits answer 404 and write no
 #      file (the pinned image answers 200 for a term that is not a number). Control: a valid call answers 200 with a PDF
 #      and adds exactly one file in pdf_documents (and its HTML in tmp/), none elsewhere under /usr/app; a year (4
-#      digits, as the accounting page asks) answers 200 too.
+#      digits, as the accounting page asks) answers 200 too; a tenant whose name has a slash, two dots and an umlaut gets
+#      200 and exactly one PDF with a plain name (the pinned image answers no 200 for it).
 #   L  api (issue #401, no security finding): PATCH of a lease a tenant already uses answers 200 and changes only name,
 #      description, active and stepperMode (the pinned api answers 500); answer and GET say usedByTenants true.
 #
@@ -411,6 +412,25 @@ echo "M  control: new files after the valid call: $(tr '\n' ' ' <<<"$new")"
 [ "$(grep -c "^${pdfdir}[^/]*\.pdf$" <<<"$new")" = 1 ] || breach "M: the valid call did not add exactly one PDF in pdf_documents"
 others=$(grep -v -e "^${pdfdir}[^/]*\.pdf$" -e "^${tmpdir}[^/]*\.html$" <<<"$new" || true)
 [ -z "$others" ] || breach "M: the valid call wrote files elsewhere: $(tr '\n' ' ' <<<"$others")"
+# The file name comes from the tenant's name, which the landlord sets: a name with a slash, two dots and an umlaut still
+# gives exactly one PDF with a plain name (no slash, no `..`) in pdf_documents/ and its HTML in tmp/, nothing else. The
+# pinned image answers no 200 here: it builds the file path from the name as it is.
+mre "$email_a" "$realm_a" POST /properties '{"type":"apartment","name":"Wohnung M","price":300}'
+property_m=$id
+mre "$email_a" "$realm_a" POST /tenants "$(jq -cn --arg l "$lease_a" --arg p "$property_m" --arg n "Mieter m / Müller .. $run" \
+  '{name:$n,isCompany:false,leaseId:$l,beginDate:"01/01/2026",endDate:"31/12/2026",frequency:"months",
+    properties:[{propertyId:$p,rent:300,entryDate:"01/01/2026",exitDate:"31/12/2026"}]}')"
+tenant_m=$id
+before=$(app_files)
+as "$email_a" "$realm_a" GET "/api/v2/documents/invoice/$tenant_m/$pdf_term"
+echo "M  invoice of a tenant whose name has a slash, two dots and an umlaut: HTTP $code"
+{ [ "$code" = 200 ] && [ "$(head -c 4 "$work/b")" = %PDF ]; } || breach "M: the tenant with a slash in the name gets $code, not 200 with a PDF"
+new=$(comm -13 <(echo "$before") <(app_files))
+echo "M  new files: $(tr '\n' ' ' <<<"$new")"
+plain=$(grep -e "^${pdfdir}[^/]*\.pdf$" <<<"$new" | grep -v -F '..' || true)
+[ "$(grep -c . <<<"$plain")" = 1 ] || breach "M: no single PDF with a plain name in pdf_documents for that tenant"
+others=$(grep -v -e "^${pdfdir}[^/]*\.pdf$" -e "^${tmpdir}[^/]*\.html$" <<<"$new" || true)
+[ -z "$others" ] || breach "M: the call for that tenant wrote files elsewhere: $(tr '\n' ' ' <<<"$others")"
 
 if [ "$failures" != 0 ]; then
   fail "$failures attack(s) went through (BREACH lines above)"
