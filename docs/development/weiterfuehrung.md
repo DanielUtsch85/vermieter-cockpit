@@ -38,8 +38,10 @@ Vorschlag in einem Satz: **Erst nutzen und ordnen, dann vereinen, dann ausbauen.
 | zum Vergleich: MicroRealEstate (`479d0ad`, alle Dienste und Apps, ohne Tests) | rund 32.000 Zeilen |
 | Laufzeit | 13 Container, davon 3 MRE-Overlays (Sicherheitsfixes) |
 
-Version 1.0 ist laut Produktspezifikation erreicht, „wenn ein privater Vermieter eine Mietwohnung vollständig in der
-Plattform betreiben kann“. Gemessen daran ist der Umfang sehr groß.
+Die Produktspezifikation (`docs/product/product-specification.md`, Zeile 540) legt fest: "Version 1.0 is considered
+complete when a private landlord can operate one rental apartment entirely inside the platform." (Übersetzung: Version
+1.0 gilt als fertig, wenn ein privater Vermieter eine Mietwohnung vollständig in der Plattform betreiben kann.) Gemessen
+daran ist der Umfang sehr groß.
 
 ### 2.2 Stärken
 
