@@ -24,7 +24,7 @@ Planned (proposal, not yet decided by the owner; [`docs/development/release.md`]
 
 ### Security
 
-- The PDF route of the MRE `pdfgenerator` checks its input: only the four document types of the pinned templates, a tenant id and a term of digits; the generated file names are plain names inside their directories (overlay `vcx93-pdf-route.patch`, `docs/development/betrieb.md` §11.8, VC-X-93).
+- The PDF route of the MRE `pdfgenerator` checks its input: only the four document types of the pinned templates, a tenant id and a term of digits; the generated file names are plain names inside their directories; umlauts and other special characters of a tenant's name become `_` in the PDF file name the landlord app downloads (overlay `vcx93-pdf-route.patch`, `docs/development/betrieb.md` §11.8, VC-X-93).
 
 ### State before the first release
 
