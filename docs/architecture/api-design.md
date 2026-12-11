@@ -3137,7 +3137,7 @@ Per question: the rule now, and the alternatives not taken.
 3. **DE-only terms and `UNAVAILABLE`: as proposed.** Never a partial MRE list; DE's matched terms of the month stay as items with `amountDue`, `coverage` and `openAmount` `null` (shown „unbekannt“); under `AVAILABLE` a DE-only term stays with `inMre: false`. Not taken: `items: []` under `UNAVAILABLE` („leere Liste wäre falsch, denn die DE-Seite ist bekannt“); dropping DE-only terms.
 4. **The month: as proposed.** Any `YYYY-MM` of the form; the cockpit starts with the current month (Europe/Berlin). Not taken: the previous month as default; `400 OUT_OF_RANGE` for later months.
 5. **Order: changed.** Open terms first, sorted in the backend, deterministic: groups 1–3 and the key of "Order (decision 5)" above. Readings of this section, not the owner's words: "ohne jede Zuordnung" is `reconciliationCount = 0` (reconciliations of any status); an item with `coverage = null` is "not `MATCHED`" and so open, in group 1 without any reconciliation, else group 2. Not taken: the proposal's plain id order; the largest `openAmount` first; a sort in the browser.
-6. **No sums: as proposed, and a counter.** „n von m Terminen offen“, a count, no sum. The cockpit counts the returned items (m = all items, n = `coverage` not `MATCHED`, `null` included) and shows the counter only under `AVAILABLE`. No new field (`openCount`, `termCount`): the answer is not paged, so counting the items is exact and cannot disagree with the list. Not taken: `totals` with money sums.
+6. **No sums: as proposed, and a counter.** „n von m Terminen offen“, a count, no sum. The cockpit counts the returned items (m = all items, n = `coverage` not `MATCHED`, `null` included) and shows the counter only under `AVAILABLE`. No new field (`openCount`, `termCount`): the answer is not paged, so counting the items is exact and cannot disagree with the list. Not taken: `totals` with money sums. Revidiert durch §37.9 am 11.12. (2026-12-11): `totals` in the backend under `AVAILABLE`.
 7. **Ended leases: as proposed.** No filter; DE lists what MRE's month read lists, no new parse. Not taken: reading `endDate`/`terminationDate`.
 8. **A Tenant or Realm DE knows nothing about: as proposed.** Listed with `UNMATCHED`, shown as „ohne Zuordnung“, no further hint; no DE record of the Tenant or the Realm needed. Not taken: `deKnowsTenant`.
 9. **ui-guide: go.** The UI PR adds a short paragraph to ui-guide §6.6 with only what is built, including the order of decision 5. This spec still leaves ui-guide untouched. Not taken: no ui-guide text.
@@ -3154,9 +3154,9 @@ Per question: the rule now, and the alternatives not taken.
 
 ---
 
-## 37.9 The rents month view of the Cockpit: step 1 of way C, read-only (VC-X-94, specified: no migration)
+## 37.9 The rents month view of the Cockpit: step 1 of way C, read-only (VC-X-94, specified, decided: no migration)
 
-**Status:** **specified, open questions pending.** A spec pull request only: no code, no migration, no new MRE call. It is step 1 of the order in ADR-046's amendment (VC-X-88): „the rents month view, read-only, on calls already tested“. Nothing here is decided until the owner answers the open questions at the end; the rules below are proposals.
+**Status:** **specified, decided.** A spec pull request only: no code, no migration, no new MRE call. It is step 1 of the order in ADR-046's amendment (VC-X-88): „the rents month view, read-only, on calls already tested“. The owner decided all eight open questions on 2026-12-11 as proposed, with additions; see "Decided (Entscheidung des Projektinhabers, 2026-12-11)" at the end. The rules below are the proposals as decided, changed where that subsection says so. The code PR follows.
 
 **What it amends:** §37.8's route `GET /rent-reconciliations/months/{month}` gains MRE fields that its one call `GET /rents/:year/:month` already returns. The cockpit's month overview (§37.8, „What the cockpit does with it“) gains the columns and controls below. If question 2 is decided as proposed, the cockpit also reads `GET /api/v2/tenants` itself, as it reads `GET /api/v2/properties` (`webapps/cockpit/src/api/setup.ts`).
 
@@ -3252,7 +3252,7 @@ Paths are relative to `services/de-backend/src/` unless named otherwise.
 3. **MRE `notpaid` because of an old balance while DE shows this term `MATCHED`:** the same, the other way round.
 4. **A DE-only row** (`inMre: false`) **or `UNAVAILABLE`:** `mre` is `null`; the column shows „–“, never „offen“.
 5. **The tenant list read fails or a Tenant is missing in it** (ended lease, another Realm's id never occurs): the id as today; no name guessed.
-6. **Two Tenants with the same name:** both shown with the name and the first characters of the id.
+6. **Two Tenants with the same name:** both shown with the name and the id as `IdText` (decided; see "Decided", point 2).
 7. **A Tenant with several properties:** the first property's name and „+n“.
 8. **Rounding:** MRE's amounts are not always cents. Only `grandTotal` is rounded; `balance` (the previous `grandTotal − payment`), `payment` (a sum) and `totalWithoutBalanceAmount` (`grandTotal − balance`) are unrounded floating-point values. `toCents` rounds each half-up to the cent before anything is summed, so MRE's own card sums and DE's `totals` may differ by cents. DE shows only its own sums, never MRE's `overview`.
 
@@ -3338,6 +3338,46 @@ None. No table, column, constraint or index.
 8. **Backend or browser for MRE's state.**
    - *Proposal:* the DE backend parses MRE's state in its existing contract-tested call, one adapter, no MRE logic in the browser (ui-guide §7.1).
    - *Alternative:* the cockpit reads `GET /api/v2/rents/:year/:month` itself, names included, and the backend stays unchanged. This is a second MRE call for the same month, and status mapping in browser code.
+
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-11)
+
+All eight questions are decided **as proposed, with additions**. The owner's words (verbatim):
+
+> Die acht Antworten zu #462, offenbar nicht angekommen, deshalb noch einmal vollständig. Alle wie vorgeschlagen, mit Zusätzen:
+>
+> 1. Wo: Die Monatsübersicht aus §37.8 erweitern, keine zweite Monatsseite. Ob der Bereich später „Mieten“ statt „Mietabgleich“ heißt, wird mit Schritt 2 entschieden; die URL bleibt jetzt stabil.
+> 2. Mieternamen im Browser: ja. Revidiert #353 Punkt 8 nur für die Anzeige. Das DE-Backend liest, speichert, loggt und beantwortet weiterhin keinen Namen. Der Mutations-Test „Name in einer Anfrage an /api/v1“ ist Pflicht. Lesefehler: ID wie heute plus Notice, Geldspalten unberührt. Gleiche Namen: ID als IdText dazu.
+> 3. Stand laut MRE neben Deckung: ja. Zwei Spalten, nie ein gemeinsames Urteil; der Erklärsatz einmal unter der Tabelle. Beschriftungen „laut MRE“ und „laut Bankabgleich“.
+> 4. Summen: ja, totals im Backend, nur unter AVAILABLE, nur über Positionen mit amountDue. Revidiert §37.8 Entscheidung 6; dort einen Satz „revidiert durch §37.9 am 11.12.“ ergänzen. Der Browser summiert weiterhin nichts (§5.2).
+> 5. Filter und Suche: ja. Filter in der URL, Suchtext nicht. Suche nur über den angezeigten Namen, nicht über Zahlungsreferenzen.
+> 6. Mahnungen: nicht in Schritt 1. Auch nicht das Datum der letzten Mahnung; emailStatus bleibt ungeparst.
+> 7. Keine Aktionen, ein Link „In MRE öffnen“. Die Pfadform der MRE-Monatsseite aus der gepinnten Oberfläche lesen und im Code-PR mit einem Test belegen.
+> 8. MRE-Stand im Backend parsen, nicht im Browser. Ein Adapter, eine Vertragsprüfung.
+>
+> Zwei Zusätze zum Abschnitt „Wirkung auf bestehende Clients“: Dass suggest (§37.3) und die Mieterterme (§37.7) durch das strengere monthDto ebenfalls UNAVAILABLE werden können, nehme ich hin, weil das gepinnte Image die Felder immer sendet. Der Vertragstest nagelt dafür drei Fälle fest: status: '' für einen künftigen Monat, eine Miete mit leerem payments[], eine Miete mit Guthaben (balance < 0). Die Pfade für Name und erstes Objekt in GET /tenants werden im Code-PR aus dem Image gelesen.
+
+What the additions change in the rules above:
+
+1. **Place:** as rule 1. The URL `…/mietabgleich/monat/<YYYY-MM>` stays as it is; whether the area is renamed „Mieten“ is decided with step 2.
+2. **Names:** as rule 2.
+   - Mutation 6 (a name in a request to the DE backend, `/api/v1`) is **mandatory**.
+   - When the tenant read fails, the rows show the id as today plus a notice; the money columns are unaffected.
+   - **Edge case 6 changes:** two Tenants with the same name are shown with the name and the id as `IdText`, the cockpit's existing id component, instead of „the first characters of the id“.
+3. **MRE's state:** as rule 3. There are two columns, labelled „laut MRE“ and „laut Bankabgleich“, and never a joint verdict. The explanation (edge cases 2 and 3) appears once, under the table.
+4. **Sums:** as rule 4: `totals` in the backend, only under `AVAILABLE`, only over items with `amountDue`.
+   - The browser still sums nothing (ui-guide §5.2).
+   - §37.8 decision 6 gets the sentence „revidiert durch §37.9 am 11.12.“.
+5. **Filter and search:** as rule 5. Filters are in the URL; the search text is not. The search covers only the shown name, not payment references.
+6. **Notices:** not in step 1, and not the date of the last notice either; `emailStatus` stays unparsed.
+7. **Actions:** none, and one link „In MRE öffnen“. The code PR reads the path form of MRE's month page from the pinned landlord app at `479d0ad` and pins it with a test.
+8. **Where MRE's state is parsed:** in the backend: one adapter, one contract test.
+9. **Effect on existing clients (addition):** the owner accepts that `suggest` (§37.3) and the tenant terms (§37.7) can also become `UNAVAILABLE` through the stricter `monthDto`, because the pinned image always sends the fields. `mre.contract.test.ts` pins three cases of the month read:
+   - `status: ''` for a future month;
+   - a rent with an empty `payments[]`;
+   - a rent with a credit (`balance < 0`).
+   
+   The code PR reads the paths of the name and of the first property in `GET /tenants` from the image.
 
 # 38. Rent Match Suggestion
 
