@@ -1799,10 +1799,10 @@ Feasibility check of point 4, 2026-12-11, by reading the code of MRE at `479d0ad
   - *Monthly:* rent calls and reminders (`POST /emails`, the PDFs), tenant details read-only with the rent history, the lists of tenants and properties.
   - *Rarely:* editing properties, tenants and leases, templates, the Realm settings, the yearly accounting.
 - **Calls already used and contract-tested by DE:** `GET /realms`, `GET /properties`, `GET /tenants`, `GET /rents/:year/:month`, `GET /rents/tenant/:id/:term`, `PATCH /rents/payment/:id/:term` (`mre.contract.test.ts`). They carry the weekly money workflow.
-- **Calls without a contract test**, each needing one before first use (point 5): `PATCH /properties/:id`, `GET /rents/tenant/:id`, `GET /dashboard`, `GET /leases`, `POST`/`PATCH /tenants`, `POST /emails`, `GET /accounting/:year` and its CSV exports, and the `/documents/*` downloads.
+- **Calls without a contract test**, each needing one before first use (point 5): `PATCH /properties/:id`, `GET /rents/tenant/:id`, `GET /dashboard`, `GET /leases`, `PATCH /tenants/:id`, `POST /emails`, `GET /accounting/:year` and its CSV exports, and the `/documents/*` downloads.
 - **Stability.** The base is frozen (VC-X-06), so a call's behaviour changes only with the image digest or an overlay. What the adapter has to carry:
   - Write targets come from `_id` in the body, not from the path (`PATCH /rents/payment`, `PATCH /properties`); both are always set to the same value.
-  - Unknown ids answer `500`, not `404`.
+  - `GET /properties/:id` and `GET /tenants/:id` answer `500` for an unknown id, not `404` (`GET /rents/tenant/:id/:term` answers `404`).
   - Dates are `DD/MM/YYYY` in both directions.
   - A rent PATCH replaces the whole settlement of its term and recomputes the later terms; `PATCH /tenants/:id` rebuilds the rent schedule.
   - A tenant holds a copy of its property that a property change does not update.
@@ -1843,10 +1843,10 @@ Feasibility check of point 4, 2026-12-11, by reading the code of MRE at `479d0ad
   - *Monatlich:* Mietaufforderungen und Mahnungen (`POST /emails`, die PDFs), Mieterdetails nur lesend mit dem Mietverlauf, die Listen der Mieter und Objekte.
   - *Selten:* Objekte, Mieter und Verträge bearbeiten, Vorlagen, Einstellungen des Bestands, die Jahresbuchhaltung.
 - **Schon von DE genutzt und per Vertragstest geprüft:** `GET /realms`, `GET /properties`, `GET /tenants`, `GET /rents/:year/:month`, `GET /rents/tenant/:id/:term`, `PATCH /rents/payment/:id/:term`. Sie tragen den wöchentlichen Geldablauf.
-- **Ohne Vertragstest**, je einer vor der ersten Nutzung (Punkt 5): `PATCH /properties/:id`, `GET /rents/tenant/:id`, `GET /dashboard`, `GET /leases`, `POST`/`PATCH /tenants`, `POST /emails`, `GET /accounting/:year` mit den CSV-Exporten, die Downloads unter `/documents/*`.
+- **Ohne Vertragstest**, je einer vor der ersten Nutzung (Punkt 5): `PATCH /properties/:id`, `GET /rents/tenant/:id`, `GET /dashboard`, `GET /leases`, `PATCH /tenants/:id`, `POST /emails`, `GET /accounting/:year` mit den CSV-Exporten, die Downloads unter `/documents/*`.
 - **Stabilität.** Die Basis ist eingefroren (VC-X-06); ein Aufruf ändert sein Verhalten nur mit dem Image-Digest oder einem Overlay. Der Adapter muss tragen:
   - Das Ziel eines Schreibaufrufs kommt aus `_id` im Body, nicht aus dem Pfad (`PATCH /rents/payment`, `PATCH /properties`); beide werden immer gleich gesetzt.
-  - Unbekannte IDs antworten mit `500`, nicht `404`.
+  - `GET /properties/:id` und `GET /tenants/:id` antworten für eine unbekannte ID mit `500`, nicht `404` (`GET /rents/tenant/:id/:term` antwortet mit `404`).
   - Datumsangaben sind `DD/MM/YYYY`, in beide Richtungen.
   - Ein Miet-PATCH ersetzt die ganze Abrechnung seines Termins und rechnet die späteren neu; `PATCH /tenants/:id` baut den Mietplan neu.
   - Ein Mieter hält eine Kopie seines Objekts, die eine Änderung am Objekt nicht nachzieht.
