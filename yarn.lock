@@ -414,25 +414,25 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/query-core@npm:5.108.4":
-  version: 5.108.4
-  resolution: "@tanstack/query-core@npm:5.108.4"
-  checksum: 7957f99e0b9fbad49f4f6303ac07db7d52f38c0bdd19ac8035329d093517b67c0ff8e46f452c2dfd472dd94796e07a2f0cdb08340831b5ffd639df14c50585a9
+"@tanstack/query-core@npm:5.108.6":
+  version: 5.108.6
+  resolution: "@tanstack/query-core@npm:5.108.6"
+  checksum: 5509ff2ad40fd4c6782b031c031bf8e6109c695d19ffdebd8140f43973d0d5712c5dacd114dcff5aa943a56d4ee310ee323d451ae6f1b6f8c68bb8b19c3014e8
   languageName: node
   linkType: hard
 
-"@tanstack/react-query@npm:5.108.4":
-  version: 5.108.4
-  resolution: "@tanstack/react-query@npm:5.108.4"
+"@tanstack/react-query@npm:5.108.6":
+  version: 5.108.6
+  resolution: "@tanstack/react-query@npm:5.108.6"
   dependencies:
-    "@tanstack/query-core": 5.108.4
+    "@tanstack/query-core": 5.108.6
   peerDependencies:
     "@types/react": ^18 || ^19
     react: ^18 || ^19
   peerDependenciesMeta:
     "@types/react":
       optional: true
-  checksum: 59e506b3bdfa3cde95729b00d0fc02889569bc3face6e4103627d329d72955ac8c9e1bc6e34cb1b6ee32c7600c087eeb969bd7c93ef0d5f35c292ba0999abe26
+  checksum: 1ed212facaa17993ed9d4f5bb8815754e1a7ef2863bb04c36b473c56e09917e4d08e5f8ab548c12fbe9202c350d8b256e0e06280b1955adf11daeb93b71ff849
   languageName: node
   linkType: hard
 
@@ -823,7 +823,7 @@ __metadata:
   resolution: "@vermieter-cockpit/cockpit@workspace:webapps/cockpit"
   dependencies:
     "@playwright/test": 1.65.2
-    "@tanstack/react-query": 5.108.4
+    "@tanstack/react-query": 5.108.6
     "@testing-library/dom": 10.4.2
     "@testing-library/react": 16.3.3
     "@types/node": ^24
