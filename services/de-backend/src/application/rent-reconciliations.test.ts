@@ -34,6 +34,8 @@ const TENANT = '6512f0c2a1b2c3d4e5f60a01';
 const principal: RealmPrincipal = { email: 'anna@example.com', mreRealmId: REALM, mreRole: 'administrator' };
 const reconciliation = { id: 'r1', version: 1 } as unknown as RentPaymentReconciliation;
 const eur = (amount: string) => Money.of(amount, 'EUR');
+/** MRE's own state of a term, as the month read adds it (§37.9); suggest never reads it. */
+const notPaid = (amount: string) => ({ state: 'NOT_PAID' as const, totalAmount: eur(amount), balance: eur('0.00'), payment: eur('0.00') });
 
 const repository = (overrides: Partial<RentReconciliationRepository>): RentReconciliationRepository => ({
   precheck: () => Promise.reject(new Error('unused')),
@@ -238,7 +240,9 @@ describe('suggestions (§37.3)', () => {
         asked.push(`${header} ${realm} ${year}-${month}`);
         const key = `${year}-${month}`;
         const tenant = year === 2026 ? '6512f0c2a1b2c3d4e5f60a09' : TENANT;
-        return [{ mreTenantId: tenant, term: `${year}${String(month).padStart(2, '0')}0100`, amountDue: eur(due[key] ?? '0.00') }];
+        return [
+          { mreTenantId: tenant, term: `${year}${String(month).padStart(2, '0')}0100`, amountDue: eur(due[key] ?? '0.00'), mre: notPaid(due[key] ?? '0.00') },
+        ];
       },
       repository: repository({
         suggestionSnapshot: async (...args) => {
@@ -288,7 +292,7 @@ describe('suggestions (§37.3)', () => {
     const result = await suggestReconciliations({
       readMreMonth: async (_h, _r, year, month) => {
         const tenant = year === 2026 ? '6512f0c2a1b2c3d4e5f60a09' : TENANT;
-        return [{ mreTenantId: tenant, term: `${year}${String(month).padStart(2, '0')}0100`, amountDue: eur('800.00') }];
+        return [{ mreTenantId: tenant, term: `${year}${String(month).padStart(2, '0')}0100`, amountDue: eur('800.00'), mre: notPaid('800.00') }];
       },
       repository: repository({
         suggestionSnapshot: async () => ({

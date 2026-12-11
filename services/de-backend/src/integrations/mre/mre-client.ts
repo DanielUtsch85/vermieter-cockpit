@@ -58,6 +58,21 @@ export interface MreMonthRent {
   /** `YYYYMMDDHH` as text. */
   readonly term: string;
   readonly amountDue: Money;
+  /** MRE's own state of the term and its amounts (api-design.md §37.9 rule 3), from the same month read. */
+  readonly mre: MreMonthRentState;
+}
+
+/** MRE's `status` of a rent term: `paid`, `partiallypaid`, `notpaid`, and `''` for a term after the current month. */
+export type MreTermState = 'PAID' | 'PARTIALLY_PAID' | 'NOT_PAID' | 'NOT_DUE';
+
+export interface MreMonthRentState {
+  readonly state: MreTermState;
+  /** MRE's „Rent due“ (`grandTotal`), the carried balance included. */
+  readonly totalAmount: Money;
+  /** The balance carried into the term. */
+  readonly balance: Money;
+  /** MRE's settlement of the term. */
+  readonly payment: Money;
 }
 
 /**

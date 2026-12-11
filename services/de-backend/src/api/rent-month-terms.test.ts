@@ -41,6 +41,7 @@ const month: MonthTerms = {
       reconciliationCount: 1,
       coverage: 'PARTIALLY_MATCHED',
       openAmount: eur('450.00'),
+      mre: { state: 'PARTIALLY_PAID', totalAmount: eur('900.00'), balance: eur('50.00'), payment: eur('400.00') },
     },
     {
       mreTenantId: TENANT,
@@ -51,8 +52,10 @@ const month: MonthTerms = {
       reconciliationCount: 1,
       coverage: null,
       openAmount: null,
+      mre: null,
     },
   ],
+  totals: { amountDue: eur('850.00'), matchedTotal: eur('400.00'), openAmount: eur('450.00'), overpaidAmount: eur('0.00') },
 };
 
 describe('GET /api/v1/rent-reconciliations/months/{month} (§37.8)', () => {
@@ -74,6 +77,12 @@ describe('GET /api/v1/rent-reconciliations/months/{month} (§37.8)', () => {
           reconciliationCount: 1,
           coverage: 'PARTIALLY_MATCHED',
           openAmount: { amount: '450.00', currency: 'EUR' },
+          mre: {
+            state: 'PARTIALLY_PAID',
+            totalAmount: { amount: '900.00', currency: 'EUR' },
+            balance: { amount: '50.00', currency: 'EUR' },
+            payment: { amount: '400.00', currency: 'EUR' },
+          },
         },
         {
           mreTenantId: TENANT,
@@ -84,10 +93,24 @@ describe('GET /api/v1/rent-reconciliations/months/{month} (§37.8)', () => {
           reconciliationCount: 1,
           coverage: null,
           openAmount: null,
+          mre: null,
         },
       ],
+      totals: {
+        amountDue: { amount: '850.00', currency: 'EUR' },
+        matchedTotal: { amount: '400.00', currency: 'EUR' },
+        openAmount: { amount: '450.00', currency: 'EUR' },
+        overpaidAmount: { amount: '0.00', currency: 'EUR' },
+      },
     });
     expect(seen).toEqual([{ principal: expect.objectContaining({ mreRealmId: REALM }), authorizationHeader: 'Bearer a.b.c', month: '2026-12' }]);
+  });
+
+  it('UNAVAILABLE answers totals null and mre null (§37.9)', async () => {
+    const down: MonthTerms = { month: '2026-12', mreStatus: 'UNAVAILABLE', items: [{ ...month.items[1]!, inMre: null }], totals: null };
+    const base = await start({ rentReconciliations: { monthTerms: async () => down } });
+    const body = (await (await call(base, '/rent-reconciliations/months/2026-12')).json()) as { totals: unknown; items: { mre: unknown }[] };
+    expect([body.totals, body.items.map((i) => i.mre)]).toEqual([null, [null]]);
   });
 
   it('the route is not answered by /{reconciliationId}: months/2026-12 is no 400 for an invalid reconciliationId', async () => {

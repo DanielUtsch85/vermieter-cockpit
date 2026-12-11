@@ -401,7 +401,17 @@ describe.skipIf(databaseUrl === undefined)('Phase 4 acceptance (roadmap exit)', 
         },
       ],
       // #440 (§37.8): A's month, read by B, lists neither A's MRE terms nor A's matches.
-      'GET /rent-reconciliations/months/:month': [{ expect: (body) => expect(body).toEqual({ month: '2027-03', mreStatus: 'AVAILABLE', items: [] }) }],
+      'GET /rent-reconciliations/months/:month': [
+        {
+          expect: (body) =>
+            expect(body).toEqual({
+              month: '2027-03',
+              mreStatus: 'AVAILABLE',
+              items: [],
+              totals: Object.fromEntries(['amountDue', 'matchedTotal', 'openAmount', 'overpaidAmount'].map((k) => [k, { amount: '0.00', currency: 'EUR' }])),
+            }),
+        },
+      ],
     };
     // The table is the app's Phase-4 routes, no more and no fewer: a new route without a row turns this red.
     expect(Object.keys(routes).sort()).toEqual(

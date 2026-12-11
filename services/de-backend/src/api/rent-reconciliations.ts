@@ -524,7 +524,20 @@ export function toMonthTermsDto(t: MonthTerms) {
       reconciliationCount: i.reconciliationCount,
       coverage: i.coverage,
       openAmount: i.openAmount?.toJSON() ?? null,
+      mre:
+        i.mre === null
+          ? null
+          : { state: i.mre.state, totalAmount: i.mre.totalAmount.toJSON(), balance: i.mre.balance.toJSON(), payment: i.mre.payment.toJSON() },
     })),
+    totals:
+      t.totals === null
+        ? null
+        : {
+            amountDue: t.totals.amountDue.toJSON(),
+            matchedTotal: t.totals.matchedTotal.toJSON(),
+            openAmount: t.totals.openAmount.toJSON(),
+            overpaidAmount: t.totals.overpaidAmount.toJSON(),
+          },
   };
 }
 

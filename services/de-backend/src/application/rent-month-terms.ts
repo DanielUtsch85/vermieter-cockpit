@@ -1,13 +1,14 @@
 import { coverageOf, matchedTotalOf, type Coverage, type RentTenantTermQueries } from '../domains/rent-reconciliation/index.js';
-import type { Money } from '../shared/index.js';
+import { Money } from '../shared/index.js';
 import type { RealmPrincipal } from './access.js';
 import { MreUnavailableError } from './errors.js';
-import type { MreMonthReader, MreStatus } from './rent-reconciliations.js';
+import type { MreMonthReader, MreStatus, MreTermStateView } from './rent-reconciliations.js';
 
 /**
  * The month overview (api-design.md §37.8, #440, backlog VC-X-86): every rent term of one month from MRE's month read
  * beside DE's reconciliations of the month, with the Soll, the confirmed sum, the open amount and the coverage. One MRE
- * call, one DE read, never a write; no name of a Tenant is read or kept (mre-integration.md §20.1).
+ * call, one DE read, never a write; no name of a Tenant is read or kept (mre-integration.md §20.1). §37.9 (VC-X-94) adds
+ * MRE's own state of each term beside DE's coverage, never merged with it, and the month's totals.
  */
 
 export interface MonthTermItem {
@@ -20,6 +21,21 @@ export interface MonthTermItem {
   readonly reconciliationCount: number;
   readonly coverage: Coverage | null;
   readonly openAmount: Money | null;
+  /** MRE's own state of the term („laut MRE“, §37.9 rule 3); `null` unless `AVAILABLE` and `inMre`. Never feeds `coverage`. */
+  readonly mre: MreTermStateView | null;
+}
+
+/**
+ * §37.9 rule 4: summed over the items with an `amountDue` only, so DE-only terms are not in any of them.
+ * `amountDue − matchedTotal = openAmount − overpaidAmount` holds exactly.
+ */
+export interface MonthTotals {
+  readonly amountDue: Money;
+  readonly matchedTotal: Money;
+  /** The positive `openAmount`s only: what is still owed. An overpayment never offsets it. */
+  readonly openAmount: Money;
+  /** Σ |`openAmount`| of the items with a negative `openAmount`. */
+  readonly overpaidAmount: Money;
 }
 
 export interface MonthTerms {
@@ -28,6 +44,8 @@ export interface MonthTerms {
   /** `AVAILABLE` or `UNAVAILABLE`; `NOT_RETURNED` does not occur (the read asks no single Tenant or term). */
   readonly mreStatus: Exclude<MreStatus, 'NOT_RETURNED'>;
   readonly items: readonly MonthTermItem[];
+  /** `null` unless `AVAILABLE` (§37.9 rule 4). */
+  readonly totals: MonthTotals | null;
 }
 
 export type GetMonthTerms = (input: {
@@ -41,7 +59,10 @@ export type GetMonthTerms = (input: {
 const pairKey = (mreTenantId: string, mreRentTerm: string) => `${mreTenantId}/${mreRentTerm}`;
 
 type MreSide =
-  | { readonly status: 'AVAILABLE'; readonly due: ReadonlyMap<string, { readonly mreTenantId: string; readonly term: string; readonly amountDue: Money }> }
+  | {
+      readonly status: 'AVAILABLE';
+      readonly due: ReadonlyMap<string, { readonly mreTenantId: string; readonly term: string; readonly amountDue: Money; readonly mre: MreTermStateView }>;
+    }
   | { readonly status: 'UNAVAILABLE' };
 
 /**
@@ -51,11 +72,11 @@ type MreSide =
 async function readMreSide(readMreMonth: MreMonthReader, authorizationHeader: string, mreRealmId: string, month: string): Promise<MreSide> {
   const prefix = `${month.slice(0, 4)}${month.slice(5, 7)}`;
   try {
-    const due = new Map<string, { readonly mreTenantId: string; readonly term: string; readonly amountDue: Money }>();
+    const due = new Map<string, { readonly mreTenantId: string; readonly term: string; readonly amountDue: Money; readonly mre: MreTermStateView }>();
     for (const rent of await readMreMonth(authorizationHeader, mreRealmId, Number(month.slice(0, 4)), Number(month.slice(5, 7)))) {
       // Only the month's own keys; a key listed twice for the same Tenant keeps the last amount read (as §37.7).
       if (rent.term.startsWith(prefix))
-        due.set(pairKey(rent.mreTenantId, rent.term), { mreTenantId: rent.mreTenantId, term: rent.term, amountDue: rent.amountDue });
+        due.set(pairKey(rent.mreTenantId, rent.term), { mreTenantId: rent.mreTenantId, term: rent.term, amountDue: rent.amountDue, mre: rent.mre });
     }
     return { status: 'AVAILABLE', due };
   } catch (error) {
@@ -84,6 +105,30 @@ export function compareMonthTerms(a: MonthTermItem, b: MonthTermItem): number {
   return groupOf(a) - groupOf(b) || compareText(a.mreTenantId, b.mreTenantId) || compareText(a.mreRentTerm, b.mreRentTerm);
 }
 
+/** §37.9 rule 4: the month's sums over the items MRE listed (those with an `amountDue`). */
+export function totalsOf(items: readonly MonthTermItem[]): MonthTotals {
+  const listed = items.filter((i) => i.amountDue !== null);
+  const open = listed.map((i) => i.openAmount).filter((m): m is Money => m !== null);
+  return {
+    amountDue: Money.sum(
+      listed.map((i) => i.amountDue as Money),
+      'EUR',
+    ),
+    matchedTotal: Money.sum(
+      listed.map((i) => i.matchedTotal),
+      'EUR',
+    ),
+    openAmount: Money.sum(
+      open.filter((m) => m.isPositive()),
+      'EUR',
+    ),
+    overpaidAmount: Money.sum(
+      open.filter((m) => m.isNegative()).map((m) => m.negate()),
+      'EUR',
+    ),
+  };
+}
+
 /**
  * §37.8: one item per (`mreTenantId`, `mreRentTerm`) found on either side, open terms first. DE's side is answered
  * whatever `mreStatus` is (BR-MRE-004): an outage never hides DE's matches.
@@ -100,7 +145,8 @@ export function getMonthTerms(deps: { readonly queries: RentTenantTermQueries; r
       .map(([key, { mreTenantId, term }]): MonthTermItem => {
         const own = de.filter((r) => r.mreTenantId === mreTenantId && r.mreRentTerm === term);
         const matchedTotal = matchedTotalOf(own);
-        const amountDue = mre.status === 'AVAILABLE' ? (mre.due.get(key)?.amountDue ?? null) : null;
+        const listed = mre.status === 'AVAILABLE' ? mre.due.get(key) : undefined;
+        const amountDue = listed?.amountDue ?? null;
         const covered = amountDue === null ? null : coverageOf(amountDue, matchedTotal);
         return {
           mreTenantId,
@@ -111,9 +157,10 @@ export function getMonthTerms(deps: { readonly queries: RentTenantTermQueries; r
           reconciliationCount: own.length,
           coverage: covered?.coverage ?? null,
           openAmount: covered?.openAmount ?? null,
+          mre: listed?.mre ?? null,
         };
       })
       .sort(compareMonthTerms);
-    return { month, mreStatus: mre.status, items };
+    return { month, mreStatus: mre.status, items, totals: mre.status === 'AVAILABLE' ? totalsOf(items) : null };
   };
 }

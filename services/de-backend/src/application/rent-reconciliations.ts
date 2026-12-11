@@ -115,11 +115,23 @@ export class MreRentTermNotFoundError extends Error {
   }
 }
 
-/** A rent of an MRE month read (§37.3): the Tenant, the term and the amount due only. */
+/**
+ * A rent of an MRE month read (§37.3): the Tenant, the term, the amount due and MRE's own state of the term (§37.9
+ * rule 3). Only the month overview (§37.8, §37.9) reads `mre`; it never feeds a coverage or a match.
+ */
 export interface MreMonthRentView {
   readonly mreTenantId: string;
   readonly term: string;
   readonly amountDue: Money;
+  readonly mre: MreTermStateView;
+}
+
+/** MRE's state of a term as MRE judges it („laut MRE“), the carried balance included. */
+export interface MreTermStateView {
+  readonly state: 'PAID' | 'PARTIALLY_PAID' | 'NOT_PAID' | 'NOT_DUE';
+  readonly totalAmount: Money;
+  readonly balance: Money;
+  readonly payment: Money;
 }
 
 /**
