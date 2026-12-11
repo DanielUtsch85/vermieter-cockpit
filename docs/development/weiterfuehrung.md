@@ -5,6 +5,10 @@ Dokument entscheidet nichts. Es beschreibt eine mögliche Richtung und sammelt d
 entscheiden muss (Abschnitt 6). Was er entscheidet, wird wie üblich mit „Entscheidung des Projektinhabers, Datum“
 eingetragen; bis dahin gilt alles hier als Vorschlag.
 
+**Entscheidungen des Projektinhabers, 2026-12-10:** E1 bis E7 sind entschieden, siehe Abschnitt 6.1. Wo sie vom
+Vorschlag abweichen (vor allem E1: Weg C statt B), gilt die Entscheidung; der Text des Vorschlags bleibt unverändert
+stehen.
+
 Grundlage ist `main` bei `4991d72` (2026-12-10) und die Testumgebung, die am selben Tag aufgesetzt wurde.
 
 ## 1. Kurzfassung
@@ -61,7 +65,7 @@ daran ist der Umfang sehr groß.
 | Überladenes Backlog | Zeilen mit über 7.000 Zeichen | keine Übersicht mehr |
 | Fehlende Orientierung | keine einseitige Landkarte, kein Einstieg für Neue | hohe Einstiegshürde für Mitwirkende |
 | Umfang vor Nutzung | Phasen 0–8 umgesetzt, Go-live noch offen; im Cockpit fehlen noch Eigentum, Erwerb, Kautionen, WEG, Steuerjahr, AfA | viel gebaut, wenig im Alltag erprobt |
-| Abhängigkeit von MRE-Interna | drei Sicherheits-Overlays, MRE-Stand vom 2025-12-09 | Upgrade (VC-X-06) wird mit der Zeit teurer |
+| Abhängigkeit von MRE-Interna | drei Sicherheits-Overlays, MRE-Stand vom 2025-12-09 | eigene Overlays auf der Basis `479d0ad` pflegen (VC-X-06); ein Upgrade auf MRE 1.x ist ausgeschlossen (Abschnitt 6.1) |
 
 ## 3. Zielbild
 
@@ -129,6 +133,8 @@ Wochen, groß = mehrere Wochen.
 
 Drei Wege, Entscheidung durch den Projektinhaber über ein ADR (Abschnitt 6, E1):
 
+**Entschieden (E1, 2026-12-10): Weg C, schrittweise**, festgehalten in ADR-046; siehe Abschnitt 6.1.
+
 | | A: MRE komplett forken | **B: MRE-Oberfläche übernehmen und zusammenführen** | C: Cockpit baut die MRE-Bildschirme nach |
 |---|---|---|---|
 | eine App für Benutzer | sofort | bald | erst am Ende |
@@ -137,10 +143,15 @@ Drei Wege, Entscheidung durch den Projektinhaber über ein ADR (Abschnitt 6, E1)
 | MRE-Backend-Upgrades | praktisch vorbei | weiter möglich | weiter möglich |
 | passt zur heutigen Architektur | nein | weitgehend | ja |
 
-**Vorschlag: B.** Die Vermieter-Oberfläche von MRE (MIT-Lizenz) wird ins Repository übernommen, die Cockpit-Bildschirme
+Nachtrag 2026-12-10: Ein Upgrade auf MRE 1.x ist ausgeschlossen (Abschnitt 6.1). Die Zeile „MRE-Backend-Upgrades“ ist
+damit gegenstandslos; bei B und C bleibt das Backend auf der Basis `479d0ad`, Sicherheitsfixes kommen als eigene
+Overlays (VC-X-06).
+
+**Vorschlag: B.** Die Vermieter-Oberfläche von MRE (Stand `479d0ad`, MIT-Lizenz; neuere MRE-Versionen stehen unter der Sustainable Use
+License und sind ausgeschlossen) wird ins Repository übernommen, die Cockpit-Bildschirme
 werden dort hineingeführt, ein Design nach `ui-guide.md` §4. Die MRE-Dienste laufen weiter gepinnt im Hintergrund,
 `de-backend` bleibt unverändert die Fachlogik. Damit lösen sich nebenbei Wünsche wie die Art der Immobilie
-„Einfamilienhaus“ (VC-X-91) ohne Overlay.
+„Einfamilienhaus“ (VC-X-91, #455) ohne Overlay.
 
 **Vor der Entscheidung:** ein Machbarkeits-Check von höchstens einigen Tagen. Er klärt:
 - Größe und Aufbau der MRE-Oberfläche und wie stark sie an MRE-Interna hängt;
@@ -163,7 +174,8 @@ was getestet funktioniert; aber nicht alles muss in Version 1.0 sichtbar sein.
 Wie in `docs/STATUS.md` beschrieben: Checkliste aus Issue #281, leere Datenbank, Backup auf dem Produktivrechner,
 Freigabe im Protokoll. Ergänzend vorgeschlagen:
 - vor dem Go-live das **MRE-Upgrade (VC-X-06)** zumindest bewerten: Je länger der Abstand zu MRE wächst, desto teurer
-  wird es; bei Variante B betrifft es nur noch die Backend-Dienste;
+  wird es; bei Variante B betrifft es nur noch die Backend-Dienste (überholt durch die Entscheidung vom 2026-12-10,
+  Abschnitt 6.1: kein Upgrade auf MRE 1.x; an seine Stelle tritt die Pflege der Basis `479d0ad`, VC-X-06);
 - ein **Versionsstand `v0.1.0`** nach `docs/development/release.md`, damit klar ist, was produktiv läuft.
 
 ### Etappe 6: Ausbau (danach)
@@ -182,6 +194,47 @@ der Erkenntnisliste und dem echten Betrieb.
 | E5 | Umfang von Version 1.0: welche Bereiche sichtbar, welche vorerst ausgeblendet (Etappe 4)? | nach der Erkenntnisliste aus Etappe 0 entscheiden | heute festlegen |
 | E6 | MRE-Upgrade (VC-X-06) vor oder nach dem Go-live? | bewerten vor dem Go-live, umsetzen je nach Ergebnis | nach dem Go-live |
 | E7 | Beiträge an MicroRealEstate (Übersetzung, kleine Verbesserungen) über ein eigenes Konto? | ja, wo es dem Projekt nützt | keine Upstream-Beiträge |
+
+### 6.1 Entscheidungen des Projektinhabers, 2026-12-10
+
+Der Projektinhaber hat das Dokument und das Review gelesen. Die Analyse trifft in weiten Teilen zu (zwei Oberflächen,
+zwei Begriffswelten, ein Dokument-Monolith, viel Tiefe vor der Nutzung), der Rhythmus „erst nutzen und ordnen, dann
+vereinen, dann ausbauen“ ist richtig. Anders gewichtet: Erprobt wird nicht nur in der Testumgebung, sondern vor allem im
+laufenden Betrieb des Projektinhabers; der erste echte Monat liefert mehr als fünf Szenarien mit erfundenen Daten.
+Beides zusammen ist Etappe 0.
+
+| Nr. | Entscheidung |
+|---|---|
+| E1 | **Weg C, schrittweise, nicht B.** Das Cockpit ist die eine Oberfläche und baut nur die Bildschirme nach, die ein Vermieter wöchentlich braucht, in der Reihenfolge, die Etappe 0 zeigt; die MRE-Oberfläche bleibt für den Rest erreichbar, bis sie niemand mehr öffnet (Strangler-Muster, Prinzip 5). Die Entscheidung vom 2026-10-30 (`ui-guide.md` §7.1) bleibt bestehen, ein Komplett-Fork bleibt ausgeschlossen. Der Machbarkeits-Check bleibt, mit der Frage für C: Welche MRE-Bildschirme nutzt der Vermieter wöchentlich, welche `/api/v2`-Aufrufe brauchen sie, und wie stabil sind die im gepinnten Stand `479d0ad`. Festgehalten in ADR-046 (Proposed; angenommen, wenn Daniel ihn gelesen hat). Machbarkeits-Check: VC-X-88; Objektart „Einfamilienhaus“: VC-X-91. |
+| E2 | **Ja**, als Echtbetrieb des Projektinhabers plus die fünf Szenarien in der Testumgebung. Die Pipeline der Testumgebung läuft nur auf `schedule` und `workflow_dispatch` auf `main`, nie auf `pull_request` (und, als Ergänzung zur Entscheidung, auch nicht auf `pull_request_target`); ihre Secrets liegen in einem Environment mit Schutzregel. |
+| E3 | **Ja, in dieser Reihenfolge:** zuerst die Landkarte, dann das Backlog kürzen, dann `api-design.md` aufteilen, ein Fachbereich je PR. Bedingung für die Aufteilung: Jede alte Abschnittsnummer bleibt als Anker erreichbar, weil Code, Tests und PR-Texte sie zu Hunderten zitieren; der Link-Check hält das. Landkarte: VC-X-89. |
+| E4 | **„Objekt“**; im Cockpit ist es das schon. Dazu die Übersetzung upstream, siehe E7. |
+| E5 | **Nach Etappe 0**, mit dem heutigen Stand als Mindestmaß: Buchungen, Import, Mietabgleich, Finanzierung. Was nur über die API geht, bleibt in 1.0 ausgeblendet, nicht gelöscht. |
+| E6 | **Ersetzt durch die Entscheidung vom 2026-12-10 abends (unten): kein Upgrade auf MRE 1.x.** Zuerst entschieden: jetzt bewerten, nach dem Go-live umsetzen. Beim Lesen der Lizenz am 2026-12-10 zeigte sich, dass die Releases 1.x eine neue Codebasis unter anderer Lizenz sind; VC-X-90 dokumentiert jetzt, dass es kein Upgrade gibt und warum. |
+| E7 | **Ja, aber nur Übersetzungen**, über das eigene Konto des Mitwirkenden, zuerst „Objekt“ statt „Grundstück“. Keine Code-Beiträge: Was an MRE 1.x geht, steht unter der Sustainable Use License und ließe sich nicht zurücknehmen (siehe unten). |
+
+**Nachtrag, 2026-12-10 abends: MRE 1.x ist grundsätzlich ausgeschlossen** (Entscheidung des Projektinhabers, nach
+Lesen der Lizenz am Upstream-Stand v1.3.0 vom 2026-12-05). Bis Commit `479d0ad` (2025-12-09) steht MRE unter der
+MIT-Lizenz; das ist der gepinnte Stand. Ab Commit `a95d44d` (2026-02-11), also für alle Releases 1.x, gilt die
+„Sustainable Use License v2.0“: nur privat und nicht kommerziell, höchstens fünf Mieteinheiten, kein Hosting und keine
+Verwaltung für Dritte, keine Weitergabe in einem bezahlten Angebot. Gründe:
+
+1. Die Grenze von fünf Einheiten und das Verbot der Nutzung für Dritte schließen jeden Weg aus, den das Projekt
+   offenhalten will (Pilot mit mehreren Vermietern, gehosteter Dienst, Paket für Selbsthoster); auch der Eigenbetrieb
+   hinge am Zählen der Einheiten.
+2. Dieses Repository steht unter MIT und nimmt Beiträge aus Forks an; Code unter der Sustainable Use License darin
+   würde das Projekt als Ganzes lizenzrechtlich belasten.
+3. Von 1.x braucht das Projekt nur Sicherheitsfixes; die löst es mit eigenen Overlays selbst.
+
+Folgen: `479d0ad` bleibt dauerhaft die Basis. VC-X-06 wird von „MRE-Upgrade“ zu „MRE-Baseline pflegen“:
+Sicherheitslücken werden wie #396 mit eigenen, minimalen Overlays behoben, nach Upstream-Meldungen, aber selbst
+geschrieben und nicht aus 1.x übernommen. VC-X-90 dokumentiert, dass es kein Upgrade gibt und warum. Weg C (E1) ist
+damit zugleich der Weg aus der Abhängigkeit von einem Stand, der keine Updates mehr bekommt; langfristig heißt das ein
+eigenes Modul für Mieter und Verträge in DE, als Perspektive in ADR-046, nicht als nächster Schritt. Eine eigene
+Lizenzprüfung nach VC-X-90 entfällt, sie ist mit dieser Entscheidung gemacht.
+
+Wo Abschnitt 5 und 10 etwas anderes sagen (Vorschlag B in Etappe 3, „bei Variante B“ in Etappe 5, ADR-046 erst nach
+dem Machbarkeits-Check), gilt diese Tabelle.
 
 ## 7. Was ausdrücklich nicht vorgeschlagen wird
 
