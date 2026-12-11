@@ -8,7 +8,7 @@ import { HttpMreClient } from './http-mre-client.js';
  * VC-0-09 — contract test against the REAL MRE landlord API of the pinned
  * baseline (479d0ad, ADR-036), started by docker-compose.yml. It pins the
  * upstream shapes and behaviours DE relies on (mre-integration.md §47.1, §21):
- * if an MRE upgrade changes them, this suite fails before DE code does.
+ * if a change of the MRE images (digest or overlay, VC-X-06) changes them, this suite fails before DE code does.
  *
  * Runs only when MRE_CONTRACT_API_URL is set (CI job compose-smoke); with
  * REQUIRE_MRE_CONTRACT=1 a missing URL is an error, so it cannot be skipped there.

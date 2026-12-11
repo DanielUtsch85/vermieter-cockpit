@@ -11,9 +11,10 @@
 # .github/scripts/mre-overlay-check.sh pins this file as a whole: only this FROM, the checksum line and one same-path
 # COPY per file of the patches are allowed; any other instruction makes CI red.
 #
-# Remove the overlay with the MRE upgrade (VC-X-06): MRE 1.0.0 carries the fix of #396 (microrealestate/microrealestate#273)
-# and limits templates to landlords; the upload path check of #398 has to be checked against 1.0.0's storage first.
-# Rollback point: the plain pinned image (betrieb.md §11.7).
+# The overlays are our own changes against the MIT-licensed base 479d0ad, written here and not taken from MRE 1.x (which
+# is under another licence; owner decision 2026-12-10, betrieb.md §11.7); an upstream issue is named only as the place
+# a problem was found. The overlay stays as long as 479d0ad is the base (VC-X-06: MRE 1.x is excluded). Rollback point:
+# the plain pinned image (betrieb.md §11.7).
 FROM ghcr.io/microrealestate/microrealestate/pdfgenerator:479d0ad703436071b64dfdf4e48321c121d8efb5@sha256:05e614a8b5c534cae360e20df59e93a99a80afb0fb6afef127db388c08ef1c15
 
 # The patched files fit exactly these originals: the build fails if the base image holds anything else there.

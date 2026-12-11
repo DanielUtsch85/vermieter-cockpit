@@ -67,7 +67,7 @@ PostgreSQL is preferred because it provides:
 
 The DE model is more naturally relational than MRE's embedded operational rental model.
 
-Using a separate database also protects MRE upgradeability.
+Using a separate database also protects MRE upgradeability. (Since 2026-12-10 there is no MRE upgrade: the base stays at `479d0ad`, VC-X-06.)
 
 ## Consequences
 

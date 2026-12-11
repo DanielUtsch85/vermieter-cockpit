@@ -78,9 +78,9 @@ fi
 
 # One MRE commit (issues #396 and #398, betrieb.md §11.7): the MRE overlays (deploy/mre-<service>/Dockerfile:
 # pdfgenerator, api, tenantapi) start FROM the pinned image of their service, so their tags are the same MRE commit as
-# the ${MRE_VERSION:-<commit>@sha256:…} default of every MRE image in docker-compose.yml. An MRE upgrade that moves the
-# compose defaults but not an overlay (or the other way round) stays red here: the overlays' patched files fit only the
-# commit they were made from (VC-X-06).
+# the ${MRE_VERSION:-<commit>@sha256:…} default of every MRE image in docker-compose.yml. A change that moves the compose
+# defaults but not an overlay (or the other way round) stays red here: the overlays' patched files fit only the commit
+# they were made from (VC-X-06: 479d0ad stays the base, MRE 1.x is excluded).
 overlays=(deploy/mre-pdfgenerator deploy/mre-api deploy/mre-tenantapi)
 mre_commits=$(
   {

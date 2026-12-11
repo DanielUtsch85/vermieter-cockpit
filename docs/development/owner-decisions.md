@@ -40,7 +40,7 @@ Each has a proposal; "as proposed" is a complete answer.
 | # | Decision | Proposal | Where | Decided |
 |---|---|---|---|---|
 | D1 | Accept ADR-045: image scans report only until their first findings are reviewed | accept, by merging #430 | #430, `architecture-decisions.md` | [ ] |
-| D2 | After the first image scan on `main`: does it block, and from which severity? | images built here block on HIGH and CRITICAL findings with a fixed version; pulled MRE images keep reporting until the MRE upgrade (VC-X-06) | ADR-045 rule 4 | [ ] |
+| D2 | After the first image scan on `main`: does it block, and from which severity? | images built here block on HIGH and CRITICAL findings with a fixed version; pulled MRE images keep reporting (there is no MRE upgrade: VC-X-06, MRE 1.x excluded) | ADR-045 rule 4 | [ ] |
 | D3 | Licence policy of Dependency Review | an allow-list of permissive licences (MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD, CC0-1.0, …) derived from the licences actually in `yarn.lock`; no GPL, AGPL or SSPL | #426, VC-X-84 | [ ] |
 | D4 | Dependabot cooldown (zizmor recommends 7 days before a new release is proposed) | 7 days for all ecosystems; the exception in `.github/zizmor.yml` is then removed | #428, VC-X-84 | [ ] |
 | D5 | The project site's number check: block every pull request that changes routes, migrations or test files until the site is updated, or only report | block; the fix is one command, `python3 .github/scripts/site-check.py --write` | #435, VC-X-85 | [ ] |

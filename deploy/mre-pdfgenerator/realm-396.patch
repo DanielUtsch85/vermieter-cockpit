@@ -1,52 +1,53 @@
 diff -ru a/services/pdfgenerator/data/index.js b/services/pdfgenerator/data/index.js
 --- a/services/pdfgenerator/data/index.js
 +++ b/services/pdfgenerator/data/index.js
-@@ -1,12 +1,20 @@
+@@ -1,3 +1,13 @@
 +// Vermieter Cockpit overlay (issue #396, backlog VC-X-82; docs/development/betrieb.md §11.7): this file is
 +// services/pdfgenerator/data/index.js of MicroRealEstate 479d0ad703436071b64dfdf4e48321c121d8efb5 (the pinned image),
-+// changed only where the realm fix of upstream microrealestate/microrealestate#273 (in v1.0.0) needs it: the tenant is
-+// read by its id AND the realm the route authorized, so a tenant id of another realm finds nothing (and a request
-+// without a realm, realmId undefined, matches no tenant: the driver sends it as null). The same lines as upstream; the
-+// rest of upstream's diff to v1.0.0 is not taken. deploy/mre-pdfgenerator/realm-396.patch holds the change;
-+// .github/scripts/mre-overlay-check.sh checks it reproduces this file from the original. Remove with the MRE upgrade
-+// (VC-X-06).
++// changed only so that the tenant is read by its id AND the realm the route authorized (params.realmId, set by
++// routes/documents.js): a tenant id of another realm finds nothing, and a request without a realm (realmId undefined)
++// matches no tenant, because the driver sends it as null.
++// This is our own change against the MIT-licensed base 479d0ad. The problem was reported upstream as
++// microrealestate/microrealestate#273, named here only as the place it was found; no code of MRE 1.x is used (it is
++// under another licence, docs/development/betrieb.md §11.7). deploy/mre-pdfgenerator/realm-396.patch holds the change;
++// .github/scripts/mre-overlay-check.sh checks it reproduces this file from the original. The overlay stays as long as
++// 479d0ad is the base (VC-X-06: MRE 1.x is excluded).
  import { Collections, logger } from '@microrealestate/common';
  import moment from 'moment';
  
- export async function getRentsData(params) {
--  const { id: tenantId, term } = params;
-+  const { id: tenantId, term, realmId } = params;
+@@ -6,7 +16,7 @@
  
    let dbTenant;
    try {
 -    dbTenant = await Collections.Tenant.findOne({ _id: tenantId })
-+    dbTenant = await Collections.Tenant.findOne({ _id: tenantId, realmId })
++    dbTenant = await Collections.Tenant.findOne({ _id: tenantId, realmId: params.realmId })
        .populate('realmId')
        .populate('leaseId')
        .populate('properties.propertyId');
 diff -ru a/services/pdfgenerator/src/routes/documents.js b/services/pdfgenerator/src/routes/documents.js
 --- a/services/pdfgenerator/src/routes/documents.js
 +++ b/services/pdfgenerator/src/routes/documents.js
-@@ -1,3 +1,10 @@
+@@ -1,3 +1,12 @@
 +// Vermieter Cockpit overlay (issue #396, backlog VC-X-82; docs/development/betrieb.md §11.7): this file is
 +// services/pdfgenerator/src/routes/documents.js of MicroRealEstate 479d0ad703436071b64dfdf4e48321c121d8efb5 (the pinned
-+// image), changed only where the realm fix of upstream microrealestate/microrealestate#273 (in v1.0.0) needs it: the
-+// PDF route passes the realm that Middlewares.checkOrganization() authorized (req.realm) on to the data of the
-+// document, which reads the tenant by id and realm (data/index.js). deploy/mre-pdfgenerator/realm-396.patch holds the
-+// change; .github/scripts/mre-overlay-check.sh checks it reproduces this file from the original. Remove with the MRE
-+// upgrade (VC-X-06).
++// image), changed only so that the PDF route passes the realm that Middlewares.checkOrganization() authorized
++// (req.realm) on to the data of the document, which reads the tenant by id and realm (data/index.js).
++// This is our own change against the MIT-licensed base 479d0ad. The problem was reported upstream as
++// microrealestate/microrealestate#273, named here only as the place it was found; no code of MRE 1.x is used (it is
++// under another licence, docs/development/betrieb.md §11.7). deploy/mre-pdfgenerator/realm-396.patch holds the change;
++// .github/scripts/mre-overlay-check.sh checks it reproduces this file from the original. The overlay stays as long as
++// 479d0ad is the base (VC-X-06: MRE 1.x is excluded).
  import * as pdf from '../pdf.js';
  import * as s3 from '../utils/s3.js';
  import {
-@@ -246,7 +253,10 @@
+@@ -246,7 +255,9 @@
      Middlewares.asyncWrapper(async (req, res) => {
        try {
          logger.debug(`generate pdf file for ${JSON.stringify(req.params)}`);
 -        const pdfFile = await pdf.generate(req.params.document, req.params);
-+        const pdfFile = await pdf.generate(req.params.document, {
-+          ...req.params,
-+          realmId: req.realm?._id
-+        });
++        // the realm the middleware authorized, read with the tenant (issue #396)
++        const authorizedRealmId = req.realm ? req.realm._id : undefined;
++        const pdfFile = await pdf.generate(req.params.document, { ...req.params, realmId: authorizedRealmId });
          return res.download(pdfFile);
        } catch (error) {
          throw new ServiceError(error, 404);
