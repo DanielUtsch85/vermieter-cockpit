@@ -3154,6 +3154,183 @@ Per question: the rule now, and the alternatives not taken.
 
 ---
 
+## 37.9 The rents month view of the Cockpit: step 1 of way C, read-only (VC-X-94, specified: no migration)
+
+**Status:** **specified, open questions pending.** A spec pull request only: no code, no migration, no new MRE call. It is step 1 of the order in ADR-046's amendment (VC-X-88): „the rents month view, read-only, on calls already tested“. Nothing here is decided until the owner answers the open questions at the end; the rules below are proposals.
+
+**What it amends:** §37.8's route `GET /rent-reconciliations/months/{month}` gains MRE fields that its one call `GET /rents/:year/:month` already returns. The cockpit's month overview (§37.8, „What the cockpit does with it“) gains the columns and controls below. If question 2 is decided as proposed, the cockpit also reads `GET /api/v2/tenants` itself, as it reads `GET /api/v2/properties` (`webapps/cockpit/src/api/setup.ts`).
+
+**Unchanged guarantees:**
+- MRE's amount due and DE's matched cash stay **next to each other, never merged** (ADR-004A, §37.2). MRE's own state of a term („laut MRE“) is shown beside DE's coverage („laut Bankabgleich“) and never replaces or feeds it.
+- MRE's payments never enter `matchedTotal` or the coverage (BR-RENT-001).
+- Realm isolation: as §37.8.
+- The DE backend reads, keeps, logs and answers no name or contact data of a Tenant (mre-integration §20.1, §37.7 „No names“). This holds whatever question 2 decides: under its proposal, names reach only the browser, never the DE backend.
+- BR-MRE-004 (an MRE outage never hides DE's matches), `mreStatus` and its rules, the order of §37.8 decision 5.
+- No write. No payment is entered, no notice is sent, nothing in MRE changes from this view.
+- `docs/development/ui-guide.md` is not touched by this pull request; any text for it comes only with the owner's go.
+
+### The decided basis (verbatim)
+
+The owner's decision of 2026-12-10 (`weiterfuehrung.md` §6.1, E1) on way C, and the order of ADR-046's amendment, confirmed on 2026-12-11:
+
+> „Vorgeschlagene Reihenfolge ist gut 👍“
+
+> **Kurz für die Programmiersitzung: Schritt 1 starten.** VC-X-91 wird nicht vorgezogen; der Spec-PR kommt mit dem Objekteditor in Schritt 3. (Entscheidung des Projektinhabers, 2026-12-11)
+
+Step 1 of that order (ADR-046, amendment VC-X-88): „the rents month view, read-only, on calls already tested“.
+
+### As the code stands (main `45c5cfd`)
+
+Paths are relative to `services/de-backend/src/` unless named otherwise.
+
+1. **MRE's screen** (MIT base `479d0ad`, `webapps/landlord/src/pages/[organization]/rents/[yearMonth]/index.js`, `components/rents/RentTable.js`, `RentOverview.js`). One page per month, with:
+   - a month picker;
+   - four cards: the number of rents, „Not paid“ with sum and count, „Paid“ with sum and count (paid and partially paid);
+   - filters by state (`notpaid`, `partiallypaid`, `paid`) and a search over the tenant's name, manager, contacts and payment references.
+   - Per rent: the tenant's name, the last notice sent with its date and PDF, the rent, the balance carried in, „Rent due“ (`totalAmount`, balance included), „Settlement“ (`payment`), and buttons to enter a payment and open the rent history.
+   - Selected rents can be sent invoices, first, second and last notices by e-mail.
+2. **MRE's answer** (`services/api/src/managers/frontdata.js` `toRentData`, `rentmanager.js`). `GET /rents/:year/:month` returns `{ overview, rents }`. Per rent it includes:
+   - `term`, `balance`, `totalAmount` (`grandTotal`, balance included), `totalWithoutBalanceAmount`, `payment`, `newBalance` (`payment − grandTotal`), `payments[]` and `promo`/`extracharge`;
+   - `status`: `''` for a term after the current month. Otherwise `paid` when `totalAmount ≤ 0` or `newBalance ≥ 0`, else `partiallypaid` when `payment > 0`, else `notpaid`. The status therefore includes the carried balance and is measured against today;
+   - `emailStatus`, and the occupant with name, contacts and properties.
+   
+   The `overview` counts and sums these statuses.
+3. **What DE parses of it.** `HttpMreClient.listRentTerms` (`integrations/mre/http-mre-client.ts`, `monthDto`) keeps per rent only `_id`, `term` and `totalWithoutBalanceAmount`; everything else is dropped unread (§37.8 point 2). The call is contract-tested (`mre.contract.test.ts`, since §37.3).
+4. **The cockpit's month overview** (`webapps/cockpit/src/ui/rent/MonthOverview.tsx`, §37.8):
+   - It shows per term:
+     - the Tenant's id („Mieter in MRE“, no name);
+     - the term;
+     - „Soll laut MRE“ (`totalWithoutBalanceAmount`);
+     - „Bestätigt zugeordnet“;
+     - „Offen“;
+     - „Deckung“;
+     - a link to the term's detail.
+   - It has month links and the counter „n von m Terminen offen“; no sums (§37.8 decision 6).
+   - So, of MRE's screen, it lacks: names, MRE's own state of a term and its settlement, sums, a filter and search, the notices, and the actions.
+5. **The cockpit already reads MRE in the browser:** `GET /api/v2/realms` (`RealmChoice.tsx`) and `GET /api/v2/properties` (`api/setup.ts`), with the session's token, through the central API client (ui-guide §7.1).
+
+### The rule (proposal)
+
+1. **One page, the existing one.** The month view is §37.8's „Monatsübersicht“ at `…/mietabgleich/monat/<YYYY-MM>`, extended; no second month page (question 1).
+2. **Names in the browser only** (question 2). Through the central API client, the cockpit reads `GET /api/v2/tenants` once per page with the session's token and `organizationid`. It keeps `_id`, `name` and the first property's `name` in the page's memory to label the rows.
+   - Nothing of it is sent to the DE backend, stored in the browser (no local or session storage), logged or put into a URL.
+   - If the read fails, the rows show the id as today, with a short notice; the money columns are unaffected.
+3. **MRE's state of a term beside DE's coverage** (question 3). Each item of §37.8's answer gains `mre`, which is `null` unless `mreStatus = AVAILABLE` and `inMre = true`:
+   - `state`, one of:
+     - `PAID`, `PARTIALLY_PAID` or `NOT_PAID`, from MRE's `status` `paid`, `partiallypaid` or `notpaid`;
+     - `NOT_DUE`, from MRE's `''`;
+   - `totalAmount` (MRE's „Rent due“, the carried balance included);
+   - `balance` (the carried balance);
+   - `payment` (MRE's settlement of the term).
+   
+   All three amounts are Money, rounded to the cent as §37.2's `toCents`. Parsed from the same `GET /rents/:year/:month` call, with no second call. An unknown `status` or a missing amount is an unexpected answer, so `UNAVAILABLE` (§37.8, „No partial MRE list“).
+   - In the cockpit: a column „Stand laut MRE“ with the state and „gezahlt x von y“. It sits next to „Deckung (Bankabgleich)“, never in the same column and never combined into one verdict.
+4. **Sums** (question 4). The answer gains `totals`, which is `null` unless `AVAILABLE`, with `amountDue`, `matchedTotal` and `openAmount` over the items that have an `amountDue`. The cockpit shows them in one line under the counter. Under `UNAVAILABLE` there is no totals line, as there is no counter.
+5. **Filter and search** (question 5), in the cockpit, over the returned items, without a new request:
+   - a filter by DE coverage: „offen“ (not `MATCHED`, `null` included), „teilweise“, „gedeckt“, „überzahlt“;
+   - a filter by MRE state;
+   - with names, a search over the shown name. There is no search over contacts or payment references.
+   
+   The filter is part of the URL query (`?deckung=…&mre=…`) so a view is reproducible; the search text is not part of it, since it may hold a name.
+6. **No notices and no actions** (questions 6 and 7):
+   - No sent notices, PDFs or e-mails (step 4).
+   - No payment entry: the bank import and the write-back carry it, §40.
+   - No rent history: step 2.
+   - Each row keeps „Termin öffnen“. The page gets one link „In MRE öffnen“ to MRE's own month page for whatever is not rebuilt yet (ADR-046 point 2).
+7. **The counter and the order of §37.8 stay** as decided, DE's coverage deciding „offen“.
+
+### Edge cases (proposal)
+
+1. **A future month:** MRE's `status` is `''` → `NOT_DUE`, shown as „noch nicht fällig“; DE's coverage is computed as today.
+2. **MRE `paid` through a carried credit while DE has matched nothing:** „Stand laut MRE: bezahlt“ beside „Deckung: offen“. Both are true in their own terms; the page explains the difference in one sentence under the table, not per row.
+3. **MRE `notpaid` because of an old balance while DE shows this term `MATCHED`:** the same, the other way round.
+4. **A DE-only row** (`inMre: false`) **or `UNAVAILABLE`:** `mre` is `null`; the column shows „–“, never „offen“.
+5. **The tenant list read fails or a Tenant is missing in it** (ended lease, another Realm's id never occurs): the id as today; no name guessed.
+6. **Two Tenants with the same name:** both shown with the name and the first characters of the id.
+7. **A Tenant with several properties:** the first property's name and „+n“.
+8. **Rounding:** MRE's amounts are numbers with up to two decimals; `toCents` rounds half-up, so MRE's own card sums and DE's `totals` may differ by cents. DE shows only its own sums, never MRE's `overview`.
+
+### Effect on existing clients and tests
+
+- §37.8's answer gains two fields, `mre` per item and `totals`, and drops none. The cockpit is the only client. `BACKEND_PIN` and `USED_ROUTES` (`webapps/cockpit/src/gate/backend-pin.ts`) move with the UI.
+- `monthDto` parses four more fields. `suggest` (§37.3) and the tenant terms (§37.7) use the same parse, so an MRE answer without them now becomes `UNAVAILABLE` there too. The pinned image always sends them, which the contract test pins.
+- `mre.contract.test.ts` adds `status`, `totalAmount`, `balance` and `payment` to the month read, including `''` for a future month. It also adds `GET /tenants` as the cockpit reads it: the Tenant's `name` and the name of its first property, at the path the pinned image returns (read from the image in the code PR, not assumed here).
+- No route is added: `api-inventory.md` is unchanged.
+
+### Tests the implementation needs
+
+- **Client:** the four fields parsed and rounded; each of MRE's statuses mapped; an unknown status and a missing amount → `UNAVAILABLE`, not a partial list.
+- **Use case and API:** `mre` set only for `AVAILABLE` and `inMre`; `totals` only under `AVAILABLE` and over items with an `amountDue`; DE's coverage unchanged by any MRE state (a term MRE calls `paid` with nothing matched stays `UNMATCHED`).
+- **Privacy:** a fake MRE body with names and contacts leaves no trace in the DE answer, an error or a log (as §37.8).
+- **Cockpit:**
+  - names from the tenant read, the id when it fails;
+  - no name in a URL, in storage or in a request to `/api/v1`;
+  - the filters from and into the URL query;
+  - the search over names only;
+  - „Stand laut MRE“ and „Deckung (Bankabgleich)“ in separate columns;
+  - `NOT_DUE` as „noch nicht fällig“;
+  - no totals line and no counter under `UNAVAILABLE`.
+- **End to end** against the real stack (browser-e2e): a month with two Tenants, one paid in MRE and matched in DE, one unpaid in both. The names are visible and the sums are right.
+
+### Mutations (each applied alone, restored byte for byte; each must turn a test red)
+
+1. MRE's `paid` fed into the coverage (a term without match shown as `MATCHED`).
+2. `mre` answered under `UNAVAILABLE` from what parsed.
+3. An unknown `status` mapped to `NOT_PAID` instead of `UNAVAILABLE`.
+4. `totals` answered under `UNAVAILABLE`.
+5. `totals` summing an item without `amountDue` as `0.00`.
+6. The tenant name sent in a request to the DE backend.
+7. The search text written into the URL.
+8. The MRE state and the coverage rendered in one column.
+
+### Migration
+
+None. No table, column, constraint or index.
+
+### Release note
+
+„Mieten: die Monatsübersicht zeigt jetzt die Namen der Mieter, den Stand laut MicroRealEstate neben dem Bankabgleich, Summen und Filter.“ It comes with the code PR, worded by its decisions (`CHANGELOG.md` under `[Unreleased]`).
+
+### Open questions
+
+1. **Where the view lives.**
+   - *Proposal:* extend §37.8's „Monatsübersicht“ in the Mietabgleich area: one page per month, which already has the month picker, the counter and the detail links.
+   - *Alternatives:*
+     - (a) A new area „Mieten“ in the menu with its own month page. Closer to MRE's navigation, but two month pages showing the same terms.
+     - (b) Move §37.8's page into such an area. This changes the URL that §37.8 and the overview's tasks link to.
+2. **Tenant names.** DE has shown ids only, by the owner's decision of 2026-11-11 on #353, point 8, which §37.7 „No names“ records as: names come later through the Persons with an MRE reference. Without names, the view cannot replace MRE's.
+   - *Proposal:* the browser reads `GET /api/v2/tenants` itself and keeps the names in the page's memory only. The DE backend's rule (no names read, kept, logged or answered) stays as it is. This revises point 8 for the display only.
+   - *Alternatives:*
+     - (a) Ids only, as today. Then the landlord keeps MRE's screen for the weekly look, and step 1 brings little.
+     - (b) Names through Persons with an MRE reference first: a spec of its own, a migration, and data the landlord enters twice.
+     - (c) The DE backend reads and answers the names. This breaks mre-integration §20.1.
+3. **MRE's state of a term.**
+   - *Proposal:* show MRE's `status` and its settlement next to DE's coverage, labelled „laut MRE“ and „laut Bankabgleich“, parsed from the call DE already makes. MRE's state includes the carried balance and payments entered in MRE by hand; DE's coverage counts confirmed bank matches only. They answer different questions, so they are not merged (ADR-004A).
+   - *Alternatives:*
+     - (a) DE's coverage only, as today. Payments entered in MRE by hand stay invisible here.
+     - (b) MRE's state only, as in MRE's screen. This hides the bank grounding, the point of the Mietabgleich.
+4. **Sums.** §37.8 decision 6 said: „a count, no sum … Not taken: `totals` with money sums.“
+   - *Proposal:* now add `totals` (Soll, bestätigt zugeordnet, offen) under `AVAILABLE`, computed in the backend, because MRE's screen shows sums and the landlord compares them.
+   - *Alternative:* keep decision 6, with no sums.
+5. **Filter and search.**
+   - *Proposal:* filters by DE coverage and by MRE state, kept in the URL; a search over names only, not in the URL.
+   - *Alternatives:*
+     - (a) No search.
+     - (b) A search over payment references as well. This would need MRE's `payments[]` in the cockpit, which is a parse beyond this spec.
+6. **Sent notices.**
+   - *Proposal:* not in step 1. They belong to step 4 with the PDFs and e-mails, whose `/documents/*` downloads have no contract test yet.
+   - *Alternative:* show the date of the last sent notice, read-only and without the PDF. This needs `emailStatus` parsed now.
+7. **Actions and the way back to MRE.**
+   - *Proposal:* no action on this page.
+     - Payment entry stays with the bank import and the write-back.
+     - Notices come in step 4.
+     - The rent history comes in step 2.
+     - One link „In MRE öffnen“ leads to MRE's month page.
+   - *Alternative:* no link; the landlord opens MRE as today.
+8. **Backend or browser for MRE's state.**
+   - *Proposal:* the DE backend parses MRE's state in its existing contract-tested call, one adapter, no MRE logic in the browser (ui-guide §7.1).
+   - *Alternative:* the cockpit reads `GET /api/v2/rents/:year/:month` itself, names included, and the backend stays unchanged. This is a second MRE call for the same month, and status mapping in browser code.
+
 # 38. Rent Match Suggestion
 
 A suggestion may use:
