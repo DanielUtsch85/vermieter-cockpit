@@ -63,7 +63,7 @@ Plattform betreiben kann“. Gemessen daran ist der Umfang sehr groß.
 | Überladenes Backlog | Zeilen mit über 7.000 Zeichen | keine Übersicht mehr |
 | Fehlende Orientierung | keine einseitige Landkarte, kein Einstieg für Neue | hohe Einstiegshürde für Mitwirkende |
 | Umfang vor Nutzung | Phasen 0–8 umgesetzt, Go-live noch offen; im Cockpit fehlen noch Eigentum, Erwerb, Kautionen, WEG, Steuerjahr, AfA | viel gebaut, wenig im Alltag erprobt |
-| Abhängigkeit von MRE-Interna | drei Sicherheits-Overlays, MRE-Stand vom 2025-12-09 | Upgrade (VC-X-06) wird mit der Zeit teurer |
+| Abhängigkeit von MRE-Interna | drei Sicherheits-Overlays, MRE-Stand vom 2025-12-09 | eigene Overlays auf der Basis `479d0ad` pflegen (VC-X-06); ein Upgrade auf MRE 1.x ist ausgeschlossen (Abschnitt 6.1) |
 
 ## 3. Zielbild
 
@@ -141,10 +141,15 @@ Drei Wege, Entscheidung durch den Projektinhaber über ein ADR (Abschnitt 6, E1)
 | MRE-Backend-Upgrades | praktisch vorbei | weiter möglich | weiter möglich |
 | passt zur heutigen Architektur | nein | weitgehend | ja |
 
-**Vorschlag: B.** Die Vermieter-Oberfläche von MRE (MIT-Lizenz) wird ins Repository übernommen, die Cockpit-Bildschirme
+Nachtrag 2026-12-10: Ein Upgrade auf MRE 1.x ist ausgeschlossen (Abschnitt 6.1). Die Zeile „MRE-Backend-Upgrades“ ist
+damit gegenstandslos; bei B und C bleibt das Backend auf der Basis `479d0ad`, Sicherheitsfixes kommen als eigene
+Overlays (VC-X-06).
+
+**Vorschlag: B.** Die Vermieter-Oberfläche von MRE (Stand `479d0ad`, MIT-Lizenz; neuere MRE-Versionen stehen unter der Sustainable Use
+License und sind ausgeschlossen) wird ins Repository übernommen, die Cockpit-Bildschirme
 werden dort hineingeführt, ein Design nach `ui-guide.md` §4. Die MRE-Dienste laufen weiter gepinnt im Hintergrund,
 `de-backend` bleibt unverändert die Fachlogik. Damit lösen sich nebenbei Wünsche wie die Art der Immobilie
-„Einfamilienhaus“ (VC-X-91) ohne Overlay.
+„Einfamilienhaus“ (VC-X-91, #455) ohne Overlay.
 
 **Vor der Entscheidung:** ein Machbarkeits-Check von höchstens einigen Tagen. Er klärt:
 - Größe und Aufbau der MRE-Oberfläche und wie stark sie an MRE-Interna hängt;
@@ -167,7 +172,8 @@ was getestet funktioniert; aber nicht alles muss in Version 1.0 sichtbar sein.
 Wie in `docs/STATUS.md` beschrieben: Checkliste aus Issue #281, leere Datenbank, Backup auf dem Produktivrechner,
 Freigabe im Protokoll. Ergänzend vorgeschlagen:
 - vor dem Go-live das **MRE-Upgrade (VC-X-06)** zumindest bewerten: Je länger der Abstand zu MRE wächst, desto teurer
-  wird es; bei Variante B betrifft es nur noch die Backend-Dienste;
+  wird es; bei Variante B betrifft es nur noch die Backend-Dienste (überholt durch die Entscheidung vom 2026-12-10,
+  Abschnitt 6.1: kein Upgrade auf MRE 1.x; an seine Stelle tritt die Pflege der Basis `479d0ad`, VC-X-06);
 - ein **Versionsstand `v0.1.0`** nach `docs/development/release.md`, damit klar ist, was produktiv läuft.
 
 ### Etappe 6: Ausbau (danach)
