@@ -220,12 +220,12 @@ describe('the rents month view, step 1 of way C (§37.9, VC-X-94)', () => {
     expect(screen.queryByRole('searchbox')).toBeNull();
   });
 
-  it('„Deckung laut Bankabgleich“ and „Stand laut MRE“ are two separate fields, never one verdict; the explanation once under the list', async () => {
+  it('„Deckung (Bankabgleich)“ and „Stand laut MRE“ are two separate fields, never one verdict; the explanation once under the list', async () => {
     month();
     await screen.findByText('Erika Muster');
     const matched = rowOf(TENANT_4);
     const field = (row: HTMLElement, name: string) => plain(row.querySelector(`[data-field="${name}"]`)?.textContent);
-    expect(field(matched, 'deckung')).toBe('Deckung laut Bankabgleich: Vollständig zugeordnet');
+    expect(field(matched, 'deckung')).toBe('Deckung (Bankabgleich): Vollständig zugeordnet');
     expect(field(matched, 'mre-stand')).toBe('Stand laut MRE: teilweise bezahlt, gezahlt 700,00 € von 1.400,00 €');
     expect(field(rowOf(TENANT_3), 'mre-stand')).toBe('Stand laut MRE: bezahlt, gezahlt 900,00 € von 800,00 €');
     expect(field(rowOf(TENANT, '2026031500'), 'mre-stand')).toBe('Stand laut MRE: –');

@@ -93,8 +93,8 @@ function TenantText({ id, label }: { readonly id: string; readonly label: Tenant
 
 /**
  * The rows in the route's order (open terms first, decision 5; never re-sorted here): the Tenant, the term's date,
- * Soll laut MRE, bestätigt zugeordnet and offen next to each other, then „Deckung laut Bankabgleich“ and „Stand laut
- * MRE“ as two separate fields, the MRE Tenant id and the term key on one small line, and „Termin öffnen“.
+ * Soll laut MRE, bestätigt zugeordnet and offen next to each other, then „Deckung (Bankabgleich)“ and „Stand laut
+ * MRE“ as two separate labelled values, one below the other, the MRE Tenant id and the term key on one small line, and „Termin öffnen“.
  */
 function Rows(props: { readonly realmId: string; readonly month: string; readonly items: readonly Item[]; readonly labels: ReadonlyMap<string, TenantLabel> }) {
   return (
@@ -122,16 +122,17 @@ function Rows(props: { readonly realmId: string; readonly month: string; readonl
               <OpenText item={i} />
             </span>
           </p>
-          <p className="flex flex-wrap gap-x-4">
-            <span data-field="deckung">
-              {'Deckung laut Bankabgleich: '}
+          {/* Two values of their own, one below the other, each under its own label; never one combined text (§37.9 rule 3). */}
+          <div className="flex flex-col">
+            <p data-field="deckung">
+              {'Deckung (Bankabgleich): '}
               {coverageShortText(i.coverage)}
-            </span>
-            <span data-field="mre-stand">
+            </p>
+            <p data-field="mre-stand">
               {'Stand laut MRE: '}
               <MreStateText mre={i.mre} />
-            </span>
-          </p>
+            </p>
+          </div>
           <p className="text-label text-muted">
             {'Mieter in MRE '}
             <IdText id={i.mreTenantId} />
@@ -293,7 +294,7 @@ function MonthBody(props: {
       ) : (
         <>
           <div className="mb-3 flex flex-col gap-1" role="group" aria-label="Filter">
-            <FilterLinks label="Deckung laut Bankabgleich" name="deckung" options={COVERAGE_FILTERS} filters={props.filters} href={filterHref} />
+            <FilterLinks label="Deckung (Bankabgleich)" name="deckung" options={COVERAGE_FILTERS} filters={props.filters} href={filterHref} />
             {available && <FilterLinks label="Stand laut MRE" name="mre" options={MRE_FILTERS} filters={props.filters} href={filterHref} />}
             {props.names.status === 'success' && (
               <label className="flex flex-wrap items-center gap-x-3">
@@ -316,8 +317,8 @@ function MonthBody(props: {
           )}
           {available && (
             <p className="mt-3 text-label text-muted">
-              „Stand laut MRE“ rechnet den übertragenen Saldo und in MRE erfasste Zahlungen ein; „Deckung laut Bankabgleich“ zählt nur bestätigte Zuordnungen
-              von Kontobewegungen. Beide können sich deshalb unterscheiden.
+              „Stand laut MRE“ rechnet den übertragenen Saldo und in MRE erfasste Zahlungen ein; „Deckung (Bankabgleich)“ zählt nur bestätigte Zuordnungen von
+              Kontobewegungen. Beide können sich deshalb unterscheiden.
             </p>
           )}
         </>

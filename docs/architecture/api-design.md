@@ -3287,7 +3287,7 @@ Paths are relative to `services/de-backend/src/` unless named otherwise.
 5. `totals` summing an item without `amountDue` as `0.00`.
 6. The tenant name sent in a request to the DE backend.
 7. The search text written into the URL.
-8. The MRE state and the coverage rendered in one column.
+8. The MRE state and the coverage rendered as one combined value or under one label (reworded by the owner on 2026-12-11, see "As implemented (VC-X-94)"; before: „rendered in one column“).
 9. `totals.openAmount` nets an overpayment (sums the signed `openAmount`).
 10. `totals.matchedTotal` includes a DE-only term's confirmed money.
 
@@ -3396,7 +3396,7 @@ Paths are relative to `services/de-backend/src/` unless named otherwise.
    - `api/tenant-names.ts` reads `GET /api/v2/tenants` with the session's token and `organizationid`. It keeps the id, the name, the first property's name and the count of the other properties, in the query cache only (`rentKeys.tenantNames`). If the read fails, the page shows the ids with a notice and the amounts are unchanged.
    - `ui/rent/MonthOverview.tsx`, per row:
      - the name, with `IdText` when another Tenant has the same name; the first property and „+n“;
-     - „Deckung laut Bankabgleich“ and „Stand laut MRE“ as two separate fields. The MRE state reads „bezahlt“, „teilweise bezahlt“, „nicht bezahlt“ or „noch nicht fällig“, each with „gezahlt x von y“, and „–“ when there is no MRE state.
+     - „Deckung (Bankabgleich)“ and „Stand laut MRE“ as two labelled values, one below the other. The MRE state reads „bezahlt“, „teilweise bezahlt“, „nicht bezahlt“ or „noch nicht fällig“, each with „gezahlt x von y“, and „–“ when there is no MRE state.
    - `ui/rent/MonthOverview.tsx`, on the page:
      - the explanation sentence, once, under the list;
      - the totals line under the counter;
@@ -3418,10 +3418,12 @@ Paths are relative to `services/de-backend/src/` unless named otherwise.
    - **Browser run** (`webapps/cockpit/e2e/durchstich.spec.ts`): October with two Tenants, one matched and paid in MRE, one unpaid in both. It checks names, sums, filter, search, the link, and that no name goes to DE.
 7. **Mutations:** each was applied alone and restored byte for byte; the table is in the pull request. All ten of "Mutations" above turned a test red. Mutation 2 was applied twice: as a partial MRE list in the adapter, and as the cockpit accepting `mre` under `UNAVAILABLE`.
 8. **Deviations and open points:**
-   1. The rows stay §37.8's list, not a table. „Deckung laut Bankabgleich“ and „Stand laut MRE“ are two separate labelled fields in each row, never one text. That is how this page's layout gives „two columns“ without side scroll at 390 px. Whether to build a real table is a question for the owner in the pull request.
+   1. The rows stay §37.8's list, not a table. „Deckung (Bankabgleich)“ and „Stand laut MRE“ are two values of their own in each row, one below the other, each under its own label, never one combined text. The owner decided this on 2026-12-11:
+
+      > Liste behalten, keine Tabelle. „Zwei Spalten“ meinte zwei getrennte Angaben, keine Layoutvorgabe; 390 px ohne seitliches Scrollen hat Vorrang. In jeder Zeile der Liste stehen „Deckung (Bankabgleich)“ und „Stand laut MRE“ als zwei eigene, beschriftete Werte untereinander, nie in einem zusammengesetzten Text. Mutation 8 aus §37.9 wird dazu umformuliert: „MRE-Stand und Deckung als ein gemeinsamer Wert oder unter einer Beschriftung gerendert“ statt „in einer Spalte“. (Entscheidung des Projektinhabers, 2026-12-11)
    2. The fake MRE (`fake-mre.test-support.ts`) computes `status` without the clock and sends `''` only when a test sets it. The contract test pins the date rule against the image.
    3. The MRE-state filter is offered only under `AVAILABLE`, and the name search only when the names were read. The search text survives a change of the filters on the same page.
-   4. This pull request does not change `ui-guide.md` §6.6. Its paragraph waits for the owner's go; the proposed text is in the pull request.
+   4. `ui-guide.md` §6.6: the paragraph that replaces „keine Summen“ comes with this pull request, by the owner's go of 2026-12-11 („ui-guide §6.6: Go. Der Absatz ersetzt „keine Summen“ und wird mit dem Code-PR eingetragen; ich lese ihn dort im Review, nicht vorab.“). „Reihenfolge wie vom Backend geliefert, nie im Browser sortiert“ stays; filters are no sorting.
 
 # 38. Rent Match Suggestion
 

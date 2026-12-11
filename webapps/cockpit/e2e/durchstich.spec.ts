@@ -344,11 +344,11 @@ test('import, review items, split from the MRE proposal, confirm, rent suggestio
   await expect(page.getByText('1 von 2 Terminen offen', { exact: true })).toBeVisible();
   await expect(october.getByRole('listitem')).toHaveCount(2);
   const paidRow = october.getByRole('listitem').filter({ hasText: TERM_OCT }).filter({ hasText: 'E2E Mieterin' });
-  await expect(paidRow).toContainText('Deckung laut Bankabgleich: Vollständig zugeordnet');
+  await expect(paidRow).toContainText('Deckung (Bankabgleich): Vollständig zugeordnet');
   await expect(paidRow).toContainText(/Stand laut MRE: bezahlt, gezahlt 850,00\s€ von 850,00\s€/);
   const unpaidRow = october.getByRole('listitem').filter({ hasText: SECOND_TENANT_NAME });
   await expect(unpaidRow).toContainText(SECOND_PROPERTY_NAME);
-  await expect(unpaidRow).toContainText('Deckung laut Bankabgleich: Nicht zugeordnet');
+  await expect(unpaidRow).toContainText('Deckung (Bankabgleich): Nicht zugeordnet');
   await expect(unpaidRow).toContainText(/Stand laut MRE: nicht bezahlt, gezahlt 0,00\s€ von 500,00\s€/);
   await expect(unpaidRow).toContainText(second);
   await expect(page.getByLabel('Summen des Monats')).toHaveText(
