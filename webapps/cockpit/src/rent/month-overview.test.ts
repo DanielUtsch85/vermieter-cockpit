@@ -71,6 +71,8 @@ describe('§37.9 helpers (VC-X-94)', () => {
     const names = new Map([[TENANT_2, 'Erika Muster']]);
     expect(ids(filterMonthItems(items, { deckung: undefined, mre: undefined }, ' ERIKA ', (id) => names.get(id)))).toEqual(['21/01']);
     expect(filterMonthItems(items, { deckung: undefined, mre: undefined }, TENANT_2, (id) => names.get(id))).toEqual([]);
+    // An item without a name never matches, not even by its ID (review of #466, C5).
+    expect(filterMonthItems(items, { deckung: undefined, mre: undefined }, TENANT_3.slice(-6), (id) => names.get(id))).toEqual([]);
   });
 
   it('tenantLabels marks equal names and leaves out Tenants without a name', () => {
