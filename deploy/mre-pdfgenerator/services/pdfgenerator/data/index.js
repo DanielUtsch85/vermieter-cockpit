@@ -8,11 +8,8 @@
 // under another licence, docs/development/betrieb.md §11.7). deploy/mre-pdfgenerator/realm-396.patch holds the change;
 // .github/scripts/mre-overlay-check.sh checks it reproduces this file from the original. The overlay stays as long as
 // 479d0ad is the base (VC-X-06: MRE 1.x is excluded).
-// VC-X-93 (deploy/mre-pdfgenerator/vcx93-pdf-route.patch): the file name of the document keeps only letters, digits,
-// dot, underscore, hyphen and space of the tenant's name and the term, and must be a plain file name.
 import { Collections, logger } from '@microrealestate/common';
 import moment from 'moment';
-import path from 'path';
 
 export async function getRentsData(params) {
   const { id: tenantId, term } = params;
@@ -99,14 +96,8 @@ export async function getRentsData(params) {
     tenant.contract.terminationDate = dbTenant.terminationDate;
   }
 
-  // VC-X-93: a plain file name, whatever the tenant is called
-  const fileName = `${dbTenant.name}-${term}`.replace(/[^A-Za-z0-9._ -]/g, '_').replace(/\.\./g, '_');
-  if (path.basename(fileName) !== fileName) {
-    throw new Error('invalid file name');
-  }
-
   return {
-    fileName,
+    fileName: `${dbTenant.name}-${term}`,
     tenant,
     landlord
   };
