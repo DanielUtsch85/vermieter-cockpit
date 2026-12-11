@@ -3154,11 +3154,11 @@ Per question: the rule now, and the alternatives not taken.
 
 ---
 
-## 37.9 The rents month view of the Cockpit: step 1 of way C, read-only (VC-X-94, specified, decided: no migration)
+## 37.9 The rents month view of the Cockpit: step 1 of way C, read-only (VC-X-94, implemented: no migration)
 
-**Status:** **specified, decided.** A spec pull request only: no code, no migration, no new MRE call. It is step 1 of the order in ADR-046's amendment (VC-X-88): „the rents month view, read-only, on calls already tested“. The owner decided all eight open questions on 2026-12-11 as proposed, with additions; see "Decided (Entscheidung des Projektinhabers, 2026-12-11)" at the end. The rules below are the proposals as decided, changed where that subsection says so. The code PR follows.
+**Status:** **implemented in #PRNUM** (VC-X-94), backend and cockpit in one pull request; see "As implemented (VC-X-94)" at the end of this section. Specified and decided in #462: no migration, no new MRE call. It is step 1 of the order in ADR-046's amendment (VC-X-88): „the rents month view, read-only, on calls already tested“. The owner decided all eight open questions on 2026-12-11 as proposed, with additions; see "Decided (Entscheidung des Projektinhabers, 2026-12-11)" at the end. The rules below are the proposals as decided, changed where that subsection says so. The code PR follows.
 
-**What it amends:** §37.8's route `GET /rent-reconciliations/months/{month}` gains MRE fields that its one call `GET /rents/:year/:month` already returns. The cockpit's month overview (§37.8, „What the cockpit does with it“) gains the columns and controls below. If question 2 is decided as proposed, the cockpit also reads `GET /api/v2/tenants` itself, as it reads `GET /api/v2/properties` (`webapps/cockpit/src/api/setup.ts`).
+**What it amends:** §37.8's route `GET /rent-reconciliations/months/{month}` gains MRE fields that its one call `GET /rents/:year/:month` already returns. The cockpit's month overview (§37.8, „What the cockpit does with it“) gains the columns and controls below. Under decision 2, the cockpit also reads `GET /api/v2/tenants` itself, as it reads `GET /api/v2/properties` (`webapps/cockpit/src/api/setup.ts`).
 
 **Unchanged guarantees:**
 - MRE's amount due and DE's matched cash stay **next to each other, never merged** (ADR-004A, §37.2). MRE's own state of a term („laut MRE“) is shown beside DE's coverage („laut Bankabgleich“) and never replaces or feeds it.
@@ -3378,6 +3378,50 @@ What the additions change in the rules above:
    - a rent with a credit (`balance < 0`).
    
    The code PR reads the paths of the name and of the first property in `GET /tenants` from the image.
+
+### As implemented (VC-X-94)
+
+Paths are relative to `services/de-backend/src/` unless named otherwise.
+
+1. **MRE adapter:** `HttpMreClient.listRentTerms` (`integrations/mre/http-mre-client.ts`, `monthDto`) parses `status` (`''`, `paid`, `partiallypaid` or `notpaid`; any other value fails the parse), `totalAmount`, `balance` and `payment`. Each amount is rounded on its own by `toCents` (edge case 8). A rent that does not read makes the whole month `UNAVAILABLE`, never a partial list. `MreMonthRent` and `MreMonthRentView` gain `mre` (state `PAID`, `PARTIALLY_PAID`, `NOT_PAID` or `NOT_DUE`). `suggest` (§37.3) and the tenant terms (§37.7) use the same parse and never read `mre`.
+2. **Use case:** `getMonthTerms` (`application/rent-month-terms.ts`) sets `mre` from the rent MRE listed, so it is `null` for a DE-only term and under `UNAVAILABLE`; it never touches `coverage`. `totalsOf` sums over the items with an `amountDue`: `openAmount` over the positive open amounts only, `overpaidAmount` over the absolute negative ones. `totals` is `null` under `UNAVAILABLE`.
+3. **API:** `toMonthTermsDto` (`api/rent-reconciliations.ts`) answers `mre` per item and `totals`. No route is added; the inventory stays at 178.
+4. **Contract test** (`mre.contract.test.ts`, the pinned image): the three cases of the owner's addition, on terms that do not depend on the run's date:
+   - `status: ''` for a 2099 term, read as `NOT_DUE`;
+   - a 2025 term with 1000 paid of 800; the next term has `balance: -200` and an empty `payments[]`, the one after has `balance: 600`;
+   - a part payment, read as `partiallypaid`.
+
+   `GET /tenants`: the Tenant's `name` at `[].name`, and its first property's name at `[].properties[0].property.name` (MRE `479d0ad`, `toOccupantData`, with `properties.propertyId` populated).
+5. **Cockpit** (`webapps/cockpit/src/`):
+   - `api/tenant-names.ts` reads `GET /api/v2/tenants` with the session's token and `organizationid`. It keeps the id, the name, the first property's name and the count of the other properties, in the query cache only (`rentKeys.tenantNames`). If the read fails, the page shows the ids with a notice and the amounts are unchanged.
+   - `ui/rent/MonthOverview.tsx`, per row:
+     - the name, with `IdText` when another Tenant has the same name; the first property and „+n“;
+     - „Deckung laut Bankabgleich“ and „Stand laut MRE“ as two separate fields. The MRE state reads „bezahlt“, „teilweise bezahlt“, „nicht bezahlt“ or „noch nicht fällig“, each with „gezahlt x von y“, and „–“ when there is no MRE state.
+   - `ui/rent/MonthOverview.tsx`, on the page:
+     - the explanation sentence, once, under the list;
+     - the totals line under the counter;
+     - the filters as links: `?deckung=offen|teilweise|gedeckt|ueberzahlt&mre=bezahlt|teilweise-bezahlt|nicht-bezahlt|nicht-faellig`, kept by the month links;
+     - the name search, held in the component's state only;
+     - „In MRE öffnen“, in a new tab.
+   - `rent/month-overview.ts` has the filters, the labels and `mreMonthPagePath`. The link is `/landlord/<Realm name>/rents/YYYY.MM`, read from MRE `479d0ad`: `RentOverview.js` pushes `/${organization.selected.name}/rents/${periodAsString}`, `Rent.js` formats the period as `YYYY.MM`, and the landlord's base path is `/landlord`. Without the Realm's name the link is `/landlord`. `rent/month-overview.test.ts` pins this.
+   - `api/rent-reconciliations.ts` `getMonthTerms` refuses an answer with:
+     - `mre` for a term MRE did not list;
+     - `mre` or `totals` under `UNAVAILABLE`;
+     - no `totals` under `AVAILABLE`.
+   - `BACKEND_PIN` moves to the backend commit of this pull request. `USED_ROUTES` is unchanged, because the names come from an MRE read, not a DE route.
+6. **Tests:**
+   - **Client:** each status; an unknown status; a status in another case; an amount that is missing, textual or non-finite; one bad rent among good ones; the rounding.
+   - **Use case:** MRE `paid` beside `UNMATCHED`; every state passed through; `mre` `null` for DE-only and under `UNAVAILABLE`; A 500.00 open and B 500.00 overpaid; the identity on every fixture; an item without `amountDue` not summed.
+   - **API.**
+   - **End to end** against the fake MRE and PostgreSQL: a term paid in MRE through a carried credit and open laut Bankabgleich.
+   - **Cockpit in jsdom:** names; equal names; a missing Tenant; a failed read; no name in a request to `/api/v1`, in the URL or in storage; the two fields; `NOT_DUE`; the filters from and into the URL; the search over names only; the link.
+   - **Browser run** (`webapps/cockpit/e2e/durchstich.spec.ts`): October with two Tenants, one matched and paid in MRE, one unpaid in both. It checks names, sums, filter, search, the link, and that no name goes to DE.
+7. **Mutations:** each was applied alone and restored byte for byte; the table is in the pull request. All ten of "Mutations" above turned a test red. Mutation 2 was applied twice: as a partial MRE list in the adapter, and as the cockpit accepting `mre` under `UNAVAILABLE`.
+8. **Deviations and open points:**
+   1. The rows stay §37.8's list, not a table. „Deckung laut Bankabgleich“ and „Stand laut MRE“ are two separate labelled fields in each row, never one text. That is how this page's layout gives „two columns“ without side scroll at 390 px. Whether to build a real table is a question for the owner in the pull request.
+   2. The fake MRE (`fake-mre.test-support.ts`) computes `status` without the clock and sends `''` only when a test sets it. The contract test pins the date rule against the image.
+   3. The MRE-state filter is offered only under `AVAILABLE`, and the name search only when the names were read. The search text survives a change of the filters on the same page.
+   4. This pull request does not change `ui-guide.md` §6.6. Its paragraph waits for the owner's go; the proposed text is in the pull request.
 
 # 38. Rent Match Suggestion
 

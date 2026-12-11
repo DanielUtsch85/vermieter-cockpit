@@ -5,14 +5,14 @@
  * route the cockpit calls is missing, so a new backend state is checked (routes and DTOs, ui-guide.md §2) before the pin
  * moves. Moving the pin is a change of this file with that check, never a side effect.
  *
- * The pin is the backend commit of „Monatsübersicht des Mietabgleichs“ (Issue #440, VC-X-86; api-design.md §37.8): one
- * route more (`GET /rent-reconciliations/months/{month}`, 177 → 178, so the inventory and its hash change) and its DTO
- * `MonthTermsDto`, which the cockpit reads; no other route or DTO changed. The route and its DTO were checked against
- * that commit; it reaches `main` with the pull request that carries it (a merge, not a squash). Before it the pin was
- * 8de2aed („Offene Aufgaben“, Issue #439, VC-X-87: the filter `mreWriteBackState` on `GET /rent-reconciliations`).
+ * The pin is the backend commit of „Mieten: Monatsansicht“ (VC-X-94; api-design.md §37.9): no route more or less (178,
+ * the inventory and its hash unchanged); `MonthTermsDto` gains `mre` per item and `totals`, which the cockpit reads; no
+ * other route or DTO changed. The DTO was checked against that commit; it reaches `main` with the pull request that
+ * carries it (a merge, not a squash). Before it the pin was b98656b („Monatsübersicht des Mietabgleichs“, Issue #440,
+ * VC-X-86: the route `GET /rent-reconciliations/months/{month}`, 177 → 178).
  */
 export const BACKEND_PIN = {
-  commit: 'b98656b2e4faed22dce64a29a72c2c426673b1f4',
+  commit: '72863c0856bd7e9222a9bf7b8460d34379e32130',
   /** `Routes: 178.` in the inventory. */
   routes: 178,
   /** SHA-256 of `docs/development/api-inventory.md` at the pinned commit. */

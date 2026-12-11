@@ -264,6 +264,7 @@ export function monthTerms(overrides: Partial<MonthTermsDto> = {}): MonthTermsDt
         reconciliationCount: 0,
         coverage: 'UNMATCHED',
         openAmount: eurValue('650.00'),
+        mre: { state: 'NOT_PAID', totalAmount: eurValue('650.00'), balance: eurValue('0.00'), payment: eurValue('0.00') },
       },
       {
         mreTenantId: TENANT,
@@ -274,6 +275,7 @@ export function monthTerms(overrides: Partial<MonthTermsDto> = {}): MonthTermsDt
         reconciliationCount: 1,
         coverage: 'PARTIALLY_MATCHED',
         openAmount: eurValue('550.00'),
+        mre: { state: 'PARTIALLY_PAID', totalAmount: eurValue('850.00'), balance: eurValue('0.00'), payment: eurValue('300.00') },
       },
       {
         mreTenantId: TENANT,
@@ -284,6 +286,7 @@ export function monthTerms(overrides: Partial<MonthTermsDto> = {}): MonthTermsDt
         reconciliationCount: 1,
         coverage: null,
         openAmount: null,
+        mre: null,
       },
       {
         mreTenantId: TENANT_3,
@@ -294,6 +297,7 @@ export function monthTerms(overrides: Partial<MonthTermsDto> = {}): MonthTermsDt
         reconciliationCount: 1,
         coverage: 'OVERPAID',
         openAmount: eurValue('-100.00'),
+        mre: { state: 'PAID', totalAmount: eurValue('800.00'), balance: eurValue('0.00'), payment: eurValue('900.00') },
       },
       {
         mreTenantId: TENANT_4,
@@ -304,8 +308,11 @@ export function monthTerms(overrides: Partial<MonthTermsDto> = {}): MonthTermsDt
         reconciliationCount: 1,
         coverage: 'MATCHED',
         openAmount: eurValue('0.00'),
+        // MRE counts an old debt of 700.00 in (§37.9 edge case 3): partially paid laut MRE, matched laut Bankabgleich.
+        mre: { state: 'PARTIALLY_PAID', totalAmount: eurValue('1400.00'), balance: eurValue('700.00'), payment: eurValue('700.00') },
       },
     ],
+    totals: { amountDue: eurValue('3000.00'), matchedTotal: eurValue('1900.00'), openAmount: eurValue('1200.00'), overpaidAmount: eurValue('100.00') },
     ...overrides,
   };
 }

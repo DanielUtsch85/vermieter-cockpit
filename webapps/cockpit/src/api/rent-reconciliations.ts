@@ -348,7 +348,8 @@ export async function getTenantTerms(client: DeClient, mreTenantId: string, wind
 /**
  * `GET /rent-reconciliations/months/{month}` (api-design.md §37.8; Issue #440): every rent term of the month, MRE's amount
  * due beside DE's matched total, open terms first (the server's order, never re-sorted here). The answer is checked:
- * this month, each pair of Tenant and term a key of the month listed once, and MRE's side only with `AVAILABLE`.
+ * this month, each pair of Tenant and term a key of the month listed once, and MRE's side only with `AVAILABLE`. §37.9
+ * (VC-X-94): `mre` exactly for the terms MRE listed, `totals` exactly under `AVAILABLE`; the cockpit never computes them.
  */
 export async function getMonthTerms(client: DeClient, month: string, signal?: AbortSignal): Promise<MonthTermsDto> {
   const { data } = await client.get<MonthTermsDto>(apiPath`/rent-reconciliations/months/${month}`, signal === undefined ? {} : { signal });
@@ -357,6 +358,12 @@ export async function getMonthTerms(client: DeClient, month: string, signal?: Ab
   const pairs = data.items.map((i) => `${i.mreTenantId}/${i.mreRentTerm}`);
   const inMonth = (i: MonthTermsDto['items'][number]) => MRE_ID.test(i.mreTenantId) && /^\d{10}$/.test(i.mreRentTerm) && i.mreRentTerm.startsWith(prefix);
   if (new Set(pairs).size !== pairs.length || !data.items.every(inMonth)) throw unexpected('A term outside the month was listed.');
-  if (data.mreStatus !== 'AVAILABLE' && data.items.some((i) => i.inMre !== null || i.amountDue !== null)) throw unexpected('MRE values without MRE.');
+  if (data.mreStatus !== 'AVAILABLE' && (data.items.some((i) => i.inMre !== null || i.amountDue !== null || i.mre !== null) || data.totals !== null)) {
+    throw unexpected('MRE values without MRE.');
+  }
+  // §37.9: MRE's state only for a term MRE listed, and the month's sums whenever MRE answered.
+  if (data.mreStatus === 'AVAILABLE' && (data.items.some((i) => (i.mre !== null) !== (i.inMre === true)) || data.totals === null)) {
+    throw unexpected('MRE state or sums do not fit the answer.');
+  }
   return data;
 }

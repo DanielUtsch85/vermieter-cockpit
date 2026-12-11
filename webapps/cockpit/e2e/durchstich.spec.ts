@@ -4,6 +4,7 @@ import { expectAccess, expectNoSideScroll, realmPath, signIn } from './session';
 import {
   ACCOUNT_IBAN,
   ACCOUNT_NAME,
+  addSecondTenant,
   BORROWER_NAME,
   LENDER_NAME,
   CREATED_ACCOUNT_IBAN,
@@ -14,6 +15,7 @@ import {
   mrePayments,
   PROPERTY_NAME,
   SECOND_PROPERTY_NAME,
+  SECOND_TENANT_NAME,
   seed,
   TERM_OCT,
   WALK_CSV,
@@ -324,28 +326,61 @@ test('import, review items, split from the MRE proposal, confirm, rent suggestio
     '0 bestätigte Zuordnungen nicht an MRE übertragen',
   );
 
-  // Issue #440 (api-design.md §37.8): the „Monatsübersicht“ is linked from the Mietabgleich and shows a month's terms
-  // read-only: October matched in DE, November without any match (the owner's case), each opening its coverage.
+  // Issue #440 (api-design.md §37.8) and VC-X-94 (§37.9): the „Monatsübersicht“ is linked from the Mietabgleich and shows
+  // a month's terms read-only. October has two Tenants: the seed's, matched in DE and paid in MRE through the write-back
+  // above, and a second one, unpaid in both. The names come from MRE's tenant list in the browser and never reach DE.
+  const second = await addSecondTenant(s);
+  const toDe: string[] = [];
+  const recordDe = (r: Request) => {
+    if (new URL(r.url()).pathname.startsWith('/api/v1/')) toDe.push([r.url(), r.postData() ?? '', JSON.stringify(r.headers())].join('\n'));
+  };
   page.on('request', watch);
+  page.on('request', recordDe);
   await nav(page, 'Mietabgleich');
   await page.getByRole('link', { name: 'Monatsübersicht', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Monatsübersicht', exact: true })).toBeFocused();
   await page.goto(realmPath(W, 'mietabgleich/monat/2026-10'));
   const october = page.getByRole('list', { name: 'Miettermine Oktober 2026', exact: true });
-  await expect(page.getByText('0 von 1 Termin offen', { exact: true })).toBeVisible();
+  await expect(page.getByText('1 von 2 Terminen offen', { exact: true })).toBeVisible();
+  await expect(october.getByRole('listitem')).toHaveCount(2);
+  const paidRow = october.getByRole('listitem').filter({ hasText: TERM_OCT }).filter({ hasText: 'E2E Mieterin' });
+  await expect(paidRow).toContainText('Deckung laut Bankabgleich: Vollständig zugeordnet');
+  await expect(paidRow).toContainText(/Stand laut MRE: bezahlt, gezahlt 850,00\s€ von 850,00\s€/);
+  const unpaidRow = october.getByRole('listitem').filter({ hasText: SECOND_TENANT_NAME });
+  await expect(unpaidRow).toContainText(SECOND_PROPERTY_NAME);
+  await expect(unpaidRow).toContainText('Deckung laut Bankabgleich: Nicht zugeordnet');
+  await expect(unpaidRow).toContainText(/Stand laut MRE: nicht bezahlt, gezahlt 0,00\s€ von 500,00\s€/);
+  await expect(unpaidRow).toContainText(second);
+  await expect(page.getByLabel('Summen des Monats')).toHaveText(
+    /Soll laut MRE: 1\.350,00\s€.*bestätigt zugeordnet auf Termine laut MRE: 850,00\s€.*offen: 500,00\s€.*überzahlt: 0,00\s€/,
+  );
+  await expect(page.getByRole('link', { name: 'In MRE öffnen', exact: true })).toHaveAttribute(
+    'href',
+    `/landlord/${encodeURIComponent(s.realmW.name)}/rents/2026.10`,
+  );
+  await page.getByRole('searchbox').fill('Zweiter');
   await expect(october.getByRole('listitem')).toHaveCount(1);
-  await expect(october.getByRole('listitem')).toContainText('Vollständig zugeordnet');
-  await expect(october.getByRole('listitem')).toContainText(TERM_OCT);
+  await page.getByRole('searchbox').fill('');
+  await page.getByRole('link', { name: 'gedeckt', exact: true }).click();
+  await expect(page).toHaveURL(/\/mietabgleich\/monat\/2026-10\?deckung=gedeckt$/);
+  await expect(october.getByRole('listitem')).toHaveCount(1);
+  await expect(october.getByRole('listitem')).toContainText('E2E Mieterin');
   await expectNoSideScroll(page, 'month overview');
   await page.getByRole('link', { name: 'Nächster Monat', exact: true }).click();
+  await expect(page).toHaveURL(/\/mietabgleich\/monat\/2026-11\?deckung=gedeckt$/);
+  await page.goto(realmPath(W, 'mietabgleich/monat/2026-11'));
   const november = page.getByRole('list', { name: 'Miettermine November 2026', exact: true });
-  await expect(page.getByText('1 von 1 Termin offen', { exact: true })).toBeVisible();
-  await expect(november.getByRole('listitem')).toContainText('Nicht zugeordnet');
-  await expect(november.getByRole('listitem')).toContainText('ohne Zuordnung');
-  await november.getByRole('link', { name: 'Termin öffnen', exact: true }).click();
+  await expect(page.getByText('2 von 2 Terminen offen', { exact: true })).toBeVisible();
+  const novemberOwn = november.getByRole('listitem').filter({ hasText: 'E2E Mieterin' });
+  await expect(novemberOwn).toContainText('Nicht zugeordnet');
+  await expect(novemberOwn).toContainText('ohne Zuordnung');
+  await novemberOwn.getByRole('link', { name: 'Termin öffnen', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Abdeckung eines Termins', exact: true })).toBeFocused();
   page.off('request', watch);
+  page.off('request', recordDe);
   expect(commandsSent).toEqual([]);
+  expect(toDe.length).toBeGreaterThan(0);
+  for (const sent of toDe) for (const name of ['E2E Mieterin', SECOND_TENANT_NAME, SECOND_PROPERTY_NAME, 'Zweiter']) expect(sent).not.toContain(name);
 
   // #381 part 2: after the confirmed match the list reads „Miete zugeordnet“; the status stays „Bestätigt“ (P4-D3).
   await nav(page, 'Buchungen');

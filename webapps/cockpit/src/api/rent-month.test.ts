@@ -44,8 +44,15 @@ describe('#440: GET /rent-reconciliations/months/{month} (§37.8)', () => {
       // `inMre` without MRE, even with no amount due (review of #447, M19).
       monthTerms({
         mreStatus: 'UNAVAILABLE',
-        items: [{ ...first, inMre: false, amountDue: null, coverage: null, openAmount: null }],
+        items: [{ ...first, inMre: false, amountDue: null, coverage: null, openAmount: null, mre: null }],
+        totals: null,
       }),
+      // §37.9: MRE's state without MRE, or for a term MRE did not list; sums under UNAVAILABLE or missing under AVAILABLE.
+      monthTerms({ mreStatus: 'UNAVAILABLE', items: [{ ...first, inMre: null, amountDue: null, coverage: null, openAmount: null }], totals: null }),
+      monthTerms({ items: [{ ...first, inMre: false, amountDue: null, coverage: null, openAmount: null }] }),
+      monthTerms({ items: [{ ...first, mre: null }] }),
+      monthTerms({ totals: null }),
+      monthTerms({ mreStatus: 'UNAVAILABLE', items: [] }),
     ]) {
       const { client: de } = client(json(200, answer));
       expect(await refused(getMonthTerms(de, '2026-03'))).toBe(CLIENT_CODES.unexpected);
@@ -63,8 +70,10 @@ describe('#440: GET /rent-reconciliations/months/{month} (§37.8)', () => {
           reconciliationCount: 1,
           coverage: null,
           openAmount: null,
+          mre: null,
         },
       ],
+      totals: null,
     });
     const { client: de } = client(json(200, unavailable));
     expect(await getMonthTerms(de, '2026-03')).toEqual(unavailable);

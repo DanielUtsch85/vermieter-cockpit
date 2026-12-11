@@ -15,7 +15,8 @@ import {
   writeBackToMre,
 } from '../../api/rent-reconciliations';
 import { getTransaction } from '../../api/transactions';
-import { currentMonth } from '../../rent/month-overview';
+import { currentMonth, readMonthFilters } from '../../rent/month-overview';
+import type { MreTenantName } from '../../api/tenant-names';
 import { AREAS, areaPath, rentMonthPath, type RentTermKey } from '../../routing';
 import { rentKeys } from './rent-keys';
 import { Link } from '../Link';
@@ -23,7 +24,7 @@ import { PageTitle } from '../PageTitle';
 import { LoadingState, ReadProblem, secondaryButtonClass } from '../states';
 import { transactionKeys } from '../transactions/TransactionsArea';
 import { DecisionActions } from './DecisionActions';
-import { MonthOverviewView } from './MonthOverview';
+import { MonthOverviewView, type TenantNamesRead } from './MonthOverview';
 import { MreActions } from './MreActions';
 import { ReconciliationDetailView } from './ReconciliationDetail';
 import { readRentListParams, ReconciliationListView, rentListSearch } from './ReconciliationList';
@@ -52,6 +53,13 @@ export function RentArea(
     readonly rentTerm: RentTermKey | undefined;
     readonly rentMonth?: string | undefined;
     readonly search: string;
+    /** The Realm's name in MRE, for „In MRE öffnen“ on the month overview (§37.9 rule 6). */
+    readonly realmName?: string | undefined;
+    /**
+     * Reads the Tenants' names from MRE's own list in the browser (§37.9 rule 2; `listMreTenantNames` with the session's
+     * token). Without it the month overview shows the ids with a notice.
+     */
+    readonly readTenantNames?: ((signal: AbortSignal) => Promise<readonly MreTenantName[]>) | undefined;
   },
 ) {
   const listHref = rentArea === undefined ? '' : areaPath(props.realmId, rentArea);
@@ -191,18 +199,45 @@ function TermPage(props: AreaProps & { readonly rentTerm: RentTermKey; readonly 
   );
 }
 
-/** „Monatsübersicht“ (Issue #440, api-design.md §37.8): one read of the month, never a command. */
-function MonthPage(props: AreaProps & { readonly month: string }) {
+/**
+ * „Monatsübersicht“ (Issue #440, api-design.md §37.8, §37.9): one read of the month and one read of the Tenants' names in
+ * MRE, never a command. A failed name read never hides the month (§37.9 rule 2).
+ */
+function MonthPage(
+  props: AreaProps & {
+    readonly month: string;
+    readonly search: string;
+    readonly realmName?: string | undefined;
+    readonly readTenantNames?: ((signal: AbortSignal) => Promise<readonly MreTenantName[]>) | undefined;
+  },
+) {
   const read = useQuery({
     queryKey: rentKeys.month(props.realmId, props.epoch, props.month),
     queryFn: ({ signal }) => getMonthTerms(props.client, props.month, signal),
   });
+  const { readTenantNames } = props;
+  const names = useQuery({
+    queryKey: rentKeys.tenantNames(props.realmId, props.epoch),
+    queryFn: ({ signal }) => (readTenantNames === undefined ? Promise.reject(new Error('no tenant read')) : readTenantNames(signal)),
+    enabled: readTenantNames !== undefined,
+    retry: false,
+  });
+  const namesRead: TenantNamesRead =
+    readTenantNames === undefined || names.status === 'error'
+      ? { status: 'error' }
+      : names.status === 'success'
+        ? { status: 'success', data: names.data }
+        : { status: 'pending' };
   return (
     <>
       <PageTitle title="Monatsübersicht" />
       <MonthOverviewView
         realmId={props.realmId}
+        realmName={props.realmName}
         month={props.month}
+        search={props.search}
+        filters={readMonthFilters(props.search)}
+        names={namesRead}
         read={read}
         onRetry={() => void read.refetch()}
         authUnreachable={read.error instanceof ApiError && read.error.status === 503}
