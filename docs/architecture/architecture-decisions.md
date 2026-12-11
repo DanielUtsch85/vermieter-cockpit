@@ -1808,7 +1808,7 @@ Feasibility check of point 4, 2026-12-11, by reading the code of MRE at `479d0ad
   - A tenant holds a copy of its property that a property change does not update.
   - With the `api` overlay (`realm-398.patch`), `realmId` is removed from every body and a top-level `$` key is refused with `422`; the Cockpit sends plain bodies.
 - **Write path for VC-X-91:** `PATCH /api/v2/properties/:id` with `{"_id": "<id>", "type": "<value>"}` is enough. The handler updates by `realmId` and `_id` with a body without operators, which Mongoose applies as `$set`, so fields not sent stay as they are; `type` is a free string. The MRE property form offers only its eight types: saving such a property there resets a type it does not know.
-- **Suggested order:**
+- **Order** (confirmed by the project owner on 2026-12-11: „Vorgeschlagene Reihenfolge ist gut“; stage 0 can still change it):
   1. the rents month view, read-only, on calls already tested;
   2. the lists of tenants and properties and their details read-only, with the rent history;
   3. the property editor with `PATCH /properties/:id`, contract-tested, which also carries VC-X-91;
@@ -1852,7 +1852,7 @@ Feasibility check of point 4, 2026-12-11, by reading the code of MRE at `479d0ad
   - Ein Mieter hält eine Kopie seines Objekts, die eine Änderung am Objekt nicht nachzieht.
   - Mit dem `api`-Overlay (`realm-398.patch`) wird `realmId` aus jedem Body entfernt und ein `$`-Schlüssel auf oberster Ebene mit `422` abgewiesen; das Cockpit schickt einfache Bodies.
 - **Schreibweg für VC-X-91:** `PATCH /api/v2/properties/:id` mit `{"_id": "<id>", "type": "<wert>"}` genügt. Der Handler ändert nach `realmId` und `_id` mit einem Body ohne Operatoren, den Mongoose als `$set` anwendet; nicht gesendete Felder bleiben, `type` ist freier Text. Das MRE-Objektformular bietet nur seine acht Arten: Wer das Objekt dort speichert, setzt eine ihm unbekannte Art zurück.
-- **Vorgeschlagene Reihenfolge:**
+- **Reihenfolge** (vom Projektinhaber am 2026-12-11 bestätigt: „Vorgeschlagene Reihenfolge ist gut“; Etappe 0 kann sie noch ändern):
   1. die Monatsansicht der Mieten, nur lesend, auf schon geprüften Aufrufen;
   2. die Listen der Mieter und Objekte und ihre Details nur lesend, mit dem Mietverlauf;
   3. der Objekteditor mit `PATCH /properties/:id`, per Vertragstest geprüft, der zugleich VC-X-91 trägt;
