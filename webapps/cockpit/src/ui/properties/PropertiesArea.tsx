@@ -56,10 +56,43 @@ function useLinked(props: AreaProps, enabled: boolean) {
   });
 }
 
-/** „im Cockpit verknüpft“: „ja“ or „nein“; „unbekannt“ while DE's references cannot be read. */
-function linkedText(linked: ReadonlySet<string> | undefined, mrePropertyId: string): string {
+/**
+ * What DE's references tell: the linked MRE ids, and whether that is all of them. The read is one page (the picker's
+ * size, as Einrichtung → Objekte reads it); with more references than the page holds (`total > items.length`) an id
+ * not on the page is not known to be unlinked (ui-guide §3.3: the page says when it shows less than all).
+ */
+interface Linked {
+  readonly ids: ReadonlySet<string>;
+  readonly complete: boolean;
+}
+
+function linkedOf(data: { readonly items: readonly { readonly mrePropertyId: string }[]; readonly total: number } | undefined): Linked | undefined {
+  if (data === undefined) return undefined;
+  return { ids: new Set(data.items.map((r) => r.mrePropertyId)), complete: data.total <= data.items.length };
+}
+
+/** „Nicht verknüpft“ only when DE's references are read in full; otherwise not known. */
+const notLinked = (linked: Linked | undefined, mrePropertyId: string) => linked !== undefined && linked.complete && !linked.ids.has(mrePropertyId);
+
+/**
+ * „im Cockpit verknüpft“: „ja“ or „nein“; „…“ while DE's references are read; „unbekannt“ while they cannot be read,
+ * and for an id not on a partial page.
+ */
+function linkedText(linked: Linked | undefined, pending: boolean, mrePropertyId: string): string {
+  if (pending) return '…';
   if (linked === undefined) return 'unbekannt';
-  return linked.has(mrePropertyId) ? 'ja' : 'nein';
+  if (linked.ids.has(mrePropertyId)) return 'ja';
+  return linked.complete ? 'nein' : 'unbekannt';
+}
+
+/** The hint when DE has more references than one read holds (ui-guide §3.3). */
+function PartialHint({ linked }: { readonly linked: Linked | undefined }) {
+  if (linked === undefined || linked.complete) return null;
+  return (
+    <p className="text-label text-muted">
+      Im Cockpit sind mehr Objekte verknüpft, als eine Abfrage liefert; bei „unbekannt“ steht die Verknüpfung unter Einrichtung → Objekte.
+    </p>
+  );
 }
 
 const nameText = (p: MreRealmProperty) => (p.name === '' ? 'Ohne Namen' : p.name);
@@ -70,9 +103,10 @@ function PropertyListPage(props: AreaProps) {
   // The search text lives in this component only: never in the URL, storage or a request (rule 5).
   const [searchText, setSearchText] = useState('');
   const searchId = useId();
-  const linked = references.data === undefined ? undefined : new Set(references.data.items.map((r) => r.mrePropertyId));
+  const linked = linkedOf(references.data);
   let body: ReactNode;
-  if (properties.status === 'pending' || references.status === 'pending') body = <LoadingState label="Objekte werden aus MRE geladen …" />;
+  // The rows come from MRE and wait for nothing else; „Im Cockpit verknüpft“ shows „…“ until DE answers.
+  if (properties.status === 'pending') body = <LoadingState label="Objekte werden aus MRE geladen …" />;
   else if (properties.status === 'error') {
     // Edge case 8: no partial list.
     body = (
@@ -118,7 +152,7 @@ function PropertyListPage(props: AreaProps) {
                 </Cell>
                 <Cell label="Adresse">{p.address.length === 0 ? '–' : p.address.join(', ')}</Cell>
                 <Cell label="Belegung">{occupancyText(p)}</Cell>
-                <Cell label="Im Cockpit verknüpft">{linkedText(linked, p.id)}</Cell>
+                <Cell label="Im Cockpit verknüpft">{linkedText(linked, references.status === 'pending', p.id)}</Cell>
               </tr>
             ))}
           </tbody>
@@ -144,6 +178,7 @@ function PropertyListPage(props: AreaProps) {
           <p>Ob ein Objekt im Cockpit verknüpft ist, kann gerade nicht gelesen werden.</p>
         </ReadProblem>
       )}
+      <PartialHint linked={linked} />
       <section aria-label="Objekte" className="rounded-card border border-border bg-surface p-6">
         {body}
       </section>
@@ -228,7 +263,7 @@ function PropertyDetailPage(props: AreaProps & { readonly mrePropertyId: string 
       </>
     );
   }
-  const linked = references.data === undefined ? undefined : new Set(references.data.items.map((r) => r.mrePropertyId));
+  const linked = linkedOf(references.data);
   return (
     <>
       {title}
@@ -270,14 +305,15 @@ function PropertyDetailPage(props: AreaProps & { readonly mrePropertyId: string 
           </Field>
           <Field label="Beschreibung">{property.description === '' ? '–' : <span className="whitespace-pre-line">{property.description}</span>}</Field>
           <Field label="Belegung">{occupancyText(property)}</Field>
-          <Field label="Im Cockpit verknüpft">{references.status === 'pending' ? '…' : linkedText(linked, property.id)}</Field>
+          <Field label="Im Cockpit verknüpft">{linkedText(linked, references.status === 'pending', property.id)}</Field>
         </dl>
         {references.status === 'error' && (
           <ReadProblem error={references.error} onRetry={() => void references.refetch()}>
             <p>Ob dieses Objekt im Cockpit verknüpft ist, kann gerade nicht gelesen werden.</p>
           </ReadProblem>
         )}
-        {linked !== undefined && !linked.has(property.id) && (
+        <PartialHint linked={linked} />
+        {notLinked(linked, property.id) && (
           <p className="mt-2">
             {'Nicht verknüpft: Ohne Verknüpfung steht das Objekt in der Aufteilung einer Buchung nicht zur Wahl. '}
             <Link href={setupPath(props.realmId, 'objekte')}>{`Einrichtung → ${SETUP_LABELS.objekte}`}</Link>

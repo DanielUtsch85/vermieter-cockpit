@@ -19,7 +19,7 @@
 
 Die Oberfläche ist ein Client der Fach-API, keine zweite Fachanwendung. Sie formatiert, erklärt, navigiert und führt ausdrücklich ausgelöste Befehle aus. Geldberechnung, Verteilung, steuerliche Regeln und erlaubte Zustandswechsel bleiben im Backend.
 
-**Eine vollständige Oberfläche ganz ohne Ergänzungen lässt sich zum geprüften Stand nicht zusagen.** Die Fachabläufe sind weitgehend verfügbar; wichtige Einstiegspunkte zum Wiederfinden von Konten und Objekten fehlen. Diese Lücken dürfen nicht durch lokale Schattenverzeichnisse oder erfundene Endpunkte verdeckt werden.
+**Eine vollständige Oberfläche ganz ohne Ergänzungen lässt sich zum geprüften Stand nicht zusagen.** Die Fachabläufe sind weitgehend verfügbar; wichtige Einstiegspunkte zum Wiederfinden von Konten fehlen. Diese Lücken dürfen nicht durch lokale Schattenverzeichnisse oder erfundene Endpunkte verdeckt werden.
 
 Empfohlene Entscheidung:
 
@@ -549,7 +549,7 @@ Dieses Objekt an POST /transactions/{id}/correct mit unterstütztem If-Match und
 | Entwurfselement | Für Produktionsbeginn ändern |
 |---|---|
 | Übersicht mit Portfolio-Ein-/Ausgängen | Weglassen, bis vollständige Aggregation definiert ist |
-| Liste „Deine Objekte“ | Verlässlichen MRE-/DE-Referenz-Einstieg klären |
+| Liste „Deine Objekte“ | Gebaut als Bereich „Objekte“ (api-design §37.10): Liste aus der Objektliste von MRE, „im Cockpit verknüpft“ aus den Objektreferenzen von DE |
 | Live-Suche in allen Buchungen | Nur implementierte Filter; lokale Suche ausdrücklich auf aktuelle Seite beschränken |
 | CSV-Vorschau mit Duplikaten vor Import | Zu Importergebnis **nach** POST umbauen |
 | Datei-Upload im Prototyp | Echten multipart-Import nur nach bewusster Bestätigung aktivieren |
