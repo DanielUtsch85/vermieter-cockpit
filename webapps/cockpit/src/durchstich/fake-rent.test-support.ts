@@ -331,6 +331,52 @@ export function createRentFake(ctx: RentContext) {
     return json(200, real.tenantTerms({ mreTenantId: tenant, from, to, mreStatus, items }));
   };
 
+  /**
+   * §37.10 rule 4 (VC-X-97): every term the fake knows of the Tenant beside the Realm's matches of it, newest first; MRE's
+   * state from the term's payments (no clock: a term is never NOT_DUE here). No query is taken.
+   */
+  const tenantHistory = (realm: string, tenant: string, search: URLSearchParams): Response => {
+    const unknown = [...search.keys()][0];
+    if (unknown !== undefined) return invalid(unknown);
+    if (!/^[0-9a-f]{24}$/.test(tenant)) return invalid('mreTenantId');
+    const ym = (term: string) => `${term.slice(0, 4)}-${term.slice(4, 6)}`;
+    const mre = [...mreTerms.entries()].map(([id, state]) => ({ id: id.split('/'), state })).filter((m) => m.id[0] === tenant);
+    const mreStatus = !state().mreUp ? 'UNAVAILABLE' : mre.length > 0 ? 'AVAILABLE' : 'NOT_RETURNED';
+    const listed = new Map(mreStatus === 'AVAILABLE' ? mre.map((m) => [m.id[1] ?? '', m.state]) : []);
+    const recs = [...reconciliations.values()].filter((r) => r.mreRealmId === realm && r.mreTenantId === tenant);
+    const keys = [...new Set([...recs.map((r) => r.mreRentTerm), ...listed.keys()])].sort().reverse();
+    const items = keys.map((term) => {
+      const own = recs.filter((r) => r.mreRentTerm === term);
+      const matchedTotal = confirmedTotal(own);
+      const term_ = listed.get(term);
+      const amountDue = term_?.amountDue ?? null;
+      const order = amountDue === null ? 0 : matchedTotal.compare(amountDue);
+      const coverage = amountDue === null ? null : order > 0 ? 'OVERPAID' : order === 0 ? 'MATCHED' : matchedTotal.isZero() ? 'UNMATCHED' : 'PARTIALLY_MATCHED';
+      const payment = term_ === undefined ? null : term_.payments.reduce((sum, p) => sum.add(p.amount), term_.amountDue.subtract(term_.amountDue));
+      const paidOrder = term_ === undefined || payment === null ? 0 : payment.compare(term_.amountDue);
+      return {
+        mreRentTerm: term,
+        month: ym(term),
+        inMre: mreStatus === 'AVAILABLE' ? listed.has(term) : null,
+        amountDue,
+        matchedTotal,
+        reconciliationCount: own.length,
+        coverage,
+        openAmount: amountDue === null ? null : amountDue.subtract(matchedTotal),
+        mre:
+          term_ === undefined || payment === null
+            ? null
+            : {
+                state: paidOrder >= 0 ? 'PAID' : payment.isZero() ? 'NOT_PAID' : 'PARTIALLY_PAID',
+                totalAmount: term_.amountDue,
+                balance: term_.amountDue.subtract(term_.amountDue),
+                payment,
+              },
+      };
+    });
+    return json(200, real.tenantHistory({ mreTenantId: tenant, mreStatus, items }));
+  };
+
   const transactionRent = (t: Tx): Response => {
     const recs = [...reconciliations.values()].filter((r) => r.transactionId === t.id);
     const counted = t.status === 'CONFIRMED' && t.correctionRole !== 'REVERSAL';
@@ -524,5 +570,6 @@ export function createRentFake(ctx: RentContext) {
     termKey,
     tenantList,
     tenantTerms,
+    tenantHistory,
   };
 }

@@ -185,6 +185,9 @@ describe('the rents month view, step 1 of way C (§37.9, VC-X-94)', () => {
     const { calls } = month();
     expect(await screen.findByText('Erika Muster')).toBeTruthy();
     expect(plain(rowOf(TENANT_2).textContent)).toContain('Erika Muster · Wohnung 1 +1');
+    // §37.10 rule 7 (decision 10): the name opens the Tenant's detail; the path carries the MRE id only.
+    expect(within(rowOf(TENANT_2)).getByRole('link', { name: 'Erika Muster' }).getAttribute('href')).toBe(`/cockpit/r/${REALM_A}/mieter/${TENANT_2}`);
+    expect(within(rowOf(TENANT_4)).queryByRole('link', { name: /Muster|Beispiel/ })).toBeNull();
     // Two Tenants named „Max Beispiel“: each with its id as IdText next to the name (edge case 6).
     for (const id of [TENANT, TENANT_3]) {
       const row = rowOf(id);

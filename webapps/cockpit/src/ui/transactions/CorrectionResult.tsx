@@ -172,7 +172,7 @@ export function CorrectionRefusal({
       return (
         <div className="mt-2 flex flex-col gap-1">
           <p>{`Diese Buchung ist durch einen bestätigten Mietabgleich mit einer Mietforderung verknüpft. Solange er besteht, kann sie nicht ${texts.verb} werden: der Abgleich würde sonst auf Geld zeigen, das nicht mehr zählt.`}</p>
-          <p>{`Zuerst muss die Zuordnung im Mietabgleich aufgehoben werden („Zuordnung aufheben“); ${texts.afterRelease} Aufheben ändert nur DE; eine schon an MRE übertragene Zahlung wird danach gesondert aus MRE entfernt.`}</p>
+          <p>{`Zuerst muss die Zuordnung unter Mieten → Abgleich aufgehoben werden („Zuordnung aufheben“, unten verlinkt); ${texts.afterRelease} Aufheben ändert nur DE; eine schon an MRE übertragene Zahlung wird danach gesondert aus MRE entfernt.`}</p>
           {reconciliations.length > 0 && (
             <ul aria-label="Betroffene Mietzuordnungen" className="flex flex-col gap-1">
               {reconciliations.map((id) => (

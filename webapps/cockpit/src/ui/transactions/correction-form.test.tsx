@@ -292,7 +292,7 @@ describe('step 4, the correction form (ui-guide.md §6.3, §8; api-design.md §3
     await settle();
     const alert = screen.getByRole('alert');
     expect(within(alert).getByText(/durch einen bestätigten Mietabgleich mit einer Mietforderung verknüpft/)).toBeTruthy();
-    expect(within(alert).getByText(/Zuerst muss die Zuordnung im Mietabgleich aufgehoben werden/)).toBeTruthy();
+    expect(within(alert).getByText(/Zuerst muss die Zuordnung unter Mieten → Abgleich aufgehoben werden/)).toBeTruthy();
     expect(within(alert).getByText(/Aufheben ändert nur DE/)).toBeTruthy();
     // The reconciliation's id is the link's tooltip, not text beside it (Issue #352 des Projektinhabers, 2026-11-12, point 3).
     expect(alert.textContent).not.toContain('8d6b0e9f-1a2c-4d34-8f56-f708192a3b4c');

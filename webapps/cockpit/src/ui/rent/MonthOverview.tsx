@@ -15,7 +15,7 @@ import {
   type MonthFilters,
   type TenantLabel,
 } from '../../rent/month-overview';
-import { rentMonthPath, rentTermPath } from '../../routing';
+import { rentMonthPath, rentTermPath, tenantPath } from '../../routing';
 import { MoneyText } from '../format';
 import { IdText } from '../IdText';
 import { Link } from '../Link';
@@ -74,12 +74,15 @@ function MreStateText({ mre }: { readonly mre: Item['mre'] }) {
  * `IdText` next to it when another Tenant has the same name (edge case 6); nothing when no name is known (edge case 5,
  * or the read failed): the id on the row's small line is then the label.
  */
-function TenantText({ id, label }: { readonly id: string; readonly label: TenantLabel | undefined }) {
+function TenantText({ realmId, id, label }: { readonly realmId: string; readonly id: string; readonly label: TenantLabel | undefined }) {
   // Without a name the id stays on the small line below, as before §37.9.
   if (label === undefined) return null;
   return (
     <>
-      <span className="font-semibold">{label.name}</span>
+      {/* §37.10 rule 7 (decision 10): the name opens the Tenant's detail; the path carries the MRE id only. */}
+      <span className="font-semibold">
+        <Link href={tenantPath(realmId, id)}>{label.name}</Link>
+      </span>
       {label.sameName && (
         <>
           {' '}
@@ -103,7 +106,7 @@ function Rows(props: { readonly realmId: string; readonly month: string; readonl
         <li key={`${i.mreTenantId}/${i.mreRentTerm}`} className="flex flex-col gap-1 py-3">
           <div className="flex flex-wrap items-center gap-3">
             <span>
-              <TenantText id={i.mreTenantId} label={props.labels.get(i.mreTenantId)} />
+              <TenantText realmId={props.realmId} id={i.mreTenantId} label={props.labels.get(i.mreTenantId)} />
             </span>
             <span className="font-semibold">
               <TermDate term={i.mreRentTerm} />

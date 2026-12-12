@@ -13,6 +13,8 @@
  *   /cockpit/r/<realmId>/mieten/<reconciliationId>                   one rent reconciliation (step 6)
  *   /cockpit/r/<realmId>/mieten/termin/<mreTenantId>/<mreRentTerm>   the coverage of one MRE rent term (step 6)
  *   /cockpit/r/<realmId>/mieten/monat/<YYYY-MM>   „Monatsübersicht“, every rent term of a month (Issue #440)
+ *   /cockpit/r/<realmId>/mieter                 „Mieter“: the Tenants of MRE, read-only (`?stand=`; api-design.md §37.10)
+ *   /cockpit/r/<realmId>/mieter/<mreTenantId>   one Tenant with its lease, contacts and rent history (§37.10)
  *   /cockpit/r/<realmId>/einrichtung/konto     „Konto anlegen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/einrichtung/objekte   „Objekte verknüpfen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/finanzierung/neu                    „Darlehen anlegen“ (Issue #409, step F1)
@@ -29,7 +31,7 @@
  */
 export const BASE_PATH = '/cockpit/';
 
-export type AreaId = 'uebersicht' | 'buchungen' | 'import' | 'mieten' | 'finanzierung';
+export type AreaId = 'uebersicht' | 'buchungen' | 'import' | 'mieten' | 'mieter' | 'finanzierung';
 
 export interface Area {
   readonly id: AreaId;
@@ -63,6 +65,8 @@ export const AREAS: readonly Area[] = [
     available:
       'Monatsübersicht; Abgleich: Vorschläge ermitteln und prüfen, Zuordnung bestätigen, an MRE übertragen, aufheben und aus MRE entfernen; Abdeckung je Termin',
   },
+  // api-design.md §37.10 rule 1 (Entscheidung des Projektinhabers, 2026-12-12, decision 2): after „Mieten“, as in MRE.
+  { id: 'mieter', label: 'Mieter', segment: 'mieter', available: 'Liste und Detail aus MRE, lesend, mit Vertrag, Kontakt und Mietgeschichte' },
   {
     id: 'finanzierung',
     label: 'Finanzierung',
@@ -133,6 +137,8 @@ export type Route =
       readonly rentMonth?: string;
       /** „Abgleich“ under „Mieten“: the list of rent reconciliations (`…/mieten/abgleich`, §37.10). */
       readonly rentList?: true;
+      /** One Tenant of the area „Mieter“ (`…/mieter/<mreTenantId>`, §37.10 rule 3). */
+      readonly mreTenantId?: string;
       readonly setup?: SetupPage;
       /** A Loan of the Finanzierung area and the tab shown. */
       readonly loanId?: string;
@@ -172,6 +178,13 @@ export function parseRoute(pathname: string): Route {
     return { kind: 'area', realmId, area, rentMonth };
   }
   if (area.id === 'finanzierung') return loanRoute(realmId, area, rest);
+  if (area.id === 'mieter') {
+    // §37.10 edge case 4: a malformed id is not found without a request.
+    const [mreTenantId, ...extra] = rest;
+    return extra.length > 0 || mreTenantId === undefined || !MRE_TENANT_ID.test(mreTenantId)
+      ? { kind: 'notFound' }
+      : { kind: 'area', realmId, area, mreTenantId };
+  }
   const [id, ...more] = rest;
   if (more.length > 0 || id === undefined || !RESOURCE_ID.test(id)) return { kind: 'notFound' };
   if (area.id === 'buchungen') return { kind: 'area', realmId, area, transactionId: id.toLowerCase() };
@@ -263,6 +276,16 @@ export function rentTermPath(realmId: string, term: RentTermKey): string {
 /** The „Monatsübersicht“ of one month (`YYYY-MM`; Issue #440, api-design.md §37.8). */
 export function rentMonthPath(realmId: string, month: string): string {
   return `${BASE_PATH}r/${encodeURIComponent(realmId)}/mieten/monat/${encodeURIComponent(month)}`;
+}
+
+/** „Mieter“, the Tenant list (api-design.md §37.10 rule 2), with its filter `?stand=`. */
+export function tenantListPath(realmId: string, search = ''): string {
+  return `${BASE_PATH}r/${encodeURIComponent(realmId)}/mieter${search}`;
+}
+
+/** One Tenant of the Realm (§37.10 rule 3): its lease, contacts and rent history. Only the MRE id, never a name. */
+export function tenantPath(realmId: string, mreTenantId: string): string {
+  return `${BASE_PATH}r/${encodeURIComponent(realmId)}/mieter/${encodeURIComponent(mreTenantId)}`;
 }
 
 /**

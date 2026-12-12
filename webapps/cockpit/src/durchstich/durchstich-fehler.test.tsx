@@ -71,7 +71,7 @@ describe('409: the action does not fit the server state (ALREADY_*, a write runn
     const r = backend().seedReconciliation(t, { status: 'CONFIRMED', version: 2 });
     await openApp(backend(), `/cockpit/r/${REALM_A}/buchungen/${t.id}`);
     await correctDescription();
-    expect(await screen.findByText(/Zuerst muss die Zuordnung im Mietabgleich aufgehoben werden/)).toBeTruthy();
+    expect(await screen.findByText(/Zuerst muss die Zuordnung unter Mieten → Abgleich aufgehoben werden/)).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'Mietzuordnung öffnen und aufheben' }), { button: 0 });
     expect(await screen.findByRole('button', { name: 'Zuordnung aufheben' })).toBeTruthy();
     expect(commands(backend())).toEqual([`POST /api/v1/transactions/${t.id}/correct`]);

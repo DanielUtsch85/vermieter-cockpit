@@ -15,6 +15,8 @@ import {
   rentMonthPath,
   rentTermPath,
   setupPath,
+  tenantListPath,
+  tenantPath,
   transactionPath,
 } from './routing';
 
@@ -36,9 +38,9 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
     }
   });
 
-  it('the navigation is the overview, the three P0 areas and Finanzierung, the first P1 area, done with F1 (ui-guide.md §3.1, #409); „Mietabgleich“ is „Mieten“ (§37.10)', () => {
-    expect(AREAS.map((area) => area.label)).toEqual(['Übersicht', 'Buchungen', 'Import', 'Mieten', 'Finanzierung']);
-    expect(AREAS.map((area) => area.segment)).toEqual(['', 'buchungen', 'import', 'mieten', 'finanzierung']);
+  it('the navigation is the overview, the three P0 areas, „Mieter“ after „Mieten“ (§37.10) and Finanzierung, the first P1 area, done with F1 (ui-guide.md §3.1, #409); „Mietabgleich“ is „Mieten“ (§37.10)', () => {
+    expect(AREAS.map((area) => area.label)).toEqual(['Übersicht', 'Buchungen', 'Import', 'Mieten', 'Mieter', 'Finanzierung']);
+    expect(AREAS.map((area) => area.segment)).toEqual(['', 'buchungen', 'import', 'mieten', 'mieter', 'finanzierung']);
   });
 
   it('anything else is not found, never another Realm', () => {
@@ -155,7 +157,7 @@ describe('step 6: a rent reconciliation and an MRE rent term have their own URL 
 });
 
 describe('Finanzierung F1: a Loan, its tabs and „Darlehen anlegen“ have their own URL (ui-guide.md §3.2, §6.8; #409)', () => {
-  const financing = AREAS[4];
+  const financing = AREAS.find((area) => area.id === 'finanzierung');
 
   it('the Loan path round-trips on each tab; the id is read in lower case; „Überblick“ is the Loan path itself', () => {
     expect(financing?.id).toBe('finanzierung');
@@ -280,5 +282,25 @@ describe('„Mieten“ and its old paths (api-design.md §37.10 rule 1; Entschei
       expect(forwardedPath(path, '?status=CONFIRMED')).toBeUndefined();
     }
     expect(parseRoute(`/cockpit/r/${REALM}/mietabgleich/x`)).toEqual({ kind: 'notFound' });
+  });
+});
+
+describe('„Mieter“: the list and one Tenant have their own URL (api-design.md §37.10 rules 2 and 3, VC-X-97)', () => {
+  const tenants = AREAS.find((area) => area.id === 'mieter');
+  const TENANT = '64b7f0c2a1b2c3d4e5f60720';
+
+  it('the list with its filter and one Tenant by its MRE id round-trip; the area comes after „Mieten“', () => {
+    expect(AREAS.findIndex((area) => area.id === 'mieter')).toBe(AREAS.findIndex((area) => area.id === 'mieten') + 1);
+    expect(tenantListPath(REALM)).toBe(`/cockpit/r/${REALM}/mieter`);
+    expect(tenantListPath(REALM, '?stand=alle')).toBe(`/cockpit/r/${REALM}/mieter?stand=alle`);
+    expect(parseRoute(tenantListPath(REALM))).toEqual({ kind: 'area', realmId: REALM, area: tenants });
+    expect(tenantPath(REALM, TENANT)).toBe(`/cockpit/r/${REALM}/mieter/${TENANT}`);
+    expect(parseRoute(tenantPath(REALM, TENANT))).toEqual({ kind: 'area', realmId: REALM, area: tenants, mreTenantId: TENANT });
+  });
+
+  it('a malformed id or a further segment is not found, without a request (edge case 4)', () => {
+    for (const path of [`${TENANT}x`, TENANT.slice(1), 'neu', TX, `${TENANT}/historie`, TENANT.toUpperCase()]) {
+      expect(parseRoute(`/cockpit/r/${REALM}/mieter/${path}`)).toEqual({ kind: 'notFound' });
+    }
   });
 });

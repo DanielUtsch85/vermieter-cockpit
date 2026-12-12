@@ -3,6 +3,8 @@ import { DateText, MoneyText } from '../format';
 import { coverageText, mrePaymentTypeText, mreStatusText } from './rent-labels';
 import { ReconciliationBadges, ReconciliationLink, TenantText, TermText, TransactionLink } from './RentParts';
 import { IdText } from '../IdText';
+import { Link } from '../Link';
+import { tenantPath } from '../../routing';
 
 /**
  * The coverage of one MRE rent term (api-design.md §37.2; ui-guide.md §6.6): DE's confirmed matches and MRE's own
@@ -18,7 +20,8 @@ export function TermCoverageView({ realmId, coverage: c }: { readonly realmId: s
           Mieter und Termin
         </h2>
         <p>
-          <TenantText id={c.mreTenantId} /> · <TermText term={c.mreRentTerm} />
+          <TenantText id={c.mreTenantId} /> · <TermText term={c.mreRentTerm} /> · {/* §37.10 rule 7 (decision 10): the term's Tenant, by its MRE id only. */}
+          <Link href={tenantPath(realmId, c.mreTenantId)}>Mieter öffnen</Link>
         </p>
       </section>
       <div className="grid gap-4 md:grid-cols-2">
