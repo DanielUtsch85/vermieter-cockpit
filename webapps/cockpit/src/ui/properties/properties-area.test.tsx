@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act as testingLibraryAct, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act as testingLibraryAct, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createDeClient } from '../../api/client';
 import { countingTokens, json, routedFetch, type Call } from '../../api/fetch.test-support';
@@ -173,6 +173,38 @@ describe('the property list „Objekte“ (§37.10 rule 5)', () => {
     const table = await screen.findByRole('table');
     expect(within(table).getAllByText('unbekannt')).toHaveLength(3);
     expect(screen.getByText(/Ob ein Objekt im Cockpit verknüpft ist/)).toBeTruthy();
+  });
+});
+
+describe('„Im Cockpit verknüpft“ beyond one page and while DE answers (review of #475)', () => {
+  /** One page of DE's references holding only the linked one, while DE has more than the page (`total > items.length`). */
+  const partial = () => json(200, page([property({ mrePropertyId: LINKED })], { total: 201 }));
+  /** An answer whose body never ends: DE has not answered yet. */
+  const waiting = () => new Response(new ReadableStream({ start() {} }), { status: 200, headers: { 'content-type': 'application/json' } });
+
+  it('a partial page: „ja“ for a listed id, „unbekannt“ (never „nein“) for the others, and the hint', async () => {
+    area({ [PROPERTIES]: [() => json(200, mreList())], [REFERENCES]: [partial] }, BASE);
+    const table = await screen.findByRole('table');
+    expect(await within(table).findByText('ja')).toBeTruthy();
+    expect(within(table).getAllByText('unbekannt')).toHaveLength(2);
+    expect(within(table).queryByText('nein')).toBeNull();
+    expect(screen.getByText(/mehr Objekte verknüpft, als eine Abfrage liefert/)).toBeTruthy();
+  });
+
+  it('a partial page on the detail: „unbekannt“ and no link to Einrichtung → Objekte', async () => {
+    area({ [PROPERTIES]: [() => json(200, mreList())], [REFERENCES]: [partial] }, `${BASE}/${VACANT}`);
+    const data = await screen.findByRole('region', { name: 'Objekt laut MRE' });
+    await waitFor(() => expect(plain(data.textContent)).toContain('Im Cockpit verknüpftunbekannt'));
+    expect(screen.queryByRole('link', { name: /Einrichtung/ })).toBeNull();
+    expect(screen.getByText(/mehr Objekte verknüpft, als eine Abfrage liefert/)).toBeTruthy();
+  });
+
+  it('the rows come from MRE and wait for DE: „…“ in the column until DE answers', async () => {
+    area({ [PROPERTIES]: [() => json(200, mreList())], [REFERENCES]: [waiting] }, BASE);
+    const table = await screen.findByRole('table');
+    expect(within(table).getAllByRole('row')).toHaveLength(4);
+    expect(within(table).getAllByText('…')).toHaveLength(3);
+    expect(screen.queryByText('Objekte werden aus MRE geladen …')).toBeNull();
   });
 });
 
