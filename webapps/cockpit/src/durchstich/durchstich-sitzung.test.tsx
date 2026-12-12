@@ -75,7 +75,7 @@ describe('an expired token in the middle of a step: the sign-in, then the same U
   it('write-back: the click meets the expiry; MRE is not written, and after the sign-in nothing is sent again by itself', async () => {
     const t = backend().seedRent('CONFIRMED');
     const r = backend().seedReconciliation(t, { status: 'CONFIRMED', version: 2 });
-    const url = `/cockpit/r/${REALM_A}/mietabgleich/${r.id}`;
+    const url = `/cockpit/r/${REALM_A}/mieten/${r.id}`;
     await openApp(backend(), url);
     await screen.findByRole('button', { name: 'An MRE übertragen' });
     backend().expireSession();
@@ -122,7 +122,7 @@ describe('a token refused within the session: renewed once, the same request onc
   it('write-back: the 30 s token ran out; renewed through the refresh cookie, the same write-back sent once more, MRE written once', async () => {
     const t = backend().seedRent('CONFIRMED');
     const r = backend().seedReconciliation(t, { status: 'CONFIRMED', version: 2 });
-    await openApp(backend(), `/cockpit/r/${REALM_A}/mietabgleich/${r.id}`);
+    await openApp(backend(), `/cockpit/r/${REALM_A}/mieten/${r.id}`);
     await screen.findByRole('button', { name: 'An MRE übertragen' });
     backend().expireAccessTokens();
     click('An MRE übertragen');
@@ -139,7 +139,7 @@ describe('a token refused within the session: renewed once, the same request onc
   it('the renewed token is refused again: the session ends with the sign-in page; the command is not sent a third time', async () => {
     const t = backend().seedRent('CONFIRMED');
     const r = backend().seedReconciliation(t);
-    await openApp(backend(), `/cockpit/r/${REALM_A}/mietabgleich/${r.id}`);
+    await openApp(backend(), `/cockpit/r/${REALM_A}/mieten/${r.id}`);
     await screen.findByRole('button', { name: 'Zuordnung bestätigen' });
     backend().refuseAllTokens = true;
     click('Zuordnung bestätigen');
@@ -154,7 +154,7 @@ describe('a token refused within the session: renewed once, the same request onc
   it('the MRE sign-in does not answer the renewal: no answer is said, nothing written; read again on request once it answers', async () => {
     const t = backend().seedRent('CONFIRMED');
     const r = backend().seedReconciliation(t, { status: 'CONFIRMED', version: 2 });
-    await openApp(backend(), `/cockpit/r/${REALM_A}/mietabgleich/${r.id}`);
+    await openApp(backend(), `/cockpit/r/${REALM_A}/mieten/${r.id}`);
     await screen.findByRole('button', { name: 'An MRE übertragen' });
     backend().expireAccessTokens();
     backend().authenticatorUp = false;
@@ -178,7 +178,7 @@ describe('403 and 404', () => {
   it('403 on a command: no access is said, nothing changed, no other Realm asked', async () => {
     const t = backend().seedRent('CONFIRMED');
     const r = backend().seedReconciliation(t);
-    await openApp(backend(), `/cockpit/r/${REALM_A}/mietabgleich/${r.id}`);
+    await openApp(backend(), `/cockpit/r/${REALM_A}/mieten/${r.id}`);
     await screen.findByRole('button', { name: 'Zuordnung bestätigen' });
     backend().forbidden.add(REALM_A);
     click('Zuordnung bestätigen');
@@ -237,7 +237,7 @@ describe('§11: no MRE write by rendering, a refetch, a change of tab or a remou
   it('a confirmed match offered for write-back: reads, refetches with a token renewal, tabs and the term page send no command at all', async () => {
     const t = backend().seedRent('CONFIRMED');
     const r = backend().seedReconciliation(t, { status: 'CONFIRMED', version: 2 });
-    const { queryClient } = await openApp(backend(), `/cockpit/r/${REALM_A}/mietabgleich/${r.id}`);
+    const { queryClient } = await openApp(backend(), `/cockpit/r/${REALM_A}/mieten/${r.id}`);
     await screen.findByRole('button', { name: 'An MRE übertragen' });
     // Its confirmation step open (Entscheidung des Projektinhabers, 2026-11-11): a refetch, the tabs and a remount still send nothing.
     await waitFor(() => expect(button('An MRE übertragen').disabled).toBe(false));
@@ -247,12 +247,12 @@ describe('§11: no MRE write by rendering, a refetch, a change of tab or a remou
       await queryClient.invalidateQueries();
     });
     for (const path of [
-      `/cockpit/r/${REALM_A}/mietabgleich`,
-      `/cockpit/r/${REALM_A}/mietabgleich?status=CONFIRMED`,
+      `/cockpit/r/${REALM_A}/mieten/abgleich`,
+      `/cockpit/r/${REALM_A}/mieten/abgleich?status=CONFIRMED`,
       rentTermPath(REALM_A, { mreTenantId: TENANT, mreRentTerm: TERM_OCT }),
       `/cockpit/r/${REALM_A}/buchungen/${t.id}`,
       `/cockpit/r/${REALM_A}/`,
-      `/cockpit/r/${REALM_A}/mietabgleich/${r.id}`,
+      `/cockpit/r/${REALM_A}/mieten/${r.id}`,
     ]) {
       await go(path);
       await settle();

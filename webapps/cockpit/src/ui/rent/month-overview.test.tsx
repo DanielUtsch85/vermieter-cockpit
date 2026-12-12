@@ -26,7 +26,7 @@ const settle = () =>
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
-const BASE = `/cockpit/r/${REALM_A}/mietabgleich`;
+const BASE = `/cockpit/r/${REALM_A}/mieten`;
 const MONTH = (month: string) => `GET /api/v1/rent-reconciliations/months/${month}`;
 const TENANTS = 'GET /api/v2/tenants';
 const routeOf = (call: Call) => `${call.method} ${new URL(call.url, 'https://cockpit.internal').pathname}`;
@@ -43,6 +43,7 @@ function Routed({ client, fetch, names }: { readonly client: ReturnType<typeof c
       reconciliationId={route.reconciliationId}
       rentTerm={route.rentTerm}
       rentMonth={route.rentMonth}
+      rentList={route.rentList}
       search={search}
       realmName="Bestand Ä/B"
       readTenantNames={names ? (signal) => listMreTenantNames(countingTokens(), REALM_A, fetch, signal) : undefined}
@@ -152,9 +153,18 @@ describe('the month overview (Issue #440, §37.8)', () => {
     expect(screen.queryByRole('list', { name: 'Miettermine März 2026' })).toBeNull();
   });
 
-  it('the start page of the Mietabgleich links the overview of the current month (Europe/Berlin)', async () => {
-    area({}, BASE);
+  it('„Abgleich“ links the overview of the current month (Europe/Berlin)', async () => {
+    area({}, `${BASE}/abgleich`);
     expect(screen.getByRole('link', { name: 'Monatsübersicht' }).getAttribute('href')).toBe(`${BASE}/monat/${currentMonth(new Date())}`);
+    await settle();
+  });
+
+  it('the area „Mieten“ opens on the overview of the current month and links „Abgleich“ (§37.10 rule 1)', async () => {
+    const now = currentMonth(new Date());
+    const { calls } = area({ [MONTH(now)]: [() => json(200, monthTerms({ month: now }))] }, BASE);
+    await screen.findByRole('link', { name: 'Vorheriger Monat' });
+    expect(calls.map(routeOf)).toEqual([MONTH(now)]);
+    expect(screen.getByRole('link', { name: 'Abgleich' }).getAttribute('href')).toBe(`${BASE}/abgleich`);
     await settle();
   });
 });

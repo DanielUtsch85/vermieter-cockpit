@@ -2,7 +2,7 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { REALM_A } from '../transactions/fixtures.test-support';
-import { click, commands, go, MIETABGLEICH, openApp, requests, suggestOctober, useDurchstich } from './walk.test-support';
+import { click, commands, go, ABGLEICH, openApp, requests, suggestOctober, useDurchstich } from './walk.test-support';
 
 /**
  * #381 part 2 in the Durchstich (api-design.md §30.1A, VC-X-81; Entscheidung des Projektinhabers, 2026-11-17): the
@@ -38,7 +38,7 @@ describe('Mietzuordnung in der Buchungsliste (§30.1A)', () => {
     expect(requests(backend(), 'GET', '/api/v1/transactions').at(-1)?.search).toBe('?rentAllocation=NONE%2CPARTIAL&page=1&pageSize=50');
 
     // Confirm the October match on the page „Mietabgleich“ (suggest, review, confirm), as the main walk does.
-    await go(MIETABGLEICH);
+    await go(ABGLEICH);
     await suggestOctober();
     await screen.findByText('1 neuer Vorschlag für 2026-10 bis 2026-10.');
     fireEvent.click(within(screen.getByRole('list', { name: 'Neue Vorschläge' })).getByRole('link', { name: 'Vorschlag prüfen' }), { button: 0 });

@@ -3,6 +3,7 @@ import {
   AREAS,
   areaPath,
   createRealmLock,
+  forwardedPath,
   importBatchPath,
   loanPath,
   newLoanPath,
@@ -10,6 +11,7 @@ import {
   realmSwitchEffect,
   realmSwitching,
   reconciliationPath,
+  rentListPath,
   rentMonthPath,
   rentTermPath,
   setupPath,
@@ -34,8 +36,9 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
     }
   });
 
-  it('the navigation is the overview, the three P0 areas and Finanzierung, the first P1 area, done with F1 (ui-guide.md §3.1, #409)', () => {
-    expect(AREAS.map((area) => area.label)).toEqual(['Übersicht', 'Buchungen', 'Import', 'Mietabgleich', 'Finanzierung']);
+  it('the navigation is the overview, the three P0 areas and Finanzierung, the first P1 area, done with F1 (ui-guide.md §3.1, #409); „Mietabgleich“ is „Mieten“ (§37.10)', () => {
+    expect(AREAS.map((area) => area.label)).toEqual(['Übersicht', 'Buchungen', 'Import', 'Mieten', 'Finanzierung']);
+    expect(AREAS.map((area) => area.segment)).toEqual(['', 'buchungen', 'import', 'mieten', 'finanzierung']);
   });
 
   it('anything else is not found, never another Realm', () => {
@@ -49,17 +52,22 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
       `/cockpit/r/${REALM}/buchungen/${TX}/splits`,
       `/cockpit/r/${REALM}/import/${TX}/review-items`,
       `/cockpit/r/${REALM}/import/x`,
-      `/cockpit/r/${REALM}/mietabgleich/x`,
-      `/cockpit/r/${REALM}/mietabgleich/${TX}/confirm`,
-      `/cockpit/r/${REALM}/mietabgleich/termin/64b7f0c2a1b2c3d4e5f6071`,
-      `/cockpit/r/${REALM}/mietabgleich/termin/64B7F0C2A1B2C3D4E5F60720/2026030100`,
-      `/cockpit/r/${REALM}/mietabgleich/termin/64b7f0c2a1b2c3d4e5f60720/202603010`,
-      `/cockpit/r/${REALM}/mietabgleich/termin/64b7f0c2a1b2c3d4e5f60720/2026030100/x`,
-      `/cockpit/r/${REALM}/mietabgleich/monat`,
-      `/cockpit/r/${REALM}/mietabgleich/monat/2026-13`,
-      `/cockpit/r/${REALM}/mietabgleich/monat/2026-1`,
-      `/cockpit/r/${REALM}/mietabgleich/monat/202612`,
-      `/cockpit/r/${REALM}/mietabgleich/monat/2026-12/x`,
+      `/cockpit/r/${REALM}/mieten/x`,
+      `/cockpit/r/${REALM}/mieten/abgleich/x`,
+      `/cockpit/r/${REALM}/mieten/abgleich/${TX}`,
+      `/cockpit/r/${REALM}/buchungen/abgleich`,
+      `/cockpit/r/${REALM}/mietabgleich`,
+      `/cockpit/r/${REALM}/mietabgleich/${TX}`,
+      `/cockpit/r/${REALM}/mieten/${TX}/confirm`,
+      `/cockpit/r/${REALM}/mieten/termin/64b7f0c2a1b2c3d4e5f6071`,
+      `/cockpit/r/${REALM}/mieten/termin/64B7F0C2A1B2C3D4E5F60720/2026030100`,
+      `/cockpit/r/${REALM}/mieten/termin/64b7f0c2a1b2c3d4e5f60720/202603010`,
+      `/cockpit/r/${REALM}/mieten/termin/64b7f0c2a1b2c3d4e5f60720/2026030100/x`,
+      `/cockpit/r/${REALM}/mieten/monat`,
+      `/cockpit/r/${REALM}/mieten/monat/2026-13`,
+      `/cockpit/r/${REALM}/mieten/monat/2026-1`,
+      `/cockpit/r/${REALM}/mieten/monat/202612`,
+      `/cockpit/r/${REALM}/mieten/monat/2026-12/x`,
       `/cockpit/r/${REALM}/buchungen/monat/2026-12`,
       `/cockpit/r/${REALM}/buchungen/termin/64b7f0c2a1b2c3d4e5f60720/2026030100`,
       `/cockpit/r/${REALM}/finanzierung/x`,
@@ -115,24 +123,24 @@ describe('step 5: an import has its own URL (a known batch is read again after a
 
 describe('step 6: a rent reconciliation and an MRE rent term have their own URL (ui-guide.md §3.2, §6.6)', () => {
   const TENANT = '64b7f0c2a1b2c3d4e5f60720';
-  it('the reconciliation path round-trips in the Mietabgleich area; the id is read in lower case', () => {
+  it('the reconciliation path round-trips in the area „Mieten“; the id is read in lower case', () => {
     const rent = AREAS[3];
-    expect(rent?.id).toBe('mietabgleich');
+    expect(rent?.id).toBe('mieten');
     expect(parseRoute(reconciliationPath(REALM, TX))).toEqual({ kind: 'area', realmId: REALM, area: rent, reconciliationId: TX });
     expect(parseRoute(`${reconciliationPath(REALM, TX.toUpperCase())}/`)).toEqual({ kind: 'area', realmId: REALM, area: rent, reconciliationId: TX });
-    expect(reconciliationPath(REALM, TX)).toBe(`/cockpit/r/${REALM}/mietabgleich/${TX}`);
+    expect(reconciliationPath(REALM, TX)).toBe(`/cockpit/r/${REALM}/mieten/${TX}`);
   });
 
   it('the term path holds the MRE Tenant id and the term key, exactly as MRE names them', () => {
     const rent = AREAS[3];
     const term = { mreTenantId: TENANT, mreRentTerm: '2026030100' };
-    expect(rentTermPath(REALM, term)).toBe(`/cockpit/r/${REALM}/mietabgleich/termin/${TENANT}/2026030100`);
+    expect(rentTermPath(REALM, term)).toBe(`/cockpit/r/${REALM}/mieten/termin/${TENANT}/2026030100`);
     expect(parseRoute(rentTermPath(REALM, term))).toEqual({ kind: 'area', realmId: REALM, area: rent, rentTerm: term });
   });
 
   it('the month overview path holds YYYY-MM of a real month (Issue #440)', () => {
     const rent = AREAS[3];
-    expect(rentMonthPath(REALM, '2026-12')).toBe(`/cockpit/r/${REALM}/mietabgleich/monat/2026-12`);
+    expect(rentMonthPath(REALM, '2026-12')).toBe(`/cockpit/r/${REALM}/mieten/monat/2026-12`);
     expect(parseRoute(rentMonthPath(REALM, '2026-12'))).toEqual({ kind: 'area', realmId: REALM, area: rent, rentMonth: '2026-12' });
     expect(parseRoute(`${rentMonthPath(REALM, '2027-01')}/`)).toEqual({ kind: 'area', realmId: REALM, area: rent, rentMonth: '2027-01' });
     expect(parseRoute(rentMonthPath(REALM, '2026-12'))).not.toHaveProperty('reconciliationId');
@@ -221,5 +229,56 @@ describe('the setup pages of a Realm (Issue #365): sub-pages of the overview, no
     ]) {
       expect(parseRoute(path)).toEqual({ kind: 'notFound' });
     }
+  });
+});
+
+describe('„Mieten“ and its old paths (api-design.md §37.10 rule 1; Entscheidung des Projektinhabers, 2026-12-12)', () => {
+  const rent = AREAS[3];
+  const TENANT = '64b7f0c2a1b2c3d4e5f60720';
+  const TASK_FILTER = '?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN%2CFAILED&page=1';
+
+  it('the area path is the month overview; „Abgleich“ is the list, a sub-page with its query', () => {
+    expect(parseRoute(`/cockpit/r/${REALM}/mieten`)).toEqual({ kind: 'area', realmId: REALM, area: rent });
+    expect(rentListPath(REALM)).toBe(`/cockpit/r/${REALM}/mieten/abgleich`);
+    expect(rentListPath(REALM, TASK_FILTER)).toBe(`/cockpit/r/${REALM}/mieten/abgleich${TASK_FILTER}`);
+    expect(parseRoute(rentListPath(REALM))).toEqual({ kind: 'area', realmId: REALM, area: rent, rentList: true });
+    expect(parseRoute(`${rentListPath(REALM)}/`)).toEqual({ kind: 'area', realmId: REALM, area: rent, rentList: true });
+  });
+
+  it('each row of the forward table, the query unchanged', () => {
+    const rows: readonly (readonly [string, string, string])[] = [
+      [`/cockpit/r/${REALM}/mietabgleich`, '', `/cockpit/r/${REALM}/mieten/abgleich`],
+      [`/cockpit/r/${REALM}/mietabgleich`, TASK_FILTER, `/cockpit/r/${REALM}/mieten/abgleich${TASK_FILTER}`],
+      [`/cockpit/r/${REALM}/mietabgleich/`, '?page=2', `/cockpit/r/${REALM}/mieten/abgleich?page=2`],
+      [`/cockpit/r/${REALM}/mietabgleich/${TX}`, '', `/cockpit/r/${REALM}/mieten/${TX}`],
+      [`/cockpit/r/${REALM}/mietabgleich/${TX}`, '?x=1', `/cockpit/r/${REALM}/mieten/${TX}?x=1`],
+      [`/cockpit/r/${REALM}/mietabgleich/termin/${TENANT}/2026030100`, '', `/cockpit/r/${REALM}/mieten/termin/${TENANT}/2026030100`],
+      [`/cockpit/r/${REALM}/mietabgleich/monat/2026-12`, '?deckung=OPEN', `/cockpit/r/${REALM}/mieten/monat/2026-12?deckung=OPEN`],
+    ];
+    for (const [path, search, target] of rows) expect(forwardedPath(path, search)).toBe(target);
+  });
+
+  it('the bare old path goes to „Abgleich“, never to the month overview', () => {
+    const target = forwardedPath(`/cockpit/r/${REALM}/mietabgleich`, TASK_FILTER) ?? '';
+    expect(parseRoute(target.slice(0, target.indexOf('?')))).toEqual({ kind: 'area', realmId: REALM, area: rent, rentList: true });
+  });
+
+  it('any other path under …/mietabgleich/… is not forwarded and stays not found; other paths are not forwarded', () => {
+    for (const path of [
+      `/cockpit/r/${REALM}/mietabgleich/x`,
+      `/cockpit/r/${REALM}/mietabgleich/abgleich`,
+      `/cockpit/r/${REALM}/mietabgleich/${TX}/confirm`,
+      `/cockpit/r/${REALM}/mietabgleich/termin/${TENANT}`,
+      `/cockpit/r/${REALM}/mietabgleich/monat/2026-13`,
+      '/cockpit/r/a%2Fb/mietabgleich',
+      `/cockpit/x/${REALM}/mietabgleich`,
+      `/cockpit/r/${REALM}/mieten`,
+      `/cockpit/r/${REALM}/mieten/abgleich`,
+      `/cockpit/r/${REALM}/buchungen`,
+      `/mietabgleich`,
+    ]) {
+      expect(forwardedPath(path, '?status=CONFIRMED')).toBeUndefined();
+    }
+    expect(parseRoute(`/cockpit/r/${REALM}/mietabgleich/x`)).toEqual({ kind: 'notFound' });
   });
 });

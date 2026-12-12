@@ -81,7 +81,7 @@ describe('409: the action does not fit the server state (ALREADY_*, a write runn
   it('WRITE_BACK_IN_PROGRESS: another tab writes; the detail is read once, the running write is said, MRE gets one payment only', async () => {
     const t = backend().seedRent('CONFIRMED');
     const r = backend().seedReconciliation(t, { status: 'CONFIRMED', version: 2 });
-    await openApp(backend(), `/cockpit/r/${REALM_A}/mietabgleich/${r.id}`);
+    await openApp(backend(), `/cockpit/r/${REALM_A}/mieten/${r.id}`);
     await screen.findByRole('button', { name: 'An MRE übertragen' });
     backend().startForeignWriteBack(r.id);
     const reads = requests(backend(), 'GET', `/api/v1/rent-reconciliations/${r.id}`).length;
@@ -109,7 +109,7 @@ describe('409: the action does not fit the server state (ALREADY_*, a write runn
     backend().fault(`POST /api/v1/rent-reconciliations/${r.id}/write-back-to-mre`, {
       answer: () => envelope(409, 'CONFLICT', { reason: 'WRITE_BACK_IN_PROGRESS', reconciliationId: r.id }, { 'retry-after': '1' }),
     });
-    await openApp(backend(), `/cockpit/r/${REALM_A}/mietabgleich/${r.id}`);
+    await openApp(backend(), `/cockpit/r/${REALM_A}/mieten/${r.id}`);
     fireEvent.click(await screen.findByRole('button', { name: 'An MRE übertragen' }));
     click(WRITE_BACK_NOW);
     expect(await screen.findByText(/Bitte warten/)).toBeTruthy();
@@ -127,7 +127,7 @@ describe('409: the action does not fit the server state (ALREADY_*, a write runn
     backend().fault(`POST /api/v1/rent-reconciliations/${r.id}/remove-from-mre`, {
       answer: () => envelope(409, 'CONFLICT', { reason: 'REMOVAL_TOO_EARLY', notBefore: new Date(Date.now() + 1200).toISOString() }),
     });
-    await openApp(backend(), `/cockpit/r/${REALM_A}/mietabgleich/${r.id}`);
+    await openApp(backend(), `/cockpit/r/${REALM_A}/mieten/${r.id}`);
     fireEvent.click(await screen.findByRole('button', { name: 'Aus MRE entfernen' }));
     click(REMOVE_NOW);
     expect(await screen.findByText(/Bitte warten/)).toBeTruthy();
@@ -169,7 +169,7 @@ describe('412: changed in the meantime; the draft stays, nothing is overwritten 
   it('rent match: the amount typed stays after a 412, the state is read only on request, then confirmed with the new version', async () => {
     const t = backend().seedRent('CONFIRMED');
     const r = backend().seedReconciliation(t);
-    await openApp(backend(), `/cockpit/r/${REALM_A}/mietabgleich/${r.id}`);
+    await openApp(backend(), `/cockpit/r/${REALM_A}/mieten/${r.id}`);
     type(await screen.findByLabelText('Zu bestätigender Betrag (€)'), '800,00');
     r.version = 2;
     const reads = requests(backend(), 'GET', `/api/v1/rent-reconciliations/${r.id}`).length;
@@ -247,7 +247,7 @@ describe('MRE unreachable: no coverage claimed, the write-back refused and recor
     const t = backend().seedRent('CONFIRMED');
     const r = backend().seedReconciliation(t, { status: 'CONFIRMED', version: 2 });
     backend().mreUp = false;
-    await openApp(backend(), `/cockpit/r/${REALM_A}/mietabgleich/${r.id}`);
+    await openApp(backend(), `/cockpit/r/${REALM_A}/mieten/${r.id}`);
     fireEvent.click(await screen.findByRole('button', { name: 'An MRE übertragen' }));
     click(WRITE_BACK_NOW);
     expect(await screen.findByText('Dienst nicht erreichbar')).toBeTruthy();
@@ -269,7 +269,7 @@ describe('MRE unreachable: no coverage claimed, the write-back refused and recor
   it('suggest while MRE is down: nothing written, the wait is said', async () => {
     backend().seedRent('CONFIRMED');
     backend().mreUp = false;
-    await openApp(backend(), `/cockpit/r/${REALM_A}/mietabgleich`);
+    await openApp(backend(), `/cockpit/r/${REALM_A}/mieten/abgleich`);
     type(await screen.findByLabelText('Erster Monat'), '2026-10');
     type(screen.getByLabelText('Letzter Monat'), '2026-10');
     click('Vorschläge ermitteln');
@@ -356,7 +356,7 @@ describe('a lost answer: the same intent again, the server deduplicates, nothing
     const t = backend().seedRent('CONFIRMED');
     const r = backend().seedReconciliation(t, { status: 'CONFIRMED', version: 2 });
     backend().fault(`POST /api/v1/rent-reconciliations/${r.id}/write-back-to-mre`, { lose: true });
-    await openApp(backend(), `/cockpit/r/${REALM_A}/mietabgleich/${r.id}`);
+    await openApp(backend(), `/cockpit/r/${REALM_A}/mieten/${r.id}`);
     fireEvent.click(await screen.findByRole('button', { name: 'An MRE übertragen' }));
     click(WRITE_BACK_NOW);
     expect(await screen.findByText('Keine Antwort')).toBeTruthy();
@@ -396,7 +396,7 @@ describe('an unknown enum or a new error code is text, never a blank page', () =
   it('a new MRE state of a match: shown with its code, no MRE action offered', async () => {
     const t = backend().seedRent('CONFIRMED');
     const r = backend().seedReconciliation(t, { status: 'CONFIRMED', mreWriteBackState: 'QUEUED_IN_FUTURE', version: 2 });
-    await openApp(backend(), `/cockpit/r/${REALM_A}/mietabgleich/${r.id}`);
+    await openApp(backend(), `/cockpit/r/${REALM_A}/mieten/${r.id}`);
     expect(await screen.findByText(/QUEUED_IN_FUTURE/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'An MRE übertragen' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Aus MRE entfernen' })).toBeNull();

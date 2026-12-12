@@ -132,7 +132,7 @@ const ids = (value: unknown): readonly string[] => (Array.isArray(value) ? value
  * The reasons of a refused correction (api-design.md §35.4, §37.1 P4-D7) in German; an unknown one with its code
  * (ui-guide.md §7.4). `ALREADY_CORRECTED` links the existing correction, so a lost first answer is found again (§35.5).
  * `TRANSACTION_RENT_RECONCILED` explains the release first (ui-guide.md §8) and links each named reconciliation to its
- * page in the Mietabgleich area, where „Zuordnung aufheben“ is offered (step 6, as proposed in the review on #336). A `412` offers to read the current state; the draft stays, nothing is sent by itself.
+ * page in the area „Mieten“, where „Zuordnung aufheben“ is offered (step 6, as proposed in the review on #336). A `412` offers to read the current state; the draft stays, nothing is sent by itself.
  * „Stornieren“ (§35.9) is refused with the same reasons and shows the same texts with its own verb (`command="reverse"`).
  */
 export function CorrectionRefusal({

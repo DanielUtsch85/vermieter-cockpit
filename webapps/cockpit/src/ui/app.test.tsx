@@ -256,16 +256,16 @@ describe('step 2, the Buchungen area in the app (ui-guide.md §6.3, §7.3, §10)
     expect(render(await signedIn(), `/cockpit/r/${B}/buchungen/${TX}`, { queryClient: other })).toContain('Buchung wird geladen');
   });
 
-  it('the overview says what the Buchungen, Import and Mietabgleich areas offer, the whole scope of each', async () => {
+  it('the overview says what the Buchungen, Import and Mieten areas offer, the whole scope of each', async () => {
     const html = render(await signedIn(), `/cockpit/r/${A}/`, { queryClient: seeded(A) });
     // Issue #352 point 2: every step is built, the Buchungen area names its whole scope.
     expect(html).toContain('· Liste mit Filtern, Detail, Aufteilung, Bestätigen, Korrigieren und Stornieren</span>');
     // Step 5 replaced the placeholder of the Import area: what it offers, nothing left for later.
     expect(html).toContain('· Datei und Konto wählen, Import ausführen, Ergebnis und Klärfälle</span>');
     expect(html).not.toContain('Schritt 5');
-    // Step 6 replaced the placeholder of the Mietabgleich area.
+    // Step 6 replaced the placeholder of the area „Mieten“ (until §37.10 „Mietabgleich“); the month overview is its landing page.
     expect(html).toContain(
-      '· Vorschläge ermitteln und prüfen, Zuordnung bestätigen, an MRE übertragen, aufheben und aus MRE entfernen, Abdeckung je Termin, Monatsübersicht</span>',
+      '· Monatsübersicht; Abgleich: Vorschläge ermitteln und prüfen, Zuordnung bestätigen, an MRE übertragen, aufheben und aus MRE entfernen; Abdeckung je Termin</span>',
     );
     expect(html).not.toContain('Schritt 6');
   });

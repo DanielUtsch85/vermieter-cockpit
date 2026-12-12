@@ -13,7 +13,7 @@ import {
   go,
   IMPORT,
   importCsv,
-  MIETABGLEICH,
+  ABGLEICH,
   mreWrite,
   openApp,
   openTransaction,
@@ -82,7 +82,7 @@ async function walk(press: (name: string) => unknown) {
   expect(section.textContent).toMatch(/Mietanteil der Buchung850,00\s€Davon bestätigt zugeordnet0,00\s€Noch frei850,00\s€/);
 
   // 3. Rent: suggest October, review the suggestion, confirm it; MRE is not touched by that.
-  await go(MIETABGLEICH);
+  await go(ABGLEICH);
   await suggestOctober(press);
   await screen.findByText('1 neuer Vorschlag für 2026-10 bis 2026-10.');
   const [rec] = [...backend().reconciliations.values()];
@@ -195,7 +195,7 @@ describe('§11: amounts never through floating point', () => {
     const [put] = requests(backend(), 'PUT', /\/splits$/);
     expect((json(put?.body) as { splits: { amount: { amount: string } }[] }).splits.map((s) => s.amount.amount)).toEqual(['0.10', '0.20', '90071992547409.63']);
     await confirmTransaction();
-    await go(MIETABGLEICH);
+    await go(ABGLEICH);
     await suggestOctober();
     await screen.findByText('1 neuer Vorschlag für 2026-10 bis 2026-10.');
     fireEvent.click(within(screen.getByRole('list', { name: 'Neue Vorschläge' })).getByRole('link', { name: 'Vorschlag prüfen' }), { button: 0 });

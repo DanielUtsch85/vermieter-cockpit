@@ -34,7 +34,14 @@ const AREAS: readonly (readonly [name: string, area: Area])[] = [
   ['Buchungen, Liste', (client, epoch) => <TransactionsArea client={client} realmId={REALM_A} epoch={epoch} transactionId={undefined} search="" />],
   ['Buchungen, Detail', (client, epoch) => <TransactionsArea client={client} realmId={REALM_A} epoch={epoch} transactionId={TX} search="" />],
   ['Import', (client, epoch) => <ImportArea client={client} realmId={REALM_A} epoch={epoch} importBatchId={undefined} search="" />],
-  ['Mietabgleich', (client, epoch) => <RentArea client={client} realmId={REALM_A} epoch={epoch} reconciliationId={undefined} rentTerm={undefined} search="" />],
+  [
+    'Mieten, Abgleich',
+    (client, epoch) => <RentArea client={client} realmId={REALM_A} epoch={epoch} reconciliationId={undefined} rentTerm={undefined} rentList search="" />,
+  ],
+  [
+    'Mieten, Monatsübersicht',
+    (client, epoch) => <RentArea client={client} realmId={REALM_A} epoch={epoch} reconciliationId={undefined} rentTerm={undefined} search="" />,
+  ],
   ['Einrichtung, Konto', (client, epoch) => <AccountSetup client={client} realmId={REALM_A} epoch={epoch} />],
   [
     'Finanzierung, Liste',

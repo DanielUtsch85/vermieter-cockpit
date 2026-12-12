@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { TENANT_2 } from '../rent/fixtures.test-support';
 import { rentTermPath, transactionPath } from '../routing';
 import { PROPERTY, REALM_A } from '../transactions/fixtures.test-support';
-import { click, commands, confirmTransaction, go, MIETABGLEICH, openApp, requests, twice, type, useDurchstich } from './walk.test-support';
+import { click, commands, confirmTransaction, go, ABGLEICH, openApp, requests, twice, type, useDurchstich } from './walk.test-support';
 import { findSaved } from '../ui/technical.test-support';
 import { MRE_LINKED, MRE_UNLINKED } from './fake-setup.test-support';
 
@@ -30,7 +30,7 @@ async function chooseTerm(term: string, press: (name: string) => unknown) {
 }
 
 async function suggest(from: string, to: string, press: (name: string) => unknown) {
-  await go(MIETABGLEICH);
+  await go(ABGLEICH);
   type(await screen.findByLabelText('Erster Monat'), from);
   type(screen.getByLabelText('Letzter Monat'), to);
   await press('Vorschläge ermitteln');

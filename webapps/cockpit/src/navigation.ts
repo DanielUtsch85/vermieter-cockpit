@@ -36,6 +36,15 @@ export function navigate(path: string): void {
 }
 
 /**
+ * Replaces the current URL by another one of the cockpit, in place (`history.replaceState`): a forwarded old path
+ * (routing.ts `forwardedPath`) leaves no history entry, so Back does not return to the old path and forward again.
+ */
+export function replacePath(pathAndSearch: string): void {
+  window.history.replaceState(window.history.state, '', `${pathAndSearch}${window.location.hash}`);
+  window.dispatchEvent(new PopStateEvent('popstate'));
+}
+
+/**
  * Changes only the search part of the current URL, in place (`history.replaceState`): a view toggle such as „Alle
  * Zeilen“ adds no history entry, so Back leaves the page instead of stepping through the toggles. Path and fragment
  * stay as they are.
