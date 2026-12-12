@@ -2146,6 +2146,7 @@ GET /api/v1/rent-reconciliations/terms/{mreTenantId}/{mreRentTerm}  (VC-4-02, §
 GET /api/v1/rent-reconciliations/tenants                            (VC-X-72, §37.7)
 GET /api/v1/rent-reconciliations/terms/{mreTenantId}?from=&to=      (VC-X-72, §37.7)
 GET /api/v1/rent-reconciliations/months/{month}                     (VC-X-86, §37.8)
+GET /api/v1/rent-reconciliations/tenants/{mreTenantId}/history     (VC-X-97, §37.10, proposed)
 GET /api/v1/transactions/{transactionId}/rent-reconciliations       (VC-4-02, §37.2)
 ```
 
@@ -3424,6 +3425,278 @@ Paths are relative to `services/de-backend/src/` unless named otherwise.
    2. The fake MRE (`fake-mre.test-support.ts`) computes `status` without the clock and sends `''` only when a test sets it. The contract test pins the date rule against the image.
    3. The MRE-state filter is offered only under `AVAILABLE`, and the name search only when the names were read. The search text survives a change of the filters on the same page.
    4. `ui-guide.md` §6.6: the paragraph that replaces „keine Summen“ comes with this pull request, by the owner's go of 2026-12-11 („ui-guide §6.6: Go. Der Absatz ersetzt „keine Summen“ und wird mit dem Code-PR eingetragen; ich lese ihn dort im Review, nicht vorab.“). „Reihenfolge wie vom Backend geliefert, nie im Browser sortiert“ stays; filters are no sorting.
+
+## 37.10 Tenants and properties in the Cockpit: step 2 of way C, read-only, with the rent history (VC-X-97, proposed: no migration)
+
+**Status:** **proposed, open questions** (VC-X-97, spec PR #469). This is step 2 of the order in ADR-046's amendment (VC-X-88): „the lists of tenants and properties and their details read-only, with the rent history“. Nothing is built. The rules below are proposals until the owner decides the eleven open questions at the end. The code PR follows the decision.
+
+**What it adds:**
+- Pages in the cockpit:
+  - a tenant list and a tenant detail with the rent history;
+  - a property list and a property detail.
+- The area name „Mieten“ (question 1).
+- One DE read, `GET /api/v1/rent-reconciliations/tenants/{mreTenantId}/history`: every term of one Tenant, MRE's state next to DE's coverage. It uses one new MRE call, `GET /rents/tenant/:id`, which gets a contract test first (ADR-046 amendment, point 5).
+- The lists and details themselves come from the two MRE reads the cockpit already makes in the browser, `GET /api/v2/tenants` and `GET /api/v2/properties`.
+
+**Unchanged guarantees:**
+- **Names and contact data stay out of the DE backend.** The DE backend reads, keeps, logs and answers no name, contact or address of a Tenant (mre-integration §20.1, §37.7 „No names“). Names reach the browser only, as §37.9 decision 2 decided. The new DE read parses no occupant data and drops MRE's `occupant` object unread.
+- **Amounts stay apart.** MRE's amount due and DE's matched cash stay **next to each other, never merged** (ADR-004A, §37.2), and MRE's state never feeds DE's coverage (BR-RENT-001). This is as §37.9 rule 3, with the labels „Stand laut MRE“ and „Deckung (Bankabgleich)“ as two separate values.
+- **No write.** No tenant, lease, property or payment changes; editing is steps 3 and 5. Every page has „In MRE öffnen“ for what is not rebuilt (ADR-046 point 2).
+- **MRE outages.** BR-MRE-004: an MRE outage never hides DE's matches. `mreStatus` keeps its rules (§37.7, §37.8).
+- **Realm isolation.** As §37.7 and §37.8: every MRE call carries the caller's Realm in `organizationid`, and the DE side is filtered to the caller's Realm.
+- **ui-guide.** `docs/development/ui-guide.md` is not touched by this spec pull request. The code PR brings §3.1 (navigation) and a new subsection for the pages in line with the decisions, and only with the owner's go.
+
+### The decided basis (verbatim)
+
+The order of ADR-046's amendment, confirmed on 2026-12-11 („Vorgeschlagene Reihenfolge ist gut 👍“), and the start of this step:
+
+> **Schritt 2 starten.** Spezifikation zuerst, die offenen Fragen darin; die Bereichsfrage „Mieten“ oder „Mietabgleich“ gehört dazu, mit Vorschlag. (Entscheidung des Projektinhabers, 2026-12-12)
+
+From §37.9's decisions (Entscheidung des Projektinhabers, 2026-12-11), point 2: names in the browser through the central API client, never in the DE backend.
+
+### As the code stands (main `711031c`)
+
+1. **MRE's screens** (MIT base `479d0ad`, `webapps/landlord/src/pages/[organization]/tenants/index.js`, `tenants/[id].js`, `properties/index.js`, `properties/[id].js`):
+   - **Tenants:** a list with name, properties, lease dates and state, filtered by „in progress“ and „terminated“ and searched by name. The detail has tabs for the tenant, the lease, the billing and the documents, plus a rent history dialog.
+   - **Properties:** a list with name, type, surface, rent, address and „vacant“ or „occupied“. The detail shows the property and its occupancy history.
+   - Every field in these screens can be edited there.
+2. **What MRE answers** (`services/api/src/managers/frontdata.js`):
+   - **`GET /tenants`** (`occupantmanager.all`, `toOccupantData`). Per Tenant:
+     - `_id`, `name`, `reference`, `contract` (the lease's name), `legalForm`, `siret`;
+     - `beginDate`, `endDate`, `terminationDate` (each `DD/MM/YYYY`), and `frequency`;
+     - `status` (`inprogress`, or `stopped` once `terminationDate` or `endDate` lies before today) and `terminated`;
+     - `guaranty`, `vatRatio`, `discount`, `rental`, `expenses`, `total`;
+     - `contacts` and the address fields (`street1`, `street2`, `zipCode`, `city`, `country`);
+     - `properties[]`, each with `rent`, `expenses[]`, `entryDate`, `exitDate` and a **copy** of the property as it was when the lease was saved (ADR-046 amendment, „Stability“).
+     
+     The stored `rents[]` is dropped.
+   - **`GET /properties`** (`propertymanager.all`, `toProperty`), sorted by name. Per property:
+     - `_id`, `type`, `name`, `description`, `surface`, `price`, `address`;
+     - `phone` and `digicode` (the door code);
+     - `status` (`vacant` or `occupied`), `available`, `beginDate`, `endDate`, `lastBusyDay`;
+     - `occupantLabel` (the current Tenant's name);
+     - `occupancyHistory[]` with `id`, `name`, `beginDate` and `endDate` of every Tenant.
+   - **`GET /rents/tenant/:id`** (`rentmanager.rentsOfOccupant`) answers `{ occupant, rents }`:
+     - `occupant` is `toOccupantData` of the Tenant.
+     - `rents[]` holds **every** term of the lease, from its begin to its end, future terms included. Each term is `toRentData` with `term`, `status`, `totalAmount`, `balance`, `payment`, `newBalance`, `totalWithoutBalanceAmount` and `payments[]`, as §37.9 point 2 describes.
+     - An unknown Tenant and one of another Realm answer `404` (`_findOccupants` by Realm and id). **No contract test pins this call yet.**
+   - `GET /properties/:id` and `GET /tenants/:id` answer `500` for an unknown id. `mre.contract.test.ts` pins that error case for both; the shape of a successful answer it pins for `GET /properties/:id` only, not for `GET /tenants/:id`.
+3. **What DE already reads and pins** (`services/de-backend/src/integrations/mre/mre.contract.test.ts`): `GET /tenants` (ids, the guaranty, the properties with rent and dates), `GET /properties`, `GET /properties/:id`, `GET /rents/:year/:month`, `GET /rents/tenant/:id/:term`.
+4. **The cockpit** (`webapps/cockpit/src/`):
+   - It already reads in the browser:
+     - `GET /api/v2/properties` (`api/setup.ts`, `listMreProperties`, for Einrichtung → Objekte);
+     - `GET /api/v2/tenants` (`api/tenant-names.ts`, `listMreTenantNames`, keeping id, name and the first property's name).
+   - The area „Mietabgleich“ (`routing.ts`, segment `mietabgleich`) holds the reconciliation pages and, since #466, the „Monatsübersicht“ at `…/mietabgleich/monat/<YYYY-MM>`.
+   - There is no tenant or property page.
+
+### The rule (proposal)
+
+1. **Navigation** (questions 1 and 2):
+   - The area „Mietabgleich“ is renamed **„Mieten“**, with the segment `mieten`.
+   - Its landing page `…/mieten` is the month overview of the current month (Europe/Berlin). The reconciliation list, today's landing page `…/mietabgleich`, becomes the sub-page „Abgleich“ at **`…/mieten/abgleich`**, with the same query parameters (`status`, `mreWriteBackState`, `page`).
+   - Old paths are forwarded in the cockpit (the router, no server redirect), the query unchanged, each path form to its own target:
+
+     | Old path | New path |
+     |---|---|
+     | `…/mietabgleich` (with or without a query) | `…/mieten/abgleich` (the query unchanged) — **not** `…/mieten`, which is the month overview |
+     | `…/mietabgleich/<reconciliationId>` | `…/mieten/<reconciliationId>` |
+     | `…/mietabgleich/termin/<mreTenantId>/<mreRentTerm>` | `…/mieten/termin/<mreTenantId>/<mreRentTerm>` |
+     | `…/mietabgleich/monat/<YYYY-MM>` | `…/mieten/monat/<YYYY-MM>` |
+     | any other path under `…/mietabgleich/…` | „nicht gefunden“, as today |
+
+     A reconciliation id is a UUID, so it never collides with the literal segments `abgleich`, `termin` and `monat`. So bookmarks and old links keep working; the overview's „Offene Aufgaben“ and every other link in the cockpit point to the new paths directly.
+   - Two new areas follow it in the menu: **„Mieter“** (segment `mieter`) and **„Objekte“** (segment `objekte`).
+2. **The tenant list** (`…/mieter`; question 3), read from `GET /api/v2/tenants` through the central API client:
+   - The columns:
+     - the name;
+     - the property (the first one and „+n“, as §37.9 edge case 7);
+     - „Mietbeginn“ (`beginDate`);
+     - „Mietende“ (`terminationDate` when set, else `endDate`);
+     - „läuft“ or „beendet“ (MRE's `status`);
+     - „Miete laut MRE“ (`total`, per term of the lease's frequency). MRE's `total` (`toOccupantData`) sums the rent of **every** `properties[]` entry, a property already moved out of included, and every expense regardless of its dates, then subtracts the discount and adds VAT. It can therefore differ from the amount due of the current term; the column says „laut MRE“ and is never compared with DE's figures (question 3).
+   - Sorted by name.
+   - A filter „laufend“ (the default), „beendet“ or „alle“, kept in the URL query (`?stand=…`). A search over the shown name, which is **not** put in the URL.
+   - Each row opens the detail.
+3. **The tenant detail** (`…/mieter/<mreTenantId>`; questions 4 and 5): taken from the same list read, without `GET /tenants/:id` (question 9).
+   - **The lease:**
+     - name, reference and lease name;
+     - begin, end, termination and frequency;
+     - Kaution laut MRE (`guaranty`);
+     - per property: its name, rent and expenses, entry and exit date;
+     - the total per term.
+   - **Contact data** (names, e-mail addresses, phone numbers and the postal address) as question 5 decides.
+   - **The rent history** (rule 4).
+   - Links: „Termin öffnen“ per term (§37.2's page), the property's detail, and „In MRE öffnen“ to MRE's tenant page.
+4. **The rent history: `GET /api/v1/rent-reconciliations/tenants/{mreTenantId}/history`** (questions 6 and 7).
+   - **Path:** `mreTenantId` as §37.1 (`^[0-9a-f]{24}$`, `400 INVALID_FORMAT`). No query; unknown parameters are `400` (§58W).
+   - **MRE side:** one call, `GET /rents/tenant/:id`, live with the caller's token, outside any database transaction (P4-D8).
+     - Of each rent only `term`, `status`, `totalAmount`, `balance`, `payment` and `totalWithoutBalanceAmount` are read. `occupant` and `payments[]` are dropped unread.
+     - `404` → `mreStatus = NOT_RETURNED`.
+     - MRE down, or any unexpected answer (a missing amount, an unknown `status`, a malformed key) → `UNAVAILABLE`. There is no partial list.
+     - A refused token or caller stays `401` / `403`.
+   - **DE side:** in one `REPEATABLE READ READ ONLY` snapshot, answered whatever `mreStatus` is (BR-MRE-004): the Realm's reconciliations of the Tenant, any term. It uses `rent_payment_reconciliation_term_idx`; no migration.
+   - **Items:** one per term key found on either side, newest first. Each has the fields of §37.8's items, and `mre` as §37.9 rule 3: `mreRentTerm`, `month`, `inMre`, `amountDue`, `matchedTotal`, `reconciliationCount`, `coverage`, `openAmount`, `mre`. Amounts are rounded to the cent as §37.2's `toCents`.
+   - **Response `200`:** `{ mreTenantId, mreStatus, items }`. It is not paged: MRE answers the whole lease in one call. No `totals`: a Tenant's balance is MRE's carried `balance` of the current term, shown as part of `mre`.
+   - **Tenant not found:** an unknown Tenant, one of another Realm, or one deleted in MRE answers `200` with `NOT_RETURNED` and the DE side, as §37.7 (b).
+   - **Cost:** one MRE call instead of the up to 13 per 12 months of §37.7 (b).
+   - **In the cockpit:** the terms grouped by year, newest first. By default only terms up to the current month; „Auch künftige Termine zeigen“ shows the rest. Per term:
+     - „Soll laut MRE“;
+     - „Deckung (Bankabgleich)“;
+     - „Stand laut MRE“ with „gezahlt x von y“;
+     - „Termin öffnen“.
+5. **The property list** (`…/objekte`; question 8), read from `GET /api/v2/properties`:
+   - The columns:
+     - the name;
+     - „Art“ (MRE's `type` in German; an unknown type is shown as MRE writes it);
+     - „Fläche“;
+     - „Miete laut MRE“ (`price`);
+     - the address;
+     - „vermietet an <Name>“ or „frei“ (`status`, `occupantLabel`);
+     - „im Cockpit verknüpft“ yes or no, from DE's property references, as Einrichtung → Objekte shows it.
+   - Sorted by name. A search over the name and address, not put in the URL.
+6. **The property detail** (`…/objekte/<mrePropertyId>`), taken from the same list read, without `GET /properties/:id` (question 9):
+   - the fields of the list, and `description`;
+   - the occupancy history: names and dates, each linking to the tenant detail;
+   - a link to Einrichtung → Objekte when the property is not linked;
+   - „In MRE öffnen“.
+   - `phone` and `digicode` are **not** shown (question 8).
+7. **Links from what exists** (question 10): the month overview's tenant name opens the tenant detail. A term's detail (§37.2) gains a link to its Tenant.
+8. **Memory only.** Names, contacts and addresses stay in the page's memory (the query cache). They are never sent to the DE backend, stored in the browser, logged or put into a URL, as §37.9 rule 2.
+
+### Edge cases (proposal)
+
+1. **A Tenant without a property:** „–“ in the property column; the history as MRE answers it.
+2. **A property without a current Tenant:** „frei“. The occupancy history still lists the former Tenants.
+3. **Two Tenants with the same name:** the name and the id as `IdText` (§37.9 decision 2).
+4. **A malformed id in the URL:** „nicht gefunden“ without a request, as `routing.ts` treats DE ids.
+   **An id the list does not hold:**
+   - The tenant detail says „In MRE nicht (mehr) vorhanden“ and still shows the DE side of the history (`NOT_RETURNED`), so earlier matches stay visible.
+   - The property detail says „nicht gefunden“.
+5. **A date MRE answers in another form than `DD/MM/YYYY`:** shown as „–“. No date is computed from it in the browser.
+6. **A frequency other than monthly** (`weeks`, `days`, `hours`, `years`): the history lists MRE's terms as they come, with their 10-digit keys. „Miete laut MRE“ names the frequency („je Woche“).
+7. **A property copy that is outdated** (ADR-046, „Stability“): the tenant detail shows the property's name from the property list by its id when it is there, and the copy only otherwise. The rent per property is the lease's (`properties[].rent`), never the property's `price`.
+8. **MRE unreachable:**
+   - The lists show a short notice and no rows. There is no partial list.
+   - The tenant detail still shows the DE side of the history (`UNAVAILABLE`).
+9. **A long lease:** one item per term. A lease of 30 years has 360 monthly terms, so one answer stays small. The cockpit shows the current and the previous year open and the older years folded.
+
+### Effect on existing clients and tests
+
+- **Route list and pins:**
+  - One new route in §37's queries: `api-inventory.md` gains one line (`yarn api:inventory`).
+  - The cockpit's `BACKEND_PIN` and `USED_ROUTES` move with the UI.
+- **MRE client:** a new client method for `GET /rents/tenant/:id`. It reuses the rent parse of §37.9 (`monthDto` rules) for the six fields. The fake MRE serves the call.
+- **Contract test** (`mre.contract.test.ts`), before the first use:
+  - `GET /rents/tenant/:id` answers `{ occupant, rents }` with every term of the lease, future terms with `status` `''`;
+  - the six fields per term;
+  - `404` for an unknown Tenant and for one of another Realm.
+- **Cockpit routing:**
+  - The rename changes the paths that §37.8, §37.9 and the overview's tasks link to. The cockpit's own links move to the new paths (the task links to `…/mieten/abgleich?…`); the forward table of rule 1 keeps old links valid.
+  - The month overview's URL becomes `…/mieten/monat/<YYYY-MM>`.
+  - The area of §37.8 is the same page.
+
+### Tests the implementation needs
+
+- **Backend:**
+  - `AVAILABLE` with terms on both sides, on the MRE side only, and on the DE side only (`inMre: false`);
+  - `NOT_RETURNED` (`404` from MRE) with the DE side;
+  - `UNAVAILABLE` for an MRE outage, an unknown `status` and a missing amount, each with the DE side;
+  - `matchedTotal` over `CONFIRMED` only;
+  - another Realm's reconciliations never listed;
+  - `401` / `403` passed through;
+  - an unknown query parameter `400`;
+  - the route not swallowed by `GET /rent-reconciliations/{reconciliationId}`;
+  - exactly one MRE call per request.
+- **Privacy:** a fake MRE answer with names, contacts and addresses in `occupant` leaves no trace in the DE answer, an error or a log.
+- **Cockpit:**
+  - the lists from the MRE reads, sorted, filtered (the filter in and out of the URL) and searched (the search text never in the URL);
+  - the details from the list read, with no `/:id` call;
+  - an id not in the list;
+  - no name, contact or address in a URL, in storage or in a request to `/api/v1`;
+  - `phone` and `digicode` not rendered, neither on the property detail nor on the tenant detail: `GET /tenants` carries them too, in each `properties[].property` copy (`toOccupantData`);
+  - „Stand laut MRE“ and „Deckung (Bankabgleich)“ as two labelled values;
+  - future terms hidden by default;
+  - the forward, each row of rule 1's table: the bare `…/mietabgleich` with the task card's filter (`?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN,FAILED`) lands on „Abgleich“ with that filter sent, **not** on the month overview; the other path forms land on their pages, the query kept; an unknown path under `…/mietabgleich/…` stays „nicht gefunden“;
+  - the overview's task links point to `…/mieten/abgleich?…` directly, without a forward.
+- **End to end** against the real stack (browser-e2e): a Tenant with a property and three months, one matched in DE; the list, the detail and the history show it; the property shows „vermietet an“ the Tenant.
+
+### Mutations (each applied alone, restored byte for byte; each must turn a test red)
+
+1. MRE's `paid` fed into the coverage.
+2. `occupant` parsed or answered by the DE read.
+3. An unknown `status` mapped instead of `UNAVAILABLE`.
+4. A `404` from MRE answered as an empty `AVAILABLE` list.
+5. The DE-only terms left out of the history.
+6. The search text written into the URL.
+7. A name sent in a request to the DE backend.
+8. `digicode` rendered on the property detail, and (separately) on the tenant detail from a `properties[].property` copy.
+9. The forward dropping the query.
+10. The tenant detail asking `GET /api/v2/tenants/:id`.
+11. The bare `…/mietabgleich` forwarded to `…/mieten` (the month overview) instead of `…/mieten/abgleich`.
+
+### Migration
+
+None. No table, column, constraint or index.
+
+### Release note (with the code PR)
+
+„Mieten, Mieter und Objekte: Der Bereich Mietabgleich heißt jetzt Mieten. Neu sind die Listen und Detailseiten der Mieter und Objekte aus MicroRealEstate, lesend, mit der Mietgeschichte je Mieter neben dem Bankabgleich.“
+
+### Open questions
+
+1. **The area's name: „Mieten“ or „Mietabgleich“.**
+   - *Proposal:* „Mieten“, segment `mieten`, with the month overview as its landing page (`…/mieten`) and the reconciliation list as the sub-page „Abgleich“ (`…/mieten/abgleich`). Old `mietabgleich` paths are forwarded by rule 1's table: the bare `…/mietabgleich` with its query to `…/mieten/abgleich`, the others to the same form under `…/mieten/…`.
+     - Since #466 the area holds more than matching: MRE's weekly screen is the month view.
+     - MRE and the landlord say „Mieten“.
+     - The menu then reads „Mieten · Mieter · Objekte“, like MRE's.
+   - *Alternatives:*
+     - (a) Keep „Mietabgleich“ and add „Monatsübersicht“ as a link only. Nothing moves, but the weekly screen stays one level down.
+     - (b) Rename the label only and keep the segment `mietabgleich`. No forward is needed, but the URL and the menu then say different things.
+2. **Where the lists live.**
+   - *Proposal:* two areas of their own, „Mieter“ and „Objekte“, after „Mieten“, as in MRE's menu.
+     - The landlord finds them where MRE has them, so the switch costs no search.
+     - ui-guide §3.1 already plans „Objekte“ (P1). This brings it forward under ADR-046's order.
+     - „Personen“ (DE's Persons, P1) stays separate.
+     - Einrichtung → Objekte (linking a property to DE) stays where it is, and the property detail links to it.
+   - *Alternatives:*
+     - (a) Both as sub-pages of „Mieten“. The menu stays shorter.
+     - (b) „Mieter“ under „Mieten“, and „Objekte“ as its own area.
+3. **The tenant list's columns.**
+   - *Proposal:* as rule 2: name, property, begin, end, läuft/beendet and Miete laut MRE; the filter „laufend“ by default.
+   - *Note:* „Miete laut MRE“ is MRE's `total`, which can differ from the current term's amount due (rule 2). Showing MRE's figure as MRE computes it is the proposal; computing a current rent in the browser from `properties[]` and expense dates is not.
+   - *Alternative:* add an open amount per Tenant. This needs the history of every Tenant, one MRE call each, so it is not proposed for the list.
+4. **What the tenant detail shows of the lease.**
+   - *Proposal:* as rule 3:
+     - shown: the lease, its properties with rent and expenses, the Kaution laut MRE, and the total;
+     - not shown: `legalForm`, `siret`, `vatRatio` and `discount` (unless not zero).
+   - *Alternative:* every field of MRE's lease tab.
+5. **Contact data in the tenant detail** (names of contacts, e-mail addresses, phone numbers, the postal address). This goes beyond §37.9 decision 2, which allowed names.
+   - *Proposal:* show them in the detail only, read-only, in the browser's memory as rule 8, never in a list, the DE backend, storage or a URL. The landlord needs them for a call or a letter, and they are the landlord's own data in their own browser.
+   - *Alternative:* names only, contacts through „In MRE öffnen“.
+6. **The source of the rent history.**
+   - *Proposal:* the new DE read of rule 4, using one MRE call `GET /rents/tenant/:id` with a contract test, MRE's state next to DE's coverage.
+   - *Alternatives:*
+     - (a) §37.7 (b) in windows of 12 months. There is no new MRE call, but there is no MRE state, and up to 13 calls per year shown.
+     - (b) The browser reads `GET /api/v2/rents/tenant/:id` itself. Then there is no DE coverage beside it, and MRE's money is not checked by the backend's parse.
+7. **Which terms the history shows.**
+   - *Proposal:* the route answers every term of the lease. The cockpit shows the terms up to the current month, and the future ones on „Auch künftige Termine zeigen“.
+   - *Alternative:* the route takes `from` and `to`, as §37.7 (b).
+8. **The property pages' fields.**
+   - *Proposal:* as rules 5 and 6, without `phone` and `digicode`. The door code is an access secret and has no place on a page that can be screenshotted or shared.
+   - *Alternative:* every field of MRE's property page.
+9. **Detail pages without `/:id` calls.**
+   - *Proposal:* the details are taken from the list reads, which are contract-tested. `GET /tenants/:id` and `GET /properties/:id` answer `500` for an unknown id (the error case pinned in `mre.contract.test.ts`), and the shape of a successful `GET /tenants/:id` answer is not pinned.
+   - *Alternative:* the `/:id` calls, with a contract test each and a `500` read as „nicht gefunden“.
+10. **Links between the pages.**
+    - *Proposal:* as rule 7: name → tenant detail from the month overview, a term → its Tenant, and a property ↔ its Tenants.
+    - *Alternative:* no new links in the existing pages; the lists are reached from the menu only.
+11. **The order of the code PRs.**
+    - *Proposal:* two PRs.
+      - First: the backend read with its contract test, and the tenant pages with the rename.
+      - Then: the property pages.
+      
+      Each is small enough to review in one sitting.
+    - *Alternative:* one PR for all of step 2.
 
 # 38. Rent Match Suggestion
 
