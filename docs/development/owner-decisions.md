@@ -39,8 +39,8 @@ Each has a proposal; "as proposed" is a complete answer.
 
 | # | Decision | Proposal | Where | Decided |
 |---|---|---|---|---|
-| D1 | Accept ADR-045: image scans report only until their first findings are reviewed | accept, by merging #430 | #430, `architecture-decisions.md` | [ ] |
-| D2 | After the first image scan on `main`: does it block, and from which severity? | images built here block on HIGH and CRITICAL findings with a fixed version; pulled MRE images keep reporting (there is no MRE upgrade: VC-X-06, MRE 1.x excluded) | ADR-045 rule 4 | [ ] |
+| D1 | Accept ADR-045: image scans report only until their first findings are reviewed | accept, by merging #430 | #430, `architecture-decisions.md` || [x] accepted, report only (Entscheidung des Projektinhabers, 2026-12-10, chain A; confirmed 2026-12-12); ADR-045 status set to Accepted |
+| D2 | After the first image scan on `main`: does it block, and from which severity? | images built here block on HIGH and CRITICAL findings with a fixed version; pulled MRE images keep reporting (there is no MRE upgrade: VC-X-06, MRE 1.x excluded) | ADR-045 rule 4 || [x] no: the image scan stays report only (Entscheidung des Projektinhabers, 2026-12-12: „ADR-045 bleibt nur berichtend, Trivy und die anderen Sicherheitsprüfungen blockieren keinen Merge“) |
 | D3 | Licence policy of Dependency Review | an allow-list of permissive licences (MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD, CC0-1.0, …) derived from the licences actually in `yarn.lock`; no GPL, AGPL or SSPL | #426, VC-X-84 | [ ] |
 | D4 | Dependabot cooldown (zizmor recommends 7 days before a new release is proposed) | 7 days for all ecosystems; the exception in `.github/zizmor.yml` is then removed | #428, VC-X-84 | [ ] |
 | D5 | The project site's number check: block every pull request that changes routes, migrations or test files until the site is updated, or only report | block; the fix is one command, `python3 .github/scripts/site-check.py --write` | #435, VC-X-85 | [ ] |
@@ -80,3 +80,46 @@ For the project site, after D6 (steps in `docs/development/projektseite.md` sect
 - [ ] The dependency graph as a row under "Repository settings" in the catalog
 - [ ] `ci-checks.md` and `projektseite.md` in the documentation index, the catalog linked from `CONTRIBUTING.md`
 - [ ] The owner's answers recorded in the documents they affect, and ticked here
+
+## 5. Decisions of 2026-12-12
+
+Entscheidung des Projektinhabers, 2026-12-12, in the chat; quoted as given. Each answer is to a question of the pull
+request named; „wie gebaut“ and „so lassen“ mean the behaviour on `main` stays as it is.
+
+**Dependabot cooldown (D4, VC-X-84 part 4).** „cooldown: default-days: 4, einheitlich für alle Gruppen.“ Exception:
+„Bei einer Version, die eine Sicherheitslücke schließt, zählt keine Wartezeit, sie wird gemergt, sobald die CI grün ist.
+Das war schon bei cross-spawn (#449) so.“ Reason: „Das Projekt hat eine Installation, Lockfile-Pins und grüne CI als
+Netz; die Wartezeit schützt nur vor dem seltenen Fall einer binnen Tagen zurückgezogenen Version, und dafür reichen
+vier.“ Implemented in #467 (`.github/dependabot.yml`, `.github/zizmor.yml`, `betrieb.md` §11.6).
+
+**ADR-045 (D1, D2).** „ADR-045 bleibt nur berichtend, Trivy und die anderen Sicherheitsprüfungen blockieren keinen
+Merge; das war die Entscheidung zu Stapel A am 10.12.“ ADR-045 is set to Accepted.
+
+**#447, the month overview (api-design §37.8)**
+
+1. Where: „wie gebaut. Die Unterseite und der eine Link „Monatsübersicht“ bleiben; §37.9 baut darauf auf.“
+2. Choosing the month: „wie gebaut, nur die beiden Links. Ein Monatsfeld kommt erst, wenn der Echtbetrieb zeigt, dass
+   jemand mehr als drei Monate zurückspringt.“
+3. Rows instead of a table: „wie gebaut. Das ist dieselbe Entscheidung wie gestern für §37.9.“
+4. An empty month: „wie gebaut, der Satz statt „0 von 0“.“
+
+**#445, open tasks on the overview**
+
+1. An expired `PENDING`: „wie umgesetzt, nicht zählen. Dazu eine kleine Backlog-Zeile: „abgelaufene Lease auf
+   `PENDING` sichtbar machen“, Spec-Änderung in §37.4, nach dem Go-live. Ein hängender Versuch darf nicht dauerhaft
+   unsichtbar bleiben, aber das ist kein Fall für jetzt.“ Backlog row VC-X-96.
+2. `REMOVAL_REQUIRED`/`REMOVAL_FAILED`: „als vierter Zähler ergänzen, in einem eigenen kleinen PR, nicht in #445. Der
+   Filter existiert, das Backend bleibt unverändert; Text „Zahlung aus MRE zu entfernen“, Link mit
+   `status=RELEASED&mreWriteBackState=REMOVAL_REQUIRED,REMOVAL_FAILED`. Eine offene MRE-Aufgabe, die nicht auf der
+   Übersicht steht, widerspricht dem Zweck der Karte.“ Follow-up pull request, beside step 2 of VC-X-88.
+3. Kind of merge: „Merge-Commit, ist so geschehen.“
+
+**#444, the Kassenbuch download (api-design §58S)**
+
+1. The success message: „so lassen, mit N aus dem Server-Header.“
+2. An empty list: „so lassen, keine Knöpfe bei `total = 0`.“
+3. A file of splits: „nicht jetzt. Ein Issue erst, wenn jemand sie braucht; kein Vorrats-Issue.“
+4. The hint: „so lassen, der Satz bleibt kurz. Das vorangestellte `'` gehört nicht in die Oberfläche, sondern als ein
+   Satz in den Handbuch-Teil zum Export“; added to the row „Export“ of `ui-guide.md` §6.1.
+
+„Die beiden Folgearbeiten (vierter Zähler, Backlog-Zeile zu `PENDING`) laufen neben Schritt 2, nicht davor.“

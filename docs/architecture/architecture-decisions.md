@@ -1690,7 +1690,7 @@ Since VC-X-34 (§58K, requirement 0) `confirm` refuses an Acquisition without `e
 
 # ADR-045 — Image Scans Report Only Until Their First Findings Are Reviewed
 
-**Status:** Proposed. Decided for VC-X-84 part 3 in the contributor's pull request on 2026-12-10 („beides zuerst nur berichtend“: own and pulled images report only at first); accepted when the project owner merges it.
+**Status:** Accepted (Entscheidung des Projektinhabers, 2026-12-10, chain A; confirmed on 2026-12-12: „ADR-045 bleibt nur berichtend, Trivy und die anderen Sicherheitsprüfungen blockieren keinen Merge“). Decided for VC-X-84 part 3 in the contributor's pull request on 2026-12-10 („beides zuerst nur berichtend“: own and pulled images report only at first).
 **Origin:** VC-X-84 part 3 (`docs/development/backlog.md`); the check is row 3 of `docs/development/ci-checks.md`; implemented in `.github/workflows/image-scan.yml`.
 **Language:** English below, German version („Deutsche Fassung“) after it. Both say the same; the English text is the reference when they differ.
 
@@ -1730,7 +1730,7 @@ A check that fails on such findings stays red, blocks pull requests that have no
 
 **Titel:** Image-Scans berichten nur, bis ihre ersten Befunde gesichtet sind.
 
-**Status:** Vorgeschlagen. Für VC-X-84 Teil 3 im Pull Request des Beitragenden am 2026-12-10 entschieden („beides zuerst nur berichtend“); angenommen, wenn der Projektinhaber ihn merged.
+**Status:** Angenommen (Entscheidung des Projektinhabers, 2026-12-10, Kette A; bestätigt am 2026-12-12: „ADR-045 bleibt nur berichtend, Trivy und die anderen Sicherheitsprüfungen blockieren keinen Merge“). Für VC-X-84 Teil 3 im Pull Request des Beitragenden am 2026-12-10 entschieden („beides zuerst nur berichtend“).
 
 **Kontext.** Der Stack besteht aus Images, die in diesem Repository gebaut werden (`de-backend`, `cockpit-ui` und die drei MRE-Overlays `api`, `tenantapi`, `pdfgenerator`, also die gepinnten MRE-Images mit wenigen gepatchten Dateien), und aus Images, die unverändert per Digest gepinnt gezogen werden (die MRE-Images von Commit `479d0ad` sowie `mongo`, `redis`, `postgres`, `caddy`). Die MRE-Images bleiben auf einem Stand und bekommen keine Sicherheitsupdates von upstream (VC-X-06: `479d0ad` bleibt die Basis, MRE 1.x ist ausgeschlossen; Fixes kommen als eigene Overlays); die Overlays erben ihre Basis. Ein Scan wird deshalb viele HIGH- und CRITICAL-Befunde melden, die sich in diesem Repository kurzfristig nicht beheben lassen. Diese Liste hat noch niemand gesehen. Ein Check, der daran scheitert, bleibt rot, blockiert Pull Requests ohne Bezug zu den Images und wird bald ignoriert; das ist schlechter als kein Check. Dependency Review (VC-X-84 Teil 2) blockiert neue verwundbare npm-Abhängigkeiten schon beim Pull Request, deckt aber nicht die Betriebssystempakete eines Images ab.
 
