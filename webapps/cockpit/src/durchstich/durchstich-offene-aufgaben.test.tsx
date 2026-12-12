@@ -10,7 +10,8 @@ import { click, commands, importCsv, IMPORT, openApp, requests, settle, type, us
 
 /**
  * Issue #439 (Entscheidung des Projektinhabers, 2026-12-10): „Offene Aufgaben“ on the overview against the App and the
- * stateful fake backend (`fireEvent` only). Three counts from `total` of the existing lists, each read with `pageSize=1`;
+ * stateful fake backend (`fireEvent` only). Four counts (the fourth since the owner's decision of 2026-12-12 on #445,
+ * question 2) from `total` of the existing lists, each read with `pageSize=1`;
  * each entry links its list with exactly the filter it was counted with; „Keine offenen Aufgaben“ with the time of the
  * reads (ui-guide.md §3.3); a failed read is its own error and hides neither of the others; opening the overview sends
  * no command.
@@ -26,7 +27,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** The reads of the card: exactly these three, each the first page of one item, of Realm A. */
+/** The reads of the card: exactly these four, each the first page of one item, of Realm A. */
 function cardReads() {
   return [
     ...requests(backend(), 'GET', '/api/v1/imports'),
@@ -60,8 +61,27 @@ function confirmedRec(state: string, realm = REALM_A) {
   });
 }
 
+/** A released reconciliation in the given write-back state (§37.5). */
+function releasedRec(state: string, realm = REALM_A) {
+  const t = backend().seedRent('CONFIRMED');
+  if (realm !== REALM_A) t.mreRealmId = realm;
+  return backend().seedReconciliation(t, {
+    mreRealmId: realm,
+    status: 'RELEASED',
+    confirmedAt: new Date('2026-10-02T08:00:00Z'),
+    confirmedBy: EMAIL,
+    releasedAt: new Date('2026-10-03T08:00:00Z'),
+    releasedBy: EMAIL,
+    releaseReason: 'Falsche Buchung',
+    mreWriteBackState: state,
+  });
+}
+
+const REMOVAL_TEXT = (n: number) =>
+  `${n} aufgehobene ${n === 1 ? 'Zuordnung' : 'Zuordnungen'}, deren Zahlung noch aus MRE zu entfernen ist (Entfernen erforderlich oder fehlgeschlagen)`;
+
 describe('Offene Aufgaben on the overview (#439)', () => {
-  it('three counts of the chosen Bestand from total, read with pageSize=1; each entry links its list with exactly that filter', async () => {
+  it('the counts of the chosen Bestand from total, read with pageSize=1; each entry links its list with exactly that filter', async () => {
     // Realm A: an import with an open review item, its imported rows, two confirmed matches not in MRE (one never
     // written, one failed) and one written; Realm B: one more not written, which Realm A must not count.
     await openApp(backend(), IMPORT);
@@ -95,6 +115,7 @@ describe('Offene Aufgaben on the overview (#439)', () => {
         `/api/v1/imports?page=1&pageSize=1&status=NEEDS_REVIEW ${REALM_A}`,
         `/api/v1/transactions?reviewable=true&page=1&pageSize=1 ${REALM_A}`,
         `/api/v1/rent-reconciliations?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN%2CFAILED&page=1&pageSize=1 ${REALM_A}`,
+        `/api/v1/rent-reconciliations?status=RELEASED&mreWriteBackState=REMOVAL_REQUIRED%2CREMOVAL_FAILED&page=1&pageSize=1 ${REALM_A}`,
       ].sort(),
     );
     // Reads only: opening the overview triggers no booking and no transfer.
@@ -129,6 +150,37 @@ describe('Offene Aufgaben on the overview (#439)', () => {
     expect(commands(backend())).toEqual([]);
   });
 
+  it('the fourth count: released matches whose payment is still to be removed from MRE; its link opens the list with that filter', async () => {
+    // Realm A: one removal required, one failed, one removed, one in progress, one released without a write-back and one
+    // confirmed match; Realm B: one more removal required, which Realm A must not count.
+    const required = releasedRec('REMOVAL_REQUIRED');
+    const failed = releasedRec('REMOVAL_FAILED');
+    releasedRec('REMOVED');
+    releasedRec('REMOVING');
+    releasedRec('NOT_WRITTEN');
+    confirmedRec('WRITTEN');
+    releasedRec('REMOVAL_REQUIRED', REALM_B);
+    await openApp(backend(), OVERVIEW);
+    const removal = await entry('Zahlung aus MRE zu entfernen');
+    expect(await within(removal).findByText(REMOVAL_TEXT(2))).toBeTruthy();
+    const link = within(removal).getByRole('link', { name: 'Zahlung aus MRE zu entfernen' });
+    expect(link.getAttribute('href')).toBe(`/cockpit/r/${REALM_A}/mietabgleich?status=RELEASED&mreWriteBackState=REMOVAL_REQUIRED%2CREMOVAL_FAILED`);
+    expect(commands(backend())).toEqual([]);
+
+    backend().sent.length = 0;
+    fireEvent.click(link, { button: 0 });
+    const list = await screen.findByRole('list', { name: /^Zuordnungen, Seite 1 von 1/ });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(list).getAllByText('MRE: Entfernen erforderlich')).toHaveLength(1);
+    expect(within(list).getAllByText('MRE: Entfernen fehlgeschlagen')).toHaveLength(1);
+    expect(screen.getByText(/Nur mit MRE-Stand: Entfernen erforderlich oder Entfernen fehlgeschlagen\./)).toBeTruthy();
+    expect(requests(backend(), 'GET', '/api/v1/rent-reconciliations').map((s) => s.search)).toEqual([
+      '?status=RELEASED&mreWriteBackState=REMOVAL_REQUIRED%2CREMOVAL_FAILED&page=1&pageSize=50',
+    ]);
+    expect([required.id, failed.id].every((id) => document.querySelector(`a[href$="/mietabgleich/${id}"]`) !== null)).toBe(true);
+    expect(commands(backend())).toEqual([]);
+  });
+
   it('the rent list ignores a write-back state it does not know: no filter is sent', async () => {
     confirmedRec('NOT_WRITTEN');
     await openApp(backend(), `/cockpit/r/${REALM_A}/mietabgleich?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN,NOPE`);
@@ -155,7 +207,7 @@ describe('Offene Aufgaben on the overview (#439)', () => {
     expect(commands(backend())).toEqual([]);
   });
 
-  it('one failed read is shown as its error with „Erneut laden“; the other two counts stay; a retry reads only that list again', async () => {
+  it('one failed read is shown as its error with „Erneut laden“; the other counts stay; a retry reads only that list again', async () => {
     backend().fresh();
     confirmedRec('FAILED');
     backend().fault('GET /api/v1/transactions', { answer: () => envelope(503, 'EXTERNAL_SYSTEM_ERROR', undefined, { 'retry-after': '5' }) });
@@ -164,6 +216,7 @@ describe('Offene Aufgaben on the overview (#439)', () => {
     expect(await within(transactions).findByRole('alert')).toBeTruthy();
     expect(within(await entry('Klärfälle im Import')).getByText('0 Importe mit offenen Klärfällen')).toBeTruthy();
     expect(within(await entry('Übertragung an MRE ausstehend')).getByText(/^1 bestätigte Zuordnung nicht an MRE übertragen/)).toBeTruthy();
+    expect(within(await entry('Zahlung aus MRE zu entfernen')).getByText(REMOVAL_TEXT(0))).toBeTruthy();
     // The link of the failed entry still leads to its list.
     expect(within(transactions).getByRole('link', { name: 'Zu prüfende Buchungen' }).getAttribute('href')).toBe(
       `/cockpit/r/${REALM_A}/buchungen?reviewable=true`,
@@ -179,38 +232,46 @@ describe('Offene Aufgaben on the overview (#439)', () => {
     expect(commands(backend())).toEqual([]);
   });
 
-  it('every read failing: three errors, no count, no empty state; „Neu laden“ reads all three again, still GET only', async () => {
+  it('every read failing: four errors, no count, no empty state; „Neu laden“ reads all four again, still GET only', async () => {
     backend().fresh();
-    for (const route of ['GET /api/v1/imports', 'GET /api/v1/transactions', 'GET /api/v1/rent-reconciliations']) {
+    for (const route of ['GET /api/v1/imports', 'GET /api/v1/transactions']) {
       backend().fault(route, { answer: () => envelope(503, 'EXTERNAL_SYSTEM_ERROR') });
     }
+    // The rent list is read twice, once per count: one fault each.
+    const down = { answer: () => envelope(503, 'EXTERNAL_SYSTEM_ERROR') };
+    backend().fault('GET /api/v1/rent-reconciliations', down, down);
     await openApp(backend(), OVERVIEW);
     const region = await card();
-    for (const name of ['Klärfälle im Import', 'Zu prüfende Buchungen', 'Übertragung an MRE ausstehend']) {
+    for (const name of ['Klärfälle im Import', 'Zu prüfende Buchungen', 'Übertragung an MRE ausstehend', 'Zahlung aus MRE zu entfernen']) {
       expect(await within(await entry(name)).findByRole('alert')).toBeTruthy();
     }
     expect(within(region).queryByText(/^Abgerufen/)).toBeNull();
     fireEvent.click(within(region).getByRole('button', { name: 'Neu laden' }));
     expect(await within(region).findByText('Keine offenen Aufgaben')).toBeTruthy();
     await settle();
-    expect(cardReads()).toHaveLength(6);
+    expect(cardReads()).toHaveLength(8);
     expect(commands(backend())).toEqual([]);
   });
 
   it('an answer outside the filter asked is refused, not counted', async () => {
     backend().fresh();
     const written = confirmedRec('WRITTEN');
-    backend().fault('GET /api/v1/rent-reconciliations', {
+    // A confirmed, written match answered to both rent reads: outside the filter of each.
+    const outside = {
       answer: () =>
         new Response(JSON.stringify({ items: [{ ...written, reconciliationId: written.id }], page: 1, pageSize: 1, total: 1 }), {
           status: 200,
           headers: { 'content-type': 'application/json' },
         }),
-    });
+    };
+    backend().fault('GET /api/v1/rent-reconciliations', outside, outside);
     await openApp(backend(), OVERVIEW);
     const rent = await entry('Übertragung an MRE ausstehend');
     expect(await within(rent).findByRole('alert')).toBeTruthy();
     expect(within(rent).queryByText(/bestätigte Zuordnung/)).toBeNull();
+    const removal = await entry('Zahlung aus MRE zu entfernen');
+    expect(await within(removal).findByRole('alert')).toBeTruthy();
+    expect(within(removal).queryByText(/aufgehobene Zuordnung/)).toBeNull();
   });
 });
 

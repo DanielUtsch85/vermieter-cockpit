@@ -16,10 +16,12 @@ Planned (proposal, not yet decided by the owner; [`docs/development/release.md`]
 - Mietabgleich: Monatsübersicht. Für einen Monat zeigt das Cockpit alle Miettermine aus MicroRealEstate mit Sollbetrag, bestätigt zugeordneter Summe und offenem Betrag, auch Termine ohne Zuordnung; jeder Termin öffnet seine Detailansicht. Offene Termine stehen oben, darüber „n von m Terminen offen“; keine Summen. The API route `GET /api/v1/rent-reconciliations/months/{month}` (api-design §37.8, VC-X-86; Issue #440).
 - Mieten: die Monatsübersicht zeigt jetzt die Namen der Mieter, den Stand laut MicroRealEstate neben dem Bankabgleich, Summen und Filter. Die Namen liest nur der Browser direkt aus MicroRealEstate; das DE-Backend sieht sie nie. „In MRE öffnen“ führt zur Monatsseite in MicroRealEstate (VC-X-94, api-design §37.9).
 - Cockpit: „Offene Aufgaben“ on the overview counts, for the chosen Bestand, imports with open review items, bookings still to review and confirmed rent matches not transferred to MRE, each linking its list with that filter, labelled with the time of the reads; reads only (Issue #439). The API's rent reconciliation list takes the filter `mreWriteBackState` (a comma list; api-design §37.1, VC-X-87).
+- Cockpit: „Offene Aufgaben“ on the overview has a fourth count, „Zahlung aus MRE zu entfernen“: released rent matches whose payment is still in MRE (removal required or failed), linking the rent list with that filter.
 - Cockpit: „Kassenbuch herunterladen“ and „Kassenbuch herunterladen für Excel“ over the transaction list download the Kassenbuch as CSV (both dialects of api-design §58S) with the list's current filters, and say how many bookings the file holds (Issue #441).
 
 ### Changed
 
+- Dependabot proposes a new version only 4 days after its release, the same for every group; security updates come without waiting.
 - The README is reduced to an overview; status, documentation index and development notes moved to their own files.
 - MicroRealEstate stays on commit `479d0ad`, the last one under the MIT licence; its releases 1.x (Sustainable Use License) are excluded. Security fixes for MRE come as own overlays (`docs/development/betrieb.md` §11.7); the PDF-route fix of #396 is now formulated independently of upstream, with the same behaviour.
 
