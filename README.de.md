@@ -4,7 +4,7 @@
 
 Eine auf Deutschland ausgerichtete Erweiterung von [MicroRealEstate](https://github.com/microrealestate/microrealestate) (MRE) für Investition, Finanzen, Steuern und WEG-Verwaltung, selbst gehostet, für private Vermieter von Wohnraum in Deutschland.
 
-> **Stand:** Die Phasen 0–8 des Backends sind umgesetzt, jede durch einen Abnahmetest von Anfang bis Ende belegt. Die Cockpit-Oberfläche deckt Buchungen, Import, Mieten (mit Mietabgleich und Monatsübersicht), Mieter und Finanzierung ab. Die produktive AfA-Erfassung bleibt ausgeschaltet, bis die Antworten des Steuerberaters eingearbeitet sind und der Projektinhaber sie freigibt. Das Projekt ist **noch nicht im Produktivbetrieb**. Einzelheiten: [`docs/STATUS.md`](docs/STATUS.md) (englisch).
+> **Stand:** Die Phasen 0–8 des Backends sind umgesetzt, jede durch einen Abnahmetest von Anfang bis Ende belegt. Die Cockpit-Oberfläche deckt Buchungen, Import, Mieten (mit Mietabgleich und Monatsübersicht), Mieter, Objekte und Finanzierung ab. Die produktive AfA-Erfassung bleibt ausgeschaltet, bis die Antworten des Steuerberaters eingearbeitet sind und der Projektinhaber sie freigibt. Das Projekt ist **noch nicht im Produktivbetrieb**. Einzelheiten: [`docs/STATUS.md`](docs/STATUS.md) (englisch).
 
 ## Was es kann
 

@@ -8,6 +8,8 @@ import {
   loanPath,
   newLoanPath,
   parseRoute,
+  propertyListPath,
+  propertyPath,
   realmSwitchEffect,
   realmSwitching,
   reconciliationPath,
@@ -38,9 +40,9 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
     }
   });
 
-  it('the navigation is the overview, the three P0 areas, „Mieter“ after „Mieten“ (§37.10) and Finanzierung, the first P1 area, done with F1 (ui-guide.md §3.1, #409); „Mietabgleich“ is „Mieten“ (§37.10)', () => {
-    expect(AREAS.map((area) => area.label)).toEqual(['Übersicht', 'Buchungen', 'Import', 'Mieten', 'Mieter', 'Finanzierung']);
-    expect(AREAS.map((area) => area.segment)).toEqual(['', 'buchungen', 'import', 'mieten', 'mieter', 'finanzierung']);
+  it('the navigation is the overview, the three P0 areas, „Mieter“ and „Objekte“ after „Mieten“ (§37.10) and Finanzierung, the first P1 area, done with F1 (ui-guide.md §3.1, #409); „Mietabgleich“ is „Mieten“ (§37.10)', () => {
+    expect(AREAS.map((area) => area.label)).toEqual(['Übersicht', 'Buchungen', 'Import', 'Mieten', 'Mieter', 'Objekte', 'Finanzierung']);
+    expect(AREAS.map((area) => area.segment)).toEqual(['', 'buchungen', 'import', 'mieten', 'mieter', 'objekte', 'finanzierung']);
   });
 
   it('anything else is not found, never another Realm', () => {
@@ -301,6 +303,25 @@ describe('„Mieter“: the list and one Tenant have their own URL (api-design.m
   it('a malformed id or a further segment is not found, without a request (edge case 4)', () => {
     for (const path of [`${TENANT}x`, TENANT.slice(1), 'neu', TX, `${TENANT}/historie`, TENANT.toUpperCase()]) {
       expect(parseRoute(`/cockpit/r/${REALM}/mieter/${path}`)).toEqual({ kind: 'notFound' });
+    }
+  });
+});
+
+describe('„Objekte“: the list and one property have their own URL (api-design.md §37.10 rules 5 and 6, VC-X-97)', () => {
+  const properties = AREAS.find((area) => area.id === 'objekte');
+  const PROPERTY = '64b7f0c2a1b2c3d4e5f60721';
+
+  it('the list and one property by its MRE id round-trip; the area comes after „Mieter“', () => {
+    expect(AREAS.findIndex((area) => area.id === 'objekte')).toBe(AREAS.findIndex((area) => area.id === 'mieter') + 1);
+    expect(propertyListPath(REALM)).toBe(`/cockpit/r/${REALM}/objekte`);
+    expect(parseRoute(propertyListPath(REALM))).toEqual({ kind: 'area', realmId: REALM, area: properties });
+    expect(propertyPath(REALM, PROPERTY)).toBe(`/cockpit/r/${REALM}/objekte/${PROPERTY}`);
+    expect(parseRoute(propertyPath(REALM, PROPERTY))).toEqual({ kind: 'area', realmId: REALM, area: properties, mrePropertyId: PROPERTY });
+  });
+
+  it('a malformed id or a further segment is not found, without a request (edge case 4)', () => {
+    for (const path of [`${PROPERTY}x`, PROPERTY.slice(1), 'neu', TX, `${PROPERTY}/belegung`, PROPERTY.toUpperCase()]) {
+      expect(parseRoute(`/cockpit/r/${REALM}/objekte/${path}`)).toEqual({ kind: 'notFound' });
     }
   });
 });

@@ -232,6 +232,9 @@ describe('the Tenant detail (§37.10 rules 3, 4 and 8)', () => {
     expect(lease).toContain('Nebenkosten: 150,00 €');
     expect(await screen.findByText('Wohnung 1')).toBeTruthy();
     expect(lease).toContain('Garage');
+    // A property ↔ its Tenants (decision 10): the property's detail by its MRE id; a property without an id is no link.
+    expect(screen.getByRole('link', { name: 'Wohnung 1' }).getAttribute('href')).toBe(`/cockpit/r/${REALM_A}/objekte/${PROPERTY}`);
+    expect(screen.queryByRole('link', { name: 'Garage' })).toBeNull();
     for (const hidden of ['SARL', '12345678900011', '0,2', '4711']) expect(plain(document.body.textContent)).not.toContain(hidden);
     const contact = screen.getByRole('region', { name: 'Kontakt' });
     expect(plain(contact.textContent)).toContain(EMAIL);

@@ -1,5 +1,6 @@
 import { listMreProperties } from '../api/setup';
 import { listMreTenantNames } from '../api/tenant-names';
+import { listMreRealmProperties } from '../api/properties';
 import { listMreTenants } from '../api/tenants';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
@@ -19,6 +20,7 @@ import { RentArea } from './rent/RentArea';
 import { AccountSetup } from './setup/AccountSetup';
 import { PropertySetup } from './setup/PropertySetup';
 import { SetupRealmContext } from './setup/setup-links';
+import { PropertiesArea } from './properties/PropertiesArea';
 import { TenantsArea } from './tenants/TenantsArea';
 import { TransactionsArea } from './transactions/TransactionsArea';
 
@@ -44,6 +46,8 @@ export function RealmPage(props: {
   readonly rentList?: boolean | undefined;
   /** One Tenant of the area „Mieter“ (`…/mieter/<mreTenantId>`; api-design.md §37.10 rule 3). */
   readonly mreTenantId?: string | undefined;
+  /** One property of the area „Objekte“ (`…/objekte/<mrePropertyId>`; api-design.md §37.10 rule 6). */
+  readonly mrePropertyId?: string | undefined;
   /** A setup page of the overview (`…/einrichtung/konto`, `…/einrichtung/objekte`; Issue #365). */
   readonly setup?: SetupPage | undefined;
   /** A Loan of the Finanzierung area and its tab (`…/finanzierung/<loanId>[/konditionen|/zuordnung]`; Issue #409). */
@@ -94,6 +98,7 @@ function AreaContent(props: {
   readonly rentMonth?: string | undefined;
   readonly rentList?: boolean | undefined;
   readonly mreTenantId?: string | undefined;
+  readonly mrePropertyId?: string | undefined;
   readonly setup?: SetupPage | undefined;
   readonly loanId?: string | undefined;
   readonly loanTab?: LoanTab | undefined;
@@ -150,6 +155,17 @@ function AreaContent(props: {
           realmName={props.realmName}
           readTenants={(signal) => listMreTenants(session, props.realmId, undefined, signal)}
           readProperties={(signal) => listMreProperties(session, props.realmId, undefined, signal)}
+        />
+      );
+    case 'objekte':
+      return (
+        <PropertiesArea
+          client={props.client}
+          realmId={props.realmId}
+          epoch={props.epoch}
+          mrePropertyId={props.mrePropertyId}
+          realmName={props.realmName}
+          readProperties={(signal) => listMreRealmProperties(session, props.realmId, undefined, signal)}
         />
       );
     case 'finanzierung':

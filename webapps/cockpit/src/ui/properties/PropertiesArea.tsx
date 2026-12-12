@@ -1,0 +1,292 @@
+import { useQuery } from '@tanstack/react-query';
+import { useId, useState, type ReactNode } from 'react';
+import type { DeClient } from '../../api/client';
+import type { MreRealmProperty } from '../../api/properties';
+import { listPropertyReferences } from '../../api/transactions';
+import { realmKey } from '../../query';
+import { mrePropertyPagePath, occupancyText, propertyTypeText, surfaceText, visibleProperties } from '../../rent/properties';
+import { propertyListPath, propertyPath, setupPath, tenantPath } from '../../routing';
+import { DateText, MoneyText } from '../format';
+import { IdText } from '../IdText';
+import { Link } from '../Link';
+import { PageTitle } from '../PageTitle';
+import { SETUP_LABELS } from '../setup/setup-links';
+import { LoadingState, Notice, ReadProblem } from '../states';
+import { TechnicalDetails } from '../technical';
+import { Cell, Field } from '../tenants/TenantsArea';
+import { transactionKeys } from '../transactions/TransactionsArea';
+
+/** Query keys of „Objekte“; MRE's list lives in the page's memory only (§37.10 rule 8), never in storage. */
+export const propertyKeys = {
+  list: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'mre-property-list'),
+};
+
+interface AreaProps {
+  readonly client: DeClient;
+  readonly realmId: string;
+  readonly epoch: number;
+  readonly realmName?: string | undefined;
+  /** MRE's property list with the session's token (`listMreRealmProperties`), read in the browser only (§37.10 rule 5). */
+  readonly readProperties: (signal: AbortSignal) => Promise<readonly MreRealmProperty[]>;
+}
+
+/**
+ * The area „Objekte“ (api-design.md §37.10 rules 5 and 6, VC-X-97; Entscheidung des Projektinhabers, 2026-12-12,
+ * decisions 8 and 9): the properties of MRE, read-only, at `…/objekte`, and one property at `…/objekte/<mrePropertyId>`,
+ * taken from the same list read (no `/:id` call). The only DE read is the Realm's property references, for „im Cockpit
+ * verknüpft“, as Einrichtung → Objekte reads them. No command; editing stays in MRE („In MRE öffnen“), linking stays in
+ * Einrichtung → Objekte. `phone` and `digicode` are never read (decision 8).
+ */
+export function PropertiesArea(props: AreaProps & { readonly mrePropertyId: string | undefined }) {
+  if (props.mrePropertyId !== undefined) return <PropertyDetailPage key={props.mrePropertyId} {...props} mrePropertyId={props.mrePropertyId} />;
+  return <PropertyListPage {...props} />;
+}
+
+function useProperties(props: AreaProps) {
+  const { readProperties } = props;
+  return useQuery({ queryKey: propertyKeys.list(props.realmId, props.epoch), queryFn: ({ signal }) => readProperties(signal), retry: false });
+}
+
+/** DE's property references, as Einrichtung → Objekte reads them: the MRE ids linked in the cockpit. */
+function useLinked(props: AreaProps, enabled: boolean) {
+  return useQuery({
+    queryKey: transactionKeys.properties(props.realmId, props.epoch),
+    queryFn: ({ signal }) => listPropertyReferences(props.client, signal),
+    enabled,
+  });
+}
+
+/** „im Cockpit verknüpft“: „ja“ or „nein“; „unbekannt“ while DE's references cannot be read. */
+function linkedText(linked: ReadonlySet<string> | undefined, mrePropertyId: string): string {
+  if (linked === undefined) return 'unbekannt';
+  return linked.has(mrePropertyId) ? 'ja' : 'nein';
+}
+
+const nameText = (p: MreRealmProperty) => (p.name === '' ? 'Ohne Namen' : p.name);
+
+function PropertyListPage(props: AreaProps) {
+  const properties = useProperties(props);
+  const references = useLinked(props, true);
+  // The search text lives in this component only: never in the URL, storage or a request (rule 5).
+  const [searchText, setSearchText] = useState('');
+  const searchId = useId();
+  const linked = references.data === undefined ? undefined : new Set(references.data.items.map((r) => r.mrePropertyId));
+  let body: ReactNode;
+  if (properties.status === 'pending' || references.status === 'pending') body = <LoadingState label="Objekte werden aus MRE geladen …" />;
+  else if (properties.status === 'error') {
+    // Edge case 8: no partial list.
+    body = (
+      <ReadProblem error={properties.error} onRetry={() => void properties.refetch()}>
+        <p>Die Objektliste kommt aus MRE; MRE ist gerade nicht lesbar. Es wird keine Teilliste gezeigt.</p>
+      </ReadProblem>
+    );
+  } else {
+    const shown = visibleProperties(properties.data, searchText);
+    body =
+      shown.length === 0 ? (
+        <p className="text-muted">
+          {searchText.trim() === '' ? 'In MRE gibt es in diesem Bestand noch kein Objekt.' : 'Kein Objekt mit diesem Namen oder dieser Adresse.'}
+        </p>
+      ) : (
+        // Below `sm` each row is a card with the column name before each value (as the loan list): no side scroll at 390 px.
+        <table className="w-full text-left max-sm:block">
+          <thead className="border-b border-border text-label text-muted max-sm:sr-only">
+            <tr>
+              {['Name', 'Art', 'Fläche', 'Miete laut MRE', 'Adresse', 'Belegung', 'Im Cockpit verknüpft'].map((label) => (
+                <th key={label} scope="col" className="p-2">
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border max-sm:block">
+            {shown.map((p) => (
+              <tr key={p.id} className="max-sm:block max-sm:py-2">
+                <Cell label="Name">
+                  <Link href={propertyPath(props.realmId, p.id)}>{nameText(p)}</Link>
+                  {p.name === '' && (
+                    <>
+                      {' '}
+                      <IdText id={p.id} />
+                    </>
+                  )}
+                </Cell>
+                <Cell label="Art">{propertyTypeText(p.type)}</Cell>
+                <Cell label="Fläche">{surfaceText(p.surface)}</Cell>
+                <Cell label="Miete laut MRE">
+                  <MoneyText money={p.price} missing="–" />
+                </Cell>
+                <Cell label="Adresse">{p.address.length === 0 ? '–' : p.address.join(', ')}</Cell>
+                <Cell label="Belegung">{occupancyText(p)}</Cell>
+                <Cell label="Im Cockpit verknüpft">{linkedText(linked, p.id)}</Cell>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      );
+  }
+  return (
+    <>
+      <p className="text-muted">Aus MicroRealEstate, nur lesend. Ändern in MRE; verknüpfen unter Einrichtung → Objekte.</p>
+      <div className="flex flex-col gap-1">
+        <label htmlFor={searchId}>Suche nach Name oder Adresse</label>
+        <input
+          id={searchId}
+          type="search"
+          className="max-w-md rounded border border-border px-2 py-1"
+          value={searchText}
+          autoComplete="off"
+          onChange={(event) => setSearchText(event.target.value)}
+        />
+      </div>
+      {references.status === 'error' && (
+        <ReadProblem error={references.error} onRetry={() => void references.refetch()}>
+          <p>Ob ein Objekt im Cockpit verknüpft ist, kann gerade nicht gelesen werden.</p>
+        </ReadProblem>
+      )}
+      <section aria-label="Objekte" className="rounded-card border border-border bg-surface p-6">
+        {body}
+      </section>
+    </>
+  );
+}
+
+/** The occupancy history (rule 6): names and dates, each linking to the tenant detail; „frei“ keeps it (edge case 2). */
+function OccupancyCard({ realmId, property }: { readonly realmId: string; readonly property: MreRealmProperty }) {
+  return (
+    <section aria-labelledby="belegung" className="rounded-card border border-border bg-surface p-6">
+      <h2 id="belegung" className="mb-2 text-section font-semibold">
+        Belegung
+      </h2>
+      {property.occupancyHistory.length === 0 ? (
+        <p className="text-muted">In MRE war dieses Objekt noch nicht vermietet.</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-border">
+          {property.occupancyHistory.map((o, n) => (
+            <li key={`${o.mreTenantId ?? 'ohne'}-${n}`} className="flex flex-col gap-1 py-2">
+              <span className="font-semibold">
+                {o.mreTenantId === null ? (
+                  o.name === '' ? (
+                    'Ohne Namen'
+                  ) : (
+                    o.name
+                  )
+                ) : (
+                  <Link href={tenantPath(realmId, o.mreTenantId)}>{o.name === '' ? 'Ohne Namen' : o.name}</Link>
+                )}
+              </span>
+              <span>
+                {'Von '}
+                <DateText value={o.beginDate} missing="–" />
+                {' bis '}
+                <DateText value={o.endDate} missing="–" />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function PropertyDetailPage(props: AreaProps & { readonly mrePropertyId: string }) {
+  const properties = useProperties(props);
+  const found = properties.data?.some((p) => p.id === props.mrePropertyId) === true;
+  // DE's references only for a property that is shown: „nicht gefunden“ reads nothing more (decision 9).
+  const references = useLinked(props, found);
+  const listHref = propertyListPath(props.realmId);
+  // The title never carries the name: it would reach the browser's history (rule 8).
+  const title = <PageTitle title="Objekt im Detail" />;
+  if (properties.status === 'pending') {
+    return (
+      <>
+        {title}
+        <LoadingState label="Objekt wird aus MRE geladen …" />
+      </>
+    );
+  }
+  if (properties.status === 'error') {
+    return (
+      <>
+        {title}
+        <ReadProblem error={properties.error} onRetry={() => void properties.refetch()}>
+          <p>Das Objekt kommt aus MRE; MRE ist gerade nicht lesbar.</p>
+        </ReadProblem>
+      </>
+    );
+  }
+  const property = properties.data.find((p) => p.id === props.mrePropertyId);
+  if (property === undefined) {
+    // Decision 9: „nicht gefunden“ with the link to the list; no second attempt, no `/:id` call.
+    return (
+      <>
+        {title}
+        <Notice tone="warning">Dieses Objekt wurde in MRE nicht gefunden.</Notice>
+        <p>
+          <Link href={listHref}>Zur Objektliste</Link>
+        </p>
+      </>
+    );
+  }
+  const linked = references.data === undefined ? undefined : new Set(references.data.items.map((r) => r.mrePropertyId));
+  return (
+    <>
+      {title}
+      <section aria-labelledby="objekt-name" className="flex flex-col gap-2">
+        <h2 id="objekt-name" className="text-section font-semibold">
+          {nameText(property)}
+          {property.name === '' && (
+            <>
+              {' '}
+              <IdText id={property.id} />
+            </>
+          )}
+        </h2>
+        <p className="flex flex-wrap gap-4">
+          <Link href={listHref}>Zur Objektliste</Link>
+          <Link href={mrePropertyPagePath(props.realmName, property.id)} title="Öffnet in einem neuen Tab" newTab>
+            In MRE öffnen
+          </Link>
+        </p>
+      </section>
+      <section aria-labelledby="objekt-daten" className="rounded-card border border-border bg-surface p-6">
+        <h2 id="objekt-daten" className="mb-2 text-section font-semibold">
+          Objekt laut MRE
+        </h2>
+        <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[14rem_1fr]">
+          <Field label="Art">{propertyTypeText(property.type)}</Field>
+          <Field label="Fläche">{surfaceText(property.surface)}</Field>
+          <Field label="Miete laut MRE">
+            <MoneyText money={property.price} missing="–" />
+          </Field>
+          <Field label="Adresse">
+            {property.address.length === 0
+              ? '–'
+              : property.address.map((line) => (
+                  <span key={line} className="block">
+                    {line}
+                  </span>
+                ))}
+          </Field>
+          <Field label="Beschreibung">{property.description === '' ? '–' : <span className="whitespace-pre-line">{property.description}</span>}</Field>
+          <Field label="Belegung">{occupancyText(property)}</Field>
+          <Field label="Im Cockpit verknüpft">{references.status === 'pending' ? '…' : linkedText(linked, property.id)}</Field>
+        </dl>
+        {references.status === 'error' && (
+          <ReadProblem error={references.error} onRetry={() => void references.refetch()}>
+            <p>Ob dieses Objekt im Cockpit verknüpft ist, kann gerade nicht gelesen werden.</p>
+          </ReadProblem>
+        )}
+        {linked !== undefined && !linked.has(property.id) && (
+          <p className="mt-2">
+            {'Nicht verknüpft: Ohne Verknüpfung steht das Objekt in der Aufteilung einer Buchung nicht zur Wahl. '}
+            <Link href={setupPath(props.realmId, 'objekte')}>{`Einrichtung → ${SETUP_LABELS.objekte}`}</Link>
+          </p>
+        )}
+      </section>
+      <OccupancyCard realmId={props.realmId} property={property} />
+      {/* Ids only; never a name or an address (rule 8). */}
+      <TechnicalDetails entries={[['Objekt in MRE', property.id]]} spacing="" />
+    </>
+  );
+}

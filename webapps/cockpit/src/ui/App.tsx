@@ -88,6 +88,7 @@ export function App({
           rentMonth={route.rentMonth}
           rentList={route.rentList}
           mreTenantId={route.mreTenantId}
+          mrePropertyId={route.mrePropertyId}
           setup={route.setup}
           loanId={route.loanId}
           loanTab={route.loanTab}

@@ -19,7 +19,7 @@ import {
   visibleTenants,
   type TenantStand,
 } from '../../rent/tenants';
-import { rentTermPath, tenantListPath, tenantPath } from '../../routing';
+import { propertyPath, rentTermPath, tenantListPath, tenantPath } from '../../routing';
 import { DateText, MoneyText } from '../format';
 import { IdText } from '../IdText';
 import { Link } from '../Link';
@@ -102,7 +102,7 @@ function MreRent({ tenant }: { readonly tenant: MreTenant }) {
 }
 
 /** One cell: a line with its column name in front below `sm` (as the loan list), a table cell from `sm`. */
-function Cell({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+export function Cell({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
     <td
       data-label={label}
@@ -198,7 +198,7 @@ function TenantListPage(props: AreaProps & { readonly stand: TenantStand }) {
   );
 }
 
-function Field({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+export function Field({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
     <div className="contents">
       <dt className="text-muted">{label}</dt>
@@ -208,7 +208,15 @@ function Field({ label, children }: { readonly label: string; readonly children:
 }
 
 /** The lease (rule 3, decision 4): no `legalForm`, `siret`, `vatRatio`; the discount only when it is not zero. */
-function LeaseCard({ tenant, propertyNames }: { readonly tenant: MreTenant; readonly propertyNames: ReadonlyMap<string, string> }) {
+function LeaseCard({
+  realmId,
+  tenant,
+  propertyNames,
+}: {
+  readonly realmId: string;
+  readonly tenant: MreTenant;
+  readonly propertyNames: ReadonlyMap<string, string>;
+}) {
   return (
     <section aria-labelledby="mietvertrag" className="rounded-card border border-border bg-surface p-6">
       <h2 id="mietvertrag" className="mb-2 text-section font-semibold">
@@ -244,30 +252,34 @@ function LeaseCard({ tenant, propertyNames }: { readonly tenant: MreTenant; read
         <p className="text-muted">Kein Objekt im Vertrag.</p>
       ) : (
         <ul className="flex flex-col divide-y divide-border">
-          {tenant.properties.map((p, n) => (
+          {tenant.properties.map((p, n) => {
             // The current name from MRE's property list where known, else the lease's copy (edge case 7).
-            <li key={`${p.id ?? 'ohne'}-${n}`} className="flex flex-col gap-1 py-2">
-              <span className="font-semibold">{(p.id === null ? undefined : propertyNames.get(p.id)) ?? (p.copyName === '' ? '–' : p.copyName)}</span>
-              <span>
-                {'Miete laut Vertrag: '}
-                <MoneyText money={p.rent} missing="–" />
-                {' · Einzug '}
-                <DateText value={p.entryDate} missing="–" />
-                {' · Auszug '}
-                <DateText value={p.exitDate} missing="–" />
-              </span>
-              {p.expenses.length > 0 && (
-                <ul className="text-label">
-                  {p.expenses.map((e, k) => (
-                    <li key={k}>
-                      {`${e.title === '' ? 'Nebenkosten' : e.title}: `}
-                      <MoneyText money={e.amount} missing="–" />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))}
+            const name = (p.id === null ? undefined : propertyNames.get(p.id)) ?? (p.copyName === '' ? '–' : p.copyName);
+            return (
+              <li key={`${p.id ?? 'ohne'}-${n}`} className="flex flex-col gap-1 py-2">
+                {/* A property ↔ its Tenants (decision 10): the property's detail, by its MRE id only. */}
+                <span className="font-semibold">{p.id === null ? name : <Link href={propertyPath(realmId, p.id)}>{name}</Link>}</span>
+                <span>
+                  {'Miete laut Vertrag: '}
+                  <MoneyText money={p.rent} missing="–" />
+                  {' · Einzug '}
+                  <DateText value={p.entryDate} missing="–" />
+                  {' · Auszug '}
+                  <DateText value={p.exitDate} missing="–" />
+                </span>
+                {p.expenses.length > 0 && (
+                  <ul className="text-label">
+                    {p.expenses.map((e, k) => (
+                      <li key={k}>
+                        {`${e.title === '' ? 'Nebenkosten' : e.title}: `}
+                        <MoneyText money={e.amount} missing="–" />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>
@@ -482,7 +494,7 @@ function TenantDetailPage(props: AreaProps & { readonly mreTenantId: string }) {
           </Link>
         </p>
       </section>
-      <LeaseCard tenant={tenant} propertyNames={propertyNames} />
+      <LeaseCard realmId={props.realmId} tenant={tenant} propertyNames={propertyNames} />
       <ContactCard tenant={tenant} />
       <HistoryCard realmId={props.realmId} mreTenantId={tenant.id} client={props.client} epoch={props.epoch} />
       {/* Ids only; never a name, a contact or an address (rule 8). */}

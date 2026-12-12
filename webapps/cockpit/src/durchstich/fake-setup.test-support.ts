@@ -21,8 +21,11 @@ const MRE_B = '64b7f0c2a1b2c3d4e5f60730';
 export interface SetupFake {
   readonly accounts: FinancialAccountDto[];
   readonly references: PropertyReferenceDto[];
-  /** MRE's properties per Realm, as `GET /api/v2/properties` lists them (only `_id` and `name` matter). */
-  readonly mreProperties: Map<string, { _id: string; name: string }[]>;
+  /**
+   * MRE's properties per Realm, as `GET /api/v2/properties` lists them (`toProperty`): `_id` and `name`, and further
+   * fields a test gives („Objekte“, api-design.md §37.10); `type` and `price` are `apartment` and 700 unless given.
+   */
+  readonly mreProperties: Map<string, ({ _id: string; name: string } & Record<string, unknown>)[]>;
   listAccounts(realm: string): Response;
   listReferences(realm: string): Response;
   createAccount(realm: string, headers: Headers, body: unknown): Response;
@@ -46,7 +49,7 @@ export function createSetupFake(real: RealMappings): SetupFake {
     property(),
     property({ mreRealmId: REALM_B, propertyReferenceId: newId(), displayName: 'Haus B', mrePropertyId: MRE_B }),
   ];
-  const mreProperties = new Map([
+  const mreProperties = new Map<string, ({ _id: string; name: string } & Record<string, unknown>)[]>([
     [
       REALM_A,
       [
@@ -123,7 +126,7 @@ export function createSetupFake(real: RealMappings): SetupFake {
       if (realm === null) return json(404, {});
       return json(
         200,
-        (mreProperties.get(realm) ?? []).map((p) => ({ ...p, type: 'apartment', price: 700 })),
+        (mreProperties.get(realm) ?? []).map((p) => ({ type: 'apartment', price: 700, ...p })),
       );
     },
     fresh: () => {

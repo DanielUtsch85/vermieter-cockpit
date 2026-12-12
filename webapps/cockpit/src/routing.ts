@@ -15,6 +15,8 @@
  *   /cockpit/r/<realmId>/mieten/monat/<YYYY-MM>   „Monatsübersicht“, every rent term of a month (Issue #440)
  *   /cockpit/r/<realmId>/mieter                 „Mieter“: the Tenants of MRE, read-only (`?stand=`; api-design.md §37.10)
  *   /cockpit/r/<realmId>/mieter/<mreTenantId>   one Tenant with its lease, contacts and rent history (§37.10)
+ *   /cockpit/r/<realmId>/objekte                „Objekte“: the properties of MRE, read-only (api-design.md §37.10)
+ *   /cockpit/r/<realmId>/objekte/<mrePropertyId>  one property with its occupancy history (§37.10)
  *   /cockpit/r/<realmId>/einrichtung/konto     „Konto anlegen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/einrichtung/objekte   „Objekte verknüpfen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/finanzierung/neu                    „Darlehen anlegen“ (Issue #409, step F1)
@@ -31,7 +33,7 @@
  */
 export const BASE_PATH = '/cockpit/';
 
-export type AreaId = 'uebersicht' | 'buchungen' | 'import' | 'mieten' | 'mieter' | 'finanzierung';
+export type AreaId = 'uebersicht' | 'buchungen' | 'import' | 'mieten' | 'mieter' | 'objekte' | 'finanzierung';
 
 export interface Area {
   readonly id: AreaId;
@@ -67,6 +69,7 @@ export const AREAS: readonly Area[] = [
   },
   // api-design.md §37.10 rule 1 (Entscheidung des Projektinhabers, 2026-12-12, decision 2): after „Mieten“, as in MRE.
   { id: 'mieter', label: 'Mieter', segment: 'mieter', available: 'Liste und Detail aus MRE, lesend, mit Vertrag, Kontakt und Mietgeschichte' },
+  { id: 'objekte', label: 'Objekte', segment: 'objekte', available: 'Liste und Detail aus MRE, lesend, mit Belegung und Verknüpfung im Cockpit' },
   {
     id: 'finanzierung',
     label: 'Finanzierung',
@@ -82,6 +85,8 @@ const RESOURCE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 /** An MRE Tenant id (api-design.md §20.1: 24 hex digits) and MRE's rent term key `YYYYMMDDHH` (§37.1: its form only). */
 const MRE_TENANT_ID = /^[0-9a-f]{24}$/;
 const MRE_RENT_TERM = /^[0-9]{10}$/;
+/** An MRE property id, the same ObjectId form (mre-integration.md §21.1). */
+const MRE_PROPERTY_ID = /^[0-9a-f]{24}$/;
 /** A month as api-design.md §37.8 takes it: `YYYY-MM` of a real month. */
 const RENT_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -139,6 +144,8 @@ export type Route =
       readonly rentList?: true;
       /** One Tenant of the area „Mieter“ (`…/mieter/<mreTenantId>`, §37.10 rule 3). */
       readonly mreTenantId?: string;
+      /** One property of the area „Objekte“ (`…/objekte/<mrePropertyId>`, §37.10 rule 6). */
+      readonly mrePropertyId?: string;
       readonly setup?: SetupPage;
       /** A Loan of the Finanzierung area and the tab shown. */
       readonly loanId?: string;
@@ -184,6 +191,13 @@ export function parseRoute(pathname: string): Route {
     return extra.length > 0 || mreTenantId === undefined || !MRE_TENANT_ID.test(mreTenantId)
       ? { kind: 'notFound' }
       : { kind: 'area', realmId, area, mreTenantId };
+  }
+  if (area.id === 'objekte') {
+    // §37.10 edge case 4: a malformed id is not found without a request.
+    const [mrePropertyId, ...extra] = rest;
+    return extra.length > 0 || mrePropertyId === undefined || !MRE_PROPERTY_ID.test(mrePropertyId)
+      ? { kind: 'notFound' }
+      : { kind: 'area', realmId, area, mrePropertyId };
   }
   const [id, ...more] = rest;
   if (more.length > 0 || id === undefined || !RESOURCE_ID.test(id)) return { kind: 'notFound' };
@@ -286,6 +300,16 @@ export function tenantListPath(realmId: string, search = ''): string {
 /** One Tenant of the Realm (§37.10 rule 3): its lease, contacts and rent history. Only the MRE id, never a name. */
 export function tenantPath(realmId: string, mreTenantId: string): string {
   return `${BASE_PATH}r/${encodeURIComponent(realmId)}/mieter/${encodeURIComponent(mreTenantId)}`;
+}
+
+/** „Objekte“, the property list (api-design.md §37.10 rule 5). */
+export function propertyListPath(realmId: string): string {
+  return `${BASE_PATH}r/${encodeURIComponent(realmId)}/objekte`;
+}
+
+/** One property of the Realm (§37.10 rule 6): its fields and occupancy history. Only the MRE id, never a name. */
+export function propertyPath(realmId: string, mrePropertyId: string): string {
+  return `${BASE_PATH}r/${encodeURIComponent(realmId)}/objekte/${encodeURIComponent(mrePropertyId)}`;
 }
 
 /**
