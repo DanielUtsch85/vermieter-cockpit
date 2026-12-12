@@ -3,7 +3,11 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { envelope } from '../api/fetch.test-support';
 import { REALM_A, REALM_B } from '../transactions/fixtures.test-support';
-import { fetchedText } from '../ui/OpenTasks';
+import { QueryClient } from '@tanstack/react-query';
+import { fetchedText, openTaskKeys } from '../ui/OpenTasks';
+import { importKeys } from '../ui/imports/ImportArea';
+import { rentKeys } from '../ui/rent/rent-keys';
+import { transactionKeys } from '../ui/transactions/TransactionsArea';
 import { readRentListParams, rentListSearch } from '../ui/rent/ReconciliationList';
 import { EMAIL } from './fake-backend.test-support';
 import { click, commands, importCsv, IMPORT, openApp, requests, settle, type, useDurchstich } from './walk.test-support';
@@ -272,6 +276,34 @@ describe('Offene Aufgaben on the overview (#439)', () => {
     const removal = await entry('Zahlung aus MRE zu entfernen');
     expect(await within(removal).findByRole('alert')).toBeTruthy();
     expect(within(removal).queryByText(/aufgehobene Zuordnung/)).toBeNull();
+  });
+});
+
+describe('each count is invalidated with its list (ui-guide.md §7.3; review of #470)', () => {
+  // The overview reads its counts again whenever it is opened, so a walk through the pages cannot show this: what keeps a
+  // count true while it stays cached is that whatever invalidates its list (an import, a decision, a confirm, a release,
+  // a transfer or a removal) invalidates the count too, because its key lies under the list's prefix.
+  it('invalidating a list marks exactly its counts stale, and no other', async () => {
+    const client = new QueryClient();
+    const counts = {
+      imports: openTaskKeys.imports(REALM_A, 1),
+      transactions: openTaskKeys.transactions(REALM_A, 1),
+      rent: openTaskKeys.rent(REALM_A, 1),
+      removal: openTaskKeys.removal(REALM_A, 1),
+    };
+    const lists = [
+      [importKeys.historyAll(REALM_A, 1), ['imports']],
+      [transactionKeys.all(REALM_A, 1), ['transactions']],
+      [rentKeys.all(REALM_A, 1), ['rent', 'removal']],
+    ] as const;
+    for (const [list, expected] of lists) {
+      for (const key of Object.values(counts)) client.setQueryData(key, 0);
+      await client.invalidateQueries({ queryKey: list, refetchType: 'none' });
+      const stale = Object.entries(counts)
+        .filter(([, key]) => client.getQueryState(key)?.isInvalidated === true)
+        .map(([name]) => name);
+      expect(stale, String(list)).toEqual(expected);
+    }
   });
 });
 
