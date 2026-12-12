@@ -34,6 +34,7 @@ function harness(options: { readonly mre?: readonly MreMonthRentView[] | Error; 
   const queries: RentTenantTermQueries = {
     tenants: async () => Promise.reject(new Error('not used')),
     tenantTerms: async () => Promise.reject(new Error('not used')),
+    tenantHistory: async () => Promise.reject(new Error('not used')),
     monthTerms: async (...args) => (deReads.push(args), options.de ?? []),
   };
   const use = getMonthTerms({

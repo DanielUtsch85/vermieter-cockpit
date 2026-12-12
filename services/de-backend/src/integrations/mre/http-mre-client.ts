@@ -10,6 +10,7 @@ import {
   type MreRentBreakdown,
   type MreTenantDeposit,
   type MreMonthRent,
+  type MreTenantRent,
   type MreRawTerm,
   type MreRentPayment,
   type MreRentTerm,
@@ -114,6 +115,22 @@ const monthDto = z.object({
   rents: zod3.array(
     z.object({
       _id: z.string().regex(/^[0-9a-f]{24}$/),
+      term: zod3.integer(),
+      totalWithoutBalanceAmount: zod3.number(),
+      status: z.enum(['', 'paid', 'partiallypaid', 'notpaid']),
+      totalAmount: zod3.number(),
+      balance: zod3.number(),
+      payment: zod3.number(),
+    }),
+  ),
+});
+/**
+ * `GET /rents/tenant/:id` (api-design.md §37.10 rule 4): `{ occupant, rents }`. Of each rent only the six fields of
+ * the month read are read; `occupant`, the payments and the rest are dropped unread (not even checked for shape).
+ */
+const tenantRentsDto = z.object({
+  rents: zod3.array(
+    z.object({
       term: zod3.integer(),
       totalWithoutBalanceAmount: zod3.number(),
       status: z.enum(['', 'paid', 'partiallypaid', 'notpaid']),
@@ -314,6 +331,25 @@ export class HttpMreClient implements MreClient {
     // No partial list (§37.8): one rent that does not read makes the whole month UNAVAILABLE.
     if (rents.some((r) => r === undefined)) throw new MreClientError('UNAVAILABLE', 'Unexpected MRE month amount');
     return rents as MreMonthRent[];
+  }
+
+  async listTenantRents(accessToken: string, mreRealmId: string, mreTenantId: string): Promise<readonly MreTenantRent[] | undefined> {
+    const body = await this.get(`/rents/tenant/${encodeURIComponent(mreTenantId)}`, accessToken, mreRealmId, 'ABSENT');
+    if (body === ABSENT) return undefined;
+    const parsed = tenantRentsDto.safeParse(body);
+    // The issue paths only, never the values: the body holds the Tenant's personal data.
+    if (!parsed.success) {
+      throw new MreClientError('UNAVAILABLE', `Unexpected MRE rent history shape at ${parsed.error.issues.map((i) => i.path.join('.')).join(', ')}`);
+    }
+    const rents = parsed.data.rents.map((r): MreTenantRent | undefined => {
+      const [amountDue, totalAmount, balance, payment] = [r.totalWithoutBalanceAmount, r.totalAmount, r.balance, r.payment].map(toCents);
+      const term = String(r.term);
+      if (amountDue === undefined || totalAmount === undefined || balance === undefined || payment === undefined || !/^\d{10}$/.test(term)) return undefined;
+      return { term, amountDue, mre: { state: MRE_TERM_STATE[r.status], totalAmount, balance, payment } };
+    });
+    // No partial list (§37.10 rule 4): one rent that does not read makes the whole history UNAVAILABLE.
+    if (rents.some((r) => r === undefined)) throw new MreClientError('UNAVAILABLE', 'Unexpected MRE rent history amount');
+    return rents as MreTenantRent[];
   }
 
   async readRentTermForWriteBack(accessToken: string, mreRealmId: string, mreTenantId: string, term: string): Promise<MreRawTerm | undefined> {

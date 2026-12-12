@@ -379,6 +379,25 @@ describe('HttpMreClient against a fake MRE', () => {
     await expectCode(client.listRentTerms(token, 'realm-b', 2027, 2), 'FORBIDDEN');
   });
 
+  it('listTenantRents reads GET /rents/tenant/:id of the Realm: every term with amount due and MRE state, nothing of the occupant; 404 is undefined (§37.10)', async () => {
+    const token = signJwt({ account: { email: 'anna@example.com' } });
+    const rents = await client.listTenantRents(token, 'realm-a', TENANT_A);
+    const eur = (amount: string) => Money.of(amount, 'EUR');
+    expect(rents).toEqual([
+      { term: '2027010100', amountDue: eur('800.00'), mre: { state: 'NOT_PAID', totalAmount: eur('800.00'), balance: eur('0.00'), payment: eur('0.00') } },
+      {
+        term: '2027020100',
+        amountDue: eur('800.00'),
+        mre: { state: 'PARTIALLY_PAID', totalAmount: eur('800.00'), balance: eur('0.00'), payment: eur('500.30') },
+      },
+    ]);
+    expect(mre.requests.at(-1)).toMatchObject({ path: `/api/v2/rents/tenant/${TENANT_A}`, organizationid: 'realm-a' });
+    expect(JSON.stringify(rents)).not.toMatch(/not read by DE|tenant@example.com|Musterweg|\+49|Tina zahlt|DE-RPR-x/);
+    expect(await client.listTenantRents(token, 'realm-a', '6512f0c2a1b2c3d4e5f60aff')).toBeUndefined();
+    expect(await client.listTenantRents(token, 'realm-b', TENANT_A)).toBeUndefined();
+    await expectCode(client.listTenantRents(signJwt({ other: true }), 'realm-a', TENANT_A), 'UNAUTHENTICATED');
+  });
+
   it('readRentTermForWriteBack keeps the raw values and drops the occupant; writeRentTermPayments PATCHes with _id in the body (§37.4)', async () => {
     const token = signJwt({ account: { email: 'anna@example.com' } });
     const read = await client.readRentTermForWriteBack(token, 'realm-a', TENANT_A, '2027020100');
@@ -572,6 +591,48 @@ describe('HttpMreClient failure handling', () => {
       const listing = new HttpMreClient({ apiBaseUrl: stub.url, timeoutMs: 2000 }).listRentTerms('a.b.c', 'r', 2027, 1);
       await expectCode(listing, 'UNAVAILABLE');
       await expect(listing).rejects.not.toThrow(/Tina/);
+    } finally {
+      stub.close();
+    }
+  });
+
+  /** A rent of `GET /rents/tenant/:id` (§37.10): the month rent's fields without the Tenant's `_id`. */
+  const historyRent = (over: Record<string, unknown>) => monthRent({ _id: undefined, ...over });
+  it.each([
+    ['not an object with rents', '[]'],
+    ['rents not an array', '{"occupant":{"name":"Tina"},"rents":{}}'],
+    ['an unknown status', `{"occupant":{"name":"Tina"},"rents":[${historyRent({ status: 'overdue' })}]}`],
+    ['no status', `{"occupant":{"name":"Tina"},"rents":[${historyRent({ status: undefined })}]}`],
+    ['a missing amount due', `{"occupant":{"name":"Tina"},"rents":[${historyRent({ totalWithoutBalanceAmount: undefined })}]}`],
+    ['no totalAmount', `{"occupant":{"name":"Tina"},"rents":[${historyRent({ totalAmount: undefined })}]}`],
+    ['a balance as text', `{"occupant":{"name":"Tina"},"rents":[${historyRent({ balance: '0' })}]}`],
+    ['a null payment', `{"occupant":{"name":"Tina"},"rents":[${historyRent({ payment: null })}]}`],
+    ['a term as text', `{"occupant":{"name":"Tina"},"rents":[${historyRent({ term: '2027010100' })}]}`],
+    ['a malformed term key', `{"occupant":{"name":"Tina"},"rents":[${historyRent({ term: 202701 })}]}`],
+    [
+      'a non-finite amount',
+      `{"occupant":{"name":"Tina"},"rents":[${historyRent({}).replace('"totalWithoutBalanceAmount":800', '"totalWithoutBalanceAmount":1e400')}]}`,
+    ],
+    [
+      'one good rent and one with an unknown status: no partial list',
+      `{"occupant":{"name":"Tina"},"rents":[${historyRent({})},${historyRent({ status: 'x' })}]}`,
+    ],
+  ])('listTenantRents: %s → UNAVAILABLE, without the body in the message', async (_label, body) => {
+    const stub = await startStub(200, body);
+    try {
+      const listing = new HttpMreClient({ apiBaseUrl: stub.url, timeoutMs: 2000 }).listTenantRents('a.b.c', 'r', TENANT_A);
+      await expectCode(listing, 'UNAVAILABLE');
+      await expect(listing).rejects.not.toThrow(/Tina/);
+    } finally {
+      stub.close();
+    }
+  });
+
+  it('listTenantRents: an occupant of any shape is not read, and the history is still read', async () => {
+    const stub = await startStub(200, `{"occupant":"not an object","rents":[${historyRent({ status: 'paid', payment: 800 })}]}`);
+    try {
+      const read = await new HttpMreClient({ apiBaseUrl: stub.url, timeoutMs: 2000 }).listTenantRents('a.b.c', 'r', TENANT_A);
+      expect(read?.map((r) => [r.term, r.mre.state])).toEqual([['2027010100', 'PAID']]);
     } finally {
       stub.close();
     }

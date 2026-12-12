@@ -17,7 +17,9 @@ import type { AddressInfo } from 'node:net';
  * `GET /api/v2/rents/tenant/:id/:term` answers one rent term of a Tenant of the Realm in `organizationid`, as
  * `_rentOfOccupant` does: the Tenant is looked up together with `rents.term = term`, so an unknown Tenant, an unknown
  * term and a Tenant of another Realm are all `404` (api-design.md §37.1). `GET /api/v2/rents/:year/:month` answers
- * `{ overview, rents }` with every Tenant's rent of that month and its occupant (§37.3).
+ * `{ overview, rents }` with every Tenant's rent of that month and its occupant (§37.3). `GET /api/v2/rents/tenant/:id`
+ * answers `{ occupant, rents }` with every term of the Tenant, as `rentsOfOccupant` does (§37.10 rule 4); `404` for an
+ * unknown Tenant and one of another Realm.
  *
  * `PATCH /api/v2/rents/payment/:id/:term` behaves as `_updateByTerm` (§37.4): the Tenant comes from the body's `_id`
  * (`500` without it, for another Realm's Tenant or a term it does not have); the settlement is replaced: payments
@@ -55,7 +57,7 @@ export interface FakeRealm {
   properties?: Record<string, unknown>[];
   /** Served by GET /tenants only, never as part of the realm. */
   tenants?: Record<string, unknown>[];
-  /** Rent terms (`YYYYMMDDHH` numbers) per Tenant `_id`, served by GET /rents/tenant/:id/:term only. */
+  /** Rent terms (`YYYYMMDDHH` numbers) per Tenant `_id`, served by the rent routes only. */
   rents?: Record<string, number[]>;
   /**
    * The fields of a rent term per `tenantId/term`, as MRE's `toRentData` answers them; a term without an entry answers
@@ -154,13 +156,21 @@ export async function startFakeMre(realms: FakeRealm[]): Promise<FakeMre> {
     // MRE's list routes take no filter: a query string is ignored (mre-integration.md §20.1).
     const path = (req.url ?? '').split('?')[0];
     const rentTerm = /^\/api\/v2\/rents\/tenant\/([^/]+)\/([^/]+)$/.exec(path ?? '');
+    const tenantRents = /^\/api\/v2\/rents\/tenant\/([^/]+)$/.exec(path ?? '');
     const rentMonth = /^\/api\/v2\/rents\/(\d{4})\/(\d{1,2})$/.exec(path ?? '');
     const rentPayment = req.method === 'PATCH' ? /^\/api\/v2\/rents\/payment\/([^/]+)\/([^/]+)$/.exec(path ?? '') : null;
     if (rentPayment !== null) {
       patchTerm(req, res, rentPayment[2] ?? '');
       return;
     }
-    if (path !== '/api/v2/realms' && path !== '/api/v2/properties' && path !== '/api/v2/tenants' && rentTerm === null && rentMonth === null) {
+    if (
+      path !== '/api/v2/realms' &&
+      path !== '/api/v2/properties' &&
+      path !== '/api/v2/tenants' &&
+      rentTerm === null &&
+      tenantRents === null &&
+      rentMonth === null
+    ) {
       res.writeHead(404).end();
       return;
     }
@@ -184,6 +194,27 @@ export async function startFakeMre(realms: FakeRealm[]): Promise<FakeMre> {
         terms.filter((t) => String(t).startsWith(prefix)).map((t) => termView(tenantId, t, realm.rentTerms?.[`${tenantId}/${t}`])),
       );
       json({ overview: { countAll: rents.length }, rents });
+      return;
+    }
+    if (tenantRents !== null) {
+      const account = payload?.['account'] as { email?: string } | undefined;
+      if (account === undefined) {
+        res.writeHead(401).end('Unauthorized');
+        return;
+      }
+      const realm = realms.find((r) => r._id === realmHeader && r.members.some((m) => m.email === account.email));
+      const [, tenantId = ''] = tenantRents;
+      // rentsOfOccupant: `_findOccupants(realm, id)`, so an unknown Tenant and one of another Realm are 404.
+      const terms = realm?.rents?.[tenantId];
+      if (terms === undefined) {
+        res.writeHead(404).end();
+        return;
+      }
+      // `{ occupant, rents }`: the occupant as toOccupantData answers it, with personal data DE must not read.
+      json({
+        occupant: { _id: tenantId, name: 'not read by DE', contacts: [{ email: 'tenant@example.com', phone: '+49 30 0000000' }], street1: 'Musterweg 1' },
+        rents: terms.map((t) => termView(tenantId, t, realm?.rentTerms?.[`${tenantId}/${t}`])),
+      });
       return;
     }
     if (rentTerm !== null) {

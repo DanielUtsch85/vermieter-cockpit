@@ -34,14 +34,16 @@ const { calls, origin, start, stop } = countedApp();
 beforeAll(start);
 afterAll(stop);
 /**
- * Paths added after the record (api-design.md §32.6, #369; §37.7, #364; §37.8, #440): they did not exist on Express 4,
- * so the record cannot hold them; their answers are tested in `api/imports.test.ts`, `api/rent-reconciliations.test.ts`
- * and `api/rent-month-terms.test.ts`. The counter-check below keeps the list exact.
+ * Paths added after the record (api-design.md §32.6, #369; §37.7, #364; §37.8, #440; §37.10, VC-X-97): they did not
+ * exist on Express 4, so the record cannot hold them; their answers are tested in `api/imports.test.ts`,
+ * `api/rent-reconciliations.test.ts`, `api/rent-month-terms.test.ts` and `api/rent-tenant-history.test.ts`. The
+ * counter-check below keeps the list exact.
  */
 const ADDED_SINCE_RECORD = [
   '/api/v1/imports',
   '/api/v1/rent-reconciliations/months/:month',
   '/api/v1/rent-reconciliations/tenants',
+  '/api/v1/rent-reconciliations/tenants/:mreTenantId/history',
   '/api/v1/rent-reconciliations/terms/:mreTenantId',
 ];
 const inventory = listRoutes(appForInventory());

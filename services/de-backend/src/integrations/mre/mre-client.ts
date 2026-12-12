@@ -76,6 +76,17 @@ export interface MreMonthRentState {
 }
 
 /**
+ * One rent term of a Tenant's lease as `GET /rents/tenant/:id` answers it (api-design.md §37.10 rule 4): the term key,
+ * the amount due and MRE's own state of the term, as `MreMonthRent` without the Tenant's `_id`.
+ */
+export interface MreTenantRent {
+  /** `YYYYMMDDHH` as text. */
+  readonly term: string;
+  readonly amountDue: Money;
+  readonly mre: MreMonthRentState;
+}
+
+/**
  * A payment of an MRE rent term as the write-back reads it (api-design.md §37.4): each value exactly as MRE answered it
  * (a JSON number, string, null or absent), never converted, so the round trip changes nothing.
  */
@@ -225,6 +236,13 @@ export interface MreClient {
    * `_id`, the term and the amount due; the occupant object with the Tenant's name and contacts is dropped.
    */
   listRentTerms(accessToken: string, mreRealmId: string, year: number, month: number): Promise<readonly MreMonthRent[]>;
+
+  /**
+   * Every rent term of one Tenant's lease, `GET /rents/tenant/:id` (api-design.md §37.10 rule 4), future terms included,
+   * each parsed as `listRentTerms` parses a rent. The occupant object with the Tenant's name and contacts and each
+   * term's payments are dropped unread. Undefined on MRE's `404`: an unknown Tenant or one of another Realm.
+   */
+  listTenantRents(accessToken: string, mreRealmId: string, mreTenantId: string): Promise<readonly MreTenantRent[] | undefined>;
 
   /**
    * The rent term as `readRentTerm` reads it, with its raw values for the write-back's round trip (api-design.md

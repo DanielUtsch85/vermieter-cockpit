@@ -43,6 +43,8 @@ export interface RentTenantTermQueries {
   tenants(mreRealmId: string, page: { readonly page: number; readonly pageSize: number }): Promise<RentTenantPage>;
   /** The Tenant's reconciliations whose term key lies in [`fromTerm`, `beforeTerm`), any status. */
   tenantTerms(mreRealmId: string, mreTenantId: string, fromTerm: string, beforeTerm: string): Promise<readonly TenantTermReconciliation[]>;
+  /** §37.10 rule 4: every reconciliation of the Tenant, any term and any status. */
+  tenantHistory(mreRealmId: string, mreTenantId: string): Promise<readonly TenantTermReconciliation[]>;
   /** §37.8: the reconciliations of **any** Tenant whose term key lies in [`fromTerm`, `beforeTerm`), any status. */
   monthTerms(mreRealmId: string, fromTerm: string, beforeTerm: string): Promise<readonly MonthTermReconciliation[]>;
 }

@@ -29,6 +29,7 @@ function harness(options: {
     tenants: async () => Promise.reject(new Error('not used')),
     tenantTerms: async (...args) => (deReads.push(args), options.de ?? []),
     monthTerms: async () => Promise.reject(new Error('not used')),
+    tenantHistory: async () => Promise.reject(new Error('not used')),
   };
   const use = getTenantTerms({
     queries,
@@ -197,6 +198,7 @@ describe('listRentTenants (§37.7 (a))', () => {
         tenants: async (...args) => (seen.push(args), page),
         tenantTerms: async () => Promise.reject(new Error('not used')),
         monthTerms: async () => Promise.reject(new Error('not used')),
+        tenantHistory: async () => Promise.reject(new Error('not used')),
       },
     });
     expect(await use({ principal, page: { page: 3, pageSize: 10 } })).toBe(page);

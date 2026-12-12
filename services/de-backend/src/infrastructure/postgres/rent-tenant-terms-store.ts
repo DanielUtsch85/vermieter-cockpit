@@ -13,7 +13,8 @@ import type { Database } from './schema.js';
  * DE's side of api-design.md §37.7 (#364, VC-X-72): the Realm's Tenants grouped from its reconciliations and one
  * Tenant's reconciliations in a window of term keys, each in one `REPEATABLE READ READ ONLY` snapshot and filtered to
  * the Realm. Served by `rent_payment_reconciliation_term_idx (mre_realm_id, mre_tenant_id, mre_rent_term)`; no write.
- * The month overview of §37.8 (#440, VC-X-86) reads the Realm's reconciliations of every Tenant in a month's keys.
+ * The month overview of §37.8 (#440, VC-X-86) reads the Realm's reconciliations of every Tenant in a month's keys, and
+ * the rent history of §37.10 (VC-X-97) every reconciliation of one Tenant.
  */
 export class PostgresRentTenantTermQueries implements RentTenantTermQueries {
   constructor(private readonly db: Kysely<Database>) {}
@@ -72,6 +73,30 @@ export class PostgresRentTenantTermQueries implements RentTenantTermQueries {
           .where('mre_tenant_id', '=', mreTenantId)
           .where('mre_rent_term', '>=', fromTerm)
           .where('mre_rent_term', '<', beforeTerm)
+          .orderBy('mre_rent_term')
+          .orderBy('created_at')
+          .orderBy('id')
+          .execute(),
+      );
+    return rows.map((r) => ({
+      mreRentTerm: r.mre_rent_term,
+      status: r.status as ReconciliationStatus,
+      matchedAmount: fromNumericAmount(r.matched_amount, r.currency),
+    }));
+  }
+
+  /** §37.10 rule 4 (VC-X-97): every reconciliation of the Tenant, any term, any status, in one snapshot. */
+  async tenantHistory(mreRealmId: string, mreTenantId: string): Promise<readonly TenantTermReconciliation[]> {
+    const rows = await this.db
+      .transaction()
+      .setIsolationLevel('repeatable read')
+      .setAccessMode('read only')
+      .execute((trx) =>
+        trx
+          .selectFrom('rent_payment_reconciliation')
+          .select(['mre_rent_term', 'status', sql<string>`matched_amount::text`.as('matched_amount'), 'currency'])
+          .where('mre_realm_id', '=', mreRealmId)
+          .where('mre_tenant_id', '=', mreTenantId)
           .orderBy('mre_rent_term')
           .orderBy('created_at')
           .orderBy('id')

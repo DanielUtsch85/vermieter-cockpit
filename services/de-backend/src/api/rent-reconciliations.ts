@@ -4,8 +4,8 @@ import {
   type GetRentSplitProposal,
   type GetMonthTerms,
   type GetTenantTerms,
+  type GetTenantHistory,
   type ListRentTenants,
-  type MonthTerms,
   type TenantTerms,
   type RentTenantSummary,
   type RentSplitProposalView,
@@ -33,6 +33,7 @@ import {
 } from '../application/index.js';
 import { Money, zod3 } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
+import { toMonthTermsDto, toTenantHistoryDto } from './rent-term-dtos.js';
 import { definedOnly, optionalText, readId } from './acquisitions.js';
 import {
   fieldErrors,
@@ -140,6 +141,7 @@ export interface RentReconciliationCommands {
   readonly tenants: ListRentTenants;
   readonly tenantTerms: GetTenantTerms;
   readonly monthTerms: GetMonthTerms;
+  readonly tenantHistory: GetTenantHistory;
 }
 
 /** Rent reconciliation API (api-design.md §37.1, backlog VC-4-01). */
@@ -224,6 +226,22 @@ export function rentReconciliationRoutes(commands: RentReconciliationCommands): 
     commands
       .monthTerms({ principal: principalOf(res), authorizationHeader: req.headers.authorization ?? '', month: parsed.data.month })
       .then((result) => res.json(toMonthTermsDto(result)))
+      .catch(next);
+  });
+
+  // §37.10 rule 4 (VC-X-97): a Tenant's every term, one MRE call beside DE's matches. Three segments after
+  // `/rent-reconciliations`, so neither `/:reconciliationId` (one) nor `/tenants` (none) matches it.
+  router.get('/rent-reconciliations/tenants/:mreTenantId/history', (req, res, next) => {
+    const query = readQuery(NO_QUERY, req);
+    const parsed = parse(z.object({ mreTenantId }), req.params);
+    if (!parsed.success) {
+      sendValidationError(res, fieldErrors(parsed.error));
+      return;
+    }
+    if (refuseQuery(res, query)) return;
+    commands
+      .tenantHistory({ principal: principalOf(res), authorizationHeader: req.headers.authorization ?? '', mreTenantId: parsed.data.mreTenantId })
+      .then((result) => res.json(toTenantHistoryDto(result)))
       .catch(next);
   });
 
@@ -510,36 +528,7 @@ export function toTenantTermsDto(t: TenantTerms) {
   };
 }
 
-/** The answer of `GET /rent-reconciliations/months/{month}` (§37.8): ids and figures only, in the route's order. */
-export function toMonthTermsDto(t: MonthTerms) {
-  return {
-    month: t.month,
-    mreStatus: t.mreStatus,
-    items: t.items.map((i) => ({
-      mreTenantId: i.mreTenantId,
-      mreRentTerm: i.mreRentTerm,
-      inMre: i.inMre,
-      amountDue: i.amountDue?.toJSON() ?? null,
-      matchedTotal: i.matchedTotal.toJSON(),
-      reconciliationCount: i.reconciliationCount,
-      coverage: i.coverage,
-      openAmount: i.openAmount?.toJSON() ?? null,
-      mre:
-        i.mre === null
-          ? null
-          : { state: i.mre.state, totalAmount: i.mre.totalAmount.toJSON(), balance: i.mre.balance.toJSON(), payment: i.mre.payment.toJSON() },
-    })),
-    totals:
-      t.totals === null
-        ? null
-        : {
-            amountDue: t.totals.amountDue.toJSON(),
-            matchedTotal: t.totals.matchedTotal.toJSON(),
-            openAmount: t.totals.openAmount.toJSON(),
-            overpaidAmount: t.totals.overpaidAmount.toJSON(),
-          },
-  };
-}
+export { toMonthTermsDto, toTenantHistoryDto } from './rent-term-dtos.js';
 
 /** §37.6's answer; exported for the client contract's type and the cockpit's Durchstich fake only. */
 export function splitProposalDto(p: RentSplitProposalView) {

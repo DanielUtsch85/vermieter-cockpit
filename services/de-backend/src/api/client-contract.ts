@@ -27,6 +27,7 @@ import type {
   toSuggestDto,
   toMonthTermsDto,
   toTenantDto,
+  toTenantHistoryDto,
   toTenantTermsDto,
   toTermDto,
   toTransactionDto as toTransactionCoverageDto,
@@ -191,3 +192,5 @@ export type CreatePartyInputDto = z.output<typeof createPartyBody>;
 export type AcquisitionDto = Wire<ReturnType<typeof toAcquisitionDto>>;
 /** `GET /rent-reconciliations/months/{month}` (api-design.md §37.8): every rent term of a month, open terms first. */
 export type MonthTermsDto = Wire<ReturnType<typeof toMonthTermsDto>>;
+/** `GET /rent-reconciliations/tenants/{mreTenantId}/history` (api-design.md §37.10 rule 4): a Tenant's every term, newest first. */
+export type TenantHistoryDto = Wire<ReturnType<typeof toTenantHistoryDto>>;
