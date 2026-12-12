@@ -3428,7 +3428,7 @@ Paths are relative to `services/de-backend/src/` unless named otherwise.
 
 ## 37.10 Tenants and properties in the Cockpit: step 2 of way C, read-only, with the rent history (VC-X-97, proposed: no migration)
 
-**Status:** **proposed, open questions** (VC-X-97). This is step 2 of the order in ADR-046's amendment (VC-X-88): „the lists of tenants and properties and their details read-only, with the rent history“. Nothing is built. The rules below are proposals until the owner decides the eleven open questions at the end. The code PR follows the decision.
+**Status:** **proposed, open questions** (VC-X-97, spec PR #469). This is step 2 of the order in ADR-046's amendment (VC-X-88): „the lists of tenants and properties and their details read-only, with the rent history“. Nothing is built. The rules below are proposals until the owner decides the eleven open questions at the end. The code PR follows the decision.
 
 **What it adds:**
 - Pages in the cockpit:
