@@ -55,11 +55,11 @@ Bei einem Widerspruch nicht stillschweigend ein UI-Verhalten erfinden: Fundstell
 | Import | Datei/Konto wählen, Import ausführen, Ergebnis und Klärfälle | P0 |
 | Mieten | Unterseiten „Monatsübersicht“ (Einstieg, `…/mieten`) und „Abgleich“ (`…/mieten/abgleich`): Vorschläge, bestätigte Zuordnungen, Abdeckung, Übertragung und Entfernung; bis api-design §37.10 hieß der Bereich „Mietabgleich“ (Entscheidung des Projektinhabers, 2026-12-12) | P0 |
 | Mieter | Liste (`…/mieter`, Filter „Laufend · Beendet · Alle“ in der URL, Suche nur nach Name) und Detail (`…/mieter/<MRE-ID>`) mit Mietvertrag, Kontakt und Mietgeschichte; aus MRE, nur lesend, Ändern in MRE (api-design §37.10) | P1 |
+| Objekte | Liste (`…/objekte`, Suche nach Name und Adresse, nicht in der URL) und Detail (`…/objekte/<MRE-ID>`) mit Art, Fläche, Miete laut MRE, Adresse, Belegung mit Links zu den Mietern und „im Cockpit verknüpft“; aus MRE, nur lesend, ohne Türcode und Telefon, Ändern in MRE, Verknüpfen unter Einrichtung → Objekte (api-design §37.10) | P1 |
 | Finanzierung | Darlehen, Konditionen, Plan, Ist-Restschuld, Objektzuordnung | P1 |
 | Kautionen | Erwartet/erhalten/gehalten/zurückgezahlt, Abschluss | P1 |
 | WEG | WEG, Mitgliedschaften, Wirtschaftsplan, Jahresabrechnung, Sonderumlagen | P1 |
 | Personen | Personen/Organisationen, Kontaktangaben, MRE-Referenzen | P1 |
-| Objekte | MRE-Verknüpfung und kontextbezogene Fachansichten | P1, Einstiegslücke beachten |
 | Erwerbe | Erwerb, Nebenkosten, Zahlungslinks, Eigentümerverteilung | P1 |
 | Export | CSV des Kassenbuchs, JSON je Objekt | P1 (Entscheidung des Projektinhabers, 2026-11-06) |
 | Steuern | Steuerjahressicht pro Objekt und Eigentümer, Klassifikationen, 15 %-Prüfung (Phase 7) | P2, nach den P1-Bereichen; AfA (Phase 8, Routen vorhanden): Einordnung offen, Entscheidung des Projektinhabers |

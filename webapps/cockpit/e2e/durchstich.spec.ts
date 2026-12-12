@@ -36,7 +36,7 @@ const NBSP = ' ';
 const euro = (amount: string) => `${amount}${NBSP}€`;
 
 /** „Mieten“ opens on the month overview of the current month (api-design.md §37.10 rule 1); the other areas on their own page. */
-async function nav(page: Page, area: 'Buchungen' | 'Import' | 'Mieten' | 'Mieter' | 'Finanzierung') {
+async function nav(page: Page, area: 'Buchungen' | 'Import' | 'Mieten' | 'Mieter' | 'Objekte' | 'Finanzierung') {
   await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: area }).click();
   await expect(page.getByRole('heading', { level: 1, name: area === 'Mieten' ? 'Monatsübersicht' : area, exact: true })).toBeVisible();
 }
@@ -415,6 +415,27 @@ test('import, review items, split from the MRE proposal, confirm, rent suggestio
   await expect(octoberTerm).toContainText(/Stand laut MRE: bezahlt, gezahlt 850,00\s€ von 850,00\s€/);
   await expect(rentHistory.getByRole('listitem').filter({ hasText: 'Termin 01.11.2026' })).toContainText(/Zugeordnet \(Bankabgleich\): 0,00\s€/);
   await expectNoSideScroll(page, 'tenant detail');
+
+  // VC-X-97 (§37.10 rules 5 and 6): the lease's property opens its detail, taken from MRE's own property list; the
+  // property shows „vermietet an“ the Tenant, is linked in the cockpit (set up above) and lists the Tenant in its
+  // occupancy. „Objekte“ lists both properties of the Realm, each with its Tenant.
+  await lease.getByRole('link', { name: PROPERTY_NAME, exact: true }).click();
+  await expect(page).toHaveURL(/\/objekte\/[0-9a-f]{24}$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Objekt im Detail', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: PROPERTY_NAME, exact: true })).toBeVisible();
+  const propertyData = page.getByRole('region', { name: 'Objekt laut MRE', exact: true });
+  await expect(propertyData).toContainText('vermietet an E2E Mieterin');
+  await expect(propertyData).toContainText(/Fläche60\sm²/);
+  await expect(propertyData).toContainText(/Im Cockpit verknüpftja/);
+  const occupancy = page.getByRole('region', { name: 'Belegung', exact: true });
+  await expect(occupancy.getByRole('link', { name: 'E2E Mieterin', exact: true })).toHaveAttribute('href', new RegExp(`/mieter/${s.tenantId}$`));
+  await expectNoSideScroll(page, 'property detail');
+  await nav(page, 'Objekte');
+  const propertyRows = page.getByRole('region', { name: 'Objekte', exact: true }).getByRole('table').getByRole('row');
+  await expect(propertyRows).toHaveCount(3);
+  await expect(propertyRows.filter({ hasText: PROPERTY_NAME })).toContainText(/vermietet an E2E Mieterin\s*ja/);
+  await expect(propertyRows.filter({ hasText: SECOND_PROPERTY_NAME })).toContainText(`vermietet an ${SECOND_TENANT_NAME}`);
+  await expectNoSideScroll(page, 'property list');
   page.off('request', watch);
   page.off('request', recordDe);
   expect(commandsSent).toEqual([]);
