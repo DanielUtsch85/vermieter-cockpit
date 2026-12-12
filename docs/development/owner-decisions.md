@@ -123,3 +123,10 @@ Merge; das war die Entscheidung zu Stapel A am 10.12.“ ADR-045 is set to Accep
    Satz in den Handbuch-Teil zum Export“; added to the row „Export“ of `ui-guide.md` §6.1.
 
 „Die beiden Folgearbeiten (vierter Zähler, Backlog-Zeile zu `PENDING`) laufen neben Schritt 2, nicht davor.“
+
+**#469, tenants and properties in the Cockpit (api-design §37.10, VC-X-97)**
+
+„Alle wie vorgeschlagen bis auf die letzte, mit Zusätzen“: questions 1 to 10 as proposed, with additions; question 11
+„Drei PRs statt zwei“: (1) the rename to „Mieten“ with the forwards, the menu, the links and the browser run's paths;
+(2) the backend read with its contract test first, and the tenant list and detail; (3) the property list and detail. The
+answers are quoted in full in api-design §37.10, "Decided (Entscheidung des Projektinhabers, 2026-12-12)".
