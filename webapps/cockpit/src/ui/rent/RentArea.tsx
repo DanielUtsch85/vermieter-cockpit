@@ -17,7 +17,7 @@ import {
 import { getTransaction } from '../../api/transactions';
 import { currentMonth, readMonthFilters } from '../../rent/month-overview';
 import type { MreTenantName } from '../../api/tenant-names';
-import { AREAS, areaPath, rentMonthPath, type RentTermKey } from '../../routing';
+import { rentListPath, rentMonthPath, type RentTermKey } from '../../routing';
 import { rentKeys } from './rent-keys';
 import { Link } from '../Link';
 import { PageTitle } from '../PageTitle';
@@ -31,8 +31,6 @@ import { readRentListParams, ReconciliationListView, rentListSearch } from './Re
 import { SuggestForm } from './SuggestForm';
 import { TermCoverageView } from './TermCoverage';
 
-const rentArea = AREAS.find((area) => area.id === 'mietabgleich');
-
 interface AreaProps {
   readonly client: DeClient;
   readonly realmId: string;
@@ -40,18 +38,21 @@ interface AreaProps {
 }
 
 /**
- * The Mietabgleich area of a Realm (ui-guide.md §3.1, §6.6; step 6 of §10): suggestions and the list at
- * `…/mietabgleich`, one reconciliation with its separate actions at `…/mietabgleich/<id>`, and the coverage of one MRE
- * rent term at `…/mietabgleich/termin/<mreTenantId>/<mreRentTerm>`, and every term of a month at
- * `…/mietabgleich/monat/<YYYY-MM>` („Monatsübersicht“, Issue #440, api-design.md §37.8). Rendering, a refetch or moving between them never
- * sends a command: every command is a click (§11). The two sub-pages give the shell their title („Zuordnung“, „Abdeckung
- * eines Termins“; Issue #353 des Projektinhabers, 2026-11-12, point 5).
+ * The area „Mieten“ of a Realm (ui-guide.md §3.1, §6.6; step 6 of §10; renamed from „Mietabgleich“ by api-design.md
+ * §37.10, Entscheidung des Projektinhabers, 2026-12-12): the „Monatsübersicht“ of the current month at `…/mieten`
+ * (Issue #440, §37.8), every term of another month at `…/mieten/monat/<YYYY-MM>`, suggestions and the list at
+ * `…/mieten/abgleich` („Abgleich“), one reconciliation with its separate actions at `…/mieten/<id>`, and the coverage of
+ * one MRE rent term at `…/mieten/termin/<mreTenantId>/<mreRentTerm>`. Rendering, a refetch or moving between them never
+ * sends a command: every command is a click (§11). The sub-pages give the shell their title („Abgleich“, „Zuordnung“,
+ * „Abdeckung eines Termins“, „Monatsübersicht“; Issue #353 des Projektinhabers, 2026-11-12, point 5).
  */
 export function RentArea(
   props: AreaProps & {
     readonly reconciliationId: string | undefined;
     readonly rentTerm: RentTermKey | undefined;
     readonly rentMonth?: string | undefined;
+    /** „Abgleich“: the list of rent reconciliations (`…/mieten/abgleich`). */
+    readonly rentList?: boolean | undefined;
     readonly search: string;
     /** The Realm's name in MRE, for „In MRE öffnen“ on the month overview (§37.9 rule 6). */
     readonly realmName?: string | undefined;
@@ -62,15 +63,16 @@ export function RentArea(
     readonly readTenantNames?: ((signal: AbortSignal) => Promise<readonly MreTenantName[]>) | undefined;
   },
 ) {
-  const listHref = rentArea === undefined ? '' : areaPath(props.realmId, rentArea);
+  const listHref = rentListPath(props.realmId);
   if (props.reconciliationId !== undefined) {
     return <ReconciliationPage key={props.reconciliationId} {...props} reconciliationId={props.reconciliationId} listHref={listHref} />;
   }
   if (props.rentTerm !== undefined) {
     return <TermPage key={`${props.rentTerm.mreTenantId}/${props.rentTerm.mreRentTerm}`} {...props} rentTerm={props.rentTerm} listHref={listHref} />;
   }
-  if (props.rentMonth !== undefined) return <MonthPage key={props.rentMonth} {...props} month={props.rentMonth} />;
-  return <RentOverview {...props} listHref={listHref} />;
+  if (props.rentList === true) return <RentOverview {...props} listHref={listHref} />;
+  const month = props.rentMonth ?? currentMonth(new Date());
+  return <MonthPage key={month} {...props} month={month} listHref={listHref} />;
 }
 
 function RentOverview(props: AreaProps & { readonly search: string; readonly listHref: string }) {
@@ -82,6 +84,7 @@ function RentOverview(props: AreaProps & { readonly search: string; readonly lis
   });
   return (
     <>
+      <PageTitle title="Abgleich" />
       <p>
         <Link href={rentMonthPath(props.realmId, currentMonth(new Date()))}>Monatsübersicht</Link>
       </p>
@@ -129,7 +132,7 @@ function ReconciliationPage(props: AreaProps & { readonly reconciliationId: stri
         <LoadingState label="Zuordnung wird geladen …" />
       ) : read.status === 'error' ? (
         <ReadProblem error={read.error} onRetry={reload}>
-          {read.error instanceof ApiError && read.error.status === 404 && <Link href={props.listHref}>Zur Übersicht des Mietabgleichs</Link>}
+          {read.error instanceof ApiError && read.error.status === 404 && <Link href={props.listHref}>Zum Abgleich</Link>}
         </ReadProblem>
       ) : (
         <ReconciliationDetailView realmId={props.realmId} r={read.data.reconciliation} etag={read.data.etag} transaction={transaction} />
@@ -207,6 +210,7 @@ function MonthPage(
   props: AreaProps & {
     readonly month: string;
     readonly search: string;
+    readonly listHref: string;
     readonly realmName?: string | undefined;
     readonly readTenantNames?: ((signal: AbortSignal) => Promise<readonly MreTenantName[]>) | undefined;
   },
@@ -231,6 +235,9 @@ function MonthPage(
   return (
     <>
       <PageTitle title="Monatsübersicht" />
+      <p>
+        <Link href={props.listHref}>Abgleich</Link>
+      </p>
       <MonthOverviewView
         realmId={props.realmId}
         realmName={props.realmName}

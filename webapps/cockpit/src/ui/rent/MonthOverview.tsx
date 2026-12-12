@@ -206,7 +206,7 @@ export type TenantNamesRead =
   { readonly status: 'pending' } | { readonly status: 'error' } | { readonly status: 'success'; readonly data: readonly MreTenantName[] };
 
 /**
- * „Monatsübersicht“ of the Mietabgleich (Issue #440; api-design.md §37.8, §37.9 VC-X-94; Entscheidungen des
+ * „Monatsübersicht“ of the area „Mieten“ (Issue #440; api-design.md §37.8, §37.9 VC-X-94; Entscheidungen des
  * Projektinhabers, 2026-12-10 and 2026-12-11): every rent term of one month, read once (`GET
  * /rent-reconciliations/months/{month}`), never a command. The month and the filters are in the URL; the name search is
  * not. The counter „n von m Terminen offen“ and the month's sums only when MRE answered; under `UNAVAILABLE` a notice and

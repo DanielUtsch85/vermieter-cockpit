@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import { useLocationPath, useLocationSearch } from '../navigation';
-import { BASE_PATH, parseRoute, realmSwitchEffect, realmSwitching, reloadPage, type RealmLock } from '../routing';
+import { replacePath, useLocationPath, useLocationSearch } from '../navigation';
+import { BASE_PATH, forwardedPath, parseRoute, realmSwitchEffect, realmSwitching, reloadPage, type RealmLock } from '../routing';
 import { keepSessionAlive } from '../session/keep-alive';
 import type { Session } from '../session/session';
 import { useSession, useSessionState } from '../session/use-session';
@@ -14,7 +14,8 @@ import { buttonClass, CenteredPage, LoadingState } from './states';
  * The top of the cockpit: the session decides what is shown (mre-integration.md §47.2), then the URL. A URL of another
  * Realm than the one this document shows is never rendered from this memory: the page is loaded afresh (RealmLock).
  * While it is shown, the session is renewed in the background within the owner's limits (`keepAlive`, Issue #366); its
- * timers and listeners end with the sign-out and with the App.
+ * timers and listeners end with the sign-out and with the App. An old path of the area „Mieten“ (`…/mietabgleich…`) is
+ * shown as its new path at once and replaced in the address bar (api-design.md §37.10 rule 1).
  */
 export function App({
   realmLock,
@@ -28,8 +29,13 @@ export function App({
   const session = useSession();
   useEffect(() => keepAlive(session), [keepAlive, session]);
   const state = useSessionState();
-  const path = useLocationPath();
+  const locationPath = useLocationPath();
   const search = useLocationSearch();
+  const forward = forwardedPath(locationPath, search);
+  useEffect(() => {
+    if (forward !== undefined) replacePath(forward);
+  }, [forward]);
+  const path = forward === undefined ? locationPath : forward.slice(0, forward.length - search.length);
   const route = state.status === 'signedIn' ? parseRoute(path) : undefined;
   const switching = realmSwitching(route, realmLock);
 
@@ -80,6 +86,7 @@ export function App({
           reconciliationId={route.reconciliationId}
           rentTerm={route.rentTerm}
           rentMonth={route.rentMonth}
+          rentList={route.rentList}
           setup={route.setup}
           loanId={route.loanId}
           loanTab={route.loanTab}

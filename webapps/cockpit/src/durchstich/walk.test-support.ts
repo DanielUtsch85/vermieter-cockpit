@@ -68,7 +68,7 @@ export function useDurchstich(): () => Backend {
 }
 
 export const IMPORT = `/cockpit/r/${REALM_A}/import`;
-export const MIETABGLEICH = `/cockpit/r/${REALM_A}/mietabgleich`;
+export const ABGLEICH = `/cockpit/r/${REALM_A}/mieten/abgleich`;
 
 /** `keepAlive: false`: the App without the background renewal of Issue #366, as the cockpit was before it. */
 export async function openApp(backend: Backend, path: string, options: { readonly keepAlive?: false } = {}) {

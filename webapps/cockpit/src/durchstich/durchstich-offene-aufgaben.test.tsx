@@ -112,7 +112,7 @@ describe('Offene Aufgaben on the overview (#439)', () => {
       `/cockpit/r/${REALM_A}/buchungen?reviewable=true`,
     );
     expect(within(rent).getByRole('link', { name: 'Übertragung an MRE ausstehend' }).getAttribute('href')).toBe(
-      `/cockpit/r/${REALM_A}/mietabgleich?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN%2CFAILED`,
+      `/cockpit/r/${REALM_A}/mieten/abgleich?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN%2CFAILED`,
     );
     expect(cardReads().sort()).toEqual(
       [
@@ -144,7 +144,7 @@ describe('Offene Aufgaben on the overview (#439)', () => {
     expect(requests(backend(), 'GET', '/api/v1/rent-reconciliations').map((s) => s.search)).toEqual([
       '?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN%2CFAILED&page=1&pageSize=50',
     ]);
-    expect([open.id, failed.id].every((id) => document.querySelector(`a[href$="/mietabgleich/${id}"]`) !== null)).toBe(true);
+    expect([open.id, failed.id].every((id) => document.querySelector(`a[href$="/mieten/${id}"]`) !== null)).toBe(true);
 
     // „Filter MRE-Stand zurücksetzen“ keeps the status and lists every confirmed match again, the written one too.
     fireEvent.click(screen.getByRole('link', { name: 'Filter MRE-Stand zurücksetzen' }), { button: 0 });
@@ -168,7 +168,7 @@ describe('Offene Aufgaben on the overview (#439)', () => {
     const removal = await entry('Zahlung aus MRE zu entfernen');
     expect(await within(removal).findByText(REMOVAL_TEXT(2))).toBeTruthy();
     const link = within(removal).getByRole('link', { name: 'Zahlung aus MRE zu entfernen' });
-    expect(link.getAttribute('href')).toBe(`/cockpit/r/${REALM_A}/mietabgleich?status=RELEASED&mreWriteBackState=REMOVAL_REQUIRED%2CREMOVAL_FAILED`);
+    expect(link.getAttribute('href')).toBe(`/cockpit/r/${REALM_A}/mieten/abgleich?status=RELEASED&mreWriteBackState=REMOVAL_REQUIRED%2CREMOVAL_FAILED`);
     expect(commands(backend())).toEqual([]);
 
     backend().sent.length = 0;
@@ -181,13 +181,13 @@ describe('Offene Aufgaben on the overview (#439)', () => {
     expect(requests(backend(), 'GET', '/api/v1/rent-reconciliations').map((s) => s.search)).toEqual([
       '?status=RELEASED&mreWriteBackState=REMOVAL_REQUIRED%2CREMOVAL_FAILED&page=1&pageSize=50',
     ]);
-    expect([required.id, failed.id].every((id) => document.querySelector(`a[href$="/mietabgleich/${id}"]`) !== null)).toBe(true);
+    expect([required.id, failed.id].every((id) => document.querySelector(`a[href$="/mieten/${id}"]`) !== null)).toBe(true);
     expect(commands(backend())).toEqual([]);
   });
 
   it('the rent list ignores a write-back state it does not know: no filter is sent', async () => {
     confirmedRec('NOT_WRITTEN');
-    await openApp(backend(), `/cockpit/r/${REALM_A}/mietabgleich?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN,NOPE`);
+    await openApp(backend(), `/cockpit/r/${REALM_A}/mieten/abgleich?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN,NOPE`);
     await screen.findByRole('list', { name: /^Zuordnungen, Seite 1 von 1/ });
     expect(requests(backend(), 'GET', '/api/v1/rent-reconciliations').map((s) => s.search)).toEqual(['?status=CONFIRMED&page=1&pageSize=50']);
     expect(screen.queryByText(/Nur mit MRE-Stand/)).toBeNull();

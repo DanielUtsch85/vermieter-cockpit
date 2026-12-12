@@ -2,7 +2,7 @@ import type { MonthTermsDto } from '../api/rent-reconciliations';
 import { berlinToday } from '../financing/figure-params';
 
 /**
- * The month of the Mietabgleich's „Monatsübersicht“ (Issue #440; api-design.md §37.8; Entscheidung des
+ * The month of the „Monatsübersicht“ under „Mieten“ (Issue #440; api-design.md §37.8; Entscheidung des
  * Projektinhabers, 2026-12-10): `YYYY-MM` in the URL, the current month in Europe/Berlin as the start, the months
  * before and after as links, and the counter „n von m Terminen offen“ counted from the answer's items.
  */

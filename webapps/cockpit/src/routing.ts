@@ -8,9 +8,11 @@
  *   /cockpit/r/<realmId>/<area>    one of the version-1 areas (ui-guide.md §3.1)
  *   /cockpit/r/<realmId>/buchungen/<transactionId>   one Transaction (step 2; a stable DE id, ui-guide.md §3.2)
  *   /cockpit/r/<realmId>/import/<importBatchId>      one import's result and review items (step 5)
- *   /cockpit/r/<realmId>/mietabgleich/<reconciliationId>                   one rent reconciliation (step 6)
- *   /cockpit/r/<realmId>/mietabgleich/termin/<mreTenantId>/<mreRentTerm>   the coverage of one MRE rent term (step 6)
- *   /cockpit/r/<realmId>/mietabgleich/monat/<YYYY-MM>   „Monatsübersicht“, every rent term of a month (Issue #440)
+ *   /cockpit/r/<realmId>/mieten                 „Mieten“: the „Monatsübersicht“ of the current month (api-design.md §37.10)
+ *   /cockpit/r/<realmId>/mieten/abgleich        „Abgleich“: suggestions and the list of rent reconciliations (step 6)
+ *   /cockpit/r/<realmId>/mieten/<reconciliationId>                   one rent reconciliation (step 6)
+ *   /cockpit/r/<realmId>/mieten/termin/<mreTenantId>/<mreRentTerm>   the coverage of one MRE rent term (step 6)
+ *   /cockpit/r/<realmId>/mieten/monat/<YYYY-MM>   „Monatsübersicht“, every rent term of a month (Issue #440)
  *   /cockpit/r/<realmId>/einrichtung/konto     „Konto anlegen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/einrichtung/objekte   „Objekte verknüpfen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/finanzierung/neu                    „Darlehen anlegen“ (Issue #409, step F1)
@@ -22,11 +24,12 @@
  *   /cockpit/r/<realmId>/finanzierung/<loanId>/bankbestaetigungen  its tab „Bankbestätigungen“ (step F2)
  *
  * The list's filters and page are the search part of the area's URL (transactions/list-params.ts).
+ * The paths under `…/mietabgleich`, the area's name until §37.10, are forwarded to `…/mieten` (`forwardedPath`).
  * „Alle Zeilen“ of an import's row table is `?zeilen=alle` of the import's URL (imports/row-view.ts).
  */
 export const BASE_PATH = '/cockpit/';
 
-export type AreaId = 'uebersicht' | 'buchungen' | 'import' | 'mietabgleich' | 'finanzierung';
+export type AreaId = 'uebersicht' | 'buchungen' | 'import' | 'mieten' | 'finanzierung';
 
 export interface Area {
   readonly id: AreaId;
@@ -54,10 +57,11 @@ export const AREAS: readonly Area[] = [
   },
   { id: 'import', label: 'Import', segment: 'import', available: 'Datei und Konto wählen, Import ausführen, Ergebnis und Klärfälle' },
   {
-    id: 'mietabgleich',
-    label: 'Mietabgleich',
-    segment: 'mietabgleich',
-    available: 'Vorschläge ermitteln und prüfen, Zuordnung bestätigen, an MRE übertragen, aufheben und aus MRE entfernen, Abdeckung je Termin, Monatsübersicht',
+    id: 'mieten',
+    label: 'Mieten',
+    segment: 'mieten',
+    available:
+      'Monatsübersicht; Abgleich: Vorschläge ermitteln und prüfen, Zuordnung bestätigen, an MRE übertragen, aufheben und aus MRE entfernen; Abdeckung je Termin',
   },
   {
     id: 'finanzierung',
@@ -104,6 +108,14 @@ const LOAN_TAB_SEGMENTS: Readonly<Record<Exclude<LoanTab, 'ueberblick'>, string>
   zuordnung: 'zuordnung',
   bankbestaetigungen: 'bankbestaetigungen',
 };
+/**
+ * „Abgleich“, the list of rent reconciliations under „Mieten“ (api-design.md §37.10 rule 1): a literal segment, never a
+ * reconciliation id (ids are UUIDs), like `termin` and `monat`.
+ */
+const RENT_LIST_SEGMENT = 'abgleich';
+/** The area's segment until §37.10 (Entscheidung des Projektinhabers, 2026-12-12): its paths are forwarded. */
+const OLD_RENT_SEGMENT = 'mietabgleich';
+
 /** „Darlehen anlegen“: a literal segment, never a Loan id (ids are UUIDs). */
 const NEW_LOAN_SEGMENT = 'neu';
 
@@ -117,8 +129,10 @@ export type Route =
       readonly importBatchId?: string;
       readonly reconciliationId?: string;
       readonly rentTerm?: RentTermKey;
-      /** The month of the Mietabgleich's „Monatsübersicht“ (`YYYY-MM`, Issue #440). */
+      /** The month of the „Monatsübersicht“ under „Mieten“ (`YYYY-MM`, Issue #440). */
       readonly rentMonth?: string;
+      /** „Abgleich“ under „Mieten“: the list of rent reconciliations (`…/mieten/abgleich`, §37.10). */
+      readonly rentList?: true;
       readonly setup?: SetupPage;
       /** A Loan of the Finanzierung area and the tab shown. */
       readonly loanId?: string;
@@ -143,13 +157,16 @@ export function parseRoute(pathname: string): Route {
   const area = AREAS.find((candidate) => candidate.segment === segment);
   if (area === undefined) return { kind: 'notFound' };
   if (rest.length === 0) return { kind: 'area', realmId, area };
-  if (area.id === 'mietabgleich' && rest[0] === 'termin') {
+  if (area.id === 'mieten' && rest[0] === RENT_LIST_SEGMENT) {
+    return rest.length === 1 ? { kind: 'area', realmId, area, rentList: true } : { kind: 'notFound' };
+  }
+  if (area.id === 'mieten' && rest[0] === 'termin') {
     const [, mreTenantId, mreRentTerm, ...extra] = rest;
     if (extra.length > 0 || mreTenantId === undefined || mreRentTerm === undefined) return { kind: 'notFound' };
     if (!MRE_TENANT_ID.test(mreTenantId) || !MRE_RENT_TERM.test(mreRentTerm)) return { kind: 'notFound' };
     return { kind: 'area', realmId, area, rentTerm: { mreTenantId, mreRentTerm } };
   }
-  if (area.id === 'mietabgleich' && rest[0] === 'monat') {
+  if (area.id === 'mieten' && rest[0] === 'monat') {
     const [, rentMonth, ...extra] = rest;
     if (extra.length > 0 || rentMonth === undefined || !RENT_MONTH.test(rentMonth)) return { kind: 'notFound' };
     return { kind: 'area', realmId, area, rentMonth };
@@ -159,8 +176,33 @@ export function parseRoute(pathname: string): Route {
   if (more.length > 0 || id === undefined || !RESOURCE_ID.test(id)) return { kind: 'notFound' };
   if (area.id === 'buchungen') return { kind: 'area', realmId, area, transactionId: id.toLowerCase() };
   if (area.id === 'import') return { kind: 'area', realmId, area, importBatchId: id.toLowerCase() };
-  if (area.id === 'mietabgleich') return { kind: 'area', realmId, area, reconciliationId: id.toLowerCase() };
+  if (area.id === 'mieten') return { kind: 'area', realmId, area, reconciliationId: id.toLowerCase() };
   return { kind: 'notFound' };
+}
+
+/**
+ * The new path of an old `…/mietabgleich` path, the query unchanged, or undefined (api-design.md §37.10 rule 1, the
+ * forward table; Entscheidung des Projektinhabers, 2026-12-12). In the cockpit, no server redirect:
+ *
+ *   …/mietabgleich (with or without a query)          → …/mieten/abgleich (not …/mieten, the month overview)
+ *   …/mietabgleich/<reconciliationId>                 → …/mieten/<reconciliationId>
+ *   …/mietabgleich/termin/<mreTenantId>/<mreRentTerm> → …/mieten/termin/<mreTenantId>/<mreRentTerm>
+ *   …/mietabgleich/monat/<YYYY-MM>                    → …/mieten/monat/<YYYY-MM>
+ *
+ * Any other path under `…/mietabgleich/…` is not forwarded and stays „nicht gefunden“.
+ */
+export function forwardedPath(pathname: string, search: string): string | undefined {
+  if (!pathname.startsWith(BASE_PATH)) return undefined;
+  const segments = pathname.slice(BASE_PATH.length).split('/');
+  if (segments.at(-1) === '') segments.pop();
+  const [r, realmId, segment, ...rest] = segments;
+  if (r !== 'r' || realmId === undefined || !REALM_ID.test(realmId) || segment !== OLD_RENT_SEGMENT) return undefined;
+  const base = `${BASE_PATH}r/${realmId}/mieten`;
+  if (rest.length === 0) return `${base}/${RENT_LIST_SEGMENT}${search}`;
+  const target = `${base}/${rest.join('/')}`;
+  const route = parseRoute(target);
+  const known = route.kind === 'area' && (route.reconciliationId !== undefined || route.rentTerm !== undefined || route.rentMonth !== undefined);
+  return known ? `${target}${search}` : undefined;
 }
 
 function loanRoute(realmId: string, area: Area, rest: readonly string[]): Route {
@@ -203,19 +245,24 @@ export function importBatchPath(realmId: string, importBatchId: string): string 
   return `${BASE_PATH}r/${encodeURIComponent(realmId)}/import/${encodeURIComponent(importBatchId)}`;
 }
 
+/** „Abgleich“ under „Mieten“: suggestions and the list of rent reconciliations (step 6; §37.10), with the list's query. */
+export function rentListPath(realmId: string, search = ''): string {
+  return `${BASE_PATH}r/${encodeURIComponent(realmId)}/mieten/${RENT_LIST_SEGMENT}${search}`;
+}
+
 /** One rent reconciliation of the Realm: its states and its actions (step 6). */
 export function reconciliationPath(realmId: string, reconciliationId: string): string {
-  return `${BASE_PATH}r/${encodeURIComponent(realmId)}/mietabgleich/${encodeURIComponent(reconciliationId)}`;
+  return `${BASE_PATH}r/${encodeURIComponent(realmId)}/mieten/${encodeURIComponent(reconciliationId)}`;
 }
 
 /** The coverage of one MRE rent term (step 6, api-design.md §37.2). */
 export function rentTermPath(realmId: string, term: RentTermKey): string {
-  return `${BASE_PATH}r/${encodeURIComponent(realmId)}/mietabgleich/termin/${encodeURIComponent(term.mreTenantId)}/${encodeURIComponent(term.mreRentTerm)}`;
+  return `${BASE_PATH}r/${encodeURIComponent(realmId)}/mieten/termin/${encodeURIComponent(term.mreTenantId)}/${encodeURIComponent(term.mreRentTerm)}`;
 }
 
 /** The „Monatsübersicht“ of one month (`YYYY-MM`; Issue #440, api-design.md §37.8). */
 export function rentMonthPath(realmId: string, month: string): string {
-  return `${BASE_PATH}r/${encodeURIComponent(realmId)}/mietabgleich/monat/${encodeURIComponent(month)}`;
+  return `${BASE_PATH}r/${encodeURIComponent(realmId)}/mieten/monat/${encodeURIComponent(month)}`;
 }
 
 /**

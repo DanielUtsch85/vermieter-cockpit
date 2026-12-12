@@ -13,7 +13,7 @@ import { rentKeys } from './rent-keys';
 import { RentArea } from './RentArea';
 
 /**
- * Step 6 in the Mietabgleich area (jsdom, real client, routed by the URL as the app does): suggest, the list, one
+ * Step 6 in the area „Mieten“, page „Abgleich“ (jsdom, real client, routed by the URL as the app does): suggest, the list, one
  * reconciliation with its separate actions, the coverage of a term, and the rule that no MRE write is ever sent by
  * rendering, a refetch, a tab change or a remount (ui-guide.md §6.6, §7.3, §11).
  */
@@ -24,7 +24,8 @@ const settle = () =>
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
-const BASE = `/cockpit/r/${REALM_A}/mietabgleich`;
+const AREA = `/cockpit/r/${REALM_A}/mieten`;
+const BASE = `${AREA}/abgleich`;
 const LIST = 'GET /api/v1/rent-reconciliations';
 const DETAIL = `GET /api/v1/rent-reconciliations/${REC}`;
 const TX_GET = `GET /api/v1/transactions/${TX}`;
@@ -40,7 +41,17 @@ function Routed({ client }: { readonly client: ReturnType<typeof createDeClient>
   const route = parseRoute(useLocationPath());
   const search = useLocationSearch();
   if (route.kind !== 'area') return null;
-  return <RentArea client={client} realmId={REALM_A} epoch={1} reconciliationId={route.reconciliationId} rentTerm={route.rentTerm} search={search} />;
+  return (
+    <RentArea
+      client={client}
+      realmId={REALM_A}
+      epoch={1}
+      reconciliationId={route.reconciliationId}
+      rentTerm={route.rentTerm}
+      rentList={route.rentList}
+      search={search}
+    />
+  );
 }
 
 function area(routes: Record<string, (() => Response)[]>, path = BASE, queryClient: QueryClient = createQueryClient()) {
@@ -200,15 +211,15 @@ describe('the list, one main link per row (Issue #353 des Projektinhabers, 2026-
     expect(keys.className).toBe('text-label text-muted');
     expect(keys.textContent).toBe(`Mieter in MRE ${TENANT} · Terminschlüssel ${TERM}`);
     const links = within(row).getAllByRole('link');
-    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([['Vorschlag prüfen', `${BASE}/${REC}`]]);
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([['Vorschlag prüfen', `${AREA}/${REC}`]]);
     expect(within(row).queryByRole('link', { name: 'Buchung öffnen' })).toBeNull();
     expect(within(row).queryByRole('link', { name: 'Abdeckung des Termins' })).toBeNull();
   });
 
   it('the detail links the Transaction and the coverage of the term', async () => {
-    area({ [DETAIL]: [() => json(200, read())], [TX_GET]: [() => json(200, detail({ status: 'CONFIRMED' }))] }, `${BASE}/${REC}`);
+    area({ [DETAIL]: [() => json(200, read())], [TX_GET]: [() => json(200, detail({ status: 'CONFIRMED' }))] }, `${AREA}/${REC}`);
     expect((await screen.findByRole('link', { name: 'Buchung öffnen' })).getAttribute('href')).toBe(`/cockpit/r/${REALM_A}/buchungen/${TX}`);
-    expect(screen.getByRole('link', { name: 'Abdeckung des Termins' }).getAttribute('href')).toBe(`${BASE}/termin/${TENANT}/${TERM}`);
+    expect(screen.getByRole('link', { name: 'Abdeckung des Termins' }).getAttribute('href')).toBe(`${AREA}/termin/${TENANT}/${TERM}`);
   });
 });
 
@@ -221,7 +232,7 @@ describe('no MRE write by rendering, refetch, tab change or remount (ui-guide.md
       [LIST]: repeat(10, () => json(200, page([confirmed()]))),
       [COMMAND('write-back-to-mre')]: [() => json(200, written(), { etag: '"4"' })],
     };
-    const { calls, queryClient, rerender, unmount, remount } = area(routes, `${BASE}/${REC}`);
+    const { calls, queryClient, rerender, unmount, remount } = area(routes, `${AREA}/${REC}`);
     expect(await screen.findByRole('button', { name: 'An MRE übertragen' })).toBeTruthy();
     rerender();
     await act(async () => {
@@ -230,7 +241,7 @@ describe('no MRE write by rendering, refetch, tab change or remount (ui-guide.md
     await act(async () => {
       await queryClient.refetchQueries();
     });
-    // Tab change: to the list (the breadcrumb „Mietabgleich“ is the shell's, AppShell), through its status tabs, and back.
+    // Tab change: to the list (the breadcrumb „Mieten“ is the shell's, AppShell), through its status tabs, and back.
     await act(() => {
       navigate(BASE);
     });
@@ -268,7 +279,7 @@ describe('the three separate confirmations in one flow (ui-guide.md §6.6, §4.4
         [DETAIL]: [() => json(200, read({ ...confirmed() }), { etag: '"2"' }), () => pending as unknown as Response],
         [TX_GET]: [() => json(200, detail({ status: 'CONFIRMED' }))],
       },
-      `${BASE}/${REC}`,
+      `${AREA}/${REC}`,
     );
     expect((await screen.findByRole<HTMLButtonElement>('button', { name: 'An MRE übertragen' })).disabled).toBe(false);
     await act(async () => {
@@ -297,7 +308,7 @@ describe('the three separate confirmations in one flow (ui-guide.md §6.6, §4.4
         [COMMAND('release')]: [() => json(200, released('REMOVAL_REQUIRED'))],
         [COMMAND('remove-from-mre')]: [() => json(200, released('REMOVED'))],
       },
-      `${BASE}/${REC}`,
+      `${AREA}/${REC}`,
     );
     expect(await screen.findByText('Vorschlag · zu prüfen')).toBeTruthy();
     expect(screen.getByText('MRE: nicht übertragen')).toBeTruthy();
@@ -341,7 +352,7 @@ describe('the three separate confirmations in one flow (ui-guide.md §6.6, §4.4
         [COMMAND('confirm')]: [() => json(200, confirmed())],
         [COMMAND('write-back-to-mre')]: [() => json(200, written())],
       },
-      `${BASE}/${REC}`,
+      `${AREA}/${REC}`,
     );
     await screen.findByRole('button', { name: 'Zuordnung bestätigen' });
     click('Zuordnung bestätigen');
@@ -357,7 +368,7 @@ describe('the three separate confirmations in one flow (ui-guide.md §6.6, §4.4
   });
 
   it('a detail of another Realm is not shown and offers nothing; a command answer of another Realm is refused', async () => {
-    area({ [DETAIL]: [() => json(200, read({ mreRealmId: REALM_B }))] }, `${BASE}/${REC}`);
+    area({ [DETAIL]: [() => json(200, read({ mreRealmId: REALM_B }))] }, `${AREA}/${REC}`);
     expect(await screen.findByText('Antwort eines anderen Bestands')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /bestätigen|übertragen|aufheben|entfernen/ })).toBeNull();
     cleanup();
@@ -367,7 +378,7 @@ describe('the three separate confirmations in one flow (ui-guide.md §6.6, §4.4
         [TX_GET]: [() => json(200, detail({ status: 'CONFIRMED' }))],
         [COMMAND('write-back-to-mre')]: [() => json(200, written({ mreRealmId: REALM_B }))],
       },
-      `${BASE}/${REC}`,
+      `${AREA}/${REC}`,
     );
     await screen.findByRole('button', { name: 'An MRE übertragen' });
     click('An MRE übertragen');
@@ -380,20 +391,20 @@ describe('the three separate confirmations in one flow (ui-guide.md §6.6, §4.4
   it('the Transaction is named from its own read; a refused read keeps the id and the link', async () => {
     area(
       { [DETAIL]: [() => json(200, read())], [TX_GET]: [() => json(200, detail({ status: 'CONFIRMED', counterpartyNameRaw: 'Erika Beispiel' }))] },
-      `${BASE}/${REC}`,
+      `${AREA}/${REC}`,
     );
     expect(await screen.findByText(/Erika Beispiel · Miete Maerz Testwohnung/)).toBeTruthy();
     expect(screen.getByText('Mieter in MRE')).toBeTruthy();
     expect(screen.getByText(TENANT)).toBeTruthy();
     cleanup();
-    area({ [DETAIL]: [() => json(200, read())], [TX_GET]: [() => envelope(404, 'NOT_FOUND')] }, `${BASE}/${REC}`);
+    area({ [DETAIL]: [() => json(200, read())], [TX_GET]: [() => envelope(404, 'NOT_FOUND')] }, `${AREA}/${REC}`);
     expect(await screen.findByText('Buchung nicht gefunden oder nicht zugänglich')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Buchung öffnen' }).getAttribute('href')).toBe(`/cockpit/r/${REALM_A}/buchungen/${TX}`);
   });
 });
 
 describe('the coverage of a term (ui-guide.md §6.6; api-design.md §37.2)', () => {
-  const at = `${BASE}/termin/${TENANT}/${TERM}`;
+  const at = `${AREA}/termin/${TENANT}/${TERM}`;
   it('AVAILABLE: DE matches and MRE payments side by side, never summed; coverage and open amount with their source', async () => {
     area({ [TERM_GET]: [() => json(200, termCoverage())] }, at);
     const de = await screen.findByRole('region', { name: 'Aus bestätigten Buchungen (DE)' });

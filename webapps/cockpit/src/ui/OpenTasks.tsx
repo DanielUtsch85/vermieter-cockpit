@@ -2,7 +2,7 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import type { DeClient } from '../api/client';
 import { countOpenImports, countOpenRemovals, countOpenRent, countOpenTransactions, OPEN_REMOVAL, OPEN_RENT, OPEN_TRANSACTIONS } from '../api/open-tasks';
 import { realmKey } from '../query';
-import { AREAS, areaPath, type Area, type AreaId } from '../routing';
+import { AREAS, areaPath, rentListPath, type Area, type AreaId } from '../routing';
 import { toSearch } from '../transactions/list-params';
 import { historySearch } from './imports/ImportHistory';
 import { Link } from './Link';
@@ -34,12 +34,8 @@ export function openTaskLinks(realmId: string) {
   return {
     imports: areaPath(realmId, area('import'), historySearch({ page: 1, openOnly: true, financialAccountId: undefined })),
     transactions: areaPath(realmId, area('buchungen'), toSearch({ filters: { ...OPEN_TRANSACTIONS }, page: '1', pageSize: '50' })),
-    rent: areaPath(realmId, area('mietabgleich'), rentListSearch({ status: OPEN_RENT.status, mreWriteBackState: OPEN_RENT.mreWriteBackState, page: 1 })),
-    removal: areaPath(
-      realmId,
-      area('mietabgleich'),
-      rentListSearch({ status: OPEN_REMOVAL.status, mreWriteBackState: OPEN_REMOVAL.mreWriteBackState, page: 1 }),
-    ),
+    rent: rentListPath(realmId, rentListSearch({ status: OPEN_RENT.status, mreWriteBackState: OPEN_RENT.mreWriteBackState, page: 1 })),
+    removal: rentListPath(realmId, rentListSearch({ status: OPEN_REMOVAL.status, mreWriteBackState: OPEN_REMOVAL.mreWriteBackState, page: 1 })),
   };
 }
 

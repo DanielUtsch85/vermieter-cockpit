@@ -31,12 +31,14 @@ export function RealmPage(props: {
   readonly transactionId?: string | undefined;
   /** An import of the Import area (`…/import/<importBatchId>`). */
   readonly importBatchId?: string | undefined;
-  /** A rent reconciliation of the Mietabgleich area (`…/mietabgleich/<reconciliationId>`). */
+  /** A rent reconciliation of the area „Mieten“ (`…/mieten/<reconciliationId>`). */
   readonly reconciliationId?: string | undefined;
-  /** An MRE rent term of the Mietabgleich area (`…/mietabgleich/termin/<mreTenantId>/<mreRentTerm>`). */
+  /** An MRE rent term of the area „Mieten“ (`…/mieten/termin/<mreTenantId>/<mreRentTerm>`). */
   readonly rentTerm?: RentTermKey | undefined;
-  /** The month of the Mietabgleich's „Monatsübersicht“ (`…/mietabgleich/monat/<YYYY-MM>`; Issue #440). */
+  /** The month of the „Monatsübersicht“ (`…/mieten/monat/<YYYY-MM>`; Issue #440). */
   readonly rentMonth?: string | undefined;
+  /** „Abgleich“ under „Mieten“ (`…/mieten/abgleich`; api-design.md §37.10). */
+  readonly rentList?: boolean | undefined;
   /** A setup page of the overview (`…/einrichtung/konto`, `…/einrichtung/objekte`; Issue #365). */
   readonly setup?: SetupPage | undefined;
   /** A Loan of the Finanzierung area and its tab (`…/finanzierung/<loanId>[/konditionen|/zuordnung]`; Issue #409). */
@@ -85,6 +87,7 @@ function AreaContent(props: {
   readonly reconciliationId?: string | undefined;
   readonly rentTerm?: RentTermKey | undefined;
   readonly rentMonth?: string | undefined;
+  readonly rentList?: boolean | undefined;
   readonly setup?: SetupPage | undefined;
   readonly loanId?: string | undefined;
   readonly loanTab?: LoanTab | undefined;
@@ -115,7 +118,7 @@ function AreaContent(props: {
       );
     case 'import':
       return <ImportArea client={props.client} realmId={props.realmId} epoch={props.epoch} importBatchId={props.importBatchId} search={props.search ?? ''} />;
-    case 'mietabgleich':
+    case 'mieten':
       return (
         <RentArea
           client={props.client}
@@ -124,6 +127,7 @@ function AreaContent(props: {
           reconciliationId={props.reconciliationId}
           rentTerm={props.rentTerm}
           rentMonth={props.rentMonth}
+          rentList={props.rentList}
           search={props.search ?? ''}
           realmName={props.realmName}
           readTenantNames={(signal) => listMreTenantNames(session, props.realmId, undefined, signal)}

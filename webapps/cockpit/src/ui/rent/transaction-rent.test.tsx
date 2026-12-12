@@ -50,7 +50,7 @@ describe('step 6: the rent reconciliations of a Transaction (ui-guide.md §6.6, 
     const list = within(section).getByRole('list', { name: 'Mietzuordnungen der Buchung' });
     expect(within(list).getByText('Zuordnung bestätigt')).toBeTruthy();
     expect(within(list).getByText('MRE: nicht übertragen')).toBeTruthy();
-    expect(within(list).getByRole('link', { name: 'Zuordnung öffnen' }).getAttribute('href')).toBe(`/cockpit/r/${REALM_A}/mietabgleich/${REC}`);
+    expect(within(list).getByRole('link', { name: 'Zuordnung öffnen' }).getAttribute('href')).toBe(`/cockpit/r/${REALM_A}/mieten/${REC}`);
     await act(async () => {
       await queryClient.invalidateQueries({ queryKey: rentKeys.all(REALM_A, 1) });
     });

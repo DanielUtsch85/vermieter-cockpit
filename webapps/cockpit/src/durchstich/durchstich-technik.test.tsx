@@ -7,7 +7,7 @@ import {
   go,
   IMPORT,
   importCsv,
-  MIETABGLEICH,
+  ABGLEICH,
   openApp,
   openTransaction,
   resolveCreate,
@@ -95,7 +95,7 @@ describe('no If-Match and no ETag in the visible text (Issue #352, point 3)', ()
     await expectNoTechnicalText('reversal step');
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
 
-    await go(MIETABGLEICH);
+    await go(ABGLEICH);
     await suggestOctober();
     await screen.findByText('1 neuer Vorschlag für 2026-10 bis 2026-10.');
     await expectNoTechnicalText('rent suggestions');

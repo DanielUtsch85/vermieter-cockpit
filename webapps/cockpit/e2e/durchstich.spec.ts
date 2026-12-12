@@ -35,9 +35,10 @@ import {
 const NBSP = ' ';
 const euro = (amount: string) => `${amount}${NBSP}€`;
 
-async function nav(page: Page, area: 'Buchungen' | 'Import' | 'Mietabgleich' | 'Finanzierung') {
+/** „Mieten“ opens on the month overview of the current month (api-design.md §37.10 rule 1); the other areas on their own page. */
+async function nav(page: Page, area: 'Buchungen' | 'Import' | 'Mieten' | 'Finanzierung') {
   await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: area }).click();
-  await expect(page.getByRole('heading', { level: 1, name: area })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: area === 'Mieten' ? 'Monatsübersicht' : area, exact: true })).toBeVisible();
 }
 
 async function openOverview(page: Page) {
@@ -272,8 +273,11 @@ test('import, review items, split from the MRE proposal, confirm, rent suggestio
   expect(excel.text).toContain(';850,00;850,00;EUR;CONFIRMED;BANK_CSV;Miete Oktober Testwohnung;');
   await expect(page.getByText(/^Heruntergeladen: kassenbuch-.*-excel-de\.csv, 1 Buchung\.$/)).toBeVisible();
 
-  // Step 6: suggest October, confirm the one suggestion, then write it back to MRE as its own step.
-  await nav(page, 'Mietabgleich');
+  // Step 6: suggest October, confirm the one suggestion, then write it back to MRE as its own step. „Abgleich“ is the
+  // sub-page of „Mieten“ (§37.10).
+  await nav(page, 'Mieten');
+  await page.getByRole('link', { name: 'Abgleich', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Abgleich', exact: true })).toBeFocused();
   await page.getByLabel('Erster Monat').fill('2026-10');
   await page.getByLabel('Letzter Monat').fill('2026-10');
   await page.getByRole('button', { name: 'Vorschläge ermitteln' }).click();
@@ -304,8 +308,13 @@ test('import, review items, split from the MRE proposal, confirm, rent suggestio
   page.off('request', watch);
   expect(commandsSent).toEqual([]);
   await rentTask.getByRole('link', { name: 'Übertragung an MRE ausstehend' }).click();
-  await expect(page).toHaveURL(/\/mietabgleich\?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN%2CFAILED$/);
+  await expect(page).toHaveURL(/\/mieten\/abgleich\?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN%2CFAILED$/);
   const pendingList = page.getByRole('list', { name: /^Zuordnungen, Seite 1 von 1/ });
+  await expect(pendingList.getByRole('listitem')).toHaveCount(1);
+  // §37.10 rule 1: an old bookmark of the list, with the same filter, is forwarded in the cockpit, the query unchanged.
+  await page.goto(`${realmPath(W, 'mietabgleich')}?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN%2CFAILED`);
+  await expect(page).toHaveURL(/\/mieten\/abgleich\?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN%2CFAILED$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Abgleich', exact: true })).toBeVisible();
   await expect(pendingList.getByRole('listitem')).toHaveCount(1);
   await pendingList.getByRole('link', { name: 'Zuordnung öffnen' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Zuordnung' })).toBeFocused();
@@ -326,7 +335,7 @@ test('import, review items, split from the MRE proposal, confirm, rent suggestio
     '0 bestätigte Zuordnungen nicht an MRE übertragen',
   );
 
-  // Issue #440 (api-design.md §37.8) and VC-X-94 (§37.9): the „Monatsübersicht“ is linked from the Mietabgleich and shows
+  // Issue #440 (api-design.md §37.8) and VC-X-94 (§37.9): the „Monatsübersicht“ is the landing page of „Mieten“ and shows
   // a month's terms read-only. October has two Tenants: the seed's, matched in DE and paid in MRE through the write-back
   // above, and a second one, unpaid in both. The names come from MRE's tenant list in the browser and never reach DE.
   const second = await addSecondTenant(s);
@@ -336,10 +345,9 @@ test('import, review items, split from the MRE proposal, confirm, rent suggestio
   };
   page.on('request', watch);
   page.on('request', recordDe);
-  await nav(page, 'Mietabgleich');
-  await page.getByRole('link', { name: 'Monatsübersicht', exact: true }).click();
+  await nav(page, 'Mieten');
   await expect(page.getByRole('heading', { level: 1, name: 'Monatsübersicht', exact: true })).toBeFocused();
-  await page.goto(realmPath(W, 'mietabgleich/monat/2026-10'));
+  await page.goto(realmPath(W, 'mieten/monat/2026-10'));
   const october = page.getByRole('list', { name: 'Miettermine Oktober 2026', exact: true });
   await expect(page.getByText('1 von 2 Terminen offen', { exact: true })).toBeVisible();
   await expect(october.getByRole('listitem')).toHaveCount(2);
@@ -362,13 +370,13 @@ test('import, review items, split from the MRE proposal, confirm, rent suggestio
   await expect(october.getByRole('listitem')).toHaveCount(1);
   await page.getByRole('searchbox').fill('');
   await page.getByRole('link', { name: 'gedeckt', exact: true }).click();
-  await expect(page).toHaveURL(/\/mietabgleich\/monat\/2026-10\?deckung=gedeckt$/);
+  await expect(page).toHaveURL(/\/mieten\/monat\/2026-10\?deckung=gedeckt$/);
   await expect(october.getByRole('listitem')).toHaveCount(1);
   await expect(october.getByRole('listitem')).toContainText('E2E Mieterin');
   await expectNoSideScroll(page, 'month overview');
   await page.getByRole('link', { name: 'Nächster Monat', exact: true }).click();
-  await expect(page).toHaveURL(/\/mietabgleich\/monat\/2026-11\?deckung=gedeckt$/);
-  await page.goto(realmPath(W, 'mietabgleich/monat/2026-11'));
+  await expect(page).toHaveURL(/\/mieten\/monat\/2026-11\?deckung=gedeckt$/);
+  await page.goto(realmPath(W, 'mieten/monat/2026-11'));
   const november = page.getByRole('list', { name: 'Miettermine November 2026', exact: true });
   await expect(page.getByText('2 von 2 Terminen offen', { exact: true })).toBeVisible();
   const novemberOwn = november.getByRole('listitem').filter({ hasText: 'E2E Mieterin' });

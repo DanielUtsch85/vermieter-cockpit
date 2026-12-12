@@ -11,7 +11,7 @@ import {
   go,
   IMPORT,
   importCsv,
-  MIETABGLEICH,
+  ABGLEICH,
   mreWrite,
   openApp,
   openTransaction,
@@ -115,12 +115,16 @@ describe('page titles, breadcrumbs and focus (Issue #353 des Projektinhabers, 20
 
     await go(rentTermPath(REALM_A, { mreTenantId: TENANT, mreRentTerm: TERM_OCT }));
     expect(h1().textContent).toBe('Abdeckung eines Termins');
-    expect(document.title).toBe(`Abdeckung eines Termins · Mietabgleich · ${REALM} · Vermieter Cockpit`);
-    expect(within(crumbs() ?? document.body).getByRole('link', { name: 'Mietabgleich' })).toBeTruthy();
+    expect(document.title).toBe(`Abdeckung eines Termins · Mieten · ${REALM} · Vermieter Cockpit`);
+    expect(within(crumbs() ?? document.body).getByRole('link', { name: 'Mieten' })).toBeTruthy();
 
-    await go(MIETABGLEICH);
-    expect(h1().textContent).toBe('Mietabgleich');
-    expect(crumbs()).toBeNull();
+    // „Mieten“ (api-design.md §37.10): „Abgleich“ and the month overview are sub-pages with their own titles.
+    await go(ABGLEICH);
+    expect(h1().textContent).toBe('Abgleich');
+    expect(document.title).toBe(`Abgleich · Mieten · ${REALM} · Vermieter Cockpit`);
+    await go(ABGLEICH.slice(0, -'/abgleich'.length));
+    expect(h1().textContent).toBe('Monatsübersicht');
+    expect(within(crumbs() ?? document.body).getByRole('link', { name: 'Mieten' })).toBeTruthy();
   });
 });
 
@@ -194,10 +198,10 @@ describe('heading order on every page of the walk (Issue #353 des Projektinhaber
     await expectOutline('reversal step', 'Buchung vom 01.10.2026');
     click('Abbrechen');
 
-    await go(MIETABGLEICH);
+    await go(ABGLEICH);
     await suggestOctober();
     await screen.findByText('1 neuer Vorschlag für 2026-10 bis 2026-10.');
-    await expectOutline('rent list', 'Mietabgleich');
+    await expectOutline('rent list', 'Abgleich');
     fireEvent.click(within(screen.getByRole('list', { name: 'Neue Vorschläge' })).getByRole('link', { name: 'Vorschlag prüfen' }), { button: 0 });
     await screen.findByRole('button', { name: 'Zuordnung bestätigen' });
     await expectOutline('suggestion', 'Zuordnung');
