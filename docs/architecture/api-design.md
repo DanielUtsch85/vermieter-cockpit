@@ -3751,7 +3751,9 @@ Code PR (1), #473: the rename only, as decision 11 says. No backend change, no r
    - `durchstich/durchstich-mieten.test.tsx`: the App against the fake backend, one case per row. The bare old path with the task filter lands on „Abgleich“ with the filter sent and no month read.
    - The browser run (`e2e/durchstich.spec.ts`) follows the new paths and opens one old bookmark of the list.
    - Mutations 9 and 11, and three more (any old path forwarded, the address not replaced, the task link to `…/mieten`), each turned tests red.
-5. **Not yet:** `ui-guide.md` §3.1 waits for the owner's go.
+5. **ui-guide.md:** §3.1 names „Mieten“ with its sub-pages „Monatsübersicht“ (`…/mieten`) and „Abgleich“ (`…/mieten/abgleich`); §6.6 gives the new month path and says that the old paths are forwarded. „Mieter“ and „Objekte“ come into §3.1 with PRs (2) and (3), when the pages exist. The owner's go (verbatim):
+
+   > Ja. #473 darf in ui-guide §3.1 „Mietabgleich“ durch „Mieten“ ersetzen und „Monatsübersicht“ (Einstieg, `…/mieten`) sowie „Abgleich“ (`…/mieten/abgleich`) als Unterseiten eintragen. Das folgt direkt aus Frage 1 zu §37.10. […] In §6.6 den Pfad `…/mietabgleich/monat/<JJJJ-MM>` auf `…/mieten/monat/<JJJJ-MM>` umstellen und in einem Satz sagen, dass die alten `mietabgleich`-Pfade im Router weitergeleitet werden. […] „Mieter“ und „Objekte“ noch nicht in §3.1 aufnehmen; die kommen mit PR (2) und (3), wenn die Seiten existieren. §3.1 beschreibt, was gebaut ist, nicht was geplant ist. (Entscheidung des Projektinhabers, 2026-12-12)
 
 # 38. Rent Match Suggestion
 
