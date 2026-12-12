@@ -3428,7 +3428,7 @@ Paths are relative to `services/de-backend/src/` unless named otherwise.
 
 ## 37.10 Tenants and properties in the Cockpit: step 2 of way C, read-only, with the rent history (VC-X-97, specified, decided: no migration)
 
-**Status:** **specified, decided** (VC-X-97, spec PR #469). This is step 2 of the order in ADR-046's amendment (VC-X-88): „the lists of tenants and properties and their details read-only, with the rent history“. Nothing is built. The owner decided the eleven open questions on 2026-12-12, questions 1 to 10 as proposed with additions and question 11 otherwise (three code PRs); see "Decided (Entscheidung des Projektinhabers, 2026-12-12)" at the end. The rules below are the proposals as decided, changed where that subsection says so. The code PRs follow, in the order of decision 11.
+**Status:** **specified, decided** (VC-X-97, spec PR #469). This is step 2 of the order in ADR-046's amendment (VC-X-88): „the lists of tenants and properties and their details read-only, with the rent history“. **Code PR (1), the rename, is implemented in #473**; see "As implemented (VC-X-97, PR (1))" at the end. PRs (2) and (3) are not built. The owner decided the eleven open questions on 2026-12-12, questions 1 to 10 as proposed with additions and question 11 otherwise (three code PRs); see "Decided (Entscheidung des Projektinhabers, 2026-12-12)" at the end. The rules below are the proposals as decided, changed where that subsection says so. The code PRs follow, in the order of decision 11.
 
 **What it adds:**
 - Pages in the cockpit:
@@ -3732,6 +3732,26 @@ What changed against the proposals (each written into the rules above):
    3. the property list and detail.
 
    `docs/development/ui-guide.md` §3.1 moves with PR (1), and only with the owner's go.
+
+### As implemented (VC-X-97, PR (1))
+
+Code PR (1), #473: the rename only, as decision 11 says. No backend change, no route, no migration; `BACKEND_PIN` and `USED_ROUTES` unchanged.
+
+1. **Navigation** (`webapps/cockpit/src/routing.ts`):
+   - The area is `mieten`, label „Mieten“.
+   - `…/mieten` shows the month overview of the current month (Europe/Berlin, `currentMonth`).
+   - `…/mieten/abgleich` is the list with the suggestions, page title „Abgleich“; `abgleich/<anything>` is not found.
+   - The month overview links „Abgleich“, and „Abgleich“ links „Monatsübersicht“.
+2. **Forwards:**
+   - `forwardedPath` maps each row of rule 1's table, the query unchanged, and nothing else.
+   - `App` shows the new page at once and replaces the address with `history.replaceState`, so no history entry is added.
+3. **Links:** `rentListPath` builds `…/mieten/abgleich?…`. „Offene Aufgaben“ use it for both rent tasks; the other links move with `reconciliationPath`, `rentTermPath` and `rentMonthPath`.
+4. **Tests:**
+   - `routing.test.ts`: every row of the table, with and without a query, and the paths that are not forwarded.
+   - `durchstich/durchstich-mieten.test.tsx`: the App against the fake backend, one case per row. The bare old path with the task filter lands on „Abgleich“ with the filter sent and no month read.
+   - The browser run (`e2e/durchstich.spec.ts`) follows the new paths and opens one old bookmark of the list.
+   - Mutations 9 and 11, and three more (any old path forwarded, the address not replaced, the task link to `…/mieten`), each turned tests red.
+5. **Not yet:** `ui-guide.md` §3.1 waits for the owner's go.
 
 # 38. Rent Match Suggestion
 
