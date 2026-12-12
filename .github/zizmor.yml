@@ -2,9 +2,9 @@
 # Every entry here is one rule at one place, with the reason.
 rules:
   dependabot-cooldown:
-    ignore:
-      # zizmor asks for a cooldown of at least 7 days before Dependabot proposes a new release (time for a malicious
-      # release to be found and pulled). The update rhythm of .github/dependabot.yml is a decision of the project owner
-      # (#291, 2026-11-07; #303, 2026-11-09); a cooldown changes it and is left to the owner (open decision in
-      # ci-checks.md, VC-X-84 part 4). Remove this entry once a cooldown is configured or declined.
-      - dependabot.yml
+    config:
+      # zizmor asks for at least 7 days by default. The project owner set 4 days for every entry of
+      # .github/dependabot.yml (VC-X-84 part 4; Entscheidung des Projektinhabers, 2026-12-12: one installation, lockfile
+      # pins and green CI are the net; the waiting time only guards against a version pulled within days, and four are
+      # enough). The rule stays on: an entry without a cooldown, or with less than 4 days, is still a finding.
+      days: 4
