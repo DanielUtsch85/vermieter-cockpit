@@ -331,6 +331,12 @@ function HistoryRows({ realmId, mreTenantId, items }: { readonly realmId: string
             {'Soll laut MRE: '}
             <MoneyText money={i.amountDue} missing="unbekannt" />
           </span>
+          {/* DE's side, shown whatever MRE answered (BR-MRE-004, §37.10 edge case 8): what is matched, and how often. */}
+          <span data-field="zugeordnet">
+            {'Zugeordnet (Bankabgleich): '}
+            <MoneyText money={i.matchedTotal} />
+            {i.reconciliationCount > 0 && ` (${i.reconciliationCount} ${i.reconciliationCount === 1 ? 'Zuordnung' : 'Zuordnungen'})`}
+          </span>
           {/* Two values of their own under their own labels, never merged (§37.10 "Amounts stay apart"). */}
           <span data-field="deckung">{`Deckung (Bankabgleich): ${coverageShortText(i.coverage)}`}</span>
           <span data-field="mre-stand">

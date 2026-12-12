@@ -263,6 +263,7 @@ describe('the Tenant detail (§37.10 rules 3, 4 and 8)', () => {
     expect(march).toContain('Deckung (Bankabgleich): Teilweise zugeordnet');
     expect(march).toContain('Stand laut MRE: bezahlt, gezahlt 850,00 € von 850,00 €');
     expect(march).toContain('Soll laut MRE: 850,00 €');
+    expect(march).toContain('Zugeordnet (Bankabgleich): 300,00 € (1 Zuordnung)');
     expect(
       within(years[0] as HTMLElement)
         .getByRole('link', { name: 'Termin öffnen' })
@@ -291,13 +292,42 @@ describe('the Tenant detail (§37.10 rules 3, 4 and 8)', () => {
     const deOnly = tenantHistory().items.map((i) => ({ ...i, inMre: null, amountDue: null, openAmount: null, coverage: null, mre: null }));
     detail(tenantHistory({ mreStatus: 'UNAVAILABLE', items: deOnly }));
     expect(await screen.findByText(/MRE ist gerade nicht erreichbar: Gezeigt werden nur die Zuordnungen von DE/)).toBeTruthy();
-    expect(plain(screen.getByRole('region', { name: 'Mietgeschichte' }).textContent)).not.toContain('bezahlt');
+    const history = screen.getByRole('region', { name: 'Mietgeschichte' });
+    expect(plain(history.textContent)).not.toContain('bezahlt');
+    // The DE side the notice promises: each term's matched sum and count, without MRE (BR-MRE-004, edge case 8).
+    const rows = within(history)
+      .getAllByRole('listitem')
+      .map((row) => plain(row.textContent));
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain('Termin 01.03.2026');
+    expect(rows[0]).toContain('Zugeordnet (Bankabgleich): 300,00 € (1 Zuordnung)');
+    expect(rows[0]).toContain('Deckung (Bankabgleich): Deckung unbekannt');
+    expect(rows[1]).toContain('Termin 01.12.2025');
+    expect(rows[1]).toContain('Zugeordnet (Bankabgleich): 100,00 € (1 Zuordnung)');
   });
 
-  it('NOT_RETURNED: the notice that MRE lists no term for the Tenant', async () => {
-    detail(tenantHistory({ mreStatus: 'NOT_RETURNED', items: [] }));
+  it('NOT_RETURNED: the notice that MRE lists no term for the Tenant, and DE’s matches with their sum', async () => {
+    const [, , deOnly] = tenantHistory().items;
+    if (deOnly === undefined) throw new Error('fixture');
+    detail(
+      tenantHistory({
+        mreStatus: 'NOT_RETURNED',
+        items: [{ ...deOnly, inMre: null, reconciliationCount: 2, matchedTotal: { amount: '1700.00', currency: 'EUR' } }],
+      }),
+    );
     expect(await screen.findByText('MRE liefert für diesen Mieter keine Termine: Gezeigt werden nur die Zuordnungen von DE.')).toBeTruthy();
-    expect(screen.getByText('Keine Termine.')).toBeTruthy();
+    const history = screen.getByRole('region', { name: 'Mietgeschichte' });
+    const rows = within(history)
+      .getAllByRole('listitem')
+      .map((row) => plain(row.textContent));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toContain('Termin 01.12.2025');
+    expect(rows[0]).toContain('Zugeordnet (Bankabgleich): 1.700,00 € (2 Zuordnungen)');
+  });
+
+  it('NOT_RETURNED without any DE match: „Keine Termine.“', async () => {
+    detail(tenantHistory({ mreStatus: 'NOT_RETURNED', items: [] }));
+    expect(await screen.findByText('Keine Termine.')).toBeTruthy();
   });
 
   it('a discount other than zero is shown as „Nachlass laut MRE“ (decision 4)', async () => {
