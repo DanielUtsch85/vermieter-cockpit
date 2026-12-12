@@ -3,6 +3,7 @@ import { USED_ROUTES } from '../gate/backend-pin';
 import {
   confirmed,
   monthTerms,
+  tenantHistory,
   reconciliation,
   read,
   REC,
@@ -28,6 +29,7 @@ import {
   getMonthTerms,
   getReconciliation,
   getSplitProposal,
+  getTenantHistory,
   getTenantTerms,
   getTermCoverage,
   getTransactionRentCoverage,
@@ -291,6 +293,43 @@ function routeOf(call: Pick<Call, 'url' | 'method'>): string | undefined {
   return used === undefined ? undefined : `${used[0]} ${used[1]}`;
 }
 
+describe('VC-X-97: GET /rent-reconciliations/tenants/{mreTenantId}/history (api-design.md §37.10 rule 4)', () => {
+  it('its own path, no query and no body; the answer as it came', async () => {
+    const { client: de, calls } = client(json(200, tenantHistory()));
+    expect(await getTenantHistory(de, TENANT)).toEqual(tenantHistory());
+    expect(calls[0]?.url).toBe(`/api/v1/rent-reconciliations/tenants/${TENANT}/history`);
+    expect(calls[0]?.method).toBe('GET');
+    expect(calls[0]?.body).toBeUndefined();
+    expectCommon(calls[0]);
+  });
+
+  it('NOT_RETURNED and UNAVAILABLE: DE matches only, no MRE value', async () => {
+    const deOnly = tenantHistory().items.map((i) => ({ ...i, inMre: null, amountDue: null, openAmount: null, coverage: null, mre: null }));
+    const { client: de } = client(
+      json(200, tenantHistory({ mreStatus: 'UNAVAILABLE', items: deOnly })),
+      json(200, tenantHistory({ mreStatus: 'NOT_RETURNED', items: [] })),
+    );
+    expect((await getTenantHistory(de, TENANT)).items).toHaveLength(3);
+    expect((await getTenantHistory(de, TENANT)).items).toEqual([]);
+  });
+
+  it('another Tenant, a term twice or out of order, a month that is not its key, MRE values without MRE are refused', async () => {
+    const [newest, middle, oldest] = tenantHistory().items;
+    if (newest === undefined || middle === undefined || oldest === undefined) throw new Error('fixture');
+    const { client: de } = client(
+      json(200, tenantHistory({ mreTenantId: '64b7f0c2a1b2c3d4e5f60799' })),
+      json(200, tenantHistory({ items: [newest, newest] })),
+      json(200, tenantHistory({ items: [oldest, newest] })),
+      json(200, tenantHistory({ items: [{ ...middle, month: '2026-04' }] })),
+      json(200, tenantHistory({ items: [{ ...middle, mreRentTerm: '202603' }] })),
+      json(200, tenantHistory({ mreStatus: 'UNAVAILABLE', items: [middle] })),
+      json(200, tenantHistory({ items: [{ ...middle, mre: null }] })),
+      json(200, tenantHistory({ items: [{ ...oldest, mre: middle.mre }] })),
+    );
+    for (let n = 0; n < 8; n += 1) await expect(getTenantHistory(de, TENANT)).rejects.toMatchObject({ code: CLIENT_CODES.unexpected });
+  });
+});
+
 describe('integration gate: step 6 calls only routes of the pinned inventory', () => {
   it('every request of step 6 is a route of USED_ROUTES, and every rent route there is used', async () => {
     const { client: de, calls } = client(
@@ -309,6 +348,7 @@ describe('integration gate: step 6 calls only routes of the pinned inventory', (
       json(200, { items: [rentTenant()], page: 1, pageSize: 200, total: 1 }),
       json(200, tenantTerms()),
       json(200, monthTerms()),
+      json(200, tenantHistory()),
     );
     await suggestReconciliations(de, { from: '2026-03', to: '2026-04' });
     await listReconciliations(de, { status: undefined, page: 1 });
@@ -327,17 +367,20 @@ describe('integration gate: step 6 calls only routes of the pinned inventory', (
     await getTenantTerms(de, TENANT, { from: '2026-01', to: '2026-04' });
     // #440 (§37.8): two segments after `/rent-reconciliations/`, never `…/:reconciliationId`.
     await getMonthTerms(de, '2026-03');
+    // §37.10 rule 4 (VC-X-97): three segments after `/rent-reconciliations/`, never `…/terms/…` or `…/:reconciliationId`.
+    await getTenantHistory(de, TENANT);
     const reached = calls.map(routeOf);
     expect(reached).not.toContain(undefined);
     const rent = USED_ROUTES.filter(([, path]) => path.includes('rent-reconciliations')).map(([method, path]) => `${method} ${path}`);
     expect(new Set(reached)).toEqual(new Set(rent));
-    expect(rent).toHaveLength(15);
-    expect(reached.slice(-5)).toEqual([
+    expect(rent).toHaveLength(16);
+    expect(reached.slice(-6)).toEqual([
       'GET /api/v1/rent-reconciliations/split-proposal',
       'POST /api/v1/rent-reconciliations',
       'GET /api/v1/rent-reconciliations/tenants',
       'GET /api/v1/rent-reconciliations/terms/:mreTenantId',
       'GET /api/v1/rent-reconciliations/months/:month',
+      'GET /api/v1/rent-reconciliations/tenants/:mreTenantId/history',
     ]);
   });
 

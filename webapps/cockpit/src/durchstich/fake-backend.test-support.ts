@@ -62,6 +62,11 @@ export interface Backend {
   /** Whether MRE answers (term reads, write-back, removal); its authenticator stays reachable. */
   mreUp: boolean;
   /**
+   * MRE's `GET /api/v2/tenants` of Realm A, as `toOccupantData` answers it (§37.10); undefined: not served (the month
+   * overview then shows its notice, as before).
+   */
+  mreTenants: Record<string, unknown>[] | undefined;
+  /**
    * The suggest run's rule (fake-rent.test-support.ts): `ANY_AMOUNT`, the walk's simplification of step 7 (default), or
    * `EXACT`, §37.3's exact fit on the terms the fake knows (step 8: partial and collective payments are not suggested).
    */
@@ -515,6 +520,7 @@ export function createBackend(real: RealMappings): Backend {
     termKey,
     tenantList,
     tenantTerms,
+    tenantHistory,
   } = createRentFake({
     real,
     transactions,
@@ -605,6 +611,8 @@ export function createBackend(real: RealMappings): Backend {
     if (financed !== undefined) return financed;
     if (method === 'GET' && head === 'rent-reconciliations' && id === 'split-proposal' && sub === undefined) return splitProposal(realm, search);
     if (method === 'GET' && head === 'rent-reconciliations' && id === 'tenants' && sub === undefined) return tenantList(realm, search);
+    if (method === 'GET' && head === 'rent-reconciliations' && id === 'tenants' && rest.length === 1 && rest[0] === 'history')
+      return tenantHistory(realm, sub ?? '', search);
     if (method === 'GET' && head === 'rent-reconciliations' && id === 'terms' && rest.length === 0) return tenantTerms(realm, sub ?? '', search);
     if (method === 'GET' && head === 'rent-reconciliations' && id === 'terms') return termCoverage(realm, sub ?? '', rest[0] ?? '');
     if (head === 'transactions') {
@@ -647,6 +655,11 @@ export function createBackend(real: RealMappings): Backend {
       ]);
     }
     if (url.pathname === '/api/v2/properties') return setup.mreList(headers.get('organizationid'), backend.mreUp);
+    // MRE's own Tenant list (§37.9 rule 2, §37.10 rules 2 and 3), Realm A's only, when a test gives one.
+    if (url.pathname === '/api/v2/tenants' && backend.mreTenants !== undefined) {
+      if (!backend.mreUp) return unreachable();
+      return json(200, headers.get('organizationid') === REALM_A ? backend.mreTenants : []);
+    }
     if (!backend.guardUp) return envelope(503, 'EXTERNAL_SYSTEM_ERROR', undefined, { 'retry-after': '5' });
     const realm = headers.get('organizationid') ?? '';
     if (forbidden.has(realm)) return envelope(403, 'FORBIDDEN');
@@ -691,6 +704,7 @@ export function createBackend(real: RealMappings): Backend {
       for (const [id, t] of transactions) if (t.mreRealmId === REALM_A) transactions.delete(id);
     },
     mreUp: true,
+    mreTenants: undefined,
     suggestRule: 'ANY_AMOUNT',
     addMreTerm: (tenant, term, lease) => {
       const [rent, charges, adjustments] = [eur(lease.rent), eur(lease.charges), eur(lease.adjustments ?? '0.00')];

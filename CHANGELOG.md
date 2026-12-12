@@ -10,6 +10,7 @@ Planned (proposal, not yet decided by the owner; [`docs/development/release.md`]
 
 ### Added
 
+- Cockpit: neuer Bereich „Mieter“ nach „Mieten“ (api-design §37.10, VC-X-97): die Mieter aus MRE, nur lesend, mit Filter „Laufend · Beendet · Alle“ und Suche nach Name; im Detail Mietvertrag, Kontakt und die Mietgeschichte mit Deckung und Stand laut MRE je Termin. Ändern bleibt in MRE („In MRE öffnen“). Die API hat dafür `GET /api/v1/rent-reconciliations/tenants/{mreTenantId}/history`.
 - Contribution guidelines for external contributors, security policy, code of conduct, issue and pull request templates.
 - `docs/STATUS.md` as the one place for the project status; `docs/README.md` as the documentation index; a German README (`README.de.md`).
 - A release process with version scheme and tagging steps (`docs/development/release.md`), as a proposal.

@@ -34,6 +34,7 @@ function fakeClient(behaviour: 'ok' | MreClientError = 'ok'): MreClient & { call
     rentTermExists: async () => false,
     readRentTerm: async () => undefined,
     listRentTerms: async () => [],
+    listTenantRents: async () => undefined,
     readRentTermForWriteBack: async () => undefined,
     writeRentTermPayments: async () => ({ kind: 'REFUSED', status: 500 }),
   };
@@ -97,6 +98,7 @@ describe('verifyMrePrincipal', () => {
       rentTermExists: async () => false,
       readRentTerm: async () => undefined,
       listRentTerms: async () => [],
+      listTenantRents: async () => undefined,
       readRentTermForWriteBack: async () => undefined,
       writeRentTermPayments: async () => ({ kind: 'REFUSED', status: 500 }),
     };

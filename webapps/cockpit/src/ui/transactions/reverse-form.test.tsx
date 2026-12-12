@@ -265,7 +265,7 @@ describe('„Stornieren“: refusals (api-design.md §35.9, §37 P4-D7), said in
     await settle();
     const alert = screen.getByRole('alert');
     expect(within(alert).getByText(/Solange er besteht, kann sie nicht storniert werden/)).toBeTruthy();
-    expect(within(alert).getByText(/Zuerst muss die Zuordnung im Mietabgleich aufgehoben werden .*; danach ist das Storno möglich\./)).toBeTruthy();
+    expect(within(alert).getByText(/Zuerst muss die Zuordnung unter Mieten → Abgleich aufgehoben werden .*; danach ist das Storno möglich\./)).toBeTruthy();
     const links = within(alert).getAllByRole('link', { name: 'Mietzuordnung öffnen und aufheben' });
     expect(links.map((link) => link.getAttribute('href'))).toEqual(ids.map((id) => `/cockpit/r/${REALM_A}/mieten/${id}`));
     expect(within(alert).queryAllByRole('button')).toHaveLength(0);

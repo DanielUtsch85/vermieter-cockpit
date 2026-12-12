@@ -6,6 +6,7 @@ import type {
   SuggestResultDto,
   TenantTermsDto,
   MonthTermsDto,
+  TenantHistoryDto,
   TermCoverageDto,
   TransactionRentCoverageDto,
 } from '../api/rent-reconciliations';
@@ -313,6 +314,50 @@ export function monthTerms(overrides: Partial<MonthTermsDto> = {}): MonthTermsDt
       },
     ],
     totals: { amountDue: eurValue('3000.00'), matchedTotal: eurValue('1900.00'), openAmount: eurValue('1200.00'), overpaidAmount: eurValue('100.00') },
+    ...overrides,
+  };
+}
+
+/** §37.10 rule 4: a Tenant's rent history, newest first (synthetic). */
+export function tenantHistory(overrides: Partial<TenantHistoryDto> = {}): TenantHistoryDto {
+  return {
+    mreTenantId: TENANT,
+    mreStatus: 'AVAILABLE',
+    items: [
+      {
+        mreRentTerm: '2026040100',
+        month: '2026-04',
+        inMre: true,
+        amountDue: eurValue('850.00'),
+        matchedTotal: eurValue('0.00'),
+        reconciliationCount: 0,
+        coverage: 'UNMATCHED',
+        openAmount: eurValue('850.00'),
+        mre: { state: 'NOT_DUE', totalAmount: eurValue('850.00'), balance: eurValue('0.00'), payment: eurValue('0.00') },
+      },
+      {
+        mreRentTerm: TERM,
+        month: '2026-03',
+        inMre: true,
+        amountDue: eurValue('850.00'),
+        matchedTotal: eurValue('300.00'),
+        reconciliationCount: 1,
+        coverage: 'PARTIALLY_MATCHED',
+        openAmount: eurValue('550.00'),
+        mre: { state: 'PAID', totalAmount: eurValue('850.00'), balance: eurValue('0.00'), payment: eurValue('850.00') },
+      },
+      {
+        mreRentTerm: '2025120100',
+        month: '2025-12',
+        inMre: false,
+        amountDue: null,
+        matchedTotal: eurValue('100.00'),
+        reconciliationCount: 1,
+        coverage: null,
+        openAmount: null,
+        mre: null,
+      },
+    ],
     ...overrides,
   };
 }

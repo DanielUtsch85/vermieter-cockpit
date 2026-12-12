@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { TENANT } from '../rent/fixtures.test-support';
 import { REALM_A } from '../transactions/fixtures.test-support';
@@ -70,6 +70,32 @@ describe('the area „Mieten“ and the forward of the old paths (§37.10 rule 1
     await waitFor(() => expect(requests(backend(), 'GET', '/api/v1/rent-reconciliations/months/2026-10')).toHaveLength(1));
     expect(screen.getByRole('link', { name: 'Nächster Monat' }).getAttribute('href')).toBe(`${NEW}/monat/2026-11?deckung=offen`);
     await settle();
+  });
+
+  it('an old path never shows „Seite nicht gefunden“, not even on the first render (#473)', async () => {
+    // Every node the App ever puts into the page, recorded as it is added, so a page shown for one render only is seen.
+    const shown: string[] = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records) for (const node of record.addedNodes) shown.push(node.textContent ?? '');
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    try {
+      for (const path of [OLD, `${OLD}${TASK_FILTER}`, `${OLD}/termin/${TENANT}/${TERM_OCT}`, `${OLD}/monat/2026-10`]) {
+        await openApp(backend(), path);
+        await waitFor(() => expect(where().startsWith(NEW)).toBe(true));
+        await waitFor(() => expect(h1().textContent).not.toBe(''));
+        await settle();
+        cleanup();
+      }
+      expect(shown.length).toBeGreaterThan(0);
+      expect(shown.filter((text) => text.includes('Seite nicht gefunden'))).toEqual([]);
+      // Counter-check: the recorder sees that page when it is shown.
+      await openApp(backend(), `${OLD}/abgleich`);
+      await screen.findByRole('heading', { name: 'Seite nicht gefunden' });
+      expect(shown.some((text) => text.includes('Seite nicht gefunden'))).toBe(true);
+    } finally {
+      observer.disconnect();
+    }
   });
 
   it('any other old path stays „nicht gefunden“ and is not forwarded', async () => {

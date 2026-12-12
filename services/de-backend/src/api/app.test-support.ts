@@ -104,6 +104,7 @@ export const unusedCommands: AppCommands = {
     tenants: unused,
     tenantTerms: unused,
     monthTerms: unused,
+    tenantHistory: unused,
   },
   loanTerms: { create: unused, void: unused, list: unused, schedule: unused, proposal: unused },
   loanDebt: { remainingDebt: unused, payments: unused, createStatement: unused, voidStatement: unused, listStatements: unused },

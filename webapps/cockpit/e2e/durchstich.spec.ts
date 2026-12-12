@@ -36,7 +36,7 @@ const NBSP = ' ';
 const euro = (amount: string) => `${amount}${NBSP}€`;
 
 /** „Mieten“ opens on the month overview of the current month (api-design.md §37.10 rule 1); the other areas on their own page. */
-async function nav(page: Page, area: 'Buchungen' | 'Import' | 'Mieten' | 'Finanzierung') {
+async function nav(page: Page, area: 'Buchungen' | 'Import' | 'Mieten' | 'Mieter' | 'Finanzierung') {
   await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: area }).click();
   await expect(page.getByRole('heading', { level: 1, name: area === 'Mieten' ? 'Monatsübersicht' : area, exact: true })).toBeVisible();
 }
@@ -384,10 +384,42 @@ test('import, review items, split from the MRE proposal, confirm, rent suggestio
   await expect(novemberOwn).toContainText('ohne Zuordnung');
   await novemberOwn.getByRole('link', { name: 'Termin öffnen', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Abdeckung eines Termins', exact: true })).toBeFocused();
+
+  // VC-X-97 (api-design.md §37.10 rules 2 to 4): „Mieter“ lists both Tenants from MRE's own list, read-only; the seed's
+  // detail shows its lease and the rent history, where October is the term matched in DE and paid in MRE above. The
+  // history is DE's read by the Tenant's MRE id; no name reaches DE (checked with the month view's requests below).
+  await nav(page, 'Mieter');
+  const tenants = page.getByRole('region', { name: 'Mieter', exact: true }).getByRole('table');
+  await expect(tenants.getByRole('row')).toHaveCount(3);
+  const ownRow = tenants.getByRole('row').filter({ hasText: 'E2E Mieterin' });
+  await expect(ownRow).toContainText(PROPERTY_NAME);
+  await expect(ownRow).toContainText(/01\.10\.2026.*30\.09\.2027.*läuft.*850,00\s€ je Monat/);
+  await expect(tenants.getByRole('row').filter({ hasText: SECOND_TENANT_NAME })).toContainText(SECOND_PROPERTY_NAME);
+  await expectNoSideScroll(page, 'tenant list');
+  await ownRow.getByRole('link', { name: 'E2E Mieterin', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/mieter/${s.tenantId}$`));
+  await expect(page.getByRole('heading', { level: 1, name: 'Mieter im Detail', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'E2E Mieterin', exact: true })).toBeVisible();
+  const lease = page.getByRole('region', { name: 'Mietvertrag', exact: true });
+  await expect(lease).toContainText(PROPERTY_NAME);
+  await expect(lease).toContainText(/Miete laut Vertrag: 700,00\s€/);
+  await expect(lease).toContainText(/Nebenkosten: 150,00\s€/);
+  const rentHistory = page.getByRole('region', { name: 'Mietgeschichte', exact: true });
+  // Whether October 2026 is due depends on the day of the run: a future term sits behind the button.
+  const future = rentHistory.getByRole('button', { name: /^Auch künftige Termine zeigen/ });
+  await expect(rentHistory.getByRole('listitem').or(future).first()).toBeVisible();
+  if (await future.isVisible()) await future.click();
+  const octoberTerm = rentHistory.getByRole('listitem').filter({ hasText: 'Termin 01.10.2026' });
+  await expect(octoberTerm).toContainText(/Zugeordnet \(Bankabgleich\): 850,00\s€ \(1 Zuordnung\)/);
+  await expect(octoberTerm).toContainText('Deckung (Bankabgleich): Vollständig zugeordnet');
+  await expect(octoberTerm).toContainText(/Stand laut MRE: bezahlt, gezahlt 850,00\s€ von 850,00\s€/);
+  await expect(rentHistory.getByRole('listitem').filter({ hasText: 'Termin 01.11.2026' })).toContainText(/Zugeordnet \(Bankabgleich\): 0,00\s€/);
+  await expectNoSideScroll(page, 'tenant detail');
   page.off('request', watch);
   page.off('request', recordDe);
   expect(commandsSent).toEqual([]);
   expect(toDe.length).toBeGreaterThan(0);
+  expect(toDe.some((sent) => sent.includes(`/api/v1/rent-reconciliations/tenants/${s.tenantId}/history`))).toBe(true);
   for (const sent of toDe) for (const name of ['E2E Mieterin', SECOND_TENANT_NAME, SECOND_PROPERTY_NAME, 'Zweiter']) expect(sent).not.toContain(name);
 
   // #381 part 2: after the confirmed match the list reads „Miete zugeordnet“; the status stays „Bestätigt“ (P4-D3).

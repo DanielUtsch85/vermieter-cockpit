@@ -132,4 +132,25 @@ describe.skipIf(databaseUrl === undefined)('PostgresRentTenantTermQueries (§37.
     ]);
     expect(await queries.monthTerms(REALM, '2030010000', '2030020000')).toEqual([]);
   });
+
+  it('the rent history (§37.10 rule 4): every reconciliation of one Tenant, any term and status, of the Realm only', async () => {
+    const H = '6512f0c2a1b2c3d4e5f60d01';
+    await insert(H, '1999010100', '2027-01-01T10:00:00Z');
+    await insert(H, '2031060100', '2031-06-02T10:00:00Z', 'SUGGESTED');
+    await insert(H, '2031060100', '2031-06-01T10:00:00Z', 'CONFIRMED', REALM, '250.00');
+    await insert(H, '2099120100', '2027-01-02T10:00:00Z');
+    await insert(H, '2031070100', '2031-07-01T10:00:00Z', 'CONFIRMED', OTHER_REALM);
+    await insert(A, '2031060100', '2031-06-03T10:00:00Z');
+    const before = await audits();
+    const rows = await queries.tenantHistory(REALM, H);
+    expect(await audits()).toBe(before);
+    expect(rows).toEqual([
+      { mreRentTerm: '1999010100', status: 'CONFIRMED', matchedAmount: eur('100.00') },
+      { mreRentTerm: '2031060100', status: 'CONFIRMED', matchedAmount: eur('250.00') },
+      { mreRentTerm: '2031060100', status: 'SUGGESTED', matchedAmount: eur('100.00') },
+      { mreRentTerm: '2099120100', status: 'CONFIRMED', matchedAmount: eur('100.00') },
+    ]);
+    expect(await queries.tenantHistory(OTHER_REALM, H)).toEqual([{ mreRentTerm: '2031070100', status: 'CONFIRMED', matchedAmount: eur('100.00') }]);
+    expect(await queries.tenantHistory(REALM, '6512f0c2a1b2c3d4e5f60dff')).toEqual([]);
+  });
 });

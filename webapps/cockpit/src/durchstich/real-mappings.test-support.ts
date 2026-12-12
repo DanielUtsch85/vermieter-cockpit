@@ -9,6 +9,7 @@ import type {
   RentSplitProposalDto,
   RentTenantDto,
   SuggestResultDto,
+  TenantHistoryDto,
   TenantTermsDto,
   TermCoverageDto,
   TransactionRentCoverageDto,
@@ -87,6 +88,8 @@ export interface RealMappings {
   /** §37.7's two reads (#364): one Tenant of the list, and a Tenant's terms. */
   readonly tenant: (t: unknown) => RentTenantDto;
   readonly tenantTerms: (t: unknown) => TenantTermsDto;
+  /** §37.10 rule 4 (VC-X-97): a Tenant's every term. */
+  readonly tenantHistory: (t: unknown) => TenantHistoryDto;
   /** §29.2's account and §23.1's reference (the setup, Issue #365). */
   readonly account: (a: unknown) => FinancialAccountDto;
   readonly propertyReference: (r: unknown) => PropertyReferenceDto;
@@ -185,6 +188,7 @@ export async function loadRealMappings(): Promise<RealMappings> {
     splitProposalDto: RealMappings['splitProposal'];
     toTenantDto: RealMappings['tenant'];
     toTenantTermsDto: RealMappings['tenantTerms'];
+    toTenantHistoryDto: RealMappings['tenantHistory'];
     suggestBody: Schema;
     confirmBody: Schema;
     releaseBody: Schema;
@@ -239,6 +243,7 @@ export async function loadRealMappings(): Promise<RealMappings> {
     splitProposal: rent.splitProposalDto,
     tenant: rent.toTenantDto,
     tenantTerms: rent.toTenantTermsDto,
+    tenantHistory: rent.toTenantHistoryDto,
     account: accounts.toDto,
     propertyReference: references.toDto,
     schemas: {

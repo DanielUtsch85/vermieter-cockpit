@@ -568,4 +568,103 @@ describe.skipIf(apiUrl === undefined)('MRE landlord API contract (pinned baselin
       expect((await client.listRentTerms(await token(), realmA, 2025, 3)).find((r) => r.mreTenantId === pastId)?.mre.state).toBe('PARTIALLY_PAID');
     });
   });
+
+  describe("a Tenant's rent history for the tenant detail (§37.10 rule 4, VC-X-97): GET /rents/tenant/:id", () => {
+    // As above: 2025 terms are always at or before the current month and 2099 terms always after it.
+    let pastId = '';
+    let futureId = '';
+    /** The six fields DE reads of each rent; MRE sends more (the payments, `newBalance`, `vatRatio`, …), dropped unread. */
+    const rentContract = z
+      .object({
+        term: z.number().int(),
+        status: z.enum(['', 'paid', 'partiallypaid', 'notpaid']),
+        totalAmount: z.number(),
+        balance: z.number(),
+        payment: z.number(),
+        totalWithoutBalanceAmount: z.number(),
+      })
+      .passthrough();
+    const historyContract = z.object({ occupant: z.object({ _id: z.string() }).passthrough(), rents: z.array(rentContract) });
+
+    beforeAll(async () => {
+      const t = await token();
+      const property = await call('/properties', {
+        method: 'POST',
+        token: t,
+        realm: realmA,
+        body: { type: 'apartment', name: 'Wohnung Historie', price: 700 },
+      });
+      expect(property.status).toBe(200);
+      const propertyId = propertyContract.parse(property.json)._id;
+      const tenant = async (name: string, beginDate: string, endDate: string) => {
+        const { status, json } = await call('/tenants', {
+          method: 'POST',
+          token: t,
+          realm: realmA,
+          body: { name, beginDate, endDate, properties: [{ propertyId, rent: 700, expenses: [] }] },
+        });
+        expect(status).toBe(200);
+        return z.object({ _id: z.string().regex(/^[0-9a-f]{24}$/) }).parse(json)._id;
+      };
+      pastId = await tenant('Mieter Historie', '01/01/2025', '31/03/2025');
+      futureId = await tenant('Mieter Historie Zukunft', '01/01/2099', '28/02/2099');
+      const paid = await call(`/rents/payment/${pastId}/2025020100`, {
+        method: 'PATCH',
+        token: t,
+        realm: realmA,
+        body: { _id: pastId, payments: [{ date: '03/02/2025', amount: 300, type: 'transfer', reference: 'contract-history' }] },
+      });
+      expect(paid.status).toBe(200);
+    });
+
+    it('answers { occupant, rents } with every term of the lease and the six fields per term', async () => {
+      const { status, json } = await call(`/rents/tenant/${pastId}`, { token: await token(), realm: realmA });
+      expect(status).toBe(200);
+      const { occupant, rents } = historyContract.parse(json);
+      expect(occupant._id).toBe(pastId);
+      expect(rents.map((r) => r.term).sort()).toEqual([2025010100, 2025020100, 2025030100]);
+      const byTerm = (term: number) => rents.find((r) => r.term === term);
+      expect(byTerm(2025010100)).toMatchObject({ status: 'notpaid', totalAmount: 700, balance: 0, payment: 0, totalWithoutBalanceAmount: 700 });
+      expect(byTerm(2025020100)).toMatchObject({ status: 'partiallypaid', totalAmount: 1400, balance: 700, payment: 300, totalWithoutBalanceAmount: 700 });
+      expect(byTerm(2025030100)).toMatchObject({ status: 'notpaid', totalAmount: 1800, balance: 1100, payment: 0, totalWithoutBalanceAmount: 700 });
+    });
+
+    it("future terms are listed too, with status ''", async () => {
+      const { status, json } = await call(`/rents/tenant/${futureId}`, { token: await token(), realm: realmA });
+      expect(status).toBe(200);
+      const { rents } = historyContract.parse(json);
+      expect(rents.map((r) => [r.term, r.status]).sort()).toEqual([
+        [2099010100, ''],
+        [2099020100, ''],
+      ]);
+    });
+
+    it('an unknown Tenant and a Tenant of another Realm are 404', async () => {
+      const t = await token();
+      expect((await call('/rents/tenant/000000000000000000000000', { token: t, realm: realmA })).status).toBe(404);
+      expect((await call(`/rents/tenant/${pastId}`, { token: t, realm: realmB })).status).toBe(404);
+    });
+
+    it('HttpMreClient.listTenantRents reads the six fields of every term and nothing of the occupant; undefined for 404', async () => {
+      const client = new HttpMreClient({ apiBaseUrl: base, timeoutMs: 5000 });
+      const eur = (amount: string) => Money.of(amount, 'EUR');
+      const rents = await client.listTenantRents(await token(), realmA, pastId);
+      expect([...(rents ?? [])].sort((a, b) => (a.term < b.term ? -1 : 1))).toEqual([
+        { term: '2025010100', amountDue: eur('700.00'), mre: { state: 'NOT_PAID', totalAmount: eur('700.00'), balance: eur('0.00'), payment: eur('0.00') } },
+        {
+          term: '2025020100',
+          amountDue: eur('700.00'),
+          mre: { state: 'PARTIALLY_PAID', totalAmount: eur('1400.00'), balance: eur('700.00'), payment: eur('300.00') },
+        },
+        {
+          term: '2025030100',
+          amountDue: eur('700.00'),
+          mre: { state: 'NOT_PAID', totalAmount: eur('1800.00'), balance: eur('1100.00'), payment: eur('0.00') },
+        },
+      ]);
+      expect((await client.listTenantRents(await token(), realmA, futureId))?.map((r) => r.mre.state)).toEqual(['NOT_DUE', 'NOT_DUE']);
+      expect(await client.listTenantRents(await token(), realmA, '000000000000000000000000')).toBeUndefined();
+      expect(await client.listTenantRents(await token(), realmB, pastId)).toBeUndefined();
+    });
+  });
 });

@@ -5,6 +5,7 @@ import {
   type MreRentTermLookup,
   type MreRentTermReader,
   type MreMonthReader,
+  type MreTenantRentsReader,
   type MreWriteBackTermReader,
   type MreWriteBackTermWriter,
   type MreRentBreakdownReader,
@@ -195,6 +196,19 @@ export function mreMonthReader(client: MreClient): MreMonthReader {
     if (token === undefined) throw new AccessError('UNAUTHENTICATED', 'Missing or malformed bearer token');
     try {
       return await client.listRentTerms(token, mreRealmId, year, month);
+    } catch (error) {
+      throw mreError(error);
+    }
+  };
+}
+
+/** Every rent term of one Tenant, read with the caller's own token (api-design.md §37.10 rule 4). */
+export function mreTenantRentsReader(client: MreClient): MreTenantRentsReader {
+  return async (authorizationHeader, mreRealmId, mreTenantId) => {
+    const token = bearerToken(authorizationHeader);
+    if (token === undefined) throw new AccessError('UNAUTHENTICATED', 'Missing or malformed bearer token');
+    try {
+      return await client.listTenantRents(token, mreRealmId, mreTenantId);
     } catch (error) {
       throw mreError(error);
     }

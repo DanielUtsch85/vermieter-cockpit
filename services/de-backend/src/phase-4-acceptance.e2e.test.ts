@@ -412,6 +412,10 @@ describe.skipIf(databaseUrl === undefined)('Phase 4 acceptance (roadmap exit)', 
             }),
         },
       ],
+      // VC-X-97 (§37.10 rule 4): A's Tenant, read by B, is not returned by MRE, and A's matches are not listed.
+      'GET /rent-reconciliations/tenants/:mreTenantId/history': [
+        { expect: (body) => expect(body).toEqual({ mreTenantId: T1, mreStatus: 'NOT_RETURNED', items: [] }) },
+      ],
     };
     // The table is the app's Phase-4 routes, no more and no fewer: a new route without a row turns this red.
     expect(Object.keys(routes).sort()).toEqual(

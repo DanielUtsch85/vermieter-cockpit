@@ -10,6 +10,7 @@ import type {
   RentTenantDto,
   SuggestInputDto,
   SuggestResultDto,
+  TenantHistoryDto,
   TenantTermsDto,
   TermCoverageDto,
   TransactionRentCoverageDto,
@@ -31,6 +32,7 @@ export type {
   RentTenantDto,
   SuggestInputDto,
   SuggestResultDto,
+  TenantHistoryDto,
   TenantTermsDto,
   TermCoverageDto,
   TransactionRentCoverageDto,
@@ -365,5 +367,25 @@ export async function getMonthTerms(client: DeClient, month: string, signal?: Ab
   if (data.mreStatus === 'AVAILABLE' && (data.items.some((i) => (i.mre !== null) !== (i.inMre === true)) || data.totals === null)) {
     throw unexpected('MRE state or sums do not fit the answer.');
   }
+  return data;
+}
+
+/**
+ * `GET /rent-reconciliations/tenants/{mreTenantId}/history` (api-design.md §37.10 rule 4, VC-X-97): every term of the
+ * Tenant's lease, MRE's amount due and state beside DE's matched total, newest first (the server's order). The answer is
+ * checked: this Tenant, each term key listed once and newest first, its month the key's, MRE's side only with
+ * `AVAILABLE` and `mre` exactly for the terms MRE listed. Only the MRE id goes out, never a name or a contact.
+ */
+export async function getTenantHistory(client: DeClient, mreTenantId: string, signal?: AbortSignal): Promise<TenantHistoryDto> {
+  const { data } = await client.get<TenantHistoryDto>(apiPath`/rent-reconciliations/tenants/${mreTenantId}/history`, signal === undefined ? {} : { signal });
+  if (data.mreTenantId !== mreTenantId) throw unexpected('The answer names another Tenant.');
+  const keys = data.items.map((i) => i.mreRentTerm);
+  const wellFormed = (i: TenantHistoryDto['items'][number]) =>
+    /^\d{10}$/.test(i.mreRentTerm) && i.month === `${i.mreRentTerm.slice(0, 4)}-${i.mreRentTerm.slice(4, 6)}`;
+  const newestFirst = keys.every((k, n) => n === 0 || (keys[n - 1] ?? '') > k);
+  if (!data.items.every(wellFormed) || !newestFirst) throw unexpected('A term was listed twice, out of order or malformed.');
+  if (data.mreStatus !== 'AVAILABLE' && data.items.some((i) => i.inMre !== null || i.amountDue !== null || i.mre !== null))
+    throw unexpected('MRE values without MRE.');
+  if (data.mreStatus === 'AVAILABLE' && data.items.some((i) => (i.mre !== null) !== (i.inMre === true))) throw unexpected('MRE state does not fit the answer.');
   return data;
 }
