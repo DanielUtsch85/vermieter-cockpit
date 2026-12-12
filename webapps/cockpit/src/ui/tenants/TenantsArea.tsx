@@ -101,6 +101,18 @@ function MreRent({ tenant }: { readonly tenant: MreTenant }) {
   );
 }
 
+/** One cell: a line with its column name in front below `sm` (as the loan list), a table cell from `sm`. */
+function Cell({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+  return (
+    <td
+      data-label={label}
+      className="p-2 max-sm:flex max-sm:justify-between max-sm:gap-4 max-sm:px-0 max-sm:py-1 max-sm:before:shrink-0 max-sm:before:text-label max-sm:before:text-muted max-sm:before:content-[attr(data-label)]"
+    >
+      <div className="min-w-0 break-words max-sm:text-right">{children}</div>
+    </td>
+  );
+}
+
 function TenantListPage(props: AreaProps & { readonly stand: TenantStand }) {
   const tenants = useTenants(props);
   // The search text lives in this component only: never in the URL, storage or a request (rule 2, decision 5).
@@ -122,21 +134,21 @@ function TenantListPage(props: AreaProps & { readonly stand: TenantStand }) {
       shown.length === 0 ? (
         <p className="text-muted">{searchText.trim() === '' ? 'Keine Mieter für diesen Filter.' : 'Kein Mieter mit diesem Namen für diesen Filter.'}</p>
       ) : (
-        <table className="w-full text-left">
-          <thead>
+        // Below `sm` each row is a card with the column name before each value (as the loan list): no side scroll at 390 px.
+        <table className="w-full text-left max-sm:block">
+          <thead className="border-b border-border text-label text-muted max-sm:sr-only">
             <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Objekt</th>
-              <th scope="col">Mietbeginn</th>
-              <th scope="col">Mietende</th>
-              <th scope="col">Stand</th>
-              <th scope="col">Miete laut MRE</th>
+              {['Name', 'Objekt', 'Mietbeginn', 'Mietende', 'Stand', 'Miete laut MRE'].map((label) => (
+                <th key={label} scope="col" className="p-2">
+                  {label}
+                </th>
+              ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-border max-sm:block">
             {shown.map((t) => (
-              <tr key={t.id}>
-                <td>
+              <tr key={t.id} className="max-sm:block max-sm:py-2">
+                <Cell label="Name">
                   <Link href={tenantPath(props.realmId, t.id)}>{t.name === '' ? 'Ohne Namen' : t.name}</Link>
                   {(t.name === '' || shared.has(t.name)) && (
                     <>
@@ -144,20 +156,20 @@ function TenantListPage(props: AreaProps & { readonly stand: TenantStand }) {
                       <IdText id={t.id} />
                     </>
                   )}
-                </td>
-                <td>
+                </Cell>
+                <Cell label="Objekt">
                   <PropertyText tenant={t} />
-                </td>
-                <td>
+                </Cell>
+                <Cell label="Mietbeginn">
                   <DateText value={t.beginDate} missing="–" />
-                </td>
-                <td>
+                </Cell>
+                <Cell label="Mietende">
                   <DateText value={leaseEnd(t)} missing="–" />
-                </td>
-                <td>{standText(t.status)}</td>
-                <td>
+                </Cell>
+                <Cell label="Stand">{standText(t.status)}</Cell>
+                <Cell label="Miete laut MRE">
                   <MreRent tenant={t} />
-                </td>
+                </Cell>
               </tr>
             ))}
           </tbody>
