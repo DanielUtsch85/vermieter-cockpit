@@ -54,6 +54,7 @@ Bei einem Widerspruch nicht stillschweigend ein UI-Verhalten erfinden: Fundstell
 | Buchungen | Liste, Detail, Aufteilung, Bestätigung, Korrektur | P0 |
 | Import | Datei/Konto wählen, Import ausführen, Ergebnis und Klärfälle | P0 |
 | Mieten | Unterseiten „Monatsübersicht“ (Einstieg, `…/mieten`) und „Abgleich“ (`…/mieten/abgleich`): Vorschläge, bestätigte Zuordnungen, Abdeckung, Übertragung und Entfernung; bis api-design §37.10 hieß der Bereich „Mietabgleich“ (Entscheidung des Projektinhabers, 2026-12-12) | P0 |
+| Mieter | Liste (`…/mieter`, Filter „Laufend · Beendet · Alle“ in der URL, Suche nur nach Name) und Detail (`…/mieter/<MRE-ID>`) mit Mietvertrag, Kontakt und Mietgeschichte; aus MRE, nur lesend, Ändern in MRE (api-design §37.10) | P1 |
 | Finanzierung | Darlehen, Konditionen, Plan, Ist-Restschuld, Objektzuordnung | P1 |
 | Kautionen | Erwartet/erhalten/gehalten/zurückgezahlt, Abschluss | P1 |
 | WEG | WEG, Mitgliedschaften, Wirtschaftsplan, Jahresabrechnung, Sonderumlagen | P1 |

@@ -13,7 +13,7 @@
  * gained `mre` and `totals`, 178 routes).
  */
 export const BACKEND_PIN = {
-  commit: 'e93150f1906a98a107b69a7a30ec50826bd0af18',
+  commit: 'c3406ce50fa25a140123dcafb246f47bfab35152',
   /** `Routes: 179.` in the inventory. */
   routes: 179,
   /** SHA-256 of `docs/development/api-inventory.md` at the pinned commit. */
