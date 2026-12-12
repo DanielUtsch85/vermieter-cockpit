@@ -1,6 +1,6 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import type { DeClient } from '../api/client';
-import { countOpenImports, countOpenRent, countOpenTransactions, OPEN_RENT, OPEN_TRANSACTIONS } from '../api/open-tasks';
+import { countOpenImports, countOpenRemovals, countOpenRent, countOpenTransactions, OPEN_REMOVAL, OPEN_RENT, OPEN_TRANSACTIONS } from '../api/open-tasks';
 import { realmKey } from '../query';
 import { AREAS, areaPath, type Area, type AreaId } from '../routing';
 import { toSearch } from '../transactions/list-params';
@@ -12,13 +12,14 @@ import { LoadingState, ReadProblem, secondaryButtonClass } from './states';
 const fetchedAt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Europe/Berlin' });
 
 /**
- * Query keys of the three counts: under the prefix of their list, so whatever invalidates the list (an import, a resolve,
+ * Query keys of the four counts: under the prefix of their list, so whatever invalidates the list (an import, a resolve,
  * a confirm, a write-back) invalidates the count too (ui-guide.md §7.3).
  */
 export const openTaskKeys = {
   imports: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'import-history', 'open-count'),
   transactions: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'transactions', 'open-count'),
   rent: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'rent-reconciliations', 'open-count'),
+  removal: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'rent-reconciliations', 'removal-count'),
 };
 
 function area(id: AreaId): Area {
@@ -34,11 +35,16 @@ export function openTaskLinks(realmId: string) {
     imports: areaPath(realmId, area('import'), historySearch({ page: 1, openOnly: true, financialAccountId: undefined })),
     transactions: areaPath(realmId, area('buchungen'), toSearch({ filters: { ...OPEN_TRANSACTIONS }, page: '1', pageSize: '50' })),
     rent: areaPath(realmId, area('mietabgleich'), rentListSearch({ status: OPEN_RENT.status, mreWriteBackState: OPEN_RENT.mreWriteBackState, page: 1 })),
+    removal: areaPath(
+      realmId,
+      area('mietabgleich'),
+      rentListSearch({ status: OPEN_REMOVAL.status, mreWriteBackState: OPEN_REMOVAL.mreWriteBackState, page: 1 }),
+    ),
   };
 }
 
 interface Task {
-  readonly id: 'imports' | 'transactions' | 'rent';
+  readonly id: 'imports' | 'transactions' | 'rent' | 'removal';
   readonly label: string;
   readonly href: string;
   readonly read: UseQueryResult<number>;
@@ -46,17 +52,19 @@ interface Task {
 }
 
 /**
- * „Offene Aufgaben“ of the overview (Issue #439; Entscheidung des Projektinhabers, 2026-12-10): three counts of the chosen
+ * „Offene Aufgaben“ of the overview (Issue #439; Entscheidung des Projektinhabers, 2026-12-10): four counts of the chosen
  * Bestand, each a read of an existing list's `total` (api/open-tasks.ts), each linking that list with exactly its filter.
- * Reads only; opening the overview triggers no booking and no transfer. Each read stands alone: one that fails is shown
- * as its error with „Erneut laden“ and hides neither of the others. All three empty is „Keine offenen Aufgaben“. The time
- * of the reads is said (ui-guide.md §3.3: three separate reads, not one snapshot; their range when they differ).
+ * The fourth, „Zahlung aus MRE zu entfernen“, came with the owner's decision of 2026-12-12 on #445, question 2. Reads
+ * only; opening the overview triggers no booking, no transfer and no removal. Each read stands alone: one that fails is
+ * shown as its error with „Erneut laden“ and hides none of the others. All four empty is „Keine offenen Aufgaben“. The
+ * time of the reads is said (ui-guide.md §3.3: separate reads, not one snapshot; their range when they differ).
  */
 export function OpenTasks(props: { readonly client: DeClient; readonly realmId: string; readonly epoch: number }) {
   const { client, realmId, epoch } = props;
   const imports = useQuery({ queryKey: openTaskKeys.imports(realmId, epoch), queryFn: ({ signal }) => countOpenImports(client, signal) });
   const transactions = useQuery({ queryKey: openTaskKeys.transactions(realmId, epoch), queryFn: ({ signal }) => countOpenTransactions(client, signal) });
   const rent = useQuery({ queryKey: openTaskKeys.rent(realmId, epoch), queryFn: ({ signal }) => countOpenRent(client, signal) });
+  const removal = useQuery({ queryKey: openTaskKeys.removal(realmId, epoch), queryFn: ({ signal }) => countOpenRemovals(client, signal) });
   const links = openTaskLinks(realmId);
   const tasks: readonly Task[] = [
     {
@@ -79,6 +87,14 @@ export function OpenTasks(props: { readonly client: DeClient; readonly realmId: 
       href: links.rent,
       read: rent,
       text: (n) => `${count(n, 'bestätigte Zuordnung', 'bestätigte Zuordnungen')} nicht an MRE übertragen (nicht übertragen oder fehlgeschlagen)`,
+    },
+    {
+      id: 'removal',
+      label: 'Zahlung aus MRE zu entfernen',
+      href: links.removal,
+      read: removal,
+      text: (n) =>
+        `${count(n, 'aufgehobene Zuordnung', 'aufgehobene Zuordnungen')}, deren Zahlung noch aus MRE zu entfernen ist (Entfernen erforderlich oder fehlgeschlagen)`,
     },
   ];
   const loaded = tasks.flatMap((task) => (task.read.status === 'success' ? [task.read] : []));

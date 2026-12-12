@@ -5,12 +5,15 @@ import { checkRealm } from './transactions';
 
 /**
  * „Offene Aufgaben“ on the overview (Issue #439; Entscheidung des Projektinhabers, 2026-12-10: „nur Lese-Zugriffe, nichts
- * wird ausgelöst. Drei Zähler aus `total` der vorhandenen Listen“). Three reads of existing lists with one item per
- * page (`pageSize=1`), of which only `total` is used: imports with open review items (`GET /imports?status=NEEDS_REVIEW`,
- * api-design.md §32.6), transactions still to review (`GET /transactions?reviewable=true`, §30.1) and confirmed rent
+ * wird ausgelöst. Drei Zähler aus `total` der vorhandenen Listen“). Reads of existing lists with one item per page
+ * (`pageSize=1`), of which only `total` is used: imports with open review items (`GET /imports?status=NEEDS_REVIEW`,
+ * api-design.md §32.6), transactions still to review (`GET /transactions?reviewable=true`, §30.1), confirmed rent
  * reconciliations not transferred to MRE (`GET /rent-reconciliations?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN,FAILED`,
- * §37.1, VC-X-87). Each filter is the one the overview's link puts into the list's URL, so the count and the list agree.
- * No command, no POST: a GET only (§7.3).
+ * §37.1, VC-X-87) and, as the fourth count, released ones whose payment is still to be removed from MRE
+ * (`GET /rent-reconciliations?status=RELEASED&mreWriteBackState=REMOVAL_REQUIRED,REMOVAL_FAILED`, §37.5; Entscheidung des
+ * Projektinhabers, 2026-12-12, zu #445 Frage 2: „vierter Zähler „Zahlung aus MRE zu entfernen“ … Backend unverändert“).
+ * Each filter is the one the overview's link puts into the list's URL, so the count and the list agree. No command, no
+ * POST: a GET only (§7.3).
  */
 
 /** The filters, exactly as sent and as the links carry them. */
@@ -23,6 +26,13 @@ export const OPEN_TRANSACTIONS = { reviewable: 'true' } as const;
  */
 export const OPEN_RENT_WRITE_BACK_STATES = ['NOT_WRITTEN', 'FAILED'] as const;
 export const OPEN_RENT = { status: 'CONFIRMED', mreWriteBackState: OPEN_RENT_WRITE_BACK_STATES } as const;
+/**
+ * „Zahlung aus MRE zu entfernen“: a released match whose payment is or may still be in MRE — removal required
+ * (`REMOVAL_REQUIRED`) or failed (`REMOVAL_FAILED`, retried by the same command, §37.5). `REMOVING` is an attempt
+ * that runs and is not counted; `REMOVED` is done.
+ */
+export const OPEN_REMOVAL_WRITE_BACK_STATES = ['REMOVAL_REQUIRED', 'REMOVAL_FAILED'] as const;
+export const OPEN_REMOVAL = { status: 'RELEASED', mreWriteBackState: OPEN_REMOVAL_WRITE_BACK_STATES } as const;
 
 /** The transaction statuses `reviewable=true` stands for (§30.1). */
 const REVIEWABLE = ['IMPORTED', 'UNREVIEWED'];
@@ -61,4 +71,10 @@ export async function countOpenRent(client: DeClient, signal?: AbortSignal): Pro
   const { data } = await client.get<PageDto<RentReconciliationDto>>('/rent-reconciliations', { query: { ...OPEN_RENT, ...page }, ...withSignal(signal) });
   const states: readonly string[] = OPEN_RENT_WRITE_BACK_STATES;
   return countOf(client, data, (r) => r.status === OPEN_RENT.status && states.includes(r.mreWriteBackState));
+}
+
+export async function countOpenRemovals(client: DeClient, signal?: AbortSignal): Promise<number> {
+  const { data } = await client.get<PageDto<RentReconciliationDto>>('/rent-reconciliations', { query: { ...OPEN_REMOVAL, ...page }, ...withSignal(signal) });
+  const states: readonly string[] = OPEN_REMOVAL_WRITE_BACK_STATES;
+  return countOf(client, data, (r) => r.status === OPEN_REMOVAL.status && states.includes(r.mreWriteBackState));
 }

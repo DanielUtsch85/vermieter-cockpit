@@ -49,9 +49,11 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   // Step 6 (ui-guide.md §6.6, §10): suggest, the list and one reconciliation, confirm and reject (`If-Match`), and as
   // separate commands the write-back to MRE, the release and the removal from MRE (api-design.md §37.1–§37.5); the
   // coverage of a term and of a Transaction (§37.2). No `Idempotency-Key` on any of them (§7.3).
-  // „Offene Aufgaben“ on the overview (Issue #439; Entscheidung des Projektinhabers, 2026-12-10) reads `total` of three
-  // lists above with `pageSize=1`: `GET /imports?status=NEEDS_REVIEW`, `GET /transactions?reviewable=true` and
-  // `GET /rent-reconciliations?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN,FAILED` (VC-X-87, the reason of the pin).
+  // „Offene Aufgaben“ on the overview (Issue #439; Entscheidung des Projektinhabers, 2026-12-10) reads `total` of
+  // lists above with `pageSize=1`: `GET /imports?status=NEEDS_REVIEW`, `GET /transactions?reviewable=true`,
+  // `GET /rent-reconciliations?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN,FAILED` (VC-X-87, the reason of the pin)
+  // and, since 2026-12-12, `GET /rent-reconciliations?status=RELEASED&mreWriteBackState=REMOVAL_REQUIRED,REMOVAL_FAILED`
+  // (the same route and filter; no new pin).
   ['POST', '/api/v1/rent-reconciliations/suggest'],
   ['GET', '/api/v1/rent-reconciliations'],
   ['GET', '/api/v1/rent-reconciliations/:reconciliationId'],
