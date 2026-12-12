@@ -532,6 +532,10 @@ describe.skipIf(databaseUrl === undefined)('the tax-year view (§58C)', () => {
     }
   });
 
+  // Its own limit of 20 s, not the default 5 s: a database test with many round trips (views of three years at both
+  // levels, a snapshot before and after, a refused write), which went over 5 s twice in CI under load (#474, #475).
+  // Should it reach 20 s too, the test is examined; the limit is not raised again (Entscheidung des Projektinhabers,
+  // 2026-12-12).
   it('no cash mutated: every row and version unchanged, no AuditRecord, by views at both levels and of three years; a write inside the view’s transaction is refused', async () => {
     const ids = await fixture();
     await retained(nextTenant());
@@ -554,7 +558,7 @@ describe.skipIf(databaseUrl === undefined)('the tax-year view (§58C)', () => {
       (error: { code?: string }) => error.code,
     );
     expect(inserted).toBe('25006');
-  });
+  }, 20_000);
 
   it('Realm isolation and the owner: unknown or foreign → undefined; a foreign Party reads as unknown', async () => {
     const pr = await propertyReference();
