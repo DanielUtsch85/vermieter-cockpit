@@ -20,6 +20,7 @@ Planned (proposal, not yet decided by the owner; [`docs/development/release.md`]
 
 ### Changed
 
+- Dependabot proposes a new version only 4 days after its release, the same for every group; security updates come without waiting.
 - The README is reduced to an overview; status, documentation index and development notes moved to their own files.
 - MicroRealEstate stays on commit `479d0ad`, the last one under the MIT licence; its releases 1.x (Sustainable Use License) are excluded. Security fixes for MRE come as own overlays (`docs/development/betrieb.md` §11.7); the PDF-route fix of #396 is now formulated independently of upstream, with the same behaviour.
 

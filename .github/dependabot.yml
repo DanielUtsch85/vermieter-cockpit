@@ -3,6 +3,12 @@
 # (build-test with .github/scripts/image-pin-check.sh, compose-smoke with `caddy validate`) and is merged by hand.
 # Handling: docs/development/betrieb.md §11.6.
 #
+# Cooldown (VC-X-84 part 4; Entscheidung des Projektinhabers, 2026-12-12): every entry waits 4 days after a release
+# before proposing it, the same for every group. "Das Projekt hat eine Installation, Lockfile-Pins und grüne CI als
+# Netz; die Wartezeit schützt nur vor dem seltenen Fall einer binnen Tagen zurückgezogenen Version, und dafür reichen
+# vier." A security update has no waiting time: GitHub does not apply the cooldown to security updates, and such a
+# version is merged as soon as CI is green (as for cross-spawn, #449).
+#
 # Pins (VC-X-09, betrieb.md §11): Dependabot keeps the existing form. An image written as `tag@sha256:…` gets a new
 # tag and the new digest, an action written as `owner/action@<sha> # vX.Y.Z` a new SHA and a new version comment.
 version: 2
@@ -20,6 +26,8 @@ updates:
       day: monday
       time: '06:00'
       timezone: Europe/Berlin
+    cooldown:
+      default-days: 4
     # The weekly bundle holds minor and patch updates only; every other major comes as its own PR, so a red upgrade
     # never blocks the bundle and its cause shows at once (Entscheidung des Projektinhabers, 2026-11-09, on #303).
     # prettier and typescript-eslint get their own weekly group: their minors reformat code and add lint rules, which
@@ -112,6 +120,8 @@ updates:
       day: monday
       time: '06:00'
       timezone: Europe/Berlin
+    cooldown:
+      default-days: 4
     groups:
       docker:
         group-by: dependency-name
@@ -129,6 +139,8 @@ updates:
       day: monday
       time: '06:00'
       timezone: Europe/Berlin
+    cooldown:
+      default-days: 4
     groups:
       docker-compose:
         patterns: ['*']
@@ -156,6 +168,8 @@ updates:
       day: monday
       time: '06:00'
       timezone: Europe/Berlin
+    cooldown:
+      default-days: 4
     groups:
       github-actions:
         patterns: ['*']
