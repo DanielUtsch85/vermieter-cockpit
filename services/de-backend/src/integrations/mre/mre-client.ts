@@ -1,3 +1,4 @@
+import type { MreEditableProperty, MrePropertyAmendment } from '../../domains/property-reference/index.js';
 import type { BusinessDate, ExactDecimal, Money } from '../../shared/index.js';
 
 /**
@@ -144,6 +145,15 @@ export type MreTermWriteResult =
   | { readonly kind: 'NO_ANSWER'; readonly message: string }
   | { readonly kind: 'REFUSED'; readonly status: number };
 
+/**
+ * How a property PATCH ended (api-design.md §37.11 rule 3), as `MreTermWriteResult`: MRE answered the saved property; no
+ * answer (it may or may not have been saved); or MRE refused it with an error status.
+ */
+export type MrePropertyWriteResult =
+  | { readonly kind: 'ANSWERED'; readonly property: MreEditableProperty }
+  | { readonly kind: 'NO_ANSWER'; readonly message: string }
+  | { readonly kind: 'REFUSED'; readonly status: number };
+
 /** A Tenant's deposit fields as MRE keeps them (operational context only, BR-DEP-007). */
 export interface MreTenantDeposit {
   readonly guaranty: Money | null;
@@ -256,4 +266,20 @@ export interface MreClient {
    * a result, since a PATCH without an answer may still have been saved.
    */
   writeRentTermPayments(accessToken: string, mreRealmId: string, mreTenantId: string, term: string, write: MreTermWrite): Promise<MreTermWriteResult>;
+
+  /**
+   * One property's editable fields from the Realm's list `GET /properties` (api-design.md §37.11 rule 4; `GET
+   * /properties/:id` answers `500` for a missing id): `_id`, `type`, `name`, `description`, `surface`, `price` and the six
+   * address keys, `""` for a missing text, the numbers as decimal texts of up to 15 significant digits. `phone`,
+   * `digicode` and the occupancy are dropped unread. Undefined when the list has no such property.
+   */
+  readEditableProperty(accessToken: string, mreRealmId: string, mrePropertyId: string): Promise<MreEditableProperty | undefined>;
+
+  /**
+   * `PATCH /properties/:id` with `_id: mrePropertyId` in the body (MRE's handler never reads the path's id, §37.11 point
+   * 1): `write`'s fields only, `address` whole, `surface` a JSON number from its decimal text; never `realmId`, `phone`,
+   * `digicode`, `price` or a `$` key. Of the answer only the editable fields are kept. `401` / `403` throw as everywhere;
+   * every other outcome is a result.
+   */
+  amendProperty(accessToken: string, mreRealmId: string, mrePropertyId: string, write: MrePropertyAmendment): Promise<MrePropertyWriteResult>;
 }

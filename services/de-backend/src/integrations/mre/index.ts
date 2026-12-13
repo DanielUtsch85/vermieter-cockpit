@@ -9,6 +9,7 @@ export type {
   MreClientErrorCode,
   MreMemberRole,
   MreProperty,
+  MrePropertyWriteResult,
   MreRealmMembership,
   MreRentBreakdown,
   MreTenantDeposit,

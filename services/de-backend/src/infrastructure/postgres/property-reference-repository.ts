@@ -1,4 +1,4 @@
-import { sql, type Kysely, type Selectable } from 'kysely';
+import { sql, type Kysely, type Selectable, type Transaction } from 'kysely';
 import {
   planRefresh,
   type CachedAddress,
@@ -148,41 +148,54 @@ export class PostgresPropertyReferenceRepository implements PropertyReferenceRep
           .where('mre_realm_id', '=', mreRealmId)
           .forUpdate()
           .executeTakeFirst();
-        if (row === undefined) return undefined;
-
-        const current = toDomain(row);
-        const { next, stale, change } = planRefresh(current, observation);
-        if (stale) return current;
-        const updated = await trx
-          .updateTable('property_reference')
-          .set({
-            external_reference_state: next.externalReferenceState,
-            display_name: next.displayName,
-            cached_address: toJson(next.cachedAddress),
-            cached_surface: next.cachedSurface?.toString() ?? null,
-            last_refreshed_at: next.lastRefreshedAt,
-            last_observed_at: next.lastObservedAt,
-            version: next.version,
-            ...(change === undefined ? {} : { updated_at: new Date() }),
-          })
-          .where('id', '=', id)
-          .returningAll()
-          .executeTakeFirstOrThrow();
-
-        if (change !== undefined) {
-          await writeAudit(trx, { type: 'PropertyReference', id }, change.action, actor, {
-            previousVersion: current.version,
-            newVersion: next.version,
-            metadata: {
-              fields: change.fields,
-              previousState: current.externalReferenceState,
-              newState: next.externalReferenceState,
-            },
-          });
-        }
-        return toDomain(updated);
+        return row === undefined ? undefined : applyObservation(trx, row, observation, actor);
       });
   }
+}
+
+/**
+ * `planRefresh` applied to a row locked `FOR UPDATE` in `trx`, with the AuditRecord (previous/new version) when the plan
+ * has a change; a stale plan writes nothing. Shared by `refresh` and the cache step of an amend in MRE (api-design.md
+ * §37.11 question 6), so both apply an observation the same way.
+ */
+export async function applyObservation(
+  trx: Transaction<Database>,
+  row: Selectable<PropertyReferenceTable>,
+  observation: MreObservation,
+  actor: AuditActor,
+): Promise<PropertyReference> {
+  const current = toDomain(row);
+  const id = current.id;
+  const { next, stale, change } = planRefresh(current, observation);
+  if (stale) return current;
+  const updated = await trx
+    .updateTable('property_reference')
+    .set({
+      external_reference_state: next.externalReferenceState,
+      display_name: next.displayName,
+      cached_address: toJson(next.cachedAddress),
+      cached_surface: next.cachedSurface?.toString() ?? null,
+      last_refreshed_at: next.lastRefreshedAt,
+      last_observed_at: next.lastObservedAt,
+      version: next.version,
+      ...(change === undefined ? {} : { updated_at: new Date() }),
+    })
+    .where('id', '=', id)
+    .returningAll()
+    .executeTakeFirstOrThrow();
+
+  if (change !== undefined) {
+    await writeAudit(trx, { type: 'PropertyReference', id }, change.action, actor, {
+      previousVersion: current.version,
+      newVersion: next.version,
+      metadata: {
+        fields: change.fields,
+        previousState: current.externalReferenceState,
+        newState: next.externalReferenceState,
+      },
+    });
+  }
+  return toDomain(updated);
 }
 
 function toJson(address: CachedAddress | null): string | null {

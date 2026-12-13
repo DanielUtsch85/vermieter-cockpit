@@ -1,7 +1,13 @@
 import {
   AccessError,
   MreUnavailableError,
+  amendMreProperty,
+  getMreProperty,
+  type Fingerprinter,
+  type MrePropertyAmendStore,
+  type MreEditablePropertyReader,
   type MrePropertyLookup,
+  type MrePropertyWriter,
   type MreRentTermLookup,
   type MreRentTermReader,
   type MreMonthReader,
@@ -238,6 +244,42 @@ export function mreWriteBackTermWriter(client: MreClient): MreWriteBackTermWrite
     } catch (error) {
       throw mreError(error);
     }
+  };
+}
+
+/** One property's editable fields from the Realm's list, with the caller's own token (api-design.md §37.11 rule 4). */
+export function mreEditablePropertyReader(client: MreClient): MreEditablePropertyReader {
+  return async (authorizationHeader, mreRealmId, mrePropertyId) => {
+    const token = bearerToken(authorizationHeader);
+    if (token === undefined) throw new AccessError('UNAUTHENTICATED', 'Missing or malformed bearer token');
+    try {
+      return await client.readEditableProperty(token, mreRealmId, mrePropertyId);
+    } catch (error) {
+      throw mreError(error);
+    }
+  };
+}
+
+/** The property PATCH (api-design.md §37.11 rule 3) with the caller's own token; only a refusal of the caller throws. */
+export function mrePropertyWriter(client: MreClient): MrePropertyWriter {
+  return async (authorizationHeader, mreRealmId, mrePropertyId, write) => {
+    const token = bearerToken(authorizationHeader);
+    if (token === undefined) throw new AccessError('UNAUTHENTICATED', 'Missing or malformed bearer token');
+    try {
+      const result = await client.amendProperty(token, mreRealmId, mrePropertyId, write);
+      return result.kind === 'NO_ANSWER' ? { kind: 'NO_ANSWER' } : result;
+    } catch (error) {
+      throw mreError(error);
+    }
+  };
+}
+
+/** §37.11's read and amend of an MRE property (VC-X-98), as main.ts and the acceptance suites wire them. */
+export function mrePropertyCommands(client: MreClient, store: MrePropertyAmendStore, fingerprinter: Fingerprinter, now?: () => Date) {
+  const readProperty = mreEditablePropertyReader(client);
+  return {
+    get: getMreProperty({ readProperty, fingerprinter }),
+    amend: amendMreProperty({ store, readProperty, writeProperty: mrePropertyWriter(client), fingerprinter, ...(now === undefined ? {} : { now }) }),
   };
 }
 

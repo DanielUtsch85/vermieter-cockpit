@@ -299,6 +299,7 @@ describe.skipIf(databaseUrl === undefined)('Phase 3 acceptance (roadmap exit)', 
         get: getPropertyReference({ repository: propertyReferences.repository }),
         list: listPropertyReferences({ repository: propertyReferences.repository }),
       },
+      mreProperties: unusedCommands.mreProperties,
       parties: {
         create: createParty({ repository: parties }),
         get: getParty({ repository: parties }),

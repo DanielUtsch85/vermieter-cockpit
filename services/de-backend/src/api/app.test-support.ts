@@ -5,6 +5,7 @@ const unused = () => Promise.reject(new Error('not used in this test'));
 /** Every command of AppCommands, per module, rejecting if called. Test support only. */
 export const unusedCommands: AppCommands = {
   propertyReferences: { link: unused, refresh: unused, get: unused, list: unused },
+  mreProperties: { get: unused, amend: unused },
   parties: { create: unused, get: unused, list: unused, amend: unused, deactivate: unused },
   externalReferences: { create: unused, end: unused, list: unused },
   ownerships: { create: unused, get: unused, close: unused, void: unused, read: unused, change: unused },
