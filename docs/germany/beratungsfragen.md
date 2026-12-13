@@ -79,6 +79,7 @@
 **Nachfrage (offen, VC-X-53, `api-design.md` §58O Frage 8; Entscheidung des Projektinhabers, 2026-11-05):** Gelten Darlehenszinsen, die **vierteljährlich, halbjährlich oder jährlich** gezahlt werden (Zahlungsintervall über einen Monat), als „regelmäßig wiederkehrend“ im Sinne des § 11 EStG, sodass die 10-Tage-Regel auf sie anzuwenden ist? Die Software wendet die Regel seit VC-X-53 unverändert an (`DE_CASH_TIMING@1`, Fälligkeit ist der nächstgelegene Termin des Tilgungsplans mit seinem Intervall). **Bis zur Antwort gilt dieser Fall als unbestätigt**; die produktive Erfassung bleibt ohnehin deaktiviert.
 
 **Nachfrage (Recherche 13.12.2026, R-D1; [`recherche-2026-12-13.md`](recherche-2026-12-13.md)):** Die Recherche bejaht die Frage als eigene Ableitung: Auch viertel-, halb- und jährliche Zinsen sind regelmäßig wiederkehrend (BFH XI R 48/05, VIII R 47/70); abgewichen wird nur, wenn die Zinsen wirtschaftlich zum anderen Jahr gehören und Fälligkeit und Zahlung beide im Fenster liegen (BFH X R 2/21), ohne Verlängerung wegen eines Wochenendes (H 11 EStH). Das deckt sich mit `DE_CASH_TIMING@1`. Offen und an die Kanzlei: Zinsperioden über den Jahreswechsel (z. B. 15.10. bis 14.01.), Fälligkeiten, die eine Bankarbeitstag-Klausel ins Fenster oder heraus schiebt, der Abflusstag bei SEPA-Lastschrift, und ob die Jahresbescheinigung der Bank oder der Kontoauszug maßgeblich ist.
+
 ---
 
 ## 4. AfA: Satz, Nutzungsdauer, Beginn, Ende (Abschnitt B, vor Phase 8)
@@ -140,6 +141,7 @@
 **Neu offen** (aus der Umsetzung von VC-X-27, `api-design.md` §58M, offene Frage 6, vom Projektinhaber am 04.11.2026 wie vorgeschlagen entschieden; Entscheidung des Projektinhabers, 2026-11-04):
 
 - **Anschaffungsnaher Anteil im Hausgeld** (VERIFY): Überschreitet die Summe einschließlich der aus dem Hausgeld bezahlten Instandsetzungen (beurteilte Kostenzeilen der Jahresabrechnung) die 15 %, ist dieser Anteil Herstellungskosten, steckt aber im Hausgeld, das die Steuerjahresansicht als Werbungskosten (`WEG_HAUSGELD`) abzieht. DE ändert dann keine Zahl: die Prüfung bleibt `NOT_FINAL` mit `HAUSGELD_MAINTENANCE_ABOVE_THRESHOLD`, ohne Vorschlag an der Kostenzeile. Frage: Ist der Anteil aus dem abgezogenen Hausgeld herauszunehmen und in die AfA-Basis aufzunehmen, in welchem Jahr (Zahlung des Hausgelds, Abrechnung) und mit welchem Betrag (gedruckter Einheitsanteil netto)? Die Umsetzung ist Backlog VC-X-56.
+
 ---
 
 
