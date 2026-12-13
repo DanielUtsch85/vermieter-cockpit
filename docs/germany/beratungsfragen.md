@@ -1,7 +1,7 @@
 # Beratungsfragen für die Steuerberatung
 
 **Projekt:** Vermieter Cockpit DE
-**Stand:** 31.10.2026 (#172; VC-X-30); Antworten nachgetragen am 01.11.2026 (Prüfbericht, [`pruefbericht-2026-11-01.md`](pruefbericht-2026-11-01.md))
+**Stand:** 31.10.2026 (#172; VC-X-30); Antworten nachgetragen am 01.11.2026 (Prüfbericht, [`pruefbericht-2026-11-01.md`](pruefbericht-2026-11-01.md)); Rechercheauswertung vom 13.12.2026 eingearbeitet ([`recherche-2026-12-13.md`](recherche-2026-12-13.md))
 **Bezug:** [`verification-checklist.md`](verification-checklist.md) v0.3, Spalte „Bestätigt durch“
 
 > **Zweck:** Die Prüfliste ist von einer Coding-Session recherchiert, nicht von einer Fachperson bestätigt. Diese Seite fasst die fünf Punkte zusammen, bei denen Geld und Unsicherheit zusammentreffen, als Vorlage für ein Gespräch mit der Steuerberatung; die Punkte 6 und 7 (VC-X-24, nachgetragen am 06.11.2026) betreffen die Aufbewahrung der Audit-Historie. Je Punkt: die Frage in einem Satz, der heutige Stand der Spezifikation und was die Software damit tut. Alle Rechtsangaben stammen aus der Prüfliste, `taxation.md` oder `depreciation.md`; was dort nicht belegt ist, ist mit **VERIFY** markiert. Die Seite enthält keine personenbezogenen Daten; Beispiele im Gespräch nur mit erfundenen Werten.
@@ -12,19 +12,29 @@
 
 **Stand der Antworten (01.11.2026):** Der steuerrechtliche Prüfbericht vom 01.11.2026 beantwortet die Fragen dieser Seite weitgehend; er ist nach eigener Aussage eine fachliche Vorprüfung und wurde mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01. Die Notiz dazu, mit dem Abgleich gegen DE, ist [`pruefbericht-2026-11-01.md`](pruefbericht-2026-11-01.md). Je Frage steht die Antwort unten als „Beantwortet“; was der Bericht nicht beantwortet, bleibt offen. Die Bestätigung betrifft die Rechtsaussagen, nicht die Berechnung der Software. Nichts auf dieser Seite ändert eine Regelversion oder schaltet etwas frei.
 
+**Stand 13.12.2026:** Eine Rechercheauswertung des Projektinhabers (keine Fachperson) hat elf Fragen geprüft; die Notiz mit dem Abgleich gegen DE ist [`recherche-2026-12-13.md`](recherche-2026-12-13.md) (Kennungen R-A1 bis R-D1). Daraus folgen die Absätze „Nachfrage (Recherche 13.12.2026)“ unten und der neue Punkt 10. Sie sind **Fragen**, keine Antworten: die Recherche bestätigt nichts im Sinne der Prüfliste. Fundstellen, die die Auswertung als ungeprüft nennt, sind mit **VERIFY** markiert.
+
 ---
 
 ## 1. Anschaffungsnahe Herstellungskosten: maßgeblicher Zeitpunkt und Hausgeld (A2, A2a, A2b)
 
 **Frage:** Misst die 15-%-Grenze des § 6 Abs. 1 Nr. 1a EStG Maßnahmen nach ihrer Ausführung oder ihrer Zahlung (A2a), und zählt der Eigentümeranteil an Instandsetzungen, die die WEG aus dem laufenden Hausgeld bezahlt, mit (A2b)?
 
-**Stand der Spezifikation** (`api-design.md` §58B, offene Fragen 9 und 12): Aufwendungen ohne USt **mehr als** 15 % der Anschaffungskosten des Gebäudes innerhalb von drei Jahren nach Anschaffung (A2). Gemessen wird das Buchungsdatum bzw. das Datum der Rücklagenentnahme oder Sonderumlagen-Verwendung. Nach dem BMF-Schreiben vom 20.10.2017 (zitiert in §58B, VERIFY) kommt es auf die Ausführung an. Ein Feld `performedOn` ist zurückgestellt. Aus dem Hausgeld bezahlte Instandsetzungen werden nicht summiert.
+**Stand der Spezifikation** (`api-design.md` §58B, offene Fragen 9 und 12): Aufwendungen ohne USt **mehr als** 15 % der Anschaffungskosten des Gebäudes innerhalb von drei Jahren nach Anschaffung (A2). Gemessen wird das Buchungsdatum bzw. das Datum der Rücklagenentnahme oder Sonderumlagen-Verwendung. Nach dem BMF-Schreiben vom 26.01.2026, Abschnitt III (Rn. 62, 63; Randnummern VERIFY), das das von §58B noch zitierte Schreiben vom 20.10.2017 ersetzt, kommt es auf die Ausführung an. Ein Feld `performedOn` ist zurückgestellt. Aus dem Hausgeld bezahlte Instandsetzungen werden nicht summiert.
 
 **Was die Software tut:** Sie berechnet die Prüfung je Erwerb, schlägt bei Überschreitung `CAPITALIZED` vor und ändert selbst nichts. Das Ergebnis bleibt `NOT_FINAL`, solange Quellen nahe den Fristgrenzen liegen (`DATE_IS_BOOKING_DATE`, `DATES_NEAR_WINDOW_EDGE`, 90 Tage nach Fristende), Bruttobeträge verwendet werden oder eine bestätigte WEG-Jahresabrechnung die Frist überschneidet (`WEG_HAUSGELD_MAINTENANCE_NOT_COUNTED`).
 
 **Warum es zählt:** Das Dreijahresfenster läuft. Kippt die Grenze, werden Sofortabzüge rückwirkend zu AfA-Bemessungsgrundlage (Phase 8, P8-D6); bereits abgegebene Jahre können betroffen sein.
 
 **Beantwortet** (Prüfbericht 2026-11-01, Fragen 14–16, 20; mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01): Maßgeblich ist die **Durchführung** der Maßnahme, nicht Rechnung oder Zahlung; die Frist beginnt taggenau mit dem Übergang des wirtschaftlichen Eigentums; bei Maßnahmen über das Fristende hinaus zählen die bis dahin erbrachten Leistungen (ggf. geschätzt). Die Grenze ist strikt „mehr als 15 %“, Kosten ohne USt und abzüglich Erstattungen, über alle Kosten des Zeitraums. Der Anteil an Instandsetzungen am Gemeinschaftseigentum, auch aus dem Hausgeld bezahlt, **zählt mit**, datiert nach der erbrachten Bauleistung; die Rücklagenzuführung nicht. Ein Über- oder Unterschreiten wirkt auf alle betroffenen Jahre zurück. **Folge für DE:** Buchungsdatum statt Leistung widerspricht der Antwort (VC-X-38, VC-X-34), Hausgeld-Instandsetzung ist zu zählen (VC-X-27; umgesetzt nach `api-design.md` §58M, Migration 0068: die beurteilten Kostenzeilen der bestätigten Abrechnungen zählen in der Prüfung, datiert nach der Leistung, ohne Leistungsdaten manuelle Prüfung über die Grenzen; über 15 % keine Aktivierung des Hausgeld-Anteils, sondern `HAUSGELD_MAINTENANCE_ABOVE_THRESHOLD` zur Prüfung durch den Berater).
+
+**Nachfrage (offen, Recherche 13.12.2026, R-B1 bis R-B3; [`recherche-2026-12-13.md`](recherche-2026-12-13.md)):** Die Recherche bestätigt Fristbeginn, Leistungskriterium und die 15-%-Mechanik (BMF 26.01.2026, Rn. 54, 62, 63, 67, 68; BFH IX R 25/14). Offen und an die Kanzlei:
+
+- **Schätzmethode:** Welche Schätzung des bis Fristende erbrachten Anteils nimmt das Finanzamt an (Abschlagsrechnungen mit Leistungsstand, Bautenstand je Gewerk, Zeitanteil), und genügt eine schriftliche Leistungsstandsfeststellung je Gewerk zum Stichtag?
+- **Fristende:** DE rechnet bis zum selben Kalendertag drei Jahre später, einschließlich (§ 108 AO, §§ 187 Abs. 1, 188 Abs. 2 BGB). Soll bei einem Übergang „zum TT.MM., 0:00 Uhr“ der Vortag als Fristende gelten? Material vor, Einbau nach Fristende: zählt der Einbau?
+- **Vergleichsbasis:** Gehören die anteiligen Erwerbsnebenkosten in die Anschaffungskosten des Gebäudes, gegen die die 15 % gemessen werden? (DE: Kaufpreis plus aktive Nebenkosten, ohne Finanzierungskosten; amtlich nicht ausdrücklich bestätigt.)
+- **Einzelne Positionen:** KfW- und BAFA-Zuschüsse (abziehen?), Material bei Eigenleistung (netto einbeziehen?), die eigene Arbeitskraft, Planungs- und Baunebenkosten, Einbauküche, Inventar und Außenanlagen (weder Prüfsumme noch Basis?).
+- **Rücklagenfinanzierte WEG-Maßnahmen:** Zählt für die Dreijahresfrist die Bauleistung am Gemeinschaftseigentum oder die Verausgabung durch die WEG (BFH IX R 19/24; Hessisches FG 18.06.2024, 10 K 1736/19, betraf selbst veranlasste Arbeiten)? Genügt dem Finanzamt eine Verwalterbestätigung zum Leistungsstand?
 
 ---
 
@@ -42,6 +52,15 @@
 
 **Nachfrage (offen, VC-X-44, `api-design.md` §58T Frage 2; Entscheidung des Projektinhabers, 2026-11-06):** Ab welcher Abweichung ist eine vertragliche Aufteilung „auffällig“? Die Software vergleicht den Grundstücksanteil der Aufteilung mit dem einer Vergleichsbewertung, die der Nutzer mit Quelle erfasst (BMF-Arbeitshilfe, Gutachten, Verkehrswerte), und warnt ab einer Abweichung von **10 Prozentpunkten** in beide Richtungen (`ALLOCATION_DEVIATES_FROM_COMPARISON`, Regel `DE_LAND_BUILDING_PLAUSIBILITY@1`). Diese 10 Prozentpunkte sind ein **vorläufiger Wert des Projektinhabers, ausdrücklich keine Rechtsschwelle**; der Prüfbericht nennt keine Zahl. Gefragt ist: eine Zahl (in Prozentpunkten des Grundstücksanteils oder relativ), ob beide Richtungen zählen, und ob die Abweichung gegen die Arbeitshilfe anders zu werten ist als gegen ein Gutachten. **Verfahren:** Kommt die Antwort vor der Freischaltung von Stufe 1 der AfA-Erfassung, wird sie in `@1` eingearbeitet (wie `api-design.md` §60 Frage 11 es für die AfA-Regeln erlaubt); danach wird sie `@2`. Bis zur Antwort ändert die Warnung keine Zahl und lehnt keine Eingabe ab; die produktive Erfassung bleibt deaktiviert.
 
+**Nachfrage (Recherche 13.12.2026, R-A1 und R-B4; [`recherche-2026-12-13.md`](recherche-2026-12-13.md)):** Die Gerichte messen nicht Prozentpunkte des Bodenanteils, sondern die **relative Abweichung des vertraglichen Bodenwerts vom Vergleichs-Bodenwert** (BFH IX R 26/19: eine Schwelle hat der BFH offengelassen; FG München 12 K 861/19: 9,88 % unbeachtlich; FG Düsseldorf 13 K 1262/21 E: 29,7 % korrigiert; FG Berlin-Brandenburg 5 K 1107/24: 29,86 % anerkannt). Im Fall FG Düsseldorf lagen Vertrag und Gericht 7,8 Prozentpunkte auseinander; die heutigen 10 Prozentpunkte hätten nicht gewarnt. Die Frage oben wird deshalb so gestellt:
+
+- Welche **relative** Abweichung, (Vergleichs-Bodenwert − vertraglicher Bodenwert) ÷ Vergleichs-Bodenwert, nimmt die Kanzlei aus ihrer Erfahrung mit den örtlichen Finanzämtern als Prüfanlass an (Vorschlag der Recherche, eigene Ableitung: bis 10 % unauffällig, 10–20 % Graubereich, ab etwa 20–30 % erhöhtes Risiko), und ab welcher Abweichung empfiehlt sie grundsätzlich ein Gutachten?
+- Zählen beide Richtungen, mit unterschiedlicher Aussage (zu niedriger Bodenanteil: Beanstandungsrisiko; zu hoher: möglicherweise zu wenig AfA)?
+- Wie schwer wiegt die Herkunft des Vergleichswerts: Gutachten nach ImmoWertV, eigene Verkehrswertermittlung, BMF-Arbeitshilfe (laut Recherche „Stand Februar 2026“, VERIFY gegen „März 2026“ in DE), reiner Bodenrichtwert?
+- **§ 6f EStG (JStG 2026, nicht verkündet; Bundesrat am 18.12.2026):** Soll bei Erwerben nach der Verkündung bereits beim Kauf ein Gutachten mit Ortsbesichtigung eingeplant werden, wenn die Vertragsaufteilung vom Ergebnis der Arbeitshilfe abweicht? Bis zur Verkündung gilt für alle Verträge die BFH-Rechtsprechung.
+- **Mitübernommene Erhaltungsrücklage:** Wie behandelt die Kanzlei sie bei der Aufteilung (die Darstellung bei Haufe ist laut Recherche uneinheitlich; H 7.3 EStH VERIFY)?
+- Die Aussage des FG Berlin-Brandenburg, bei Mehrfamilienhäusern sei grundsätzlich das Sachwertverfahren anzuwenden, steht in Spannung zu BFH IX R 12/21 (Gleichrang der Verfahren). DE übernimmt sie nicht; trifft das zu?
+
 ---
 
 ## 3. Die 10-Tage-Regel bei angenommener Fälligkeit (A4)
@@ -58,6 +77,9 @@
 
 
 **Nachfrage (offen, VC-X-53, `api-design.md` §58O Frage 8; Entscheidung des Projektinhabers, 2026-11-05):** Gelten Darlehenszinsen, die **vierteljährlich, halbjährlich oder jährlich** gezahlt werden (Zahlungsintervall über einen Monat), als „regelmäßig wiederkehrend“ im Sinne des § 11 EStG, sodass die 10-Tage-Regel auf sie anzuwenden ist? Die Software wendet die Regel seit VC-X-53 unverändert an (`DE_CASH_TIMING@1`, Fälligkeit ist der nächstgelegene Termin des Tilgungsplans mit seinem Intervall). **Bis zur Antwort gilt dieser Fall als unbestätigt**; die produktive Erfassung bleibt ohnehin deaktiviert.
+
+**Nachfrage (Recherche 13.12.2026, R-D1; [`recherche-2026-12-13.md`](recherche-2026-12-13.md)):** Die Recherche bejaht die Frage als eigene Ableitung: Auch viertel-, halb- und jährliche Zinsen sind regelmäßig wiederkehrend (BFH XI R 48/05, VIII R 47/70); abgewichen wird nur, wenn die Zinsen wirtschaftlich zum anderen Jahr gehören und Fälligkeit und Zahlung beide im Fenster liegen (BFH X R 2/21), ohne Verlängerung wegen eines Wochenendes (H 11 EStH). Das deckt sich mit `DE_CASH_TIMING@1`. Offen und an die Kanzlei: Zinsperioden über den Jahreswechsel (z. B. 15.10. bis 14.01.), Fälligkeiten, die eine Bankarbeitstag-Klausel ins Fenster oder heraus schiebt, der Abflusstag bei SEPA-Lastschrift, und ob die Jahresbescheinigung der Bank oder der Kontoauszug maßgeblich ist.
+
 ---
 
 ## 4. AfA: Satz, Nutzungsdauer, Beginn, Ende (Abschnitt B, vor Phase 8)
@@ -104,6 +126,13 @@
 
 **Schriftlich zu bestätigen für Stufe 3** (Entscheidung des Projektinhabers, 2026-11-02; `docs/development/freigabe-afa-erfassung.md`, Stufe 3): die Umstellung ab Januar (Frage 2) und die Restwertregel bei abweichend erklärter AfA (Frage 11), beide oben. Die Bestätigung ist Teil der Freigabe von Stufe 3, nicht Voraussetzung der Umsetzung. **Nicht mehr offen:** die Schwelle bei spätem Nachweis (Frage 4, `(YE − Y1) + n` unter der Grenze des § 7 Abs. 4 S. 2 EStG, weil das Gesetz die tatsächliche Nutzungsdauer ab dem Erwerb des Käufers vergleicht; durch den Gesetzeswortlaut gedeckt, `Primärquelle`) und die Einbeziehung vor der Umstellung begonnener Kostenbestandteile (Frage 8, ihr Restwert läuft mit dem Kauf bis zum Ende der Restnutzungsdauer; durch Frage 9 des Prüfberichts gedeckt, „Restwert + HK über die Restnutzungsdauer“). Ein Nachweis vor dem Vertragsjahr bleibt nicht berechenbar (Frage 5; die Software kürzt die Restnutzungsdauer nicht um verstrichene Jahre, sie schätzt nicht).
 
+**Nachfrage (Recherche 13.12.2026, R-C1 bis R-C4; [`recherche-2026-12-13.md`](recherche-2026-12-13.md)):**
+
+- **Kürzere Nutzungsdauer mit spätem Nachweis (R-C1; ersetzt die Formulierung der beiden Fragen oben):** Nach der Recherche kommt es nicht auf das Erstellungsdatum des Gutachtens an, sondern auf seinen Stichtag (Erwerb) und darauf, welche Jahre verfahrensrechtlich offen sind (FG München 8 K 1147/23; FG Münster 14 K 654/23 E). Fragen: Beginnt die Verteilung am 1.1. des **ersten verfahrensrechtlich offenen Jahres**, frühestens ab Anschaffung, statt im Januar des Nachweisjahres? Gilt nach bestandskräftigen 2-%-Jahren der **tatsächliche Restwert** (Anschaffungskosten minus die in den Bescheiden berücksichtigte AfA) ÷ Restnutzungsdauer, sodass die nicht genutzte Differenz auf die Restlaufzeit verteilt wird und nicht verloren geht (synthetisch: 300.000 €, 25 Jahre, 2020–2023 mit 2 % → 276.000 € ÷ 21 = 13.142,86 €)? Und bei zu viel berücksichtigter AfA: Restwert ÷ Restnutzungsdauer (240.000 € ÷ 21 = 11.428,57 €) oder der bisherige Betrag bis zum Verbrauch nach BFH IX R 12/13 (12.000 € für 20 Jahre)? Der Hinweis des Projektinhabers oben („Unterlassene AfA wird bei Gebäuden nicht nachgeholt“) trifft nach der Recherche auf diesen Fall nicht zu: wer 2 % angesetzt hat, hat das Wahlrecht noch nicht ausgeübt.
+- **Nachträgliche HK bei kürzerer Nutzungsdauer (R-C2):** Nach R 7.4 Abs. 9 EStR ist die Restnutzungsdauer nach den Arbeiten **neu zu schätzen** (VERIFY am amtlichen Text). Ab welcher Größenordnung verlangt die Kanzlei ein Ergänzungsgutachten, und was gilt, wenn die neue Restnutzungsdauer die typisierte Dauer wieder erreicht (dann typisierter Satz auf die erhöhte Basis?)? DE hat für eine Neuschätzung keine Eingabe.
+- **Teilverkauf nach mehreren Erwerben (R-C3):** Die anteilige Lösung ist bestätigt (Prüfbericht Frage 11, mündlich). Die Recherche findet dafür keine BFH- oder Verwaltungsquelle (getrennte Reihen sind gesichert, BFH IX R 1/22). Bestätigt die Kanzlei die anteilige Kürzung aller Reihen **schriftlich**, und unter welchen Voraussetzungen (Grundbuch, Vertragsklausel) hält sie die Zuordnung zu einem bestimmten Erwerb für durchsetzbar? Gilt dieselbe Zuordnung für die Fristen des § 23 EStG?
+- **Spätere Ergänzung einer Einbauküche (R-C4, `LATER_ITEM_TO_VERIFY`):** Die Recherche schlägt vor: Restwert zum 1.1. des Ergänzungsjahres plus Zugang, verteilt auf die (neu zu schätzende) Restnutzungsdauer; keine neue Zehnjahresreihe, keine eigene Reihe für den Zugang (synthetisch: 12.000 €, Juli 2022, Ergänzung 2026 für 3.000 € → 10.800 € ÷ 6,5 = 1.661,54 € für 2026–2031, 830,77 € für 2032). Trifft das zu, ab wann ist eine Ergänzung wesentlich, und gilt die Jahresbeginn-Regel (R 7.4 Abs. 9) bei beweglichen Wirtschaftsgütern im Privatvermögen als Muss oder Kann?
+
 **Neu offen** (aus der Umsetzung der Teilbehandlung, VC-X-38 Teil 2, `api-design.md` §59F „As implemented (VC-X-38 Part 2)“, Punkt 4; Review des Projektinhabers zu PR #252):
 
 - **Arbeiten vor dem Übergang: beim Käufer sofort abziehbar oder Anschaffungskosten?** (VERIFY) Eine Maßnahme beginnt vor dem Übergang des wirtschaftlichen Eigentums und endet danach (z. B. Leistungsbeginn am 01.03., Übergang am 15.03., Abnahme am 30.04.), die Rechnung zahlt der Käufer. Ist der belegte Teil, der vor dem Übergang erbracht wurde, beim Käufer sofort abziehbarer Erhaltungsaufwand, oder gehört er zu seinen Anschaffungskosten? Entscheidung 239-2 und Frage 14 des Prüfberichts („die bis Fristende erbrachten Leistungen“) betreffen nur das Fristende. **Was die Software tut:** Sie teilt nur eine Maßnahme über das Fristende auf (der Teil bis Fristende `CAPITALIZED`, der Rest `DEDUCTIBLE`). Eine vor dem Übergang begonnene Maßnahme (über den Fristbeginn oder über beide Fristgrenzen) teilt sie bis zur Antwort nicht auf (`PERFORMANCE_REQUIRED`, `STRADDLES_START`), auch nicht mit belegten Leistungsständen; sie wird nicht als Ganzes über die Prüfung aktiviert, ihr Anteil im Zeitraum bleibt ausgewiesen.
@@ -112,6 +141,7 @@
 **Neu offen** (aus der Umsetzung von VC-X-27, `api-design.md` §58M, offene Frage 6, vom Projektinhaber am 04.11.2026 wie vorgeschlagen entschieden; Entscheidung des Projektinhabers, 2026-11-04):
 
 - **Anschaffungsnaher Anteil im Hausgeld** (VERIFY): Überschreitet die Summe einschließlich der aus dem Hausgeld bezahlten Instandsetzungen (beurteilte Kostenzeilen der Jahresabrechnung) die 15 %, ist dieser Anteil Herstellungskosten, steckt aber im Hausgeld, das die Steuerjahresansicht als Werbungskosten (`WEG_HAUSGELD`) abzieht. DE ändert dann keine Zahl: die Prüfung bleibt `NOT_FINAL` mit `HAUSGELD_MAINTENANCE_ABOVE_THRESHOLD`, ohne Vorschlag an der Kostenzeile. Frage: Ist der Anteil aus dem abgezogenen Hausgeld herauszunehmen und in die AfA-Basis aufzunehmen, in welchem Jahr (Zahlung des Hausgelds, Abrechnung) und mit welchem Betrag (gedruckter Einheitsanteil netto)? Die Umsetzung ist Backlog VC-X-56.
+
 ---
 
 
@@ -176,3 +206,16 @@
 **Warum es zählt:** Sind nachträgliche Schuldzinsen abziehbar, gehören sie weiter zum Objekt; sind sie es nicht, wären sie außerhalb der Vermietung, und die Software bräuchte dafür einen Weg, den der Projektinhaber bewusst nicht ohne diese Antwort öffnet.
 
 **Offen.**
+
+## 10. Bauzeitzinsen: liegt im Bestand ein Ausnahmefall vor? (Recherche 13.12.2026, R-B5)
+
+**Frage:** Liegt im konkreten Bestand ein Fall vor, in dem Bauzeitzinsen bei Zahlung **nicht** als vorab entstandene Werbungskosten abziehbar waren (Bau zunächst zum Verkauf oder zur Eigennutzung, dann Vermietung), und nach welchem Maßstab ist ein einheitliches Darlehen auf Grundstückskauf und Bau zu verteilen?
+
+**Stand der Spezifikation** (`api-design.md` §59E, VC-X-36; Prüfbericht Frage 23, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01): Bauzeitzinsen sind eine eigene Kategorie. Sind sie als Werbungskosten abziehbar (`advanceExpenseDeductible`), ist eine Aktivierung ausgeschlossen; aktiviert wird nur der Anteil der Mittel für das Gebäude, im Herstellungszeitraum, mit der Behandlung der Vorjahre und Belegen.
+
+**Was die Recherche ergänzt** ([`recherche-2026-12-13.md`](recherche-2026-12-13.md)): Der Normalfall ist der Sofortabzug (BFH IX R 190/85); die Aktivierung ist der Sonderfall nach BFH IX R 2/12 und § 255 Abs. 3 Satz 2 HGB. Ob abziehbare Zinsen wahlweise aktiviert werden dürfen, hat der BFH 2012 offengelassen. Zwei Fundstellen sind ungeprüft: „BStBl II 2012, 674“ (gefunden nur BFH/NV 2012, 1383) und „R 6.3 Abs. 5 EStR“ (in der gelesenen Fassung Abs. 4) (**VERIFY**).
+
+**Was die Software tut:** wie oben; sie ändert nichts.
+
+**Offen.**
+

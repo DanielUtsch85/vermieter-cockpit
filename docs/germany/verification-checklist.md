@@ -13,6 +13,8 @@
 
 > **Stand 01.11.2026:** Der steuerrechtliche Prüfbericht vom 01.11.2026 (eine fachliche Vorprüfung) wurde mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01. Die Zeilen, die er vollständig beantwortet, tragen in „Bestätigt durch“ `Fachperson, 01.11.2026` mit Verweis auf die Notiz [`pruefbericht-2026-11-01.md`](pruefbericht-2026-11-01.md) (Form der Bestätigung: mündlich, laut Projektinhaber; keine schriftliche Stellungnahme im Repository). Zeilen, die er nur teilweise beantwortet, behalten `Recherche` und nennen den beantworteten Teil im Text. Die Bestätigung betrifft die Rechtsaussagen, nicht die Berechnung der Software.
 
+> **Stand 13.12.2026:** Eine Rechercheauswertung des Projektinhabers zu elf Fragen ist mit dem Abgleich gegen DE in [`recherche-2026-12-13.md`](recherche-2026-12-13.md) festgehalten. Sie ist `Recherche`, keine Fachperson: **keine Zeile ändert dadurch ihr „Bestätigt durch“.** Zwei Fundstellen der Prüfliste sind danach überholt oder unsicher: Das BMF-Schreiben vom 20.10.2017 (A2a und weitere) ist durch das BMF-Schreiben vom **26.01.2026** (Abschnitt III, Rn. 54–68; Randnummern VERIFY) ersetzt, und die BMF-Arbeitshilfe zur Kaufpreisaufteilung führt die Recherche als „Stand Februar 2026“ (hier „Stand März 2026“; VERIFY). Die Zeilen selbst sind unverändert; die Fragen, die daraus folgen, stehen in [`beratungsfragen.md`](beratungsfragen.md).
+
 **Legende – Spalte „Ergebnis“ (Ergebnis der Recherche):**
 - `OK` = Aussage kann in dieser Form verwendet werden.
 - `KORREKTUR` = Aussage ist falsch, zu pauschal oder benötigt eine entscheidende Ergänzung.
