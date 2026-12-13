@@ -3932,6 +3932,7 @@ The "pattern of write-back and §58W" is read here as:
         - If the key's row was inserted by a concurrent request in between, the insert finds it: the same fingerprint → that request's recorded result; another → `409 IDEMPOTENCY_CONFLICT`.
    - **No database transaction is open during an MRE call**, and **no claim before it.** The order is read → write → verify → record. A crash between the PATCH and the record leaves no key. The retry with the same key reads the property, finds the body's values there (step 5) and records the no-op's answer. MRE sees one PATCH.
    - **Success:** `200` with the state after the write (rule 4's fields) and its new `ETag`. A no-op also answers `200`.
+   - **Residual risk, accepted with the order above (review of #481):** a crash between the PATCH and the record leaves the change in MRE, and the retry with the same key records it as a no-op, so **no AuditRecord** names it, although DE made it. Without a claim before the MRE call the two cases cannot be told apart; the idempotency row and the cache step are still written.
    - **Residual risk, accepted as in §37.4 (question 3):** MRE has no version. An edit of the **same fields** in MRE's form between DE's read (step 4) and DE's PATCH (step 7) is overwritten. The window is one request. An edit of other fields is not lost, because the PATCH sets only the fields sent.
 6. **The editor in the cockpit** (code PR (3)):
    - The property detail gains „Bearbeiten“. The form loads `GET /mre-properties/{id}` and keeps its `ETag`. The detail itself stays on MRE's list read (§37.10).
@@ -3978,7 +3979,7 @@ The "pattern of write-back and §58W" is read here as:
 ### Effect on existing clients and tests
 
 - No existing route, field or answer changes. The route inventory gains two routes.
-- `BACKEND_PIN` of the cockpit moves to the backend commit of code PR (2) in code PR (3).
+- `BACKEND_PIN` of the cockpit moves to the backend commit of code PR (2) in code PR (3). *(As implemented: the pin moved already in code PR (2), #481, because the cockpit's gate test checks the route inventory of every backend change; see "As implemented (VC-X-98, PR (2))" point 8.)*
 - `mre-integration.md` §21.1 gains the PATCH's pinned behaviour. §37.10's „Art“ list gains `house`.
 - The fake MRE (`fake-mre.test-support.ts`) gains `PATCH /properties/:id` with MRE's behaviour: `$set` of the fields sent, `address` replaced whole, `500` without a match, the answer with `phone`, `digicode` and the occupancy. It also gains switches to fail the PATCH, to apply it and drop the answer, and to change the property between the read and the PATCH.
 
@@ -4147,6 +4148,7 @@ Code PR (2), #481: the backend of the editor. No migration, no cockpit change; t
    - `§13`, the table of §14 and `§16.1` now name the `428` (question 2).
 6. **Tests:** the domain rule, the client against a fake MRE, the command against an in-memory world, the routes (`api/mre-properties.test.ts`), and against PostgreSQL `mre-property-edit.e2e.test.ts` (read → amend → read with the new `ETag`, the old one `412`; the AuditRecord without free text; the cache step; replay and `409`; a crash between PATCH and record; a lost answer; no Tenant's name in a log line). The contract test gains the case "DE's client: `amendProperty` sends `_id` and the fields, `readEditableProperty` reads them back without `phone` or `digicode`" (CI's `compose-smoke`), and the PATCH block now restores after each case (`afterEach`), as #479's review asked.
 7. **Mutations** (each applied alone, restored byte for byte; each turned tests red): 1 (the body without `_id`: 12 tests), 2 (`address` partial), 3 (every field sent), 4 (`phone`/`digicode` kept), 5 (`occupantLabel` logged), 6 (the `ETag` without `address`), 7 (`If-Match` skipped), 8 (no-op skipped), 9 (verification skipped), 10 (record before the PATCH), 11 (the fingerprint without the path's id), 12 (`type` as free text), 16 (`price` in the body). 13 to 15 concern the cockpit and run with code PR (3).
+8. **The cockpit's backend pin** (`webapps/cockpit/src/gate/backend-pin.ts`) moves to this PR's backend commit (181 routes, the new inventory's hash), earlier than "Effect on existing clients and tests" planned: the gate test fails on any inventory change. `USED_ROUTES` is unchanged; the cockpit calls the new routes with code PR (3).
 
 ---
 

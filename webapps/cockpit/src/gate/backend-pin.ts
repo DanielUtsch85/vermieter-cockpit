@@ -5,19 +5,18 @@
  * route the cockpit calls is missing, so a new backend state is checked (routes and DTOs, ui-guide.md §2) before the pin
  * moves. Moving the pin is a change of this file with that check, never a side effect.
  *
- * The pin is the backend commit of „Mietgeschichte eines Mieters“ (VC-X-97; api-design.md §37.10 rule 4): one route
- * more, `GET /rent-reconciliations/tenants/{mreTenantId}/history` (178 → 179), with its DTO `TenantHistoryDto`, which
- * the cockpit reads; no other route or DTO changed (the other files of that commit are tests, the MRE client and the
- * application wiring). The DTO was checked against that commit; it reaches `main` with the pull request that carries it
- * (a merge, not a squash). Before it the pin was 72863c0 („Mieten: Monatsansicht“, VC-X-94, §37.9: `MonthTermsDto`
- * gained `mre` and `totals`, 178 routes).
+ * The pin is the backend commit of „Objekte bearbeiten“, code PR (2) (VC-X-98; api-design.md §37.11 rules 4 and 5): two
+ * routes more, `GET /mre-properties/{mrePropertyId}` and `POST /mre-properties/{mrePropertyId}/amend` (179 → 181). The
+ * cockpit does not call them yet (its editor is code PR (3)), so `USED_ROUTES` is unchanged; no route or DTO the
+ * cockpit reads changed. Before it the pin was c3406ce („Mietgeschichte eines Mieters“, VC-X-97, §37.10 rule 4: one
+ * route more, `GET /rent-reconciliations/tenants/{mreTenantId}/history`, with its DTO `TenantHistoryDto`, 179 routes).
  */
 export const BACKEND_PIN = {
-  commit: 'c3406ce50fa25a140123dcafb246f47bfab35152',
-  /** `Routes: 179.` in the inventory. */
-  routes: 179,
+  commit: '94e2609d118243910a7e59d03d5e7275ab97d6d9',
+  /** `Routes: 181.` in the inventory. */
+  routes: 181,
   /** SHA-256 of `docs/development/api-inventory.md` at the pinned commit. */
-  inventorySha256: '0dadb4e64a502674b26825215d896cb66a119c08f1378e564c62610739d33415',
+  inventorySha256: 'a319fc0850c6140ededbed37532f3c6ee4d826928600f8c1d8ae76b35ee52b8f',
 } as const;
 
 /** Every DE route the cockpit calls, as the inventory names it (method, path with `:parameter`). */
