@@ -4186,8 +4186,8 @@ Code PR (3), #482: the cockpit. No backend change, no migration; the pin stays a
 - **Reading, in the Cockpit:**
   - the notices MRE has sent for a term (rent call, reminder, last reminder, invoice), each with its date, in the rents month view (§37.9) and in the rent history of a Tenant (§37.10);
   - the four PDFs of a Tenant's term (rent call, reminder, last reminder, invoice), shown and downloaded.
-- **Contract tests first:** `GET /api/v2/documents/:document/:id/:term` against the pinned images **with the `pdfgenerator` overlay of #458** (VC-X-93), before any code uses the route. `POST /api/v2/emails` gets its own contract test before the sending path uses it.
-- **Sending, as a write path of its own** (the pattern of §37.11): a DE command that sends one notice for one Tenant and term through MRE, with `Idempotency-Key`, a preview before sending and `ConfirmStep`. It is refused unless the DE backend's switch `ALLOW_SENDING_EMAILS` is on. The switch is off in operation, and only the owner turns it on.
+- **Contract tests first:** `GET /api/v2/documents/:document/:id/:term` against the pinned images **with the `pdfgenerator` overlay of #458** (VC-X-93), before any code uses the route. `POST /api/v2/emails` gets its own contract test before the sending path uses it, in the code PR that makes the emailer's switch work (rule 1).
+- **Sending, as a write path of its own** (the pattern of §37.11): a DE command that sends one notice for one Tenant and term through MRE, with `Idempotency-Key`, a preview before sending and `ConfirmStep`. It is refused unless the DE backend's own switch (`DE_ALLOW_SENDING_EMAILS`, question 7) is on, and a mail leaves only when the emailer's `ALLOW_SENDING_EMAILS` is on as well. Both are off in operation, and only the owner turns them on. A claim before the MRE call keeps a retry or a double click from sending twice (rule 4).
 - **A fix of the stack (found while writing this spec):** MRE's emailer at `479d0ad` ignores `ALLOW_SENDING_EMAILS: 'false'` when `NODE_ENV` is `production`, and the stack sets both (below, "As the code stands" point 3). So sending is today **not** off in the stack, contrary to `betrieb.md` §9.4. This spec proposes an `emailer` overlay that makes the switch work (question 2).
 
 **What it amends:**
@@ -4246,8 +4246,8 @@ The order of ADR-046's amendment, confirmed on 2026-12-11 („Vorgeschlagene Rei
 ### The rule (proposed; questions below)
 
 1. **Order of the code pull requests** (question 1):
-   - **(1) Contract tests**, no other code: `GET /api/v2/documents/:document/:id/:term` and `POST /api/v2/emails` against the pinned images with their overlays (rule 6). The results are recorded as a second addendum to ADR-046's amendment.
-   - **(2) The stack:** the `emailer` overlay that makes `ALLOW_SENDING_EMAILS` the only switch (question 2), with a gate case and `betrieb.md`.
+   - **(1) Contract test of the PDF route**, no other code: `GET /api/v2/documents/:document/:id/:term` against the pinned images with their overlays (rule 6). The result is recorded as a second addendum to ADR-046's amendment.
+   - **(2) The stack and the contract test of `POST /emails`:** the `emailer` overlay that makes `ALLOW_SENDING_EMAILS` the only switch (question 2), its gate case, `betrieb.md`, and the contract cases of `POST /api/v2/emails` (rule 6). They belong together: at the pinned stack the emailer's switch is on (point 3 of "As the code stands"), so the case "switch off" can run only once the overlay is there. Its result goes into the same addendum.
    - **(3) Reading:** the sent notices and the PDFs in the cockpit (rules 2 and 3).
    - **(4) Sending:** the DE command and the cockpit's dialog (rules 4 and 5), only after (2) is merged.
 2. **The sent notices, read-only** (question 3):
@@ -4263,19 +4263,25 @@ The order of ADR-046's amendment, confirmed on 2026-12-11 („Vorgeschlagene Rei
 4. **Sending, a write path of its own** (the owner's requirement; question 7):
    - **Route:** `POST /api/v1/mre-rent-notices/send` with `{ mreTenantId, term, document }`, `document` one of `rentcall`, `rentcall_reminder`, `rentcall_last_reminder`, `invoice`. Strict body (§58W): any other field is named and refused.
    - **`Idempotency-Key` required** (§15, scope `mre-rent-notice.send`, fingerprint of the normalized body). A replay answers the recorded result with `Idempotent-Replayed: true` and sends nothing. Another body with the same key is `409`.
-   - **The switch first:** with the DE backend's `ALLOW_SENDING_EMAILS` not `true`, the command answers `409 SENDING_DISABLED` before any MRE call, and records nothing but the refusal in the log (no Tenant data).
+   - **The switch first:** with the DE backend's `DE_ALLOW_SENDING_EMAILS` not `true`, the command answers `409 SENDING_DISABLED` before any claim or MRE call, and records nothing but the refusal in the log (no Tenant data).
    - **Read before write:** the command reads the Tenant's term (`GET /rents/tenant/:id/:term`); an unknown term or Tenant of another Realm is `404`. It then calls `POST /api/v2/emails` with **one** Tenant and **one** term: `{ document, tenantIds: [mreTenantId], terms: [term], year, month }`.
-   - **No database transaction during the MRE call** (§37.4). The idempotency record is written after MRE answers.
-   - **The answer:** `{ mreTenantId, term, document, sentAt, outcome: "SENT" | "NOT_SENT" }`. DE reads from MRE's answer only whether the entry has an `error` and whether the status is MRE's `<devid>` (sending off in MRE: `NOT_SENT`). Names, addresses and MRE's message are dropped unread. A `500` from MRE answers `502 MRE_SEND_FAILED` with no Tenant data.
-   - **Verify after:** the command reads the term again and checks that a new sending of `document` is recorded. If not, the answer is `outcome: "NOT_RECORDED"` (question 8).
+   - **A claim before the MRE call, because an e-mail is not idempotent.** §37.11 records after MRE answers, which is harmless there: a repeated PATCH sets the same values (its edge case 8). A repeated `POST /emails` sends a second mail to the Tenant. So the command claims first, in its own short transaction, before it reads or sends:
+     - it inserts the idempotency row of its key (Realm, scope `mre-rent-notice.send`, key, fingerprint) with `result` `NULL`: this row **is** the claim, `IN_PROGRESS`, and its `created_at` starts a lease of 2 × the MRE timeout (as `PENDING` in §37.4). The table has these columns already (`idempotency_key`, migration 0004): `result` may be `NULL`, so no migration is needed;
+     - the same key with a live claim (a double click, a retry after a timeout while the first is still running) → `409 SEND_IN_PROGRESS`, nothing sent;
+     - another key with the **same fingerprint** (the same Tenant, term and document) and a live claim in the Realm → `409 SEND_IN_PROGRESS` as well, so two dialogs cannot send the same notice at the same moment;
+     - the same key whose claim has **expired** without a result (the process died between `POST /emails` and the record, or the record failed): the command does **not** send again. It writes the result `outcome: "UNKNOWN"` and answers it: „Ob die E-Mail gesendet wurde, ist unklar. Bitte in MRE prüfen.“ A later replay answers the same;
+     - after MRE's answer the command writes the result into the claimed row (one transaction, only while the row still has `result` `NULL`), then answers.
+   - **No database transaction during the MRE call** (§37.4).
+   - **The answer:** `{ mreTenantId, term, document, sentAt, outcome: "SENT" | "NOT_SENT" | "NOT_RECORDED" | "UNKNOWN" }`. DE reads from MRE's answer only whether the entry has an `error` and whether the status is MRE's `<devid>` (sending off in MRE: `NOT_SENT`). Names, addresses and MRE's message are dropped unread. A `500` from MRE answers `502 MRE_SEND_FAILED` with no Tenant data; the claim's row gets that result, so a replay with the same key does not send again.
+   - **Verify after**, only when MRE's answer was a real sending (not `<devid>`, not an error): the command reads the term again and checks that a new sending of `document` is recorded. If not, the answer is `outcome: "NOT_RECORDED"`. After `NOT_SENT` there is nothing to verify (MRE writes no row when its switch is off), so the answer stays `NOT_SENT`.
    - **AuditRecord:** entity type `MreRentNotice`, action `SEND`, with `mreTenantId`, `term`, `document`, `outcome`; no name, no address, no e-mail.
    - **A resend is a new key.** The cockpit offers a resend only with the date of the last sending in the confirmation text.
 5. **The dialog in the cockpit** (the owner's requirement):
    - „Senden …“ in the rent history and in the month view's row, only for a term MRE knows, only when the DE backend reports the switch on (question 7).
    - **Preview before sending:** the dialog shows the document type, the term, the recipient as MRE has it (the Tenant's e-mail address, read in the browser from `/api/v2/tenants`, §37.10's detail), the date of the last sending of this type, and the PDF that will be attached (rule 3's „Anzeigen“).
-   - **`ConfirmStep`:** „Jetzt senden“ is a second step after the preview, with the sentence „Die E-Mail geht sofort an <address>. Sie lässt sich nicht zurückholen.“. A new `Idempotency-Key` per open dialog; a double click sends once.
-   - After sending: „Gesendet am <date>“, or for `NOT_SENT` „Nicht gesendet: der Versand ist in MRE ausgeschaltet.“, or for `NOT_RECORDED` „MRE hat den Versand nicht verbucht. Bitte in MRE prüfen.“. The month view and the history are re-read.
-6. **The contract tests** (the owner's requirement; code PR (1)), in `mre.contract.test.ts`, against the pinned images **with the overlays of #396, #398 and #458**, with synthetic data only:
+   - **`ConfirmStep`:** „Jetzt senden“ is a second step after the preview, with the sentence „Die E-Mail geht sofort an <address>. Sie lässt sich nicht zurückholen.“. A new `Idempotency-Key` per open dialog; the button is disabled while the request runs, and the backend's claim (rule 4) makes a double click or a retry send once even without the browser's lock.
+   - After sending: „Gesendet am <date>“, or for `NOT_SENT` „Nicht gesendet: der Versand ist in MRE ausgeschaltet.“, or for `NOT_RECORDED` „MRE hat den Versand nicht verbucht. Bitte in MRE prüfen.“, or for `UNKNOWN` „Ob die E-Mail gesendet wurde, ist unklar. Bitte in MRE prüfen.“, or for `409 SEND_IN_PROGRESS` „Diese E-Mail wird gerade gesendet.“. The month view and the history are re-read.
+6. **The contract tests** (the owner's requirement; the PDF route in code PR (1), `POST /emails` in code PR (2)), in `mre.contract.test.ts`, against the pinned images **with the overlays of #396, #398 and #458**, with synthetic data only:
    - `GET /documents/:document/:id/:term` for each of the four types and a synthetic Tenant and term of the Realm: `200`, `application/pdf`, a body that starts with `%PDF-`, `Content-Disposition: attachment` with a plain base name; the same for a Tenant of another Realm: `404`; an unknown type, a malformed id or term: `404` (the overlay's input check, at the contract level only); without a token: `401`.
    - The PDF's text is not compared byte for byte (it carries a creation date); a test extracts the text and checks that the synthetic Tenant's name and the term appear, and that no value from outside the fixture appears.
    - `POST /emails` with the emailer's switch **off**: one Tenant, one term: `200`, one entry with MRE's `<devid>` status, and **no** new row in `Email` (the following `GET /rents/:year/:month` has no new sending); two Tenants and two terms (the index mismatch of point 4) pinned as it is; a Tenant of another Realm: an empty answer; any failure: `500` for the whole answer.
@@ -4289,7 +4295,9 @@ The order of ADR-046's amendment, confirmed on 2026-12-11 („Vorgeschlagene Rei
 3. **The Tenant has no e-mail address:** same as 2 (MRE's `422` „missing recipient email“); the preview already shows „Keine E-Mail-Adresse in MRE“ and disables „Jetzt senden“.
 4. **The switch is turned off between preview and send:** `409 SENDING_DISABLED`; nothing sent.
 5. **A sending that MRE records but the mail server rejects later:** MRE records `queued` only; the Cockpit cannot see the delivery. „gesendet am“ stays the wording (rule 2).
-6. **Two people send the same notice at once:** two keys, two sendings. The second dialog shows the first one's date only after a re-read; the confirmation text names the last known date (question 8).
+6. **Two people send the same notice at once:** the second gets `409 SEND_IN_PROGRESS` while the first's claim is live (rule 4). Once the first has finished, a second sending is a resend (question 8): its confirmation names the first one's date after a re-read.
+7. **A double click or a retry after a timeout while the first request runs:** the same key with a live claim → `409 SEND_IN_PROGRESS`; one mail.
+8. **The process dies after `POST /emails` and before the record:** the claim stays without a result. A retry with the same key after the lease → `UNKNOWN`, nothing sent again; the user checks in MRE. A retry before the lease ends → `409 SEND_IN_PROGRESS`.
 
 ### Effect on existing clients and tests
 
@@ -4303,17 +4311,17 @@ The order of ADR-046's amendment, confirmed on 2026-12-11 („Vorgeschlagene Rei
 
 1. The contract tests of rule 6.
 2. The parse: notices kept by template and date, `sentTo` dropped, unknown templates ignored (`otp`, `reset_password` never appear in a rent, but the parse does not rely on it).
-3. The send command: switch off → `409` with no MRE call; idempotent replay with no second MRE call; another Realm → `404`; MRE's `500` → `502` with no Tenant data in the answer or the log; `<devid>` → `NOT_SENT`; the verify-after read; the AuditRecord's fields.
+3. The send command: switch off → `409` with no claim and no MRE call; idempotent replay with no second MRE call; two concurrent requests with the same key → one MRE call, the other `409 SEND_IN_PROGRESS`; the same body under two keys at once → one MRE call; an expired claim without result → `UNKNOWN` and no MRE call; a failed record after MRE's answer → the retry answers `UNKNOWN` after the lease, never a second MRE call; another Realm → `404`; MRE's `500` → `502` with no Tenant data in the answer or the log, and a replay sends nothing; `<devid>` → `NOT_SENT` with no verify read; the verify-after read; the AuditRecord's fields.
 4. The cockpit: the preview, the two-step confirm, one send per dialog on a double click, the three outcomes' texts, the PDF fetched with token and Realm and its `blob:` URL revoked, no Tenant name in the download's file name.
 5. The emailer overlay: switch `'false'` with `NODE_ENV: production` sends nothing (the gate case), switch `'true'` sends to the SMTP catcher.
 6. The browser e2e (CI's `browser-e2e`): open a PDF of a synthetic Tenant; the send dialog with the switch off shows no „Senden“.
-7. **Mutations** (each applied alone): sending without the switch check; keeping `sentTo`; the PDF through the DE backend; the Tenant's name in the file name; `ConfirmStep` skipped; two Tenants in one `POST /emails`.
+7. **Mutations** (each applied alone): sending without the switch check; the claim written after the MRE call instead of before; an expired claim sending again; keeping `sentTo`; the PDF through the DE backend; the Tenant's name in the file name; `ConfirmStep` skipped; two Tenants in one `POST /emails`.
 
 ### Open questions (each with a proposal)
 
 1. **Order of the code PRs.**
-   - *Proposal:* four PRs as rule 1: (1) contract tests, (2) the emailer overlay and the switch, (3) reading, (4) sending. (3) can come before (2); (4) only after (2).
-   - *Alternative:* (1) and (2) in one PR, because the contract test with the switch off needs the working switch.
+   - *Proposal:* four PRs as rule 1: (1) the contract test of the PDF route, (2) the emailer overlay, its gate case and the contract test of `POST /emails` (the case "switch off" needs the working switch), (3) reading, (4) sending. (3) can come before (2); (4) only after (2).
+   - *Alternative:* the contract test of `POST /emails` in (1) with the emailer's switch turned off in the test compose by `NODE_ENV`; rejected in the proposal, because `NODE_ENV` other than `production` makes MRE answer stack traces (point 3 of "As the code stands") and the test would then not run the stack as operated.
 2. **Making the emailer's switch work.**
    - *Proposal:* an `emailer` overlay (`deploy/mre-emailer`, as the other three overlays: a patch against the MIT base, a checksum, the pinned digest) that reads only `ALLOW_SENDING_EMAILS === 'true'`. `NODE_ENV` stays `production`. A gate case in the compose gate checks that with `'false'` nothing is sent and nothing is recorded. For the contract test with the switch on, a local SMTP catcher runs in the test compose only, never in operation.
    - *Alternatives:* (a) no overlay; instead remove every mail account from the Realms' settings and rely on that; (b) take the `emailer` out of the stack until sending is wanted (the authenticator's `otp` and `reset_password` also use it; neither is used by the Cockpit today).
@@ -4331,10 +4339,10 @@ The order of ADR-046's amendment, confirmed on 2026-12-11 („Vorgeschlagene Rei
    - *Proposal:* not in this step. The ui-guide lists document uploads as a gap; they would need their own contract tests and a decision on stored files.
    - *Alternative:* a read-only list in the Tenant's detail now.
 7. **The DE backend's switch.**
-   - *Proposal:* an environment variable `ALLOW_SENDING_EMAILS` of the DE backend, default off, independent of the emailer's (both must be on for a mail to leave); a read route `GET /api/v1/mre-rent-notices/sending` answers `{ enabled }` so the cockpit hides „Senden …“ while it is off. `betrieb.md` states that only the owner turns either on.
+   - *Proposal:* an environment variable `DE_ALLOW_SENDING_EMAILS` of the DE backend (its own name, so it is not mistaken for the emailer's `ALLOW_SENDING_EMAILS` in `betrieb.md` and `.env`), default off, independent of the emailer's (both must be on for a mail to leave); a read route `GET /api/v1/mre-rent-notices/sending` answers `{ enabled }` so the cockpit hides „Senden …“ while it is off. `betrieb.md` states that only the owner turns either on.
    - *Alternative:* one switch only, the emailer's; the cockpit learns it from MRE's `<devid>` status after a first try.
 8. **Repeated sending.**
-   - *Proposal:* allowed, with the last sending's date in the confirmation text (rule 4); no lock across users.
+   - *Proposal:* allowed, with the last sending's date in the confirmation text (rule 4); no lock beyond the live claim of rule 4 (which only stops the same notice while it is being sent).
    - *Alternative:* refuse a second sending of the same type and term within 24 hours unless the user ticks „Erneut senden“.
 9. **ui-guide.**
    - *Proposal:* a go for two passages in code PR (3) and (4): §3.1's rents and tenants rows gain „Dokumente (PDF) anzeigen“, and a new short section for the send dialog (preview, `ConfirmStep`, the texts of rule 5).
