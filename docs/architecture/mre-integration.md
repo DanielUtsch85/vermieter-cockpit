@@ -461,6 +461,12 @@ Verified against the real MRE images by `services/de-backend/src/integrations/mr
 - Fields DE reads for `PropertyReference` (data-model §9): `_id` (24-hex ObjectId), `name`, optional `surface` (number) and `address { street1, zipCode, city, country, … }`. `price` is a JS number and is **not** used as Money (§32).
 - `GET /properties` returns only the Realm's properties (Realm isolation holds upstream).
 - **Quirk:** `GET /properties/:id` for an id that does not exist in the given Realm does **not** return 404 — the handler fails on the missing document and answers **500**. DE must therefore decide existence (link → `404` in api-design §23.1) via `GET /properties` filtered by id, and must not map a 5xx of the single-item endpoint to "not found". A non-ObjectId id also ends in 500 upstream (`CastError`), so DE validates `mrePropertyId` against `^[0-9a-f]{24}$` at its API boundary (400). Implemented in VC-1-01 as `MreClient.listProperties` (pinned by the contract suite).
+- **`PATCH /properties/:id`** (pinned for the property editor, api-design §37.11 rule 2, VC-X-98; no DE code uses it yet):
+  - the target is the body's `_id`, filtered by the Realm; the path's `:id` is not read. A body without `_id` answers **500** and changes nothing, in any Realm;
+  - an id of another Realm, or an unknown id, also answers **500** without a change. DE decides existence by `GET /properties` first, as for the read above;
+  - fields not sent stay; `address` is set as a whole, so a partial `address` drops the keys not sent;
+  - `realmId` in the body is dropped and a top-level `$` key is refused with **422** (the `api` overlay, `deploy/mre-api/realm-398.patch`);
+  - the answer has the property's fields plus `phone`, `digicode`, `occupantLabel` and `occupancyHistory[]` with Tenants' names; DE drops these unread (§37.11 rule 3).
 
 ---
 

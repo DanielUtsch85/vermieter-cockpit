@@ -200,6 +200,152 @@ describe.skipIf(apiUrl === undefined)('MRE landlord API contract (pinned baselin
     });
   });
 
+  // api-design §37.11 rule 2 (VC-X-98, VC-X-91): the first MRE write of way C gets its contract test before any code
+  // uses it (ADR-046 point 5 and the addendum to its amendment). Each case restores what it changed.
+  describe('PATCH /properties/:id (the property editor, api-design §37.11 rule 2, VC-X-98): pinned before any code uses it', () => {
+    const editableContract = z.object({
+      _id: z.string().regex(/^[0-9a-f]{24}$/),
+      type: z.string().optional(),
+      name: z.string(),
+      description: z.string().optional(),
+      surface: z.number().optional(),
+      price: z.number().optional(),
+      phone: z.string().optional(),
+      digicode: z.string().optional(),
+      address: z
+        .object({
+          street1: z.string().optional(),
+          street2: z.string().optional(),
+          zipCode: z.string().optional(),
+          city: z.string().optional(),
+          state: z.string().optional(),
+          country: z.string().optional(),
+        })
+        .strict()
+        .optional(),
+    });
+    const seed = {
+      type: 'apartment',
+      name: 'Editor A',
+      description: 'Erdgeschoss links',
+      surface: 70.25,
+      price: 650,
+      phone: '030 0000000',
+      digicode: '0000',
+      address: { street1: 'Teststraße 3', street2: 'Hinterhaus', zipCode: '10115', city: 'Berlin', state: 'BE', country: 'DE' },
+    };
+    let idA = '';
+    let idA2 = '';
+    let idB = '';
+
+    const create = async (realm: string, body: object) => {
+      const { status, json } = await call('/properties', { method: 'POST', token: await token(), realm, body });
+      expect(status).toBe(200);
+      return editableContract.parse(json)._id;
+    };
+    const patch = async (realm: string, id: string, body: object) => call(`/properties/${id}`, { method: 'PATCH', token: await token(), realm, body });
+    /** The fields of every property of the Realm, by id: what a PATCH may change. */
+    const stored = async (realm: string) => {
+      const { status, json } = await call('/properties', { token: await token(), realm });
+      expect(status).toBe(200);
+      return Object.fromEntries(
+        z
+          .array(editableContract.passthrough())
+          .parse(json)
+          .map((p) => {
+            const { _id, type, name, description, surface, price, phone, digicode, address } = p;
+            return [_id, { type, name, description, surface, price, phone, digicode, address }];
+          }),
+      );
+    };
+    const both = async () => ({ a: await stored(realmA), b: await stored(realmB) });
+    const restore = async () => {
+      const { status } = await patch(realmA, idA, { _id: idA, ...seed });
+      expect(status).toBe(200);
+    };
+
+    beforeAll(async () => {
+      idA = await create(realmA, seed);
+      idA2 = await create(realmA, { type: 'garage', name: 'Editor A2', surface: 15, price: 80 });
+      idB = await create(realmB, { type: 'office', name: 'Editor B', surface: 40, price: 900 });
+      expect((await stored(realmA))[idA]).toEqual(seed);
+    });
+
+    it('case 1: { _id, type: "house" } → 200; the answer and the list show house, every other field unchanged', async () => {
+      const before = await both();
+      const { status, json } = await patch(realmA, idA, { _id: idA, type: 'house' });
+      expect(status).toBe(200);
+      expect(editableContract.passthrough().parse(json)).toMatchObject({ _id: idA, type: 'house' });
+      const after = await both();
+      expect(after.a[idA]).toEqual({ ...seed, type: 'house' });
+      expect(after.a[idA2]).toEqual(before.a[idA2]);
+      expect(after.b).toEqual(before.b);
+      await restore();
+    });
+
+    it('case 2: name, description, surface and a whole address → each as sent; type, price, phone and digicode unchanged', async () => {
+      const address = { street1: 'Neue Straße 9', street2: 'Vorderhaus', zipCode: '20095', city: 'Hamburg', state: 'HH', country: 'DE' };
+      const { status } = await patch(realmA, idA, { _id: idA, name: 'Editor A neu', description: '', surface: 71.5, address });
+      expect(status).toBe(200);
+      expect((await stored(realmA))[idA]).toEqual({ ...seed, name: 'Editor A neu', description: '', surface: 71.5, address });
+      await restore();
+    });
+
+    it('case 3: an address without street2 is set as a whole: the stored address has no street2', async () => {
+      const { street2: _dropped, ...partial } = seed.address;
+      const { status } = await patch(realmA, idA, { _id: idA, address: partial });
+      expect(status).toBe(200);
+      expect((await stored(realmA))[idA]?.address).toEqual(partial);
+      await restore();
+      expect((await stored(realmA))[idA]).toEqual(seed);
+    });
+
+    it('case 4: a property of another Realm of the same account → 500, nothing changes in either Realm', async () => {
+      const before = await both();
+      expect((await patch(realmB, idA, { _id: idA, name: 'Fremd' })).status).toBe(500);
+      expect((await patch(realmA, idB, { _id: idB, name: 'Fremd' })).status).toBe(500);
+      expect(await both()).toEqual(before);
+    });
+
+    it('case 5: an unknown id → 500, nothing in the Realm changes', async () => {
+      const before = await both();
+      const unknown = '000000000000000000000000';
+      expect((await patch(realmA, unknown, { _id: unknown, name: 'Unbekannt' })).status).toBe(500);
+      expect(await both()).toEqual(before);
+    });
+
+    // §37.11 question 10 (Entscheidung des Projektinhabers, 2026-12-13): DE always sends _id. This case pins what MRE
+    // does without it. A change in the same Realm would be point 8 of #400; a change in another Realm stops the write path.
+    it('case 6: a body without _id → 500, and no property of either Realm changes', async () => {
+      const before = await both();
+      expect((await patch(realmA, idA, { type: 'house', name: 'Ohne _id' })).status).toBe(500);
+      expect(await both()).toEqual(before);
+    });
+
+    it('case 7: realmId in the body is dropped by the overlay; a top-level $set is 422', async () => {
+      const before = await both();
+      const moved = await patch(realmA, idA, { _id: idA, realmId: realmB, name: 'Editor A realmId' });
+      expect(moved.status).toBe(200);
+      const after = await both();
+      expect(after.a[idA]).toEqual({ ...seed, name: 'Editor A realmId' });
+      expect(after.b).toEqual(before.b);
+      await restore();
+      const operator = await patch(realmA, idA, { _id: idA, $set: { name: 'Operator' } });
+      expect(operator.status).toBe(422);
+      expect(await both()).toEqual(before);
+    });
+
+    it('case 8: the answer carries the fields DE keeps and those it drops unread (phone, digicode, occupantLabel, occupancyHistory)', async () => {
+      const { status, json } = await patch(realmA, idA, { _id: idA, name: seed.name });
+      expect(status).toBe(200);
+      const answer = z.record(z.string(), z.unknown()).parse(json);
+      expect(Object.keys(answer)).toEqual(
+        expect.arrayContaining(['_id', 'type', 'name', 'description', 'surface', 'price', 'address', 'phone', 'digicode', 'occupantLabel', 'occupancyHistory']),
+      );
+      expect(editableContract.passthrough().parse(answer)).toMatchObject({ _id: idA, ...seed });
+    });
+  });
+
   describe('tenants (needed for the Party external reference, VC-2-02)', () => {
     let tenantId = '';
 
