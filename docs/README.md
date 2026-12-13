@@ -50,6 +50,7 @@ Where to start: [`project-brief.md`](project-brief.md) for orientation, [`STATUS
 | [`germany/rent-and-operating-costs.md`](germany/rent-and-operating-costs.md) | Rent, operating costs, settlement, and related financial treatment |
 | [`germany/verification-checklist.md`](germany/verification-checklist.md) | Consolidated `VERIFY` points with their research result and, per point, who confirmed it ("Bestätigt durch": research, primary source or a professional) |
 | [`germany/beratungsfragen.md`](germany/beratungsfragen.md) | The questions for the tax advisor, where money and uncertainty meet, with the spec's current state and the answers of the tax review of 2026-11-01 |
+| [`germany/recherche-2026-12-13.md`](germany/recherche-2026-12-13.md) | The owner's tax research of 2026-12-13 (eleven questions, R-A1 to R-D1) compared with what DE does: what it confirms, where DE differs, the questions for the advisor and the owner (P1 to P9); research, no professional confirmation |
 | [`germany/pruefbericht-2026-11-01.md`](germany/pruefbericht-2026-11-01.md) | The tax review of 2026-11-01 (24 questions) compared with what DE does: what matched, what had to change (the VC-X-27 to VC-X-44 items), the release stages it recommends |
 
 ## Development
