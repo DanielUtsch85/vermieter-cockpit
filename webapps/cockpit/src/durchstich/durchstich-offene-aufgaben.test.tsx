@@ -356,12 +356,15 @@ describe('the fifth count „Art der Immobilie wählen“ (api-design.md §37.11
     expect(commands(backend())).toEqual([]);
   });
 
-  it('none open: the entry is not shown, the others are', async () => {
+  it('none open while a DE count is not zero: no entry „Art der Immobilie wählen“, the list with the others', async () => {
     backend().fresh();
+    confirmedRec('NOT_WRITTEN');
     backend().setup.mreProperties.set(REALM_A, [{ _id: ids[2] ?? '', name: 'Objekt C', type: 'house' }]);
     await openApp(backend(), OVERVIEW);
-    expect(await within(await entry('Zu prüfende Buchungen')).findByText(/Buchung/)).toBeTruthy();
+    expect(await within(await entry('Übertragung an MRE ausstehend')).findByText(/^1 bestätigte Zuordnung/)).toBeTruthy();
     await settle();
+    expect(requests(backend(), 'GET', '/api/v2/properties')).toHaveLength(1);
+    expect(within(await card()).queryByText('Keine offenen Aufgaben')).toBeNull();
     expect(within(await card()).queryByRole('listitem', { name: 'Art der Immobilie wählen' })).toBeNull();
   });
 

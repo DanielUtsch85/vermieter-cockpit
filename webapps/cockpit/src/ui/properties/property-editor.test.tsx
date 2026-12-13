@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act as testingLibraryAct, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDeClient } from '../../api/client';
 import { countingTokens, envelope, json, routedFetch, type Call } from '../../api/fetch.test-support';
 import type { MrePropertyDto } from '../../api/mre-property-edit';
 import { listMreRealmProperties } from '../../api/properties';
 import { useLocationPath, useLocationSearch } from '../../navigation';
-import { createQueryClient } from '../../query';
+import { createQueryClient, realmKey } from '../../query';
 import { parseRoute } from '../../routing';
 import { page, REALM_A } from '../../transactions/fixtures.test-support';
+import { transactionKeys } from '../transactions/TransactionsArea';
 import { PropertiesArea } from './PropertiesArea';
 import { HOUSE_IN_MRE_SENTENCE } from './PropertyEditor';
 
@@ -82,12 +83,14 @@ function area(routes: Record<string, (() => Response)[]>, path: string) {
   window.history.pushState(null, '', path);
   const { fetch, calls } = routedFetch({ [REFERENCES]: [() => json(200, page([])), () => json(200, page([]))], ...routes });
   const client = createDeClient({ tokens: countingTokens(), realmId: REALM_A, fetch });
+  const queryClient = createQueryClient();
+  const invalidated = vi.spyOn(queryClient, 'invalidateQueries');
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <Routed client={client} fetch={fetch} />
     </QueryClientProvider>,
   );
-  return { calls };
+  return { calls, invalidated };
 }
 
 const sent = (calls: readonly Call[], key: string) => calls.filter((c) => `${c.method} ${new URL(c.url, 'https://cockpit.internal').pathname}` === key);
@@ -146,7 +149,7 @@ describe('the list „?art=offen“ (§37.11 rule 8)', () => {
 
 describe('„Bearbeiten“ (§37.11 rule 6)', () => {
   it('loads the fields with their ETag; no price field; sends only the changed field with If-Match and a key; reads the lists again', async () => {
-    const { calls } = area(
+    const { calls, invalidated } = area(
       {
         [LIST]: [
           () => json(200, mreList()),
@@ -175,6 +178,11 @@ describe('„Bearbeiten“ (§37.11 rule 6)', () => {
     expect(amend[0]?.headers.get('if-match')).toBe(TAG);
     expect(amend[0]?.headers.get('idempotency-key')).toMatch(/^[0-9a-f-]{36}$/);
     await waitFor(() => expect(sent(calls, LIST)).toHaveLength(2));
+    // Rule 6 „After success“: MRE's list of the area, Einrichtung → Objekte's list and DE's property references.
+    const keys = invalidated.mock.calls.map(([filters]) => JSON.stringify(filters?.queryKey));
+    for (const key of [realmKey(REALM_A, 1, 'mre-property-list'), realmKey(REALM_A, 1, 'mre-properties'), transactionKeys.properties(REALM_A, 1)]) {
+      expect(keys).toContain(JSON.stringify(key));
+    }
     expect(await screen.findByText('Kein WEG-Objekt')).toBeTruthy();
     expectNoWriteToMre(calls);
   });

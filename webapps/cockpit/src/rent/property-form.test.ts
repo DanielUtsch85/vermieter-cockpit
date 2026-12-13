@@ -14,6 +14,9 @@ const BASE: MrePropertyDto = {
   address: { street1: 'Musterweg 1', street2: '', zipCode: '12345', city: 'Musterstadt', state: '', country: 'Deutschland' },
 };
 
+/** The exact result of a submission that sends `amendment`: nothing more, nothing less. */
+const sends = (amendment: Record<string, unknown>) => ({ ok: true, amendment, changed: Object.keys(amendment) });
+
 const edit = (change: Partial<PropertyFormValues>, base: MrePropertyDto = BASE) => amendmentOf(base, { ...formValuesOf(base), ...change });
 
 describe('formValuesOf', () => {
@@ -42,46 +45,44 @@ describe('amendmentOf: only what differs is sent', () => {
   });
 
   it('an unknown type of MRE left unchosen is not sent', () => {
-    expect(edit({}, { ...BASE, type: 'villa' })).toMatchObject({ ok: true, amendment: {} });
-    expect(edit({ type: 'house' }, { ...BASE, type: 'villa' })).toMatchObject({ ok: true, amendment: { type: 'house' } });
+    expect(edit({}, { ...BASE, type: 'villa' })).toEqual(sends({}));
+    expect(edit({ type: 'house' }, { ...BASE, type: 'villa' })).toEqual(sends({ type: 'house' }));
   });
 
   it('the name is trimmed; spaces around a value of MRE left as shown are no change', () => {
-    expect(edit({ name: '  Neu  ' })).toMatchObject({ amendment: { name: 'Neu' } });
-    expect(edit({ name: ` ${BASE.name} ` })).toMatchObject({ amendment: {} });
-    expect(edit({}, { ...BASE, name: ' Mit Rand ' })).toMatchObject({ amendment: {} });
+    expect(edit({ name: '  Neu  ' })).toEqual(sends({ name: 'Neu' }));
+    expect(edit({ name: ` ${BASE.name} ` })).toEqual(sends({}));
+    expect(edit({}, { ...BASE, name: ' Mit Rand ' })).toEqual(sends({}));
   });
 
   it('name: required, at most 200 characters', () => {
     expect(edit({ name: '   ' })).toEqual({ ok: false, problems: ['NAME_MISSING'] });
     expect(edit({ name: 'x'.repeat(201) })).toEqual({ ok: false, problems: ['NAME_TOO_LONG'] });
-    expect(edit({ name: 'x'.repeat(200) })).toMatchObject({ ok: true });
+    expect(edit({ name: 'x'.repeat(200) })).toEqual(sends({ name: 'x'.repeat(200) }));
   });
 
   it('description: as typed, at most 2000 characters', () => {
-    expect(edit({ description: ' a ' })).toMatchObject({ amendment: { description: ' a ' } });
+    expect(edit({ description: ' a ' })).toEqual(sends({ description: ' a ' }));
     expect(edit({ description: 'x'.repeat(2001) })).toEqual({ ok: false, problems: ['DESCRIPTION_TOO_LONG'] });
   });
 
   it('surface: comma or point, at most two decimals, empty for none, the same number is no change', () => {
-    expect(edit({ surface: '80' })).toMatchObject({ amendment: { surface: '80' } });
-    expect(edit({ surface: '80,25' })).toMatchObject({ amendment: { surface: '80.25' } });
-    expect(edit({ surface: '' })).toMatchObject({ amendment: { surface: null } });
-    expect(edit({ surface: '71,50' })).toMatchObject({ amendment: {} });
-    expect(edit({ surface: '71.5' })).toMatchObject({ amendment: {} });
-    expect(edit({ surface: '12' }, { ...BASE, surface: null })).toMatchObject({ amendment: { surface: '12' } });
+    expect(edit({ surface: '80' })).toEqual(sends({ surface: '80' }));
+    expect(edit({ surface: '80,25' })).toEqual(sends({ surface: '80.25' }));
+    expect(edit({ surface: '' })).toEqual(sends({ surface: null }));
+    expect(edit({ surface: '71,50' })).toEqual(sends({}));
+    expect(edit({ surface: '71.5' })).toEqual(sends({}));
+    expect(edit({ surface: '12' }, { ...BASE, surface: null })).toEqual(sends({ surface: '12' }));
     for (const bad of ['-1', '1,234', 'abc', '01', '1234567890']) expect(edit({ surface: bad })).toEqual({ ok: false, problems: ['SURFACE_INVALID'] });
   });
 
   it('a surface of MRE with more decimals, left as shown, is unchanged (edge case 5)', () => {
-    expect(edit({}, { ...BASE, surface: '71.555' })).toMatchObject({ ok: true, amendment: {} });
+    expect(edit({}, { ...BASE, surface: '71.555' })).toEqual(sends({}));
   });
 
   it('address: whole when one line changed, each line trimmed; at most 200 per line', () => {
-    expect(edit({ address: { ...BASE.address, city: ' Andersstadt ' } })).toMatchObject({
-      amendment: { address: { ...BASE.address, city: 'Andersstadt' } },
-    });
-    expect(edit({ address: { ...BASE.address, city: ' Musterstadt ' } })).toMatchObject({ amendment: {} });
+    expect(edit({ address: { ...BASE.address, city: ' Andersstadt ' } })).toEqual(sends({ address: { ...BASE.address, city: 'Andersstadt' } }));
+    expect(edit({ address: { ...BASE.address, city: ' Musterstadt ' } })).toEqual(sends({}));
     expect(edit({ address: { ...BASE.address, street2: 'x'.repeat(201) } })).toEqual({ ok: false, problems: ['ADDRESS_TOO_LONG'] });
   });
 
