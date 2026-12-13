@@ -3843,7 +3843,7 @@ The "pattern of write-back and §58W" is read here as:
 1. **MRE's handler** (MIT base `479d0ad`, `services/api/src/managers/propertymanager.js`, `update`; route `PATCH /properties/:id` in `services/api/src/routes.js`):
    - It runs `Property.findOneAndUpdate({ realmId: req.realm._id, _id: req.body._id }, req.body, { new: true })`, then answers `toProperty` of the saved document with its Tenants (`_toPropertiesData`).
    - The path's `:id` is never read: the target is `_id` from the body. The same holds for `PATCH /rents/payment` (§37.4).
-   - A body without operators is applied by Mongoose as `$set`. Fields not sent stay. A field sent replaces the stored value. `address` is one subdocument, so a partial `address` drops the keys not sent.
+   - A body without operators is applied by Mongoose as `$set`. Fields not sent stay. A field sent replaces the stored value. `address` is a nested path of the schema (`_id: false`), not a subschema of its own. Sent as an object, it is set as a whole, so a partial `address` is expected to drop the keys not sent; contract case 3 pins this.
    - The schema (`services/common/src/collections/property.ts`) has `type`, `name`, `description` (strings), `surface`, `price` (numbers), `phone`, `digicode` (strings) and `address` (`street1`, `street2`, `zipCode`, `city`, `state`, `country`). Mongoose's strict mode drops other keys. `type` is a free string, so MRE stores `house` as it is.
    - **No match** (an unknown id, or an id of another Realm): `findOneAndUpdate` returns `null` and `_toPropertiesData` fails on it, so MRE answers **`500`** with nothing changed. This is read from the code, not yet pinned.
    - **A body without `_id`:** the filter's `_id` is then `undefined`. What MongoDB does with that filter at the baseline (no match, or the Realm's first property) is **not known from reading the code**. The contract test pins it. DE never sends such a body (rule 3).
@@ -3877,7 +3877,7 @@ The "pattern of write-back and §58W" is read here as:
 2. **The contract test, before the code** (code PR (1), question 10). `mre.contract.test.ts` gains `PATCH /properties/:id` against the pinned images with their overlays. Each case restores what it changed. It pins:
    1. a body `{ _id, type: "house" }` → `200`, the answer and a later `GET /properties` show `type: "house"`, and every other field is unchanged (`name`, `description`, `surface`, `price`, `address`, `phone`, `digicode`);
    2. a body with `name`, `description`, `surface`, `price` and a whole `address` → each as sent, the rest unchanged;
-   3. a body with an `address` that lacks `street2` → the stored `address` has no `street2` (MRE replaces the subdocument);
+   3. a body with an `address` that lacks `street2` → the stored `address` has no `street2` (MRE sets the nested path as a whole);
    4. an id of another Realm of the same account → no change there. It also pins MRE's status;
    5. an unknown id → no change in the Realm. It also pins MRE's status;
    6. a body without `_id` → **no property of the Realm changes**. If MRE changes one, the test fails and the write path stops here: the owner decides before any code uses the call;
@@ -3966,7 +3966,7 @@ The "pattern of write-back and §58W" is read here as:
 5. **`surface` or `price` stored by MRE with more than two decimals or as a float artefact** (`99.99000000001`): the read shows MRE's value as a decimal text of up to 15 significant digits. Saving it unchanged sends nothing. The editor's field shows it rounded to two decimals only when the user edits it.
 6. **An `address` with only some keys in MRE:** read with `""` for each missing key. Saving the address writes all six (rule 3). A key MRE had as `undefined` becomes `""`, which MRE's form shows the same way.
 7. **Two users edit the same property in the cockpit:** the second gets `412` (the first changed the `ETag`), or a no-op `200` if they set the same values.
-8. **The same submission twice** (a double click, a retry after a timeout): the same `Idempotency-Key` → one PATCH at most and the same answer. During a first request still running, the second reads, finds either the old state and PATCHes the same values, or the new state and answers a no-op. Either way the end state is the one wanted, and the record's insert makes both answer one result.
+8. **The same submission twice** (a double click, a retry after a timeout): the same `Idempotency-Key` → at most one PATCH per request, the same values and one result. If both run at the same time, two equal PATCHes can reach MRE: both read the old state before either writes. That is harmless, because they set the same values. A second request that reads after the first wrote answers a no-op. Either way the end state is the one wanted, and the record's insert makes both answer one result.
 9. **A key older than seven days** is a new request (§15). With the values already in MRE, it is a no-op.
 10. **A renter member of the Realm** (MRE role `renter`): MRE lets every member edit, and so does DE (point 1). The cockpit is a landlord's app; no extra role check is proposed.
 
