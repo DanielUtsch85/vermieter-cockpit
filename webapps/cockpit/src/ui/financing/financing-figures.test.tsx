@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { envelope, json } from '../../api/fetch.test-support';
 import {
@@ -18,6 +18,7 @@ import {
 } from '../../financing/fixtures.test-support';
 import { loanPath, transactionPath } from '../../routing';
 import { page, property, PROPERTY, REALM_A, REALM_B } from '../../transactions/fixtures.test-support';
+import { ChooseForm } from './figure-parts';
 import { callsOf, financingArea } from './financing.test-support';
 
 /**
@@ -307,6 +308,19 @@ describe('„Restschuld“ on „Überblick“ (api-design.md §41.6)', () => {
     expect(window.location.search).toBe('?stichtag=2027-01-31');
     expect(urlOf(calls, DEBT)).toEqual([`/api/v1/loans/${LOAN}/remaining-debt`, `/api/v1/loans/${LOAN}/remaining-debt?asOf=2027-01-31`]);
     expect(screen.getByRole('link', { name: 'Heute zeigen' }).getAttribute('href')).toBe(loanPath(REALM_A, LOAN));
+  });
+
+  it('a day typed before the figures arrive is kept: the day the server sends later does not overwrite it (browser-e2e F2)', () => {
+    const chosen: string[] = [];
+    const form = (value: string) => <ChooseForm id="stichtag" label="Stichtag" type="date" value={value} onChoose={(v) => chosen.push(v)} />;
+    const { rerender } = render(form(''));
+    fireEvent.change(screen.getByLabelText('Stichtag'), { target: { value: '2027-01-31' } });
+    rerender(form('2027-03-15'));
+    expect(screen.getByLabelText<HTMLInputElement>('Stichtag').value).toBe('2027-01-31');
+    fireEvent.click(screen.getByRole('button', { name: 'Anzeigen' }));
+    expect(chosen).toEqual(['2027-01-31']);
+    rerender(form('2027-02-28'));
+    expect(screen.getByLabelText<HTMLInputElement>('Stichtag').value).toBe('2027-02-28');
   });
 
   it('an answer for another day is refused; a refused day is bound to „Stichtag“', async () => {

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import type { PageDto } from '../../api/loans';
 import type { PropertyReferenceDto } from '../../api/transactions';
 import { IdText } from '../IdText';
@@ -85,7 +85,8 @@ export function PropertyName(props: { readonly id: string; readonly properties: 
 
 /**
  * A small form that chooses one value of the URL (the day of the remaining debt, the year of the payments): the value
- * typed is applied with the button, never while typing, so no request is sent per key.
+ * typed is applied with the button, never while typing, so no request is sent per key. What the user typed is kept until
+ * it is applied: a value that arrives later (the server's day once its answer is read) does not overwrite it.
  */
 export function ChooseForm(props: {
   readonly id: string;
@@ -97,10 +98,11 @@ export function ChooseForm(props: {
   readonly onChoose: (value: string) => void;
   readonly children?: ReactNode;
 }) {
-  const [value, setValue] = useState(props.value);
-  useEffect(() => setValue(props.value), [props.value]);
+  const [typed, setTyped] = useState<string | undefined>(undefined);
+  const value = typed ?? props.value;
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    setTyped(undefined);
     props.onChoose(value);
   };
   const described = [props.hint === undefined ? undefined : `${props.id}-info`, props.invalid === undefined ? undefined : `${props.id}-fehler`].filter(
@@ -119,7 +121,7 @@ export function ChooseForm(props: {
           autoComplete="off"
           className={inputClass}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => setTyped(e.target.value)}
           aria-invalid={props.invalid !== undefined}
           {...(described.length === 0 ? {} : { 'aria-describedby': described.join(' ') })}
         />

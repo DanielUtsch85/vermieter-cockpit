@@ -29,6 +29,10 @@ Planned (proposal, not yet decided by the owner; [`docs/development/release.md`]
 - The README is reduced to an overview; status, documentation index and development notes moved to their own files.
 - MicroRealEstate stays on commit `479d0ad`, the last one under the MIT licence; its releases 1.x (Sustainable Use License) are excluded. Security fixes for MRE come as own overlays (`docs/development/betrieb.md` §11.7); the PDF-route fix of #396 is now formulated independently of upstream, with the same behaviour.
 
+### Fixed
+
+- Finanzierung: Ein im Feld „Stichtag“ (Restschuld) oder „Jahr“ (Zahlungen) eingegebener Wert wird nicht mehr überschrieben, wenn die Zahlen erst danach geladen sind; „Anzeigen“ zeigt den eingegebenen Tag.
+
 ### Security
 
 - The PDF route of the MRE `pdfgenerator` checks its input: only the four document types of the pinned templates, a tenant id and a term of digits; the generated file names are plain names inside their directories; umlauts and other special characters of a tenant's name become `_` in the PDF file name the landlord app downloads (overlay `vcx93-pdf-route.patch`, `docs/development/betrieb.md` §11.8, VC-X-93).
