@@ -1815,6 +1815,21 @@ Feasibility check of point 4, 2026-12-11, by reading the code of MRE at `479d0ad
   4. rent calls, reminders and PDFs;
   5. editing tenants and leases last, spec-first, because of the recomputed rent schedule.
 
+**Addendum to the amendment (VC-X-88, step 3, 2026-12-13): the write path.** The owner's decision at the start of step 3 (Entscheidung des Projektinhabers, 2026-12-13, verbatim): „Jeder Schreibzugriff auf MRE läuft über das DE-Backend, nie aus dem Browser, nach dem Muster von Write-back und §58W: `Idempotency-Key`, `If-Match` gegen den gelesenen Stand, Realm-Prüfung, Vertragstest für `PATCH /properties` vorab. Das entscheidet zugleich die Machbarkeits-Frage aus VC-X-88, deshalb gehört das Ergebnis dort als Nachtrag hinein.“ The status of this ADR stays Proposed.
+
+- **Rule.** The Cockpit reads MRE in the browser (steps 1 and 2) but never writes to it from there. Every MRE write is a DE command:
+  - the DE backend makes the MRE call with the caller's token and Realm;
+  - no database transaction is open during the call;
+  - it reads before it writes and verifies after (as the rent write-back, api-design §37.4);
+  - with `Idempotency-Key` (§15) and `If-Match` on the state read (§16.1);
+  - each new MRE write call gets a contract test against the pinned images first, in a pull request of its own.
+- **The first case:** `PATCH /api/v2/properties/:id` for the property editor and the type „Haus“ (VC-X-98, VC-X-91), specified in api-design §37.11. MRE keeps no version of a property, so `If-Match` rests on a hash of the fields DE reads (§37.11 rule 4).
+- **What reading the code at `479d0ad` adds to the point "Write path for VC-X-91" above:**
+  - a PATCH for an id that is not in the Realm finds no document and answers `500` without a change;
+  - the answer carries `phone`, `digicode` and the Tenants' names of the occupancy, which DE drops unread;
+  - what MRE does with a body **without** `_id` cannot be read from the code. The contract test decides it.
+- **Result of the contract test:** *pending.* Code PR (1) of §37.11 records it here: the cases pinned, and whether a body without `_id` leaves every property of the Realm unchanged. If it does not, the write path for properties stops until the owner decides (§37.11 question 10).
+
 ## Deutsche Fassung
 
 **Titel:** Eine Oberfläche: Das Cockpit baut die MRE-Bildschirme schrittweise nach.
@@ -1858,6 +1873,21 @@ Feasibility check of point 4, 2026-12-11, by reading the code of MRE at `479d0ad
   3. der Objekteditor mit `PATCH /properties/:id`, per Vertragstest geprüft, der zugleich VC-X-91 trägt;
   4. Mietaufforderungen, Mahnungen und PDFs;
   5. Mieter und Verträge bearbeiten zuletzt, spec-first, wegen des neu berechneten Mietplans.
+
+**Nachtrag zur Ergänzung (VC-X-88, Schritt 3, 2026-12-13): der Schreibweg.** Die Entscheidung des Projektinhabers zum Start von Schritt 3 (Entscheidung des Projektinhabers, 2026-12-13, wörtlich): „Jeder Schreibzugriff auf MRE läuft über das DE-Backend, nie aus dem Browser, nach dem Muster von Write-back und §58W: `Idempotency-Key`, `If-Match` gegen den gelesenen Stand, Realm-Prüfung, Vertragstest für `PATCH /properties` vorab. Das entscheidet zugleich die Machbarkeits-Frage aus VC-X-88, deshalb gehört das Ergebnis dort als Nachtrag hinein.“ Der Status dieses ADR bleibt Vorgeschlagen.
+
+- **Regel.** Das Cockpit liest MRE im Browser (Schritte 1 und 2), schreibt von dort aber nie. Jeder Schreibzugriff auf MRE ist ein DE-Befehl:
+  - das DE-Backend ruft MRE mit Token und Realm des Aufrufers auf;
+  - während des Aufrufs ist keine Datenbanktransaktion offen;
+  - es liest vor dem Schreiben und prüft danach (wie das Rückschreiben der Miete, api-design §37.4);
+  - mit `Idempotency-Key` (§15) und `If-Match` auf den gelesenen Stand (§16.1);
+  - jeder neue schreibende MRE-Aufruf bekommt zuerst einen Vertragstest gegen die gepinnten Images, in einem eigenen Pull Request.
+- **Der erste Fall:** `PATCH /api/v2/properties/:id` für den Objekteditor und die Art „Haus“ (VC-X-98, VC-X-91), spezifiziert in api-design §37.11. MRE führt keine Version eines Objekts, deshalb stützt sich `If-Match` auf einen Hash der Felder, die DE liest (§37.11 Regel 4).
+- **Was das Lesen des Codes am Stand `479d0ad` zum Punkt „Schreibweg für VC-X-91“ oben ergänzt:**
+  - ein PATCH für eine ID, die nicht im Realm liegt, findet kein Dokument und antwortet `500`, ohne etwas zu ändern;
+  - die Antwort enthält `phone`, `digicode` und die Namen der Mieter aus der Belegung; DE verwirft sie ungelesen;
+  - was MRE mit einem Body **ohne** `_id` macht, lässt sich aus dem Code nicht ablesen. Das entscheidet der Vertragstest.
+- **Ergebnis des Vertragstests:** *ausstehend.* Code-PR (1) aus §37.11 trägt es hier ein: die festgehaltenen Fälle und ob ein Body ohne `_id` jedes Objekt des Realms unverändert lässt. Tut er das nicht, hält der Schreibweg für Objekte an, bis der Projektinhaber entscheidet (§37.11 Frage 10).
 
 ---
 

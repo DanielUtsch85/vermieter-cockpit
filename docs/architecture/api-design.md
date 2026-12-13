@@ -3782,6 +3782,305 @@ Code PR (3), #475: the property list „Objekte“ and the property detail. Cock
 7. **ui-guide.md:** §3.1's row „Objekte“ now says what is built and stands after „Mieter“ (the owner's go of 2026-12-12, quoted in PR (2) point 9).
 8. **Follow-up to #475** (the review's notes 1 to 3): „Im Cockpit verknüpft“ is „…“ while DE's references are read, and the list's rows show as soon as MRE has answered, without waiting for DE. When DE has more references than one read holds (`total > items.length`), an id not on the page is „unbekannt“, never „nein“. The page then says so, and the detail shows no link to Einrichtung → Objekte (ui-guide §3.3). In ui-guide, line 22 keeps only the missing entry point to the accounts, and the row „Liste ‚Deine Objekte‘“ of §9 says it is built (Entscheidung des Projektinhabers, 2026-12-12: „Zeile 22 und die Zeile ‚Liste ‚Deine Objekte‘‘ in den offenen Punkten dann im selben PR anpassen. Dabei nur den Objekt-Teil streichen: Wenn der Einstieg zu den Konten weiterhin fehlt, bleibt der halbe Satz dazu stehen.“).
 
+## 37.11 Editing properties in the Cockpit, and the property type „Haus“: step 3 of way C, the first write path (VC-X-98, VC-X-91, specified: no migration)
+
+**Status:** **specified, open questions pending** (VC-X-98 and VC-X-91). This is step 3 of the order in ADR-046's amendment (VC-X-88): „the property editor with `PATCH /properties/:id`, contract-tested, which also carries VC-X-91“. It is the **first write path of way C**: the first time the Cockpit changes MRE data that is not a rent payment. The open questions are at the end; nothing of this section is built before the owner has decided them.
+
+**What it adds:**
+- One MRE call that DE has not made before, **`PATCH /api/v2/properties/:id`**. It gets its contract test **first**, in a code pull request of its own, before any code uses it (ADR-046 point 5; the owner's decision below). The test's result is recorded as an addendum to ADR-046's amendment (VC-X-88), because it settles the question that amendment left open for writes.
+- Two DE routes, both running through the DE backend:
+  - `GET /api/v1/mre-properties/{mrePropertyId}`: the editable fields of one MRE property with an `ETag`;
+  - `POST /api/v1/mre-properties/{mrePropertyId}/amend`: the change, with `Idempotency-Key` and `If-Match`.
+- In the Cockpit:
+  - an editor on the property detail (`…/objekte/<mrePropertyId>`);
+  - the property type **„Haus“** (`house`, VC-X-91);
+  - the hint „Kein WEG-Objekt“;
+  - the open task „Art der Immobilie wählen“.
+
+**What it amends:**
+- **ADR-046's amendment (VC-X-88):** the addendum on the write path (rule 1).
+- **§16.1's last point** („Making it required … applies to all changing commands at once“), and **§13** with the status table before it (`428 PRECONDITION_REQUIRED`), if question 2 is decided as proposed.
+- **§37.10 rule 5 and its "As implemented (PR (3))" point 2:** „Art“ knows a ninth value, `house` → „Haus“.
+- **`mre-integration.md` §21.1:** gains the pinned behaviour of the PATCH, with code PR (1).
+- **`betrieb.md`:** gains the sentence of #455 answer 4, with the code PR that offers „Haus“.
+
+**Unchanged guarantees:**
+- **No write from the browser to MRE.** The browser keeps reading MRE directly (§37.10). It never sends a changing request to MRE (the owner's decision below).
+- **MRE stays the source of the property's data** (`mre-integration.md` §52). DE stores nothing of its own about a property's type, name, address, surface or rent (#455 answer 2). The only exceptions are the idempotency record (§15), the AuditRecord, and the cache of a linked PropertyReference (question 6).
+- **Names and contact data of Tenants stay out of the DE backend** (§37.10). MRE's property answers carry `occupantLabel` and `occupancyHistory[].name`. DE drops them unread, as it drops `phone` and `digicode`.
+- **Money.** `price` is MRE's figure. It never becomes a DE Money value and never feeds any DE calculation (§21.1: „`price` … is **not** used as Money“). It is never shown next to a DE figure (§37.10 decision 8).
+- **Leases.** Nothing of a Tenant or lease changes. A lease keeps the copy of the property it holds (ADR-046 amendment, „Stability“), and `PATCH /tenants/:id` stays step 5.
+- **WEG.** No WEG area, route or figure is hidden or blocked for a house (the owner's decision below). DE's WEG module is unchanged.
+- **Realm isolation.** As §37.7 and §37.10. Every MRE call carries the caller's token and Realm. MRE's handler also filters by Realm.
+- **No migration.** The idempotency store and the AuditRecord table take the new scope and entity type as they are (below, "As the code stands" point 5).
+- **ui-guide.** `docs/development/ui-guide.md` is not touched by this spec pull request. Question 9 asks for the go for the code pull requests.
+
+### The decided basis (verbatim)
+
+The start of step 3, with two requirements for the spec (Entscheidung des Projektinhabers, 2026-12-13):
+
+> **Schritt 3 starten**, Spezifikation zuerst: Objekte bearbeiten zusammen mit VC-X-91 (Objektart „Haus“). Zwei Vorgaben für die Spec, weil es der erste Schreibpfad von Weg C ist:
+>
+> - Jeder Schreibzugriff auf MRE läuft über das DE-Backend, nie aus dem Browser, nach dem Muster von Write-back und §58W: `Idempotency-Key`, `If-Match` gegen den gelesenen Stand, Realm-Prüfung, Vertragstest für `PATCH /properties` vorab. Das entscheidet zugleich die Machbarkeits-Frage aus VC-X-88, deshalb gehört das Ergebnis dort als Nachtrag hinein.
+> - Die vier Antworten zu #455 vom 11.12. sind gesetzt: `house`, Beschriftung „Haus“, Ablage im MRE-`type`, kein Ausblenden der WEG-Bereiche, nur Hinweis; leeres oder unbekanntes `type` erzeugt eine offene Aufgabe „Art der Immobilie wählen“.
+
+The four answers on #455, given in the chat on 2026-12-11 and recorded on #455 the same day (Entscheidung des Projektinhabers, 2026-12-11):
+
+> 1. **Umfang:** die Beschriftung und daraus abgeleitet ein Merkmal „WEG-Einheit ja/nein“. Bei einem Haus werden die WEG-Bereiche **nicht ausgeblendet**, sondern zeigen den Hinweis „Kein WEG-Objekt“. Ausblenden kommt frühestens, wenn sich der Hinweis im echten Betrieb bewährt hat.
+> 2. **Ablage:** im Feld `type` der MRE-Property, über die MRE-API. MRE bleibt die Quelle der Objektdaten (§52), DE speichert dazu nichts Eigenes.
+> 3. **Kennung:** `house`, Bezeichnung „Haus“, Hilfetext „Einfamilienhaus, Doppelhaushälfte, Reihenhaus, Zweifamilienhaus; kein WEG-Objekt“.
+> 4. **MRE-Oberfläche:** Der Verlust ist hinnehmbar. Bei einem leeren oder unbekannten `type` legt das Cockpit die offene Aufgabe „Art der Immobilie wählen“ an. Dazu kommt ein Satz in `betrieb.md`: Ein Objekt, das auf „Haus“ umgestellt ist, nicht mehr in der MRE-Oberfläche speichern.
+
+The order of ADR-046's amendment, confirmed on 2026-12-11 („Vorgeschlagene Reihenfolge ist gut“), point 3: „the property editor with `PATCH /properties/:id`, contract-tested, which also carries VC-X-91“.
+
+The "pattern of write-back and §58W" is read here as:
+- §37.4, the write-back: the MRE call is made by the DE backend with the caller's token and Realm; there is no database transaction during an MRE call; DE reads before it writes and verifies after; a repeat is harmless.
+- §58W and §58X: strict requests, so an unknown query parameter or body field is named and refused.
+- §15 and §16.1 for `Idempotency-Key` and `If-Match`.
+
+### As the code stands (main `e87d3a1`)
+
+1. **MRE's handler** (MIT base `479d0ad`, `services/api/src/managers/propertymanager.js`, `update`; route `PATCH /properties/:id` in `services/api/src/routes.js`):
+   - It runs `Property.findOneAndUpdate({ realmId: req.realm._id, _id: req.body._id }, req.body, { new: true })`, then answers `toProperty` of the saved document with its Tenants (`_toPropertiesData`).
+   - The path's `:id` is never read: the target is `_id` from the body. The same holds for `PATCH /rents/payment` (§37.4).
+   - A body without operators is applied by Mongoose as `$set`. Fields not sent stay. A field sent replaces the stored value. `address` is one subdocument, so a partial `address` drops the keys not sent.
+   - The schema (`services/common/src/collections/property.ts`) has `type`, `name`, `description` (strings), `surface`, `price` (numbers), `phone`, `digicode` (strings) and `address` (`street1`, `street2`, `zipCode`, `city`, `state`, `country`). Mongoose's strict mode drops other keys. `type` is a free string, so MRE stores `house` as it is.
+   - **No match** (an unknown id, or an id of another Realm): `findOneAndUpdate` returns `null` and `_toPropertiesData` fails on it, so MRE answers **`500`** with nothing changed. This is read from the code, not yet pinned.
+   - **A body without `_id`:** the filter's `_id` is then `undefined`. What MongoDB does with that filter at the baseline (no match, or the Realm's first property) is **not known from reading the code**. The contract test pins it. DE never sends such a body (rule 3).
+   - **The answer** carries `toProperty`: the fields above, `phone` and `digicode` included, plus `status`, `occupantLabel` and `occupancyHistory[]` with Tenants' names.
+   - **Roles:** any member of the Realm may call it. MRE checks the role only for the Realm's own settings (`realmmanager.js`).
+   - **No version.** Mongoose's `__v` is not raised by `findOneAndUpdate` and is not in `toProperty`. MRE has no ETag. So DE's `If-Match` cannot rest on an MRE version (rule 4).
+2. **The `api` overlay** (`deploy/mre-api`, `realm-398.patch`): `realmId` is removed from every body, and a top-level `$` key is refused with `422`. DE's body has neither.
+3. **MRE's form** (`webapps/landlord/src/components/properties/types.js`) offers eight types: `store`, `building`, `apartment`, `room`, `office`, `garage`, `parking`, `letterbox`. Saving a property in MRE's form resets a type the form does not know (#455).
+4. **What DE reads and pins** (`services/de-backend/src/integrations/mre/`):
+   - `HttpMreClient.listProperties` reads `GET /properties` and keeps `_id`, `name`, `address` and `surface` for a PropertyReference (data-model §9). It reads no `type` and no `price`.
+   - `mre.contract.test.ts` pins `GET /properties`, `GET /properties/:id`, and the `500` of `GET /properties/:id` for an id of another Realm. It does not pin `PATCH /properties/:id`.
+   - The only MRE write DE makes is `PATCH /rents/payment/:id/:term` (§37.4, §37.5).
+   - `POST /property-references/{id}/refresh` re-reads a linked property's cached fields (VC-1-02).
+5. **DE's stores:**
+   - `idempotency_key` (migration 0004): a row per (Realm, scope, key) with `request_fingerprint`, `resource_id` and `result`. `scope` is free text. The rows are kept for seven days (§15, migration 0074).
+   - `audit_record` (migrations 0002, 0003, 0076): `entity_type` and `action` are free text.
+   - So neither needs a migration for a new scope or entity type.
+6. **The cockpit** (`webapps/cockpit/src/`):
+   - `rent/properties.ts` labels the eight types in German. Any other value shows as MRE writes it (§37.10 decision 8, „die Vorbereitung für `house` aus VC-X-91“).
+   - The property detail (`ui/properties/PropertiesArea.tsx`) is read-only.
+   - „Offene Aufgaben“ on the overview (`ui/OpenTasks.tsx`, `api/open-tasks.ts`) has four counts, all from DE reads.
+   - The cockpit has no WEG area yet (ui-guide §3.1: „WEG“, P1).
+
+### The rule (proposal)
+
+1. **The write path: always through the DE backend** (the owner's decision; ADR-046 amendment, addendum).
+   - The browser never sends a changing request to MRE. Every MRE write is a DE command. The DE command makes the MRE call with the caller's token and Realm, under the caller's MRE rights, as §37.4 does.
+   - Each new MRE write call gets a contract test against the pinned images first, in a pull request of its own, before any code uses it (ADR-046 point 5).
+   - The addendum to ADR-046's amendment records this rule and the result of the contract test for `PATCH /properties/:id`.
+   - This holds for every later step of way C (step 4: e-mails; step 5: tenants and leases). Each still follows the spec-first process.
+2. **The contract test, before the code** (code PR (1), question 10). `mre.contract.test.ts` gains `PATCH /properties/:id` against the pinned images with their overlays. Each case restores what it changed. It pins:
+   1. a body `{ _id, type: "house" }` → `200`, the answer and a later `GET /properties` show `type: "house"`, and every other field is unchanged (`name`, `description`, `surface`, `price`, `address`, `phone`, `digicode`);
+   2. a body with `name`, `description`, `surface`, `price` and a whole `address` → each as sent, the rest unchanged;
+   3. a body with an `address` that lacks `street2` → the stored `address` has no `street2` (MRE replaces the subdocument);
+   4. an id of another Realm of the same account → no change there. It also pins MRE's status;
+   5. an unknown id → no change in the Realm. It also pins MRE's status;
+   6. a body without `_id` → **no property of the Realm changes**. If MRE changes one, the test fails and the write path stops here: the owner decides before any code uses the call;
+   7. `realmId` in the body is dropped (the overlay), and a top-level `$set` key is `422` (the overlay);
+   8. the answer's shape: the fields DE keeps (rule 3), and the fields DE drops are there (`phone`, `digicode`, `occupantLabel`, `occupancyHistory`), so the client's drop is tested against reality.
+3. **The MRE call** (`MreClient.amendProperty`, code PR (2)):
+   - `PATCH /api/v2/properties/:id`, the path's `:id` and the body's `_id` both set to the `mrePropertyId` (as §37.4). The client refuses to send a body without `_id`.
+   - The body holds `_id` and only the fields the command changes. It never holds `realmId`, `phone`, `digicode` or any `$` key. `address` is always sent whole, all six keys, each a string (`""` for none).
+   - Numbers (`surface`, `price`) are written as JSON numbers from their decimal text, never by float arithmetic (§37.4's rule for `amount`).
+   - From MRE's answer DE keeps only `_id`, `type`, `name`, `description`, `surface`, `price` and `address`. `phone`, `digicode`, `status`, `occupantLabel`, `occupancyHistory` and the rest are dropped unread and never logged.
+   - An unexpected status or shape → `UNAVAILABLE` (as §37.4's client).
+4. **`GET /api/v1/mre-properties/{mrePropertyId}`** (the read state for `If-Match`):
+   - **Read:** MRE's `GET /properties` (contract-tested), not `GET /properties/:id`, whose `500` for a missing id would read as an outage (`mre-integration.md` §21.1). The property is looked up by `_id` in the list.
+   - **Answer `200`:** `{ mrePropertyId, type, name, description, surface, price, address }`, each as MRE holds it. `surface` and `price` are decimal texts or `null`. `address` has its six keys, `""` for a missing one. Nothing else.
+   - **`ETag: "mp-<hash>"`**: a strong tag. `<hash>` is the first 32 hex digits of SHA-256 over a canonical JSON of exactly these seven fields, in a fixed key order. Any change of one of them, in MRE's form or by DE, changes the tag. A change of `phone`, `digicode` or the occupancy does not.
+   - **Errors:**
+     - not in the Realm's list → `404 NOT_FOUND`;
+     - a malformed id (not 24 hex digits) → `400`;
+     - MRE down → `503 EXTERNAL_SYSTEM_ERROR`;
+     - MRE's `401`/`403` → as §37.1.
+   - **Strict:** any query parameter is `400` (§58W).
+5. **`POST /api/v1/mre-properties/{mrePropertyId}/amend`** (the command; scope `mre-property.amend`):
+   - **Headers:**
+     - `Idempotency-Key`: required (question 2). A missing key is `400 VALIDATION_ERROR` with `field = "Idempotency-Key"`, `code = "REQUIRED"`;
+     - `If-Match`: required (question 2). A missing one is `428 PRECONDITION_REQUIRED`. `*` is refused as missing. The format is as §16.1, and a tag that is not an `mp-` tag never matches.
+   - **Body** (strict, §58X): an object with at least one of `type`, `name`, `description`, `surface`, `price`, `address`; an empty object is `400`.
+     - `type`: one of the nine values `store`, `building`, `apartment`, `room`, `office`, `garage`, `parking`, `letterbox`, `house`. Any other value is `400 INVALID_FORMAT`. DE writes no value the editor does not offer.
+     - `name`: trimmed, 1–200 characters (question 7).
+     - `description`: 0–2000 characters, kept as typed.
+     - `surface`, `price`: a decimal text `≥ 0` with at most two decimals and at most 9 integer digits, or `null` for none (question 4 for `price`).
+     - `address`: an object with exactly the six keys, each a trimmed string of 0–200 characters.
+   - **Order of checks:**
+     1. the Realm check of every route (`organizationid`, the caller's membership resolved through MRE, `mre-integration.md` §47.1), before any check of the request, as §58X has it;
+     2. `400` (path, headers, body), then the `428`;
+     3. **idempotent replay:** the key exists for (Realm, scope). The same fingerprint (the path's id and the normalised body, not `If-Match`) → the recorded result, status and `ETag` as then, without an MRE call. Another fingerprint → `409 IDEMPOTENCY_CONFLICT` (§15);
+     4. **read** the property as rule 4 does. Not in the list → `404`; MRE down → `503`; `401`/`403` → as §37.1;
+     5. **no-op:** every field of the body equals the value read → `200` with the read state and its `ETag`. There is no PATCH, whatever `If-Match` says (§16.1's 2xx exception: the desired state is already there). A retry after a lost answer is therefore a retry, not a conflict;
+     6. **`If-Match`:** no tag equals the `ETag` of the state read → `412 VERSION_CONFLICT` with `details.currentETag` and the state read in `details.current`. Nothing is written. The client shows the difference and lets the user apply again (as §16.1's "Reading the current version");
+     7. **write:** the PATCH of rule 3;
+     8. **verify** the answer: every field sent has the value sent, normalised as rule 4 reads it. No answer, an error answer, or a failed check → **read once more** (rule 4's read) and check that read the same way:
+        - it passes → success (the PATCH reached MRE, only its answer was lost);
+        - it fails → `503 EXTERNAL_SYSTEM_ERROR` with `details.reason = "MRE_WRITE_REFUSED"` (an error answer) or `"MRE_UNAVAILABLE"` (none), and nothing recorded (a retry with the same key runs again);
+     9. **record** (one READ COMMITTED transaction, after the MRE call):
+        - the idempotency row with the result;
+        - an AuditRecord (`entity_type = "MreProperty"`, `entity_id = mrePropertyId`, `action = "AMENDED_IN_MRE"`, the actor, `metadata` with the Realm and the names of the fields changed, plus `type` before and after; no free-text values, question 8);
+        - question 6's cache step.
+        - If the key's row was inserted by a concurrent request in between, the insert finds it: the same fingerprint → that request's recorded result; another → `409 IDEMPOTENCY_CONFLICT`.
+   - **No database transaction is open during an MRE call**, and **no claim before it.** The order is read → write → verify → record. A crash between the PATCH and the record leaves no key. The retry with the same key reads the property, finds the body's values there (step 5) and records the no-op's answer. MRE sees one PATCH.
+   - **Success:** `200` with the state after the write (rule 4's fields) and its new `ETag`. A no-op also answers `200`.
+   - **Residual risk, accepted as in §37.4 (question 3):** MRE has no version. An edit of the **same fields** in MRE's form between DE's read (step 4) and DE's PATCH (step 7) is overwritten. The window is one request. An edit of other fields is not lost, because the PATCH sets only the fields sent.
+6. **The editor in the cockpit** (code PR (3)):
+   - The property detail gains „Bearbeiten“. The form loads `GET /mre-properties/{id}` and keeps its `ETag`. The detail itself stays on MRE's list read (§37.10).
+   - **Fields:**
+     - „Art“: a choice of the nine types in German, „Haus“ with the help text of #455 answer 3. An empty or unknown type preselects nothing and says „Art der Immobilie wählen“;
+     - „Name“;
+     - „Beschreibung“;
+     - „Fläche (m²)“;
+     - „Miete laut MRE“ (question 4), with the sentence „Ändert keine bestehenden Mietverträge; die Miete je Vertrag steht beim Mieter.“;
+     - the six address lines.
+     `phone` and `digicode` are neither shown nor sent (§37.10 decision 8).
+   - **Sending:**
+     - Only changed fields are sent. A form without a change sends nothing.
+     - The `Idempotency-Key` is generated once per form submission and reused when the same submission is retried after a network error.
+     - `If-Match` is the loaded `ETag`.
+   - **`412`:** the form shows the values now in MRE beside the user's own, and does not discard the user's input (as the split editor keeps its 412 conflict version visible). „Übernehmen“ sends again with the new `ETag`.
+   - **After success:** the cockpit invalidates the MRE property list (`mre-property-list`), the setup list of Einrichtung → Objekte and, after question 6's cache step, DE's property references.
+   - „In MRE öffnen“ stays. For a property of type `house`, the editor says once: „In der MRE-Oberfläche nicht speichern: Sie kennt die Art „Haus“ nicht und setzt sie zurück.“ (#455 answer 4; the same sentence goes into `betrieb.md`).
+7. **„Haus“ and „Kein WEG-Objekt“** (VC-X-91, #455 answers 1 and 3):
+   - `propertyTypeText` gains `house` → „Haus“. The list, the detail and the tenant detail show it.
+   - **The feature „WEG-Einheit ja/nein“** is derived in the cockpit from MRE's `type`. `house` means **no**. Every other type makes **no statement**: a „Wohnung“ is not shown as a WEG unit, because MRE does not know it.
+   - **The hint „Kein WEG-Objekt“** (one sentence, no warning colour) stands:
+     - on the property detail of a house, beside „Art“;
+     - on every page of a WEG area or a WEG reference that names a house, once such a page exists (ui-guide §6.10; question 5);
+     - nothing is hidden or blocked. WEG data a user entered for a house stays visible and usable.
+8. **The open task „Art der Immobilie wählen“** (#455 answer 4):
+   - **The count:** „Offene Aufgaben“ on the overview gains a fifth count, the properties of the Realm whose `type` is empty or not one of the nine values. It is read from MRE's property list in the browser (the same read as `…/objekte`, query key `mre-property-list`), so no DE route changes. It is derived, never stored: it disappears when the type is set, in the cockpit or in MRE.
+   - **The link:** `…/objekte?art=offen`, the property list filtered to these properties. `art` is the list's only URL parameter; the search stays out of the URL (§37.10). Each row then links to its editor.
+   - **MRE down:** this count says „nicht lesbar“, and the other four counts still show (BR-MRE-004's spirit: an MRE outage hides nothing of DE's). With zero such properties, there is no entry (as the other counts).
+
+### Edge cases (proposal)
+
+1. **A property not in the Realm's list** (deleted in MRE, another Realm, a typo): the read and the command answer `404`. There is no PATCH, so MRE's `500` for a missing id (point 1) is never reached.
+2. **A property changed in MRE's form after the editor loaded:** `412` with the new state (rule 5 step 6), unless the change made exactly the user's values (no-op `200`).
+3. **A house saved in MRE's form:** MRE resets `type` to one of its eight, or to empty. If empty, the open task counts it again. The editor's sentence and `betrieb.md` warn of this (#455 answer 4, accepted loss).
+4. **A type DE does not know**, written by an import or by hand into MRE: shown as MRE writes it (§37.10 decision 8) and counted by the open task. The editor preselects nothing. Saving another field without choosing a type leaves `type` as it is, because only changed fields are sent.
+5. **`surface` or `price` stored by MRE with more than two decimals or as a float artefact** (`99.99000000001`): the read shows MRE's value as a decimal text of up to 15 significant digits. Saving it unchanged sends nothing. The editor's field shows it rounded to two decimals only when the user edits it.
+6. **An `address` with only some keys in MRE:** read with `""` for each missing key. Saving the address writes all six (rule 3). A key MRE had as `undefined` becomes `""`, which MRE's form shows the same way.
+7. **Two users edit the same property in the cockpit:** the second gets `412` (the first changed the `ETag`), or a no-op `200` if they set the same values.
+8. **The same submission twice** (a double click, a retry after a timeout): the same `Idempotency-Key` → one PATCH at most and the same answer. During a first request still running, the second reads, finds either the old state and PATCHes the same values, or the new state and answers a no-op. Either way the end state is the one wanted, and the record's insert makes both answer one result.
+9. **A key older than seven days** is a new request (§15). With the values already in MRE, it is a no-op.
+10. **A renter member of the Realm** (MRE role `renter`): MRE lets every member edit, and so does DE (point 1). The cockpit is a landlord's app; no extra role check is proposed.
+
+### Effect on existing clients and tests
+
+- No existing route, field or answer changes. The route inventory gains two routes.
+- `BACKEND_PIN` of the cockpit moves to the backend commit of code PR (2) in code PR (3).
+- `mre-integration.md` §21.1 gains the PATCH's pinned behaviour. §37.10's „Art“ list gains `house`.
+- The fake MRE (`fake-mre.test-support.ts`) gains `PATCH /properties/:id` with MRE's behaviour: `$set` of the fields sent, `address` replaced whole, `500` without a match, the answer with `phone`, `digicode` and the occupancy. It also gains switches to fail the PATCH, to apply it and drop the answer, and to change the property between the read and the PATCH.
+
+### Tests the implementation needs
+
+- **Contract (code PR (1)):** rule 2's eight cases against the pinned images with overlays.
+- **MRE client:**
+  - the body (`_id` set, only changed fields, `address` whole, numbers from decimal text, no `realmId`, `phone` or `digicode`);
+  - no body without `_id`;
+  - the answer's drop: `phone`, `digicode` and Tenants' names absent from the result and from every log line;
+  - an unexpected shape → `UNAVAILABLE`.
+- **Domain:**
+  - the ETag (the same for the same seven fields; changed by each one of them; unchanged by `phone`, `digicode` or the occupancy);
+  - the no-op check;
+  - the body validation (each refusal, the nine types, `house` accepted, an empty body refused).
+- **Use case:**
+  - the order read → write → verify → record, with no database transaction during an MRE call;
+  - the replay without an MRE call;
+  - `409` on another fingerprint;
+  - `412` with the current state;
+  - the no-op without a PATCH and regardless of `If-Match`;
+  - a lost answer → the second read → success;
+  - an error answer with the values absent → `503` and no record;
+  - **a crash between the PATCH and the record:** the retry with the same key records success, and the fake MRE counts one PATCH;
+  - two concurrent requests with one key answer one result.
+- **API:** the `400`s (each field, an unknown body key, a query parameter, a missing `Idempotency-Key`), the `428`, the error mapping, the `ETag`, Realm isolation (another Realm's property → `404`).
+- **End to end** against the fake MRE and the database:
+  - read → amend `type` to `house` → read shows `house` with a new `ETag`;
+  - the old `ETag` now `412`;
+  - the AuditRecord without free-text values;
+  - no Tenant's name in any log line.
+- **Cockpit:**
+  - the editor (fields, only changed fields sent, the key reused on retry, `412` keeping the input, invalidation);
+  - „Haus“ in the list, the detail and the tenant detail;
+  - „Kein WEG-Objekt“ on a house and nowhere else;
+  - the fifth count with empty, unknown, `house` and known types, MRE down;
+  - `…/objekte?art=offen`.
+- **Browser run (browser-e2e):** on the real stack, set a property to „Haus“ in the cockpit; MRE's own `GET /properties` then answers `house`.
+
+### Mutations (each applied alone, restored byte for byte; each must turn a test red)
+
+1. The client sends the body without `_id`.
+2. The client sends `address` partially (only the changed key).
+3. The client sends every field read, not only the changed ones.
+4. `phone` or `digicode` kept from the answer.
+5. `occupantLabel` written to a log line.
+6. The ETag computed without `address` (a changed address keeps the tag).
+7. The `If-Match` check skipped.
+8. The no-op check skipped (a retry after a lost answer becomes `412`).
+9. The verification skipped (an error answer with the values absent answers success).
+10. The record before the PATCH (a failed PATCH leaves a recorded success).
+11. The replay keyed without the path's id (one key amends two properties).
+12. `type` accepted as free text (`villa` written to MRE).
+13. The cockpit writes to MRE directly (a `PATCH` to `/api/v2/properties` from the browser).
+14. The fifth count reads `house` as unknown.
+15. „Kein WEG-Objekt“ shown for `apartment`.
+
+### Migration
+
+None. The idempotency store and the AuditRecord table take the new scope and entity type as they are (point 5).
+
+### Release note (with code PR (3))
+
+„Objekte bearbeiten: Art, Name, Beschreibung, Fläche, Miete laut MRE und Adresse eines Objekts lassen sich im Cockpit ändern; das Cockpit schreibt über das DE-Backend in MicroRealEstate. Neu ist die Art „Haus“ (Einfamilienhaus, Doppelhaushälfte, Reihenhaus, Zweifamilienhaus; kein WEG-Objekt). Ein Objekt ohne bekannte Art erscheint unter „Offene Aufgaben“. Ein Objekt der Art „Haus“ nicht in der MRE-Oberfläche speichern: Sie setzt die Art zurück.“
+
+### Open questions
+
+1. **The pull requests.**
+   - *Proposal:* three code pull requests, in this order:
+     1. the contract test of rule 2 alone, with `mre-integration.md` §21.1 and the ADR-046 addendum's result;
+     2. the backend: the client, the two routes, the fake MRE and their tests;
+     3. the cockpit: the editor, „Haus“, „Kein WEG-Objekt“, the fifth count, `betrieb.md`, the ui-guide rows of question 9.
+   - *Alternative:* (2) and (3) together. That is one larger review, but the route and its first client land at once.
+2. **`If-Match` and `Idempotency-Key` required for this command.**
+   - *Proposal:* both required: `428` without `If-Match`, `400 REQUIRED` without the key. §16.1's last point gets one sentence: „A command that writes to MRE requires `If-Match` from the start, because MRE keeps no version of its own and a write without it would overwrite blindly; the decision for DE's own commands stays as it is.“
+   - `428` with `code = "PRECONDITION_REQUIRED"` is new: a category in §13 and a row in the status table above it. RFC 6585 §3 gives this status to a missing precondition.
+   - *Alternative:* both optional, as §16.1 and §15 have them for DE's commands, and the cockpit always sends them. That keeps one rule for all commands, but a client that leaves them out writes blindly into MRE.
+3. **The residual risk** of rule 5 (an edit of the same fields in MRE's form within one request is overwritten).
+   - *Proposal:* accept it, as P4-D6 accepted it for the write-back (§37.4).
+   - *Alternative:* a second read right before the PATCH. That narrows the window but does not close it, and costs a call per write.
+4. **The rent (`price`) in the editor.**
+   - *Proposal:* editable, labelled „Miete laut MRE“, with the sentence of rule 6. It is MRE's default rent for a new lease and changes no existing lease.
+   - *Alternative:* not editable in the cockpit, and „In MRE öffnen“ for it. That avoids a field whose effect a user may misread.
+5. **Where „Kein WEG-Objekt“ stands now.**
+   - *Proposal:* on the property detail now. The WEG pages carry it when they are built: their spec takes it from here, and ui-guide §6.10 gains the sentence (question 9).
+   - *Alternative:* also now in the split editor, beside a WEG reference (Jahresabrechnung, Sonderumlage) on a split whose property is a house. That is one more MRE lookup in the split editor.
+6. **The cache of a linked PropertyReference.** After a name, address or surface change, DE's cache (data-model §9) still holds the old values until „Aktualisieren“.
+   - *Proposal:* the record step applies the change to the cache of the Realm's PropertyReference linked to this MRE property, if there is one, from the PATCH's answer, exactly as `POST …/refresh` would (its version, its AuditRecord). There is no second MRE read.
+   - *Alternative:* leave the cache alone; the cockpit calls `refresh` after a successful amend. That is two requests, and a failure between them leaves the cache stale until the next refresh.
+7. **`name` required.**
+   - *Proposal:* 1–200 characters, never empty. Every list, the setup and DE's PropertyReference show it.
+   - *Alternative:* allow empty, as MRE does.
+8. **What the AuditRecord keeps.**
+   - *Proposal:* the field names changed, and `type` before and after; no free-text values (name, description, address), because they may hold a person's data and MRE holds them anyway.
+   - *Alternative:* the values before and after, under the pseudonymisation of migration 0076.
+9. **ui-guide.md** (only with the owner's go).
+   - *Proposal:* code PR (3) may:
+     - add to §3.1's row „Objekte“: „bearbeiten (Art, Name, Beschreibung, Fläche, Miete laut MRE, Adresse) über das DE-Backend“;
+     - add to §6.7 after „Keine Objekt-Stammdaten in DE neu editieren.“: „Bearbeitet wird in MRE über das DE-Backend (api-design §37.11); DE speichert davon nichts.“;
+     - add to §6.10 one sentence: „Bei einem Objekt der Art „Haus“ zeigt jede WEG-Seite den Hinweis „Kein WEG-Objekt“; nichts wird ausgeblendet.“
+   - *Alternative:* no ui-guide change in this step.
+10. **The contract test's case 6** (a body without `_id`).
+    - *Proposal:* if MRE changes a property, code PR (1) stops and the owner decides: an overlay that refuses a PATCH without `_id`, or no write path for properties.
+    - *Alternative:* go on regardless, because DE never sends such a body. The risk is then only MRE's own form, as before.
+
+---
+
 # 38. Rent Match Suggestion
 
 A suggestion may use:
