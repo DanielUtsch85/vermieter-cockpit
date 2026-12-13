@@ -15,8 +15,8 @@
  *   /cockpit/r/<realmId>/mieten/monat/<YYYY-MM>   „Monatsübersicht“, every rent term of a month (Issue #440)
  *   /cockpit/r/<realmId>/mieter                 „Mieter“: the Tenants of MRE, read-only (`?stand=`; api-design.md §37.10)
  *   /cockpit/r/<realmId>/mieter/<mreTenantId>   one Tenant with its lease, contacts and rent history (§37.10)
- *   /cockpit/r/<realmId>/objekte                „Objekte“: the properties of MRE, read-only (api-design.md §37.10)
- *   /cockpit/r/<realmId>/objekte/<mrePropertyId>  one property with its occupancy history (§37.10)
+ *   /cockpit/r/<realmId>/objekte                „Objekte“: the properties of MRE (`?art=offen`; api-design.md §37.10, §37.11)
+ *   /cockpit/r/<realmId>/objekte/<mrePropertyId>  one property with its occupancy history and „Bearbeiten“ (§37.10, §37.11)
  *   /cockpit/r/<realmId>/einrichtung/konto     „Konto anlegen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/einrichtung/objekte   „Objekte verknüpfen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/finanzierung/neu                    „Darlehen anlegen“ (Issue #409, step F1)
@@ -69,7 +69,7 @@ export const AREAS: readonly Area[] = [
   },
   // api-design.md §37.10 rule 1 (Entscheidung des Projektinhabers, 2026-12-12, decision 2): after „Mieten“, as in MRE.
   { id: 'mieter', label: 'Mieter', segment: 'mieter', available: 'Liste und Detail aus MRE, lesend, mit Vertrag, Kontakt und Mietgeschichte' },
-  { id: 'objekte', label: 'Objekte', segment: 'objekte', available: 'Liste und Detail aus MRE, lesend, mit Belegung und Verknüpfung im Cockpit' },
+  { id: 'objekte', label: 'Objekte', segment: 'objekte', available: 'Liste und Detail aus MRE mit Belegung und Verknüpfung, bearbeiten über das DE-Backend' },
   {
     id: 'finanzierung',
     label: 'Finanzierung',

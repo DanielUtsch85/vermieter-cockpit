@@ -236,8 +236,9 @@ describe('Offene Aufgaben on the overview (#439)', () => {
     expect(commands(backend())).toEqual([]);
   });
 
-  it('every read failing: four errors, no count, no empty state; „Neu laden“ reads all four again, still GET only', async () => {
+  it('every read failing: four errors and MRE „nicht lesbar“, no count, no time, no empty state; „Neu laden“ reads all again, still GET only', async () => {
     backend().fresh();
+    backend().mreUp = false;
     for (const route of ['GET /api/v1/imports', 'GET /api/v1/transactions']) {
       backend().fault(route, { answer: () => envelope(503, 'EXTERNAL_SYSTEM_ERROR') });
     }
@@ -249,11 +250,15 @@ describe('Offene Aufgaben on the overview (#439)', () => {
     for (const name of ['Klärfälle im Import', 'Zu prüfende Buchungen', 'Übertragung an MRE ausstehend', 'Zahlung aus MRE zu entfernen']) {
       expect(await within(await entry(name)).findByRole('alert')).toBeTruthy();
     }
+    // The fifth count (§37.11 rule 8) reads MRE: down is its own sentence, not an error of the DE backend.
+    expect(await within(await entry('Art der Immobilie wählen')).findByText('Aus MRE gerade nicht lesbar.')).toBeTruthy();
     expect(within(region).queryByText(/^Abgerufen/)).toBeNull();
+    backend().mreUp = true;
     fireEvent.click(within(region).getByRole('button', { name: 'Neu laden' }));
     expect(await within(region).findByText('Keine offenen Aufgaben')).toBeTruthy();
     await settle();
     expect(cardReads()).toHaveLength(8);
+    expect(requests(backend(), 'GET', '/api/v2/properties')).toHaveLength(2);
     expect(commands(backend())).toEqual([]);
   });
 
@@ -329,5 +334,43 @@ describe('the rent list filter mreWriteBackState in the URL (VC-X-87)', () => {
       expect(readRentListParams(`?status=CONFIRMED&mreWriteBackState=${bad}`), bad).toEqual({ status: 'CONFIRMED', page: 1 });
     }
     expect(rentListSearch(readRentListParams('?status=CONFIRMED'))).toBe('?status=CONFIRMED');
+  });
+});
+
+describe('the fifth count „Art der Immobilie wählen“ (api-design.md §37.11 rule 8, #455 answer 4)', () => {
+  const ids = ['64b7f0c2a1b2c3d4e5f60750', '64b7f0c2a1b2c3d4e5f60751', '64b7f0c2a1b2c3d4e5f60752', '64b7f0c2a1b2c3d4e5f60753'];
+
+  it('counts an empty and an unknown type, never „house“ or another of the nine (mutation 14); links the open list', async () => {
+    backend().fresh();
+    backend().setup.mreProperties.set(REALM_A, [
+      { _id: ids[0] ?? '', name: 'Objekt A', type: '' },
+      { _id: ids[1] ?? '', name: 'Objekt B', type: 'villa' },
+      { _id: ids[2] ?? '', name: 'Objekt C', type: 'house' },
+      { _id: ids[3] ?? '', name: 'Objekt D', type: 'garage' },
+    ]);
+    await openApp(backend(), OVERVIEW);
+    const task = await entry('Art der Immobilie wählen');
+    expect(await within(task).findByText('2 Objekte ohne bekannte Art')).toBeTruthy();
+    expect(within(task).getByRole('link', { name: 'Art der Immobilie wählen' }).getAttribute('href')).toBe(`/cockpit/r/${REALM_A}/objekte?art=offen`);
+    expect(requests(backend(), 'GET', '/api/v2/properties')).toHaveLength(1);
+    expect(commands(backend())).toEqual([]);
+  });
+
+  it('none open: the entry is not shown, the others are', async () => {
+    backend().fresh();
+    backend().setup.mreProperties.set(REALM_A, [{ _id: ids[2] ?? '', name: 'Objekt C', type: 'house' }]);
+    await openApp(backend(), OVERVIEW);
+    expect(await within(await entry('Zu prüfende Buchungen')).findByText(/Buchung/)).toBeTruthy();
+    await settle();
+    expect(within(await card()).queryByRole('listitem', { name: 'Art der Immobilie wählen' })).toBeNull();
+  });
+
+  it('MRE down: „Aus MRE gerade nicht lesbar.“, the four counts of the DE backend still shown', async () => {
+    backend().fresh();
+    backend().mreUp = false;
+    await openApp(backend(), OVERVIEW);
+    expect(await within(await entry('Art der Immobilie wählen')).findByText('Aus MRE gerade nicht lesbar.')).toBeTruthy();
+    expect(await within(await entry('Zu prüfende Buchungen')).findByText(/noch nicht geprüft/)).toBeTruthy();
+    backend().mreUp = true;
   });
 });

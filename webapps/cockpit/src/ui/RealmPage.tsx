@@ -121,6 +121,7 @@ function AreaContent(props: {
           realmName={props.realmName}
           health={props.health}
           renewedAt={props.renewedAt}
+          readProperties={(signal) => listMreRealmProperties(session, props.realmId, undefined, signal)}
         />
       );
     case 'buchungen':
@@ -165,6 +166,7 @@ function AreaContent(props: {
           epoch={props.epoch}
           mrePropertyId={props.mrePropertyId}
           realmName={props.realmName}
+          search={props.search ?? ''}
           readProperties={(signal) => listMreRealmProperties(session, props.realmId, undefined, signal)}
         />
       );

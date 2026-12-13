@@ -130,7 +130,7 @@ describe('the property list „Objekte“ (§37.10 rule 5)', () => {
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows.map((row) => plain(row.textContent))).toEqual([
       // An unknown type as MRE writes it (decision 8); „vermietet“ without MRE's occupant label.
-      'Haus am Seehouse–––vermietetnein',
+      'Haus am SeeHaus–––vermietetnein',
       'Stellplatz 4Stellplatz12 m²60,00 €Hafenstraße 3, 00000 Teststadtfreinein',
       'Wohnung 1Wohnung60,5 m²700,00 €Testweg 2, 00000 Teststadtvermietet an Erika Musterja',
     ]);

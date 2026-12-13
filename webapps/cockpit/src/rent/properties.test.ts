@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { MreRealmProperty } from '../api/properties';
-import { mrePropertyPagePath, occupancyText, propertyTypeText, surfaceText, visibleProperties } from './properties';
+import {
+  isNoWegProperty,
+  mrePropertyPagePath,
+  needsPropertyType,
+  occupancyText,
+  PROPERTY_TYPES,
+  propertyTypeText,
+  surfaceText,
+  visibleProperties,
+} from './properties';
 
 /** §37.10 rules 5 and 6 (VC-X-97): the labels, the search and the order of „Objekte“. Synthetic data. */
 function property(overrides: Partial<MreRealmProperty>): MreRealmProperty {
@@ -20,7 +29,7 @@ function property(overrides: Partial<MreRealmProperty>): MreRealmProperty {
 }
 
 describe('the labels of „Objekte“', () => {
-  it('„Art“: MRE’s types in German; an unknown type as MRE writes it (decision 8, `house` of VC-X-91); none „–“', () => {
+  it('„Art“: the nine types in German, `house` as „Haus“ (§37.11 rule 7); an unknown type as MRE writes it; none „–“', () => {
     expect(['store', 'building', 'apartment', 'room', 'office', 'garage', 'parking', 'letterbox'].map(propertyTypeText)).toEqual([
       'Laden',
       'Gebäude',
@@ -31,9 +40,30 @@ describe('the labels of „Objekte“', () => {
       'Stellplatz',
       'Briefkasten',
     ]);
-    expect(propertyTypeText('house')).toBe('house');
+    expect(propertyTypeText('house')).toBe('Haus');
+    expect(propertyTypeText('villa')).toBe('villa');
     expect(propertyTypeText('toString')).toBe('toString');
     expect(propertyTypeText('')).toBe('–');
+  });
+
+  it('the nine types are the backend’s nine (§37.11 rule 5), each with a German label', () => {
+    expect(PROPERTY_TYPES.map(([type]) => type).sort()).toEqual(
+      ['apartment', 'building', 'garage', 'house', 'letterbox', 'office', 'parking', 'room', 'store'].sort(),
+    );
+  });
+
+  it('„Art der Immobilie wählen“: an empty or unknown type; `house` and MRE’s eight are known (mutation 14)', () => {
+    expect(needsPropertyType('')).toBe(true);
+    expect(needsPropertyType('villa')).toBe(true);
+    expect(needsPropertyType('toString')).toBe(true);
+    expect(needsPropertyType('house')).toBe(false);
+    expect(PROPERTY_TYPES.every(([type]) => !needsPropertyType(type))).toBe(true);
+  });
+
+  it('„Kein WEG-Objekt“: a house only, never a „Wohnung“ or another type (mutation 15)', () => {
+    expect(isNoWegProperty('house')).toBe(true);
+    expect(PROPERTY_TYPES.filter(([type]) => isNoWegProperty(type)).map(([type]) => type)).toEqual(['house']);
+    expect(isNoWegProperty('')).toBe(false);
   });
 
   it('„Fläche“ in m², „–“ without one', () => {

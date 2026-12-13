@@ -1,11 +1,14 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import type { DeClient } from '../api/client';
+import type { MreRealmProperty } from '../api/properties';
 import { countOpenImports, countOpenRemovals, countOpenRent, countOpenTransactions, OPEN_REMOVAL, OPEN_RENT, OPEN_TRANSACTIONS } from '../api/open-tasks';
 import { realmKey } from '../query';
-import { AREAS, areaPath, rentListPath, type Area, type AreaId } from '../routing';
+import { needsPropertyType } from '../rent/properties';
+import { AREAS, areaPath, propertyListPath, rentListPath, type Area, type AreaId } from '../routing';
 import { toSearch } from '../transactions/list-params';
 import { historySearch } from './imports/ImportHistory';
 import { Link } from './Link';
+import { OPEN_TYPE_SEARCH, propertyKeys } from './properties/PropertiesArea';
 import { rentListSearch } from './rent/ReconciliationList';
 import { LoadingState, ReadProblem, secondaryButtonClass } from './states';
 
@@ -36,15 +39,20 @@ export function openTaskLinks(realmId: string) {
     transactions: areaPath(realmId, area('buchungen'), toSearch({ filters: { ...OPEN_TRANSACTIONS }, page: '1', pageSize: '50' })),
     rent: rentListPath(realmId, rentListSearch({ status: OPEN_RENT.status, mreWriteBackState: OPEN_RENT.mreWriteBackState, page: 1 })),
     removal: rentListPath(realmId, rentListSearch({ status: OPEN_REMOVAL.status, mreWriteBackState: OPEN_REMOVAL.mreWriteBackState, page: 1 })),
+    propertyType: `${propertyListPath(realmId)}${OPEN_TYPE_SEARCH}`,
   };
 }
 
 interface Task {
-  readonly id: 'imports' | 'transactions' | 'rent' | 'removal';
+  readonly id: 'imports' | 'transactions' | 'rent' | 'removal' | 'propertyType';
   readonly label: string;
   readonly href: string;
   readonly read: UseQueryResult<number>;
   readonly text: (n: number) => string;
+  /** With zero, no entry at all (the fifth count, §37.11 rule 8); the four DE counts show their zero. */
+  readonly hiddenWhenZero?: true;
+  /** What a failed read says instead of the error (MRE's list: „nicht lesbar“, the other counts still show). */
+  readonly unreadable?: string;
 }
 
 /**
@@ -52,15 +60,31 @@ interface Task {
  * Bestand, each a read of an existing list's `total` (api/open-tasks.ts), each linking that list with exactly its filter.
  * The fourth, „Zahlung aus MRE zu entfernen“, came with the owner's decision of 2026-12-12 on #445, question 2. Reads
  * only; opening the overview triggers no booking, no transfer and no removal. Each read stands alone: one that fails is
- * shown as its error with „Erneut laden“ and hides none of the others. All four empty is „Keine offenen Aufgaben“. The
- * time of the reads is said (ui-guide.md §3.3: separate reads, not one snapshot; their range when they differ).
+ * shown as its error with „Erneut laden“ and hides none of the others. The fifth, „Art der Immobilie wählen“ (api-design.md
+ * §37.11 rule 8, #455 answer 4), counts MRE's properties without a known type from MRE's list in the browser: no entry
+ * at zero, „Aus MRE gerade nicht lesbar.“ while MRE is down. All five empty is „Keine offenen Aufgaben“. The time of the
+ * reads is said (ui-guide.md §3.3: separate reads, not one snapshot; their range when they differ).
  */
-export function OpenTasks(props: { readonly client: DeClient; readonly realmId: string; readonly epoch: number }) {
-  const { client, realmId, epoch } = props;
+export function OpenTasks(props: {
+  readonly client: DeClient;
+  readonly realmId: string;
+  readonly epoch: number;
+  /** MRE's property list in the browser (`listMreRealmProperties`): the fifth count reads it, no DE route (§37.11 rule 8). */
+  readonly readProperties: (signal: AbortSignal) => Promise<readonly MreRealmProperty[]>;
+}) {
+  const { client, realmId, epoch, readProperties } = props;
   const imports = useQuery({ queryKey: openTaskKeys.imports(realmId, epoch), queryFn: ({ signal }) => countOpenImports(client, signal) });
   const transactions = useQuery({ queryKey: openTaskKeys.transactions(realmId, epoch), queryFn: ({ signal }) => countOpenTransactions(client, signal) });
   const rent = useQuery({ queryKey: openTaskKeys.rent(realmId, epoch), queryFn: ({ signal }) => countOpenRent(client, signal) });
   const removal = useQuery({ queryKey: openTaskKeys.removal(realmId, epoch), queryFn: ({ signal }) => countOpenRemovals(client, signal) });
+  // The same read and query key as the list „Objekte“ (`mre-property-list`): an edit that invalidates the list updates the
+  // count. Derived, never stored; MRE down hides none of the four DE counts (BR-MRE-004).
+  const propertyType = useQuery({
+    queryKey: propertyKeys.list(realmId, epoch),
+    queryFn: ({ signal }) => readProperties(signal),
+    retry: false,
+    select: (list: readonly MreRealmProperty[]) => list.filter((p) => needsPropertyType(p.type)).length,
+  });
   const links = openTaskLinks(realmId);
   const tasks: readonly Task[] = [
     {
@@ -92,6 +116,16 @@ export function OpenTasks(props: { readonly client: DeClient; readonly realmId: 
       text: (n) =>
         `${count(n, 'aufgehobene Zuordnung', 'aufgehobene Zuordnungen')}, deren Zahlung noch aus MRE zu entfernen ist (Entfernen erforderlich oder fehlgeschlagen)`,
     },
+    {
+      // §37.11 rule 8 (#455 answer 4): the properties whose type is empty or none of the nine; `house` is known.
+      id: 'propertyType',
+      label: 'Art der Immobilie wählen',
+      href: links.propertyType,
+      read: propertyType,
+      text: (n) => `${count(n, 'Objekt', 'Objekte')} ohne bekannte Art`,
+      hiddenWhenZero: true,
+      unreadable: 'Aus MRE gerade nicht lesbar.',
+    },
   ];
   const loaded = tasks.flatMap((task) => (task.read.status === 'success' ? [task.read] : []));
   const none = loaded.length === tasks.length && loaded.every((read) => read.data === 0);
@@ -106,18 +140,24 @@ export function OpenTasks(props: { readonly client: DeClient; readonly realmId: 
         <p>Keine offenen Aufgaben</p>
       ) : (
         <ul aria-label="Offene Aufgaben dieses Bestands" className="flex flex-col divide-y divide-border">
-          {tasks.map((task) => (
-            <li key={task.id} aria-label={task.label} className="flex flex-col gap-1 py-2">
-              <Link href={task.href}>{task.label}</Link>
-              {task.read.status === 'pending' ? (
-                <LoadingState label="Wird gezählt …" />
-              ) : task.read.status === 'error' ? (
-                <ReadProblem error={task.read.error} onRetry={() => void task.read.refetch()} />
-              ) : (
-                <p className={`tabular-nums ${task.read.data === 0 ? 'text-muted' : 'font-semibold'}`}>{task.text(task.read.data)}</p>
-              )}
-            </li>
-          ))}
+          {tasks
+            .filter((task) => !(task.hiddenWhenZero === true && task.read.status === 'success' && task.read.data === 0))
+            .map((task) => (
+              <li key={task.id} aria-label={task.label} className="flex flex-col gap-1 py-2">
+                <Link href={task.href}>{task.label}</Link>
+                {task.read.status === 'pending' ? (
+                  <LoadingState label="Wird gezählt …" />
+                ) : task.read.status === 'error' ? (
+                  task.unreadable === undefined ? (
+                    <ReadProblem error={task.read.error} onRetry={() => void task.read.refetch()} />
+                  ) : (
+                    <p className="text-muted">{task.unreadable}</p>
+                  )
+                ) : (
+                  <p className={`tabular-nums ${task.read.data === 0 ? 'text-muted' : 'font-semibold'}`}>{task.text(task.read.data)}</p>
+                )}
+              </li>
+            ))}
         </ul>
       )}
       {times.length > 0 && <p className="mt-2 text-label text-muted">{fetchedText(times)}</p>}

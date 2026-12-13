@@ -7,8 +7,8 @@
  *
  * The pin is the backend commit of „Objekte bearbeiten“, code PR (2) (VC-X-98; api-design.md §37.11 rules 4 and 5): two
  * routes more, `GET /mre-properties/{mrePropertyId}` and `POST /mre-properties/{mrePropertyId}/amend` (179 → 181). The
- * cockpit does not call them yet (its editor is code PR (3)), so `USED_ROUTES` is unchanged; no route or DTO the
- * cockpit reads changed. Before it the pin was c3406ce („Mietgeschichte eines Mieters“, VC-X-97, §37.10 rule 4: one
+ * cockpit calls both since code PR (3) (`USED_ROUTES`, the property editor); no route or DTO the cockpit read before
+ * changed. Before it the pin was c3406ce („Mietgeschichte eines Mieters“, VC-X-97, §37.10 rule 4: one
  * route more, `GET /rent-reconciliations/tenants/{mreTenantId}/history`, with its DTO `TenantHistoryDto`, 179 routes).
  */
 export const BACKEND_PIN = {
@@ -124,4 +124,9 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   // its query and its file are unchanged since the pin (`git log c644974..` over api/exports.ts, api/transaction-csv.ts
   // and application/exports.ts is empty; VC-X-81's `rentAllocation` filter is in the pin): the pin stays.
   ['GET', '/api/v1/exports/transactions.csv'],
+  // „Bearbeiten“ on the property detail (api-design.md §37.11 rule 6, VC-X-98, code PR (3)): the editable fields of one MRE
+  // property with their `ETag`, and the change with `If-Match` and `Idempotency-Key`, which the DE backend writes to MRE
+  // (rule 1: never from the browser). Both in the pinned inventory since #481 (the pin's commit): the pin stays.
+  ['GET', '/api/v1/mre-properties/:mrePropertyId'],
+  ['POST', '/api/v1/mre-properties/:mrePropertyId/amend'],
 ];
