@@ -246,8 +246,8 @@ describe('„Bearbeiten“ (§37.11 rule 6)', () => {
     expect(amend[1]?.headers.get('idempotency-key')).not.toBe(amend[0]?.headers.get('idempotency-key'));
   });
 
-  it('412: MRE now beside the input, the input kept; „Übernehmen“ sends the input against MRE’s ETag with a new key', async () => {
-    const theirs = dto({ description: 'Von anderer Stelle', name: 'Wohnung 3' });
+  it('412 and „Übernehmen“ (decision of 2026-12-13): nothing sent; untouched fields from MRE, the user’s kept; saved again with the new ETag', async () => {
+    const theirs = dto({ description: 'Von anderer Stelle' });
     const { calls } = area(
       {
         [LIST]: [() => json(200, mreList()), () => json(200, mreList())],
@@ -264,10 +264,19 @@ describe('„Bearbeiten“ (§37.11 rule 6)', () => {
     fireEvent.click(within(form).getByRole('button', { name: 'Speichern' }));
     const alert = await within(form).findByRole('alert');
     expect(within(alert).getByText('Das Objekt wurde inzwischen in MRE geändert.')).toBeTruthy();
-    expect(within(alert).getByText('Von anderer Stelle')).toBeTruthy();
-    expect(within(alert).getByText('Wohnung 3a')).toBeTruthy();
+    // Only the user changed the name, only MRE the description: no field is marked.
+    expect(alert.textContent).toContain('Keine Ihrer Änderungen betrifft eine Angabe, die in MRE geändert wurde.');
+    expect(within(form).queryByText(/^In MRE inzwischen:/)).toBeNull();
     expect(within(form).getByLabelText<HTMLInputElement>('Name').value).toBe('Wohnung 3a');
+
     fireEvent.click(within(form).getByRole('button', { name: 'Übernehmen' }));
+    await settle();
+    expect(sent(calls, AMEND)).toHaveLength(1);
+    expect(within(form).getByText(/^Stand aus MRE übernommen, nichts gesendet\./)).toBeTruthy();
+    expect(within(form).getByLabelText<HTMLTextAreaElement>('Beschreibung').value).toBe('Von anderer Stelle');
+    expect(within(form).getByLabelText<HTMLInputElement>('Name').value).toBe('Wohnung 3a');
+
+    fireEvent.click(within(form).getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText('Gespeichert in MRE.')).toBeTruthy();
     const amend = sent(calls, AMEND);
     expect(amend).toHaveLength(2);
@@ -276,6 +285,39 @@ describe('„Bearbeiten“ (§37.11 rule 6)', () => {
     expect(JSON.parse(amend[1]?.body ?? '')).toEqual({ name: 'Wohnung 3a' });
     expect(amend[1]?.headers.get('idempotency-key')).not.toBe(amend[0]?.headers.get('idempotency-key'));
     expectNoWriteToMre(calls);
+  });
+
+  it('412: a field both the user and MRE changed, differently, is marked with MRE’s value, before and after „Übernehmen“; only it', async () => {
+    const theirs = dto({ name: 'Wohnung 3 (neu)', surface: '60', description: 'Von anderer Stelle' });
+    const { calls } = area(
+      {
+        [LIST]: [() => json(200, mreList())],
+        [READ]: [() => json(200, dto(), { etag: TAG })],
+        [AMEND]: [() => envelope(412, 'VERSION_CONFLICT', { currentETag: TAG_2.slice(1, -1), current: theirs })],
+      },
+      `${BASE}/${FLAT}`,
+    );
+    const form = await openEditor();
+    fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Wohnung 3a' } });
+    // The same value MRE has now: changed by both, but no conflict.
+    fireEvent.change(within(form).getByLabelText('Fläche (m²)'), { target: { value: '60' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Speichern' }));
+    const alert = await within(form).findByRole('alert');
+    expect(alert.textContent).toContain('Eine Angabe haben Sie und MRE unterschiedlich geändert');
+    const mark = 'In MRE inzwischen: „Wohnung 3 (neu)“. Bitte prüfen, welcher Wert gelten soll.';
+    expect(within(form).getByText(mark)).toBeTruthy();
+    expect(within(form).getAllByText(/^In MRE inzwischen:/)).toHaveLength(1);
+    expect(within(form).getByLabelText('Name').getAttribute('aria-describedby')).toContain('objekt-name-feld-mre');
+
+    fireEvent.click(within(form).getByRole('button', { name: 'Übernehmen' }));
+    await settle();
+    expect(within(form).getByText(mark)).toBeTruthy();
+    expect(within(form).getByLabelText<HTMLInputElement>('Name').value).toBe('Wohnung 3a');
+    expect(within(form).getByLabelText<HTMLTextAreaElement>('Beschreibung').value).toBe('Von anderer Stelle');
+    // The user takes MRE's value: the mark goes.
+    fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Wohnung 3 (neu)' } });
+    expect(within(form).queryByText(/^In MRE inzwischen:/)).toBeNull();
+    expect(sent(calls, AMEND)).toHaveLength(1);
   });
 
   it('„Abbrechen“ closes without a request; the read failing shows the problem', async () => {

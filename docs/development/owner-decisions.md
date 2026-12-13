@@ -150,3 +150,9 @@ ist. „Nur berichtend“ gilt für Trivy (ADR-045) und für alles, was Bilder u
 prüfen genau unseren Code und unsere Lockfile-Änderungen mit wenig Rauschen.“ This reads the sentence of section 5 on
 ADR-045 („Trivy und die anderen Sicherheitsprüfungen blockieren keinen Merge“): it does not include CodeQL and
 Dependency Review. `docs/development/ci-checks.md` stays as it is.
+
+**The two questions of code PR (3) of §37.11 (#482).** „Beide angenommen.“ (1) „Übernehmen“ after a `412` keeps the
+user's changed fields and takes every other field fresh from MRE with the new `ETag`; it sends nothing, the user saves
+again, and only a field both changed differently is marked with MRE's value beside it. (2) ui-guide §3.1's row
+„Objekte“ loses „nur lesend“ and „Ändern in MRE“. The answers are quoted in full in api-design §37.11, "Decisions on
+code PR (3)".

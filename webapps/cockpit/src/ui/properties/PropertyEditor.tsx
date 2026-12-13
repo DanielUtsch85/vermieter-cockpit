@@ -16,6 +16,7 @@ import { PROPERTY_TYPES, propertyTypeText } from '../../rent/properties';
 import {
   amendmentOf,
   rebasedValues,
+  contestedFields,
   formValuesOf,
   PROBLEM_FIELDS,
   PROPERTY_FORM_PROBLEM_TEXTS,
@@ -113,6 +114,8 @@ function PropertyForm(props: {
   /** The state the user edits against: the state read, or MRE's state adopted with „Übernehmen“ after a `412`. */
   const [base, setBase] = useState<EditableProperty>(props.loaded);
   const [conflict, setConflict] = useState<EditableProperty | undefined>(undefined);
+  /** After „Übernehmen“: the state the user had edited before, to mark the fields both changed (decision of 2026-12-13). */
+  const [adoptedFrom, setAdoptedFrom] = useState<MrePropertyDto | undefined>(undefined);
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
   const [unchanged, setUnchanged] = useState(false);
@@ -128,14 +131,14 @@ function PropertyForm(props: {
     };
   }, []);
   useEffect(() => {
-    if (refusal !== undefined || conflict !== undefined) problem.current?.focus();
-  }, [refusal, conflict]);
+    if (refusal !== undefined || conflict !== undefined || adoptedFrom !== undefined) problem.current?.focus();
+  }, [refusal, conflict, adoptedFrom]);
 
   const checked = amendmentOf(base.property, values);
   const problems: readonly PropertyFormProblem[] = checked.ok ? [] : checked.problems;
 
-  const send = (against: EditableProperty, input: PropertyFormValues = values) => {
-    const result = amendmentOf(against.property, input);
+  const send = (against: EditableProperty) => {
+    const result = amendmentOf(against.property, values);
     if (!result.ok || inFlight.current) return;
     if (result.changed.length === 0) {
       // A form without a change sends nothing (rule 6).
@@ -183,22 +186,39 @@ function PropertyForm(props: {
     send(base);
   };
   /**
-   * „Übernehmen“: edit against MRE's state now, the user's changes kept and every untouched field at MRE's value now,
-   * and send again with its `ETag`: only the user's changes, never a value of the old state over a change from elsewhere.
+   * „Übernehmen“ (Entscheidung des Projektinhabers, 2026-12-13, on #482 question 1): the form takes MRE's state now and
+   * its `ETag`; the user's changes stay, every untouched field takes MRE's value. Nothing is sent: the user saves again.
    */
   const adopt = () => {
     if (conflict === undefined) return;
-    const now = conflict;
-    const rebased = rebasedValues(base.property, values, now.property);
-    setValues(rebased);
-    setBase(now);
+    setValues(rebasedValues(base.property, values, conflict.property));
+    setAdoptedFrom(base.property);
+    setBase(conflict);
     setConflict(undefined);
-    send(now, rebased);
   };
   const change = (next: Partial<PropertyFormValues>) => {
     setValues((current) => ({ ...current, ...next }));
     setUnchanged(false);
     setRefusal((current) => (current === undefined ? undefined : { ...current, retry: false }));
+  };
+
+  // The fields the user changed and MRE changed differently meanwhile: before „Übernehmen“ against the 412's state, after
+  // it against the adopted state. Only these show the conflict, each with MRE's value beside it.
+  const marked =
+    conflict !== undefined
+      ? { fields: contestedFields(base.property, values, conflict.property), mre: conflict.property }
+      : adoptedFrom !== undefined
+        ? { fields: contestedFields(adoptedFrom, values, base.property), mre: base.property }
+        : undefined;
+  const markText = (name: FieldName): string | undefined =>
+    marked?.fields.includes(name) === true ? `In MRE inzwischen: ${mreValueText(name, marked.mre)}. Bitte prüfen, welcher Wert gelten soll.` : undefined;
+  const markLine = (name: FieldName) => {
+    const text = markText(name);
+    return text === undefined ? null : (
+      <p id={`${FIELD_IDS[name]}-mre`} className="text-label font-semibold text-warning-text">
+        {text}
+      </p>
+    );
   };
 
   const serverFields = refusal?.error instanceof ApiError ? partitionFieldErrors(refusal.error.fields, SERVER_FIELDS).known : [];
@@ -211,8 +231,10 @@ function PropertyForm(props: {
     ];
     return texts.length === 0 ? undefined : texts.join(' ');
   };
-  const aria = (name: FieldName, text: string | undefined) =>
-    text === undefined ? { 'aria-invalid': false } : { 'aria-invalid': true, 'aria-describedby': `${FIELD_IDS[name]}-fehler` };
+  const aria = (name: FieldName, text: string | undefined) => {
+    const described = [...(text === undefined ? [] : [`${FIELD_IDS[name]}-fehler`]), ...(markText(name) === undefined ? [] : [`${FIELD_IDS[name]}-mre`])];
+    return { 'aria-invalid': text !== undefined, ...(described.length === 0 ? {} : { 'aria-describedby': described.join(' ') }) };
+  };
   const errorText = (name: FieldName, text: string | undefined) =>
     text === undefined ? null : (
       <p id={`${FIELD_IDS[name]}-fehler`} className="text-label text-danger-text">
@@ -230,13 +252,21 @@ function PropertyForm(props: {
     <form aria-label="Objekt bearbeiten" noValidate onSubmit={submit} className="flex flex-col gap-4">
       <p className="text-muted">Gespeichert wird in MicroRealEstate, über das DE-Backend. Gesendet werden nur geänderte Angaben.</p>
       {conflict !== undefined && (
-        <div ref={problem} tabIndex={-1}>
-          <ConflictView mine={values} theirs={conflict.property} />
+        <div ref={problem} tabIndex={-1} role="alert" className="rounded-card border border-warning-text bg-warning-bg p-4">
+          <p className="font-semibold">Das Objekt wurde inzwischen in MRE geändert.</p>
+          <p>
+            {`Ihre Eingabe ist erhalten. „Übernehmen“ lädt den jetzigen Stand aus MRE ins Formular; Ihre Änderungen bleiben, gesendet wird erst mit „Speichern“. ${conflictCountText(marked?.fields.length ?? 0)}`}
+          </p>
           <div className="mt-3 flex flex-wrap gap-4">
             <button type="button" className={buttonClass} disabled={sending} onClick={adopt}>
               Übernehmen
             </button>
           </div>
+        </div>
+      )}
+      {conflict === undefined && adoptedFrom !== undefined && !sending && refusal === undefined && (
+        <div ref={problem} tabIndex={-1}>
+          <Notice tone="info">{`Stand aus MRE übernommen, nichts gesendet. Ihre Änderungen sind erhalten. ${conflictCountText(marked?.fields.length ?? 0)} Zum Speichern „Speichern“ wählen.`}</Notice>
         </div>
       )}
       {refusal !== undefined && (
@@ -279,6 +309,7 @@ function PropertyForm(props: {
         {values.type === 'house' && (
           <p className="text-label">{`Haus: Einfamilienhaus, Doppelhaushälfte, Reihenhaus oder Zweifamilienhaus; kein WEG-Objekt. ${HOUSE_IN_MRE_SENTENCE}`}</p>
         )}
+        {markLine('type')}
         {errorText('type', typeHint)}
       </div>
       <TextField
@@ -290,6 +321,7 @@ function PropertyForm(props: {
         hint={nameHint}
         aria={aria('name', nameHint)}
       >
+        {markLine('name')}
         {errorText('name', nameHint)}
       </TextField>
       <div className="flex flex-col gap-1">
@@ -305,6 +337,7 @@ function PropertyForm(props: {
           onChange={(event) => change({ description: event.target.value })}
           {...aria('description', descriptionHint)}
         />
+        {markLine('description')}
         {errorText('description', descriptionHint)}
       </div>
       <TextField
@@ -317,6 +350,7 @@ function PropertyForm(props: {
         hint={surfaceHint}
         aria={aria('surface', surfaceHint)}
       >
+        {markLine('surface')}
         {errorText('surface', surfaceHint)}
       </TextField>
       <fieldset id={FIELD_IDS.address} className="flex flex-col gap-2" {...aria('address', addressHint)}>
@@ -333,6 +367,7 @@ function PropertyForm(props: {
             aria={{}}
           />
         ))}
+        {markLine('address')}
         {errorText('address', addressHint)}
       </fieldset>
       {sending && <p role="status">Änderung wird an MRE gesendet …</p>}
@@ -380,51 +415,31 @@ function TextField(props: {
   );
 }
 
-/** MRE's values now beside the user's (rule 6, as the split editor keeps its 412 conflict version visible). */
-function ConflictView({ mine, theirs }: { readonly mine: PropertyFormValues; readonly theirs: MrePropertyDto }) {
-  const rows: readonly (readonly [string, string, string])[] = [
-    ['Art', propertyTypeText(theirs.type), mine.type === '' ? '–' : propertyTypeText(mine.type)],
-    ['Name', theirs.name, mine.name.trim()],
-    ['Beschreibung', theirs.description, mine.description],
-    ['Fläche (m²)', theirs.surface === null ? '–' : theirs.surface.replace('.', ','), mine.surface.trim() === '' ? '–' : mine.surface.trim()],
-    ...MRE_ADDRESS_KEYS.map((key) => [ADDRESS_LABELS[key], theirs.address[key], mine.address[key].trim()] as const),
-  ];
-  return (
-    <div role="alert" className="rounded-card border border-warning-text bg-warning-bg p-4">
-      <p className="font-semibold">Das Objekt wurde inzwischen in MRE geändert.</p>
-      <p>Ihre Eingabe ist erhalten. „Übernehmen“ sendet Ihre Angaben gegen den jetzigen Stand in MRE.</p>
-      <table className="mt-2 w-full text-left max-sm:block">
-        <thead className="border-b border-border text-label text-muted max-sm:sr-only">
-          <tr>
-            <th scope="col" className="p-1">
-              Angabe
-            </th>
-            <th scope="col" className="p-1">
-              Jetzt in MRE
-            </th>
-            <th scope="col" className="p-1">
-              Ihre Eingabe
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border max-sm:block">
-          {rows.map(([label, now, input]) => (
-            <tr key={label} className={`max-sm:block max-sm:py-1 ${now === input ? 'text-muted' : 'font-semibold'}`}>
-              <th scope="row" className="p-1 text-left max-sm:block">
-                {label}
-              </th>
-              <td className="whitespace-pre-line p-1 max-sm:block">
-                <span className="sm:sr-only">Jetzt in MRE: </span>
-                {now === '' ? '–' : now}
-              </td>
-              <td className="whitespace-pre-line p-1 max-sm:block">
-                <span className="sm:sr-only">Ihre Eingabe: </span>
-                {input === '' ? '–' : input}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+/** How many fields show the conflict: only those both the user and MRE changed (decision of 2026-12-13). */
+function conflictCountText(count: number): string {
+  if (count === 0) return 'Keine Ihrer Änderungen betrifft eine Angabe, die in MRE geändert wurde.';
+  return count === 1
+    ? 'Eine Angabe haben Sie und MRE unterschiedlich geändert; sie ist markiert, mit dem Wert aus MRE daneben.'
+    : `${count} Angaben haben Sie und MRE unterschiedlich geändert; sie sind markiert, mit dem Wert aus MRE daneben.`;
+}
+
+/** MRE's value of one field as the mark says it. */
+function mreValueText(name: FieldName, mre: MrePropertyDto): string {
+  const quoted = (text: string) => (text === '' ? 'leer' : `„${text}“`);
+  switch (name) {
+    case 'type':
+      return quoted(propertyTypeText(mre.type) === '–' ? '' : propertyTypeText(mre.type));
+    case 'name':
+      return quoted(mre.name);
+    case 'description':
+      return quoted(mre.description);
+    case 'surface':
+      return mre.surface === null ? 'leer' : `${mre.surface.replace('.', ',')} m²`;
+    case 'address':
+      return quoted(
+        MRE_ADDRESS_KEYS.map((key) => mre.address[key])
+          .filter((line) => line !== '')
+          .join(', '),
+      );
+  }
 }

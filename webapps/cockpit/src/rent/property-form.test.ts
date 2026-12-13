@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { MrePropertyDto } from '../api/mre-property-edit';
-import { amendmentOf, formValuesOf, PROBLEM_FIELDS, rebasedValues, PROPERTY_FORM_PROBLEM_TEXTS, type PropertyFormValues } from './property-form';
+import {
+  amendmentOf,
+  contestedFields,
+  formValuesOf,
+  PROBLEM_FIELDS,
+  rebasedValues,
+  PROPERTY_FORM_PROBLEM_TEXTS,
+  type PropertyFormValues,
+} from './property-form';
 
 /** The property editor's form (api-design.md §37.11 rules 3, 5 and 6; question 4): only changed fields, the backend's limits. */
 
@@ -106,5 +114,15 @@ describe('rebasedValues (412 and „Übernehmen“, §37.11 rule 6)', () => {
     const now: MrePropertyDto = { ...BASE, address: { ...BASE.address, city: 'Neustadt' } };
     const values = { ...formValuesOf(BASE), address: { ...BASE.address, street2: 'Hinterhaus' } };
     expect(rebasedValues(BASE, values, now).address).toEqual({ ...BASE.address, street2: 'Hinterhaus' });
+  });
+});
+
+describe('contestedFields (412, Entscheidung des Projektinhabers 2026-12-13)', () => {
+  it('only a field the user and MRE both changed, to different values', () => {
+    const now: MrePropertyDto = { ...BASE, name: 'MRE neu', description: 'MRE neu', surface: '80', address: { ...BASE.address, city: 'Neustadt' } };
+    const values = { ...formValuesOf(BASE), name: 'Ich neu', surface: '80', type: 'house' as const, address: { ...BASE.address, city: ' Neustadt ' } };
+    // name: both, different → marked; surface and address: both, same value → not; type: only the user; description: only MRE.
+    expect(contestedFields(BASE, values, now)).toEqual(['name']);
+    expect(contestedFields(BASE, formValuesOf(BASE), now)).toEqual([]);
   });
 });

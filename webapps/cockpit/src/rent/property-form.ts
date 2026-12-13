@@ -129,3 +129,24 @@ export function rebasedValues(edited: MrePropertyDto, values: PropertyFormValues
     JSON.stringify(values[key]) === JSON.stringify(before[key]) ? after[key] : values[key];
   return { type: keep('type'), name: keep('name'), description: keep('description'), surface: keep('surface'), address: keep('address') };
 }
+
+/** The form's fields as the conflict marks name them (`address` for all six lines together). */
+export type PropertyFormField = keyof PropertyFormValues;
+const FORM_FIELDS: readonly PropertyFormField[] = ['type', 'name', 'description', 'surface', 'address'];
+
+/**
+ * The fields to mark after a `412` (Entscheidung des Projektinhabers, 2026-12-13, on #482 question 1): the user changed
+ * them against the state edited, MRE changed them too meanwhile, and the two values now differ. Only these show the
+ * conflict on the page, each with MRE's value beside it. A field both set to the same value is no conflict.
+ */
+export function contestedFields(edited: MrePropertyDto, values: PropertyFormValues, now: MrePropertyDto): readonly PropertyFormField[] {
+  const before = formValuesOf(edited);
+  const after = formValuesOf(now);
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const typed = (key: PropertyFormField) => (key === 'name' ? values.name.trim() : key === 'address' ? trimmedAddress(values) : values[key]);
+  return FORM_FIELDS.filter((key) => !same(values[key], before[key]) && !same(after[key], before[key]) && !same(typed(key), after[key]));
+}
+
+function trimmedAddress(values: PropertyFormValues): Record<MreAddressKey, string> {
+  return Object.fromEntries(MRE_ADDRESS_KEYS.map((key) => [key, values.address[key].trim()])) as Record<MreAddressKey, string>;
+}

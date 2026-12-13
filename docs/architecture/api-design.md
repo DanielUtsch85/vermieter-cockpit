@@ -3948,7 +3948,7 @@ The "pattern of write-back and §58W" is read here as:
      - Only changed fields are sent. A form without a change sends nothing.
      - The `Idempotency-Key` is generated once per form submission and reused when the same submission is retried after a network error.
      - `If-Match` is the loaded `ETag`.
-   - **`412`:** the form shows the values now in MRE beside the user's own, and does not discard the user's input (as the split editor keeps its 412 conflict version visible). „Übernehmen“ sends again with the new `ETag`.
+   - **`412`:** the form shows the values now in MRE beside the user's own, and does not discard the user's input (as the split editor keeps its 412 conflict version visible). „Übernehmen“ sends again with the new `ETag`. *(Decided more precisely on 2026-12-13, see "Decisions on code PR (3)": „Übernehmen“ takes MRE's state and `ETag` into the form and sends nothing; MRE's value stands only beside a field both changed differently.)*
    - **After success:** the cockpit invalidates the MRE property list (`mre-property-list`), the setup list of Einrichtung → Objekte and, after question 6's cache step, DE's property references.
    - „In MRE öffnen“ stays. For a property of type `house`, the editor says once: „In der MRE-Oberfläche nicht speichern: Sie kennt die Art „Haus“ nicht und setzt sie zurück.“ (#455 answer 4; the same sentence goes into `betrieb.md`).
 7. **„Haus“ and „Kein WEG-Objekt“** (VC-X-91, #455 answers 1 and 3):
@@ -4114,6 +4114,18 @@ The questions as they were put, each with its decision:
     - **Decided otherwise:** no stop for the owner; the rule is set now (rule 2, case 6). DE always sends `_id`, pinned by mutation 1 in code PR (2). A body without `_id` applied in the **same** Realm: PR (1) goes on, and the finding becomes point 8 of #400 with a later overlay fix. A property of **another** Realm changed: PR (1) stops, a private advisory draft, the overlay first, the write path after it.
 
 
+### Decisions on code PR (3) (Entscheidung des Projektinhabers, 2026-12-13)
+
+The two questions of #482, decided in the chat, quoted as given:
+
+> Beide angenommen.
+>
+> 1. **„Übernehmen“ nach 412:** Ja. Die vom Nutzer geänderten Felder bleiben, alle anderen kommen frisch aus MRE, und das Formular bekommt den neuen `ETag`. Zwei Bedingungen: „Übernehmen“ sendet nichts, der Nutzer speichert danach ausdrücklich noch einmal. Und ein Feld, das der Nutzer geändert hat **und** das in MRE inzwischen anders ist, wird markiert, mit dem MRE-Wert daneben, damit die Entscheidung bewusst fällt; nur bei solchen Feldern steht der Konflikt sichtbar auf der Seite.
+>
+> 2. **ui-guide §3.1, Zeile „Objekte“:** Ja, „nur lesend“ und „Ändern in MRE“ entfallen, in Code-PR (3), wenn der Editor da ist.
+
+This makes rule 6's `412` point precise: „Übernehmen“ is no second send, and the table of all fields gives way to marks at the fields in conflict.
+
 ### As implemented (VC-X-98, PR (1))
 
 Code PR (1), #479: the contract test of rule 2, before any code uses the call. No DE code, route or migration.
@@ -4158,7 +4170,7 @@ Code PR (3): the cockpit. No backend change, no migration; the pin stays at #481
 2. **The form** (`src/rent/property-form.ts`, pure): the loaded values (an empty or unknown type preselects nothing; the surface with a decimal comma, as MRE holds it), and the amendment of **only the fields that differ** from the state edited (`address` whole when one line changed, each line trimmed; `name` trimmed; `price` never). A value of MRE with spaces around it, or a surface with more decimals (edge case 5), left as shown, is no change. **Different from edge case 5's last sentence:** the field shows such a surface as MRE holds it (`99,99000000001`), not rounded; left as shown it is not sent, and a user who edits it gets the two-decimal refusal until they shorten it themselves. Rounding on the first edit would send a value the user did not type. The limits are the backend's: `name` 1–200, `description` up to 2000, `surface` ≥ 0 with at most two decimals and nine integer digits or empty, an address line up to 200; each refusal is a German sentence at its field.
 3. **The editor** (`src/ui/properties/PropertyEditor.tsx`): „Bearbeiten“ on the property detail opens it below „Objekt laut MRE“; it loads the route with its `ETag` (never from a cache). Fields as rule 6; „Miete laut MRE“ stays on the detail as a display. A form without a change sends nothing („Keine Änderung: Es wurde nichts gesendet.“).
    - **The key:** one per submission, kept while the same body is sent against the same `ETag` (a retry after no answer, „Erneut senden“); a changed input or a new `ETag` is a new submission with a new key.
-   - **`412`:** a table „Jetzt in MRE“ beside „Ihre Eingabe“, the input kept. **More precise than rule 6:** „Übernehmen“ keeps the fields the user changed and takes MRE's value now for every other field, then sends against the new `ETag`; so only the user's changes are sent, and a change made elsewhere to a field the user did not touch is not overwritten with the old value.
+   - **`412`** (as decided on 2026-12-13, "Decisions on code PR (3)"): a notice that the object was changed in MRE, the input kept, and „Übernehmen“. A field the user changed **and** MRE changed meanwhile to another value is marked at the field: „In MRE inzwischen: <value>. Bitte prüfen, welcher Wert gelten soll.“ (also in its `aria-describedby`); no other field shows the conflict, and the notice says how many are marked. „Übernehmen“ sends nothing: the form takes MRE's `ETag` and MRE's value for every field the user did not change, keeps the user's changes and their marks, and says „Stand aus MRE übernommen, nichts gesendet.“. The next „Speichern“ sends only the user's changes against the new `ETag`, with a new key. A mark goes when the user takes MRE's value.
    - **After success:** the editor closes, the detail says „Gespeichert in MRE.“, and the cockpit invalidates `mre-property-list`, `mre-properties` (Einrichtung → Objekte) and DE's property references.
    - With „Haus“ chosen, the editor says: „Haus: Einfamilienhaus, Doppelhaushälfte, Reihenhaus oder Zweifamilienhaus; kein WEG-Objekt.“ and #455 answer 4's sentence.
 4. **„Haus“ and „Kein WEG-Objekt“** (`src/rent/properties.ts`): the nine types in one list (`PROPERTY_TYPES`, the backend's nine), `house` → „Haus“; `needsPropertyType` and `isNoWegProperty` (house only). The list and the detail show „Haus“; the detail shows „Kein WEG-Objekt“ beside „Art“ for a house only. The tenant detail shows no „Art“ (it names its properties by name), so nothing changed there.
