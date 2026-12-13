@@ -130,3 +130,23 @@ Merge; das war die Entscheidung zu Stapel A am 10.12.“ ADR-045 is set to Accep
 „Drei PRs statt zwei“: (1) the rename to „Mieten“ with the forwards, the menu, the links and the browser run's paths;
 (2) the backend read with its contract test first, and the tenant list and detail; (3) the property list and detail. The
 answers are quoted in full in api-design §37.10, "Decided (Entscheidung des Projektinhabers, 2026-12-12)".
+
+## 6. Decisions of 2026-12-13
+
+Entscheidung des Projektinhabers, 2026-12-13, in the chat; quoted as given.
+
+**Step 3 of way C (VC-X-98, VC-X-91).** „**Schritt 3 starten**, Spezifikation zuerst: Objekte bearbeiten zusammen mit
+VC-X-91 (Objektart „Haus“).“ The two requirements for the spec are quoted in full in api-design §37.11, "The decided
+basis (verbatim)", and in ADR-046's amendment, "Addendum … the write path".
+
+**The ten questions of §37.11 (#478).** „Die zehn Fragen zu #478, entschieden. Acht wie vorgeschlagen, zwei anders (4
+und 10)“: `price` is not editable in this step, and the contract test's case without `_id` gets its rule now instead of
+a stop. The answers are quoted in full in api-design §37.11, "The questions, decided".
+
+**ui-guide §3.1, the row „Mieter“.** „**„Mieter“ in §3.1 bleibt P1.** Ja.“
+
+**CodeQL and Dependency Review.** „**CodeQL und Dependency Review bleiben blockierend.** Ja, der Katalog bleibt, wie er
+ist. „Nur berichtend“ gilt für Trivy (ADR-045) und für alles, was Bilder und Transitives scannt; die beiden anderen
+prüfen genau unseren Code und unsere Lockfile-Änderungen mit wenig Rauschen.“ This reads the sentence of section 5 on
+ADR-045 („Trivy und die anderen Sicherheitsprüfungen blockieren keinen Merge“): it does not include CodeQL and
+Dependency Review. `docs/development/ci-checks.md` stays as it is.
