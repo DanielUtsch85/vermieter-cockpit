@@ -1750,7 +1750,7 @@ A check that fails on such findings stays red, blocks pull requests that have no
 
 # ADR-046 — One User Interface: the Cockpit Rebuilds the MRE Screens Step by Step
 
-**Status:** Proposed. Decided by the project owner on 2026-12-10 (decision E1 of `docs/development/weiterfuehrung.md` §6.1): way C, step by step, not way B; accepted once Daniel has read this ADR.
+**Status:** Accepted 2026-12-13, Entscheidung des Projektinhabers. Decided by the project owner on 2026-12-10 (decision E1 of `docs/development/weiterfuehrung.md` §6.1): way C, step by step, not way B. Until 2026-12-13 the status was Proposed, „accepted once Daniel has read this ADR“; the owner replaced that condition on 2026-12-13 (`docs/development/owner-decisions.md` §6). The notes "The status of this ADR stays Proposed" below record the state when they were written.
 **Origin:** contributor proposal `docs/development/weiterfuehrung.md` (stage 3, #446).
 **Language:** English below, German version („Deutsche Fassung“) after it. Both say the same; the English text is the reference when they differ.
 
@@ -1834,7 +1834,7 @@ Feasibility check of point 4, 2026-12-11, by reading the code of MRE at `479d0ad
 
 **Titel:** Eine Oberfläche: Das Cockpit baut die MRE-Bildschirme schrittweise nach.
 
-**Status:** Vorgeschlagen. Vom Projektinhaber am 2026-12-10 entschieden (Entscheidung E1 in `docs/development/weiterfuehrung.md` §6.1): Weg C, schrittweise, nicht Weg B; angenommen, wenn Daniel diesen ADR gelesen hat.
+**Status:** Accepted 2026-12-13, Entscheidung des Projektinhabers. Vom Projektinhaber am 2026-12-10 entschieden (Entscheidung E1 in `docs/development/weiterfuehrung.md` §6.1): Weg C, schrittweise, nicht Weg B. Bis 2026-12-13 war der Status „Vorgeschlagen“, „angenommen, wenn Daniel diesen ADR gelesen hat“; diese Bedingung hat der Projektinhaber am 2026-12-13 ersetzt (`docs/development/owner-decisions.md` §6). Die Sätze „Der Status bleibt Vorgeschlagen“ weiter unten geben den Stand beim Schreiben wieder.
 
 **Kontext.** Für Vermieter fühlt sich das Projekt wie zwei Anwendungen an: Objekte, Mieter, Verträge und Mieten in der MRE-Vermieter-App (`/landlord`, im neuen Tab), Buchungen, Finanzen und Steuer im Cockpit (`webapps/cockpit`). Am 2026-10-30 hat der Projektinhaber entschieden (`docs/development/ui-guide.md` §7.1), dass das Cockpit eine eigene Anwendung ist und die MRE-Vermieter-App nicht angefasst wird, damit MRE gepinnt und upgradefähig bleibt (der Grund damals; Upgrades sind seit dem 2026-12-10 ausgeschlossen, VC-X-06) (ADR-036; `mre-integration.md` §56). MRE läuft gepinnt auf `479d0ad`; drei Images tragen schon Sicherheits-Overlays (`deploy/mre-api`, `deploy/mre-tenantapi`, `deploy/mre-pdfgenerator`). Der Vorschlag nennt drei Wege zu einer Oberfläche: A, MRE komplett forken und die DE-Logik hineinziehen; B, die MRE-Vermieter-App (Next.js) ins Repository übernehmen und die Cockpit-Bildschirme hineinführen; C, das Cockpit ist die eine Oberfläche und baut die MRE-Bildschirme nach, die ein Vermieter braucht. Das Cockpit ist kein Anhängsel mehr: rund 19.000 Zeilen, rund 1.100 Tests, ein Browsertest gegen den echten Stack, der Sitzungsvertrag aus `mre-integration.md` §47.2 und das Designsystem aus `ui-guide.md` §4. Es liest MRE schon heute direkt über die gemeinsame Origin (`/api/v2/realms`, `/api/v2/properties`).
 
