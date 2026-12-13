@@ -4,17 +4,26 @@ import type { DeClient } from '../../api/client';
 import type { MreRealmProperty } from '../../api/properties';
 import { listPropertyReferences } from '../../api/transactions';
 import { realmKey } from '../../query';
-import { mrePropertyPagePath, occupancyText, propertyTypeText, surfaceText, visibleProperties } from '../../rent/properties';
+import {
+  isNoWegProperty,
+  mrePropertyPagePath,
+  needsPropertyType,
+  occupancyText,
+  propertyTypeText,
+  surfaceText,
+  visibleProperties,
+} from '../../rent/properties';
 import { propertyListPath, propertyPath, setupPath, tenantPath } from '../../routing';
 import { DateText, MoneyText } from '../format';
 import { IdText } from '../IdText';
 import { Link } from '../Link';
 import { PageTitle } from '../PageTitle';
 import { SETUP_LABELS } from '../setup/setup-links';
-import { LoadingState, Notice, ReadProblem } from '../states';
+import { LoadingState, Notice, ReadProblem, secondaryButtonClass } from '../states';
 import { TechnicalDetails } from '../technical';
 import { Cell, Field } from '../tenants/TenantsArea';
 import { transactionKeys } from '../transactions/TransactionsArea';
+import { PropertyEditor } from './PropertyEditor';
 
 /** Query keys of „Objekte“; MRE's list lives in the page's memory only (§37.10 rule 8), never in storage. */
 export const propertyKeys = {
@@ -28,14 +37,25 @@ interface AreaProps {
   readonly realmName?: string | undefined;
   /** MRE's property list with the session's token (`listMreRealmProperties`), read in the browser only (§37.10 rule 5). */
   readonly readProperties: (signal: AbortSignal) => Promise<readonly MreRealmProperty[]>;
+  /** The URL's search part: `art=offen` filters the list to the properties without a known type (§37.11 rule 8). */
+  readonly search?: string;
+}
+
+/** `…/objekte?art=offen` (§37.11 rule 8): the open task „Art der Immobilie wählen“ links the list filtered by it. */
+export const OPEN_TYPE_SEARCH = '?art=offen';
+
+/** Whether the list shows only the properties whose type is empty or unknown; any other `art` is ignored. */
+export function openTypeOnly(search: string | undefined): boolean {
+  return new URLSearchParams(search ?? '').get('art') === 'offen';
 }
 
 /**
  * The area „Objekte“ (api-design.md §37.10 rules 5 and 6, VC-X-97; Entscheidung des Projektinhabers, 2026-12-12,
- * decisions 8 and 9): the properties of MRE, read-only, at `…/objekte`, and one property at `…/objekte/<mrePropertyId>`,
- * taken from the same list read (no `/:id` call). The only DE read is the Realm's property references, for „im Cockpit
- * verknüpft“, as Einrichtung → Objekte reads them. No command; editing stays in MRE („In MRE öffnen“), linking stays in
- * Einrichtung → Objekte. `phone` and `digicode` are never read (decision 8).
+ * decisions 8 and 9): the properties of MRE at `…/objekte`, and one property at `…/objekte/<mrePropertyId>`, taken from the same list read (no
+ * `/:id` call). The DE reads are the Realm's property references, for „im Cockpit verknüpft“, as Einrichtung → Objekte
+ * reads them, and, for „Bearbeiten“, the editable fields of one property (§37.11 rule 6, VC-X-98: the change goes
+ * through the DE backend, never from the browser to MRE). Linking stays in Einrichtung → Objekte. `phone` and
+ * `digicode` are never read (decision 8). `…/objekte?art=offen` lists the properties without a known type (rule 8).
  */
 export function PropertiesArea(props: AreaProps & { readonly mrePropertyId: string | undefined }) {
   if (props.mrePropertyId !== undefined) return <PropertyDetailPage key={props.mrePropertyId} {...props} mrePropertyId={props.mrePropertyId} />;
@@ -104,6 +124,7 @@ function PropertyListPage(props: AreaProps) {
   const [searchText, setSearchText] = useState('');
   const searchId = useId();
   const linked = linkedOf(references.data);
+  const openOnly = openTypeOnly(props.search);
   let body: ReactNode;
   // The rows come from MRE and wait for nothing else; „Im Cockpit verknüpft“ shows „…“ until DE answers.
   if (properties.status === 'pending') body = <LoadingState label="Objekte werden aus MRE geladen …" />;
@@ -115,11 +136,15 @@ function PropertyListPage(props: AreaProps) {
       </ReadProblem>
     );
   } else {
-    const shown = visibleProperties(properties.data, searchText);
+    const shown = visibleProperties(openOnly ? properties.data.filter((p) => needsPropertyType(p.type)) : properties.data, searchText);
     body =
       shown.length === 0 ? (
         <p className="text-muted">
-          {searchText.trim() === '' ? 'In MRE gibt es in diesem Bestand noch kein Objekt.' : 'Kein Objekt mit diesem Namen oder dieser Adresse.'}
+          {searchText.trim() !== ''
+            ? 'Kein Objekt mit diesem Namen oder dieser Adresse.'
+            : openOnly
+              ? 'Jedes Objekt hat eine Art.'
+              : 'In MRE gibt es in diesem Bestand noch kein Objekt.'}
         </p>
       ) : (
         // Below `sm` each row is a card with the column name before each value (as the loan list): no side scroll at 390 px.
@@ -161,7 +186,13 @@ function PropertyListPage(props: AreaProps) {
   }
   return (
     <>
-      <p className="text-muted">Aus MicroRealEstate, nur lesend. Ändern in MRE; verknüpfen unter Einrichtung → Objekte.</p>
+      <p className="text-muted">Aus MicroRealEstate. Bearbeiten im Objekt; verknüpfen unter Einrichtung → Objekte.</p>
+      {openOnly && (
+        <p>
+          {'Gezeigt werden nur Objekte ohne bekannte Art („Art der Immobilie wählen“). '}
+          <Link href={propertyListPath(props.realmId)}>Alle Objekte</Link>
+        </p>
+      )}
       <div className="flex flex-col gap-1">
         <label htmlFor={searchId}>Suche nach Name oder Adresse</label>
         <input
@@ -226,6 +257,8 @@ function OccupancyCard({ realmId, property }: { readonly realmId: string; readon
 
 function PropertyDetailPage(props: AreaProps & { readonly mrePropertyId: string }) {
   const properties = useProperties(props);
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
   const found = properties.data?.some((p) => p.id === props.mrePropertyId) === true;
   // DE's references only for a property that is shown: „nicht gefunden“ reads nothing more (decision 9).
   const references = useLinked(props, found);
@@ -289,7 +322,11 @@ function PropertyDetailPage(props: AreaProps & { readonly mrePropertyId: string 
           Objekt laut MRE
         </h2>
         <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[14rem_1fr]">
-          <Field label="Art">{propertyTypeText(property.type)}</Field>
+          <Field label="Art">
+            {propertyTypeText(property.type)}
+            {/* VC-X-91 (§37.11 rule 7): one sentence, no warning colour; nothing hidden or blocked. */}
+            {isNoWegProperty(property.type) && <span className="ml-2 text-muted">Kein WEG-Objekt</span>}
+          </Field>
           <Field label="Fläche">{surfaceText(property.surface)}</Field>
           <Field label="Miete laut MRE">
             <MoneyText money={property.price} missing="–" />
@@ -313,6 +350,25 @@ function PropertyDetailPage(props: AreaProps & { readonly mrePropertyId: string 
           </ReadProblem>
         )}
         <PartialHint linked={linked} />
+        {saved && !editing && (
+          <div className="mt-2">
+            <Notice tone="success">Gespeichert in MRE.</Notice>
+          </div>
+        )}
+        {!editing && (
+          <p className="mt-2">
+            <button
+              type="button"
+              className={secondaryButtonClass}
+              onClick={() => {
+                setSaved(false);
+                setEditing(true);
+              }}
+            >
+              Bearbeiten
+            </button>
+          </p>
+        )}
         {notLinked(linked, property.id) && (
           <p className="mt-2">
             {'Nicht verknüpft: Ohne Verknüpfung steht das Objekt in der Aufteilung einer Buchung nicht zur Wahl. '}
@@ -320,6 +376,24 @@ function PropertyDetailPage(props: AreaProps & { readonly mrePropertyId: string 
           </p>
         )}
       </section>
+      {editing && (
+        <section aria-labelledby="objekt-bearbeiten" className="rounded-card border border-border bg-surface p-6">
+          <h2 id="objekt-bearbeiten" className="mb-2 text-section font-semibold">
+            Objekt bearbeiten
+          </h2>
+          <PropertyEditor
+            client={props.client}
+            realmId={props.realmId}
+            epoch={props.epoch}
+            mrePropertyId={property.id}
+            onClose={() => setEditing(false)}
+            onSaved={() => {
+              setEditing(false);
+              setSaved(true);
+            }}
+          />
+        </section>
+      )}
       <OccupancyCard realmId={props.realmId} property={property} />
       {/* Ids only; never a name or an address (rule 8). */}
       <TechnicalDetails entries={[['Objekt in MRE', property.id]]} spacing="" />

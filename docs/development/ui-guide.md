@@ -55,7 +55,7 @@ Bei einem Widerspruch nicht stillschweigend ein UI-Verhalten erfinden: Fundstell
 | Import | Datei/Konto wählen, Import ausführen, Ergebnis und Klärfälle | P0 |
 | Mieten | Unterseiten „Monatsübersicht“ (Einstieg, `…/mieten`) und „Abgleich“ (`…/mieten/abgleich`): Vorschläge, bestätigte Zuordnungen, Abdeckung, Übertragung und Entfernung; bis api-design §37.10 hieß der Bereich „Mietabgleich“ (Entscheidung des Projektinhabers, 2026-12-12) | P0 |
 | Mieter | Liste (`…/mieter`, Filter „Laufend · Beendet · Alle“ in der URL, Suche nur nach Name) und Detail (`…/mieter/<MRE-ID>`) mit Mietvertrag, Kontakt und Mietgeschichte; aus MRE, nur lesend, Ändern in MRE (api-design §37.10) | P1 |
-| Objekte | Liste (`…/objekte`, Suche nach Name und Adresse, nicht in der URL) und Detail (`…/objekte/<MRE-ID>`) mit Art, Fläche, Miete laut MRE, Adresse, Belegung mit Links zu den Mietern und „im Cockpit verknüpft“; aus MRE, nur lesend, ohne Türcode und Telefon, Ändern in MRE, Verknüpfen unter Einrichtung → Objekte (api-design §37.10) | P1 |
+| Objekte | Liste (`…/objekte`, Suche nach Name und Adresse, nicht in der URL) und Detail (`…/objekte/<MRE-ID>`) mit Art, Fläche, Miete laut MRE, Adresse, Belegung mit Links zu den Mietern und „im Cockpit verknüpft“; aus MRE, ohne Türcode und Telefon; bearbeiten (Art, Name, Beschreibung, Fläche, Adresse) über das DE-Backend; Verknüpfen unter Einrichtung → Objekte (api-design §37.10, §37.11) | P1 |
 | Finanzierung | Darlehen, Konditionen, Plan, Ist-Restschuld, Objektzuordnung | P1 |
 | Kautionen | Erwartet/erhalten/gehalten/zurückgezahlt, Abschluss | P1 |
 | WEG | WEG, Mitgliedschaften, Wirtschaftsplan, Jahresabrechnung, Sonderumlagen | P1 |
@@ -339,7 +339,7 @@ Bei konkurrierender Übertragung Retry-After respektieren, Detail neu laden; kei
 
 **Objekt:** Die UI darf DE-Fachdetails für eine bekannte propertyReferenceId zusammensetzen: transactions, ownerships, acquisitions, loans und weg-memberships. Objektname/Adresse/Fläche stammen aus MRE bzw. explizit aktualisiertem Cache.
 
-Da ein passives DE-Objekt-GET fehlt, vollständige Objektliste und Rehydration als Integrationspunkt behandeln. Keine Objekt-Stammdaten in DE neu editieren. Bilder, Zimmerzahl und Vermietungsstatus nur anzeigen, wenn der konkrete MRE-Datenweg geprüft ist.
+Da ein passives DE-Objekt-GET fehlt, vollständige Objektliste und Rehydration als Integrationspunkt behandeln. Keine Objekt-Stammdaten in DE neu editieren. Bearbeitet wird in MRE über das DE-Backend (api-design §37.11); DE speichert davon nichts. Bilder, Zimmerzahl und Vermietungsstatus nur anzeigen, wenn der konkrete MRE-Datenweg geprüft ist.
 
 **Zu MRE:** Objekte, Mieter und Mietverhältnisse entstehen in MRE. Der Link „MicroRealEstate öffnen“ führt auf `/landlord` derselben Origin, die Vermieteroberfläche von MRE (VC-X-80), und öffnet in einem neuen Tab (`target="_blank"`, `rel="noopener noreferrer"`); das Cockpit bleibt im bisherigen Tab. Der Link gibt weder Token noch Bestand (Realm) weiter (#388, #390; Entscheidung des Projektinhabers, 2026-11-17).
 
@@ -395,6 +395,8 @@ Abschluss mit closingDate/reason/closingNote; Einbehalt und andere Gründe brauc
 ### 6.10 WEG
 
 Einstieg über vorhandene WEG-Liste; Mitgliedschaften verbinden ein Objekt mit einer WEG in einem Zeitraum. Keine neue Unit-Hierarchie anlegen. Nutzersprache „Wohnung“ ist zulässig; technischer Bezug bleibt propertyReferenceId.
+
+Bei einem Objekt der Art „Haus“ zeigt jede WEG-Seite den Hinweis „Kein WEG-Objekt“; nichts wird ausgeblendet.
 
 Tabs: Mitgliedschaften, Wirtschaftsplan, Jahresabrechnung, Sonderumlagen.
 

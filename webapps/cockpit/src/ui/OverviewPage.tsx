@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { DeClient } from '../api/client';
 import type { HealthDto } from '../api/health';
+import type { MreRealmProperty } from '../api/properties';
 import { AREAS, areaPath, setupPath } from '../routing';
 import { useSession } from '../session/use-session';
 import { describeError } from './error-text';
@@ -38,6 +39,8 @@ export function OverviewPage(props: {
   readonly realmName: string | undefined;
   readonly health: HealthDto | undefined;
   readonly renewedAt: Date | undefined;
+  /** MRE's property list in the browser, for the fifth count „Art der Immobilie wählen“ (api-design.md §37.11 rule 8). */
+  readonly readProperties: (signal: AbortSignal) => Promise<readonly MreRealmProperty[]>;
 }) {
   const session = useSession();
   const [renewal, setRenewal] = useState<{ busy: boolean; failure?: string }>({ busy: false });
@@ -77,7 +80,7 @@ export function OverviewPage(props: {
           </Row>
         </dl>
       </section>
-      <OpenTasks client={props.client} realmId={props.realmId} epoch={props.epoch} />
+      <OpenTasks client={props.client} realmId={props.realmId} epoch={props.epoch} readProperties={props.readProperties} />
       <section aria-labelledby="bereiche" className="rounded-card border border-border bg-surface p-6">
         <h2 id="bereiche" className="mb-2 text-section font-semibold">
           Arbeitsbereiche

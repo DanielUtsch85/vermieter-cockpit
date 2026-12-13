@@ -5,22 +5,52 @@ import type { MreRealmProperty } from '../api/properties';
  * the labels of MRE's values, the list's search and order. Pure functions; the names they see stay in the page's memory.
  */
 
-/** MRE's property types (MRE `479d0ad`, `webapps/landlord/src/components/properties/types.js`) in German. */
-const TYPE_TEXTS: Readonly<Record<string, string>> = {
-  store: 'Laden',
-  building: 'Gebäude',
-  apartment: 'Wohnung',
-  room: 'Zimmer',
-  office: 'Büro',
-  garage: 'Garage',
-  parking: 'Stellplatz',
-  letterbox: 'Briefkasten',
-};
+/**
+ * The property types the cockpit offers, in the editor's order: MRE's eight (MRE `479d0ad`,
+ * `webapps/landlord/src/components/properties/types.js`) and `house` (VC-X-91, #455 answer 1; api-design.md §37.11
+ * rule 7), each in German. The same nine values the backend accepts (§37.11 rule 5).
+ */
+export const PROPERTY_TYPES = [
+  ['apartment', 'Wohnung'],
+  ['house', 'Haus'],
+  ['room', 'Zimmer'],
+  ['building', 'Gebäude'],
+  ['office', 'Büro'],
+  ['store', 'Laden'],
+  ['garage', 'Garage'],
+  ['parking', 'Stellplatz'],
+  ['letterbox', 'Briefkasten'],
+] as const;
 
-/** „Art“: a known type in German; an unknown one as MRE writes it (decision 8, e.g. `house` of VC-X-91); none „–“. */
+export type PropertyType = (typeof PROPERTY_TYPES)[number][0];
+
+const TYPE_TEXTS: Readonly<Record<string, string>> = Object.fromEntries(PROPERTY_TYPES);
+
+/** Whether MRE's `type` is one of the nine the cockpit knows. */
+export function isKnownPropertyType(type: string): type is PropertyType {
+  return Object.hasOwn(TYPE_TEXTS, type);
+}
+
+/**
+ * „Art der Immobilie wählen“ (§37.11 rule 8, #455 answer 4): a property whose type is empty or none of the nine.
+ * `house` is known (mutation 14).
+ */
+export function needsPropertyType(type: string): boolean {
+  return !isKnownPropertyType(type);
+}
+
+/**
+ * „Kein WEG-Objekt“ (§37.11 rule 7, VC-X-91): a house is no WEG unit. Every other type makes no statement, a „Wohnung“
+ * included, since MRE does not know whether it is one (mutation 15).
+ */
+export function isNoWegProperty(type: string): boolean {
+  return type === 'house';
+}
+
+/** „Art“: a known type in German; an unknown one as MRE writes it (decision 8); none „–“. */
 export function propertyTypeText(type: string): string {
   if (type === '') return '–';
-  return Object.hasOwn(TYPE_TEXTS, type) ? (TYPE_TEXTS[type] ?? type) : type;
+  return isKnownPropertyType(type) ? (TYPE_TEXTS[type] ?? type) : type;
 }
 
 const surfaceFormat = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });

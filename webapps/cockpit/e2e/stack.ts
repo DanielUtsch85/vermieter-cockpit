@@ -267,3 +267,28 @@ export async function addSecondTenant(s: Seed): Promise<string> {
   });
   return idOf(tenant, '_id');
 }
+
+/** The property the editor walk changes (§37.11, VC-X-98): created in Realm W through MRE's API right before that walk. */
+export const EDITED_PROPERTY_NAME = 'E2E Haus zum Bearbeiten';
+
+async function adminToken(s: Seed): Promise<string> {
+  return idOf(await call(MRE, 'POST', '/authenticator/landlord/signin', { json: { email: s.admin, password: s.password } }), 'accessToken');
+}
+
+/** A third property in Realm W, of type „apartment“, created only for the editor walk; its id. */
+export async function addPropertyToEdit(s: Seed): Promise<string> {
+  const body = await call(MRE, 'POST', '/properties', {
+    token: await adminToken(s),
+    realm: s.realmW.id,
+    json: { type: 'apartment', name: EDITED_PROPERTY_NAME, surface: 120, price: 1200 },
+  });
+  return idOf(body, '_id');
+}
+
+/** The type MRE's own list holds for a property of Realm W (read back after the editor's save, never shown). */
+export async function mrePropertyType(s: Seed, propertyId: string): Promise<unknown> {
+  const properties = await fetch(`${MRE}/properties`, { headers: { authorization: `Bearer ${await adminToken(s)}`, organizationid: s.realmW.id } }).then(
+    (r) => r.json() as Promise<unknown>,
+  );
+  return (properties as { _id: string; type?: unknown }[]).find((p) => p._id === propertyId)?.type;
+}

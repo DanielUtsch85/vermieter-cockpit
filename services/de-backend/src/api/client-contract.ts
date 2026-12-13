@@ -16,6 +16,8 @@ import type { createBody as createLoanTermsBody, toDto as toLoanTermsDto, toProp
 import type { createBody as createLoanBody, toDto as toLoanDto } from './loans.js';
 import type { createBody as createPartyBody, toDto as toPartyDto } from './parties.js';
 import type { linkBody, toDto as toPropertyReferenceDto } from './property-references.js';
+import type { amendMrePropertyBody } from './mre-properties.js';
+import type { toMrePropertyDto } from './mre-property-dto.js';
 import type {
   confirmBody,
   createBody,
@@ -194,3 +196,10 @@ export type AcquisitionDto = Wire<ReturnType<typeof toAcquisitionDto>>;
 export type MonthTermsDto = Wire<ReturnType<typeof toMonthTermsDto>>;
 /** `GET /rent-reconciliations/tenants/{mreTenantId}/history` (api-design.md §37.10 rule 4): a Tenant's every term, newest first. */
 export type TenantHistoryDto = Wire<ReturnType<typeof toTenantHistoryDto>>;
+/**
+ * `GET /mre-properties/{mrePropertyId}` and `POST …/amend` (api-design.md §37.11 rules 4 and 5): the seven editable
+ * fields as MRE holds them, decimals as texts, the address with its six keys; the `ETag` is the response header.
+ */
+export type MrePropertyDto = Wire<ReturnType<typeof toMrePropertyDto>>;
+/** The request of `POST /mre-properties/{mrePropertyId}/amend` (§37.11 rule 5): only the fields changed, never `price`. */
+export type AmendMrePropertyInputDto = z.input<typeof amendMrePropertyBody>;

@@ -4,7 +4,9 @@ import { expectAccess, expectNoSideScroll, realmPath, signIn } from './session';
 import {
   ACCOUNT_IBAN,
   ACCOUNT_NAME,
+  addPropertyToEdit,
   addSecondTenant,
+  EDITED_PROPERTY_NAME,
   BORROWER_NAME,
   LENDER_NAME,
   CREATED_ACCOUNT_IBAN,
@@ -13,6 +15,7 @@ import {
   FIGURES_LENDER_NAME,
   FIGURES_PROPERTY_NAME,
   mrePayments,
+  mrePropertyType,
   PROPERTY_NAME,
   SECOND_PROPERTY_NAME,
   SECOND_TENANT_NAME,
@@ -770,3 +773,41 @@ async function expectContractNumberShown(page: Page, select: Locator): Promise<v
   expect(fits, 'the contract number fits into the Loan choice at 390 px').toBe(true);
   if (before !== null) await page.setViewportSize(before);
 }
+
+/**
+ * The property editor (api-design.md §37.11 rule 6, VC-X-98) against the real backend and the pinned MRE: „Bearbeiten“
+ * on the property detail, the type set to „Haus“, saved through the DE backend, and MRE's own list then answers `house`.
+ * The browser sends no changing request to MRE (rule 1, mutation 13); the detail says „Kein WEG-Objekt“ (VC-X-91). The
+ * jsdom tests (src/ui/properties/property-editor.test.tsx) hold the conflict, the retry and the refusals.
+ */
+test('Objekt bearbeiten: the type set to „Haus“ in the cockpit, written to MRE through the DE backend', async ({ page }) => {
+  const s = seed();
+  const W = s.realmW.id;
+  const propertyId = await addPropertyToEdit(s);
+  const toMre: string[] = [];
+  page.on('request', (request: Request) => {
+    // MRE's data routes only: sign-in and token refresh of the authenticator are POSTs too, and no property write.
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/api/v2/') && !path.startsWith('/api/v2/authenticator/') && request.method() !== 'GET')
+      toMre.push(`${request.method()} ${request.url()}`);
+  });
+  await page.goto(realmPath(W, `objekte/${propertyId}`));
+  await signIn(page, s.admin);
+  await expect(page.getByRole('heading', { level: 2, name: EDITED_PROPERTY_NAME, exact: true })).toBeVisible();
+  await expect(page.getByText('Kein WEG-Objekt')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
+  const form = page.getByRole('form', { name: 'Objekt bearbeiten' });
+  await expect(form.getByLabel('Name', { exact: true })).toHaveValue(EDITED_PROPERTY_NAME);
+  await expectNoSideScroll(page, 'property editor');
+  await form.getByLabel('Art', { exact: true }).selectOption({ label: 'Haus' });
+  const amend = page.waitForResponse((r) => r.url().endsWith(`/api/v1/mre-properties/${propertyId}/amend`) && r.request().method() === 'POST');
+  await form.getByRole('button', { name: 'Speichern' }).click();
+  const answer = await amend;
+  expect(answer.status()).toBe(200);
+  expect(answer.request().postDataJSON()).toEqual({ type: 'house' });
+  await expect(page.getByText('Gespeichert in MRE.')).toBeVisible();
+  const propertyData = page.getByRole('region', { name: 'Objekt laut MRE', exact: true });
+  await expect(propertyData).toContainText(/ArtHaus\s*Kein WEG-Objekt/);
+  expect(await mrePropertyType(s, propertyId)).toBe('house');
+  expect(toMre).toEqual([]);
+});
