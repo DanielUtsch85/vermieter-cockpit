@@ -73,7 +73,8 @@ services:
       SIGNUP: ${MRE_SIGNUP:-false}
 
   # Links in MRE's e-mails; /landlord is served since VC-X-80. /tenant is not (no tenant frontend in this stack), and
-  # e-mail sending is off (ALLOW_SENDING_EMAILS 'false' in docker-compose.yml).
+  # e-mail sending is NOT reliably off: at 479d0ad the emailer sends whenever NODE_ENV is production, whatever
+  # ALLOW_SENDING_EMAILS says (betrieb.md §9.4; api-design §37.12 question 2). Enter no mail account in MRE's settings.
   emailer:
     environment:
       LANDLORD_APP_URL: https://${COCKPIT_HOSTNAME:-cockpit.internal}/landlord

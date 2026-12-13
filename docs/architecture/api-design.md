@@ -4178,6 +4178,171 @@ Code PR (3): the cockpit. No backend change, no migration; the pin stays at #481
 6. **Tests:** the client (`mre-property-edit.test.ts`, with its own gate test of both routes), the form (`property-form.test.ts`), the editor, „Haus“, „Kein WEG-Objekt“ and `?art=offen` in jsdom (`property-editor.test.tsx`), the fifth count in the overview Durchstich (`durchstich-offene-aufgaben.test.tsx`), and in the browser against the real stack (`e2e/durchstich.spec.ts`: a property set to „Haus“ in the editor, then MRE's own list answers `house`, with no changing request from the browser to `/api/v2`).
 7. **Mutations** (each applied alone, restored; each turned tests red): 13 (the cockpit's write sent to MRE's path instead of the DE route: 6 tests), 14 (the fifth count reads `house` as unknown: 2 tests), 15 („Kein WEG-Objekt“ also for an apartment: 2 tests). After the review of #482, four further mutations turn tests red too: no entry at zero removed (`hiddenWhenZero`), the invalidation of `mre-properties` or of DE's property references removed, and the surface compared as text instead of as a number.
 
+## 37.12 Rent calls, reminders and their PDFs in the Cockpit: step 4 of way C, read-mostly, sending behind a switch (VC-X-100, specified, questions open: no migration)
+
+**Status:** **specified, questions open** (VC-X-100; spec pull request, no code). This is step 4 of the order in ADR-046's amendment (VC-X-88): „rent calls, reminders and PDFs“. The owner started it on 2026-12-13 with three requirements (below, "The decided basis"). The open questions are at the end, each with a proposal. No code is written before the owner decides them.
+
+**What it adds:**
+- **Reading, in the Cockpit:**
+  - the notices MRE has sent for a term (rent call, reminder, last reminder, invoice), each with its date, in the rents month view (§37.9) and in the rent history of a Tenant (§37.10);
+  - the four PDFs of a Tenant's term (rent call, reminder, last reminder, invoice), shown and downloaded.
+- **Contract tests first:** `GET /api/v2/documents/:document/:id/:term` against the pinned images **with the `pdfgenerator` overlay of #458** (VC-X-93), before any code uses the route. `POST /api/v2/emails` gets its own contract test before the sending path uses it.
+- **Sending, as a write path of its own** (the pattern of §37.11): a DE command that sends one notice for one Tenant and term through MRE, with `Idempotency-Key`, a preview before sending and `ConfirmStep`. It is refused unless the DE backend's switch `ALLOW_SENDING_EMAILS` is on. The switch is off in operation, and only the owner turns it on.
+- **A fix of the stack (found while writing this spec):** MRE's emailer at `479d0ad` ignores `ALLOW_SENDING_EMAILS: 'false'` when `NODE_ENV` is `production`, and the stack sets both (below, "As the code stands" point 3). So sending is today **not** off in the stack, contrary to `betrieb.md` §9.4. This spec proposes an `emailer` overlay that makes the switch work (question 2).
+
+**What it amends:**
+- **ADR-046's amendment (VC-X-88):** `POST /emails` and the `/documents/*` downloads leave the list "Calls without a contract test" with their code PRs.
+- **§37.9 and §37.10:** the month view and the rent history gain the sent notices (rule 2).
+- **`mre-integration.md` §21:** gains the pinned behaviour of the two routes.
+- **`betrieb.md` §9.4:** the emailer bullet is corrected in this pull request (it says the sending is off, which is not so); the overlay and the switch come with code PR (2).
+
+**Unchanged guarantees:**
+- **No write from the browser to MRE** (§37.11 rule 1, ADR-046 addendum). Sending is a write: it changes MRE's `Email` collection and reaches the Tenant. It runs only as a DE command.
+- **Names and contact data of Tenants stay out of the DE backend** (§37.10). MRE's answers to `POST /emails` and the e-mail status carry Tenants' names and e-mail addresses (`name`, `email`, `sentTo`, `status.to`). DE drops them unread. The PDFs carry names and addresses; they never pass through the DE backend (rule 3).
+- **Money.** The amounts in MRE's PDFs are MRE's figures. They never become DE Money values and are never shown next to a DE figure (§37.10 decision 8).
+- **Realm isolation.** As §37.7 and §37.10: every MRE call carries the caller's token and Realm.
+- **No migration.** The idempotency store and the AuditRecord table take the new scope and entity type as they are (§37.11 "As the code stands" point 5).
+- **ui-guide.** `docs/development/ui-guide.md` is not touched by this spec pull request (question 9).
+- **Test data.** Only synthetic Tenants, addresses and amounts in tests, fixtures, screenshots and rendered PDFs (the owner's requirement below; rule 7).
+
+### The decided basis (verbatim)
+
+The start of step 4 (Entscheidung des Projektinhabers, 2026-12-13), given in the chat on the question „Go für Schritt 4 (E-Mails und PDFs)?“ with the proposal „Heute Nacht schreibe ich nur die Spezifikation als Spec-PR, ohne Code“: „1 ja“. With three requirements for the spec, quoted as given:
+
+> Zu 1 drei Vorgaben für die Spezifikation, damit die Fragen morgen kurz ausfallen:
+>
+> - Schritt 4 bleibt lesend, soweit es geht: PDFs anzeigen und herunterladen, gesendete Mahnungen mit Datum zeigen. Das **Versenden** von E-Mails ist ein eigener Schreibpfad nach dem Muster von §37.11 (DE-Backend, `Idempotency-Key`, Vorschau vor dem Senden, `ConfirmStep`), und er bleibt hinter `ALLOW_SENDING_EMAILS`, das im Betrieb aus ist und nur Daniel einschaltet.
+> - Die `/documents/*`-Routen bekommen zuerst Vertragstests, auch gegen das Overlay aus #458, weil der Download genau diese Route nutzt.
+> - Keine echten Mieterdaten in Tests, Fixtures oder Screenshots, auch nicht in gerenderten PDFs.
+
+The order of ADR-046's amendment, confirmed on 2026-12-11 („Vorgeschlagene Reihenfolge ist gut“), point 4: „rent calls, reminders and PDFs“. The write-path rule of the addendum (2026-12-13) holds for this step (§37.11 rule 1: „This holds for every later step of way C (step 4: e-mails; …)“).
+
+### As the code stands (main `5f8b385`)
+
+1. **The gateway** (MIT base `479d0ad`, `services/gateway/src/index.ts`):
+   - `/api/v2/documents` and `/api/v2/templates` go to the `pdfgenerator` (`/pdfgenerator/documents/…`); the rest of `/api/v2` goes to the `api`.
+   - The gateway has **no route to the emailer**. A landlord's sending goes through the `api`: `POST /api/v2/emails` (`services/api/src/routes.js`), which calls the emailer inside the network.
+2. **The `pdfgenerator`** (`services/pdfgenerator/src/routes/documents.js`; every route needs an access token and the Realm header):
+   - **`GET /documents/:document/:id/:term`** renders a PDF for one Tenant and term from a template (`invoice`, `rentcall`, `rentcall_reminder`, `rentcall_last_reminder`) and answers it as a download (`Content-Disposition: attachment`, the file name from the Tenant's name and the term). Any error answers `404`. This is the route of the four PDFs. It renders on each call; nothing is stored.
+   - `GET /documents` and `GET /documents/:id` read the Realm's uploaded or text documents. `POST /documents/upload`, `POST /documents`, `PATCH /documents` and `DELETE /documents/:ids` write them. These are not part of this step (question 6).
+   - **The overlay** (`deploy/mre-pdfgenerator`, `vcx93-pdf-route.patch` on top of the patches of #396 and #398; `betrieb.md` §11.7, §11.8): the PDF route accepts only the four document types, a Tenant id of 24 hex digits and a term of 4 to 10 digits, and answers `404` for anything else before a template, data or file name is built; it reads the Tenant by id **and** Realm; the file name is reduced to a plain base name (umlauts become `_`); the rendered files must stay inside their directories. The compose gate covers the overlay (part M, `.github/scripts/compose-mre-security-gate.sh`). **No contract test of DE pins the route's answer** (status, content type, the PDF itself) for a valid request.
+3. **The emailer** (`services/emailer/src/`):
+   - `POST /emailer` with `{templateName, recordId, params: {term}}` builds the e-mail for one Tenant (`recordId`) and term, with the PDF from the `pdfgenerator` as attachment, and sends it through the Realm's own mail account from MRE's settings (`thirdParties`: Gmail, SMTP or Mailgun). Templates: the four above, plus `otp` and `reset_password` of the authenticator.
+   - **The switch:** `ALLOW_SENDING_EMAILS` is `NODE_ENV === 'production' || ALLOW_SENDING_EMAILS === 'true'` (`index.js`). The stack sets `NODE_ENV: production` **and** `ALLOW_SENDING_EMAILS: 'false'` for the emailer (`docker-compose.yml`), so the switch is **on**. Whether an e-mail actually leaves then depends only on whether the Realm has a mail account in MRE's settings. `betrieb.md` §9.4 and the comment in `docker-compose.proxy.yml` say the sending is off; this is not so. Setting `NODE_ENV` to anything else is no fix: the shared error handler then returns stack traces in error answers (`services/common/src/utils/middlewares.ts`).
+   - **When the switch is off**, the emailer still builds the content and fetches the PDF, but sends nothing, writes no record, and answers `200` with a status `{id: '<devid>', to, message}`. There is no preview or dry run besides this.
+   - **What is recorded:** only a sent e-mail writes a row in MRE's `Email` collection (`services/common/src/collections/email.ts`: `templateName`, `recordId`, `params.term`, `sentTo`, `sentDate`, `emailId`, `status: 'queued'`). Nothing records whether the mail was delivered.
+4. **`POST /api/v2/emails`** (`services/api/src/managers/emailmanager.js`):
+   - The body is `{document, tenantIds, terms?, year, month}`. It reads the Realm's Tenants among `tenantIds` and calls the emailer once per Tenant.
+   - The term of the n-th Tenant is `terms[n]`, where n counts the Tenants **as found**, not as sent. With several Tenants and several terms, a term can go to the wrong Tenant. DE sends one Tenant and one term per call (rule 4).
+   - The answer is one entry per Tenant with the Tenant's name, the e-mail and the status. **Any failed Tenant makes the whole answer `500`**, the successful ones included.
+   - Any member of the Realm may call it. It has no idempotency: a repeated call sends again.
+5. **The sent notices in MRE's reads:** `GET /rents/:year/:month` and the read of one term, `GET /rents/tenant/:id/:term`, add `emailStatus` to each rent; the history of a Tenant, `GET /rents/tenant/:id`, does **not** (`rentsOfOccupant` reads no e-mail status). It is built from the `Email` rows of the term (`services/api/src/managers/rentmanager.js`, `frontdata.js`): `status` (a flag per template), `last` and `count` per template, with `sentTo` and `sentDate` of each sending. The emailer's status query has no Realm filter, but the `api` attaches the rows only to the Realm's own Tenants by their ids. MRE's landlord app shows the flags and the dates on its rents page.
+6. **DE today:**
+   - The DE backend calls neither the `pdfgenerator` nor the emailer nor `POST /emails` (`services/de-backend/src`); `mre.contract.test.ts` pins none of them.
+   - `HttpMreClient.listRentTerms` reads `GET /rents/:year/:month` (§37.9) and `listTenantRents` reads `GET /rents/tenant/:id` (§37.10). Both keep the Tenant, the term, the amount due and MRE's state, and drop `emailStatus` unread.
+   - §37.10 question 6 put the sent notices into this step: „They belong to step 4 with the PDFs and e-mails, whose `/documents/*` downloads have no contract test yet.“
+   - The cockpit downloads one file today, the cash book CSV of the DE backend (#441).
+
+### The rule (proposed; questions below)
+
+1. **Order of the code pull requests** (question 1):
+   - **(1) Contract tests**, no other code: `GET /api/v2/documents/:document/:id/:term` and `POST /api/v2/emails` against the pinned images with their overlays (rule 6). The results are recorded as a second addendum to ADR-046's amendment.
+   - **(2) The stack:** the `emailer` overlay that makes `ALLOW_SENDING_EMAILS` the only switch (question 2), with a gate case and `betrieb.md`.
+   - **(3) Reading:** the sent notices and the PDFs in the cockpit (rules 2 and 3).
+   - **(4) Sending:** the DE command and the cockpit's dialog (rules 4 and 5), only after (2) is merged.
+2. **The sent notices, read-only** (question 3):
+   - The DE backend's `listRentTerms` (month) and its read of one term keep, per rent, **only** the template name and `sentDate` of each sending of the four templates. `sentTo` and everything else of `emailStatus` are dropped unread.
+   - The month view (§37.9) shows per row „Zahlungsaufforderung“, „Mahnung“, „Letzte Mahnung“ or „Rechnung“ with the date of the last sending (`DD.MM.YYYY`), and the count when it is more than one.
+   - The rent history (§37.10) shows the same only for a term the user opens: MRE's history read carries no `emailStatus` (point 5 of "As the code stands"), so the DE backend reads that one term (`GET /rents/tenant/:id/:term`, already contract-tested) rather than one call per term of the history.
+   - Wording: „gesendet am“ means MRE recorded the sending. It does not say that the mail was delivered or read (point 3 of "As the code stands").
+3. **The PDFs, read-only, in the browser** (question 4):
+   - The browser fetches `GET /api/v2/documents/<type>/<tenantId>/<term>` from MRE with the session's token and Realm, as it reads `/api/v2/tenants` (§37.10). The PDF never passes through the DE backend, because it carries the Tenant's name and address.
+   - „Anzeigen“ opens the PDF in a new tab from a `blob:` URL; „Herunterladen“ saves it under a file name the cockpit builds: `<type>-<term>.pdf` (for example `mahnung-2027-02.pdf`), without the Tenant's name, so the name does not land in the download folder's listing by default (question 5).
+   - Offered for the four types in the rent history of a Tenant and in the row of the month view. A `404` shows „Dieses Dokument kann MRE gerade nicht erzeugen.“; nothing is retried.
+   - The `blob:` URL is revoked after use; nothing is stored in the browser.
+4. **Sending, a write path of its own** (the owner's requirement; question 7):
+   - **Route:** `POST /api/v1/mre-rent-notices/send` with `{ mreTenantId, term, document }`, `document` one of `rentcall`, `rentcall_reminder`, `rentcall_last_reminder`, `invoice`. Strict body (§58W): any other field is named and refused.
+   - **`Idempotency-Key` required** (§15, scope `mre-rent-notice.send`, fingerprint of the normalized body). A replay answers the recorded result with `Idempotent-Replayed: true` and sends nothing. Another body with the same key is `409`.
+   - **The switch first:** with the DE backend's `ALLOW_SENDING_EMAILS` not `true`, the command answers `409 SENDING_DISABLED` before any MRE call, and records nothing but the refusal in the log (no Tenant data).
+   - **Read before write:** the command reads the Tenant's term (`GET /rents/tenant/:id/:term`); an unknown term or Tenant of another Realm is `404`. It then calls `POST /api/v2/emails` with **one** Tenant and **one** term: `{ document, tenantIds: [mreTenantId], terms: [term], year, month }`.
+   - **No database transaction during the MRE call** (§37.4). The idempotency record is written after MRE answers.
+   - **The answer:** `{ mreTenantId, term, document, sentAt, outcome: "SENT" | "NOT_SENT" }`. DE reads from MRE's answer only whether the entry has an `error` and whether the status is MRE's `<devid>` (sending off in MRE: `NOT_SENT`). Names, addresses and MRE's message are dropped unread. A `500` from MRE answers `502 MRE_SEND_FAILED` with no Tenant data.
+   - **Verify after:** the command reads the term again and checks that a new sending of `document` is recorded. If not, the answer is `outcome: "NOT_RECORDED"` (question 8).
+   - **AuditRecord:** entity type `MreRentNotice`, action `SEND`, with `mreTenantId`, `term`, `document`, `outcome`; no name, no address, no e-mail.
+   - **A resend is a new key.** The cockpit offers a resend only with the date of the last sending in the confirmation text.
+5. **The dialog in the cockpit** (the owner's requirement):
+   - „Senden …“ in the rent history and in the month view's row, only for a term MRE knows, only when the DE backend reports the switch on (question 7).
+   - **Preview before sending:** the dialog shows the document type, the term, the recipient as MRE has it (the Tenant's e-mail address, read in the browser from `/api/v2/tenants`, §37.10's detail), the date of the last sending of this type, and the PDF that will be attached (rule 3's „Anzeigen“).
+   - **`ConfirmStep`:** „Jetzt senden“ is a second step after the preview, with the sentence „Die E-Mail geht sofort an <address>. Sie lässt sich nicht zurückholen.“. A new `Idempotency-Key` per open dialog; a double click sends once.
+   - After sending: „Gesendet am <date>“, or for `NOT_SENT` „Nicht gesendet: der Versand ist in MRE ausgeschaltet.“, or for `NOT_RECORDED` „MRE hat den Versand nicht verbucht. Bitte in MRE prüfen.“. The month view and the history are re-read.
+6. **The contract tests** (the owner's requirement; code PR (1)), in `mre.contract.test.ts`, against the pinned images **with the overlays of #396, #398 and #458**, with synthetic data only:
+   - `GET /documents/:document/:id/:term` for each of the four types and a synthetic Tenant and term of the Realm: `200`, `application/pdf`, a body that starts with `%PDF-`, `Content-Disposition: attachment` with a plain base name; the same for a Tenant of another Realm: `404`; an unknown type, a malformed id or term: `404` (the overlay's input check, at the contract level only); without a token: `401`.
+   - The PDF's text is not compared byte for byte (it carries a creation date); a test extracts the text and checks that the synthetic Tenant's name and the term appear, and that no value from outside the fixture appears.
+   - `POST /emails` with the emailer's switch **off**: one Tenant, one term: `200`, one entry with MRE's `<devid>` status, and **no** new row in `Email` (the following `GET /rents/:year/:month` has no new sending); two Tenants and two terms (the index mismatch of point 4) pinned as it is; a Tenant of another Realm: an empty answer; any failure: `500` for the whole answer.
+   - With the switch **on**, the test needs a mail account. The contract test runs it against a local SMTP catcher in the compose network (question 2), never against a real mail server.
+7. **Test data** (the owner's requirement): every Tenant, address, e-mail address and amount in tests, fixtures, screenshots and **rendered PDFs** is synthetic (`example.com`/`example.org` addresses, invented names marked as such). Rendered PDFs are never committed; a test that renders one checks it in memory and discards it. The existing rule (`CONTRIBUTING.md`) applies to e-mails caught by the SMTP catcher as well.
+
+### Edge cases (proposed)
+
+1. **A term MRE does not know:** the PDF route answers `404`; the cockpit shows rule 3's text. The send command answers `404` before any MRE call.
+2. **No mail account in the Realm's settings:** MRE's emailer answers `422`, the `api` turns it into `500`; DE answers `502 MRE_SEND_FAILED`. The dialog says „MRE konnte die E-Mail nicht senden. Ist in MRE ein E-Mail-Konto eingerichtet?“.
+3. **The Tenant has no e-mail address:** same as 2 (MRE's `422` „missing recipient email“); the preview already shows „Keine E-Mail-Adresse in MRE“ and disables „Jetzt senden“.
+4. **The switch is turned off between preview and send:** `409 SENDING_DISABLED`; nothing sent.
+5. **A sending that MRE records but the mail server rejects later:** MRE records `queued` only; the Cockpit cannot see the delivery. „gesendet am“ stays the wording (rule 2).
+6. **Two people send the same notice at once:** two keys, two sendings. The second dialog shows the first one's date only after a re-read; the confirmation text names the last known date (question 8).
+
+### Effect on existing clients and tests
+
+- `listRentTerms` and the read of one term gain the parsed notices; their tests gain the cases that `sentTo` is never kept. `listTenantRents` is unchanged.
+- The fake MRE (`fake-mre.test-support.ts`) gains `emailStatus` in its rent answers, `POST /api/v2/emails` and the PDF route, with synthetic data.
+- The cockpit's backend pin moves with the code PR that adds the DE route (as §37.11).
+- The route inventory gains `POST /api/v1/mre-rent-notices/send` (and the switch's read, question 7).
+- `docker-compose.yml` gains the emailer overlay (code PR (2)); the compose gate gains its case.
+
+### Tests the implementation needs
+
+1. The contract tests of rule 6.
+2. The parse: notices kept by template and date, `sentTo` dropped, unknown templates ignored (`otp`, `reset_password` never appear in a rent, but the parse does not rely on it).
+3. The send command: switch off → `409` with no MRE call; idempotent replay with no second MRE call; another Realm → `404`; MRE's `500` → `502` with no Tenant data in the answer or the log; `<devid>` → `NOT_SENT`; the verify-after read; the AuditRecord's fields.
+4. The cockpit: the preview, the two-step confirm, one send per dialog on a double click, the three outcomes' texts, the PDF fetched with token and Realm and its `blob:` URL revoked, no Tenant name in the download's file name.
+5. The emailer overlay: switch `'false'` with `NODE_ENV: production` sends nothing (the gate case), switch `'true'` sends to the SMTP catcher.
+6. The browser e2e (CI's `browser-e2e`): open a PDF of a synthetic Tenant; the send dialog with the switch off shows no „Senden“.
+7. **Mutations** (each applied alone): sending without the switch check; keeping `sentTo`; the PDF through the DE backend; the Tenant's name in the file name; `ConfirmStep` skipped; two Tenants in one `POST /emails`.
+
+### Open questions (each with a proposal)
+
+1. **Order of the code PRs.**
+   - *Proposal:* four PRs as rule 1: (1) contract tests, (2) the emailer overlay and the switch, (3) reading, (4) sending. (3) can come before (2); (4) only after (2).
+   - *Alternative:* (1) and (2) in one PR, because the contract test with the switch off needs the working switch.
+2. **Making the emailer's switch work.**
+   - *Proposal:* an `emailer` overlay (`deploy/mre-emailer`, as the other three overlays: a patch against the MIT base, a checksum, the pinned digest) that reads only `ALLOW_SENDING_EMAILS === 'true'`. `NODE_ENV` stays `production`. A gate case in the compose gate checks that with `'false'` nothing is sent and nothing is recorded. For the contract test with the switch on, a local SMTP catcher runs in the test compose only, never in operation.
+   - *Alternatives:* (a) no overlay; instead remove every mail account from the Realms' settings and rely on that; (b) take the `emailer` out of the stack until sending is wanted (the authenticator's `otp` and `reset_password` also use it; neither is used by the Cockpit today).
+   - Until this is decided and merged: `betrieb.md` §9.4 says plainly that the switch does not work and that no mail account may be entered in MRE's settings.
+3. **What the Cockpit shows of sent notices.**
+   - *Proposal:* type and date of the last sending, plus the count when more than one; in the month view, and in the rent history for the term opened; no recipient address.
+   - *Alternative:* also the recipient address, read in the browser (it is a contact datum, which §37.10 keeps to the detail).
+4. **Where the PDF is fetched.**
+   - *Proposal:* in the browser, directly from MRE (rule 3); the DE backend never carries a PDF.
+   - *Alternative:* through the DE backend as a proxy (one place for logging and the Realm check, but the PDF's personal data would pass DE).
+5. **The download's file name.**
+   - *Proposal:* `<typ>-<YYYY-MM>.pdf` in German (`zahlungsaufforderung`, `mahnung`, `letzte-mahnung`, `rechnung`), without the Tenant's name.
+   - *Alternative:* MRE's name (`<Tenant name>-<term>.pdf`, umlauts as `_` by the overlay).
+6. **MRE's uploaded and text documents** (`GET /documents`, `GET /documents/:id`, and the writes).
+   - *Proposal:* not in this step. The ui-guide lists document uploads as a gap; they would need their own contract tests and a decision on stored files.
+   - *Alternative:* a read-only list in the Tenant's detail now.
+7. **The DE backend's switch.**
+   - *Proposal:* an environment variable `ALLOW_SENDING_EMAILS` of the DE backend, default off, independent of the emailer's (both must be on for a mail to leave); a read route `GET /api/v1/mre-rent-notices/sending` answers `{ enabled }` so the cockpit hides „Senden …“ while it is off. `betrieb.md` states that only the owner turns either on.
+   - *Alternative:* one switch only, the emailer's; the cockpit learns it from MRE's `<devid>` status after a first try.
+8. **Repeated sending.**
+   - *Proposal:* allowed, with the last sending's date in the confirmation text (rule 4); no lock across users.
+   - *Alternative:* refuse a second sending of the same type and term within 24 hours unless the user ticks „Erneut senden“.
+9. **ui-guide.**
+   - *Proposal:* a go for two passages in code PR (3) and (4): §3.1's rents and tenants rows gain „Dokumente (PDF) anzeigen“, and a new short section for the send dialog (preview, `ConfirmStep`, the texts of rule 5).
+   - *Alternative:* no ui-guide change in this step.
+10. **Which notices are offered for sending.**
+    - *Proposal:* all four MRE templates, as MRE's landlord app offers them.
+    - *Alternative:* only the reminders („Mahnung“, „Letzte Mahnung“) first; rent call and invoice later.
+
 ---
 
 # 38. Rent Match Suggestion

@@ -156,3 +156,11 @@ user's changed fields and takes every other field fresh from MRE with the new `E
 again, and only a field both changed differently is marked with MRE's value beside it. (2) ui-guide §3.1's row
 „Objekte“ loses „nur lesend“ and „Ändern in MRE“. The answers are quoted in full in api-design §37.11, "Decisions on
 code PR (3)".
+
+**The start of step 4 of way C (VC-X-100).** „1 ja“ to the question „Go für Schritt 4 (E-Mails und PDFs)?“, with the
+proposal to write only the spec that night. With three requirements for the spec: step 4 stays read-only as far as it
+can (PDFs shown and downloaded, sent reminders with their date); sending e-mails is a write path of its own after the
+pattern of §37.11 behind `ALLOW_SENDING_EMAILS`, off in operation and turned on only by the owner; the `/documents/*`
+routes get contract tests first, also against the overlay of #458; no real tenant data in tests, fixtures, screenshots
+or rendered PDFs. Quoted in full in api-design §37.12, "The decided basis". In the same answer, „2 ja“: #483 merged
+once CI is green.

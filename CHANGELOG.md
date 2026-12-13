@@ -31,6 +31,7 @@ Planned (proposal, not yet decided by the owner; [`docs/development/release.md`]
 
 ### Security
 
+- E-Mail-Versand: Der Hinweis, der Versand sei im Stack aus, war falsch. Der MRE-Emailer bei `479d0ad` versendet bei `NODE_ENV: production` unabhängig von `ALLOW_SENDING_EMAILS: 'false'`, sobald in den MRE-Einstellungen eines Bestands ein E-Mail-Konto eingetragen ist. Bis der Schalter wirkt (api-design §37.12, VC-X-100): kein E-Mail-Konto in MRE eintragen (`docs/development/betrieb.md` §9.4).
 - The PDF route of the MRE `pdfgenerator` checks its input: only the four document types of the pinned templates, a tenant id and a term of digits; the generated file names are plain names inside their directories; umlauts and other special characters of a tenant's name become `_` in the PDF file name the landlord app downloads (overlay `vcx93-pdf-route.patch`, `docs/development/betrieb.md` §11.8, VC-X-93).
 
 ### State before the first release
