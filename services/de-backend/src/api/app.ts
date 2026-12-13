@@ -24,6 +24,7 @@ import { ownerAllocationRoutes, type OwnerAllocationCommands } from './owner-all
 import { ownershipRoutes, type OwnershipCommands } from './ownerships.js';
 import { partyRoutes, type PartyCommands } from './parties.js';
 import { externalReferenceRoutes, type ExternalReferenceCommands } from './party-external-references.js';
+import { mrePropertyRoutes, type MrePropertyCommands } from './mre-properties.js';
 import { propertyReferenceRoutes, type PropertyReferenceCommands } from './property-references.js';
 import { rentReconciliationRoutes, type RentReconciliationCommands } from './rent-reconciliations.js';
 import { rentalContractReferenceRoutes, type RentalContractReferenceCommands } from './rental-contract-references.js';
@@ -44,6 +45,8 @@ import { NO_QUERY, readQuery, refuseQuery } from './validation.js';
 export interface AppCommands {
   /** Property references (VC-1-01, VC-1-02). */
   readonly propertyReferences: PropertyReferenceCommands;
+  /** MRE properties edited through the DE backend (VC-X-98, api-design.md §37.11). */
+  readonly mreProperties: MrePropertyCommands;
   /** Parties (VC-2-01). */
   readonly parties: PartyCommands;
   /** Party external references (VC-2-02). */
@@ -138,6 +141,7 @@ export function createApp(deps: AppDependencies): Express {
     res.json({ status: 'ok', mreRealmId: principal.mreRealmId });
   });
   api.use(propertyReferenceRoutes(deps.propertyReferences));
+  api.use(mrePropertyRoutes(deps.mreProperties));
   api.use(partyRoutes(deps.parties));
   api.use(externalReferenceRoutes(deps.externalReferences));
   api.use(ownershipRoutes(deps.ownerships));

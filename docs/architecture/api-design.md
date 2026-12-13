@@ -319,6 +319,7 @@ Recommended categories:
 - `REVIEW_REQUIRED`
 - `INVARIANT_VIOLATION`
 - `VERSION_CONFLICT`
+- `PRECONDITION_REQUIRED`: a command that requires `If-Match` was sent without it (`428`, RFC 6585 §3). Today only §37.11's amend of an MRE property, which writes to MRE (§16.1's last point; VC-X-98, Entscheidung des Projektinhabers, 2026-12-13, question 2).
 - `IMPORT_ERROR`
 
 ---
@@ -339,6 +340,7 @@ Recommended mapping:
 | Not found | 404 |
 | Domain conflict | 409 |
 | Stale `If-Match` (§16.1) | 412 |
+| Required `If-Match` missing (§16.1, §37.11) | 428 |
 | Validation/review issue | 422 |
 | External dependency unavailable | 502/503 |
 
@@ -420,6 +422,7 @@ Conflict should return `VERSION_CONFLICT`: `412 Precondition Failed` when the ve
 - **Reading the current version:** `GET /transactions/{id}` (§30.1) answers with the current `ETag`. After a `412` a client must not simply retry with `details.currentVersion`, because that would defeat the check. It reads the Transaction again, shows what changed, and only then retries.
 - **Parsing (RFC 9110 §5.6.1, §8.8.3):** the list is read tag by tag, so a tag may contain a comma, and empty list elements are allowed (`"3", , "4"`). A header without any tag (`,`) is `400`.
 - **Optional for now:** there is no UI yet. A client that lets people edit should always send `If-Match`. Making it required (`428 Precondition Required`) is a later decision, and it applies to **all** changing commands at once, not per endpoint.
+- **A command that writes to MRE requires `If-Match` from the start**, because MRE keeps no version of its own and a write without it would overwrite blindly; the decision for DE's own commands stays as it is (Entscheidung des Projektinhabers, 2026-12-13, §37.11 question 2). Its tag is not a version but a hash of the state read (`"mp-…"`); a missing header or `*` is `428 PRECONDITION_REQUIRED`. Today this is §37.11's amend (VC-X-98).
 
 ---
 
@@ -3784,7 +3787,7 @@ Code PR (3), #475: the property list „Objekte“ and the property detail. Cock
 
 ## 37.11 Editing properties in the Cockpit, and the property type „Haus“: step 3 of way C, the first write path (VC-X-98, VC-X-91, specified, decided: no migration)
 
-**Status:** **specified, decided** (VC-X-98 and VC-X-91; the ten questions decided by the owner on 2026-12-13, eight as proposed, questions 4 and 10 otherwise, below). This is step 3 of the order in ADR-046's amendment (VC-X-88): „the property editor with `PATCH /properties/:id`, contract-tested, which also carries VC-X-91“. It is the **first write path of way C**: the first time the Cockpit changes MRE data that is not a rent payment. The decided questions are at the end. The code follows in three pull requests (question 1); code PR (1), the contract test, is #479 ("As implemented" at the end).
+**Status:** **specified, decided** (VC-X-98 and VC-X-91; the ten questions decided by the owner on 2026-12-13, eight as proposed, questions 4 and 10 otherwise, below). This is step 3 of the order in ADR-046's amendment (VC-X-88): „the property editor with `PATCH /properties/:id`, contract-tested, which also carries VC-X-91“. It is the **first write path of way C**: the first time the Cockpit changes MRE data that is not a rent payment. The decided questions are at the end. The code follows in three pull requests (question 1); code PR (1), the contract test, is #479, and **code PR (2), the backend (the client's PATCH, the read route and the amend command), is #481**; see "As implemented (VC-X-98, PR (1))" and "… PR (2))" at the end. The cockpit's editor and VC-X-91's texts follow in code PR (3).
 
 **What it adds:**
 - One MRE call that DE has not made before, **`PATCH /api/v2/properties/:id`**. It gets its contract test **first**, in a code pull request of its own, before any code uses it (ADR-046 point 5; the owner's decision below). The test's result is recorded as an addendum to ADR-046's amendment (VC-X-88), because it settles the question that amendment left open for writes.
@@ -4124,6 +4127,26 @@ Code PR (1), #479: the contract test of rule 2, before any code uses the call. N
    7. `realmId` in the body is dropped by the overlay (the property stays in its Realm); a top-level `$set` is `422`, nothing changes;
    8. the answer carries `_id`, `type`, `name`, `description`, `surface`, `price`, `address`, and the fields DE drops unread: `phone`, `digicode`, `occupantLabel`, `occupancyHistory`.
 2. **Recorded:** the result in the addendum to ADR-046's amendment (English and German) and the pinned behaviour in `mre-integration.md` §21.1.
+
+### As implemented (VC-X-98, PR (2))
+
+Code PR (2), #481: the backend of the editor. No migration, no cockpit change; the cockpit's editor, „Haus“ and „Kein WEG-Objekt“ come with code PR (3).
+
+1. **The client** (`integrations/mre/http-mre-client.ts`, the body and the read shape in `mre-property-body.ts`):
+   - `amendProperty` sends `PATCH /api/v2/properties/:id` with the body of `propertyWriteBody`: `_id` always (it throws without a 24-hex id), then only `type`, `name`, `description`, `surface` (a JSON number from its decimal text, or `null`) and `address` (all six keys) as given. Nothing else of the write object is ever copied, so `price`, `realmId`, `phone`, `digicode` or a `$` key cannot reach MRE.
+   - `readEditableProperty` reads `GET /properties` and finds the property by `_id` (rule 4). Both keep only the seven fields: a missing text reads as `""`, a missing address as six empty keys, and a number as a decimal text of up to 15 significant digits (edge cases 5 and 6). `phone`, `digicode`, `status`, `occupantLabel` and `occupancyHistory` are dropped unread; an error message names paths, never values.
+   - **Different from rule 3's last point:** a PATCH answer that is not `200` is `REFUSED` with its status, and a `200` with an unexpected shape or another `_id` is `NO_ANSWER`; `401` is `UNAUTHENTICATED`, `403`/`404` `FORBIDDEN`. Rule 5 step 8 needs the two kinds apart (`MRE_WRITE_REFUSED` against `MRE_UNAVAILABLE`); the read keeps rule 4's `UNAVAILABLE`.
+2. **The rule** (`domains/property-reference/mre-property-edit.ts`, pure): the `ETag` `mp-` and the first 32 hex digits of SHA-256 over the canonical JSON of the seven fields (through the `Fingerprinter` port, `price` included); the no-op test; the write of **only the fields that differ** from the state read (`address` whole); the replay fingerprint over the path's id and the normalised body (`surface` as exact decimal).
+3. **The command** (`application/mre-property-edit.ts`): replay (peek) → read → no-op → `If-Match` → PATCH → verify → record, as rule 5.
+   - A no-op records the idempotency row and the cache step, but **no AuditRecord**: nothing changed in MRE.
+   - Verify: an `ANSWERED` that does not hold the values, an error answer or none → one more read. It passes → success; it fails → `503` with `MRE_WRITE_REFUSED` (an answer came) or `MRE_UNAVAILABLE` (none), nothing recorded.
+4. **The record** (`infrastructure/postgres/mre-property-amend-store.ts`): one READ COMMITTED transaction after the MRE call: claim the key (a concurrent same fingerprint → its result, another → `409`), the result, the AuditRecord (`MreProperty`, `AMENDED_IN_MRE`, `metadata` `{ mreRealmId, fields, typeBefore, typeAfter }`, `new_version` `null`: an MRE property has no DE version), and question 6's cache step: the linked PropertyReference takes the PATCH answer as a `FOUND` observation through the same code as the refresh (`applyObservation`), with its version and AuditRecord. A property without a reference has no cache step.
+5. **The routes** (`api/mre-properties.ts`): `GET /api/v1/mre-properties/{mrePropertyId}` and `POST …/amend`, both `200` with `ETag: "mp-…"`.
+   - **The order of the `400`s, more precise than step 2:** the path, then a query parameter, then the body (an unknown field named alone, §58X), then the headers (`Idempotency-Key` `REQUIRED` or `INVALID_FORMAT`, `If-Match` `INVALID_FORMAT`), then the `428`. `*` and a list of weak tags count as missing.
+   - `412 VERSION_CONFLICT` carries `details.currentETag` and `details.current`; `503 EXTERNAL_SYSTEM_ERROR` carries `details.reason`. Both answers come from the central table.
+   - `§13`, the table of §14 and `§16.1` now name the `428` (question 2).
+6. **Tests:** the domain rule, the client against a fake MRE, the command against an in-memory world, the routes (`api/mre-properties.test.ts`), and against PostgreSQL `mre-property-edit.e2e.test.ts` (read → amend → read with the new `ETag`, the old one `412`; the AuditRecord without free text; the cache step; replay and `409`; a crash between PATCH and record; a lost answer; no Tenant's name in a log line). The contract test gains the case "DE's client: `amendProperty` sends `_id` and the fields, `readEditableProperty` reads them back without `phone` or `digicode`" (CI's `compose-smoke`), and the PATCH block now restores after each case (`afterEach`), as #479's review asked.
+7. **Mutations** (each applied alone, restored byte for byte; each turned tests red): 1 (the body without `_id`: 12 tests), 2 (`address` partial), 3 (every field sent), 4 (`phone`/`digicode` kept), 5 (`occupantLabel` logged), 6 (the `ETag` without `address`), 7 (`If-Match` skipped), 8 (no-op skipped), 9 (verification skipped), 10 (record before the PATCH), 11 (the fingerprint without the path's id), 12 (`type` as free text), 16 (`price` in the body). 13 to 15 concern the cockpit and run with code PR (3).
 
 ---
 

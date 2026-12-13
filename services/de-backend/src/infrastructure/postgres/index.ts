@@ -7,6 +7,7 @@ export { migrateToLatest } from './migrate.js';
 export { fromNumericAmount, toNumericAmount } from './money-column.js';
 export { createPool, isDatabaseReachable } from './pool.js';
 export { PostgresPropertyReferenceRepository } from './property-reference-repository.js';
+export { MRE_PROPERTY_AMEND_SCOPE, PostgresMrePropertyAmendStore } from './mre-property-amend-store.js';
 export type { Database } from './schema.js';
 export { PostgresFinancialAccountRepository } from './financial-account-repository.js';
 export { PostgresPartyRepository } from './party-repository.js';

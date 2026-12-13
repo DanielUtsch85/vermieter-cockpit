@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeAll } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { dePayment, markerIn, removalBody, storedPayments, verifyRemoved, verifyWritten, writeBody } from '../../domains/rent-reconciliation/index.js';
 import { Money, type BusinessDate } from '../../shared/index.js';
@@ -201,7 +201,8 @@ describe.skipIf(apiUrl === undefined)('MRE landlord API contract (pinned baselin
   });
 
   // api-design §37.11 rule 2 (VC-X-98, VC-X-91): the first MRE write of way C gets its contract test before any code
-  // uses it (ADR-046 point 5 and the addendum to its amendment). Each case restores what it changed.
+  // uses it (ADR-046 point 5 and the addendum to its amendment). Each case restores what it changed, and `afterEach`
+  // puts the seed back whatever a case left.
   describe('PATCH /properties/:id (the property editor, api-design §37.11 rule 2, VC-X-98): pinned before any code uses it', () => {
     const editableContract = z.object({
       _id: z.string().regex(/^[0-9a-f]{24}$/),
@@ -270,6 +271,8 @@ describe.skipIf(apiUrl === undefined)('MRE landlord API contract (pinned baselin
       idB = await create(realmB, { type: 'office', name: 'Editor B', surface: 40, price: 900 });
       expect((await stored(realmA))[idA]).toEqual(seed);
     });
+    // Review hint on #479: every case leaves the seed behind, also when it fails half-way (PR (2), VC-X-98).
+    afterEach(restore);
 
     it('case 1: { _id, type: "house" } → 200; the answer and the list show house, every other field unchanged', async () => {
       const before = await both();
@@ -280,7 +283,6 @@ describe.skipIf(apiUrl === undefined)('MRE landlord API contract (pinned baselin
       expect(after.a[idA]).toEqual({ ...seed, type: 'house' });
       expect(after.a[idA2]).toEqual(before.a[idA2]);
       expect(after.b).toEqual(before.b);
-      await restore();
     });
 
     it('case 2: name, description, surface and a whole address → each as sent; type, price, phone and digicode unchanged', async () => {
@@ -288,7 +290,6 @@ describe.skipIf(apiUrl === undefined)('MRE landlord API contract (pinned baselin
       const { status } = await patch(realmA, idA, { _id: idA, name: 'Editor A neu', description: '', surface: 71.5, address });
       expect(status).toBe(200);
       expect((await stored(realmA))[idA]).toEqual({ ...seed, name: 'Editor A neu', description: '', surface: 71.5, address });
-      await restore();
     });
 
     it('case 3: an address without street2 is set as a whole: the stored address has no street2', async () => {
@@ -343,6 +344,28 @@ describe.skipIf(apiUrl === undefined)('MRE landlord API contract (pinned baselin
         expect.arrayContaining(['_id', 'type', 'name', 'description', 'surface', 'price', 'address', 'phone', 'digicode', 'occupantLabel', 'occupancyHistory']),
       );
       expect(editableContract.passthrough().parse(answer)).toMatchObject({ _id: idA, ...seed });
+    });
+
+    // Code PR (2) (VC-X-98): DE's own client against the image, so its body and its drop are tested against reality.
+    it("DE's client: amendProperty sends _id and the fields, readEditableProperty reads them back without phone or digicode", async () => {
+      const client = new HttpMreClient({ apiBaseUrl: base, timeoutMs: 5000 });
+      const result = await client.amendProperty(await token(), realmA, idA, { type: 'house', surface: '71.5', address: { ...seed.address, street2: '' } });
+      expect(result).toMatchObject({ kind: 'ANSWERED', property: { mrePropertyId: idA, type: 'house', surface: '71.5', price: '650' } });
+      const read = await client.readEditableProperty(await token(), realmA, idA);
+      expect(read).toEqual({
+        mrePropertyId: idA,
+        type: 'house',
+        name: seed.name,
+        description: seed.description,
+        surface: '71.5',
+        price: '650',
+        address: { ...seed.address, street2: '' },
+      });
+      expect(JSON.stringify([result, read])).not.toMatch(/030 0000000|"0000"/);
+      expect((await stored(realmA))[idA]).toMatchObject({ phone: seed.phone, digicode: seed.digicode, price: seed.price });
+      // Another Realm's property under this Realm is not in its list, and MRE refuses the PATCH with 500.
+      expect(await client.readEditableProperty(await token(), realmA, idB)).toBeUndefined();
+      expect(await client.amendProperty(await token(), realmA, idB, { name: 'Fremd' })).toEqual({ kind: 'REFUSED', status: 500 });
     });
   });
 

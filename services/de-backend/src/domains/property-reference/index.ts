@@ -19,3 +19,26 @@ export type {
   RefreshAction,
   RefreshPlan,
 } from './property-reference.js';
+export {
+  AMENDABLE_FIELDS,
+  MRE_ADDRESS_KEYS,
+  MRE_PROPERTY_ETAG,
+  MRE_PROPERTY_TYPES,
+  amendFingerprint,
+  amendmentWrite,
+  cacheObservation,
+  changedFields,
+  holdsAmendment,
+  mrePropertyETag,
+} from './mre-property-edit.js';
+export type {
+  AmendableField,
+  MreAddressLines,
+  MreEditableProperty,
+  MrePropertyAmendKey,
+  MrePropertyAmendRecord,
+  MrePropertyAmendResult,
+  MrePropertyAmendStore,
+  MrePropertyAmendment,
+  MrePropertyType,
+} from './mre-property-edit.js';

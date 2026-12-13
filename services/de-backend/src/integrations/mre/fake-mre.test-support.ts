@@ -25,7 +25,13 @@ import type { AddressInfo } from 'node:net';
  * (`500` without it, for another Realm's Tenant or a term it does not have); the settlement is replaced: payments
  * with `amount` > 0 normalised (`date || ''`, `Number(amount)`, …), `promo` and `extracharge` divided by
  * `1 + vatRatio`, the description; the answer is the saved term. A term reads `promo` and `extracharge` multiplied back
- * and rounded to the cent under VAT, notes each ended by `\n`, as `toRentData` does. Test support only.
+ * and rounded to the cent under VAT, notes each ended by `\n`, as `toRentData` does.
+ *
+ * `PATCH /api/v2/properties/:id` behaves as `propertymanager.update` with the `api` overlay (api-design.md §37.11, pinned
+ * by the contract test): `realmId` is dropped and a top-level `$` key is `422`; the property comes from the body's `_id`,
+ * never the path's (`500` without a match in the Realm); the fields sent are set, `address` replaced whole, Mongoose's
+ * strict mode drops unknown keys; the answer is the saved property with `phone`, `digicode` and the occupancy. Test
+ * support only.
  */
 
 export const FAKE_SECRET = 'test-access-token-secret';
@@ -93,8 +99,17 @@ export interface FakeRentTerm {
 /** Switches for the next PATCHes, taken in order: fail with `500` unapplied, or apply and drop the answer. */
 export type FakePatchFault = 'FAIL' | 'DROP_ANSWER';
 
+/** The fields `propertymanager.update` sets (the Property schema, `services/common/src/collections/property.ts`). */
+const PROPERTY_FIELDS = ['type', 'name', 'description', 'surface', 'price', 'phone', 'digicode', 'address'];
+
 export interface FakeMre {
   apiBaseUrl: string;
+  /** The bodies of every property PATCH MRE applied, in order. */
+  propertyPatches: unknown[];
+  /** Faults for the next property PATCHes, consumed one per PATCH that reaches a property. */
+  propertyFaults: FakePatchFault[];
+  /** Run before the next property PATCHes are applied, one per PATCH: a change in MRE's form between DE's read and its PATCH. */
+  beforePropertyPatch: (() => void)[];
   requests: { path: string; authorization: string | undefined; organizationid: string | undefined }[];
   /** The bodies of every PATCH MRE applied, in order. */
   patches: unknown[];
@@ -149,6 +164,9 @@ export async function startFakeMre(realms: FakeRealm[]): Promise<FakeMre> {
   const requests: FakeMre['requests'] = [];
   const patches: unknown[] = [];
   const faults: FakePatchFault[] = [];
+  const propertyPatches: unknown[] = [];
+  const propertyFaults: FakePatchFault[] = [];
+  const beforePropertyPatch: (() => void)[] = [];
   const server: Server = createServer((req, res) => {
     const organizationid = req.headers['organizationid'];
     const realmHeader = typeof organizationid === 'string' ? organizationid : undefined;
@@ -161,6 +179,10 @@ export async function startFakeMre(realms: FakeRealm[]): Promise<FakeMre> {
     const rentPayment = req.method === 'PATCH' ? /^\/api\/v2\/rents\/payment\/([^/]+)\/([^/]+)$/.exec(path ?? '') : null;
     if (rentPayment !== null) {
       patchTerm(req, res, rentPayment[2] ?? '');
+      return;
+    }
+    if (req.method === 'PATCH' && /^\/api\/v2\/properties\/[^/]+$/.test(path ?? '')) {
+      patchProperty(req, res);
       return;
     }
     if (
@@ -329,6 +351,58 @@ export async function startFakeMre(realms: FakeRealm[]): Promise<FakeMre> {
     });
   }
 
+  /** `propertymanager.update` behind the overlay: `findOneAndUpdate({ realmId, _id: body._id }, body)`, then `toProperty`. */
+  function patchProperty(req: IncomingMessage, res: ServerResponse): void {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => chunks.push(chunk));
+    req.on('end', () => {
+      const token = req.headers.authorization?.split(' ')[1];
+      const account = (token === undefined ? undefined : verifyJwt(token))?.['account'] as { email?: string } | undefined;
+      if (account === undefined) {
+        res.writeHead(401).end('Unauthorized');
+        return;
+      }
+      const realm = realms.find((r) => r._id === req.headers['organizationid'] && r.members.some((m) => m.email === account.email));
+      if (realm === undefined) {
+        res.writeHead(404).end();
+        return;
+      }
+      const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') as Record<string, unknown>;
+      // The overlay (realm-398.patch): a top-level operator is refused, `realmId` dropped.
+      if (Object.keys(body).some((key) => key.startsWith('$'))) {
+        res.writeHead(422).end('Unprocessable Entity');
+        return;
+      }
+      delete body['realmId'];
+      const property = typeof body['_id'] === 'string' ? realm.properties?.find((p) => p['_id'] === body['_id']) : undefined;
+      // No match: findOneAndUpdate returns null and `_toPropertiesData(null)` throws.
+      if (property === undefined) {
+        res.writeHead(500).end('Internal Server Error');
+        return;
+      }
+      beforePropertyPatch.shift()?.();
+      const fault = propertyFaults.shift();
+      if (fault === 'FAIL') {
+        res.writeHead(500).end('Internal Server Error');
+        return;
+      }
+      for (const field of PROPERTY_FIELDS) if (field in body) property[field] = body[field];
+      propertyPatches.push(body);
+      if (fault === 'DROP_ANSWER') {
+        res.destroy();
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'application/json' }).end(
+        JSON.stringify({
+          ...property,
+          status: 'vacant',
+          occupantLabel: 'not read by DE',
+          occupancyHistory: [{ id: '6512f0c2a1b2c3d4e5f60aff', name: 'not read by DE', beginDate: '01/01/2025', endDate: null }],
+        }),
+      );
+    });
+  }
+
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
   return {
@@ -336,6 +410,9 @@ export async function startFakeMre(realms: FakeRealm[]): Promise<FakeMre> {
     requests,
     patches,
     faults,
+    propertyPatches,
+    propertyFaults,
+    beforePropertyPatch,
     close: () => new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
   };
 }

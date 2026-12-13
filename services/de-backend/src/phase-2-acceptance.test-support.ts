@@ -1,4 +1,5 @@
 import { unusedCommands } from './api/app.test-support.js';
+import { mrePropertyCommands } from './mre-property-edit.test-support.js';
 import { sha256Fingerprinter } from './infrastructure/hashing/index.js';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
@@ -321,6 +322,7 @@ export function usePhase2App(name: `${string}_e2e`, options: { readonly taxState
         get: getPropertyReference({ repository: propertyReferences.repository }),
         list: listPropertyReferences({ repository: propertyReferences.repository }),
       },
+      mreProperties: mrePropertyCommands(db, client),
       parties: {
         create: createParty({ repository: parties }),
         get: getParty({ repository: parties }),

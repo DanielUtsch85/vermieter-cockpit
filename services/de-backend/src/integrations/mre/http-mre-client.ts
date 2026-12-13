@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { MreEditableProperty, MrePropertyAmendment } from '../../domains/property-reference/index.js';
 import { ExactDecimal, Money, RoundingMode, checkBusinessDate, zod3 } from '../../shared/index.js';
 import {
   MreClientError,
@@ -6,6 +7,7 @@ import {
   type MreClient,
   type MreClientErrorCode,
   type MreProperty,
+  type MrePropertyWriteResult,
   type MreRealmMembership,
   type MreRentBreakdown,
   type MreTenantDeposit,
@@ -17,6 +19,9 @@ import {
   type MreTermWrite,
   type MreTermWriteResult,
 } from './mre-client.js';
+import { decimalText, propertyWriteBody, toEditable } from './mre-property-body.js';
+
+export { decimalText, propertyWriteBody } from './mre-property-body.js';
 
 /**
  * MreClient over the MRE landlord API (`/api/v2`, reached through the MRE
@@ -390,6 +395,51 @@ export class HttpMreClient implements MreClient {
     return saved === undefined ? { kind: 'NO_ANSWER', message: 'Unexpected MRE rent term shape' } : { kind: 'ANSWERED', term: saved };
   }
 
+  async readEditableProperty(accessToken: string, mreRealmId: string, mrePropertyId: string): Promise<MreEditableProperty | undefined> {
+    // checkOrganization answers 404 when the Realm is not one of the caller's: no access, not an outage.
+    const body = await this.get('/properties', accessToken, mreRealmId, 'FORBIDDEN');
+    const listed = propertiesDto.safeParse(body);
+    if (!listed.success) throw new MreClientError('UNAVAILABLE', `Unexpected MRE properties shape: ${listed.error.message}`);
+    const found = listed.data.find((property) => property._id === mrePropertyId);
+    if (found === undefined) return undefined;
+    const property = toEditable(found);
+    // The paths only, never the values: a property's answer may hold a Tenant's name (`occupantLabel`).
+    if (property === undefined) throw new MreClientError('UNAVAILABLE', 'Unexpected MRE property shape');
+    return property;
+  }
+
+  async amendProperty(accessToken: string, mreRealmId: string, mrePropertyId: string, write: MrePropertyAmendment): Promise<MrePropertyWriteResult> {
+    let response: Response;
+    try {
+      response = await this.fetchFn(`${this.baseUrl}/properties/${encodeURIComponent(mrePropertyId)}`, {
+        method: 'PATCH',
+        headers: { authorization: `Bearer ${accessToken}`, accept: 'application/json', 'content-type': 'application/json', organizationid: mreRealmId },
+        // MRE's update looks the property up by the body's _id and never reads the path's (§37.11 point 1).
+        body: JSON.stringify(propertyWriteBody(mrePropertyId, write)),
+        signal: AbortSignal.timeout(this.options.timeoutMs),
+        redirect: 'error',
+      });
+    } catch (error) {
+      return { kind: 'NO_ANSWER', message: `MRE request failed: ${String(error)}` };
+    }
+    if (response.status === 401) throw new MreClientError('UNAUTHENTICATED', 'MRE rejected the access token');
+    if (response.status === 403) throw new MreClientError('FORBIDDEN', 'MRE refused the caller');
+    // checkOrganization answers 404 when the Realm is not one of the caller's: no access, nothing written.
+    if (response.status === 404) throw new MreClientError('FORBIDDEN', 'MRE does not grant access to this Realm');
+    if (response.status !== 200) return { kind: 'REFUSED', status: response.status };
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      return { kind: 'NO_ANSWER', message: 'MRE returned a non-JSON body' };
+    }
+    const saved = toEditable(body);
+    // An unreadable answer, or one of another property, says nothing about what MRE saved: the caller reads again.
+    return saved === undefined || saved.mrePropertyId !== mrePropertyId
+      ? { kind: 'NO_ANSWER', message: 'Unexpected MRE property shape' }
+      : { kind: 'ANSWERED', property: saved };
+  }
+
   private async get(path: string, accessToken: string, mreRealmId?: string, notFound: MreClientErrorCode | 'ABSENT' = 'UNAVAILABLE'): Promise<unknown> {
     const headers: Record<string, string> = { authorization: `Bearer ${accessToken}`, accept: 'application/json' };
     if (mreRealmId !== undefined) headers['organizationid'] = mreRealmId;
@@ -455,20 +505,6 @@ function toRawTerm(body: unknown, mreTenantId: string, term: string): MreRawTerm
     noteextracharge: d.noteextracharge,
     description: d.description ?? '',
   };
-}
-
-/** A finite JS number's shortest round-trip text as a canonical decimal string, exponent notation expanded. */
-export function decimalText(value: number): string | undefined {
-  if (!Number.isFinite(value)) return undefined;
-  const text = String(value);
-  const match = /^(-?)(\d+)(?:\.(\d+))?e([+-]\d+)$/.exec(text);
-  if (match === null) return text;
-  const [, sign = '', integer = '', fraction = '', exponent = '0'] = match;
-  const digits = integer + fraction;
-  const point = integer.length + Number(exponent);
-  if (point <= 0) return `${sign}0.${'0'.repeat(-point)}${digits}`;
-  if (point >= digits.length) return `${sign}${digits}${'0'.repeat(point - digits.length)}`;
-  return `${sign}${digits.slice(0, point)}.${digits.slice(point)}`;
 }
 
 /** MRE's payment date `DD/MM/YYYY` as a business date, or null. */

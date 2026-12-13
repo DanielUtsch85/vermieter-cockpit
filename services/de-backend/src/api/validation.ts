@@ -409,6 +409,26 @@ export function readIfMatch(req: Request, res: Response): { versions: readonly n
   return { versions: tags.filter((t) => !t.weak && VERSION_TAG.test(t.opaque)).map((t) => Number(t.opaque)) };
 }
 
+/**
+ * The strong opaque tags of an `If-Match` header for a command whose tags are not versions (api-design.md §37.11 rule 5):
+ * `"absent"` for no header or `*` (refused as missing, → 428), `"invalid"` for a header that is no list of entity tags
+ * (→ 400 INVALID_FORMAT), else the tags; a weak tag never matches and is left out.
+ */
+export function ifMatchTags(header: string | undefined): 'absent' | 'invalid' | readonly string[] {
+  if (header === undefined || header.trim() === '*') return 'absent';
+  const tags = entityTags(header);
+  if (tags === undefined || tags.length === 0) return 'invalid';
+  return tags.filter((t) => !t.weak).map((t) => t.opaque);
+}
+
+/** The `Idempotency-Key` of a command that requires one: absent, invalid, or the key (tagged, so no key reads as a state). */
+export function requiredIdempotencyKey(
+  header: string | string[] | undefined,
+): { readonly kind: 'ABSENT' } | { readonly kind: 'INVALID' } | { readonly kind: 'KEY'; readonly key: string } {
+  if (header === undefined) return { kind: 'ABSENT' };
+  return typeof header === 'string' && IDEMPOTENCY_KEY.test(header) ? { kind: 'KEY', key: header } : { kind: 'INVALID' };
+}
+
 /** Field codes for amounts (api-design.md §31.1: 400 for each). */
 const MONEY_CODES: Record<MoneyError['code'], string> = {
   INVALID_AMOUNT: 'INVALID_FORMAT',

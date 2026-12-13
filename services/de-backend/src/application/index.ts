@@ -12,7 +12,8 @@ export type {
   MrePropertySnapshot,
 } from './link-property-reference.js';
 export type { CachedAddress, LinkOutcome, PropertyReference } from '../domains/property-reference/index.js';
-export { EXTERNAL_REFERENCE_STATES, MRE_OBJECT_ID } from '../domains/property-reference/index.js';
+export { EXTERNAL_REFERENCE_STATES, MRE_ADDRESS_KEYS, MRE_OBJECT_ID, MRE_PROPERTY_ETAG, MRE_PROPERTY_TYPES } from '../domains/property-reference/index.js';
+export type { MreEditableProperty, MrePropertyAmendResult, MrePropertyAmendStore, MrePropertyAmendment } from '../domains/property-reference/index.js';
 export { getPropertyReference, listPropertyReferences } from './property-reference-queries.js';
 export type { GetPropertyReference, ListPropertyReferences } from './property-reference-queries.js';
 export { PropertyReferenceNotFoundError, refreshPropertyReference } from './refresh-property-reference.js';
@@ -967,3 +968,5 @@ export type {
   TaxStatementRepository,
   TaxYearAcknowledgement,
 } from '../domains/taxation/index.js';
+export { MrePropertyChangedError, MreWriteFailedError, amendMreProperty, getMreProperty } from './mre-property-edit.js';
+export type { AmendMreProperty, GetMreProperty, MreEditablePropertyReader, MrePropertyWriter } from './mre-property-edit.js';
