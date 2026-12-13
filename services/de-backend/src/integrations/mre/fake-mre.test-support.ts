@@ -356,8 +356,8 @@ export async function startFakeMre(realms: FakeRealm[]): Promise<FakeMre> {
     const chunks: Buffer[] = [];
     req.on('data', (chunk: Buffer) => chunks.push(chunk));
     req.on('end', () => {
-      const token = req.headers.authorization?.split(' ')[1];
-      const account = (token === undefined ? undefined : verifyJwt(token))?.['account'] as { email?: string } | undefined;
+      // The token always goes through the signature check (an absent one as ""), so no request value decides whether it runs.
+      const account = verifyJwt(req.headers.authorization?.split(' ')[1] ?? '')?.['account'] as { email?: string } | undefined;
       if (account === undefined) {
         res.writeHead(401).end('Unauthorized');
         return;
