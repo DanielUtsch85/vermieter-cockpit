@@ -786,7 +786,10 @@ test('Objekt bearbeiten: the type set to „Haus“ in the cockpit, written to M
   const propertyId = await addPropertyToEdit(s);
   const toMre: string[] = [];
   page.on('request', (request: Request) => {
-    if (new URL(request.url()).pathname.startsWith('/api/v2/') && request.method() !== 'GET') toMre.push(`${request.method()} ${request.url()}`);
+    // MRE's data routes only: sign-in and token refresh of the authenticator are POSTs too, and no property write.
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/api/v2/') && !path.startsWith('/api/v2/authenticator/') && request.method() !== 'GET')
+      toMre.push(`${request.method()} ${request.url()}`);
   });
   await page.goto(realmPath(W, `objekte/${propertyId}`));
   await signIn(page, s.admin);
