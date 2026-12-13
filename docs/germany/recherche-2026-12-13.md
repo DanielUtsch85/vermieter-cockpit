@@ -157,7 +157,7 @@ Im Chat, wörtlich:
 
 Was daraus folgt (keine Fachperson hat bestätigt; Recherche bleibt Recherche):
 
-- **Sofort, in der Dokumentation (P2):** `api-design.md` §58B (die beiden Stellen zum gemessenen Datum) und Prüfliste A2a schreiben „BMF 26.01.2026, Abschnitt III (ersetzt BMF 20.10.2017; Randnummern ungeprüft)“. Unverändert bleiben `legalBasis` von `DE_ANSCHAFFUNGSNAHE@1`, der gepinnte Hash und die Regeltabelle in §58B, die den Code wiedergibt. Sie ändern sich erst, wenn die Randnummern am Original geprüft sind: in place, mit dem alten Hash im Kommentar, vor dem Go-live (`tax-rule-change`, Abschnitt 2).
+- **Sofort, in der Dokumentation (P2):** `api-design.md` §58B (die drei Stellen zum gemessenen Datum und zum Streifen nach dem Fensterende) und Prüfliste A2a schreiben „BMF 26.01.2026, Abschnitt III (ersetzt BMF 20.10.2017; Randnummern ungeprüft)“. Unverändert bleiben `legalBasis` von `DE_ANSCHAFFUNGSNAHE@1`, der gepinnte Hash und die Regeltabelle in §58B, die den Code wiedergibt. Sie ändern sich erst, wenn die Randnummern am Original geprüft sind: in place, mit dem alten Hash im Kommentar, vor dem Go-live (`tax-rule-change`, Abschnitt 2).
 - **Ein gemeinsamer kleiner Spec-PR nach Schritt 4 von Weg C (VC-X-100):**
   - P1: die relative Abweichung des Bodenwerts informativ neben den Prozentpunkten, mit der Richtung, ohne neue Warnung;
   - P4: eine informative Vorwarnung ab 12 % der Vergleichsbasis mit einem Satz zu § 175 AO;
