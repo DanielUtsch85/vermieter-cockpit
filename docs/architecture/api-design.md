@@ -3784,7 +3784,7 @@ Code PR (3), #475: the property list „Objekte“ and the property detail. Cock
 
 ## 37.11 Editing properties in the Cockpit, and the property type „Haus“: step 3 of way C, the first write path (VC-X-98, VC-X-91, specified, decided: no migration)
 
-**Status:** **specified, decided** (VC-X-98 and VC-X-91; the ten questions decided by the owner on 2026-12-13, eight as proposed, questions 4 and 10 otherwise, below). This is step 3 of the order in ADR-046's amendment (VC-X-88): „the property editor with `PATCH /properties/:id`, contract-tested, which also carries VC-X-91“. It is the **first write path of way C**: the first time the Cockpit changes MRE data that is not a rent payment. The decided questions are at the end. The code follows in three pull requests (question 1).
+**Status:** **specified, decided** (VC-X-98 and VC-X-91; the ten questions decided by the owner on 2026-12-13, eight as proposed, questions 4 and 10 otherwise, below). This is step 3 of the order in ADR-046's amendment (VC-X-88): „the property editor with `PATCH /properties/:id`, contract-tested, which also carries VC-X-91“. It is the **first write path of way C**: the first time the Cockpit changes MRE data that is not a rent payment. The decided questions are at the end. The code follows in three pull requests (question 1); code PR (1), the contract test, is #479 ("As implemented" at the end).
 
 **What it adds:**
 - One MRE call that DE has not made before, **`PATCH /api/v2/properties/:id`**. It gets its contract test **first**, in a code pull request of its own, before any code uses it (ADR-046 point 5; the owner's decision below). The test's result is recorded as an addendum to ADR-046's amendment (VC-X-88), because it settles the question that amendment left open for writes.
@@ -4108,6 +4108,22 @@ The questions as they were put, each with its decision:
     - *Proposal:* if MRE changes a property, code PR (1) stops and the owner decides: an overlay that refuses a PATCH without `_id`, or no write path for properties.
     - *Alternative:* go on regardless, because DE never sends such a body. The risk is then only MRE's own form, as before.
     - **Decided otherwise:** no stop for the owner; the rule is set now (rule 2, case 6). DE always sends `_id`, pinned by mutation 1 in code PR (2). A body without `_id` applied in the **same** Realm: PR (1) goes on, and the finding becomes point 8 of #400 with a later overlay fix. A property of **another** Realm changed: PR (1) stops, a private advisory draft, the overlay first, the write path after it.
+
+
+### As implemented (VC-X-98, PR (1))
+
+Code PR (1), #479: the contract test of rule 2, before any code uses the call. No DE code, route or migration.
+
+1. **The eight cases** (`services/de-backend/src/integrations/mre/mre.contract.test.ts`, against the pinned MRE images with their overlays in CI's `compose-smoke`; each case restores what it changed). Two properties in one Realm and one in a second Realm of the same account; every case compares the editable fields of all three before and after:
+   1. `{ _id, type: "house" }` → `200`; the answer and `GET /properties` show `house`, every other field unchanged, the other properties untouched;
+   2. `name`, `description`, `surface` and a whole `address` → each as sent; `type`, `price`, `phone` and `digicode` unchanged;
+   3. an `address` without `street2` → stored without `street2`: MRE sets the nested path as a whole, so DE always sends all six keys (rule 3);
+   4. another Realm's property, both ways (path and `_id` of the other Realm under `organizationid` of this one) → `500`, nothing changes in either Realm;
+   5. an unknown id → `500`, nothing changes;
+   6. **a body without `_id` → `500`, and no property of either Realm changes.** Read from the code, the reason is that Mongoose keeps `_id: undefined` in the filter and the driver sends it as `null`, which matches no document. So the case of question 10 that would stop the write path (a change in another Realm) does not occur, nor does a change in the same Realm: no point 8 for #400;
+   7. `realmId` in the body is dropped by the overlay (the property stays in its Realm); a top-level `$set` is `422`, nothing changes;
+   8. the answer carries `_id`, `type`, `name`, `description`, `surface`, `price`, `address`, and the fields DE drops unread: `phone`, `digicode`, `occupantLabel`, `occupancyHistory`.
+2. **Recorded:** the result in the addendum to ADR-046's amendment (English and German) and the pinned behaviour in `mre-integration.md` §21.1.
 
 ---
 
