@@ -3782,9 +3782,9 @@ Code PR (3), #475: the property list „Objekte“ and the property detail. Cock
 7. **ui-guide.md:** §3.1's row „Objekte“ now says what is built and stands after „Mieter“ (the owner's go of 2026-12-12, quoted in PR (2) point 9).
 8. **Follow-up to #475** (the review's notes 1 to 3): „Im Cockpit verknüpft“ is „…“ while DE's references are read, and the list's rows show as soon as MRE has answered, without waiting for DE. When DE has more references than one read holds (`total > items.length`), an id not on the page is „unbekannt“, never „nein“. The page then says so, and the detail shows no link to Einrichtung → Objekte (ui-guide §3.3). In ui-guide, line 22 keeps only the missing entry point to the accounts, and the row „Liste ‚Deine Objekte‘“ of §9 says it is built (Entscheidung des Projektinhabers, 2026-12-12: „Zeile 22 und die Zeile ‚Liste ‚Deine Objekte‘‘ in den offenen Punkten dann im selben PR anpassen. Dabei nur den Objekt-Teil streichen: Wenn der Einstieg zu den Konten weiterhin fehlt, bleibt der halbe Satz dazu stehen.“).
 
-## 37.11 Editing properties in the Cockpit, and the property type „Haus“: step 3 of way C, the first write path (VC-X-98, VC-X-91, specified: no migration)
+## 37.11 Editing properties in the Cockpit, and the property type „Haus“: step 3 of way C, the first write path (VC-X-98, VC-X-91, specified, decided: no migration)
 
-**Status:** **specified, open questions pending** (VC-X-98 and VC-X-91). This is step 3 of the order in ADR-046's amendment (VC-X-88): „the property editor with `PATCH /properties/:id`, contract-tested, which also carries VC-X-91“. It is the **first write path of way C**: the first time the Cockpit changes MRE data that is not a rent payment. The open questions are at the end; nothing of this section is built before the owner has decided them.
+**Status:** **specified, decided** (VC-X-98 and VC-X-91; the ten questions decided by the owner on 2026-12-13, eight as proposed, questions 4 and 10 otherwise, below). This is step 3 of the order in ADR-046's amendment (VC-X-88): „the property editor with `PATCH /properties/:id`, contract-tested, which also carries VC-X-91“. It is the **first write path of way C**: the first time the Cockpit changes MRE data that is not a rent payment. The decided questions are at the end. The code follows in three pull requests (question 1).
 
 **What it adds:**
 - One MRE call that DE has not made before, **`PATCH /api/v2/properties/:id`**. It gets its contract test **first**, in a code pull request of its own, before any code uses it (ADR-046 point 5; the owner's decision below). The test's result is recorded as an addendum to ADR-046's amendment (VC-X-88), because it settles the question that amendment left open for writes.
@@ -3799,7 +3799,7 @@ Code PR (3), #475: the property list „Objekte“ and the property detail. Cock
 
 **What it amends:**
 - **ADR-046's amendment (VC-X-88):** the addendum on the write path (rule 1).
-- **§16.1's last point** („Making it required … applies to all changing commands at once“), and **§13** with the status table before it (`428 PRECONDITION_REQUIRED`), if question 2 is decided as proposed.
+- **§16.1's last point** („Making it required … applies to all changing commands at once“), and **§13** with the status table before it (`428 PRECONDITION_REQUIRED`), as question 2 decided. Both change with code PR (2).
 - **§37.10 rule 5 and its "As implemented (PR (3))" point 2:** „Art“ knows a ninth value, `house` → „Haus“.
 - **`mre-integration.md` §21.1:** gains the pinned behaviour of the PATCH, with code PR (1).
 - **`betrieb.md`:** gains the sentence of #455 answer 4, with the code PR that offers „Haus“.
@@ -3808,12 +3808,12 @@ Code PR (3), #475: the property list „Objekte“ and the property detail. Cock
 - **No write from the browser to MRE.** The browser keeps reading MRE directly (§37.10). It never sends a changing request to MRE (the owner's decision below).
 - **MRE stays the source of the property's data** (`mre-integration.md` §52). DE stores nothing of its own about a property's type, name, address, surface or rent (#455 answer 2). The only exceptions are the idempotency record (§15), the AuditRecord, and the cache of a linked PropertyReference (question 6).
 - **Names and contact data of Tenants stay out of the DE backend** (§37.10). MRE's property answers carry `occupantLabel` and `occupancyHistory[].name`. DE drops them unread, as it drops `phone` and `digicode`.
-- **Money.** `price` is MRE's figure. It never becomes a DE Money value and never feeds any DE calculation (§21.1: „`price` … is **not** used as Money“). It is never shown next to a DE figure (§37.10 decision 8).
+- **Money.** `price` is MRE's figure. It never becomes a DE Money value and never feeds any DE calculation (§21.1: „`price` … is **not** used as Money“). It is never shown next to a DE figure (§37.10 decision 8). In this step it is shown as „Miete laut MRE“ and **not edited** (question 4).
 - **Leases.** Nothing of a Tenant or lease changes. A lease keeps the copy of the property it holds (ADR-046 amendment, „Stability“), and `PATCH /tenants/:id` stays step 5.
 - **WEG.** No WEG area, route or figure is hidden or blocked for a house (the owner's decision below). DE's WEG module is unchanged.
 - **Realm isolation.** As §37.7 and §37.10. Every MRE call carries the caller's token and Realm. MRE's handler also filters by Realm.
 - **No migration.** The idempotency store and the AuditRecord table take the new scope and entity type as they are (below, "As the code stands" point 5).
-- **ui-guide.** `docs/development/ui-guide.md` is not touched by this spec pull request. Question 9 asks for the go for the code pull requests.
+- **ui-guide.** `docs/development/ui-guide.md` is not touched by this spec pull request. Question 9 gave the go for three passages in code PR (3), §3.1 without „Miete laut MRE“.
 
 ### The decided basis (verbatim)
 
@@ -3867,26 +3867,28 @@ The "pattern of write-back and §58W" is read here as:
    - „Offene Aufgaben“ on the overview (`ui/OpenTasks.tsx`, `api/open-tasks.ts`) has four counts, all from DE reads.
    - The cockpit has no WEG area yet (ui-guide §3.1: „WEG“, P1).
 
-### The rule (proposal)
+### The rule (decided 2026-12-13)
 
 1. **The write path: always through the DE backend** (the owner's decision; ADR-046 amendment, addendum).
    - The browser never sends a changing request to MRE. Every MRE write is a DE command. The DE command makes the MRE call with the caller's token and Realm, under the caller's MRE rights, as §37.4 does.
    - Each new MRE write call gets a contract test against the pinned images first, in a pull request of its own, before any code uses it (ADR-046 point 5).
    - The addendum to ADR-046's amendment records this rule and the result of the contract test for `PATCH /properties/:id`.
    - This holds for every later step of way C (step 4: e-mails; step 5: tenants and leases). Each still follows the spec-first process.
-2. **The contract test, before the code** (code PR (1), question 10). `mre.contract.test.ts` gains `PATCH /properties/:id` against the pinned images with their overlays. Each case restores what it changed. It pins:
+2. **The contract test, before the code** (code PR (1), questions 1 and 10). `mre.contract.test.ts` gains `PATCH /properties/:id` against the pinned images with their overlays. Each case restores what it changed. It pins:
    1. a body `{ _id, type: "house" }` → `200`, the answer and a later `GET /properties` show `type: "house"`, and every other field is unchanged (`name`, `description`, `surface`, `price`, `address`, `phone`, `digicode`);
-   2. a body with `name`, `description`, `surface`, `price` and a whole `address` → each as sent, the rest unchanged;
+   2. a body with `name`, `description`, `surface` and a whole `address` → each as sent, the rest unchanged (`price` included);
    3. a body with an `address` that lacks `street2` → the stored `address` has no `street2` (MRE sets the nested path as a whole);
    4. an id of another Realm of the same account → no change there. It also pins MRE's status;
    5. an unknown id → no change in the Realm. It also pins MRE's status;
-   6. a body without `_id` → **no property of the Realm changes**. If MRE changes one, the test fails and the write path stops here: the owner decides before any code uses the call;
+   6. a body without `_id`, sent by the test alone (DE never sends one, rule 3): the test pins what MRE does, with one property in each of two Realms of the same account. The rule for the result is decided (question 10):
+      - **no property changes, or a property of the same Realm changes:** code PR (1) goes on. A change in the same Realm becomes point 8 of #400, with a later overlay fix („PATCH ohne `_id` ablehnen“);
+      - **a property of another Realm changes:** code PR (1) stops. The finding is handled like the PDF path: a private security advisory draft, the overlay fix first, and the write path only after it (`SECURITY.md`);
    7. `realmId` in the body is dropped (the overlay), and a top-level `$set` key is `422` (the overlay);
    8. the answer's shape: the fields DE keeps (rule 3), and the fields DE drops are there (`phone`, `digicode`, `occupantLabel`, `occupancyHistory`), so the client's drop is tested against reality.
 3. **The MRE call** (`MreClient.amendProperty`, code PR (2)):
    - `PATCH /api/v2/properties/:id`, the path's `:id` and the body's `_id` both set to the `mrePropertyId` (as §37.4). The client refuses to send a body without `_id`.
    - The body holds `_id` and only the fields the command changes. It never holds `realmId`, `phone`, `digicode` or any `$` key. `address` is always sent whole, all six keys, each a string (`""` for none).
-   - Numbers (`surface`, `price`) are written as JSON numbers from their decimal text, never by float arithmetic (§37.4's rule for `amount`).
+   - `surface` is written as a JSON number from its decimal text, never by float arithmetic (§37.4's rule for `amount`). The body never holds `price` (question 4).
    - From MRE's answer DE keeps only `_id`, `type`, `name`, `description`, `surface`, `price` and `address`. `phone`, `digicode`, `status`, `occupantLabel`, `occupancyHistory` and the rest are dropped unread and never logged.
    - An unexpected status or shape → `UNAVAILABLE` (as §37.4's client).
 4. **`GET /api/v1/mre-properties/{mrePropertyId}`** (the read state for `If-Match`):
@@ -3903,11 +3905,11 @@ The "pattern of write-back and §58W" is read here as:
    - **Headers:**
      - `Idempotency-Key`: required (question 2). A missing key is `400 VALIDATION_ERROR` with `field = "Idempotency-Key"`, `code = "REQUIRED"`;
      - `If-Match`: required (question 2). A missing one is `428 PRECONDITION_REQUIRED`. `*` is refused as missing. The format is as §16.1, and a tag that is not an `mp-` tag never matches.
-   - **Body** (strict, §58X): an object with at least one of `type`, `name`, `description`, `surface`, `price`, `address`; an empty object is `400`.
+   - **Body** (strict, §58X): an object with at least one of `type`, `name`, `description`, `surface`, `address`; an empty object is `400`. `price` is not editable in this step (question 4): like any other key it is an unknown field, `400`.
      - `type`: one of the nine values `store`, `building`, `apartment`, `room`, `office`, `garage`, `parking`, `letterbox`, `house`. Any other value is `400 INVALID_FORMAT`. DE writes no value the editor does not offer.
      - `name`: trimmed, 1–200 characters (question 7).
      - `description`: 0–2000 characters, kept as typed.
-     - `surface`, `price`: a decimal text `≥ 0` with at most two decimals and at most 9 integer digits, or `null` for none (question 4 for `price`).
+     - `surface`: a decimal text `≥ 0` with at most two decimals and at most 9 integer digits, or `null` for none.
      - `address`: an object with exactly the six keys, each a trimmed string of 0–200 characters.
    - **Order of checks:**
      1. the Realm check of every route (`organizationid`, the caller's membership resolved through MRE, `mre-integration.md` §47.1), before any check of the request, as §58X has it;
@@ -3935,9 +3937,9 @@ The "pattern of write-back and §58W" is read here as:
      - „Name“;
      - „Beschreibung“;
      - „Fläche (m²)“;
-     - „Miete laut MRE“ (question 4), with the sentence „Ändert keine bestehenden Mietverträge; die Miete je Vertrag steht beim Mieter.“;
      - the six address lines.
      `phone` and `digicode` are neither shown nor sent (§37.10 decision 8).
+   - **„Miete laut MRE“** stays a display, not a field (question 4): MRE's `price`, with „In MRE öffnen“ beside it. It becomes editable with the lease editor, once its meaning (MRE's default for new leases) can be seen on the page. `price` still counts in the `ETag` (rule 4), so a change of it in MRE is detected.
    - **Sending:**
      - Only changed fields are sent. A form without a change sends nothing.
      - The `Idempotency-Key` is generated once per form submission and reused when the same submission is retried after a network error.
@@ -3957,13 +3959,13 @@ The "pattern of write-back and §58W" is read here as:
    - **The link:** `…/objekte?art=offen`, the property list filtered to these properties. `art` is the list's only URL parameter; the search stays out of the URL (§37.10). Each row then links to its editor.
    - **MRE down:** this count says „nicht lesbar“, and the other four counts still show (BR-MRE-004's spirit: an MRE outage hides nothing of DE's). With zero such properties, there is no entry (as the other counts).
 
-### Edge cases (proposal)
+### Edge cases (decided)
 
 1. **A property not in the Realm's list** (deleted in MRE, another Realm, a typo): the read and the command answer `404`. There is no PATCH, so MRE's `500` for a missing id (point 1) is never reached.
 2. **A property changed in MRE's form after the editor loaded:** `412` with the new state (rule 5 step 6), unless the change made exactly the user's values (no-op `200`).
 3. **A house saved in MRE's form:** MRE resets `type` to one of its eight, or to empty. If empty, the open task counts it again. The editor's sentence and `betrieb.md` warn of this (#455 answer 4, accepted loss).
 4. **A type DE does not know**, written by an import or by hand into MRE: shown as MRE writes it (§37.10 decision 8) and counted by the open task. The editor preselects nothing. Saving another field without choosing a type leaves `type` as it is, because only changed fields are sent.
-5. **`surface` or `price` stored by MRE with more than two decimals or as a float artefact** (`99.99000000001`): the read shows MRE's value as a decimal text of up to 15 significant digits. Saving it unchanged sends nothing. The editor's field shows it rounded to two decimals only when the user edits it.
+5. **`surface` or `price` stored by MRE with more than two decimals or as a float artefact** (`99.99000000001`): the read shows MRE's value as a decimal text of up to 15 significant digits. `price` is never sent (question 4); an unchanged `surface` is not sent either. The editor's field shows it rounded to two decimals only when the user edits it.
 6. **An `address` with only some keys in MRE:** read with `""` for each missing key. Saving the address writes all six (rule 3). A key MRE had as `undefined` becomes `""`, which MRE's form shows the same way.
 7. **Two users edit the same property in the cockpit:** the second gets `412` (the first changed the `ETag`), or a no-op `200` if they set the same values.
 8. **The same submission twice** (a double click, a retry after a timeout): the same `Idempotency-Key` → at most one PATCH per request, the same values and one result. If both run at the same time, two equal PATCHes can reach MRE: both read the old state before either writes. That is harmless, because they set the same values. A second request that reads after the first wrote answers a no-op. Either way the end state is the one wanted, and the record's insert makes both answer one result.
@@ -3988,7 +3990,7 @@ The "pattern of write-back and §58W" is read here as:
 - **Domain:**
   - the ETag (the same for the same seven fields; changed by each one of them; unchanged by `phone`, `digicode` or the occupancy);
   - the no-op check;
-  - the body validation (each refusal, the nine types, `house` accepted, an empty body refused).
+  - the body validation (each refusal, the nine types, `house` accepted, an empty body refused, `price` refused as an unknown field).
 - **Use case:**
   - the order read → write → verify → record, with no database transaction during an MRE call;
   - the replay without an MRE call;
@@ -4015,7 +4017,7 @@ The "pattern of write-back and §58W" is read here as:
 
 ### Mutations (each applied alone, restored byte for byte; each must turn a test red)
 
-1. The client sends the body without `_id`.
+1. The client sends the body without `_id` (code PR (2), question 10: „Body ohne `_id` gesendet“ must turn red).
 2. The client sends `address` partially (only the changed key).
 3. The client sends every field read, not only the changed ones.
 4. `phone` or `digicode` kept from the answer.
@@ -4030,6 +4032,7 @@ The "pattern of write-back and §58W" is read here as:
 13. The cockpit writes to MRE directly (a `PATCH` to `/api/v2/properties` from the browser).
 14. The fifth count reads `house` as unknown.
 15. „Kein WEG-Objekt“ shown for `apartment`.
+16. `price` accepted in the amend body (question 4).
 
 ### Migration
 
@@ -4037,9 +4040,26 @@ None. The idempotency store and the AuditRecord table take the new scope and ent
 
 ### Release note (with code PR (3))
 
-„Objekte bearbeiten: Art, Name, Beschreibung, Fläche, Miete laut MRE und Adresse eines Objekts lassen sich im Cockpit ändern; das Cockpit schreibt über das DE-Backend in MicroRealEstate. Neu ist die Art „Haus“ (Einfamilienhaus, Doppelhaushälfte, Reihenhaus, Zweifamilienhaus; kein WEG-Objekt). Ein Objekt ohne bekannte Art erscheint unter „Offene Aufgaben“. Ein Objekt der Art „Haus“ nicht in der MRE-Oberfläche speichern: Sie setzt die Art zurück.“
+„Objekte bearbeiten: Art, Name, Beschreibung, Fläche und Adresse eines Objekts lassen sich im Cockpit ändern; das Cockpit schreibt über das DE-Backend in MicroRealEstate. Neu ist die Art „Haus“ (Einfamilienhaus, Doppelhaushälfte, Reihenhaus, Zweifamilienhaus; kein WEG-Objekt). Ein Objekt ohne bekannte Art erscheint unter „Offene Aufgaben“. Ein Objekt der Art „Haus“ nicht in der MRE-Oberfläche speichern: Sie setzt die Art zurück.“
 
-### Open questions
+### The questions, decided (Entscheidung des Projektinhabers, 2026-12-13)
+
+The owner decided the ten questions in the chat on 2026-12-13, eight as proposed and two otherwise (4 and 10). The answers, verbatim:
+
+> Die zehn Fragen zu #478, entschieden. Acht wie vorgeschlagen, zwei anders (4 und 10):
+>
+> 1. **Drei Code-PRs** in der genannten Reihenfolge: Vertragstest, Backend, Cockpit.
+> 2. **`If-Match` und `Idempotency-Key` Pflicht** für diesen Befehl, `428 PRECONDITION_REQUIRED` und `400 REQUIRED`. Der Satz für §16.1 wie vorgeschlagen; die neue Kategorie in §13 samt Zeile in der Statustabelle.
+> 3. **Restrisiko akzeptiert**, wie P4-D6 beim Write-back. Kein zweiter Lesezugriff vor dem PATCH.
+> 4. **`price` nicht editierbar** in diesem Schritt. Das Feld ist MREs Vorgabe für neue Verträge, und genau das wird im Cockpit als „die Miete“ missverstanden, solange es keinen Vertragseditor gibt. Anzeige „Miete laut MRE“ bleibt, dazu „In MRE öffnen“. Editierbar wird es mit dem Vertragseditor, wenn seine Bedeutung auf der Seite erkennbar ist. Die sieben Felder für den `If-Match`-Hash bleiben trotzdem sieben; `price` geht in den Hash ein, damit eine Änderung in MRE erkannt wird.
+> 5. **„Kein WEG-Objekt“ jetzt im Objektdetail**, nicht im Split-Editor. Die WEG-Seiten übernehmen den Hinweis, wenn sie gebaut werden.
+> 6. **Cache der verknüpften PropertyReference im Record-Schritt aktualisieren**, aus der PATCH-Antwort, wie `refresh` es täte, mit Version und AuditRecord. Kein zweiter MRE-Read.
+> 7. **`name` Pflicht**, 1 bis 200 Zeichen.
+> 8. **AuditRecord: nur Feldnamen**, dazu `type` vorher und nachher. Keine Freitextwerte.
+> 9. **ui-guide: Go** für die drei Stellen in Code-PR (3), mit einer Änderung aus Punkt 4: In §3.1 lautet die Feldliste „Art, Name, Beschreibung, Fläche, Adresse“, ohne „Miete laut MRE“.
+> 10. **Vertragsfall ohne `_id`: nicht anhalten, sondern die Regel jetzt festlegen.** DE sendet `_id` immer; das wird durch einen Mutationstest in Code-PR (2) festgenagelt („Body ohne `_id` gesendet“ muss rot werden). Ergibt der Vertragstest, dass MRE einen Body ohne `_id` auf ein Objekt **desselben** Realms anwendet, geht Code-PR (1) weiter, und der Befund wird Punkt 8 in #400 mit einem späteren Overlay-Fix („PATCH ohne `_id` ablehnen“). Ergibt er, dass ein Objekt eines **anderen** Realms geändert werden kann, hält PR (1) an, und der Befund läuft wie der PDF-Pfad: privater Advisory-Entwurf, Overlay zuerst, Schreibpfad erst danach.
+
+The questions as they were put, each with its decision:
 
 1. **The pull requests.**
    - *Proposal:* three code pull requests, in this order:
@@ -4047,37 +4067,47 @@ None. The idempotency store and the AuditRecord table take the new scope and ent
      2. the backend: the client, the two routes, the fake MRE and their tests;
      3. the cockpit: the editor, „Haus“, „Kein WEG-Objekt“, the fifth count, `betrieb.md`, the ui-guide rows of question 9.
    - *Alternative:* (2) and (3) together. That is one larger review, but the route and its first client land at once.
+   - **Decided:** as proposed, three code pull requests in this order.
 2. **`If-Match` and `Idempotency-Key` required for this command.**
    - *Proposal:* both required: `428` without `If-Match`, `400 REQUIRED` without the key. §16.1's last point gets one sentence: „A command that writes to MRE requires `If-Match` from the start, because MRE keeps no version of its own and a write without it would overwrite blindly; the decision for DE's own commands stays as it is.“
    - `428` with `code = "PRECONDITION_REQUIRED"` is new: a category in §13 and a row in the status table above it. RFC 6585 §3 gives this status to a missing precondition.
    - *Alternative:* both optional, as §16.1 and §15 have them for DE's commands, and the cockpit always sends them. That keeps one rule for all commands, but a client that leaves them out writes blindly into MRE.
+   - **Decided:** as proposed, with §16.1's sentence and the new category in §13 with its row in the status table.
 3. **The residual risk** of rule 5 (an edit of the same fields in MRE's form within one request is overwritten).
    - *Proposal:* accept it, as P4-D6 accepted it for the write-back (§37.4).
    - *Alternative:* a second read right before the PATCH. That narrows the window but does not close it, and costs a call per write.
+   - **Decided:** as proposed; no second read before the PATCH.
 4. **The rent (`price`) in the editor.**
    - *Proposal:* editable, labelled „Miete laut MRE“, with the sentence of rule 6. It is MRE's default rent for a new lease and changes no existing lease.
    - *Alternative:* not editable in the cockpit, and „In MRE öffnen“ for it. That avoids a field whose effect a user may misread.
+   - **Decided otherwise:** `price` is **not editable** in this step. „Miete laut MRE“ stays as a display with „In MRE öffnen“; it becomes editable with the lease editor. The `ETag` keeps its seven fields, `price` included (rules 3 to 6 and the release note follow this).
 5. **Where „Kein WEG-Objekt“ stands now.**
    - *Proposal:* on the property detail now. The WEG pages carry it when they are built: their spec takes it from here, and ui-guide §6.10 gains the sentence (question 9).
    - *Alternative:* also now in the split editor, beside a WEG reference (Jahresabrechnung, Sonderumlage) on a split whose property is a house. That is one more MRE lookup in the split editor.
+   - **Decided:** as proposed; on the property detail now, not in the split editor.
 6. **The cache of a linked PropertyReference.** After a name, address or surface change, DE's cache (data-model §9) still holds the old values until „Aktualisieren“.
    - *Proposal:* the record step applies the change to the cache of the Realm's PropertyReference linked to this MRE property, if there is one, from the PATCH's answer, exactly as `POST …/refresh` would (its version, its AuditRecord). There is no second MRE read.
    - *Alternative:* leave the cache alone; the cockpit calls `refresh` after a successful amend. That is two requests, and a failure between them leaves the cache stale until the next refresh.
+   - **Decided:** as proposed; the record step updates the cache from the PATCH's answer, with its version and AuditRecord, without a second MRE read.
 7. **`name` required.**
    - *Proposal:* 1–200 characters, never empty. Every list, the setup and DE's PropertyReference show it.
    - *Alternative:* allow empty, as MRE does.
+   - **Decided:** as proposed, 1 to 200 characters.
 8. **What the AuditRecord keeps.**
    - *Proposal:* the field names changed, and `type` before and after; no free-text values (name, description, address), because they may hold a person's data and MRE holds them anyway.
    - *Alternative:* the values before and after, under the pseudonymisation of migration 0076.
+   - **Decided:** as proposed; field names only, plus `type` before and after.
 9. **ui-guide.md** (only with the owner's go).
    - *Proposal:* code PR (3) may:
-     - add to §3.1's row „Objekte“: „bearbeiten (Art, Name, Beschreibung, Fläche, Miete laut MRE, Adresse) über das DE-Backend“;
+     - add to §3.1's row „Objekte“: „bearbeiten (Art, Name, Beschreibung, Fläche, Adresse) über das DE-Backend“ (the list as decided, without „Miete laut MRE“);
      - add to §6.7 after „Keine Objekt-Stammdaten in DE neu editieren.“: „Bearbeitet wird in MRE über das DE-Backend (api-design §37.11); DE speichert davon nichts.“;
      - add to §6.10 one sentence: „Bei einem Objekt der Art „Haus“ zeigt jede WEG-Seite den Hinweis „Kein WEG-Objekt“; nichts wird ausgeblendet.“
    - *Alternative:* no ui-guide change in this step.
+   - **Decided:** go for the three passages in code PR (3), with §3.1's list „Art, Name, Beschreibung, Fläche, Adresse“ (question 4).
 10. **The contract test's case 6** (a body without `_id`).
     - *Proposal:* if MRE changes a property, code PR (1) stops and the owner decides: an overlay that refuses a PATCH without `_id`, or no write path for properties.
     - *Alternative:* go on regardless, because DE never sends such a body. The risk is then only MRE's own form, as before.
+    - **Decided otherwise:** no stop for the owner; the rule is set now (rule 2, case 6). DE always sends `_id`, pinned by mutation 1 in code PR (2). A body without `_id` applied in the **same** Realm: PR (1) goes on, and the finding becomes point 8 of #400 with a later overlay fix. A property of **another** Realm changed: PR (1) stops, a private advisory draft, the overlay first, the write path after it.
 
 ---
 

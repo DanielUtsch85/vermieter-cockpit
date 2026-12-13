@@ -139,6 +139,10 @@ Entscheidung des Projektinhabers, 2026-12-13, in the chat; quoted as given.
 VC-X-91 (Objektart „Haus“).“ The two requirements for the spec are quoted in full in api-design §37.11, "The decided
 basis (verbatim)", and in ADR-046's amendment, "Addendum … the write path".
 
+**The ten questions of §37.11 (#478).** „Die zehn Fragen zu #478, entschieden. Acht wie vorgeschlagen, zwei anders (4
+und 10)“: `price` is not editable in this step, and the contract test's case without `_id` gets its rule now instead of
+a stop. The answers are quoted in full in api-design §37.11, "The questions, decided".
+
 **ui-guide §3.1, the row „Mieter“.** „**„Mieter“ in §3.1 bleibt P1.** Ja.“
 
 **CodeQL and Dependency Review.** „**CodeQL und Dependency Review bleiben blockierend.** Ja, der Katalog bleibt, wie er

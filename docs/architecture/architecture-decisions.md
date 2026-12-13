@@ -1828,7 +1828,7 @@ Feasibility check of point 4, 2026-12-11, by reading the code of MRE at `479d0ad
   - a PATCH for an id that is not in the Realm finds no document and answers `500` without a change;
   - the answer carries `phone`, `digicode` and the Tenants' names of the occupancy, which DE drops unread;
   - what MRE does with a body **without** `_id` cannot be read from the code. The contract test decides it.
-- **Result of the contract test:** *pending.* Code PR (1) of §37.11 records it here: the cases pinned, and whether a body without `_id` leaves every property of the Realm unchanged. If it does not, the write path for properties stops until the owner decides (§37.11 question 10).
+- **Result of the contract test:** *pending.* Code PR (1) of §37.11 records it here: the cases pinned, and what a body without `_id` changes. The rule for that result is decided (Entscheidung des Projektinhabers, 2026-12-13, §37.11 question 10): DE always sends `_id`; a change of a property of the **same** Realm lets PR (1) go on and becomes point 8 of #400 with a later overlay fix („PATCH ohne `_id` ablehnen“); a change of a property of **another** Realm stops PR (1), and the finding goes the private advisory way, the overlay first, the write path after it.
 
 ## Deutsche Fassung
 
@@ -1887,7 +1887,7 @@ Feasibility check of point 4, 2026-12-11, by reading the code of MRE at `479d0ad
   - ein PATCH für eine ID, die nicht im Realm liegt, findet kein Dokument und antwortet `500`, ohne etwas zu ändern;
   - die Antwort enthält `phone`, `digicode` und die Namen der Mieter aus der Belegung; DE verwirft sie ungelesen;
   - was MRE mit einem Body **ohne** `_id` macht, lässt sich aus dem Code nicht ablesen. Das entscheidet der Vertragstest.
-- **Ergebnis des Vertragstests:** *ausstehend.* Code-PR (1) aus §37.11 trägt es hier ein: die festgehaltenen Fälle und ob ein Body ohne `_id` jedes Objekt des Realms unverändert lässt. Tut er das nicht, hält der Schreibweg für Objekte an, bis der Projektinhaber entscheidet (§37.11 Frage 10).
+- **Ergebnis des Vertragstests:** *ausstehend.* Code-PR (1) aus §37.11 trägt es hier ein: die festgehaltenen Fälle und was ein Body ohne `_id` ändert. Die Regel für das Ergebnis ist entschieden (Entscheidung des Projektinhabers, 2026-12-13, §37.11 Frage 10): DE sendet `_id` immer; ändert sich ein Objekt **desselben** Realms, geht PR (1) weiter, und der Befund wird Punkt 8 in #400 mit einem späteren Overlay-Fix („PATCH ohne `_id` ablehnen“); ändert sich ein Objekt eines **anderen** Realms, hält PR (1) an, und der Befund läuft über einen privaten Advisory-Entwurf, Overlay zuerst, Schreibpfad erst danach.
 
 ---
 
