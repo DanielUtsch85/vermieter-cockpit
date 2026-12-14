@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { extractText, getDocumentProxy } from 'unpdf';
 import { z } from 'zod';
 
 /**
@@ -72,6 +73,8 @@ describe.skipIf(apiUrl === undefined)('MRE PDF route contract (pinned baseline w
     // same set (§37.12 rule 3), so this pins what MRE does with the same name.
     const term = '2025020100';
     const tenantName = 'Erika Müller-Lüdenscheidt';
+    /** A second synthetic Tenant of the same Realm: nothing of it may appear in the first Tenant's PDFs. */
+    const otherName = 'Otto Nebenmieter';
     const documents = ['rentcall', 'rentcall_reminder', 'rentcall_last_reminder', 'invoice'] as const;
     let tenantId = '';
 
@@ -98,32 +101,41 @@ describe.skipIf(apiUrl === undefined)('MRE PDF route contract (pinned baseline w
       const property = await call('/properties', { method: 'POST', token: t, realm: realmA, body: { type: 'apartment', name: 'Wohnung PDF', price: 650 } });
       expect(property.status).toBe(200);
       const propertyId = idContract.parse(property.json)._id;
-      const tenant = await call('/tenants', {
-        method: 'POST',
-        token: t,
-        realm: realmA,
-        body: {
-          name: tenantName,
-          isCompany: false,
-          leaseId,
-          beginDate: '01/01/2025',
-          endDate: '31/12/2025',
-          frequency: 'months',
-          properties: [{ propertyId, rent: 650, entryDate: '01/01/2025', exitDate: '31/12/2025', expenses: [] }],
-        },
-      });
+      const create = (name: string) =>
+        call('/tenants', {
+          method: 'POST',
+          token: t,
+          realm: realmA,
+          body: {
+            name,
+            isCompany: false,
+            leaseId,
+            beginDate: '01/01/2025',
+            endDate: '31/12/2025',
+            frequency: 'months',
+            properties: [{ propertyId, rent: 650, entryDate: '01/01/2025', exitDate: '31/12/2025', expenses: [] }],
+          },
+        });
+      expect((await create(otherName)).status).toBe(200);
+      const tenant = await create(tenantName);
       expect(tenant.status).toBe(200);
       tenantId = z.object({ _id: z.string().regex(/^[0-9a-f]{24}$/) }).parse(tenant.json)._id;
     });
 
     it.each(documents)(
-      '%s: 200, application/pdf, a body that starts with %%PDF-, and a download with a plain file name from the name and the term',
+      '%s: 200, a PDF with the name and the month in its text and nothing of another Tenant, and a plain file name',
       async (document) => {
         const res = await pdf(`${document}/${tenantId}/${term}`, { token: await token(), realm: realmA });
         expect(res.status).toBe(200);
         expect(res.type).toMatch(/^application\/pdf/);
         expect(res.body.subarray(0, 5).toString('latin1')).toBe('%PDF-');
         expect(res.disposition).toBe(`attachment; filename="Erika M_ller-L_denscheidt-${term}.pdf"`);
+        // The text, not the bytes (the PDF carries a creation date): the fixture's name and the term's month appear
+        // (MRE prints the term as `MMMM YYYY` in the Realm's locale), the other Tenant of the Realm does not.
+        const { text } = await extractText(await getDocumentProxy(new Uint8Array(res.body)), { mergePages: true });
+        expect(text).toContain(tenantName);
+        expect(text).toMatch(/(Februar|February) 2025/);
+        expect(text).not.toContain(otherName);
       },
       60_000,
     );
