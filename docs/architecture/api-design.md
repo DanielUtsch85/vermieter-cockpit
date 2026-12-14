@@ -4184,7 +4184,7 @@ Code PR (3), #482: the cockpit. No backend change, no migration; the pin stays a
 
 ### As implemented (VC-X-100, PR (1))
 
-Code PR (1): the contract test of the PDF route (rule 6, first bullet), before any code uses it. No DE code, route or migration.
+Code PR (1), #487: the contract test of the PDF route (rule 6, first bullet), before any code uses it. No DE code, route or migration.
 
 1. **The cases** (`services/de-backend/src/integrations/mre/mre.contract.test.ts`, against the pinned MRE images with their overlays in CI's `compose-smoke`), with a synthetic Tenant „Erika Müller-Lüdenscheidt“ in one Realm and a term of 2025:
    1. each of the four types → `200`, `application/pdf`, a body that starts with `%PDF-`, `Content-Disposition: attachment; filename="Erika M_ller-L_denscheidt-2025020100.pdf"`: the name in the overlay's character set, umlauts as `_` (the set the Cockpit's own file name uses, rule 3);
