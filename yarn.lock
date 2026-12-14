@@ -855,7 +855,7 @@ __metadata:
     kysely: 0.29.9
     pg: ^8
     typescript: ~5.9
-    unpdf: 2.2.3
+    unpdf: 3.0.0
     vite: 8.4.2
     vitest: ^5
     zod: ^4
@@ -3466,9 +3466,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"unpdf@npm:2.2.3":
-  version: 2.2.3
-  resolution: "unpdf@npm:2.2.3"
+"unpdf@npm:3.0.0":
+  version: 3.0.0
+  resolution: "unpdf@npm:3.0.0"
   peerDependencies:
     "@napi-rs/canvas": ^0.1.69 || ^1.0.0
     pdfjs-dist: "*"
@@ -3477,7 +3477,7 @@ __metadata:
       optional: true
     pdfjs-dist:
       optional: true
-  checksum: b330fc338234c00d566837e4ac62f950e12651637f7992475031abf095eee4744750d0da61aec635159ca7f3b814dae829325fe852e0fc01ba61f069ec212f31
+  checksum: acbddfd2cea84cce04f70d52ed99db41b0699c658b61306b6c618d5b95c5532ad9ea15d69000188104251f937649737cc223818bdf5237ff649dfd7e87298672
   languageName: node
   linkType: hard
 
