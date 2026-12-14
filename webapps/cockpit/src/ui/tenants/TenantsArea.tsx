@@ -4,7 +4,6 @@ import type { DeClient } from '../../api/client';
 import { getTenantHistory, type TenantHistoryDto } from '../../api/rent-reconciliations';
 import type { MreProperty } from '../../api/setup';
 import type { MreTenant } from '../../api/tenants';
-import { realmKey } from '../../query';
 import { currentMonth, mreStateText } from '../../rent/month-overview';
 import {
   frequencyText,
@@ -29,13 +28,7 @@ import { coverageShortText } from '../rent/rent-labels';
 import { TermDate } from '../rent/RentParts';
 import { LoadingState, Notice, ReadProblem, secondaryButtonClass } from '../states';
 import { TechnicalDetails } from '../technical';
-
-/** Query keys of „Mieter“; MRE's lists live in the page's memory only (§37.10 rule 8), never in storage. */
-export const tenantKeys = {
-  list: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'mre-tenants'),
-  properties: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'mre-properties'),
-  history: (realmId: string, epoch: number, mreTenantId: string) => realmKey(realmId, epoch, 'rent-reconciliations', 'tenant-history', mreTenantId),
-};
+import { tenantKeys } from './tenant-keys';
 
 interface AreaProps {
   readonly client: DeClient;

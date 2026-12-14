@@ -24,6 +24,7 @@ import { LoadingState, Notice, ReadProblem } from '../states';
 import { coverageShortText } from './rent-labels';
 import { TermDate } from './RentParts';
 import { SentNotices, TermDocuments, type ReadTermDocument } from './RentDocuments';
+import { SendNotice, type NoticeSending } from './SendNotice';
 
 type Item = MonthTermsDto['items'][number];
 
@@ -106,6 +107,7 @@ function Rows(props: {
   readonly items: readonly Item[];
   readonly labels: ReadonlyMap<string, TenantLabel>;
   readonly readDocument: ReadTermDocument | undefined;
+  readonly sending: NoticeSending | undefined;
 }) {
   return (
     <ul aria-label={`Miettermine ${monthName(props.month)}`} className="flex flex-col divide-y divide-border">
@@ -163,6 +165,16 @@ function Rows(props: {
               mreTenantId={i.mreTenantId}
               term={i.mreRentTerm}
               tenantName={props.labels.get(i.mreTenantId)?.name ?? ''}
+            />
+          )}
+          {/* §37.12 rule 5: „Senden …“ only for a term MRE listed, only with the DE backend's switch on. */}
+          {i.inMre === true && (
+            <SendNotice
+              sending={props.sending}
+              mreTenantId={i.mreTenantId}
+              term={i.mreRentTerm}
+              tenantName={props.labels.get(i.mreTenantId)?.name ?? ''}
+              notices={i.notices}
             />
           )}
         </li>
@@ -245,6 +257,8 @@ export function MonthOverviewView(props: {
   readonly authUnreachable: boolean;
   /** Reads a term's PDF from MRE in the browser (§37.12 rule 3); without it no „Dokumente (PDF)“ is offered. */
   readonly readDocument?: ReadTermDocument | undefined;
+  /** Sending a notice (§37.12 rule 5); without it no „Senden …“ is offered. */
+  readonly sending?: NoticeSending | undefined;
 }) {
   const { read } = props;
   const name = monthName(props.month);
@@ -284,6 +298,7 @@ function MonthBody(props: {
   readonly names: TenantNamesRead;
   readonly answer: MonthTermsDto;
   readonly readDocument?: ReadTermDocument | undefined;
+  readonly sending?: NoticeSending | undefined;
 }) {
   const { answer } = props;
   // The search text lives in this component's state only: never in the URL, in storage or in a request (§37.9 rule 5).
@@ -337,7 +352,7 @@ function MonthBody(props: {
           {shown.length === 0 ? (
             <p className="text-muted">Kein Termin passt zum Filter.</p>
           ) : (
-            <Rows realmId={props.realmId} month={props.month} items={shown} labels={labels} readDocument={props.readDocument} />
+            <Rows realmId={props.realmId} month={props.month} items={shown} labels={labels} readDocument={props.readDocument} sending={props.sending} />
           )}
           {available && (
             <p className="mt-3 text-label text-muted">

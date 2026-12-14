@@ -31,6 +31,8 @@ import { readRentListParams, ReconciliationListView, rentListSearch } from './Re
 import { SuggestForm } from './SuggestForm';
 import { TermCoverageView } from './TermCoverage';
 import type { ReadTermDocument } from './RentDocuments';
+import type { NoticeSending } from './SendNotice';
+import type { MreTenant } from '../../api/tenants';
 
 interface AreaProps {
   readonly client: DeClient;
@@ -64,6 +66,11 @@ export function RentArea(
     readonly readTenantNames?: ((signal: AbortSignal) => Promise<readonly MreTenantName[]>) | undefined;
     /** Reads a term's PDF from MRE in the browser (§37.12 rule 3); without it no „Dokumente (PDF)“ is offered. */
     readonly readRentDocument?: ReadTermDocument | undefined;
+    /**
+     * Reads MRE's list of Tenants in the browser (`listMreTenants`): the send dialog's recipients (§37.12 rule 5).
+     * Without it, or without `readRentDocument` (the preview), no „Senden …“ is offered.
+     */
+    readonly readTenants?: ((signal: AbortSignal) => Promise<readonly MreTenant[]>) | undefined;
   },
 ) {
   const listHref = rentListPath(props.realmId);
@@ -178,6 +185,7 @@ function TermPage(
     readonly listHref: string;
     readonly readTenantNames?: ((signal: AbortSignal) => Promise<readonly MreTenantName[]>) | undefined;
     readonly readRentDocument?: ReadTermDocument | undefined;
+    readonly readTenants?: ((signal: AbortSignal) => Promise<readonly MreTenant[]>) | undefined;
   },
 ) {
   const { mreTenantId, mreRentTerm } = props.rentTerm;
@@ -207,7 +215,17 @@ function TermPage(
         )}
       </ReadProblem>
     );
-  } else body = <TermCoverageView realmId={props.realmId} coverage={coverage.data} readDocument={props.readRentDocument} tenantName={tenantName} />;
+  } else {
+    body = (
+      <TermCoverageView
+        realmId={props.realmId}
+        coverage={coverage.data}
+        readDocument={props.readRentDocument}
+        tenantName={tenantName}
+        sending={noticeSending(props)}
+      />
+    );
+  }
   return (
     <>
       <PageTitle title="Abdeckung eines Termins" />
@@ -233,6 +251,7 @@ function MonthPage(
     readonly realmName?: string | undefined;
     readonly readTenantNames?: ((signal: AbortSignal) => Promise<readonly MreTenantName[]>) | undefined;
     readonly readRentDocument?: ReadTermDocument | undefined;
+    readonly readTenants?: ((signal: AbortSignal) => Promise<readonly MreTenant[]>) | undefined;
   },
 ) {
   const read = useQuery({
@@ -269,7 +288,21 @@ function MonthPage(
         onRetry={() => void read.refetch()}
         authUnreachable={read.error instanceof ApiError && read.error.status === 503}
         readDocument={props.readRentDocument}
+        sending={noticeSending(props)}
       />
     </>
   );
+}
+
+/** The send dialog's reads (§37.12 rule 5): both MRE reads in the browser, or no „Senden …“ at all. */
+function noticeSending(props: {
+  readonly client: DeClient;
+  readonly realmId: string;
+  readonly epoch: number;
+  readonly readRentDocument?: ReadTermDocument | undefined;
+  readonly readTenants?: ((signal: AbortSignal) => Promise<readonly MreTenant[]>) | undefined;
+}): NoticeSending | undefined {
+  const { readRentDocument, readTenants } = props;
+  if (readRentDocument === undefined || readTenants === undefined) return undefined;
+  return { client: props.client, realmId: props.realmId, epoch: props.epoch, readTenants, readDocument: readRentDocument };
 }
