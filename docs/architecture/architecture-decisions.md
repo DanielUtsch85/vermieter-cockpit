@@ -1830,6 +1830,14 @@ Feasibility check of point 4, 2026-12-11, by reading the code of MRE at `479d0ad
   - what MRE does with a body **without** `_id` cannot be read from the code. The contract test decides it.
 - **Result of the contract test** (code PR (1) of §37.11, #479; CI job `compose-smoke` against the pinned images with their overlays): **the write path can go on.** All eight cases of §37.11 rule 2 are pinned. A body **without** `_id` answers `500` and changes **no** property, neither in the Realm nor in another Realm of the same account. Read from the code, the reason is that Mongoose keeps `_id: undefined` in the filter and the driver sends it as `null`, which matches nothing. So neither branch of the rule decided for this case (Entscheidung des Projektinhabers, 2026-12-13, §37.11 question 10) applies; DE still always sends `_id`, pinned by a mutation in code PR (2). An id of another Realm or an unknown id answers `500` without a change; `address` is set as a whole; `realmId` in the body is dropped and a top-level `$set` refused (overlay).
 
+**Second addendum to the amendment (VC-X-100, step 4, 2026-12-14): the PDF route.** The ten questions of step 4 were decided by the owner on 2026-12-14 (api-design §37.12, "The owner's decision (verbatim)"). Rule 1 (1) puts the result of the contract test of MRE's PDF route here. The status of this ADR stays Accepted (2026-12-13).
+- **Result of the contract test** (code PR (1) of §37.12, #487, `mre-documents.contract.test.ts`; CI job `compose-smoke` against the pinned images with their overlays): **reading the PDFs can go on.**
+  - `GET /api/v2/documents/:document/:id/:term` answers `200` with a PDF for each of the four types (`invoice`, `rentcall`, `rentcall_reminder`, `rentcall_last_reminder`).
+  - The text of each PDF, extracted in the test, holds the Tenant's name and the month, and not the name of a second Tenant of the same Realm.
+  - The file name MRE sends is `<name>-<term>.pdf` in the overlay's character set (letters, digits, `.`, `_`, `-`, space).
+  - Another Realm of the same account, an unknown type, a malformed id or term and an unknown Tenant answer `404`; no token answers `401`. None of them gives a PDF.
+- **What follows for the code:** the cockpit fetches the PDF in the browser, directly from MRE, with the landlord's MRE session; DE never fetches or stores it (§37.12 rule 3). Sending stays in code PR (4), behind `DE_ALLOW_SENDING_EMAILS`, off by default.
+
 ## Deutsche Fassung
 
 **Titel:** Eine Oberfläche: Das Cockpit baut die MRE-Bildschirme schrittweise nach.
@@ -1888,6 +1896,14 @@ Feasibility check of point 4, 2026-12-11, by reading the code of MRE at `479d0ad
   - die Antwort enthält `phone`, `digicode` und die Namen der Mieter aus der Belegung; DE verwirft sie ungelesen;
   - was MRE mit einem Body **ohne** `_id` macht, lässt sich aus dem Code nicht ablesen. Das entscheidet der Vertragstest.
 - **Ergebnis des Vertragstests** (Code-PR (1) aus §37.11, #479; CI-Job `compose-smoke` gegen die gepinnten Images mit ihren Overlays): **Der Schreibweg kann weitergehen.** Alle acht Fälle aus §37.11 Regel 2 sind festgehalten. Ein Body **ohne** `_id` antwortet `500` und ändert **kein** Objekt, weder im Realm noch in einem anderen Realm desselben Kontos. Aus dem Code gelesen liegt das daran, dass Mongoose `_id: undefined` im Filter behält und der Treiber es als `null` sendet, das auf kein Dokument passt. Damit greift keiner der beiden Zweige der für diesen Fall entschiedenen Regel (Entscheidung des Projektinhabers, 2026-12-13, §37.11 Frage 10); DE sendet `_id` trotzdem immer, festgenagelt durch eine Mutation in Code-PR (2). Eine ID eines anderen Realms oder eine unbekannte ID antwortet `500` ohne Änderung; `address` wird als Ganzes gesetzt; `realmId` im Body wird verworfen und ein `$set` auf oberster Ebene abgelehnt (Overlay).
+
+**Zweiter Nachtrag zur Ergänzung (VC-X-100, Schritt 4, 2026-12-14): die PDF-Route.** Die zehn Fragen zu Schritt 4 hat der Projektinhaber am 2026-12-14 entschieden (api-design §37.12, „The owner's decision (verbatim)“). Regel 1 (1) legt das Ergebnis des Vertragstests der PDF-Route von MRE hierher. Der Status dieses ADR bleibt Accepted (2026-12-13).
+- **Ergebnis des Vertragstests** (Code-PR (1) aus §37.12, #487, `mre-documents.contract.test.ts`; CI-Job `compose-smoke` gegen die gepinnten Images mit ihren Overlays): **Das Lesen der PDFs kann weitergehen.**
+  - `GET /api/v2/documents/:document/:id/:term` antwortet für jede der vier Arten (`invoice`, `rentcall`, `rentcall_reminder`, `rentcall_last_reminder`) mit `200` und einem PDF.
+  - Der im Test ausgelesene Text jedes PDFs enthält den Namen des Mieters und den Monat, aber nicht den Namen eines zweiten Mieters desselben Realms.
+  - Der Dateiname, den MRE sendet, ist `<name>-<term>.pdf` im Zeichenvorrat des Overlays (Buchstaben, Ziffern, `.`, `_`, `-`, Leerzeichen).
+  - Ein anderer Realm desselben Kontos, eine unbekannte Art, eine fehlerhafte ID oder Periode und ein unbekannter Mieter antworten `404`; ohne Token antwortet die Route `401`. Keiner dieser Fälle liefert ein PDF.
+- **Was daraus für den Code folgt:** Das Cockpit holt das PDF im Browser direkt bei MRE, mit der MRE-Sitzung des Vermieters; DE holt oder speichert es nie (§37.12 Regel 3). Das Senden bleibt in Code-PR (4), hinter `DE_ALLOW_SENDING_EMAILS`, standardmäßig aus.
 
 ---
 
