@@ -24,6 +24,8 @@ export function toMonthTermsDto(t: MonthTerms) {
         i.mre === null
           ? null
           : { state: i.mre.state, totalAmount: i.mre.totalAmount.toJSON(), balance: i.mre.balance.toJSON(), payment: i.mre.payment.toJSON() },
+      // §37.12 rule 2: the template and the time of each sending MRE recorded, never the recipient.
+      notices: i.notices === null ? null : i.notices.map((n) => ({ document: n.document, sentAt: n.sentAt })),
     })),
     totals:
       t.totals === null

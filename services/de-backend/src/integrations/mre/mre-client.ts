@@ -42,6 +42,24 @@ export interface MreAddress {
 export interface MreRentTerm {
   readonly amountDue: Money;
   readonly payments: readonly MreRentPayment[];
+  /** The notices MRE recorded as sent for the term (api-design.md §37.12 rule 2), newest first. */
+  readonly notices: readonly MreSentNotice[];
+}
+
+/** The four MRE templates of a rent term (api-design.md §37.12): rent call, reminder, last reminder, invoice. */
+export type MreNoticeDocument = 'rentcall' | 'rentcall_reminder' | 'rentcall_last_reminder' | 'invoice';
+
+export const MRE_NOTICE_DOCUMENTS: readonly MreNoticeDocument[] = ['rentcall', 'rentcall_reminder', 'rentcall_last_reminder', 'invoice'];
+
+/**
+ * One sending MRE recorded for a rent term (`emailStatus`, api-design.md §37.12 rule 2): the template and the time of
+ * the sending only. `sentTo` and the rest of `emailStatus` are dropped unread. „Gesendet“ means MRE recorded it, not
+ * that the mail was delivered.
+ */
+export interface MreSentNotice {
+  readonly document: MreNoticeDocument;
+  /** MRE's `sentDate` as an ISO 8601 instant (UTC). */
+  readonly sentAt: string;
 }
 
 /** An MRE payment record: settlement, not cash (BR-RENT-001). `description` is not read. */
@@ -61,6 +79,8 @@ export interface MreMonthRent {
   readonly amountDue: Money;
   /** MRE's own state of the term and its amounts (api-design.md §37.9 rule 3), from the same month read. */
   readonly mre: MreMonthRentState;
+  /** The notices MRE recorded as sent for the term (api-design.md §37.12 rule 2), from the same month read. */
+  readonly notices: readonly MreSentNotice[];
 }
 
 /** MRE's `status` of a rent term: `paid`, `partiallypaid`, `notpaid`, and `''` for a term after the current month. */

@@ -468,6 +468,8 @@ function toMreDto(mre: MreRentTermView) {
   return {
     amountDue: mre.amountDue.toJSON(),
     payments: mre.payments.map((p) => ({ date: p.date, amount: p.amount.toJSON(), type: p.type, reference: p.reference })),
+    // §37.12 rule 2: the template and the time of each sending MRE recorded, never the recipient.
+    notices: mre.notices.map((n) => ({ document: n.document, sentAt: n.sentAt })),
   };
 }
 

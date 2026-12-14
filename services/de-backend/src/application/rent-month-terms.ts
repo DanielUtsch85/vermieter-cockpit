@@ -2,7 +2,7 @@ import { coverageOf, matchedTotalOf, type Coverage, type RentTenantTermQueries }
 import { Money } from '../shared/index.js';
 import type { RealmPrincipal } from './access.js';
 import { MreUnavailableError } from './errors.js';
-import type { MreMonthReader, MreStatus, MreTermStateView } from './rent-reconciliations.js';
+import type { MreMonthReader, MreSentNoticeView, MreStatus, MreTermStateView } from './rent-reconciliations.js';
 
 /**
  * The month overview (api-design.md §37.8, #440, backlog VC-X-86): every rent term of one month from MRE's month read
@@ -23,6 +23,8 @@ export interface MonthTermItem {
   readonly openAmount: Money | null;
   /** MRE's own state of the term („laut MRE“, §37.9 rule 3); `null` unless `AVAILABLE` and `inMre`. Never feeds `coverage`. */
   readonly mre: MreTermStateView | null;
+  /** The notices MRE recorded as sent for the term (§37.12 rule 2), newest first; `null` unless `AVAILABLE` and `inMre`. */
+  readonly notices: readonly MreSentNoticeView[] | null;
 }
 
 /**
@@ -61,7 +63,16 @@ const pairKey = (mreTenantId: string, mreRentTerm: string) => `${mreTenantId}/${
 type MreSide =
   | {
       readonly status: 'AVAILABLE';
-      readonly due: ReadonlyMap<string, { readonly mreTenantId: string; readonly term: string; readonly amountDue: Money; readonly mre: MreTermStateView }>;
+      readonly due: ReadonlyMap<
+        string,
+        {
+          readonly mreTenantId: string;
+          readonly term: string;
+          readonly amountDue: Money;
+          readonly mre: MreTermStateView;
+          readonly notices: readonly MreSentNoticeView[];
+        }
+      >;
     }
   | { readonly status: 'UNAVAILABLE' };
 
@@ -72,11 +83,26 @@ type MreSide =
 async function readMreSide(readMreMonth: MreMonthReader, authorizationHeader: string, mreRealmId: string, month: string): Promise<MreSide> {
   const prefix = `${month.slice(0, 4)}${month.slice(5, 7)}`;
   try {
-    const due = new Map<string, { readonly mreTenantId: string; readonly term: string; readonly amountDue: Money; readonly mre: MreTermStateView }>();
+    const due = new Map<
+      string,
+      {
+        readonly mreTenantId: string;
+        readonly term: string;
+        readonly amountDue: Money;
+        readonly mre: MreTermStateView;
+        readonly notices: readonly MreSentNoticeView[];
+      }
+    >();
     for (const rent of await readMreMonth(authorizationHeader, mreRealmId, Number(month.slice(0, 4)), Number(month.slice(5, 7)))) {
       // Only the month's own keys; a key listed twice for the same Tenant keeps the last amount read (as §37.7).
       if (rent.term.startsWith(prefix))
-        due.set(pairKey(rent.mreTenantId, rent.term), { mreTenantId: rent.mreTenantId, term: rent.term, amountDue: rent.amountDue, mre: rent.mre });
+        due.set(pairKey(rent.mreTenantId, rent.term), {
+          mreTenantId: rent.mreTenantId,
+          term: rent.term,
+          amountDue: rent.amountDue,
+          mre: rent.mre,
+          notices: rent.notices,
+        });
     }
     return { status: 'AVAILABLE', due };
   } catch (error) {
@@ -158,6 +184,7 @@ export function getMonthTerms(deps: { readonly queries: RentTenantTermQueries; r
           coverage: covered?.coverage ?? null,
           openAmount: covered?.openAmount ?? null,
           mre: listed?.mre ?? null,
+          notices: listed?.notices ?? null,
         };
       })
       .sort(compareMonthTerms);

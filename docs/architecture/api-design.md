@@ -4180,7 +4180,7 @@ Code PR (3), #482: the cockpit. No backend change, no migration; the pin stays a
 
 ## 37.12 Rent calls, reminders and their PDFs in the Cockpit: step 4 of way C, read-mostly, sending behind a switch (VC-X-100, specified, decided: no migration)
 
-**Status:** **specified, decided; code PR (1) built** (VC-X-100; decided by the owner on 2026-12-14, below "The owner's decision"; below "As implemented"). This is step 4 of the order in ADR-046's amendment (VC-X-88): „rent calls, reminders and PDFs“. The owner started it on 2026-12-13 with three requirements (below, "The decided basis"). The questions at the end are decided: all as proposed, except question 5 (the file name carries the Tenant's name), with additions to questions 7, 8 and 10; the rules below are written to the decision. Code PRs in the order (1), (3), (2), (4).
+**Status:** **specified, decided; code PRs (1) and (3) built** (VC-X-100; decided by the owner on 2026-12-14, below "The owner's decision"; below "As implemented (VC-X-100, PR (1))" and "As implemented (VC-X-100, PR (3))"). This is step 4 of the order in ADR-046's amendment (VC-X-88): „rent calls, reminders and PDFs“. The owner started it on 2026-12-13 with three requirements (below, "The decided basis"). The questions at the end are decided: all as proposed, except question 5 (the file name carries the Tenant's name), with additions to questions 7, 8 and 10; the rules below are written to the decision. Code PRs in the order (1), (3), (2), (4).
 
 ### As implemented (VC-X-100, PR (1))
 
@@ -4380,6 +4380,48 @@ The order of ADR-046's amendment, confirmed on 2026-12-11 („Vorgeschlagene Rei
 10. **Which notices are offered for sending.**
     - *Proposal:* all four MRE templates, as MRE's landlord app offers them.
     - *Alternative:* only the reminders („Mahnung“, „Letzte Mahnung“) first; rent call and invoice later.
+
+### As implemented (VC-X-100, PR (3))
+
+Code PR (3): reading the sent notices and the PDFs (rules 2 and 3). No new route, no migration, no MRE write; the route inventory is unchanged (181 routes), and two DTOs the cockpit reads gain a field, so `BACKEND_PIN` moves to the backend commit of this pull request (84044ce). `USED_ROUTES` is unchanged.
+
+1. **The DE backend** (`http-mre-client.ts`, `noticesOf`):
+   - `listRentTerms` (`GET /rents/:year/:month`) and `readRentTerm` (`GET /rents/tenant/:id/:term`) read, of each rent's `emailStatus`, only the lists of the four templates, and of each entry only `sentDate`. `sentTo`, MRE's own `status`, `last` and `count`, and any other template (`otp`, `reset_password`) are never read, so the recipient cannot reach a DTO, a log or an error message.
+   - An entry whose `sentDate` is not a time is skipped; a rent without `emailStatus` has no notice. The notices never make a rent or the month unreadable: they are shown, never computed with. (The spec left this open; this is the implementation's choice.)
+   - The answers: `GET /rent-reconciliations/months/{month}` gains `items[].notices`, `[{ document, sentAt }]` newest first, `sentAt` an ISO instant; `null` unless MRE answered and listed the term. `GET /rent-reconciliations/terms/{mreTenantId}/{mreRentTerm}` gains `mre.notices`. The history (`…/tenants/{mreTenantId}/history`) has none: MRE's history read carries no `emailStatus`.
+2. **The cockpit:**
+   - **Month view:** each row MRE listed shows „Gesendet laut MRE: Zahlungsaufforderung am 01.03.2026 · Mahnung am 12.03.2026 (2-mal)“, or „nichts“. The day is the one in Europe/Berlin. A DE-only term shows neither notices nor PDFs.
+   - **The term page** (also reached by „Termin öffnen“ from the rent history): the same line under „MRE-Zahlungsstand“, with the sentence on what „gesendet“ means, and a section „Dokumente aus MRE“.
+   - **Rent history:** each term MRE lists offers „Dokumente (PDF)“.
+   - **The PDFs** (`api/rent-documents.ts`, `ui/rent/RentDocuments.tsx`):
+     - „Dokumente (PDF)“ is folded (`<details>`), so a row stays short at 390 px, and lists the four types, each with „Anzeigen“ and „Herunterladen“;
+     - the browser fetches `GET /api/v2/documents/<type>/<tenantId>/<term>` from MRE with the session's token and `organizationid`, and checks the type, the id and the term before any request;
+     - „Anzeigen“ opens the tab inside the click (`window.open`, `opener` set to `null`) and then shows the PDF from a `blob:` URL;
+     - „Herunterladen“ saves it as `<typ>-<YYYY-MM>-<name>.pdf`, the name reduced to the overlay's character set and left out when unknown;
+     - every `blob:` URL is revoked after `OBJECT_URL_LIFETIME_MS` (60 s);
+     - MRE's `404` shows „Dieses Dokument kann MRE gerade nicht erzeugen.“, and nothing is retried. An answer that is not a PDF is never shown;
+     - the name for the file name comes from MRE's list in the browser (the month view's names, or the Tenant of the detail).
+3. **ui-guide.md §3.1** (the owner's go, question 9): the rows „Mieten“ and „Mieter“ name the documents.
+4. **Tests:**
+   - the parse (`http-mre-client.test.ts`): `emailStatus` as MRE's `toRentData` answers it, with `status`, `last`, `count`, `otp` and an entry without a time; only template and time kept, newest first; no `sentTo` in the result;
+   - the DTOs (`rent-month-terms.test.ts`, `rent-reconciliations.test.ts`), and the month read against PostgreSQL (`rent-month-terms.e2e.test.ts`) with a recipient that never appears in the answer;
+   - the cockpit (`rent-documents.test.ts`, `rent-documents.test.tsx`, `tenants-area.test.tsx`):
+     - the file name for the four types, with umlauts, other characters, no id and no name;
+     - the request (path, token, Realm, never `/api/v1/`), `404` without a retry, a non-PDF refused and malformed input never requested;
+     - the notices with the Berlin day and the count;
+     - „Anzeigen“ with `opener` cleared and the `blob:` URL revoked;
+     - „Herunterladen“ with its file name;
+     - no name in any request, URL or storage;
+   - the browser run (`durchstich.spec.ts`): a seeded Tenant's invoice from the history, shown in a new tab from a `blob:` URL and saved as `rechnung-2026-10-E2E Mieterin.pdf`, no side scroll at the page's width, and no request to the DE backend for it.
+5. **Mutations** (each applied alone, each turned a test red):
+   - keeping `sentTo`;
+   - the PDF fetched through `/api/v1/`;
+   - a character outside the overlay's set (`À`–`ÿ` allowed);
+   - the term key in the file name;
+   - the `blob:` URL never revoked;
+   - `opener` not cleared;
+   - the count dropped.
+6. **Not in this pull request:** no contract test pins a sent notice in MRE's month read yet. A sending can only be made once the emailer's switch works, so it comes with code PR (2) (rule 6, `POST /emails` with the switch off and on).
 
 ---
 

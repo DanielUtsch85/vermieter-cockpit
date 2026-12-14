@@ -16,6 +16,8 @@ import {
   type MreRawTerm,
   type MreRentPayment,
   type MreRentTerm,
+  type MreSentNotice,
+  MRE_NOTICE_DOCUMENTS,
   type MreTermWrite,
   type MreTermWriteResult,
 } from './mre-client.js';
@@ -110,11 +112,14 @@ const rentTermDto = z.object({
       reference: z.unknown().optional(),
     }),
   ),
+  /** Read by `noticesOf` only: the template and `sentDate` of each sending (api-design.md §37.12 rule 2). */
+  emailStatus: z.unknown().optional(),
 });
 /**
- * `GET /rents/:year/:month`: of each rent only the Tenant's `_id`, its term, its amount due and MRE's own state of the
- * term (`status`, `totalAmount`, `balance`, `payment`; api-design.md §37.9 rule 3) are read. The occupant, the payments,
- * `emailStatus` and the rest are dropped unread.
+ * `GET /rents/:year/:month`: of each rent only the Tenant's `_id`, its term, its amount due, MRE's own state of the
+ * term (`status`, `totalAmount`, `balance`, `payment`; api-design.md §37.9 rule 3) and, of `emailStatus`, the template
+ * and `sentDate` of each sending (§37.12 rule 2) are read. The occupant, the payments, `sentTo` and the rest are
+ * dropped unread.
  */
 const monthDto = z.object({
   rents: zod3.array(
@@ -126,6 +131,7 @@ const monthDto = z.object({
       totalAmount: zod3.number(),
       balance: zod3.number(),
       payment: zod3.number(),
+      emailStatus: z.unknown().optional(),
     }),
   ),
 });
@@ -315,7 +321,7 @@ export class HttpMreClient implements MreClient {
     if (amountDue === undefined || payments.some((p) => p === undefined)) {
       throw new MreClientError('UNAVAILABLE', 'Unexpected MRE rent term amount');
     }
-    return { amountDue, payments: payments as MreRentPayment[] };
+    return { amountDue, payments: payments as MreRentPayment[], notices: noticesOf(parsed.data.emailStatus) };
   }
 
   async listRentTerms(accessToken: string, mreRealmId: string, year: number, month: number): Promise<readonly MreMonthRent[]> {
@@ -331,7 +337,13 @@ export class HttpMreClient implements MreClient {
       const [amountDue, totalAmount, balance, payment] = [r.totalWithoutBalanceAmount, r.totalAmount, r.balance, r.payment].map(toCents);
       const term = String(r.term);
       if (amountDue === undefined || totalAmount === undefined || balance === undefined || payment === undefined || !/^\d{10}$/.test(term)) return undefined;
-      return { mreTenantId: r._id, term, amountDue, mre: { state: MRE_TERM_STATE[r.status], totalAmount, balance, payment } };
+      return {
+        mreTenantId: r._id,
+        term,
+        amountDue,
+        mre: { state: MRE_TERM_STATE[r.status], totalAmount, balance, payment },
+        notices: noticesOf(r.emailStatus),
+      };
     });
     // No partial list (§37.8): one rent that does not read makes the whole month UNAVAILABLE.
     if (rents.some((r) => r === undefined)) throw new MreClientError('UNAVAILABLE', 'Unexpected MRE month amount');
@@ -471,6 +483,28 @@ export class HttpMreClient implements MreClient {
       throw new MreClientError('UNAVAILABLE', 'MRE returned a non-JSON body');
     }
   }
+}
+
+/**
+ * The sendings of a rent's `emailStatus` (api-design.md §37.12 rule 2), newest first. MRE (`frontdata.js` `toRentData`)
+ * spreads the emailer's rows of the term into it, one list per template (`rentcall: [{ sentTo, sentDate }, …]`), beside
+ * its own `status`, `last` and `count`. Only the four templates' lists are read, and of each entry only `sentDate`:
+ * `sentTo` is never read, so it cannot reach a DTO, a log or an error. An entry whose `sentDate` is not a time is
+ * skipped; `emailStatus` missing or of another shape reads as no sending. The notices never make a rent unreadable.
+ */
+function noticesOf(emailStatus: unknown): MreSentNotice[] {
+  if (typeof emailStatus !== 'object' || emailStatus === null) return [];
+  const notices: MreSentNotice[] = [];
+  for (const document of MRE_NOTICE_DOCUMENTS) {
+    const sendings: unknown = (emailStatus as Record<string, unknown>)[document];
+    if (!Array.isArray(sendings)) continue;
+    for (const sending of sendings as unknown[]) {
+      const sentDate = typeof sending === 'object' && sending !== null ? (sending as Record<string, unknown>)['sentDate'] : undefined;
+      const time = typeof sentDate === 'string' ? Date.parse(sentDate) : Number.NaN;
+      if (Number.isFinite(time)) notices.push({ document, sentAt: new Date(time).toISOString() });
+    }
+  }
+  return notices.sort((a, b) => (a.sentAt < b.sentAt ? 1 : a.sentAt > b.sentAt ? -1 : 0));
 }
 
 /**

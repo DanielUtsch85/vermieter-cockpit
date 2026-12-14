@@ -94,6 +94,11 @@ export interface FakeRentTerm {
   discounts?: { amount: number; description: string }[];
   debts?: { amount: number; description: string }[];
   description?: string;
+  /**
+   * MRE's `emailStatus` of the term (§37.12 rule 2), sent as given by the month read and the read of one term; MRE's
+   * history read `GET /rents/tenant/:id` has none (`rentsOfOccupant` reads no e-mail status), so it never sends it.
+   */
+  emailStatus?: unknown;
 }
 
 /** Switches for the next PATCHes, taken in order: fail with `500` unapplied, or apply and drop the answer. */
@@ -119,7 +124,7 @@ export interface FakeMre {
 }
 
 /** A term as `toRentData` answers it, with `_id` and `vatRatio` (§37.4). */
-function termView(tenantId: string, term: number, fields: FakeRentTerm = {}): Record<string, unknown> {
+function termView(tenantId: string, term: number, fields: FakeRentTerm = {}, withEmailStatus = true): Record<string, unknown> {
   const vat = fields.vatRatio ?? 0;
   const gross = (amount: number) => (vat && amount > 0 ? Math.round(amount * (1 + vat) * 100) / 100 : amount);
   const promo = (fields.discounts ?? []).reduce((sum, d) => sum + d.amount, 0);
@@ -139,6 +144,7 @@ function termView(tenantId: string, term: number, fields: FakeRentTerm = {}): Re
     description: fields.description,
     vatRatio: vat,
     occupant: { _id: tenantId, name: 'not read by DE', contacts: [{ email: 'tenant@example.com' }] },
+    ...(withEmailStatus && fields.emailStatus !== undefined ? { emailStatus: fields.emailStatus } : {}),
   };
 }
 
@@ -235,7 +241,7 @@ export async function startFakeMre(realms: FakeRealm[]): Promise<FakeMre> {
       // `{ occupant, rents }`: the occupant as toOccupantData answers it, with personal data DE must not read.
       json({
         occupant: { _id: tenantId, name: 'not read by DE', contacts: [{ email: 'tenant@example.com', phone: '+49 30 0000000' }], street1: 'Musterweg 1' },
-        rents: terms.map((t) => termView(tenantId, t, realm?.rentTerms?.[`${tenantId}/${t}`])),
+        rents: terms.map((t) => termView(tenantId, t, realm?.rentTerms?.[`${tenantId}/${t}`], false)),
       });
       return;
     }

@@ -564,6 +564,7 @@ describe.skipIf(apiUrl === undefined)('MRE landlord API contract (pinned baselin
       expect(await client.readRentTerm(await token(), realmA, tenantId, '2027030100')).toEqual({
         amountDue: Money.of('800.00', 'EUR'),
         payments: [{ date: '2027-03-05', amount: Money.of('800.00', 'EUR'), type: 'transfer', reference: 'DE-RPR-contract' }],
+        notices: [],
       });
       expect(await client.readRentTerm(await token(), realmA, tenantId, '2028010100')).toBeUndefined();
     });
@@ -710,6 +711,7 @@ describe.skipIf(apiUrl === undefined)('MRE landlord API contract (pinned baselin
         term: '2099010100',
         amountDue: eur('800.00'),
         mre: { state: 'NOT_DUE', totalAmount: eur('800.00'), balance: eur('0.00'), payment: eur('0.00') },
+        notices: [],
       });
     });
 

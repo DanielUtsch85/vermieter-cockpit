@@ -515,6 +515,7 @@ export type {
   MreMonthReader,
   MreMonthRentView,
   MreTermStateView,
+  MreSentNoticeView,
   RejectReconciliation,
   SuggestReconciliations,
   MreStatus,

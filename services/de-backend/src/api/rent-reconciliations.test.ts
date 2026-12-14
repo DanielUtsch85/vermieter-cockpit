@@ -347,7 +347,11 @@ describe('GET /api/v1/rent-reconciliations/terms/{mreTenantId}/{mreRentTerm} (§
     reconciliations: [reconciliation],
     matchedTotal: eur('800.00'),
     mreStatus: 'AVAILABLE',
-    mre: { amountDue: eur('800.00'), payments: [{ date: '2027-01-05' as never, amount: eur('800.00'), type: 'transfer', reference: 'DE-RPR-x' }] },
+    mre: {
+      amountDue: eur('800.00'),
+      payments: [{ date: '2027-01-05' as never, amount: eur('800.00'), type: 'transfer', reference: 'DE-RPR-x' }],
+      notices: [{ document: 'invoice', sentAt: '2027-01-06T07:15:00.000Z' }],
+    },
     coverage: 'MATCHED',
     openAmount: eur('0.00'),
   };
@@ -373,6 +377,7 @@ describe('GET /api/v1/rent-reconciliations/terms/{mreTenantId}/{mreRentTerm} (§
       mre: {
         amountDue: { amount: '800.00', currency: 'EUR' },
         payments: [{ date: '2027-01-05', amount: { amount: '800.00', currency: 'EUR' }, type: 'transfer', reference: 'DE-RPR-x' }],
+        notices: [{ document: 'invoice', sentAt: '2027-01-06T07:15:00.000Z' }],
       },
       coverage: 'MATCHED',
       openAmount: { amount: '0.00', currency: 'EUR' },

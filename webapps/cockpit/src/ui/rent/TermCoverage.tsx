@@ -5,6 +5,7 @@ import { ReconciliationBadges, ReconciliationLink, TenantText, TermText, Transac
 import { IdText } from '../IdText';
 import { Link } from '../Link';
 import { tenantPath } from '../../routing';
+import { SENT_MEANING, SentNotices, TermDocuments, type ReadTermDocument } from './RentDocuments';
 
 /**
  * The coverage of one MRE rent term (api-design.md §37.2; ui-guide.md §6.6): DE's confirmed matches and MRE's own
@@ -12,7 +13,19 @@ import { tenantPath } from '../../routing';
  * their source said; MRE's `AVAILABLE`, `NOT_RETURNED` and `UNAVAILABLE` are three different texts, and without MRE's
  * amount due (`coverage = null`) nothing is said to be paid (§4.4: no invented 0,00 €).
  */
-export function TermCoverageView({ realmId, coverage: c }: { readonly realmId: string; readonly coverage: TermCoverageDto }) {
+export function TermCoverageView({
+  realmId,
+  coverage: c,
+  readDocument,
+  tenantName = '',
+}: {
+  readonly realmId: string;
+  readonly coverage: TermCoverageDto;
+  /** Reads the term's PDFs from MRE in the browser (§37.12 rule 3); without it no „Dokumente (PDF)“ is offered. */
+  readonly readDocument?: ReadTermDocument | undefined;
+  /** The Tenant's name from MRE's list in the browser, for the PDF's file name only; never shown on this page. */
+  readonly tenantName?: string;
+}) {
   return (
     <>
       <section aria-labelledby="termin" className="rounded-card border border-border bg-surface p-6">
@@ -76,10 +89,23 @@ export function TermCoverageView({ realmId, coverage: c }: { readonly realmId: s
                   ))}
                 </ul>
               )}
+              {/* §37.12 rule 2: MRE's read of one term carries the notices; the rent history shows them here. */}
+              <div className="mt-2">
+                <SentNotices notices={c.mre.notices} />
+                <p className="text-label text-muted">{SENT_MEANING}</p>
+              </div>
             </>
           )}
         </section>
       </div>
+      {c.mreStatus === 'AVAILABLE' && readDocument !== undefined && (
+        <section aria-labelledby="termin-dokumente" className="rounded-card border border-border bg-surface p-6">
+          <h2 id="termin-dokumente" className="mb-2 text-section font-semibold">
+            Dokumente aus MRE
+          </h2>
+          <TermDocuments read={readDocument} mreTenantId={c.mreTenantId} term={c.mreRentTerm} tenantName={tenantName} />
+        </section>
+      )}
       <section aria-labelledby="termin-deckung" className="rounded-card border border-border bg-surface p-6">
         <h2 id="termin-deckung" className="mb-2 text-section font-semibold">
           Deckung

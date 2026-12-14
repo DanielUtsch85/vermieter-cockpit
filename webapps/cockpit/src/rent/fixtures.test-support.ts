@@ -110,6 +110,8 @@ export function termCoverage(overrides: Partial<TermCoverageDto> = {}): TermCove
     mre: {
       amountDue: { amount: '850.00', currency: 'EUR' },
       payments: [{ date: '2026-03-02', amount: { amount: '850.00', currency: 'EUR' }, type: 'cash', reference: null }],
+      // §37.12 rule 2: a rent call recorded as sent; the time is late on 28.02 in UTC, already 01.03 in Berlin.
+      notices: [{ document: 'rentcall', sentAt: '2026-02-28T23:30:00.000Z' }],
     },
     coverage: 'PARTIALLY_MATCHED',
     openAmount: { amount: '50.00', currency: 'EUR' },
@@ -266,6 +268,7 @@ export function monthTerms(overrides: Partial<MonthTermsDto> = {}): MonthTermsDt
         coverage: 'UNMATCHED',
         openAmount: eurValue('650.00'),
         mre: { state: 'NOT_PAID', totalAmount: eurValue('650.00'), balance: eurValue('0.00'), payment: eurValue('0.00') },
+        notices: [],
       },
       {
         mreTenantId: TENANT,
@@ -277,6 +280,11 @@ export function monthTerms(overrides: Partial<MonthTermsDto> = {}): MonthTermsDt
         coverage: 'PARTIALLY_MATCHED',
         openAmount: eurValue('550.00'),
         mre: { state: 'PARTIALLY_PAID', totalAmount: eurValue('850.00'), balance: eurValue('0.00'), payment: eurValue('300.00') },
+        notices: [
+          { document: 'rentcall_reminder', sentAt: '2026-03-12T09:00:00.000Z' },
+          { document: 'rentcall_reminder', sentAt: '2026-03-08T09:00:00.000Z' },
+          { document: 'rentcall', sentAt: '2026-03-01T07:00:00.000Z' },
+        ],
       },
       {
         mreTenantId: TENANT,
@@ -288,6 +296,7 @@ export function monthTerms(overrides: Partial<MonthTermsDto> = {}): MonthTermsDt
         coverage: null,
         openAmount: null,
         mre: null,
+        notices: null,
       },
       {
         mreTenantId: TENANT_3,
@@ -299,6 +308,7 @@ export function monthTerms(overrides: Partial<MonthTermsDto> = {}): MonthTermsDt
         coverage: 'OVERPAID',
         openAmount: eurValue('-100.00'),
         mre: { state: 'PAID', totalAmount: eurValue('800.00'), balance: eurValue('0.00'), payment: eurValue('900.00') },
+        notices: [],
       },
       {
         mreTenantId: TENANT_4,
@@ -311,6 +321,7 @@ export function monthTerms(overrides: Partial<MonthTermsDto> = {}): MonthTermsDt
         openAmount: eurValue('0.00'),
         // MRE counts an old debt of 700.00 in (§37.9 edge case 3): partially paid laut MRE, matched laut Bankabgleich.
         mre: { state: 'PARTIALLY_PAID', totalAmount: eurValue('1400.00'), balance: eurValue('700.00'), payment: eurValue('700.00') },
+        notices: [],
       },
     ],
     totals: { amountDue: eurValue('3000.00'), matchedTotal: eurValue('1900.00'), openAmount: eurValue('1200.00'), overpaidAmount: eurValue('100.00') },

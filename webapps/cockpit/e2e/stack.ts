@@ -135,10 +135,14 @@ export async function seedStack(): Promise<Seed> {
     call(base, method, path, { ...init, token: await token(admin), realm: realmW.id });
   const property = idOf(await inW(MRE, 'POST', '/properties', { json: { type: 'apartment', name: PROPERTY_NAME, surface: 60, price: 700 } }), '_id');
   await inW(MRE, 'POST', '/properties', { json: { type: 'apartment', name: SECOND_PROPERTY_NAME, surface: 45, price: 500 } });
+  // A monthly lease type: MRE's PDFs read the term's length from it (§37.12), and answer 404 for a Tenant without one.
+  const lease = idOf(await inW(MRE, 'POST', '/leases', { json: { name: 'E2E Vertrag', numberOfTerms: 12, timeRange: 'months', active: true } }), '_id');
   // A lease from October 2026: MRE generates its monthly terms, each due 700,00 rent plus 150,00 charges.
   const tenant = await inW(MRE, 'POST', '/tenants', {
     json: {
       name: 'E2E Mieterin',
+      leaseId: lease,
+      frequency: 'months',
       beginDate: '01/10/2026',
       endDate: '30/09/2027',
       properties: [{ propertyId: property, rent: 700, expenses: [{ title: 'Nebenkosten', amount: 150, beginDate: '01/10/2026', endDate: '30/09/2027' }] }],

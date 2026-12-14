@@ -261,7 +261,7 @@ export function createRentFake(ctx: RentContext) {
         reconciliations: recs,
         matchedTotal,
         mreStatus: 'AVAILABLE',
-        mre: { amountDue: known.amountDue, payments: known.payments },
+        mre: { amountDue: known.amountDue, payments: known.payments, notices: [] },
         coverage,
         openAmount,
       }),
