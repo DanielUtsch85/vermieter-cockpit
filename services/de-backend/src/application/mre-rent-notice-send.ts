@@ -177,9 +177,10 @@ export function sendRentNotice(deps: {
       throw error;
     }
     if (sent.kind === 'NOT_SENT') return finish(answerOf('NOT_SENT', sentAt));
-    if (sent.kind === 'FAILED') return finish({ kind: 'MRE_SEND_FAILED' });
 
-    // SENT, or no answer (a mail may have left): verify by reading the term again.
+    // SENT, MRE's failure or no answer: verify by reading the term again. A failure is verified too: MRE's emailer sends
+    // to every contact address with Promise.all and records each mail at once, so one address refused after another was
+    // sent answers 500 or an error entry although a mail left (review on #493).
     let after: MreRentTermView | undefined;
     try {
       after = await deps.readTerm(authorizationHeader, realm, request.mreTenantId, request.term);
@@ -188,6 +189,10 @@ export function sendRentNotice(deps: {
       after = undefined;
     }
     const recorded = after !== undefined && countOf(after, request.document) > countOf(before, request.document);
+    if (sent.kind === 'FAILED') {
+      // Only an unchanged count proves nothing left; a new sending or an unreadable term is UNKNOWN, never „not sent“.
+      return finish(after !== undefined && !recorded ? { kind: 'MRE_SEND_FAILED' } : answerOf('UNKNOWN', sentAt));
+    }
     if (recorded) return finish(answerOf('SENT', sentAt));
     return finish(answerOf(sent.kind === 'SENT' ? 'NOT_RECORDED' : 'UNKNOWN', sentAt));
   };

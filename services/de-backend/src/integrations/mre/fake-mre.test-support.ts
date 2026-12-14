@@ -110,9 +110,10 @@ export type FakePatchFault = 'FAIL' | 'DROP_ANSWER';
 /**
  * Switches for the next `POST /emails`, taken in order: `FAIL` answers `500`; `ERROR_ENTRY` answers `200` with MRE's
  * error entry; `DROP_ANSWER` records the sending and drops the answer; `DROP_UNSENT` drops the answer, nothing sent;
- * `UNRECORDED` answers a real sending without recording it in the term's `emailStatus`.
+ * `UNRECORDED` answers a real sending without recording it in the term's `emailStatus`; `FAIL_RECORDED` records the
+ * sending and answers `500` all the same (MRE's emailer: one contact sent and recorded, another refused, review on #493).
  */
-export type FakeEmailFault = 'FAIL' | 'ERROR_ENTRY' | 'DROP_ANSWER' | 'DROP_UNSENT' | 'UNRECORDED';
+export type FakeEmailFault = 'FAIL' | 'ERROR_ENTRY' | 'DROP_ANSWER' | 'DROP_UNSENT' | 'UNRECORDED' | 'FAIL_RECORDED';
 
 /** The fields `propertymanager.update` sets (the Property schema, `services/common/src/collections/property.ts`). */
 const PROPERTY_FIELDS = ['type', 'name', 'description', 'surface', 'price', 'phone', 'digicode', 'address'];
@@ -441,6 +442,10 @@ export async function startFakeMre(realms: FakeRealm[]): Promise<FakeMre> {
           const status = (stored.emailStatus ?? {}) as Record<string, unknown>;
           const sendings = Array.isArray(status[document]) ? (status[document] as unknown[]) : [];
           stored.emailStatus = { ...status, [document]: [{ sentTo: 'tenant@example.com', sentDate: new Date().toISOString() }, ...sendings] };
+        }
+        if (fault === 'FAIL_RECORDED') {
+          res.writeHead(500).end('Internal Server Error');
+          return;
         }
         if (fault === 'DROP_ANSWER') {
           res.destroy();

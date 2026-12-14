@@ -179,6 +179,18 @@ describe.skipIf(databaseUrl === undefined)('sending a rent notice through the DE
     expect(mre.emails).toHaveLength(1);
   });
 
+  it('MRE’s 500 after one contact was sent and recorded: UNKNOWN, not 502; a replay sends nothing', async () => {
+    mre.emailFaults.push('FAIL_RECORDED');
+    const unclear = await send();
+    expect(unclear.status).toBe(200);
+    expect(await unclear.json()).toMatchObject({ outcome: 'UNKNOWN' });
+    const replay = await send();
+    expect(replay.status).toBe(200);
+    expect(replay.headers.get('idempotent-replayed')).toBe('true');
+    expect(await replay.json()).toMatchObject({ outcome: 'UNKNOWN' });
+    expect(mre.emails).toHaveLength(1);
+  });
+
   it('the Tenant of another Realm: 404 and nothing sent', async () => {
     const other = await fetch(`${baseOn}/api/v1/mre-rent-notices/send`, {
       method: 'POST',

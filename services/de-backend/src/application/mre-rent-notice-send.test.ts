@@ -234,12 +234,26 @@ describe('sendRentNotice (§37.12 rule 4)', () => {
     expect(w.audits).toEqual([{ outcome: 'NOT_SENT', lateResult: false }]);
   });
 
-  it('FAILED: 502 MRE_SEND_FAILED, recorded so a replay answers the same and never sends again', async () => {
+  it('FAILED with the count unchanged on the verify read: 502 MRE_SEND_FAILED, recorded so a replay never sends again', async () => {
     const w = world({ sends: [{ kind: 'FAILED' }] });
     await expect(w.run()).rejects.toBeInstanceOf(MreSendFailedError);
     await expect(w.run()).rejects.toBeInstanceOf(MreSendFailedError);
-    expect(w.mre.filter((call) => call.startsWith('send'))).toHaveLength(1);
+    expect(w.mre).toEqual(['read', 'send:rentcall', 'read']);
     expect(w.audits).toEqual([{ outcome: 'MRE_SEND_FAILED', lateResult: false }]);
+  });
+
+  it('FAILED although MRE recorded a new sending (one of two contacts refused): UNKNOWN, never „not sent“; a replay never sends', async () => {
+    const after = termWith([notice('rentcall', AT.toISOString()), notice('rentcall_reminder', '2027-01-20T08:00:00.000Z')]);
+    const w = world({ sends: [{ kind: 'FAILED' }], reads: ['CURRENT', after] });
+    await expect(w.run()).resolves.toEqual(answer('UNKNOWN'));
+    await expect(w.run()).resolves.toEqual(answer('UNKNOWN', true));
+    expect(w.mre.filter((call) => call.startsWith('send'))).toHaveLength(1);
+    expect(w.audits).toEqual([{ outcome: 'UNKNOWN', lateResult: false }]);
+  });
+
+  it('FAILED and the verify read fails or finds no term: UNKNOWN', async () => {
+    await expect(world({ sends: [{ kind: 'FAILED' }], reads: ['CURRENT', new Error('MRE gone')] }).run()).resolves.toEqual(answer('UNKNOWN'));
+    await expect(world({ sends: [{ kind: 'FAILED' }], reads: ['CURRENT', 'NONE'] }).run()).resolves.toEqual(answer('UNKNOWN'));
   });
 
   it('SENT without a new record in MRE: NOT_RECORDED', async () => {
