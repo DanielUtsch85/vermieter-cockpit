@@ -156,3 +156,5 @@ export type {
 } from './debt.js';
 export { planClose } from './close.js';
 export type { CloseLoanOutcome, ClosePlan, CloseRequest, SplitAfterClosing } from './close.js';
+export { INSTALMENT_STATUSES, instalmentsInYear } from './instalments.js';
+export type { AmbiguousInstalment, InstalmentStatus, Instalments } from './instalments.js';

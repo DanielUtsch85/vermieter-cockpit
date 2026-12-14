@@ -7,6 +7,7 @@ import {
   MAX_COMPARISON_SOURCE_REFERENCES,
   MAX_DEVIATION_REASON_LENGTH,
   allocationFlagsOf,
+  comparisonDeviation,
   comparisonLandShare,
   shareOf,
   type CreateLandBuildingAllocation,
@@ -184,6 +185,8 @@ export function toDto(a: LandBuildingAllocation) {
             buildingValue: c.buildingValue.toJSON(),
             sourceReferences: c.sourceReferences,
             landShare: comparisonLandShare(c),
+            // §58Y Part A: shown beside the shares, also within the threshold; never read by the warning.
+            ...comparisonDeviation(a.totalAllocableAmount, a.landAmount, c),
           },
     deviationReason,
     flags: allocationFlagsOf(a),

@@ -1,8 +1,11 @@
 import {
+  instalmentsInYear,
+  loanSchedule,
   paymentsInYear,
   remainingDebt,
   statementFingerprint,
   statementViews,
+  type Instalments,
   type LoanDebtRepository,
   type OutsideLettingPayments,
   type PropertyPayments,
@@ -97,18 +100,27 @@ export type GetLoanPayments = (input: {
   readonly loanId: string;
   readonly year: number;
   readonly perProperty: boolean;
-}) => Promise<YearPayments & { readonly items?: readonly PropertyPayments[]; readonly outsideLetting?: OutsideLettingPayments | null }>;
+}) => Promise<
+  YearPayments & {
+    readonly instalments: Instalments;
+    readonly items?: readonly PropertyPayments[];
+    readonly outsideLetting?: OutsideLettingPayments | null;
+  }
+>;
 
 export function getLoanPayments(deps: Deps): GetLoanPayments {
+  const now = deps.now ?? (() => new Date());
   return async ({ principal, loanId, year, perProperty }) => {
     const inputs = await deps.repository.debtInputs(loanId, principal.mreRealmId);
     if (inputs === undefined) throw new LoanNotFoundError(loanId);
     const outcome = paymentsInYear(inputs, year, perProperty);
+    // §58Y Part C: the interest instalments of the year against the plan (informative; the same at both levels).
+    const instalments = () => instalmentsInYear(loanSchedule(inputs.loan, inputs.periods).entries, inputs.periods, inputs.splits, year, businessDayOf(now()));
     switch (outcome.kind) {
       case 'LOAN_LEVEL':
-        return outcome.payments;
+        return { ...outcome.payments, instalments: instalments() };
       case 'PER_PROPERTY':
-        return { ...outcome.payments, items: outcome.items, outsideLetting: outcome.outsideLetting };
+        return { ...outcome.payments, instalments: instalments(), items: outcome.items, outsideLetting: outcome.outsideLetting };
       case 'LOAN_NOT_ACTIVE':
         throw new LoanNotActiveError(loanId, outcome.status);
       case 'LOAN_NOT_ALLOCATED':

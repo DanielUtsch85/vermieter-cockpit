@@ -91,6 +91,18 @@ function withoutItemFlagLevels(body: unknown, seen: { count: number }): unknown 
   return walk(body, true);
 }
 
+/**
+ * §58Y Part C (VC-X-99 P9, Entscheidung des Projektinhabers, 2026-12-14, after this record): the payments read answers
+ * `instalments` beside the payments. The record is kept as recorded before 0077; here `instalments` is removed from each
+ * payments body and counted, each with a status of §58Y.
+ */
+function withoutInstalments(body: unknown, seen: { count: number }): unknown {
+  const { instalments, ...rest } = body as { instalments?: { status?: string } };
+  expect(['AS_PLANNED', 'FEWER_THAN_PLANNED', 'MORE_THAN_PLANNED', 'FEWER_AND_MORE', 'NO_SCHEDULE']).toContain(instalments?.status);
+  seen.count += 1;
+  return rest;
+}
+
 /** Removes the new keys where they are `null`; counts them, so the test can show they were answered. */
 function withoutNewNulls(value: unknown, seen: { count: number }): unknown {
   if (Array.isArray(value)) return value.map((x) => withoutNewNulls(x, seen));
@@ -313,10 +325,15 @@ describe.skipIf(databaseUrl === undefined)('existing allocation sets unchanged b
     }
     const seen = { count: 0 };
     const levels = { count: 0 };
+    const instalments = { count: 0 };
     const after = Object.fromEntries(
       Object.entries(withoutNewNulls(now, seen) as Record<string, { status: number; body: unknown }>).map(([key, r]) => [
         key,
-        key.startsWith('view ') ? { ...r, body: withoutItemFlagLevels(r.body, levels) } : r,
+        key.startsWith('view ')
+          ? { ...r, body: withoutItemFlagLevels(r.body, levels) }
+          : key.startsWith('payments ') && r.status === 200
+            ? { ...r, body: withoutInstalments(r.body, instalments) }
+            : r,
       ]),
     );
     const before = JSON.parse(readFileSync(golden, 'utf8')) as Record<string, unknown>;
@@ -326,6 +343,8 @@ describe.skipIf(databaseUrl === undefined)('existing allocation sets unchanged b
     expect(seen.count).toBeGreaterThan(50);
     // The item flags of the views carry their level (the price key's flag on the Loan items among them).
     expect(levels.count).toBeGreaterThan(0);
+    // Every payments read answers its instalments (§58Y Part C).
+    expect(instalments.count).toBe(Object.entries(before).filter(([k, r]) => k.startsWith('payments ') && (r as { status: number }).status === 200).length);
     // The record itself proves its case: the odd cent, the part change's fingerprint, the price key's flag, the VOID set.
     const text = JSON.stringify(before);
     for (const needle of ['"amount":"33.34"', 'PROPERTY_PART_CHANGED', 'changeFingerprint', 'LOAN_ALLOCATION_BY_PURCHASE_PRICE_TO_VERIFY', '"status":"VOID"'])

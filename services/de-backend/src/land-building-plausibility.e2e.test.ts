@@ -83,9 +83,11 @@ describe.skipIf(databaseUrl === undefined)('the plausibility warning on the allo
         allocationLandShare: '0.1000',
         comparisonLandShare: '0.3000',
         deviation: '0.2000',
+        relativeDeviation: '0.6667',
         direction: 'LAND_SHARE_LOWER',
       });
-      expect(e1.comparison).toEqual({ ...comparison, landShare: '0.3000' });
+      // §58Y Part A (VC-X-99 P1): the deviation, relative to the comparison's land share, and its direction on the comparison.
+      expect(e1.comparison).toEqual({ ...comparison, landShare: '0.3000', deviation: '0.2000', relativeDeviation: '0.6667', direction: 'LAND_SHARE_LOWER' });
       at('2027-02-01');
       const c1 = await component(p.building);
       expect(c1.flags.map((f: Json) => f.code)).toContain(DEVIATES);
@@ -136,6 +138,11 @@ describe.skipIf(databaseUrl === undefined)('the plausibility warning on the allo
       expect(exported.map((x: Json) => [x.allocationId, x.comparison.landShare, x.deviationReason, x.flags[0].level])).toEqual([
         [e2.allocationId, '0.3000', REASON, 'INFORMATIVE'],
         [e1.allocationId, '0.3000', null, 'OPEN'],
+      ]);
+      // §58Y Part A: the export carries the derived display fields of the comparison too.
+      expect(exported.map((x: Json) => [x.comparison.relativeDeviation, x.comparison.direction])).toEqual([
+        ['0.6667', 'LAND_SHARE_LOWER'],
+        ['0.6667', 'LAND_SHARE_LOWER'],
       ]);
 
       // E2′: the same replacement without reviewState: stored UNREVIEWED (§27.3), the flag informative, no figure.

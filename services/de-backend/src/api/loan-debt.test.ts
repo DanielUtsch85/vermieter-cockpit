@@ -205,6 +205,17 @@ describe('GET /api/v1/loans/{id}/remaining-debt', () => {
   });
 });
 
+const INSTALMENTS = {
+  status: 'FEWER_AND_MORE' as const,
+  paymentIntervalMonths: 3,
+  expected: 4,
+  booked: 3,
+  missing: ['2027-10-31' as never],
+  extra: [{ paymentDate: '2027-07-31' as never, transactionIds: ['t-5'] }],
+  ambiguous: [],
+  asOf: '2028-01-15' as never,
+};
+
 describe('GET /api/v1/loans/{id}/payments', () => {
   it('200 Loan level and per property', async () => {
     const base = await start({
@@ -214,6 +225,7 @@ describe('GET /api/v1/loans/{id}/payments', () => {
           interest: 853n,
           principal: 59_147n,
           payments: 2,
+          instalments: INSTALMENTS,
           ...(perProperty ? { items: [{ propertyReferenceId: 'p-a', interest: 853n, principal: 59_147n }] } : {}),
         }),
       },
@@ -224,8 +236,11 @@ describe('GET /api/v1/loans/{id}/payments', () => {
       interest: { amount: '8.53', currency: 'EUR' },
       principal: { amount: '591.47', currency: 'EUR' },
       payments: 2,
+      // §58Y Part C: the same object at both levels, passed through as the command gives it.
+      instalments: INSTALMENTS,
     });
     expect(await (await call(base, 'GET', `/loans/${LOAN}/payments?year=2027&perProperty=true`)).json()).toMatchObject({
+      instalments: INSTALMENTS,
       items: [{ propertyReferenceId: 'p-a', interest: { amount: '8.53', currency: 'EUR' }, principal: { amount: '591.47', currency: 'EUR' } }],
     });
   });
@@ -238,6 +253,7 @@ describe('GET /api/v1/loans/{id}/payments', () => {
           interest: 853n,
           principal: 59_147n,
           payments: 2,
+          instalments: INSTALMENTS,
           ...(perProperty
             ? {
                 items: [{ propertyReferenceId: 'p-a', interest: 800n, principal: 50_000n }],
@@ -248,7 +264,8 @@ describe('GET /api/v1/loans/{id}/payments', () => {
       },
     });
     const money = (amount: string) => `{"amount":"${amount}","currency":"EUR"}`;
-    const head = (year: number) => `{"loanId":"${LOAN}","year":${year},"interest":${money('8.53')},"principal":${money('591.47')},"payments":2`;
+    const head = (year: number) =>
+      `{"loanId":"${LOAN}","year":${year},"interest":${money('8.53')},"principal":${money('591.47')},"payments":2,"instalments":${JSON.stringify(INSTALMENTS)}`;
     const items = `"items":[{"propertyReferenceId":"p-a","interest":${money('8.00')},"principal":${money('500.00')}}]`;
     expect(await (await call(base, 'GET', `/loans/${LOAN}/payments?year=2027`)).text()).toBe(`${head(2027)}}`);
     expect(await (await call(base, 'GET', `/loans/${LOAN}/payments?year=2027&perProperty=true`)).text()).toBe(`${head(2027)},${items},"outsideLetting":null}`);

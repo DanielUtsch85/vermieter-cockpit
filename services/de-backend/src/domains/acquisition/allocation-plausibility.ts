@@ -84,6 +84,33 @@ export function comparisonLandShare(c: AllocationComparison): string {
   return fourPlaces(centsOf(c.landValue), centsOf(c.landValue) + centsOf(c.buildingValue));
 }
 
+/** §58Y Part A: the deviation of a comparison, shown beside the land shares; never read by the decision. */
+export interface ComparisonDeviation {
+  /** `cL − aL` in share points, four places half-even, signed (positive: the allocation's land share is lower). */
+  readonly deviation: string;
+  /** `(cL − aL) / cL`, four places half-even, signed like `deviation`; `null` when the comparison has no land value. */
+  readonly relativeDeviation: string | null;
+  /** `null` when the shares are exactly equal. */
+  readonly direction: DeviationDirection | null;
+}
+
+/**
+ * §58Y Part A (VC-X-99 P1; Entscheidung des Projektinhabers, 2026-12-13 and 2026-12-14): the relative deviation of the
+ * land value, `difference / (cLand · total)` with `difference = cLand · total − land · cSum` exactly in cents.
+ */
+export function comparisonDeviation(totalAllocable: Money, landAmount: Money, c: AllocationComparison): ComparisonDeviation {
+  const total = centsOf(totalAllocable);
+  const land = centsOf(landAmount);
+  const cLand = centsOf(c.landValue);
+  const cSum = cLand + centsOf(c.buildingValue);
+  const difference = cLand * total - land * cSum;
+  return {
+    deviation: fourPlaces(difference, total * cSum),
+    relativeDeviation: cLand === 0n ? null : fourPlaces(difference, cLand * total),
+    direction: difference > 0n ? 'LAND_SHARE_LOWER' : difference < 0n ? 'LAND_SHARE_HIGHER' : null,
+  };
+}
+
 /** `DE_LAND_BUILDING_PLAUSIBILITY` on `date`, or `undefined` without a version (then no flag of either code). */
 export function plausibilityRuleOn(registry: RuleRegistry, date: BusinessDate): RuleVersion<LandBuildingPlausibilityParameters> | undefined {
   return registry.select(LAND_BUILDING_PLAUSIBILITY, date) as RuleVersion<LandBuildingPlausibilityParameters> | undefined;
@@ -128,6 +155,8 @@ export function plausibilityFlags(a: PlausibilitySubject, registry: RuleRegistry
     allocationLandShare: fourPlaces(land, total),
     comparisonLandShare: fourPlaces(cLand, cSum),
     deviation: fourPlaces(difference, total * cSum),
+    // §58Y Part A: shown beside, never read by the decision above.
+    relativeDeviation: cLand === 0n ? null : fourPlaces(difference, cLand * total),
     threshold: p.landShareDeviation,
     direction,
     reasonGiven,

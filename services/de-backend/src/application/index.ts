@@ -318,6 +318,7 @@ export {
   COMPARISON_METHODS,
   MAX_COMPARISON_SOURCE_REFERENCES,
   MAX_DEVIATION_REASON_LENGTH,
+  comparisonDeviation,
   comparisonLandShare,
   shareOf,
 } from '../domains/acquisition/index.js';

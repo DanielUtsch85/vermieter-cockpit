@@ -95,6 +95,7 @@ export {
   LAND_BUILDING_PLAUSIBILITY,
   MAX_COMPARISON_SOURCE_REFERENCES,
   MAX_DEVIATION_REASON_LENGTH,
+  comparisonDeviation,
   comparisonLandShare,
   deviationIsOpen,
   plausibilityFlags,

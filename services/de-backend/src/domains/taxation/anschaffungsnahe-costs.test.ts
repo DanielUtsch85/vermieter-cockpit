@@ -111,10 +111,11 @@ describe('the anschaffungsnahe check with unclassified acquisition costs (§59D)
   it('all classified: as before, one basis, final when nothing else holds it (OWNERSHIP_TRANSFER in: 201,000.00, threshold 30,150.00)', () => {
     const classified = [transferTax, other(confirmedAs('OWNERSHIP_TRANSFER', 'ADVISOR_CONFIRMED'))];
     const below = check('30150.00', classified);
-    expect([below.status, below.final, below.flags, below.threshold, below.thresholdWithUnclassified]).toEqual([
+    // §58Y Part B: exactly 15 % is not above and carries the informative pre-warning (0.00 left); nothing else changes.
+    expect([below.status, below.final, below.flags.map((f) => f.code), below.threshold, below.thresholdWithUnclassified]).toEqual([
       'NOT_ABOVE_THRESHOLD',
       true,
-      [],
+      ['ANSCHAFFUNGSNAHE_APPROACHING_THRESHOLD'],
       '30150.00',
       null,
     ]);

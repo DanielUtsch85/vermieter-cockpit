@@ -22,6 +22,7 @@ import {
   type MissingStatement,
   type UnjudgedLine,
 } from './anschaffungsnahe-hausgeld.js';
+import { withPreWarning, type PreWarningDetails } from './anschaffungsnahe-pre-warning.js';
 import { partInWindow, performedOutside, type Performance } from './performance.js';
 import { ANSCHAFFUNGSNAHE, type AnschaffungsnaheParameters } from './rules/de-anschaffungsnahe.js';
 import type { TreatmentPart } from './treatment-parts.js';
@@ -187,7 +188,9 @@ export type CheckFlag =
     }
   | { readonly code: 'PARTIAL_ACQUISITION'; readonly details: { readonly acquiredShare: string } }
   /** §58K (VC-X-34): open; the same code and details as §59A's component reason. */
-  | { readonly code: 'TRANSFER_DATE_MISSING'; readonly details: { readonly contractDate: BusinessDate } };
+  | { readonly code: 'TRANSFER_DATE_MISSING'; readonly details: { readonly contractDate: BusinessDate } }
+  /** §58Y Part B (VC-X-99 P4): informative, never in `review`. */
+  | { readonly code: 'ANSCHAFFUNGSNAHE_APPROACHING_THRESHOLD'; readonly details: PreWarningDetails };
 
 export interface CheckBasis {
   readonly allocationId: string;
@@ -536,7 +539,8 @@ export function checkAnschaffungsnahe(
   const computable = status !== 'NOT_COMPUTABLE';
   const percentOf = (sum: bigint) => (computable && basisCents > 0n ? decimalOf(divideHalfEven(sum * n * 10_000n, d * basisCents), 2) : null);
   const sources = summed.map((x) => entry(x.s, 'SUMMED', x));
-  return {
+  // §58Y Part B: the informative pre-warning, read from the finished check.
+  return withPreWarning({
     acquisitionId: acquisition.id,
     propertyReferenceId: acquisition.propertyReferenceId,
     acquisitionStatus: acquisition.status,
@@ -576,7 +580,7 @@ export function checkAnschaffungsnahe(
           : null,
     final,
     flags,
-  };
+  });
 }
 
 /** Trailing zeros beyond the cents dropped: `"29700.0000"` → `"29700.00"`, `"0.1250"` → `"0.125"`. */
