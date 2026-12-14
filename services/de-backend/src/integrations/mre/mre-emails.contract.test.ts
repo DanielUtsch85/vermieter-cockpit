@@ -26,16 +26,31 @@ if (apiUrl === undefined && process.env['REQUIRE_MRE_CONTRACT'] === '1') {
 }
 
 const idContract = z.object({ _id: z.string().regex(/^[0-9a-f]{24}$/) });
-/** One entry of MRE's answer to `POST /emails` (emailmanager.js at 479d0ad), as far as this test reads it. */
+/**
+ * One entry of MRE's answer to `POST /emails`, in the form MRE really gives it at 479d0ad (measured in CI, #489):
+ * `services/api/src/managers/emailmanager.js` builds `{ name, tenantId, document, term, ...status }` where `status` is
+ * the ARRAY the emailer answers (one element per distinct contact address of the Tenant), so the spread yields the keys
+ * `"0"`, `"1"`, … next to `name`. Each numbered element is `{ document, tenantId, term, email, status }`; `email` is the
+ * recipient (`test@example.com` while the switch is off, the Tenant's address while it is on). A failed Tenant has
+ * `error` instead, whose `message` names the Tenant.
+ *
+ * DE (code PR (4)) may read only `"0".status.id` (`<devid>` = not sent) and whether `error` is there. It must never
+ * read, keep, log or audit `name`, `email`, `status.to`, `status.message` or `error.message`: they carry the Tenant's name
+ * and address (§37.12 rule 4 and the addition to question 10).
+ */
+const recipientResult = z
+  .object({ document: z.string(), tenantId: z.string(), term: z.number(), email: z.string(), status: z.object({ id: z.string() }).passthrough() })
+  .strict();
 const sendingEntry = z
   .object({
+    name: z.string(),
     tenantId: z.string(),
     document: z.string(),
     term: z.number(),
-    status: z.object({ id: z.string() }).passthrough().optional(),
-    error: z.unknown().optional(),
+    '0': recipientResult.optional(),
+    error: z.object({ status: z.number(), message: z.string() }).optional(),
   })
-  .passthrough();
+  .strict();
 const caughtList = z.object({
   messages: z.array(z.object({ ID: z.string(), To: z.array(z.object({ Address: z.string() })), Subject: z.string() }).passthrough()),
 });
@@ -174,8 +189,21 @@ describe.skipIf(apiUrl === undefined)(`MRE POST /emails contract (pinned baselin
       expect(res.status).toBe(200);
       const entries = z.array(sendingEntry).parse(res.json);
       expect(entries).toHaveLength(1);
-      expect(entries[0]).toMatchObject({ tenantId: first, document: 'invoice', term: Number(february), status: { id: '<devid>' } });
-      expect(entries[0]?.error).toBeUndefined();
+      // The measured shape: the Tenant's name at the top, the emailer's result under "0" (one recipient while the switch
+      // is off: the emailer replaces the Tenant's addresses by test@example.com).
+      expect(entries[0]).toEqual({
+        name: 'Erika Beispiel (synthetisch)',
+        tenantId: first,
+        document: 'invoice',
+        term: Number(february),
+        '0': {
+          document: 'invoice',
+          tenantId: first,
+          term: Number(february),
+          email: 'test@example.com',
+          status: expect.objectContaining({ id: '<devid>', to: 'test@example.com' }),
+        },
+      });
       // The gate case of the overlay: the Realm has a mail account, the switch says 'false', no mail leaves.
       expect(await caughtFor(firstAddress)).toEqual([]);
       const client = new HttpMreClient({ apiBaseUrl: base, timeoutMs: 5000 });
@@ -204,8 +232,15 @@ describe.skipIf(apiUrl === undefined)(`MRE POST /emails contract (pinned baselin
       const res = await send({ document: 'invoice', tenantIds: [first, noLease], terms: [february, february], year: 2025, month: 2 }, realmA);
       expect(res.status).toBe(500);
       const entries = z.array(sendingEntry).parse(res.json);
-      expect(entries.find((e) => e.tenantId === first)).toMatchObject({ status: { id: '<devid>' } });
-      expect(entries.find((e) => e.tenantId === noLease)?.error).toBeDefined();
+      expect(entries.find((e) => e.tenantId === first)?.['0']?.status.id).toBe('<devid>');
+      // The failed Tenant: no "0", and an error whose message names the Tenant (never to be logged by DE).
+      expect(entries.find((e) => e.tenantId === noLease)).toEqual({
+        name: 'Ohne Vertrag (synthetisch)',
+        tenantId: noLease,
+        document: 'invoice',
+        term: Number(february),
+        error: { status: 500, message: 'Something went wrong when sending the email to Ohne Vertrag (synthetisch)' },
+      });
       expect(await caughtFor(noLeaseAddress)).toEqual([]);
     }, 60_000);
   });
@@ -219,8 +254,11 @@ describe.skipIf(apiUrl === undefined)(`MRE POST /emails contract (pinned baselin
       const entries = z.array(sendingEntry).parse(res.json);
       expect(entries).toHaveLength(1);
       expect(entries[0]?.error).toBeUndefined();
-      expect(entries[0]?.status?.id).toBeDefined();
-      expect(entries[0]?.status?.id).not.toBe('<devid>');
+      // One contact address, so one recipient under "0", now the Tenant's own address, and a real message id.
+      expect(Object.keys(entries[0] ?? {}).sort()).toEqual(['0', 'document', 'name', 'tenantId', 'term']);
+      expect(entries[0]?.['0']?.email).toBe(firstAddress);
+      expect(entries[0]?.['0']?.status.id).not.toBe('<devid>');
+      expect(entries[0]?.['0']?.status.id).not.toBe('');
 
       const caught = await caughtFor(firstAddress);
       expect(caught).toHaveLength(1);
