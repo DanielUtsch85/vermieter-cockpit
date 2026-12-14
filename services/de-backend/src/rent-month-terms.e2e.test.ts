@@ -46,8 +46,20 @@ const realmA: FakeRealm = {
   ],
   rents: { [PAID]: [2027010100, 2027020100], [OPEN]: [2027020100], [OVER]: [2027020100] },
   // OPEN's term is paid in MRE through a carried credit while DE matched nothing (§37.9 edge case 2).
-  rentTerms: { [`${OPEN}/2027020100`]: { totalWithoutBalanceAmount: 650, balance: -650 } },
+  rentTerms: {
+    [`${OPEN}/2027020100`]: { totalWithoutBalanceAmount: 650, balance: -650 },
+    // A reminder MRE recorded as sent to PAID (§37.12 rule 2): DE keeps the template and the time, never `sentTo`.
+    [`${PAID}/2027020100`]: {
+      emailStatus: {
+        status: { rentcall_reminder: true },
+        last: { rentcall_reminder: { sentTo: 'mieter@example.com', sentDate: '2027-02-10T08:00:00.000Z' } },
+        count: { rentcall_reminder: 1 },
+        rentcall_reminder: [{ sentTo: 'mieter@example.com', sentDate: '2027-02-10T08:00:00.000Z' }],
+      },
+    },
+  },
 };
+const REMINDED = { notices: [{ document: 'rentcall_reminder', sentAt: '2027-02-10T08:00:00.000Z' }] };
 const realmB: FakeRealm = { _id: REALM_B, name: 'B', members: member, applications: [], tenants: [{ _id: TENANT_B }], rents: { [TENANT_B]: [2027020100] } };
 
 describe.skipIf(databaseUrl === undefined)('the month overview end to end (§37.8)', () => {
@@ -148,6 +160,7 @@ describe.skipIf(databaseUrl === undefined)('the month overview end to end (§37.
     coverage: 'UNMATCHED',
     openAmount: eur('800.00'),
     mre: notPaid('800.00'),
+    notices: [],
     ...over,
   });
   const openByCredit = {
@@ -169,7 +182,7 @@ describe.skipIf(databaseUrl === undefined)('the month overview end to end (§37.
     expect(await res.json()).toEqual({
       month: '2027-02',
       mreStatus: 'AVAILABLE',
-      items: [term(PAID, '2027020100', {}), term(OPEN, '2027020100', openByCredit), term(OVER, '2027020100', {})],
+      items: [term(PAID, '2027020100', REMINDED), term(OPEN, '2027020100', openByCredit), term(OVER, '2027020100', {})],
       totals: totals('2250.00', '0.00', '2250.00', '0.00'),
     });
     expect(await audits()).toBe(writes);
@@ -190,7 +203,7 @@ describe.skipIf(databaseUrl === undefined)('the month overview end to end (§37.
         // Paid laut MRE, open laut Bankabgleich: MRE's state never feeds the coverage.
         term(OPEN, '2027020100', openByCredit),
         term(OVER, '2027020100', { matchedTotal: eur('900.00'), reconciliationCount: 1, coverage: 'OVERPAID', openAmount: eur('-100.00') }),
-        term(PAID, '2027020100', { matchedTotal: eur('800.00'), reconciliationCount: 2, coverage: 'MATCHED', openAmount: eur('0.00') }),
+        term(PAID, '2027020100', { matchedTotal: eur('800.00'), reconciliationCount: 2, coverage: 'MATCHED', openAmount: eur('0.00'), ...REMINDED }),
       ],
       // The overpayment of 100.00 is shown on its own and never offsets OPEN's 650.00.
       totals: totals('2250.00', '1700.00', '650.00', '100.00'),
@@ -208,7 +221,7 @@ describe.skipIf(databaseUrl === undefined)('the month overview end to end (§37.
   it('UNAVAILABLE when MRE is down: no MRE term, DE matched terms with null figures; Realm B sees neither A terms nor A matches', async () => {
     const down = await call(REALM_A, 'GET', '/rent-reconciliations/months/2027-02', undefined, downBase);
     expect(down.status).toBe(200);
-    const unknown = { inMre: null, amountDue: null, coverage: null, openAmount: null, mre: null };
+    const unknown = { inMre: null, amountDue: null, coverage: null, openAmount: null, mre: null, notices: null };
     expect(await down.json()).toEqual({
       month: '2027-02',
       mreStatus: 'UNAVAILABLE',

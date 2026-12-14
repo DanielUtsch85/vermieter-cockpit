@@ -30,6 +30,7 @@ import { ReconciliationDetailView } from './ReconciliationDetail';
 import { readRentListParams, ReconciliationListView, rentListSearch } from './ReconciliationList';
 import { SuggestForm } from './SuggestForm';
 import { TermCoverageView } from './TermCoverage';
+import type { ReadTermDocument } from './RentDocuments';
 
 interface AreaProps {
   readonly client: DeClient;
@@ -61,6 +62,8 @@ export function RentArea(
      * token). Without it the month overview shows the ids with a notice.
      */
     readonly readTenantNames?: ((signal: AbortSignal) => Promise<readonly MreTenantName[]>) | undefined;
+    /** Reads a term's PDF from MRE in the browser (§37.12 rule 3); without it no „Dokumente (PDF)“ is offered. */
+    readonly readRentDocument?: ReadTermDocument | undefined;
   },
 ) {
   const listHref = rentListPath(props.realmId);
@@ -169,12 +172,28 @@ function ReconciliationPage(props: AreaProps & { readonly reconciliationId: stri
   );
 }
 
-function TermPage(props: AreaProps & { readonly rentTerm: RentTermKey; readonly listHref: string }) {
+function TermPage(
+  props: AreaProps & {
+    readonly rentTerm: RentTermKey;
+    readonly listHref: string;
+    readonly readTenantNames?: ((signal: AbortSignal) => Promise<readonly MreTenantName[]>) | undefined;
+    readonly readRentDocument?: ReadTermDocument | undefined;
+  },
+) {
   const { mreTenantId, mreRentTerm } = props.rentTerm;
   const coverage = useQuery({
     queryKey: rentKeys.term(props.realmId, props.epoch, props.rentTerm),
     queryFn: ({ signal }) => getTermCoverage(props.client, mreTenantId, mreRentTerm, signal),
   });
+  // The name for the PDF's file name only (§37.12 rule 3), from the month overview's read of MRE's list; never shown here.
+  const { readTenantNames } = props;
+  const names = useQuery({
+    queryKey: rentKeys.tenantNames(props.realmId, props.epoch),
+    queryFn: ({ signal }) => (readTenantNames === undefined ? Promise.reject(new Error('no tenant read')) : readTenantNames(signal)),
+    enabled: readTenantNames !== undefined && props.readRentDocument !== undefined,
+    retry: false,
+  });
+  const tenantName = names.data?.find((t) => t.id === mreTenantId)?.name ?? '';
   let body: ReactNode;
   if (coverage.status === 'pending') body = <LoadingState label="Abdeckung wird geladen (DE und MRE) …" />;
   else if (coverage.status === 'error') {
@@ -188,7 +207,7 @@ function TermPage(props: AreaProps & { readonly rentTerm: RentTermKey; readonly 
         )}
       </ReadProblem>
     );
-  } else body = <TermCoverageView realmId={props.realmId} coverage={coverage.data} />;
+  } else body = <TermCoverageView realmId={props.realmId} coverage={coverage.data} readDocument={props.readRentDocument} tenantName={tenantName} />;
   return (
     <>
       <PageTitle title="Abdeckung eines Termins" />
@@ -213,6 +232,7 @@ function MonthPage(
     readonly listHref: string;
     readonly realmName?: string | undefined;
     readonly readTenantNames?: ((signal: AbortSignal) => Promise<readonly MreTenantName[]>) | undefined;
+    readonly readRentDocument?: ReadTermDocument | undefined;
   },
 ) {
   const read = useQuery({
@@ -248,6 +268,7 @@ function MonthPage(
         read={read}
         onRetry={() => void read.refetch()}
         authUnreachable={read.error instanceof ApiError && read.error.status === 503}
+        readDocument={props.readRentDocument}
       />
     </>
   );

@@ -6,6 +6,7 @@ import { createDeClient } from '../../api/client';
 import { countingTokens, json, routedFetch, type Call } from '../../api/fetch.test-support';
 import { listMreProperties } from '../../api/setup';
 import { listMreTenants } from '../../api/tenants';
+import { fetchRentDocument } from '../../api/rent-documents';
 import { useLocationPath, useLocationSearch } from '../../navigation';
 import { createQueryClient } from '../../query';
 import { TENANT, TERM, tenantHistory } from '../../rent/fixtures.test-support';
@@ -96,9 +97,13 @@ function Routed({ client, fetch }: { readonly client: ReturnType<typeof createDe
       search={search}
       readTenants={(signal) => listMreTenants(countingTokens(), REALM_A, fetch, signal)}
       readProperties={(signal) => listMreProperties(countingTokens(), REALM_A, fetch, signal)}
+      readRentDocument={documents ? (request, signal) => fetchRentDocument(countingTokens(), REALM_A, request, fetch, signal) : undefined}
     />
   );
 }
+
+/** Whether the area gets a PDF reader (§37.12 rule 3); off by default, so the history's `<details>` are the years only. */
+let documents = false;
 
 /** The page titles the area gave the shell (the `h1`, breadcrumbs and browser tab). */
 let titles: (string | undefined)[] = [];
@@ -133,6 +138,8 @@ function expectNoPersonalDataSentToDe(calls: readonly Call[]) {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
+  documents = false;
 });
 
 describe('the Tenant list „Mieter“ (§37.10 rule 2)', () => {
@@ -280,6 +287,42 @@ describe('the Tenant detail (§37.10 rules 3, 4 and 8)', () => {
     fireEvent.click(more);
     expect(plain(history.textContent)).toContain('Termin 01.04.2026');
     expect(within(history).getByRole('button', { name: 'Künftige Termine ausblenden' }).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('the PDFs of a term in the history (§37.12 rule 3): from MRE in the browser, saved under the Tenant’s name; none for a term MRE no longer lists', async () => {
+    documents = true;
+    URL.createObjectURL = vi.fn(() => 'blob:cockpit/1');
+    URL.revokeObjectURL = vi.fn();
+    const saved: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(this.download);
+    });
+    const { calls } = area(
+      {
+        [TENANTS]: [() => json(200, mreList())],
+        [PROPERTIES]: [() => json(200, [{ _id: PROPERTY, name: 'Wohnung 1' }])],
+        [HISTORY(TENANT)]: [() => json(200, tenantHistory())],
+        [`GET /api/v2/documents/rentcall_reminder/${TENANT}/${TERM}`]: [
+          () => new Response('%PDF-1.4 synthetic', { status: 200, headers: { 'content-type': 'application/pdf' } }),
+        ],
+      },
+      `${BASE}/${TENANT}`,
+    );
+    const history = await screen.findByRole('region', { name: 'Mietgeschichte' });
+    await within(history).findByText('2026');
+    const lists = within(history).getAllByRole('list', { name: 'Dokumente des Termins (PDF aus MRE)' });
+    // March 2026 (in MRE) has the PDFs; the 2025 term MRE no longer lists has none.
+    expect(lists).toHaveLength(1);
+    const reminder = within(lists[0] as HTMLElement)
+      .getAllByRole('listitem')
+      .find((li) => li.textContent?.startsWith('Mahnung')) as HTMLElement;
+    fireEvent.click(within(reminder).getByRole('button', { name: 'Herunterladen' }));
+    await settle();
+    expect(saved).toEqual(['mahnung-2026-03-Erika Muster.pdf']);
+    const pdfCalls = calls.filter((c) => routeOf(c).startsWith('GET /api/v2/documents/'));
+    expect(pdfCalls.map(routeOf)).toEqual([`GET /api/v2/documents/rentcall_reminder/${TENANT}/${TERM}`]);
+    expect(pdfCalls[0]?.headers.get('organizationid')).toBe(REALM_A);
+    expectNoPersonalDataSentToDe(calls);
   });
 
   it('a year before the previous one is folded', async () => {

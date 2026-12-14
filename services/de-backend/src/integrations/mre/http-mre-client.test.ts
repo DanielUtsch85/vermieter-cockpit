@@ -30,6 +30,29 @@ async function startStub(status: number, body: string, delayMs = 0): Promise<{ u
 const PROPERTY_A = '6512f0c2a1b2c3d4e5f60718';
 const PROPERTY_B = '6512f0c2a1b2c3d4e5f60719';
 const TENANT_A = '6512f0c2a1b2c3d4e5f60a01';
+/**
+ * A term's `emailStatus` as MRE's `toRentData` answers it (§37.12 rule 2): its own `status`, `last` and `count`, then
+ * the emailer's rows per template, newest first, each with `sentTo` (synthetic). One row without a time is skipped;
+ * a template that is not one of the four (`otp`) is ignored.
+ */
+const SENT_NOTICES = {
+  status: { rentcall: true, rentcall_reminder: true, rentcall_last_reminder: false, invoice: false },
+  last: { rentcall: { sentTo: 'mieter@example.org', sentDate: '2027-02-01T08:00:00.000Z' } },
+  count: { rentcall: 1, rentcall_reminder: 2, rentcall_last_reminder: 0, invoice: 0 },
+  rentcall: [{ sentTo: 'mieter@example.org', sentDate: '2027-02-01T08:00:00.000Z' }],
+  rentcall_reminder: [
+    { sentTo: 'mieter@example.org', sentDate: '2027-02-20T09:30:00.000Z' },
+    { sentTo: 'mieter@example.org', sentDate: '2027-02-12T10:00:00.000Z' },
+    { sentTo: 'mieter@example.org', sentDate: 'gestern' },
+  ],
+  otp: [{ sentTo: 'mieter@example.org', sentDate: '2027-02-25T10:00:00.000Z' }],
+};
+/** `SENT_NOTICES` as DE keeps them: the template and the time only, newest first. */
+const NOTICES_READ = [
+  { document: 'rentcall_reminder', sentAt: '2027-02-20T09:30:00.000Z' },
+  { document: 'rentcall_reminder', sentAt: '2027-02-12T10:00:00.000Z' },
+  { document: 'rentcall', sentAt: '2027-02-01T08:00:00.000Z' },
+];
 /** A rent of MRE's month answer with its state (§37.9), the occupant included; a field set to undefined is left out. */
 const monthRent = (over: Record<string, unknown>) =>
   JSON.stringify({
@@ -122,6 +145,7 @@ describe('HttpMreClient against a fake MRE', () => {
               { date: '03/02/2027', amount: 500, type: 'transfer', reference: 'DE-RPR-x', description: 'Tina zahlt' },
               { date: 'gestern', amount: 0.1 + 0.2, type: 'cash' },
             ],
+            emailStatus: SENT_NOTICES,
           },
         },
       },
@@ -332,9 +356,10 @@ describe('HttpMreClient against a fake MRE', () => {
         { date: '2027-02-03', amount: Money.of('500.00', 'EUR'), type: 'transfer', reference: 'DE-RPR-x' },
         { date: null, amount: Money.of('0.30', 'EUR'), type: 'cash', reference: null },
       ],
+      notices: NOTICES_READ,
     });
-    // The Tenant's name, contacts and the payment's description leave no trace.
-    expect(JSON.stringify(read)).not.toMatch(/Tina|tenant@example.com|not read by DE/);
+    // The Tenant's name, contacts, the payment's description and the notices' recipient leave no trace.
+    expect(JSON.stringify(read)).not.toMatch(/Tina|tenant@example.com|not read by DE|mieter@example.org/);
     expect(await client.readRentTerm(token, 'realm-a', TENANT_A, '2027030100')).toBeUndefined();
   });
 
@@ -371,10 +396,11 @@ describe('HttpMreClient against a fake MRE', () => {
         amountDue: eur('800.00'),
         // 500 + (0.1 + 0.2) paid of 799.9999999999999: each rounded on its own.
         mre: { state: 'PARTIALLY_PAID', totalAmount: eur('800.00'), balance: eur('0.00'), payment: eur('500.30') },
+        notices: NOTICES_READ,
       },
     ]);
     expect(mre.requests.at(-1)).toMatchObject({ path: '/api/v2/rents/2027/02', organizationid: 'realm-a' });
-    expect(JSON.stringify(rents)).not.toMatch(/not read by DE|tenant@example.com/);
+    expect(JSON.stringify(rents)).not.toMatch(/not read by DE|tenant@example.com|mieter@example.org/);
     expect(await client.listRentTerms(token, 'realm-a', 2027, 3)).toEqual([]);
     await expectCode(client.listRentTerms(token, 'realm-b', 2027, 2), 'FORBIDDEN');
   });

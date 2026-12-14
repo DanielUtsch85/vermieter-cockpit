@@ -22,6 +22,7 @@ import {
 import { propertyPath, rentTermPath, tenantListPath, tenantPath } from '../../routing';
 import { DateText, MoneyText } from '../format';
 import { IdText } from '../IdText';
+import { TermDocuments, type ReadTermDocument } from '../rent/RentDocuments';
 import { Link } from '../Link';
 import { PageTitle } from '../PageTitle';
 import { coverageShortText } from '../rent/rent-labels';
@@ -45,6 +46,8 @@ interface AreaProps {
   readonly readTenants: (signal: AbortSignal) => Promise<readonly MreTenant[]>;
   /** MRE's property list (`listMreProperties`): the current names of the lease's properties (§37.10 edge case 7). */
   readonly readProperties?: ((signal: AbortSignal) => Promise<readonly MreProperty[]>) | undefined;
+  /** Reads a term's PDF from MRE in the browser (§37.12 rule 3); without it the history offers no „Dokumente (PDF)“. */
+  readonly readRentDocument?: ReadTermDocument | undefined;
 }
 
 /**
@@ -343,7 +346,15 @@ function MreStateText({ mre }: { readonly mre: HistoryItem['mre'] }) {
   );
 }
 
-function HistoryRows({ realmId, mreTenantId, items }: { readonly realmId: string; readonly mreTenantId: string; readonly items: readonly HistoryItem[] }) {
+interface HistoryProps {
+  readonly realmId: string;
+  readonly mreTenantId: string;
+  /** For the PDF's file name only (§37.12 rule 3): the name as the browser read it from MRE, `''` when unknown. */
+  readonly tenantName: string;
+  readonly readDocument: ReadTermDocument | undefined;
+}
+
+function HistoryRows({ realmId, mreTenantId, tenantName, readDocument, items }: HistoryProps & { readonly items: readonly HistoryItem[] }) {
   return (
     <ul className="flex flex-col divide-y divide-border">
       {items.map((i) => (
@@ -369,8 +380,10 @@ function HistoryRows({ realmId, mreTenantId, items }: { readonly realmId: string
           </span>
           {i.inMre === false && <span className="text-label text-muted">In MRE nicht (mehr) im Vertrag; nur die Zuordnung in DE</span>}
           <span>
+            {/* MRE's history read has no notices (§37.12 rule 2): the opened term shows them. */}
             <Link href={rentTermPath(realmId, { mreTenantId, mreRentTerm: i.mreRentTerm })}>Termin öffnen</Link>
           </span>
+          {i.inMre === true && <TermDocuments read={readDocument} mreTenantId={mreTenantId} term={i.mreRentTerm} tenantName={tenantName} />}
         </li>
       ))}
     </ul>
@@ -378,7 +391,7 @@ function HistoryRows({ realmId, mreTenantId, items }: { readonly realmId: string
 }
 
 /** The rent history (rule 4, decision 7): by year, newest first; older years and the future terms folded. */
-function HistoryCard(props: { readonly realmId: string; readonly mreTenantId: string; readonly client: DeClient; readonly epoch: number }) {
+function HistoryCard(props: HistoryProps & { readonly client: DeClient; readonly epoch: number }) {
   const history = useQuery({
     queryKey: tenantKeys.history(props.realmId, props.epoch, props.mreTenantId),
     queryFn: ({ signal }) => getTenantHistory(props.client, props.mreTenantId, signal),
@@ -401,7 +414,7 @@ function HistoryCard(props: { readonly realmId: string; readonly mreTenantId: st
         {years.map((y) => (
           <details key={y.year} open={y.open} className="py-1">
             <summary className="min-h-touch cursor-pointer py-2 font-semibold">{y.year}</summary>
-            <HistoryRows realmId={props.realmId} mreTenantId={props.mreTenantId} items={y.items} />
+            <HistoryRows {...props} items={y.items} />
           </details>
         ))}
         {future.length > 0 && (
@@ -409,7 +422,7 @@ function HistoryCard(props: { readonly realmId: string; readonly mreTenantId: st
             <button type="button" className={secondaryButtonClass} aria-expanded={showFuture} onClick={() => setShowFuture((shown) => !shown)}>
               {showFuture ? 'Künftige Termine ausblenden' : `Auch künftige Termine zeigen (${future.length})`}
             </button>
-            {showFuture && <HistoryRows realmId={props.realmId} mreTenantId={props.mreTenantId} items={future} />}
+            {showFuture && <HistoryRows {...props} items={future} />}
           </div>
         )}
       </>
@@ -456,7 +469,14 @@ function TenantDetailPage(props: AreaProps & { readonly mreTenantId: string }) {
         <ReadProblem error={tenants.error} onRetry={() => void tenants.refetch()}>
           <p>Vertrag und Kontakt kommen aus MRE; MRE ist gerade nicht lesbar.</p>
         </ReadProblem>
-        <HistoryCard realmId={props.realmId} mreTenantId={props.mreTenantId} client={props.client} epoch={props.epoch} />
+        <HistoryCard
+          realmId={props.realmId}
+          mreTenantId={props.mreTenantId}
+          tenantName=""
+          readDocument={props.readRentDocument}
+          client={props.client}
+          epoch={props.epoch}
+        />
       </>
     );
   }
@@ -496,7 +516,14 @@ function TenantDetailPage(props: AreaProps & { readonly mreTenantId: string }) {
       </section>
       <LeaseCard realmId={props.realmId} tenant={tenant} propertyNames={propertyNames} />
       <ContactCard tenant={tenant} />
-      <HistoryCard realmId={props.realmId} mreTenantId={tenant.id} client={props.client} epoch={props.epoch} />
+      <HistoryCard
+        realmId={props.realmId}
+        mreTenantId={tenant.id}
+        tenantName={tenant.name}
+        readDocument={props.readRentDocument}
+        client={props.client}
+        epoch={props.epoch}
+      />
       {/* Ids only; never a name, a contact or an address (rule 8). */}
       <TechnicalDetails entries={[['Mieter in MRE', tenant.id]]} spacing="" />
     </>

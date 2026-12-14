@@ -25,8 +25,11 @@ export interface MreTenantRentView {
  */
 export type MreTenantRentsReader = (authorizationHeader: string, mreRealmId: string, mreTenantId: string) => Promise<readonly MreTenantRentView[] | undefined>;
 
-/** An item of the history: §37.8's item without the Tenant, with the month of its key. */
-export interface TenantHistoryItem extends Omit<MonthTermItem, 'mreTenantId'> {
+/**
+ * An item of the history: §37.8's item without the Tenant, with the month of its key. Without notices: MRE's history
+ * read carries no `emailStatus` (§37.12 rule 2); the term the user opens shows them.
+ */
+export interface TenantHistoryItem extends Omit<MonthTermItem, 'mreTenantId' | 'notices'> {
   /** `YYYY-MM`, the key's first six digits. */
   readonly month: string;
 }

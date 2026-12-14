@@ -23,6 +23,7 @@ import type { Loadable } from '../RealmChoice';
 import { LoadingState, Notice, ReadProblem } from '../states';
 import { coverageShortText } from './rent-labels';
 import { TermDate } from './RentParts';
+import { SentNotices, TermDocuments, type ReadTermDocument } from './RentDocuments';
 
 type Item = MonthTermsDto['items'][number];
 
@@ -99,7 +100,13 @@ function TenantText({ realmId, id, label }: { readonly realmId: string; readonly
  * Soll laut MRE, bestätigt zugeordnet and offen next to each other, then „Deckung (Bankabgleich)“ and „Stand laut
  * MRE“ as two separate labelled values, one below the other, the MRE Tenant id and the term key on one small line, and „Termin öffnen“.
  */
-function Rows(props: { readonly realmId: string; readonly month: string; readonly items: readonly Item[]; readonly labels: ReadonlyMap<string, TenantLabel> }) {
+function Rows(props: {
+  readonly realmId: string;
+  readonly month: string;
+  readonly items: readonly Item[];
+  readonly labels: ReadonlyMap<string, TenantLabel>;
+  readonly readDocument: ReadTermDocument | undefined;
+}) {
   return (
     <ul aria-label={`Miettermine ${monthName(props.month)}`} className="flex flex-col divide-y divide-border">
       {props.items.map((i) => (
@@ -135,6 +142,8 @@ function Rows(props: { readonly realmId: string; readonly month: string; readonl
               {'Stand laut MRE: '}
               <MreStateText mre={i.mre} />
             </p>
+            {/* §37.12 rule 2: the notices MRE recorded as sent, beside MRE's state; nothing when MRE gave no state. */}
+            <SentNotices notices={i.notices} />
           </div>
           <p className="text-label text-muted">
             {'Mieter in MRE '}
@@ -147,6 +156,15 @@ function Rows(props: { readonly realmId: string; readonly month: string; readonl
           <div>
             <Link href={rentTermPath(props.realmId, i)}>Termin öffnen</Link>
           </div>
+          {/* §37.12 rule 3: the PDFs only for a term MRE listed; the name only for the file name, as the browser has it. */}
+          {i.inMre === true && (
+            <TermDocuments
+              read={props.readDocument}
+              mreTenantId={i.mreTenantId}
+              term={i.mreRentTerm}
+              tenantName={props.labels.get(i.mreTenantId)?.name ?? ''}
+            />
+          )}
         </li>
       ))}
     </ul>
@@ -225,6 +243,8 @@ export function MonthOverviewView(props: {
   readonly names: TenantNamesRead;
   readonly onRetry: () => void;
   readonly authUnreachable: boolean;
+  /** Reads a term's PDF from MRE in the browser (§37.12 rule 3); without it no „Dokumente (PDF)“ is offered. */
+  readonly readDocument?: ReadTermDocument | undefined;
 }) {
   const { read } = props;
   const name = monthName(props.month);
@@ -263,6 +283,7 @@ function MonthBody(props: {
   readonly filters: MonthFilters;
   readonly names: TenantNamesRead;
   readonly answer: MonthTermsDto;
+  readonly readDocument?: ReadTermDocument | undefined;
 }) {
   const { answer } = props;
   // The search text lives in this component's state only: never in the URL, in storage or in a request (§37.9 rule 5).
@@ -316,7 +337,7 @@ function MonthBody(props: {
           {shown.length === 0 ? (
             <p className="text-muted">Kein Termin passt zum Filter.</p>
           ) : (
-            <Rows realmId={props.realmId} month={props.month} items={shown} labels={labels} />
+            <Rows realmId={props.realmId} month={props.month} items={shown} labels={labels} readDocument={props.readDocument} />
           )}
           {available && (
             <p className="mt-3 text-label text-muted">

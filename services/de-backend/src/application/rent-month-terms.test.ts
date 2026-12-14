@@ -26,6 +26,7 @@ const rent = (mreTenantId: string, term: string, amount: string, mre: MreTermSta
   term,
   amountDue: eur(amount),
   mre,
+  notices: [],
 });
 
 function harness(options: { readonly mre?: readonly MreMonthRentView[] | Error; readonly de?: readonly MonthTermReconciliation[] }) {
@@ -60,7 +61,8 @@ const item = (over: Partial<MonthTermItem> & Pick<MonthTermItem, 'mreTenantId' |
     openAmount: eur('800.00'),
     ...over,
   } as const;
-  return { mre: base.inMre === true && base.amountDue !== null ? notPaid(base.amountDue.amount) : null, ...base };
+  const listed = base.inMre === true && base.amountDue !== null;
+  return { mre: listed && base.amountDue !== null ? notPaid(base.amountDue.amount) : null, notices: listed ? [] : null, ...base };
 };
 
 describe('getMonthTerms (§37.8)', () => {

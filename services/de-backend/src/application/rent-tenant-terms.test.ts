@@ -56,6 +56,7 @@ const rent = (mreTenantId: string, term: string, amount: string): MreMonthRentVi
   term,
   amountDue: eur(amount),
   mre: { state: 'NOT_PAID', totalAmount: eur(amount), balance: eur('0.00'), payment: eur('0.00') },
+  notices: [],
 });
 
 describe('getTenantTerms (§37.7 (b))', () => {

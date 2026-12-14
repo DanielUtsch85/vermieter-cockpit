@@ -71,6 +71,7 @@ describe('#440: GET /rent-reconciliations/months/{month} (§37.8)', () => {
           coverage: null,
           openAmount: null,
           mre: null,
+          notices: null,
         },
       ],
       totals: null,

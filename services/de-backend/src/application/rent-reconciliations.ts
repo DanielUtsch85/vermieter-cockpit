@@ -39,6 +39,18 @@ export type MreRentTermLookup = (authorizationHeader: string, mreRealmId: string
 export interface MreRentTermView {
   readonly amountDue: Money;
   readonly payments: readonly { readonly date: BusinessDate | null; readonly amount: Money; readonly type: string | null; readonly reference: string | null }[];
+  /** The notices MRE recorded as sent for the term (§37.12 rule 2), newest first; shown, never computed with. */
+  readonly notices: readonly MreSentNoticeView[];
+}
+
+/**
+ * A sending MRE recorded for a rent term (api-design.md §37.12 rule 2): the template and the time only, never the
+ * recipient. „Gesendet am“ means MRE recorded the sending, not that the mail was delivered.
+ */
+export interface MreSentNoticeView {
+  readonly document: 'rentcall' | 'rentcall_reminder' | 'rentcall_last_reminder' | 'invoice';
+  /** ISO 8601 instant (UTC). */
+  readonly sentAt: string;
 }
 
 /**
@@ -124,6 +136,8 @@ export interface MreMonthRentView {
   readonly term: string;
   readonly amountDue: Money;
   readonly mre: MreTermStateView;
+  /** The notices MRE recorded as sent for the term (§37.12 rule 2), newest first. */
+  readonly notices: readonly MreSentNoticeView[];
 }
 
 /** MRE's state of a term as MRE judges it („laut MRE“), the carried balance included. */

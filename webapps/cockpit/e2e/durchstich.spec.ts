@@ -811,3 +811,42 @@ test('Objekt bearbeiten: the type set to „Haus“ in the cockpit, written to M
   expect(await mrePropertyType(s, propertyId)).toBe('house');
   expect(toMre).toEqual([]);
 });
+
+test('Dokumente (PDF): a term’s invoice from MRE, shown in a new tab and saved under <typ>-<YYYY-MM>-<name>.pdf (§37.12 rule 3)', async ({ page }) => {
+  const s = seed();
+  const W = s.realmW.id;
+  const toDe: string[] = [];
+  page.on('request', (request: Request) => {
+    if (new URL(request.url()).pathname.startsWith('/api/v1/')) toDe.push(`${request.method()} ${decodeURIComponent(request.url())}`);
+  });
+  await page.goto(realmPath(W, `mieter/${s.tenantId}`));
+  await signIn(page, s.admin);
+  const history = page.getByRole('region', { name: 'Mietgeschichte' });
+  const october = history.getByRole('listitem').filter({ hasText: 'Termin 01.10.2026' }).first();
+  await october.getByText('Dokumente (PDF)', { exact: true }).click();
+  const invoice = october.getByRole('listitem').filter({ hasText: /^Rechnung/ });
+  await expectNoSideScroll(page, 'tenant history with the PDFs open');
+
+  // „Anzeigen“: the PDF in a new tab from a blob: URL, fetched in the browser directly from MRE.
+  const fromMre = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/v2/documents/invoice/${s.tenantId}/${TERM_OCT}`);
+  const popup = page.waitForEvent('popup');
+  await invoice.getByRole('button', { name: 'Anzeigen', exact: true }).click();
+  const answer = await fromMre;
+  expect(answer.status()).toBe(200);
+  expect(answer.headers()['content-type']).toMatch(/^application\/pdf/);
+  expect(answer.request().headers()['organizationid']).toBe(W);
+  const tab = await popup;
+  await expect.poll(() => tab.url()).toMatch(/^blob:/);
+  await tab.close();
+
+  // „Herunterladen“: the cockpit's own file name, the name in the overlay's character set, no id.
+  const saved: Promise<Download> = page.waitForEvent('download');
+  await invoice.getByRole('button', { name: 'Herunterladen', exact: true }).click();
+  const file = await saved;
+  expect(file.suggestedFilename()).toBe('rechnung-2026-10-E2E Mieterin.pdf');
+  expect((await readFile(await file.path())).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+
+  // The PDF never passes the DE backend, and no request to it carries the Tenant's name.
+  expect(toDe.filter((r) => r.includes('documents'))).toEqual([]);
+  expect(toDe.filter((r) => r.includes('Mieterin'))).toEqual([]);
+});

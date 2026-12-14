@@ -173,7 +173,7 @@ describe('coverage reads (§37.2)', () => {
 
   it("AVAILABLE: MRE next to DE, MRE payments never summed; the caller's header and Realm", async () => {
     const asked: string[][] = [];
-    const mre = { amountDue: eur('800.00'), payments: [{ date: null, amount: eur('800.00'), type: 'transfer', reference: null }] };
+    const mre = { amountDue: eur('800.00'), payments: [{ date: null, amount: eur('800.00'), type: 'transfer', reference: null }], notices: [] };
     const result = await withMre(async (...args) => {
       asked.push(args);
       return mre;
@@ -241,7 +241,13 @@ describe('suggestions (§37.3)', () => {
         const key = `${year}-${month}`;
         const tenant = year === 2026 ? '6512f0c2a1b2c3d4e5f60a09' : TENANT;
         return [
-          { mreTenantId: tenant, term: `${year}${String(month).padStart(2, '0')}0100`, amountDue: eur(due[key] ?? '0.00'), mre: notPaid(due[key] ?? '0.00') },
+          {
+            mreTenantId: tenant,
+            term: `${year}${String(month).padStart(2, '0')}0100`,
+            amountDue: eur(due[key] ?? '0.00'),
+            mre: notPaid(due[key] ?? '0.00'),
+            notices: [],
+          },
         ];
       },
       repository: repository({
@@ -292,7 +298,7 @@ describe('suggestions (§37.3)', () => {
     const result = await suggestReconciliations({
       readMreMonth: async (_h, _r, year, month) => {
         const tenant = year === 2026 ? '6512f0c2a1b2c3d4e5f60a09' : TENANT;
-        return [{ mreTenantId: tenant, term: `${year}${String(month).padStart(2, '0')}0100`, amountDue: eur('800.00'), mre: notPaid('800.00') }];
+        return [{ mreTenantId: tenant, term: `${year}${String(month).padStart(2, '0')}0100`, amountDue: eur('800.00'), mre: notPaid('800.00'), notices: [] }];
       },
       repository: repository({
         suggestionSnapshot: async () => ({
@@ -360,7 +366,7 @@ describe('suggestions (§37.3)', () => {
       }),
       readMreRentTerm: async (...args) => {
         order.push(`mre ${args.join(' ')}`);
-        return { amountDue: eur('800.00'), payments: [] };
+        return { amountDue: eur('800.00'), payments: [], notices: [] };
       },
     });
     expect(await confirm({ principal, authorizationHeader: 'Bearer t', reconciliationId: 'r1', matchedAmount: eur('700.00'), expectedVersions: [1] })).toEqual({
@@ -395,7 +401,7 @@ describe('suggestions (§37.3)', () => {
 
     const underLocks = (
       outcome: Awaited<ReturnType<RentReconciliationRepository['confirm']>>,
-      term: { amountDue: Money; payments: [] } | null = { amountDue: eur('800.00'), payments: [] },
+      term: { amountDue: Money; payments: []; notices: [] } | null = { amountDue: eur('800.00'), payments: [], notices: [] },
     ) =>
       confirmReconciliation({
         repository: repository({

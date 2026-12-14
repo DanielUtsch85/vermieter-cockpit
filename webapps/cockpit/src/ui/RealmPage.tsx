@@ -2,6 +2,7 @@ import { listMreProperties } from '../api/setup';
 import { listMreTenantNames } from '../api/tenant-names';
 import { listMreRealmProperties } from '../api/properties';
 import { listMreTenants } from '../api/tenants';
+import { fetchRentDocument } from '../api/rent-documents';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { createDeClient } from '../api/client';
@@ -143,6 +144,7 @@ function AreaContent(props: {
           search={props.search ?? ''}
           realmName={props.realmName}
           readTenantNames={(signal) => listMreTenantNames(session, props.realmId, undefined, signal)}
+          readRentDocument={(request, signal) => fetchRentDocument(session, props.realmId, request, undefined, signal)}
         />
       );
     case 'mieter':
@@ -156,6 +158,7 @@ function AreaContent(props: {
           realmName={props.realmName}
           readTenants={(signal) => listMreTenants(session, props.realmId, undefined, signal)}
           readProperties={(signal) => listMreProperties(session, props.realmId, undefined, signal)}
+          readRentDocument={(request, signal) => fetchRentDocument(session, props.realmId, request, undefined, signal)}
         />
       );
     case 'objekte':
