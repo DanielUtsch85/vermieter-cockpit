@@ -26,10 +26,13 @@ export function rentNoticeRoutes(commands: RentNoticeCommands): Router {
   const router = express.Router();
 
   // Question 7: the switch, so the cockpit shows „Senden …“ or the text for off.
-  router.get('/mre-rent-notices/sending', (req, res) => {
+  router.get('/mre-rent-notices/sending', (req, res, next) => {
     const query = readQuery(NO_QUERY, req);
     if (refuseQuery(res, query)) return;
-    res.status(200).json(commands.sending());
+    commands
+      .sending()
+      .then((answer) => res.status(200).json(answer))
+      .catch(next);
   });
 
   router.post('/mre-rent-notices/send', jsonBody('16kb'), (req, res, next) => {

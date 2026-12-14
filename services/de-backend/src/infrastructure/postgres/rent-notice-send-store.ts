@@ -5,7 +5,7 @@ import {
   type RentNoticeSendRequest,
   type RentNoticeSendResult,
   type RentNoticeSendStore,
-} from '../../application/mre-rent-notice-send.js';
+} from '../../domains/rent-reconciliation/index.js';
 import type { AuditActor } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
 import { IDEMPOTENCY_RETENTION_MS } from './idempotency-retention.js';

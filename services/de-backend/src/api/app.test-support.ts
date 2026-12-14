@@ -6,7 +6,7 @@ const unused = () => Promise.reject(new Error('not used in this test'));
 export const unusedCommands: AppCommands = {
   propertyReferences: { link: unused, refresh: unused, get: unused, list: unused },
   mreProperties: { get: unused, amend: unused },
-  rentNotices: { sending: () => ({ enabled: false }), send: unused },
+  rentNotices: { sending: () => Promise.resolve({ enabled: false }), send: unused },
   parties: { create: unused, get: unused, list: unused, amend: unused, deactivate: unused },
   externalReferences: { create: unused, end: unused, list: unused },
   ownerships: { create: unused, get: unused, close: unused, void: unused, read: unused, change: unused },

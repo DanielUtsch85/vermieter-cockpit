@@ -1,7 +1,7 @@
 import type { Kysely } from 'kysely';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { RENT_NOTICE_SEND_SCOPE, type RentNoticeSendRequest, type RentNoticeSendResult } from '../../application/mre-rent-notice-send.js';
+import { RENT_NOTICE_SEND_SCOPE, type RentNoticeSendRequest, type RentNoticeSendResult } from '../../domains/rent-reconciliation/index.js';
 import { createDatabase } from './database.js';
 import { migrateToLatest } from './migrate.js';
 import { PostgresRentNoticeSendStore } from './rent-notice-send-store.js';

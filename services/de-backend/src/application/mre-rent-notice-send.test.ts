@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sha256Fingerprinter } from '../infrastructure/hashing/index.js';
-import { Money } from '../shared/index.js';
+import { Money, type Fingerprinter } from '../shared/index.js';
 import { AccessError, type RealmPrincipal } from './access.js';
 import { IdempotencyKeyConflictError, MreUnavailableError } from './errors.js';
 import {
@@ -19,6 +18,15 @@ import {
   type RentNoticeSendStore,
 } from './mre-rent-notice-send.js';
 import type { MreRentTermView, MreSentNoticeView } from './rent-reconciliations.js';
+
+/** The text's length and a checksum, as hex: enough to tell the requests of these tests apart. */
+const fingerprinter: Fingerprinter = {
+  sha256Hex: (text) => {
+    let h = 0;
+    for (const c of text) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0;
+    return (h.toString(16).padStart(8, '0') + text.length.toString(16).padStart(8, '0')).repeat(4);
+  },
+};
 
 /** §37.12 rule 4 (VC-X-100) against ports in memory: the switch, the claim, read before, send, verify, record. */
 const TENANT = '6512f0c2a1b2c3d4e5f60a01';
@@ -95,7 +103,7 @@ function world(
   const send = sendRentNotice({
     enabled: options.enabled ?? true,
     store: memory.store,
-    fingerprinter: sha256Fingerprinter,
+    fingerprinter: fingerprinter,
     mreTimeoutMs: 1000,
     now: () => AT,
     readTerm: async () => {
@@ -127,9 +135,9 @@ const answer = (outcome: RentNoticeOutcome, replayed = false) => ({
 });
 
 describe('readRentNoticeSending (question 7)', () => {
-  it('answers the switch', () => {
-    expect(readRentNoticeSending({ enabled: true })()).toEqual({ enabled: true });
-    expect(readRentNoticeSending({ enabled: false })()).toEqual({ enabled: false });
+  it('answers the switch', async () => {
+    await expect(readRentNoticeSending({ enabled: true })()).resolves.toEqual({ enabled: true });
+    await expect(readRentNoticeSending({ enabled: false })()).resolves.toEqual({ enabled: false });
   });
 });
 
@@ -165,7 +173,7 @@ describe('sendRentNotice (§37.12 rule 4)', () => {
 
   it('a live claim of the same key or the same notice: 409 SEND_IN_PROGRESS, nothing sent', async () => {
     const w = world();
-    w.rows.set('key-1', { fingerprint: rentNoticeFingerprint(request, sha256Fingerprinter), result: null, live: true });
+    w.rows.set('key-1', { fingerprint: rentNoticeFingerprint(request, fingerprinter), result: null, live: true });
     await expect(w.run('key-1')).rejects.toBeInstanceOf(SendInProgressError);
     await expect(w.run('key-2')).rejects.toBeInstanceOf(SendInProgressError);
     expect(w.mre).toEqual([]);
@@ -173,7 +181,7 @@ describe('sendRentNotice (§37.12 rule 4)', () => {
 
   it('a claim that expired without a result: UNKNOWN recorded and answered, nothing sent', async () => {
     const w = world();
-    w.rows.set('key-1', { fingerprint: rentNoticeFingerprint(request, sha256Fingerprinter), result: null, live: false });
+    w.rows.set('key-1', { fingerprint: rentNoticeFingerprint(request, fingerprinter), result: null, live: false });
     await expect(w.run('key-1')).resolves.toEqual(answer('UNKNOWN'));
     expect(w.mre).toEqual([]);
     expect(w.audits).toEqual([{ outcome: 'UNKNOWN', lateResult: false }]);
@@ -192,7 +200,7 @@ describe('sendRentNotice (§37.12 rule 4)', () => {
   it('a late first request answers its real result and audits lateResult', async () => {
     const w = world();
     // The claim expires while the request is inside MRE: a retry writes UNKNOWN under the key in between.
-    const fingerprint = rentNoticeFingerprint(request, sha256Fingerprinter);
+    const fingerprint = rentNoticeFingerprint(request, fingerprinter);
     const original = w.store.record;
     w.store.record = async (input) => {
       const row = w.rows.get('key-1');
@@ -272,7 +280,7 @@ describe('sendRentNotice (§37.12 rule 4)', () => {
   });
 
   it('the fingerprint covers Tenant, term and template only', () => {
-    const fp = (r: RentNoticeSendRequest) => rentNoticeFingerprint(r, sha256Fingerprinter);
+    const fp = (r: RentNoticeSendRequest) => rentNoticeFingerprint(r, fingerprinter);
     expect(fp(request)).toBe(fp({ ...request }));
     expect(
       new Set([fp(request), fp({ ...request, document: 'invoice' }), fp({ ...request, term: '2027030100' }), fp({ ...request, mreTenantId: 'x' })]).size,
