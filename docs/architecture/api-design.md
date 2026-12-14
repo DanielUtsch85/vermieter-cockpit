@@ -13200,6 +13200,132 @@ All 24 red. M1's lint red is ESLint's `no-restricted-syntax` on `req.body`; M23 
 
 **As implemented (VC-X-65, Zod 4):** no rule of this section changes, and no answer: every refusal and every accepted body answers byte for byte as under Zod 3 (`error-answers-unchanged.test.ts`, backlog VC-X-65). What changed is how item 2 above walks a schema: Zod 4 names its types by `def.type`, so `assertStrictBody` descends through `pipe` (a transform, `zod3.transform` and preprocessing are pipes), `optional`, `nullable`, `default`, `prefault`, `catch`, `readonly`, `nonoptional`, `promise`, `array`, `set`, `union` (discriminated ones too), `intersection`, `record`, `map`, `tuple` (items and rest) and `lazy`; a refinement is a check of the object itself and a brand a type only, so neither wraps anything; `transform` and `custom` (`zod3.number`) are leaves, and any other type still throws (`cannot check a file at (body) for strictness`). The translation of item 1 reads the code of an issue from `parse`'s error map (Zod 4 drops the input from a finished issue and reports a missing enumeration value as `invalid_value`), and `shared/zod3.ts` keeps Zod 3's parsing rules where Zod 4 would change an answer (backlog VC-X-65).
 
+# 58Y. Three Informative Hints from the Tax Research of 2026-12-13 (VC-X-99 P1, P4, P9, specified: no migration)
+
+**Status:** **specified, open questions pending** (questions 1–9 at the end of this section). Backlog VC-X-99, the part „P1-Anzeige, P4 und P9“ of the owner's decision of 2026-12-13 (Entscheidung des Projektinhabers, 2026-12-13; quoted below). **No figure changes**, no rule version, no pinned hash, no migration: three hints, each informative, each derived on read. Productive AfA recording stays disabled; nothing here touches it.
+
+**What it amends:**
+
+- **Part A (P1):** §58T "Where the warning appears" (the allocation's response): the `comparison` object gains three derived display fields, and `ALLOCATION_DEVIATES_FROM_COMPARISON`'s `details` gain one.
+- **Part B (P4):** §58B's check DTO (`flags` of an `AnschaffungsnaheCheck`): one new informative check flag.
+- **Part C (P9):** §41.6's `GET /loans/{loanId}/payments?year=`: one new response object `instalments`, and the cockpit's tab „Zahlungen“ (`docs/development/ui-guide.md` §6.8) one hint line, **only with the owner's go for the ui-guide text** (question 8).
+
+**Unchanged guarantees:**
+
+- **Every figure:** the AfA basis, the anschaffungsnahe check's `status`, `final`, `threshold`, `percentOfBasis`, suggestions and affected years; the payments' `interest`, `principal`, `payments` and `items`; the tax-year view's sums, `review.open`, `review.info` and `final`.
+- **Every rule version and pinned hash:** `DE_LAND_BUILDING_PLAUSIBILITY@1` stays at 10 percentage points (`landShareDeviation: "0.10"`) and decides conspicuousness exactly as today; `DE_ANSCHAFFUNGSNAHE@1` keeps its 15 % and its hash; `DE_CASH_TIMING@1` and the plan's rules are untouched. `infrastructure/hashing/frozen-rules.test.ts` does not change.
+- **No new warning level:** no hint of this section is `OPEN`, none counts in `review.open`, none makes a year or a check not final, none is a year flag of §58C.
+- Realm isolation, idempotency, the refusal orders of §27.3, §58B and §41.6, and every existing field of the three responses (additive only).
+
+**Why one section, after §58X:** the owner decided the three as „ein gemeinsamer kleiner Spec-PR“. Its number is the next free letter: verified on main 284bc12 and on every remote branch, §58X is the last §58 letter, and no branch carries a §58Y; no pull request is open.
+
+### The decided basis (verbatim)
+
+`docs/germany/recherche-2026-12-13.md` §3a, the owner in chat (Entscheidung des Projektinhabers, 2026-12-13), the three parts this section specifies:
+
+> • P1 Warnschwelle: @1 bleibt bei 10 Prozentpunkten, bis die Kanzlei auf §2 antwortet. Jetzt schon: die relative Abweichung des Bodenwerts informativ daneben anzeigen, ohne neue Warnung, dazu die Richtung („Bodenanteil niedriger/höher als Vergleich“). Die Umstellung der Kennzahl selbst kommt mit der Antwort, in @1, solange Stufe 1 nicht freigeschaltet ist. Hinweis für den Spec-Punkt: Der Befund ruht auf der FG-Düsseldorf-Zahl (19,3 % oder 21,2 %, Abschnitt 5); die relative Anzeige ist davon unabhängig, die Schwelle nicht.
+
+> • P4 Vorwarnstufe: ja, informativ ab 12 % der Vergleichsbasis, mit einem Satz zu § 175 AO; keine Zahl ändert sich, eigener kleiner Spec-Punkt.
+
+> • P9 Zinsraten: ja, informative Plausibilitätsprüfung der Ratenzahl je Jahr plus die genannten Prüffälle, als Spec-Punkt bei den Darlehen.
+
+> Reihenfolge: P1-Anzeige, P4 und P9 als ein gemeinsamer kleiner Spec-PR nach Schritt 4; alles andere wartet auf die Kanzlei. Die produktive AfA-Erfassung bleibt deaktiviert.
+
+The research behind them (no professional confirmation; research stays research): P1 R-A1, P4 R-B2, P9 R-D1 of the same document, §2. "Step 4" is way C's step 4 (VC-X-100, §37.12), merged with #493.
+
+### As the code stands (main 284bc12; paths relative to `services/de-backend/src/`)
+
+- **P1:** `domains/acquisition/allocation-plausibility.ts` (`plausibilityFlags`): with `land`/`total` the allocation's and `cLand`/`cSum` the comparison's values in cents, conspicuous iff `|cLand·total − land·cSum|·t.d ≥ t.n·total·cSum`; `difference = cLand·total − land·cSum`; `direction` `LAND_SHARE_LOWER` when `difference > 0`, else `LAND_SHARE_HIGHER`; `details.deviation = fourPlaces(difference, total·cSum)` (half-even, four places) is the deviation in **share points**, `cL − aL`. No flag and no figure when the split is within the threshold: the response then shows `landShare` and `comparison.landShare`, and nothing says by how much, or in which direction, they differ. Nothing computes a relative deviation.
+- **P4:** `domains/taxation/anschaffungsnahe.ts`: above iff `sum·n·100 > basis·percent·d` (`aboveOf`, `thresholdPercent` 15 from `DE_ANSCHAFFUNGSNAHE@1`, `domains/taxation/rules/de-anschaffungsnahe.ts`); the check's `flags` (`CheckFlag`: `NOT_FINAL`, `WEG_HAUSGELD_MAINTENANCE_NOT_COUNTED`, `WEG_STATEMENT_MISSING`, `HAUSGELD_MAINTENANCE_ANSCHAFFUNGSNAH`, `PARTIAL_ACQUISITION`, `TRANSFER_DATE_MISSING`); `percentOfBasis` and `percentOfBasisUpper` for display. A check at 14.9 % reads `NOT_ABOVE_THRESHOLD` like one at 2 %, and nothing says that a later cost inside the window can still move it above, nor that a year already assessed then changes (§ 175 Abs. 1 Satz 1 Nr. 2 AO). Check flags never enter `review` (only the year flag `ANSCHAFFUNGSNAHE_CHECK_NOT_FINAL` and the sources' item flags do, `domains/taxation/tax-year-review.ts`).
+- **P9:** `domains/financing/debt.ts` (`paymentsInYear`): the counted `LOAN_INTEREST`/`LOAN_PRINCIPAL` splits by **booking date** in the year; `payments` = the number of distinct Transactions. The plan (`domains/financing/terms.ts`, `walkSchedule`; §58O: `paymentIntervalMonths` ∈ {1, 3, 6, 12}) is not compared with it. `nearestEntry` (`domains/financing/payment-proposal.ts`: the entry nearest to a day, the earlier on a tie) already matches one booking to one plan entry for the payment proposal. A quarterly Loan with three or five interest debits in a calendar year (one missed, or one debited on 2 January for 31 December) reads like any other year.
+
+### Part A (P1): the relative deviation of the land value, shown beside the percentage points (proposal)
+
+1. **Where:** every `comparison` object of the allocation's response (§27.3, `POST` and both lists, and the export of §58S, which renders the same DTO) gains, derived on read:
+   - `deviation`: `cL − aL` in share points, four places half-even, signed, as the flag's `details.deviation` (now shown also when the split is within the threshold);
+   - `relativeDeviation`: `(cL − aL) / cL` = `difference / (cLand · total)`, four places half-even, signed like `deviation` (positive: the allocation's land share is lower than the comparison's); `null` when `cLand = 0` (no comparison land value to be relative to);
+   - `direction`: `LAND_SHARE_LOWER` | `LAND_SHARE_HIGHER` | `null` (exactly equal, `difference = 0`). **Unlike the flag**, which never needs `null` because it is raised only for a non-zero deviation.
+2. **The flag:** `ALLOCATION_DEVIATES_FROM_COMPARISON`'s `details` gain `relativeDeviation` (the same value). Its raising, its level and every other field stay as §58T rule 4 says: **the decision still reads only the share points against `landShareDeviation` 0.10.**
+3. **What it is relative to:** the comparison's land share at the allocation's total, i.e. „the land value the contract would carry at the comparison's ratio“. That is the measure the courts read (the research's R-A1: the relative deviation of the contractual land value from the comparison land value), and it needs no new input: the comparison's values never need to sum to the price (§58T rule 1).
+4. **Display text (for the cockpit, once a screen shows allocations; none does today):** „Bodenanteil 10,00 % laut Vertrag, 30,00 % laut Vergleich: 20,00 Prozentpunkte, relativ 66,67 % niedriger als Vergleich.“ The direction words are the owner's („Bodenanteil niedriger/höher als Vergleich“). No screen exists yet, so this PR's code part changes only the API (question 6).
+5. **Edge cases:** `landAmount = 0` (Erbbaurecht): `relativeDeviation = 1.0000`, `LAND_SHARE_LOWER`. `cLand = 0` and `land > 0`: `relativeDeviation` `null`, `direction` `LAND_SHARE_HIGHER`, `deviation` negative. Both zero: `deviation` `0.0000`, `relativeDeviation` `null`, `direction` `null`. A deviation above 100 % relative (`aL > 2·cL`): shown as it is (e.g. `-1.5000`), never capped. A superseded allocation in the history shows its own figures, as its flags.
+6. **Examples:**
+   - total 300,000.00, land 30,000.00 (aL 0.1000); comparison land 90,000.00, building 210,000.00 (cL 0.3000): `deviation 0.2000`, `relativeDeviation 0.6667`, `LAND_SHARE_LOWER`; the flag is raised (20 points ≥ 10).
+   - The FG Düsseldorf case as the research recomputes it (aL 0.3270, cL 0.4050, same total): `deviation 0.0780`, `relativeDeviation 0.1926`, `LAND_SHARE_LOWER`; **no flag** (7.8 points < 10). The relative figure is shown; whether 19.3 % or 21.2 % is the court's own reference figure does not touch the display (the owner's note: „die relative Anzeige ist davon unabhängig, die Schwelle nicht“). Only the future switch of the metric waits on it (§2 of `beratungsfragen.md`).
+   - aL 0.1000, cL 0.1900: `deviation 0.0900`, `relativeDeviation 0.4737`; no flag.
+
+### Part B (P4): a pre-warning from 12 % and the sentence on § 175 AO (proposal)
+
+1. **The flag:** a new check flag **`ANSCHAFFUNGSNAHE_APPROACHING_THRESHOLD`** in the check's `flags` (§58B's DTO; the tax-year view lists the check with its flags as today). Informative by construction: check flags never enter `review` and never make the year or the check not final (above). It is never an item flag and never a year flag.
+2. **When:** the check is computable or not computable for a reason other than `TRANSFER_DATE_MISSING` and `NO_APPLICABLE_RULE`, its `status` is **not** `ABOVE_THRESHOLD`, and the **upper** bound of the attributable sum reaches the pre-warning share of the **lower** bound of the basis: `sumUpper · n · 100 ≥ basis · 12 · d` (in cents, without a division, as `aboveOf`; `basis` = `basisAmount`, the lower bound of §59D). So a check whose sum is unclear by its dates (§59F) warns as soon as it may lie at 12 % or more. Exactly 12 % warns („ab 12 %“); exactly 15 % does not exceed the threshold and therefore warns too.
+3. **Details:** `{ acquisitionId, preWarningPercent: 12, thresholdPercent, percentOfBasis, percentOfBasisUpper, remainingToThreshold, windowUntil, note }`:
+   - `remainingToThreshold`: `threshold − attributableAmount` (Money, rounded half-up to the cent as `attributableAmount`, never below 0.00): what may still be spent net in the window before the costs become Herstellungskosten;
+   - `percentOfBasis`, `percentOfBasisUpper`: as the check's own (`null` while the check is not computable);
+   - `windowUntil`: the window's last day (`window.until`; always present, since rule 2 leaves out `TRANSFER_DATE_MISSING`);
+   - `note` (English, fixed text; the cockpit's German text is question 8): „Above 15 % within the window, the maintenance costs of the years already assessed become acquisition-related production costs; those assessments are changed under § 175 Abs. 1 Satz 1 Nr. 2 AO (rückwirkendes Ereignis).“
+4. **Where the 12 comes from:** a constant of the taxation domain (`ANSCHAFFUNGSNAHE_PRE_WARNING_PERCENT = 12`), not a parameter of `DE_ANSCHAFFUNGSNAHE@1`: it decides no figure, and the rule's hash stays (question 4).
+5. **Edge cases:** a partial acquisition (`n/d < 1`) compares the attributable part, as the check does. With unclassified acquisition costs (§59D) the lower basis bound is used, so the pre-warning comes at the earliest. A check `NOT_ABOVE_THRESHOLD` and `final` (window closed) at 13 % still shows the flag, with `remainingToThreshold` and the note; whether a closed window still needs it is question 5. A cost that brings the check above replaces the pre-warning by the existing `ABOVE_THRESHOLD` outcome, its suggestions and flags; a later void that brings it back below shows the pre-warning again beside `ANSCHAFFUNGSNAHE_NO_LONGER_ABOVE` on the sources.
+6. **Examples** (basis 200,000.00, threshold 30,000.00): sum 23,999.99 (11.99 %): no flag. 24,000.00 (12.00 %): flag, `remainingToThreshold` 6,000.00. 30,000.00 (15.00 %, `NOT_ABOVE_THRESHOLD`): flag, `remainingToThreshold` 0.00. 30,000.01: `ABOVE_THRESHOLD`, no pre-warning. Lower bound 20,000.00 and upper bound 25,000.00 (an undated invoice in the search range): flag, `percentOfBasis` 10.00, `percentOfBasisUpper` 12.50.
+
+### Part C (P9): the number of interest instalments per year, at the Loans (proposal)
+
+1. **Where:** `GET /loans/{loanId}/payments?year=` (§41.6) gains `instalments`, at the Loan level and with `perProperty=true` alike (the count is the Loan's). The tax-year view does not change: the plausibility belongs to the Loan's bookings, and §58L/§58O already flag a recorded interest period that deviates from the plan (question 7).
+2. **The match:** every counted `LOAN_INTEREST` split of the Loan is matched to **one plan entry**: the entry nearest to its booking date (`nearestEntry`, the earlier on a tie; the same function as the payment proposal), over the whole plan (every terms period, cut at a closing). A Transaction with several interest splits counts once. The Transaction counts in the year of **its entry's** `paymentDate`, not of its booking date: a debit on 2 January for the instalment due 31 December counts in the old year, one on 30 December for 1 January in the new. That is the „Fälligkeiten nahe 22.12./10.01.“ case: the 10-day window of `DE_CASH_TIMING@1` lies inside every match of a monthly or longer interval, so the count agrees with the tax year's view of the same debit without reading the rule.
+3. **The count:** `expected` = the plan entries whose `paymentDate` lies in the year **and** on or before today (a running year compares what is due so far); `booked` = the Transactions matched to those entries; `missing` = the entries among them without a match; `extra` = the Transactions beyond the first on any entry of the year (two debits for one instalment).
+4. **The outcome:** `instalments: { status, paymentIntervalMonths, expected, booked, missing: [paymentDate], extra: [{ paymentDate, transactionIds }], asOf }`:
+   - `AS_PLANNED`: `missing` and `extra` empty;
+   - `FEWER_THAN_PLANNED`: `missing` not empty (three quarterly instalments for four);
+   - `MORE_THAN_PLANNED`: `extra` not empty (five for four);
+   - `FEWER_AND_MORE`: both (one instalment missed and another booked twice);
+   - `NO_SCHEDULE`: the Loan has no plan for the year (no `VALID` terms, or the plan ended before the year); `expected`, `booked` 0, lists empty;
+   - `paymentIntervalMonths`: the interval of the terms period of the year's last expected entry (`null` with `NO_SCHEDULE`); `asOf`: the day the count was taken (today, the backend's business date).
+   Informative: no `409`, no flag that blocks, no change to `interest`, `principal`, `payments`. A principal-only Transaction counts nowhere (the plausibility is about interest).
+5. **Edge cases (the test cases the owner named):**
+   - **A period across the year change:** quarterly from 2027-01-31: entries 2027-01-31, 04-30, 07-31, 10-31, 2028-01-31. A debit of 2028-01-31 belongs to 2028; the entry of 2027-10-31 debited 2027-11-02 to 2027; 2027 has four entries → `AS_PLANNED` with four debits.
+   - **Due 31 December, debited 2 January:** monthly; the 2027-12-31 instalment booked 2028-01-02 counts in 2027 (nearest entry 2027-12-31, two days, against 2028-01-31). 2027: 12 of 12; 2028 not one too many.
+   - **Due 1 January, debited 30 December:** counts in the new year. **Due 22 December, debited 21 December or 10 January**: matched by distance; a debit on 10 January for 22 December (19 days) against an entry of 22 January (12 days) is matched to January; then December is `missing` and January `extra`: `FEWER_AND_MORE`, the honest reading of an ambiguous booking. Monthly Loans debited later than half an interval are rare; the hint says „bitte prüfen“, not „falsch“.
+   - **Yearly** (12): one entry per year; none in a year where the first payment falls in the next → `expected 0`, `AS_PLANNED` with no debit, `MORE_THAN_PLANNED` with one.
+   - **The first year:** entries before `debtFrom` do not exist (the plan starts at `firstPaymentDate`); a payout year with one quarterly entry expects one.
+   - **A terms change in the year** (monthly to quarterly): each entry follows its own period; `expected` sums both; `paymentIntervalMonths` the last one's.
+   - **A closing** (§41.7): entries after `closingDate` do not exist; a final debit after the closing is matched to the last entry before it and may read `extra`.
+   - **A voided or uncounted split** does not count (as `paymentsInYear`); a Loan `VOID` is still `409 LOAN_NOT_ACTIVE`.
+   - **A future year:** `expected 0` (nothing due yet); a past year compares the whole year.
+6. **The cockpit (question 8, only with the owner's go for ui-guide §6.8):** under „Zahlungen {Jahr}“, one line when the status is not `AS_PLANNED`/`NO_SCHEDULE`, e.g. „Zinsraten: 3 von 4 laut Plan gebucht (fehlt: 31.10.2027). Bitte prüfen.“ or „Zinsraten: 5 für 4 laut Plan gebucht (doppelt: 31.07.2027). Bitte prüfen.“; no colour of an error, no counter on the overview.
+
+### Effect on existing clients and tests
+
+Additive fields only: `comparison.deviation`, `.relativeDeviation`, `.direction`; the flag detail `relativeDeviation`; one new check flag code; `instalments` on the payments read. Existing tests that compare whole DTOs change: the allocation's response tests (`api/land-building-allocations.test.ts`, the export snapshot of §58S), the check's DTO tests where a fixture lies between 12 % and 15 % (`domains/taxation/anschaffungsnahe-*.test.ts`, the view's), the payments read (`api/loan-debt.test.ts`, the e2e of §41.6), and the cockpit's `LoanPaymentsDto` type and its test fixtures. No golden record of §58X changes (bodies and refusals stay). `yarn api:inventory:check` unchanged (no route).
+
+### Tests the implementation needs
+
+- **A:** a unit test of the three fields per example of Part A rule 6 and each edge case of rule 5; the flag's `relativeDeviation`; a property test (seeded, 500 cases) that the flag's raising is unchanged against today's `plausibilityFlags` for random values (the decision never reads the new field); the response through the API; the export carries the fields.
+- **B:** unit tests at 11.99 %, 12.00 %, 15.00 %, 15.00 % + 1 cent; the bounds case of rule 6; a partial acquisition; `TRANSFER_DATE_MISSING` and `NO_APPLICABLE_RULE` without the flag; a check above whose void brings it back; that the year's `review.open`, `review.info` and `final` are the same with and without the flag (the view test).
+- **C:** unit tests of every edge case of Part C rule 5, each with the plan built by `walkSchedule`; the tie rule (equal distance → the earlier entry); a Transaction with two interest splits counts once; principal-only counts nowhere; `asOf` cuts a running year; through the API at the Loan level and per property (same `instalments`); the cockpit line for each status (with question 8).
+
+### Mutations (each alone must turn a test red)
+
+1. P1: `relativeDeviation` divided by `cSum` instead of `cLand·total` (relative to the comparison's sum). 2. P1: the sign of `relativeDeviation` flipped. 3. P1: `direction` taken from the rounded `deviation` (a tiny difference reads `null`). 4. P1: the flag raised by `relativeDeviation ≥ 0.10` (the decision must not change). 5. P4: `≥ 12` replaced by `> 12`. 6. P4: the lower bound of the sum instead of the upper. 7. P4: the flag raised also when `ABOVE_THRESHOLD`. 8. P4: the flag counted in `review.info` or `review.open`. 9. P9: the booking date's year instead of the entry's. 10. P9: one count per split instead of per Transaction. 11. P9: `asOf` ignored (a running year reads `FEWER_THAN_PLANNED`). 12. P9: the tie to the later entry.
+
+### Migration
+
+None: every value is derived on read.
+
+### Release note
+
+*The land/building allocation now shows, beside the difference in percentage points, the relative deviation of the contractual land value from the comparison's and its direction (informative; the warning still uses 10 percentage points). The anschaffungsnahe check shows an informative pre-warning from 12 % of the building's acquisition cost, with what remains to 15 % and a note on § 175 AO. A Loan's payments of a year show whether the number of interest instalments booked matches the plan (informative). No figure changes.*
+
+### Open questions (for the owner)
+
+1. **P1, the reference of the relative figure.** *Proposal:* relative to the comparison's land share at the allocation's total, `(cL − aL)/cL` (rule 3; the research's measure). *Alternative:* relative to the allocation's own land share, `(cL − aL)/aL`; it reads larger for small land shares (10 % against 19 %: 90 % instead of 47 %) and is undefined for an Erbbaurecht.
+2. **P1, the sign.** *Proposal:* signed like the existing `deviation` (positive = land share lower than the comparison), with `direction` beside it; the text shows the amount and the direction word. *Alternative:* unsigned amount and `direction` only; simpler to read, but `deviation` and `relativeDeviation` would then differ in kind.
+3. **P1, where.** *Proposal:* on every comparison (also within the threshold) and on the flag. *Alternative:* only on the flag; then nothing shows the relative figure for the FG Düsseldorf case, which is the reason for P1.
+4. **P4, where the 12 lives.** *Proposal:* a constant of the domain, not a parameter of `DE_ANSCHAFFUNGSNAHE@1` (no hash moves; it decides nothing). *Alternative:* a parameter `preWarningPercent: 12` in `@1` in place before go-live with the old hash in the comment (tax-rule-change §2), so the number is versioned with the rule; this could be done together with P2's citation change, which moves the same hash anyway.
+5. **P4, after the window.** *Proposal:* the flag stays on a check whose window has closed (the user still sees how close it was and that later corrections, e.g. a credit note, can move it). *Alternative:* only while the window is open (`WINDOW_OPEN` among the reasons); after it nothing can be added any more.
+6. **P1 and P4, the cockpit.** *Proposal:* API only in the code PR: the cockpit has no screen for the allocation or the anschaffungsnahe check yet; the texts above are noted for that screen. *Alternative:* none sensible before those screens exist.
+7. **P9, where.** *Proposal:* the payments read of the Loan (§41.6) only, as decided „bei den Darlehen“. *Alternative:* also as an informative item flag in the tax-year view; it would repeat §58O's `INTEREST_PERIOD_DEVIATES_FROM_SCHEDULE` in part and widen this PR.
+8. **P9 (and the P4 note), the German texts in the cockpit; ui-guide §6.8.** *Proposal:* one line under „Zahlungen {Jahr}“ as in Part C rule 6 („Zinsraten: 3 von 4 laut Plan gebucht (fehlt: 31.10.2027). Bitte prüfen.“), neutral, no error colour, nothing on the overview; ui-guide §6.8 gains this one line with the code PR. *Alternative:* a counter on the overview's open tasks (it is informative, so it would be the first informative counter there).
+9. **P9, an ambiguous booking near the middle of two entries.** *Proposal:* the nearest entry decides (as the payment proposal), and an ambiguous case reads `FEWER_AND_MORE` with both dates, so the user sees it. *Alternative:* match in order (the n-th debit to the n-th entry of the year); robust against one late debit, but a missed instalment then shifts every later match and reads as the wrong month.
+
 # 59. Depreciation Asset API (VC-8-01, implemented: migration 0049)
 
 **Status:** implemented (VC-8-01, migration 0049). The deviations and interpretations are listed under "As implemented (VC-8-01)" below.
