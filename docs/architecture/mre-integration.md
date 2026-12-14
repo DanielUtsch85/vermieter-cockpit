@@ -467,6 +467,9 @@ Verified against the real MRE images by `services/de-backend/src/integrations/mr
   - fields not sent stay; `address` is set as a whole, so a partial `address` drops the keys not sent;
   - `realmId` in the body is dropped and a top-level `$` key is refused with **422** (the `api` overlay, `deploy/mre-api/realm-398.patch`);
   - the answer has the property's fields plus `phone`, `digicode`, `occupantLabel` and `occupancyHistory[]` with Tenants' names; DE drops these unread (§37.11 rule 3).
+- **`GET /documents/:document/:id/:term`** (through the gateway, served by the `pdfgenerator` overlay; pinned for the Cockpit's PDFs, api-design §37.12 rule 6, VC-X-100; no DE code uses it yet; the Cockpit will call it from the browser, never through the DE backend):
+  - for `rentcall`, `rentcall_reminder`, `rentcall_last_reminder` and `invoice` and a Tenant and term of the Realm: **200**, `application/pdf`, a body starting with `%PDF-`, and `Content-Disposition: attachment; filename="<name>-<term>.pdf"`, the Tenant's name reduced to letters, digits, `.`, `_`, `-` and space, every other character (umlauts too) as `_` (the overlay of #458);
+  - a Tenant of another Realm, an unknown Tenant, an unknown type, a malformed id and a term other than 4 to 10 digits answer **404**; without a token **401**.
 
 ---
 
