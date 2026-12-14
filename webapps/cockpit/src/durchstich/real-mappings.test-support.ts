@@ -116,6 +116,9 @@ export interface RealMappings {
       perProperty: boolean,
     ) => { kind: string; payments?: unknown; items?: unknown; outsideLetting?: unknown; bookingDate?: string; status?: string };
     readonly statementViews: (inputs: unknown) => unknown[];
+    /** §58Y Part C: the interest instalments of a year against the plan, from the Loan's own schedule. */
+    readonly instalmentsInYear: (entries: unknown, periods: unknown, splits: unknown, year: number, asOf: string) => unknown;
+    readonly loanSchedule: (loan: unknown, periods: unknown) => { entries: unknown };
     readonly checkStatement: (loan: unknown, statementDate: string) => { kind: string; debtFrom?: string; closingDate?: string } | undefined;
     readonly toScheduleDto: (loanId: string, from: null, to: null, schedule: unknown) => LoanScheduleDto;
     readonly toDebtDto: (loanId: string, debt: unknown) => RemainingDebtDto;
@@ -219,6 +222,8 @@ export async function loadRealMappings(): Promise<RealMappings> {
       remainingDebt: financing.remainingDebt,
       paymentsInYear: financing.paymentsInYear,
       statementViews: financing.statementViews,
+      instalmentsInYear: financing.instalmentsInYear,
+      loanSchedule: financing.loanSchedule,
       checkStatement: financing.checkStatement,
       toScheduleDto: scheduleDto.toScheduleDto,
       toDebtDto: debt.toDebtDto,

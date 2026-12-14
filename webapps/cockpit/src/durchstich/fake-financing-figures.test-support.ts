@@ -117,7 +117,10 @@ export function createFiguresFake(
     if (outcome.kind === 'LOAN_NOT_ACTIVE') return notActive(outcome.status);
     if (outcome.kind === 'LOAN_NOT_ALLOCATED') return envelope(409, 'CONFLICT', { reason: 'LOAN_NOT_ALLOCATED', bookingDate: outcome.bookingDate });
     const perProperty = outcome.items === undefined ? {} : { items: outcome.items, outsideLetting: outcome.outsideLetting };
-    return json(200, f.toPaymentsDto(loan.id, { ...(outcome.payments as object), ...perProperty }));
+    // §58Y Part C, as the application adds it: the server's today in Berlin is 11.11.2026.
+    const i = inputs(loan) as { loan: unknown; periods: unknown; splits: unknown };
+    const instalments = f.instalmentsInYear(f.loanSchedule(i.loan, i.periods).entries, i.periods, i.splits, year, '2026-11-11');
+    return json(200, f.toPaymentsDto(loan.id, { ...(outcome.payments as object), instalments, ...perProperty }));
   };
 
   const listStatements = (loan: LoanLike): Response => {

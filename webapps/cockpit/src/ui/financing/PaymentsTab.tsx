@@ -10,6 +10,7 @@ import { LoadingState, Notice, ReadProblem } from '../states';
 import { ACTUAL_SOURCE, figureRefusalText } from './figure-labels';
 import { amountCellClass, FigureCell, FigureTable, figureRowClass, PropertyName, SourceNote, YearChoice } from './figure-parts';
 import { DataRow } from './form-parts';
+import { InstalmentHint } from './InstalmentHint';
 import type { PerPropertyRead } from './RemainingDebt';
 
 /**
@@ -77,6 +78,7 @@ export function PaymentsTab(props: {
                     : `${payments.data.payments} ${payments.data.payments === 1 ? 'bestätigte Buchung' : 'bestätigte Buchungen'}`}
                 </DataRow>
               </dl>
+              <InstalmentHint instalments={payments.data.instalments} />
               <p className="text-label text-muted">
                 Gezählt werden bestätigte Buchungen mit Darlehensbezug (Zinsen und Tilgung), nach Buchungstag; ein Storno zählt nicht.
               </p>

@@ -265,7 +265,15 @@ export function remainingDebtPerProperty(overrides: Partial<RemainingDebtDto> = 
 }
 
 export function payments(overrides: Partial<LoanPaymentsDto> = {}): LoanPaymentsDto {
-  return { loanId: LOAN, year: 2027, interest: eur('8.53'), principal: eur('591.47'), payments: 2, ...overrides };
+  return {
+    loanId: LOAN,
+    year: 2027,
+    interest: eur('8.53'),
+    principal: eur('591.47'),
+    payments: 2,
+    instalments: { status: 'AS_PLANNED', paymentIntervalMonths: 1, expected: 2, booked: 2, missing: [], extra: [], ambiguous: [], asOf: '2027-03-15' },
+    ...overrides,
+  };
 }
 
 export function statement(overrides: Partial<LoanBalanceStatementDto> = {}): LoanBalanceStatementDto {

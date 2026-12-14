@@ -5,10 +5,13 @@
  * route the cockpit calls is missing, so a new backend state is checked (routes and DTOs, ui-guide.md §2) before the pin
  * moves. Moving the pin is a change of this file with that check, never a side effect.
  *
- * The pin is the backend commit of „Senden …“, §37.12 code PR (4) (VC-X-100; api-design.md §37.12 rule 4 and question
+ * The pin is the backend commit of the three informative hints, §58Y (VC-X-99): no new route (183), but the payments read
+ * the cockpit calls (`GET /loans/{loanId}/payments`) gained `instalments` (§58Y Part C), shown under „Zahlungen {Jahr}“.
+ * Commit of this pull request; it reaches `main` with the merge. Before it the pin was 22b1803, the backend commit of
+ * „Senden …“, §37.12 code PR (4) (VC-X-100; api-design.md §37.12 rule 4 and question
  * 7): two routes more, `GET /mre-rent-notices/sending` and `POST /mre-rent-notices/send` (181 → 183), both called by the
- * send dialog, with their DTOs `RentNoticeSendingDto`, `SendRentNoticeInputDto` and `RentNoticeSendDto`. Commit of this
- * pull request; it reaches `main` with the merge. Before it the pin was 84044ce, the backend commit of „Gesendet laut
+ * send dialog, with their DTOs `RentNoticeSendingDto`, `SendRentNoticeInputDto` and `RentNoticeSendDto`. Before it the pin
+ * was 84044ce, the backend commit of „Gesendet laut
  * MRE“ and „Dokumente (PDF)“, §37.12 code PR (3) (rule 2): no new route (181), but two DTOs the cockpit reads gained
  * `notices`, the month item (`items[].notices`) and the term coverage (`mre.notices`). Before that the pin was 94e2609, the backend commit of „Objekte bearbeiten“, code PR (2)
  * (VC-X-98; api-design.md §37.11 rules 4 and 5): two routes more, `GET /mre-properties/{mrePropertyId}` and
@@ -17,7 +20,7 @@
  * route more, `GET /rent-reconciliations/tenants/{mreTenantId}/history`, with its DTO `TenantHistoryDto`, 179 routes).
  */
 export const BACKEND_PIN = {
-  commit: '22b180374f2e046a8fd951d48800089d43e1557a',
+  commit: '2704760319f630ec6e92d7e869e1f8b6b3abeb99',
   /** `Routes: 183.` in the inventory. */
   routes: 183,
   /** SHA-256 of `docs/development/api-inventory.md` at the pinned commit. */
