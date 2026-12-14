@@ -457,6 +457,32 @@ describe('the tab „Zahlungen“ (api-design.md §41.6)', () => {
     expect(screen.queryByRole('table')).toBeNull();
   });
 
+  it('§58Y Part C: one neutral line when the interest instalments differ from the plan, none when as planned', async () => {
+    const fewer = {
+      status: 'FEWER_THAN_PLANNED' as const,
+      paymentIntervalMonths: 3,
+      expected: 4,
+      booked: 3,
+      missing: ['2027-10-31'],
+      extra: [],
+      ambiguous: [],
+      asOf: '2028-01-15',
+    };
+    financingArea(
+      {
+        [LOAN_GET]: [() => json(200, loan())],
+        [SETS_GET]: [() => json(200, { items: [] })],
+        [PROPERTIES]: [objects],
+        [PAYMENTS]: [() => json(200, payments({ instalments: fewer }))],
+      },
+      `${loanPath(REALM_A, LOAN, 'zahlungen')}?jahr=2027`,
+    );
+    const line = await screen.findByText('Zinsraten: 3 von 4 laut Plan gebucht (fehlt: 31.10.2027). Bitte prüfen.');
+    // Neutral (question 8): no colour of an error, no alert role.
+    expect(line.className).not.toMatch(/danger|warning|error/);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('a refused year is bound to „Jahr“; LOAN_NOT_ALLOCATED names the booking day; another year in the answer is refused', async () => {
     financingArea(
       {

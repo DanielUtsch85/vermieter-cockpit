@@ -45,11 +45,18 @@ describe('getRemainingDebt (§41.6)', () => {
 describe('getLoanPayments (§41.6)', () => {
   it('refuses in order: 404, VOID 409; a Loan-level read whatever the allocation', async () => {
     const read = (found: DebtInputs | undefined, perProperty = false) =>
-      getLoanPayments({ repository: repo(found) })({ principal, loanId: 'l', year: 2027, perProperty });
+      getLoanPayments({ repository: repo(found), now: () => new Date('2027-03-14T23:30:00Z') })({ principal, loanId: 'l', year: 2027, perProperty });
     await expect(read(undefined)).rejects.toBeInstanceOf(LoanNotFoundError);
     await expect(read(inputs({ loan: { ...loan, status: 'VOID' } }))).rejects.toBeInstanceOf(LoanNotActiveError);
     const splits = [{ transactionId: 't', bookingDate: '2027-01-31' as never, category: 'LOAN_INTEREST' as const, amount: 500n }];
-    expect(await read(inputs({ splits }))).toEqual({ year: 2027, interest: 500n, principal: 0n, payments: 1 });
+    // §58Y Part C: without terms there is no plan; asOf is today in Europe/Berlin.
+    expect(await read(inputs({ splits }))).toEqual({
+      year: 2027,
+      interest: 500n,
+      principal: 0n,
+      payments: 1,
+      instalments: { status: 'NO_SCHEDULE', paymentIntervalMonths: null, expected: 0, booked: 0, missing: [], extra: [], ambiguous: [], asOf: '2027-03-15' },
+    });
     await expect(read(inputs({ splits }), true)).rejects.toMatchObject({ details: { bookingDate: '2027-01-31' } });
   });
 });

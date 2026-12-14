@@ -19,7 +19,8 @@ import { databaseUrl, REALM_A, REALM_B, usePhase2App } from './phase-2-acceptanc
  * VC-X-81 (§30.1A) added `rentAllocation` to every item of the two Transaction lists: the record was written again on
  * that branch and differs from the one before only by `,"rentAllocation":null` after each list item's last field (11
  * items in 5 answers; the fixture has no rent split). With that field removed every answer is the earlier record, byte
- * for byte; the CSV exports and every other answer are unchanged.
+ * for byte; the CSV exports and every other answer are unchanged. §58Y (VC-X-99 P9) added `instalments` to the payments
+ * reads; it is removed before the comparison (and must be there).
  */
 const golden = join(dirname(fileURLToPath(import.meta.url)), 'query-parameters-golden', 'before-vc-x-61.json');
 const RECORD = process.env['VC_X61_RECORD_BEFORE'] === '1';
@@ -249,6 +250,17 @@ describe.skipIf(databaseUrl === undefined)('valid queries answer as before VC-X-
       return;
     }
     const before = JSON.parse(readFileSync(golden, 'utf8')) as typeof answers;
+    // §58Y Part C (VC-X-99 P9, after this record): a Loan's payments read answers `instalments` after `payments`. With
+    // that field removed (and checked to be there) the answer is the record, byte for byte.
+    let instalments = 0;
+    for (const [path, answer] of Object.entries(answers)) {
+      if (!/^\/loans\/[^/]+\/payments\?/.test(path) || answer.status !== 200) continue;
+      const { instalments: added, ...rest } = JSON.parse(answer.text) as { instalments?: { status?: string } };
+      expect(added?.status, path).toBeTypeOf('string');
+      answers[path] = { ...answer, text: JSON.stringify(rest) };
+      instalments += 1;
+    }
+    expect(instalments).toBeGreaterThan(0);
     expect(Object.keys(answers)).toEqual(Object.keys(before));
     for (const [path, answer] of Object.entries(answers)) expect(answer, path).toEqual(before[path]);
     // Counter-check: the record holds the money of the fixture (the comparison is not of empty answers).

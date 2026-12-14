@@ -213,6 +213,8 @@ export function toPaymentsDto(loanId: string, p: Awaited<ReturnType<GetLoanPayme
     interest: eurCents(p.interest),
     principal: eurCents(p.principal),
     payments: p.payments,
+    // §58Y Part C: informative; changes no figure.
+    instalments: p.instalments,
     ...(p.items === undefined
       ? {}
       : {

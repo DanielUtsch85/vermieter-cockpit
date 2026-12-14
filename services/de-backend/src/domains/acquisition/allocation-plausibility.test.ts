@@ -53,6 +53,7 @@ describe('the plausibility of the land/building allocation (§58T)', () => {
           allocationLandShare: '0.1000',
           comparisonLandShare: '0.3000',
           deviation: '0.2000',
+          relativeDeviation: '0.6667',
           threshold: '0.10',
           direction: 'LAND_SHARE_LOWER',
           reasonGiven: false,

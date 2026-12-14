@@ -226,6 +226,7 @@ describe('the plausibility warning over HTTP (§58T)', () => {
       allocationLandShare: '0.2000',
       comparisonLandShare: '0.4000',
       deviation: '0.2000',
+      relativeDeviation: '0.5000',
       threshold: '0.10',
       direction: 'LAND_SHARE_LOWER',
       reasonGiven,
@@ -248,7 +249,11 @@ describe('the plausibility warning over HTTP (§58T)', () => {
     const res = await call(base, 'POST', `/acquisitions/${ACQ}/land-building-allocation`, { ...body, method: 'PURCHASE_CONTRACT', comparison });
     expect(res.status).toBe(201);
     const dto = (await res.json()) as Record<string, unknown>;
-    expect([dto['comparison'], dto['deviationReason'], dto['flags']]).toEqual([{ ...comparison, landShare: '0.4000' }, null, [flag('OPEN', null, false)]]);
+    expect([dto['comparison'], dto['deviationReason'], dto['flags']]).toEqual([
+      { ...comparison, landShare: '0.4000', deviation: '0.2000', relativeDeviation: '0.5000', direction: 'LAND_SHARE_LOWER' },
+      null,
+      [flag('OPEN', null, false)],
+    ]);
     expect(seen[0]).toMatchObject({ comparison: { method: 'BMF_TOOL', sourceReferences: comparison.sourceReferences }, deviationReason: null });
     expect((seen[0] as { comparison: { landValue: Money } }).comparison.landValue.amount).toBe('132200.00');
   });
