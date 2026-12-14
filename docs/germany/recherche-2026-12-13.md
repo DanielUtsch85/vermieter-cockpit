@@ -111,9 +111,9 @@ Je Frage: die Kurzantwort der Auswertung, ihre Einordnung, wo DE heute steht, un
 
 ---
 
-## 3. Fragen an den Projektinhaber (Vorschläge, nicht entschieden)
+## 3. Fragen an den Projektinhaber (entschieden am 13.12.2026, Abschnitt 3a)
 
-Keine dieser Fragen ändert etwas, bevor der Projektinhaber sie entschieden hat. Die produktive AfA-Erfassung bleibt deaktiviert.
+Die Vorschläge, wie sie zur Entscheidung standen. Entschieden sind sie in Abschnitt 3a. Die produktive AfA-Erfassung bleibt deaktiviert.
 
 - **P1. Warnschwelle (R-A1):** Die Kennzahl von `DE_LAND_BUILDING_PLAUSIBILITY` auf die relative Abweichung des Bodenwerts umstellen?
   - *Vorschlag:* ja, in `@1`, solange Stufe 1 nicht freigeschaltet ist, aber erst mit der Antwort der Kanzlei auf `beratungsfragen.md` §2 (die Entscheidung vom 06.11.2026 knüpft das Einarbeiten an die Antwort der Steuerberatung). Bis dahin bleiben die 10 Prozentpunkte; auf Wunsch zeigt DE die relative Zahl vorher schon informativ daneben an (keine neue Warnung).
@@ -137,13 +137,42 @@ Keine dieser Fragen ändert etwas, bevor der Projektinhaber sie entschieden hat.
 - **P9. Plausibilität der Zinsraten (R-D1):** eine Prüfung der Zahl der Raten je Jahr (nicht drei oder fünf Quartalsraten) und Prüffälle für Perioden über den Jahreswechsel und Fälligkeiten nahe 22.12./10.01.?
   - *Vorschlag:* ja als Spec-Punkt für die Darlehen (informativ).
 
+## 3a. Entscheidung des Projektinhabers, 2026-12-13
+
+Im Chat, wörtlich:
+
+> P1–P9 (VC-X-99), alle wie vorgeschlagen, mit drei Präzisierungen:
+>
+> • P1 Warnschwelle: @1 bleibt bei 10 Prozentpunkten, bis die Kanzlei auf §2 antwortet. Jetzt schon: die relative Abweichung des Bodenwerts informativ daneben anzeigen, ohne neue Warnung, dazu die Richtung („Bodenanteil niedriger/höher als Vergleich“). Die Umstellung der Kennzahl selbst kommt mit der Antwort, in @1, solange Stufe 1 nicht freigeschaltet ist. Hinweis für den Spec-Punkt: Der Befund ruht auf der FG-Düsseldorf-Zahl (19,3 % oder 21,2 %, Abschnitt 5); die relative Anzeige ist davon unabhängig, die Schwelle nicht.
+> • P2 Fundstelle: legalBasis von DE_ANSCHAFFUNGSNAHE@1 erst ändern, wenn die Randnummern am Original geprüft sind, dann in place mit altem Hash im Kommentar, vor dem Go-live. Die Dokumente (§58B, Prüfliste A2a) dürfen sofort „BMF 26.01.2026, Abschnitt III (ersetzt BMF 20.10.2017; Randnummern ungeprüft)“ schreiben.
+> • P3 § 6f EStG: nein, erst nach Verkündung. Die Programmiersitzung prüft nach dem 18.12. den Stand und legt dann eine Spec vor.
+> • P4 Vorwarnstufe: ja, informativ ab 12 % der Vergleichsbasis, mit einem Satz zu § 175 AO; keine Zahl ändert sich, eigener kleiner Spec-Punkt.
+> • P5 Status je Veranlagungsjahr: erst nach der Antwort der Steuerberatung; DECLARED_AFA_DIFFERS bleibt.
+> • P6 Neuschätzung bei Satz 2: nach der Antwort; bis dahin ein offener Hinweis an solchen Jahren, keine stille Annahme.
+> • P7 gezielte Zuordnung: nein, anteilig bleibt.
+> • P8 Einbauküche: erst nach Bestätigung; LATER_ITEM_TO_VERIFY bleibt.
+> • P9 Zinsraten: ja, informative Plausibilitätsprüfung der Ratenzahl je Jahr plus die genannten Prüffälle, als Spec-Punkt bei den Darlehen.
+>
+> Reihenfolge: P1-Anzeige, P4 und P9 als ein gemeinsamer kleiner Spec-PR nach Schritt 4; alles andere wartet auf die Kanzlei. Die produktive AfA-Erfassung bleibt deaktiviert.
+
+Was daraus folgt (keine Fachperson hat bestätigt; Recherche bleibt Recherche):
+
+- **Sofort, in der Dokumentation (P2):** `api-design.md` §58B (die drei Stellen zum gemessenen Datum und zum Streifen nach dem Fensterende) und Prüfliste A2a schreiben „BMF 26.01.2026, Abschnitt III (ersetzt BMF 20.10.2017; Randnummern ungeprüft)“. Unverändert bleiben `legalBasis` von `DE_ANSCHAFFUNGSNAHE@1`, der gepinnte Hash und die Regeltabelle in §58B, die den Code wiedergibt. Sie ändern sich erst, wenn die Randnummern am Original geprüft sind: in place, mit dem alten Hash im Kommentar, vor dem Go-live (`tax-rule-change`, Abschnitt 2).
+- **Ein gemeinsamer kleiner Spec-PR nach Schritt 4 von Weg C (VC-X-100):**
+  - P1: die relative Abweichung des Bodenwerts informativ neben den Prozentpunkten, mit der Richtung, ohne neue Warnung;
+  - P4: eine informative Vorwarnung ab 12 % der Vergleichsbasis mit einem Satz zu § 175 AO;
+  - P9: eine informative Plausibilitätsprüfung der Zahl der Zinsraten je Jahr mit den Prüffällen bei den Darlehen.
+  In keinem der drei ändert sich eine Zahl.
+- **Wartet auf die Kanzlei:** die Umstellung der Kennzahl in P1 (`@1` bleibt bis dahin bei 10 Prozentpunkten), P5, P6 (bis dahin ein offener Hinweis an solchen Jahren, mit dem Spec-Punkt), P8.
+- **Nein:** P3 vor der Verkündung (nach dem 18.12.2026 prüft die Programmiersitzung den Stand und legt dann eine Spezifikation vor), P7.
+
 ---
 
 ## 4. In diesem Pull Request geändert
 
 - `beratungsfragen.md`: Fundstelle BMF 26.01.2026 statt 20.10.2017; §1 um Schätzmethode, Fristende, offene Positionen der 15-%-Prüfung und den Zeitpunkt bei Rücklagenfinanzierung ergänzt; §2 Nachfrage neu gefasst (relative Abweichung, Richtung, Herkunft des Vergleichswerts, Kaufvertragsdatum, § 6f EStG, Gutachten, mitübernommene Rücklage); §3 Nachfrage um Fälligkeitserfordernis und Sonderfälle ergänzt; §4 Fragen zur kürzeren Nutzungsdauer, Neuschätzung, Teilverkauf und Einbauküche neu gefasst; §10 Bauzeitzinsen neu.
 - `verification-checklist.md`: Hinweis auf diese Notiz; die Zeilen behalten ihr „Bestätigt durch“.
-- Nicht geändert: Regelmodule, gepinnte Hashes, Schalter, Freigabestufen. Noch mit dem Schreiben vom 20.10.2017 (folgen mit P2): `api-design.md` §58B und die Regeltabelle, Prüfliste A2a, `legalBasis` von `DE_ANSCHAFFUNGSNAHE@1`.
+- Nicht geändert: Regelmodule, gepinnte Hashes, Schalter, Freigabestufen. Noch mit dem Schreiben vom 20.10.2017 (folgen mit P2): `api-design.md` §58B und die Regeltabelle, Prüfliste A2a, `legalBasis` von `DE_ANSCHAFFUNGSNAHE@1`. *(Nachtrag 13.12.2026, nach der Entscheidung in Abschnitt 3a: §58B und Prüfliste A2a zitieren jetzt das Schreiben vom 26.01.2026; `legalBasis` und die Regeltabelle folgen nach der Prüfung der Randnummern.)*
 
 ## 5. Vor Verwendung am Originaltext zu prüfen (aus der Auswertung)
 
