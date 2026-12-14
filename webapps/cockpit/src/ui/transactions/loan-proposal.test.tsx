@@ -201,7 +201,8 @@ describe('F3: Zinsen und Tilgung vorschlagen (§41.5; §6.8: only a proposal, no
     expect(facts).toContain(`Aufteilung laut Plan (Gegenprobe)Zinsen 60,00${NBSP}€, Tilgung 940,00${NBSP}€`);
     expect(within(proposal).getByRole('list', { name: 'Vorgeschlagene Teilbeträge' }).textContent).toContain(`Nicht zugeordneter Rest0,00${NBSP}€`);
     expect(commands(calls)).toEqual([]);
-    expect(button('Buchung bestätigen').disabled).toBe(true);
+    // The lock follows the draft by the editor's effect (`onDraftChange`), one render after the notice: wait for it.
+    await waitFor(() => expect(button('Buchung bestätigen').disabled).toBe(true));
   });
 
   it('the purpose text as source, a rest as its own row and every flag in German, an unknown one with its code', async () => {
