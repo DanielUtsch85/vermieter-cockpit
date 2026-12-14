@@ -162,7 +162,7 @@ Was daraus folgt (keine Fachperson hat bestätigt; Recherche bleibt Recherche):
   - P1: die relative Abweichung des Bodenwerts informativ neben den Prozentpunkten, mit der Richtung, ohne neue Warnung;
   - P4: eine informative Vorwarnung ab 12 % der Vergleichsbasis mit einem Satz zu § 175 AO;
   - P9: eine informative Plausibilitätsprüfung der Zahl der Zinsraten je Jahr mit den Prüffällen bei den Darlehen.
-  In keinem der drei ändert sich eine Zahl.
+  In keinem der drei ändert sich eine Zahl. Spezifiziert in `api-design.md` §58Y, die neun Fragen am 14.12.2026 entschieden (alle wie vorgeschlagen, mit Anmerkungen zu 4 und 9).
 - **Wartet auf die Kanzlei:** die Umstellung der Kennzahl in P1 (`@1` bleibt bis dahin bei 10 Prozentpunkten), P5, P6 (bis dahin ein offener Hinweis an solchen Jahren, mit dem Spec-Punkt), P8.
 - **Nein:** P3 vor der Verkündung (nach dem 18.12.2026 prüft die Programmiersitzung den Stand und legt dann eine Spezifikation vor), P7.
 
