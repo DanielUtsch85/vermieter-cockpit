@@ -455,7 +455,7 @@ The DE layer should consume these entities rather than maintain a competing Prop
 
 ## 21.1 Pinned contract (VC-0-09, baseline `479d0ad`)
 
-Verified against the real MRE images by `services/de-backend/src/integrations/mre/mre.contract.test.ts` (CI job `compose-smoke`); any change of the MRE images (a new digest of the same commit, a new overlay) must keep this suite green (§55; MRE 1.x is excluded). The suite writes accounts, Realms and properties — never point `MRE_CONTRACT_API_URL` at a shared or production MRE.
+Verified against the real MRE images by `services/de-backend/src/integrations/mre/mre.contract.test.ts` and, for the PDF route, `mre-documents.contract.test.ts` (CI job `compose-smoke`); any change of the MRE images (a new digest of the same commit, a new overlay) must keep this suite green (§55; MRE 1.x is excluded). The suite writes accounts, Realms and properties — never point `MRE_CONTRACT_API_URL` at a shared or production MRE.
 
 - All property calls need `Authorization: Bearer <landlord token>` and `organizationid: <realmId>`; a missing `organizationid` is answered with **404**.
 - Fields DE reads for `PropertyReference` (data-model §9): `_id` (24-hex ObjectId), `name`, optional `surface` (number) and `address { street1, zipCode, city, country, … }`. `price` is a JS number and is **not** used as Money (§32).

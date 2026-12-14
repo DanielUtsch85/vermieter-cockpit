@@ -96,7 +96,7 @@ jobs:
         env:
           MRE_CONTRACT_API_URL: http://localhost:8080/api/v2
           REQUIRE_MRE_CONTRACT: '1'
-        run: yarn workspace @vermieter-cockpit/de-backend vitest run src/integrations/mre/mre.contract.test.ts
+        run: yarn workspace @vermieter-cockpit/de-backend vitest run src/integrations/mre/mre.contract.test.ts src/integrations/mre/mre-documents.contract.test.ts
       - name: Build the cockpit-ui image (webapps/cockpit/Dockerfile, the productive UI service of docker-compose.proxy.yml)
         run: docker compose -f docker-compose.yml -f docker-compose.proxy.yml build cockpit-ui
       # Issue 396 (betrieb.md §11.7): it adds docker-compose.proxy.yml with sign-up open, exactly as the cockpit gate
