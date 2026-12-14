@@ -183,3 +183,18 @@ coding session): „Ist der Alert eine Sicherheitslücke in einer von uns verwen
 Fix-PR, wird dieser ohne Wartezeit gemergt, sobald die CI grün ist, wie bei cross-spawn. Betrifft er nur eine
 transitive Entwicklungsabhängigkeit ohne erreichbaren Pfad, kommt er als „dismissed: not reachable“ mit einem Satz
 Begründung, die die Programmiersitzung formuliert und Daniel im Alert einträgt.“
+
+**The start of step 4 of way C (VC-X-100).** „1 ja“ to the question „Go für Schritt 4 (E-Mails und PDFs)?“, with the
+proposal to write only the spec that night. With three requirements for the spec: step 4 stays read-only as far as it
+can (PDFs shown and downloaded, sent reminders with their date); sending e-mails is a write path of its own after the
+pattern of §37.11 behind `ALLOW_SENDING_EMAILS`, off in operation and turned on only by the owner; the `/documents/*`
+routes get contract tests first, also against the overlay of #458; no real tenant data in tests, fixtures, screenshots
+or rendered PDFs. Quoted in full in api-design §37.12, "The decided basis". In the same answer, „2 ja“: #483 merged
+once CI is green.
+
+**The ten questions of step 4 (VC-X-100), 2026-12-14.** All as proposed, with one change and two additions: the
+download's file name is `<typ>-<JJJJ-MM>-<name>.pdf`, the Tenant's name reduced to the character set of the overlay of
+#458, no id; the send dialog is a `ConfirmStep` with the PDF's preview visibly opened before sending, with type, month,
+Tenant name and the date of the last sending; until the owner turns both switches on, the Cockpit shows „Senden ist in
+dieser Installation ausgeschaltet“; all four templates, the AuditRecord with type, month and MRE Tenant id only. Code
+PRs in the order (1), (3), (2), (4). Quoted in full in api-design §37.12, "The owner's decision".
