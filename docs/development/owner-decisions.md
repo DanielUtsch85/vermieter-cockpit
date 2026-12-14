@@ -157,6 +157,33 @@ again, and only a field both changed differently is marked with MRE's value besi
 „Objekte“ loses „nur lesend“ and „Ändern in MRE“. The answers are quoted in full in api-design §37.11, "Decisions on
 code PR (3)".
 
+**The tax research of 2026-12-13, P1–P9 (VC-X-99).** „P1–P9 (VC-X-99), alle wie vorgeschlagen, mit drei
+Präzisierungen“ (P1: the relative deviation shown now, informatively, with its direction; the metric changes in `@1`
+only with the advisor's answer. P2: the documents cite „BMF 26.01.2026, Abschnitt III (ersetzt BMF 20.10.2017;
+Randnummern ungeprüft)“ now; `legalBasis` in place, with the old hash in a comment, only after the margin numbers are
+checked, before the go-live. P4: informative from 12 % of the comparison base, with a sentence on § 175 AO). Order: the
+P1 display, P4 and P9 as one small spec PR after step 4; everything else waits for the advisor's office. Productive AfA
+recording stays disabled. Quoted in full in `docs/germany/recherche-2026-12-13.md` §3a.
+
+**ADR-046 Accepted.** „ADR-046: Accepted, Datum 13.12. Ich habe ihn vollständig gelesen, englisch und deutsch; er gibt
+die Entscheidungen E1, die Reihenfolge, den Schreibpfad und das Vertragstest-Ergebnis zu _id richtig wieder. Eine
+Korrektur dabei: Die Statuszeile „angenommen, wenn Daniel diesen ADR gelesen hat“ wird zu „Accepted 2026-12-13,
+Entscheidung des Projektinhabers“. Daniel kann ihn jederzeit nachlesen; nichts darin widerspricht seinen
+Entscheidungen.“ Both status lines of ADR-046 (English and German) are changed. Because that message speaks of Daniel in the third person, the
+owner was asked to confirm that the acceptance is his own; he confirmed on 2026-12-14: „ja habe ich“.
+
+**Project site, the Pages source.** „In Settings → Pages die Quelle auf „GitHub Actions“ stellen, weil pages.yml selbst
+deployt; „Deploy from a branch“ passt nicht zum Workflow. Die Repository-Variable SITE_PUBLISH = true erst setzen, wenn
+Impressum und Datenschutzerklärung auf der Seite stehen; bis dahin bleibt VC-X-85 „prepared, not published“. Das ist
+eine Einstellung, nur Daniel kann sie setzen.“ This matches `projektseite.md` section 3, steps 2 and 4; the checkboxes
+in section 3 above stay for the owner to tick.
+
+**Dependabot alerts the contributor cannot read.** For alert 24 and any like it (the alerts API answers `403` to the
+coding session): „Ist der Alert eine Sicherheitslücke in einer von uns verwendeten Version und Dependabot bietet einen
+Fix-PR, wird dieser ohne Wartezeit gemergt, sobald die CI grün ist, wie bei cross-spawn. Betrifft er nur eine
+transitive Entwicklungsabhängigkeit ohne erreichbaren Pfad, kommt er als „dismissed: not reachable“ mit einem Satz
+Begründung, die die Programmiersitzung formuliert und Daniel im Alert einträgt.“
+
 **The start of step 4 of way C (VC-X-100).** „1 ja“ to the question „Go für Schritt 4 (E-Mails und PDFs)?“, with the
 proposal to write only the spec that night. With three requirements for the spec: step 4 stays read-only as far as it
 can (PDFs shown and downloaded, sent reminders with their date); sending e-mails is a write path of its own after the
