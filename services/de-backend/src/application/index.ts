@@ -971,3 +971,26 @@ export type {
 } from '../domains/taxation/index.js';
 export { MrePropertyChangedError, MreWriteFailedError, amendMreProperty, getMreProperty } from './mre-property-edit.js';
 export type { AmendMreProperty, GetMreProperty, MreEditablePropertyReader, MrePropertyWriter } from './mre-property-edit.js';
+export {
+  MreSendFailedError,
+  RENT_NOTICE_DOCUMENTS,
+  RENT_NOTICE_SEND_SCOPE,
+  RentNoticeTermNotFoundError,
+  SendInProgressError,
+  SendingDisabledError,
+  readRentNoticeSending,
+  rentNoticeFingerprint,
+  sendRentNotice,
+} from './mre-rent-notice-send.js';
+export type {
+  MreNoticeDocumentName,
+  MreNoticeSender,
+  ReadRentNoticeSending,
+  RentNoticeClaim,
+  RentNoticeOutcome,
+  RentNoticeSendAnswer,
+  RentNoticeSendRequest,
+  RentNoticeSendResult,
+  RentNoticeSendStore,
+  SendRentNotice,
+} from './mre-rent-notice-send.js';

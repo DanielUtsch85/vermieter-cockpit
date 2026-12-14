@@ -3,9 +3,13 @@ import {
   MreUnavailableError,
   amendMreProperty,
   getMreProperty,
+  readRentNoticeSending,
+  sendRentNotice,
   type Fingerprinter,
   type MrePropertyAmendStore,
   type MreEditablePropertyReader,
+  type MreNoticeSender,
+  type RentNoticeSendStore,
   type MrePropertyLookup,
   type MrePropertyWriter,
   type MreRentTermLookup,
@@ -280,6 +284,40 @@ export function mrePropertyCommands(client: MreClient, store: MrePropertyAmendSt
   return {
     get: getMreProperty({ readProperty, fingerprinter }),
     amend: amendMreProperty({ store, readProperty, writeProperty: mrePropertyWriter(client), fingerprinter, ...(now === undefined ? {} : { now }) }),
+  };
+}
+
+/** `POST /emails` for one Tenant and one term (api-design.md §37.12 rule 4) with the caller's own token. */
+export function mreNoticeSender(client: MreClient): MreNoticeSender {
+  return async (authorizationHeader, mreRealmId, mreTenantId, term, document) => {
+    const token = bearerToken(authorizationHeader);
+    if (token === undefined) throw new AccessError('UNAUTHENTICATED', 'Missing or malformed bearer token');
+    try {
+      const result = await client.sendNotice(token, mreRealmId, mreTenantId, term, document);
+      return result.kind === 'FAILED' ? { kind: 'FAILED' } : result;
+    } catch (error) {
+      throw mreError(error);
+    }
+  };
+}
+
+/** §37.12's sending of one rent notice and the switch's read (VC-X-100 code PR (4)), as main.ts and the suites wire them. */
+export function rentNoticeCommands(
+  client: MreClient,
+  store: RentNoticeSendStore,
+  options: { readonly enabled: boolean; readonly mreTimeoutMs: number; readonly fingerprinter: Fingerprinter; readonly now?: () => Date },
+) {
+  return {
+    sending: readRentNoticeSending({ enabled: options.enabled }),
+    send: sendRentNotice({
+      enabled: options.enabled,
+      store,
+      readTerm: mreRentTermReader(client),
+      send: mreNoticeSender(client),
+      fingerprinter: options.fingerprinter,
+      mreTimeoutMs: options.mreTimeoutMs,
+      ...(options.now === undefined ? {} : { now: options.now }),
+    }),
   };
 }
 

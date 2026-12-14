@@ -19,6 +19,12 @@ const configSchema = z.object({
    * or `3`, unset is `1`; any other value fails the start like the main switch. It only limits what the main switch
    * allows: while `DEPRECIATION_RECORDING_ENABLED` is off it has no effect and is only reported by the schedule read (A6).
    */
+  /**
+   * The DE backend's own sending switch (api-design.md §37.12 question 7, VC-X-100 code PR (4)): exactly `true` or
+   * `false`, unset is `false`. Independent of the MRE emailer's `ALLOW_SENDING_EMAILS` (both must be on for a mail to
+   * leave). Only the project owner turns either on (`betrieb.md` §9.4). Read once at startup.
+   */
+  DE_ALLOW_SENDING_EMAILS: zod3.transform(z.enum(['true', 'false']).default('false'), (value) => value === 'true'),
   DEPRECIATION_RECORDING_STAGE: zod3.transform(z.enum(['1', '2', '3']).default('1'), (value) => Number(value) as 1 | 2 | 3),
 });
 

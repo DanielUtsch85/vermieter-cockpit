@@ -5,7 +5,14 @@ const base = { DATABASE_URL: 'postgres://u:p@db:5432/de', MRE_API_URL: 'http://g
 
 describe('loadConfig', () => {
   it('reads and defaults values', () => {
-    expect(loadConfig(base)).toEqual({ ...base, PORT: 8090, MRE_TIMEOUT_MS: 5000, DEPRECIATION_RECORDING_ENABLED: false, DEPRECIATION_RECORDING_STAGE: 1 });
+    expect(loadConfig(base)).toEqual({
+      ...base,
+      PORT: 8090,
+      MRE_TIMEOUT_MS: 5000,
+      DEPRECIATION_RECORDING_ENABLED: false,
+      DE_ALLOW_SENDING_EMAILS: false,
+      DEPRECIATION_RECORDING_STAGE: 1,
+    });
     expect(loadConfig({ ...base, PORT: '9000', MRE_TIMEOUT_MS: '1500' })).toMatchObject({ PORT: 9000, MRE_TIMEOUT_MS: 1500 });
   });
 
@@ -25,6 +32,23 @@ describe('loadConfig', () => {
 
     it.each(['', 'TRUE', 'True', '1', 'yes', 'on', '0'])('%j fails the start, naming the switch without the value', (value) => {
       expect(() => loadConfig({ ...base, DEPRECIATION_RECORDING_ENABLED: value })).toThrow(/^Invalid configuration: DEPRECIATION_RECORDING_ENABLED$/);
+    });
+  });
+
+  describe('DE_ALLOW_SENDING_EMAILS (api-design.md §37.12 question 7)', () => {
+    it('unset is false (the shipped default: no sending); exactly "true" and "false" are read', () => {
+      expect(loadConfig(base).DE_ALLOW_SENDING_EMAILS).toBe(false);
+      expect(loadConfig({ ...base, DE_ALLOW_SENDING_EMAILS: 'true' }).DE_ALLOW_SENDING_EMAILS).toBe(true);
+      expect(loadConfig({ ...base, DE_ALLOW_SENDING_EMAILS: 'false' }).DE_ALLOW_SENDING_EMAILS).toBe(false);
+    });
+
+    it.each(['', 'TRUE', '1', 'yes', 'on'])('%j fails the start, naming the switch without the value', (value) => {
+      expect(() => loadConfig({ ...base, DE_ALLOW_SENDING_EMAILS: value })).toThrow(/^Invalid configuration: DE_ALLOW_SENDING_EMAILS$/);
+    });
+
+    it('is independent of the other switches', () => {
+      expect(loadConfig({ ...base, DEPRECIATION_RECORDING_ENABLED: 'true' }).DE_ALLOW_SENDING_EMAILS).toBe(false);
+      expect(loadConfig({ ...base, DE_ALLOW_SENDING_EMAILS: 'true' }).DEPRECIATION_RECORDING_ENABLED).toBe(false);
     });
   });
 

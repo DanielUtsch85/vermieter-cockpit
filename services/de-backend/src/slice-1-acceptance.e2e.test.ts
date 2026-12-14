@@ -282,6 +282,7 @@ describe.skipIf(databaseUrl === undefined)('Slice 1 acceptance (definition of do
         list: listPropertyReferences({ repository: propertyReferences.repository }),
       },
       mreProperties: mrePropertyCommands(db, client),
+      rentNotices: unusedCommands.rentNotices,
       parties: {
         create: createParty({ repository: parties }),
         get: getParty({ repository: parties }),

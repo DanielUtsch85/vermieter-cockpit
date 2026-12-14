@@ -17,6 +17,7 @@ import type { createBody as createLoanBody, toDto as toLoanDto } from './loans.j
 import type { createBody as createPartyBody, toDto as toPartyDto } from './parties.js';
 import type { linkBody, toDto as toPropertyReferenceDto } from './property-references.js';
 import type { amendMrePropertyBody } from './mre-properties.js';
+import type { sendRentNoticeBody } from './mre-rent-notices.js';
 import type { toMrePropertyDto } from './mre-property-dto.js';
 import type {
   confirmBody,
@@ -35,7 +36,7 @@ import type {
   toTransactionDto as toTransactionCoverageDto,
 } from './rent-reconciliations.js';
 import type { z } from 'zod';
-import type { RentCategoryCode } from '../application/index.js';
+import type { RentCategoryCode, RentNoticeSendAnswer } from '../application/index.js';
 import type { correctBody, reverseBody, split, toDto as toTransactionDto, toRentAllocationDto, toSplitDto } from './transaction-dto.js';
 import type { toSplitsDto } from './transaction-splits.js';
 
@@ -203,3 +204,11 @@ export type TenantHistoryDto = Wire<ReturnType<typeof toTenantHistoryDto>>;
 export type MrePropertyDto = Wire<ReturnType<typeof toMrePropertyDto>>;
 /** The request of `POST /mre-properties/{mrePropertyId}/amend` (§37.11 rule 5): only the fields changed, never `price`. */
 export type AmendMrePropertyInputDto = z.input<typeof amendMrePropertyBody>;
+/** `GET /mre-rent-notices/sending` (api-design.md §37.12 question 7): whether this installation lets the cockpit send. */
+export interface RentNoticeSendingDto {
+  readonly enabled: boolean;
+}
+/** The request of `POST /mre-rent-notices/send` (§37.12 rule 4): one Tenant, one term, one template. */
+export type SendRentNoticeInputDto = z.input<typeof sendRentNoticeBody>;
+/** Its answer: `outcome` is SENT, NOT_SENT, NOT_RECORDED or UNKNOWN; `sentAt` when the command handled the sending. */
+export type RentNoticeSendDto = RentNoticeSendAnswer;

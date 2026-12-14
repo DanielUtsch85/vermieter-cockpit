@@ -174,6 +174,16 @@ export type MrePropertyWriteResult =
   | { readonly kind: 'NO_ANSWER'; readonly message: string }
   | { readonly kind: 'REFUSED'; readonly status: number };
 
+/**
+ * What DE takes from MRE's answer to `POST /emails` for one Tenant and one term (api-design.md §37.12 rule 4; the shape
+ * pinned by `mre-emails.contract.test.ts`, #489): only whether a mail left. `SENT`: every numbered result carries a real
+ * message id; `NOT_SENT`: MRE's `<devid>` (the emailer's switch is off); `FAILED`: `500`, an `error` entry, or an answer
+ * that is not exactly one entry of the Tenant; `NO_ANSWER`: no readable answer within the timeout (a mail may have left).
+ * The Tenant's name, the recipient and MRE's messages are dropped unread and never reach this result.
+ */
+export type MreNoticeSendResult =
+  { readonly kind: 'SENT' } | { readonly kind: 'NOT_SENT' } | { readonly kind: 'FAILED'; readonly status: number } | { readonly kind: 'NO_ANSWER' };
+
 /** A Tenant's deposit fields as MRE keeps them (operational context only, BR-DEP-007). */
 export interface MreTenantDeposit {
   readonly guaranty: Money | null;
@@ -302,4 +312,11 @@ export interface MreClient {
    * every other outcome is a result.
    */
   amendProperty(accessToken: string, mreRealmId: string, mrePropertyId: string, write: MrePropertyAmendment): Promise<MrePropertyWriteResult>;
+
+  /**
+   * `POST /emails` for exactly one Tenant and one term (api-design.md §37.12 rule 4): `{ document, tenantIds: [id], terms:
+   * [term], year, month }`. `401` / `403` / `404` (a Realm not the caller's) throw as everywhere; every other outcome is a
+   * result, since a call without an answer may still have sent the mail.
+   */
+  sendNotice(accessToken: string, mreRealmId: string, mreTenantId: string, term: string, document: MreNoticeDocument): Promise<MreNoticeSendResult>;
 }

@@ -104,6 +104,13 @@ export interface FakeRentTerm {
 /** Switches for the next PATCHes, taken in order: fail with `500` unapplied, or apply and drop the answer. */
 export type FakePatchFault = 'FAIL' | 'DROP_ANSWER';
 
+/**
+ * Switches for the next `POST /emails`, taken in order: `FAIL` answers `500`; `ERROR_ENTRY` answers `200` with MRE's
+ * error entry; `DROP_ANSWER` records the sending and drops the answer; `DROP_UNSENT` drops the answer, nothing sent;
+ * `UNRECORDED` answers a real sending without recording it in the term's `emailStatus`.
+ */
+export type FakeEmailFault = 'FAIL' | 'ERROR_ENTRY' | 'DROP_ANSWER' | 'DROP_UNSENT' | 'UNRECORDED';
+
 /** The fields `propertymanager.update` sets (the Property schema, `services/common/src/collections/property.ts`). */
 const PROPERTY_FIELDS = ['type', 'name', 'description', 'surface', 'price', 'phone', 'digicode', 'address'];
 
@@ -120,6 +127,17 @@ export interface FakeMre {
   patches: unknown[];
   /** Faults for the next PATCHes, consumed one per PATCH. */
   faults: FakePatchFault[];
+  /**
+   * MRE's emailer: `false` (the default) answers as with `ALLOW_SENDING_EMAILS` off, status id `<devid>` and nothing
+   * recorded; `true` records each sending in the term's `emailStatus` and answers a message id.
+   */
+  emailSending: { on: boolean };
+  /** The bodies of every `POST /emails` that reached a Realm, in order. */
+  emails: unknown[];
+  /** Faults for the next `POST /emails`, consumed one per request that reaches a Realm. */
+  emailFaults: FakeEmailFault[];
+  /** Run before the next `POST /emails` answer, one per request: e.g. to hold the answer back. */
+  beforeEmailAnswer: (() => Promise<void>)[];
   close(): Promise<void>;
 }
 
@@ -173,6 +191,10 @@ export async function startFakeMre(realms: FakeRealm[]): Promise<FakeMre> {
   const propertyPatches: unknown[] = [];
   const propertyFaults: FakePatchFault[] = [];
   const beforePropertyPatch: (() => void)[] = [];
+  const emailSending = { on: false };
+  const emails: unknown[] = [];
+  const emailFaults: FakeEmailFault[] = [];
+  const beforeEmailAnswer: (() => Promise<void>)[] = [];
   const server: Server = createServer((req, res) => {
     const organizationid = req.headers['organizationid'];
     const realmHeader = typeof organizationid === 'string' ? organizationid : undefined;
@@ -185,6 +207,10 @@ export async function startFakeMre(realms: FakeRealm[]): Promise<FakeMre> {
     const rentPayment = req.method === 'PATCH' ? /^\/api\/v2\/rents\/payment\/([^/]+)\/([^/]+)$/.exec(path ?? '') : null;
     if (rentPayment !== null) {
       patchTerm(req, res, rentPayment[2] ?? '');
+      return;
+    }
+    if (req.method === 'POST' && path === '/api/v2/emails') {
+      postEmails(req, res);
       return;
     }
     if (req.method === 'PATCH' && /^\/api\/v2\/properties\/[^/]+$/.test(path ?? '')) {
@@ -357,6 +383,67 @@ export async function startFakeMre(realms: FakeRealm[]): Promise<FakeMre> {
     });
   }
 
+  /**
+   * `emailmanager.send` with the emailer behind it (#489, mre-integration.md §21.1): one entry per Tenant found, with one
+   * numbered key per contact address. An unknown Tenant or term answers no entry (MRE finds no occupant to send to).
+   */
+  function postEmails(req: IncomingMessage, res: ServerResponse): void {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => chunks.push(chunk));
+    req.on('end', () => {
+      void (async () => {
+        const account = verifyJwt(req.headers.authorization?.split(' ')[1] ?? '')?.['account'] as { email?: string } | undefined;
+        if (account === undefined) {
+          res.writeHead(401).end('Unauthorized');
+          return;
+        }
+        const realm = realms.find((r) => r._id === req.headers['organizationid'] && r.members.some((m) => m.email === account.email));
+        if (realm === undefined) {
+          res.writeHead(404).end();
+          return;
+        }
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') as Record<string, unknown>;
+        emails.push(body);
+        const document = String(body['document']);
+        const tenantId = Array.isArray(body['tenantIds']) ? String(body['tenantIds'][0]) : '';
+        const term = Array.isArray(body['terms']) ? String(body['terms'][0]) : '';
+        const fault = emailFaults.shift();
+        await beforeEmailAnswer.shift()?.();
+        if (fault === 'FAIL') {
+          res.writeHead(500).end('Internal Server Error');
+          return;
+        }
+        if (fault === 'DROP_UNSENT') {
+          res.destroy();
+          return;
+        }
+        if (realm.rents?.[tenantId]?.includes(Number(term)) !== true) {
+          res.writeHead(200, { 'content-type': 'application/json' }).end('[]');
+          return;
+        }
+        const entry = { name: 'not read by DE', tenantId, document, term: Number(term) };
+        if (fault === 'ERROR_ENTRY') {
+          const error = { status: 500, message: 'Something went wrong when sending the email to not read by DE' };
+          res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify([{ ...entry, error }]));
+          return;
+        }
+        const id = emailSending.on ? `<${emails.length}@fake.example.com>` : '<devid>';
+        if (emailSending.on && fault !== 'UNRECORDED') {
+          const stored: FakeRentTerm = ((realm.rentTerms ??= {})[`${tenantId}/${term}`] ??= {});
+          const status = (stored.emailStatus ?? {}) as Record<string, unknown>;
+          const sendings = Array.isArray(status[document]) ? (status[document] as unknown[]) : [];
+          stored.emailStatus = { ...status, [document]: [{ sentTo: 'tenant@example.com', sentDate: new Date().toISOString() }, ...sendings] };
+        }
+        if (fault === 'DROP_ANSWER') {
+          res.destroy();
+          return;
+        }
+        const zero = { document, tenantId, term: Number(term), email: emailSending.on ? 'tenant@example.com' : 'test@example.com', status: { id } };
+        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify([{ ...entry, '0': zero }]));
+      })();
+    });
+  }
+
   /** `propertymanager.update` behind the overlay: `findOneAndUpdate({ realmId, _id: body._id }, body)`, then `toProperty`. */
   function patchProperty(req: IncomingMessage, res: ServerResponse): void {
     const chunks: Buffer[] = [];
@@ -419,6 +506,10 @@ export async function startFakeMre(realms: FakeRealm[]): Promise<FakeMre> {
     propertyPatches,
     propertyFaults,
     beforePropertyPatch,
+    emailSending,
+    emails,
+    emailFaults,
+    beforeEmailAnswer,
     close: () => new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
   };
 }

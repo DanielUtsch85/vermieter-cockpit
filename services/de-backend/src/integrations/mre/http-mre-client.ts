@@ -16,6 +16,8 @@ import {
   type MreRawTerm,
   type MreRentPayment,
   type MreRentTerm,
+  type MreNoticeDocument,
+  type MreNoticeSendResult,
   type MreSentNotice,
   MRE_NOTICE_DOCUMENTS,
   type MreTermWrite,
@@ -452,6 +454,34 @@ export class HttpMreClient implements MreClient {
       : { kind: 'ANSWERED', property: saved };
   }
 
+  async sendNotice(accessToken: string, mreRealmId: string, mreTenantId: string, term: string, document: MreNoticeDocument): Promise<MreNoticeSendResult> {
+    let response: Response;
+    try {
+      response = await this.fetchFn(`${this.baseUrl}/emails`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${accessToken}`, accept: 'application/json', 'content-type': 'application/json', organizationid: mreRealmId },
+        // One Tenant and one term: with several, MRE pairs the n-th term with the n-th Tenant it finds (§37.12 point 4).
+        body: JSON.stringify({ document, tenantIds: [mreTenantId], terms: [term], year: Number(term.slice(0, 4)), month: Number(term.slice(4, 6)) }),
+        signal: AbortSignal.timeout(this.options.timeoutMs),
+        redirect: 'error',
+      });
+    } catch {
+      return { kind: 'NO_ANSWER' };
+    }
+    if (response.status === 401) throw new MreClientError('UNAUTHENTICATED', 'MRE rejected the access token');
+    if (response.status === 403) throw new MreClientError('FORBIDDEN', 'MRE refused the caller');
+    if (response.status === 404) throw new MreClientError('FORBIDDEN', 'MRE does not grant access to this Realm');
+    // The body is never read on a failure: MRE's error entry names the Tenant (#489).
+    if (response.status !== 200) return { kind: 'FAILED', status: response.status };
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      return { kind: 'NO_ANSWER' };
+    }
+    return noticeSendResultOf(body, mreTenantId);
+  }
+
   private async get(path: string, accessToken: string, mreRealmId?: string, notFound: MreClientErrorCode | 'ABSENT' = 'UNAVAILABLE'): Promise<unknown> {
     const headers: Record<string, string> = { authorization: `Bearer ${accessToken}`, accept: 'application/json' };
     if (mreRealmId !== undefined) headers['organizationid'] = mreRealmId;
@@ -492,6 +522,31 @@ export class HttpMreClient implements MreClient {
  * `sentTo` is never read, so it cannot reach a DTO, a log or an error. An entry whose `sentDate` is not a time is
  * skipped; `emailStatus` missing or of another shape reads as no sending. The notices never make a rent unreadable.
  */
+/**
+ * MRE's answer to `POST /emails` for one Tenant (the shape of #489): `[{ name, tenantId, document, term, "0": { …, status:
+ * { id } }, "1": … }]`, one numbered result per contact address. Only `tenantId`, the numbered keys' `status.id` and
+ * whether `error` is there are looked at; `name`, `email`, `status.to` and `status.message` are never read.
+ */
+function noticeSendResultOf(body: unknown, mreTenantId: string): MreNoticeSendResult {
+  if (!Array.isArray(body) || body.length !== 1) return { kind: 'FAILED', status: 200 };
+  const entry: unknown = body[0];
+  if (typeof entry !== 'object' || entry === null) return { kind: 'FAILED', status: 200 };
+  const record = entry as Record<string, unknown>;
+  if (record['tenantId'] !== mreTenantId || 'error' in record) return { kind: 'FAILED', status: 200 };
+  const ids = Object.keys(record)
+    .filter((key) => /^\d+$/.test(key))
+    .map((key) => {
+      const result = record[key];
+      const status = typeof result === 'object' && result !== null ? (result as Record<string, unknown>)['status'] : undefined;
+      const id = typeof status === 'object' && status !== null ? (status as Record<string, unknown>)['id'] : undefined;
+      return typeof id === 'string' && id !== '' ? id : undefined;
+    });
+  // Any real message id means a mail left, even if another address of the Tenant has none.
+  if (ids.some((id) => id !== undefined && id !== '<devid>')) return { kind: 'SENT' };
+  if (ids.length > 0 && ids.every((id) => id === '<devid>')) return { kind: 'NOT_SENT' };
+  return { kind: 'FAILED', status: 200 };
+}
+
 function noticesOf(emailStatus: unknown): MreSentNotice[] {
   if (typeof emailStatus !== 'object' || emailStatus === null) return [];
   const notices: MreSentNotice[] = [];
