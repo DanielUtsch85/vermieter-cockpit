@@ -291,6 +291,8 @@ describe.skipIf(databaseUrl === undefined)('Phase 3 acceptance (roadmap exit)', 
     const imports = new PostgresImportRepository(db);
     const categories = new PostgresFinancialCategoryRepository(db);
     app = createApp({
+      // The modules this acceptance does not use stay rejecting; each one below replaces its own.
+      ...unusedCommands,
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
       propertyReferences: {
@@ -299,8 +301,6 @@ describe.skipIf(databaseUrl === undefined)('Phase 3 acceptance (roadmap exit)', 
         get: getPropertyReference({ repository: propertyReferences.repository }),
         list: listPropertyReferences({ repository: propertyReferences.repository }),
       },
-      mreProperties: unusedCommands.mreProperties,
-      rentNotices: unusedCommands.rentNotices,
       parties: {
         create: createParty({ repository: parties }),
         get: getParty({ repository: parties }),
@@ -405,7 +405,6 @@ describe.skipIf(databaseUrl === undefined)('Phase 3 acceptance (roadmap exit)', 
         replaceUses: replaceAssessmentUses({ repository: new PostgresWegSpecialAssessmentRepository(db) }),
         void: voidSpecialAssessment({ repository: new PostgresWegSpecialAssessmentRepository(db) }),
       },
-      taxStatements: unusedCommands.taxStatements,
       taxation: {
         create: createTaxClassification({ repository: new PostgresTaxClassificationRepository(db) }),
         get: getTaxClassification({ repository: new PostgresTaxClassificationRepository(db) }),

@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createApp } from './api/index.js';
 import { commandsWith } from './api/app.test-support.js';
 import { sha256Fingerprinter } from './infrastructure/hashing/index.js';
-import { PostgresRentNoticeSendStore, createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre, type FakeRealm } from './integrations/mre/fake-mre.test-support.js';
@@ -43,11 +43,7 @@ describe.skipIf(databaseUrl === undefined)('sending a rent notice through the DE
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
       ...commandsWith({
-        rentNotices: rentNoticeCommands(client, new PostgresRentNoticeSendStore(db), {
-          enabled,
-          mreTimeoutMs: MRE_TIMEOUT_MS,
-          fingerprinter: sha256Fingerprinter,
-        }),
+        rentNotices: rentNoticeCommands(client, db, { DE_ALLOW_SENDING_EMAILS: enabled, MRE_TIMEOUT_MS }, sha256Fingerprinter),
       }),
     }).listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));

@@ -206,7 +206,6 @@ import {
   PostgresImportBatchQueries,
   PostgresPropertyReferenceRepository,
   PostgresMrePropertyAmendStore,
-  PostgresRentNoticeSendStore,
   PostgresCorrectionRepository,
   PostgresTransactionQueries,
   PostgresTransactionExport,
@@ -291,13 +290,9 @@ const app = createApp({
     get: getPropertyReference({ repository: propertyReferences.repository }),
     list: listPropertyReferences({ repository: propertyReferences.repository }),
   },
-  // §37.11 (VC-X-98): MRE's property read from the Realm's list, and the PATCH under the caller's own token.
+  // §37.11 (VC-X-98): MRE's property read from the Realm's list, and the PATCH under the caller's own token; §37.12 (VC-X-100): the sending.
   mreProperties: mrePropertyCommands(mreClient, new PostgresMrePropertyAmendStore(db), sha256Fingerprinter),
-  rentNotices: rentNoticeCommands(mreClient, new PostgresRentNoticeSendStore(db), {
-    enabled: config.DE_ALLOW_SENDING_EMAILS,
-    mreTimeoutMs: config.MRE_TIMEOUT_MS,
-    fingerprinter: sha256Fingerprinter,
-  }),
+  rentNotices: rentNoticeCommands(mreClient, db, config, sha256Fingerprinter),
   parties: {
     create: createParty({ repository: parties }),
     get: getParty({ repository: parties }),
@@ -590,7 +585,6 @@ const server = app.listen(config.PORT, (error?: Error) => {
   console.log(
     `depreciation schedule recording: ${config.DEPRECIATION_RECORDING_ENABLED ? 'enabled' : 'disabled'}, released stage ${config.DEPRECIATION_RECORDING_STAGE}`,
   );
-  // §37.12 rule 4: whether the DE backend lets the cockpit send rent notices through MRE (DE_ALLOW_SENDING_EMAILS).
   console.log(`sending rent notices: ${config.DE_ALLOW_SENDING_EMAILS ? 'enabled' : 'disabled'}`);
 });
 

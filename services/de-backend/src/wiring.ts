@@ -9,7 +9,6 @@ import {
   type MrePropertyAmendStore,
   type MreEditablePropertyReader,
   type MreNoticeSender,
-  type RentNoticeSendStore,
   type MrePropertyLookup,
   type MrePropertyWriter,
   type MreRentTermLookup,
@@ -24,6 +23,8 @@ import {
   type PrincipalVerifier,
 } from './application/index.js';
 import { createHash } from 'node:crypto';
+import type { Kysely } from 'kysely';
+import { PostgresRentNoticeSendStore, type Database } from './infrastructure/postgres/index.js';
 import { MreAuthError, MreClientError, bearerToken, verifyMrePrincipal, type MreClient } from './integrations/mre/index.js';
 
 /**
@@ -301,22 +302,27 @@ export function mreNoticeSender(client: MreClient): MreNoticeSender {
   };
 }
 
-/** §37.12's sending of one rent notice and the switch's read (VC-X-100 code PR (4)), as main.ts and the suites wire them. */
+/**
+ * §37.12's sending of one rent notice and the switch's read (VC-X-100 code PR (4)), as main.ts and the suites wire them:
+ * the claim store on `db`, the DE switch and MRE's timeout from the configuration.
+ */
 export function rentNoticeCommands(
   client: MreClient,
-  store: RentNoticeSendStore,
-  options: { readonly enabled: boolean; readonly mreTimeoutMs: number; readonly fingerprinter: Fingerprinter; readonly now?: () => Date },
+  db: Kysely<Database>,
+  config: { readonly DE_ALLOW_SENDING_EMAILS: boolean; readonly MRE_TIMEOUT_MS: number },
+  fingerprinter: Fingerprinter,
+  now?: () => Date,
 ) {
   return {
-    sending: readRentNoticeSending({ enabled: options.enabled }),
+    sending: readRentNoticeSending({ enabled: config.DE_ALLOW_SENDING_EMAILS }),
     send: sendRentNotice({
-      enabled: options.enabled,
-      store,
+      enabled: config.DE_ALLOW_SENDING_EMAILS,
+      store: new PostgresRentNoticeSendStore(db),
       readTerm: mreRentTermReader(client),
       send: mreNoticeSender(client),
-      fingerprinter: options.fingerprinter,
-      mreTimeoutMs: options.mreTimeoutMs,
-      ...(options.now === undefined ? {} : { now: options.now }),
+      fingerprinter,
+      mreTimeoutMs: config.MRE_TIMEOUT_MS,
+      ...(now === undefined ? {} : { now }),
     }),
   };
 }
