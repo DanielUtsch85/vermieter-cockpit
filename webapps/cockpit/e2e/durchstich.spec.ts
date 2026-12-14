@@ -830,13 +830,18 @@ test('Dokumente (PDF): a term’s invoice from MRE, shown in a new tab and saved
   // „Anzeigen“: the PDF in a new tab from a blob: URL, fetched in the browser directly from MRE.
   const fromMre = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/v2/documents/invoice/${s.tenantId}/${TERM_OCT}`);
   const popup = page.waitForEvent('popup');
+  // Headless Chromium has no PDF viewer: the tab's navigation to the PDF becomes a download of the `blob:` URL and the
+  // tab stays on about:blank. Listen on the new tab before the click, so the download cannot come first.
+  const inTab = new Promise<Download>((resolve) => page.context().once('page', (opened) => opened.once('download', resolve)));
   await invoice.getByRole('button', { name: 'Anzeigen', exact: true }).click();
   const answer = await fromMre;
   expect(answer.status()).toBe(200);
   expect(answer.headers()['content-type']).toMatch(/^application\/pdf/);
   expect(answer.request().headers()['organizationid']).toBe(W);
   const tab = await popup;
-  await expect.poll(() => tab.url()).toMatch(/^blob:/);
+  const shown = await inTab;
+  expect(shown.url()).toMatch(/^blob:/);
+  expect((await readFile(await shown.path())).subarray(0, 5).toString('latin1')).toBe('%PDF-');
   await tab.close();
 
   // „Herunterladen“: the cockpit's own file name, the name in the overlay's character set, no id.
