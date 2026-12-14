@@ -77,11 +77,11 @@ if [ "$(grep -c . <<<"$node_refs")" != 1 ]; then
 fi
 
 # One MRE commit (issues #396 and #398, betrieb.md §11.7): the MRE overlays (deploy/mre-<service>/Dockerfile:
-# pdfgenerator, api, tenantapi) start FROM the pinned image of their service, so their tags are the same MRE commit as
+# pdfgenerator, api, tenantapi, emailer) start FROM the pinned image of their service, so their tags are the same MRE commit as
 # the ${MRE_VERSION:-<commit>@sha256:…} default of every MRE image in docker-compose.yml. A change that moves the compose
 # defaults but not an overlay (or the other way round) stays red here: the overlays' patched files fit only the commit
 # they were made from (VC-X-06: 479d0ad stays the base, MRE 1.x is excluded).
-overlays=(deploy/mre-pdfgenerator deploy/mre-api deploy/mre-tenantapi)
+overlays=(deploy/mre-pdfgenerator deploy/mre-api deploy/mre-tenantapi deploy/mre-emailer)
 mre_commits=$(
   {
     grep -hoE 'ghcr\.io/microrealestate/microrealestate/[a-z-]+:\$\{MRE_VERSION:-[0-9a-f]{40}@' docker-compose.yml |

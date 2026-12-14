@@ -6,12 +6,12 @@
 # - MRE gateway: http://localhost:8080 (landlord API under /api/v2)
 #
 # MRE runs from the published images of the pinned baseline commit (ADR-036,
-# mre-integration.md §55); pdfgenerator, api and tenantapi are those images with backported fixes on top
-# (deploy/mre-*, issues #396 and #398). Of the two MRE frontends only the landlord UI runs (landlord-frontend, behind the gateway
+# mre-integration.md §55); pdfgenerator, api, tenantapi and emailer are those images with backported fixes on top
+# (deploy/mre-*, issues #396 and #398, VC-X-100). Of the two MRE frontends only the landlord UI runs (landlord-frontend, behind the gateway
 # under /landlord; backlog VC-X-80); the tenant frontend is not started.
 # Every image is pinned by digest (VC-X-09): `tag@sha256:…`; for MRE the digest sits in the default of
-# ${MRE_VERSION:-…}, so a set MRE_VERSION is tag-only (docs/development/betrieb.md §11); the base digests of the three
-# overlays sit in deploy/mre-*/Dockerfile (§11.7, §11.8).
+# ${MRE_VERSION:-…}, so a set MRE_VERSION is tag-only (docs/development/betrieb.md §11); the base digests of the four
+# overlays sit in deploy/mre-*/Dockerfile (§11.7, §11.8, §11.10).
 # All secrets below are development defaults — override them via .env, never use
 # them in production. Published ports bind to 127.0.0.1 only: with the known
 # default ACCESS_TOKEN_SECRET anyone who can reach the gateway could forge MRE
@@ -232,9 +232,15 @@ services:
     depends_on: [mongo]
     networks: [net]
 
+  # The pinned MRE emailer whose switch works (api-design.md §37.12 rule 1, VC-X-100 code PR (2); deploy/mre-emailer:
+  # FROM the pinned image, commit 479d0ad, digest sha256:00df04b1…, plus one patched file). ALLOW_SENDING_EMAILS is the
+  # only switch: an e-mail leaves only when it is exactly 'true'; at 479d0ad NODE_ENV production turned sending on
+  # whatever it said. It stays 'false' in operation; only the owner turns it on (betrieb.md §9.4). It follows no
+  # MRE_VERSION: the patch fits only that commit. Rollback point and upgrade path: betrieb.md §11.10.
   emailer:
     restart: unless-stopped
-    image: ghcr.io/microrealestate/microrealestate/emailer:${MRE_VERSION:-479d0ad703436071b64dfdf4e48321c121d8efb5@sha256:00df04b1171b44226e2ea03c0fe373e4a819fc09a5859a40edcf274d6a930a63}
+    build:
+      context: deploy/mre-emailer
     environment:
       NODE_ENV: production
       ALLOW_SENDING_EMAILS: 'false'
@@ -247,6 +253,11 @@ services:
       CIPHER_KEY: ${CIPHER_KEY:-cipher_key}
       CIPHER_IV_KEY: ${CIPHER_IV_KEY:-cipher_iv_key}
       PDFGENERATOR_URL: http://pdfgenerator:8300/pdfgenerator
+    healthcheck:
+      <<: *node-healthcheck
+      # MRE's Service answers /health on its port (distroless: node at /nodejs/bin/node). `--wait` then waits until the
+      # emailer takes requests, e.g. after the contract test turns its switch (VC-X-100).
+      test: ['CMD', '/nodejs/bin/node', '-e', "fetch('http://127.0.0.1:8400/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
     depends_on: [mongo, pdfgenerator]
     networks: [net]
 

@@ -455,7 +455,7 @@ The DE layer should consume these entities rather than maintain a competing Prop
 
 ## 21.1 Pinned contract (VC-0-09, baseline `479d0ad`)
 
-Verified against the real MRE images by `services/de-backend/src/integrations/mre/mre.contract.test.ts` and, for the PDF route, `mre-documents.contract.test.ts` (CI job `compose-smoke`); any change of the MRE images (a new digest of the same commit, a new overlay) must keep this suite green (§55; MRE 1.x is excluded). The suite writes accounts, Realms and properties — never point `MRE_CONTRACT_API_URL` at a shared or production MRE.
+Verified against the real MRE images by `services/de-backend/src/integrations/mre/mre.contract.test.ts` and, for the PDF route and `POST /emails`, `mre-documents.contract.test.ts` and `mre-emails.contract.test.ts` (CI job `compose-smoke`); any change of the MRE images (a new digest of the same commit, a new overlay) must keep this suite green (§55; MRE 1.x is excluded). The suite writes accounts, Realms and properties — never point `MRE_CONTRACT_API_URL` at a shared or production MRE.
 
 - All property calls need `Authorization: Bearer <landlord token>` and `organizationid: <realmId>`; a missing `organizationid` is answered with **404**.
 - Fields DE reads for `PropertyReference` (data-model §9): `_id` (24-hex ObjectId), `name`, optional `surface` (number) and `address { street1, zipCode, city, country, … }`. `price` is a JS number and is **not** used as Money (§32).
@@ -467,10 +467,17 @@ Verified against the real MRE images by `services/de-backend/src/integrations/mr
   - fields not sent stay; `address` is set as a whole, so a partial `address` drops the keys not sent;
   - `realmId` in the body is dropped and a top-level `$` key is refused with **422** (the `api` overlay, `deploy/mre-api/realm-398.patch`);
   - the answer has the property's fields plus `phone`, `digicode`, `occupantLabel` and `occupancyHistory[]` with Tenants' names; DE drops these unread (§37.11 rule 3).
-- **`GET /documents/:document/:id/:term`** (through the gateway, served by the `pdfgenerator` overlay; pinned for the Cockpit's PDFs, api-design §37.12 rule 6, VC-X-100; no DE code uses it yet; the Cockpit will call it from the browser, never through the DE backend):
+- **`GET /documents/:document/:id/:term`** (through the gateway, served by the `pdfgenerator` overlay; pinned for the Cockpit's PDFs, api-design §37.12 rule 6, VC-X-100; the Cockpit calls it from the browser since code PR (3) of §37.12, never through the DE backend):
   - for `rentcall`, `rentcall_reminder`, `rentcall_last_reminder` and `invoice` and a Tenant and term of the Realm: **200**, `application/pdf`, a body starting with `%PDF-`, and `Content-Disposition: attachment; filename="<name>-<term>.pdf"`, the Tenant's name reduced to letters, digits, `.`, `_`, `-` and space, every other character (umlauts too) as `_` (the overlay of #458);
   - the text of the PDF holds the Tenant's name and the month in the Realm's locale, and not the name of another Tenant of the Realm;
   - a Tenant of another Realm, an unknown Tenant, an unknown type, a malformed id and a term other than 4 to 10 digits answer **404**; without a token **401**.
+- **`POST /emails`** with `{ document, tenantIds, terms, year, month }` (served by the `api`, which calls the `emailer` overlay; pinned for sending, api-design §37.12 rule 6, VC-X-100; no DE code uses it yet, code PR (4) will call it from the DE backend with one Tenant and one term):
+  - the emailer's switch is `ALLOW_SENDING_EMAILS` alone (`deploy/mre-emailer`, `betrieb.md` §11.10). **Off** (`'false'`, the stack's value), even with a working mail account in the Realm: **200**, one entry per Tenant with `status.id` `<devid>`, no mail leaves, and MRE records no sending (the term's `emailStatus` stays as it was). **On**: one mail per Tenant through the Realm's mail account, with the PDF of `document` attached, and the sending recorded in the term's `emailStatus` (`sentTo`, `sentDate`), which DE reads as a notice `{ document, sentAt }` and nothing else (§37.12 rule 2);
+  - each entry is `{ name, tenantId, document, term, email, status }` or `{ …, error }`; `term` is a number. `name` and `email` are the Tenant's; DE drops them unread;
+  - **quirk:** the Tenants are answered in the order MRE finds them, and the n-th of them gets the n-th term of the request, not the term sent with its id. DE therefore sends one Tenant and one term per call;
+  - a Tenant of another Realm is skipped: **200** with an empty answer;
+  - **quirk:** one failing Tenant (for example one without a lease) makes the whole answer **500**, although the other entries were processed (and, with the switch on, sent);
+  - **quirk:** the emailer passes `config.ports` instead of `config.port` to nodemailer, so the Realm's SMTP port is never used and nodemailer takes 587.
 
 ---
 

@@ -146,10 +146,11 @@ updates:
         patterns: ['*']
     ignore:
       # MRE images: the pinned baseline of ADR-036, which stays for good (MRE 1.x is excluded, mre-integration.md §55)
-      # (commit and six digests together in the ${MRE_VERSION:-…} default, betrieb.md §11.4); the pattern also covers
-      # landlord-frontend (VC-X-80). The seventh, pdfgenerator, is the base of the overlay deploy/mre-pdfgenerator/Dockerfile
-      # (issue #396, betrieb.md §11.7); that directory is deliberately in no `docker` entry above, so its base image is
-      # not proposed either (VC-X-06: 479d0ad stays the base, betrieb.md §11.7).
+      # (commit and digests together in the ${MRE_VERSION:-…} default, betrieb.md §11.4); the pattern also covers
+      # landlord-frontend (VC-X-80). The bases of the overlays deploy/mre-pdfgenerator, -api, -tenantapi and -emailer
+      # (issues #396, #398, VC-X-100; betrieb.md §11.7, §11.8, §11.10) sit in their Dockerfiles; those directories are
+      # deliberately in no `docker` entry above, so their base images are not proposed either (VC-X-06: 479d0ad stays
+      # the base, betrieb.md §11.7). The SMTP catcher of docker-compose.mail-test.yml (test only) is not ignored.
       - dependency-name: ghcr.io/microrealestate/microrealestate/*
       # A new Postgres or MongoDB major is a data migration (dump and restore), not a pin update (betrieb.md §11.4).
       - dependency-name: postgres

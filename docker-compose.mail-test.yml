@@ -1,0 +1,27 @@
+# TEST ONLY, never in operation (api-design.md §37.12 rule 6, VC-X-100 code PR (2); betrieb.md §9.4): a local SMTP
+# catcher for the contract test of POST /api/v2/emails, so a test that sends reaches no real mail server.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.mail-test.yml up -d --wait smtp-catcher emailer
+#   MRE_TEST_ALLOW_SENDING_EMAILS=true docker compose -f docker-compose.yml -f docker-compose.mail-test.yml up -d --wait emailer
+#
+# CI's compose-smoke starts the catcher before the contract test, turns the emailer's switch on for the cases that need
+# it, then turns it off again and removes the catcher. The test's Realm names the catcher as its SMTP account
+# (`thirdParties.smtp`, server smtp-catcher). MRE's emailer at 479d0ad ignores the account's port (it passes `ports`, not
+# `port`, to nodemailer), so the catcher listens on SMTP's default 587. Its HTTP API (the caught mails) is published on
+# 127.0.0.1 only. Synthetic data only: every address is @example.org or @example.com (CONTRIBUTING.md).
+services:
+  smtp-catcher:
+    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    environment:
+      MP_SMTP_BIND_ADDR: 0.0.0.0:587
+      MP_UI_BIND_ADDR: 0.0.0.0:8025
+    ports:
+      - '127.0.0.1:8025:8025'
+    networks: [net]
+
+  # The switch the contract test turns: 'false' unless the step sets MRE_TEST_ALLOW_SENDING_EMAILS=true. In operation
+  # docker-compose.yml's 'false' holds; this file is never part of the stack there.
+  emailer:
+    environment:
+      ALLOW_SENDING_EMAILS: ${MRE_TEST_ALLOW_SENDING_EMAILS:-false}
+    depends_on: [smtp-catcher]
