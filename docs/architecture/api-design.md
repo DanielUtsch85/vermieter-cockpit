@@ -4180,7 +4180,18 @@ Code PR (3), #482: the cockpit. No backend change, no migration; the pin stays a
 
 ## 37.12 Rent calls, reminders and their PDFs in the Cockpit: step 4 of way C, read-mostly, sending behind a switch (VC-X-100, specified, decided: no migration)
 
-**Status:** **specified, decided** (VC-X-100; decided by the owner on 2026-12-14, below "The owner's decision"; code PR (3), reading, built: below "As implemented (VC-X-100, PR (3))"). This is step 4 of the order in ADR-046's amendment (VC-X-88): „rent calls, reminders and PDFs“. The owner started it on 2026-12-13 with three requirements (below, "The decided basis"). The questions at the end are decided: all as proposed, except question 5 (the file name carries the Tenant's name), with additions to questions 7, 8 and 10; the rules below are written to the decision. Code PRs in the order (1), (3), (2), (4).
+**Status:** **specified, decided; code PRs (1) and (3) built** (VC-X-100; decided by the owner on 2026-12-14, below "The owner's decision"; below "As implemented (VC-X-100, PR (1))" and "As implemented (VC-X-100, PR (3))"). This is step 4 of the order in ADR-046's amendment (VC-X-88): „rent calls, reminders and PDFs“. The owner started it on 2026-12-13 with three requirements (below, "The decided basis"). The questions at the end are decided: all as proposed, except question 5 (the file name carries the Tenant's name), with additions to questions 7, 8 and 10; the rules below are written to the decision. Code PRs in the order (1), (3), (2), (4).
+
+### As implemented (VC-X-100, PR (1))
+
+Code PR (1), #487: the contract test of the PDF route (rule 6, first bullet), before any code uses it. No DE code, route or migration.
+
+1. **The cases** (`services/de-backend/src/integrations/mre/mre-documents.contract.test.ts`, a file of its own next to `mre.contract.test.ts` and run in the same CI step, against the pinned MRE images with their overlays in CI's `compose-smoke`), with two synthetic Tenants „Erika Müller-Lüdenscheidt“ and „Otto Nebenmieter“ in one Realm and a term of February 2025:
+   1. each of the four types → `200`, `application/pdf`, a body that starts with `%PDF-`, `Content-Disposition: attachment; filename="Erika M_ller-L_denscheidt-2025020100.pdf"`: the name in the overlay's character set, umlauts as `_` (the set the Cockpit's own file name uses, rule 3); and the text of the PDF, extracted with `unpdf` (a dev dependency of the DE backend, used only by this test), holds the name and the month („Februar 2025“ or „February 2025“, by the Realm's locale) and not the other Tenant's name;
+   2. the same Tenant under the other Realm → `404` for each type;
+   3. an unknown type, a malformed id, a term with a hyphen or of 11 digits, an unknown Tenant → `404`;
+   4. without a token → `401`, no PDF.
+2. **Recorded:** the pinned behaviour in `mre-integration.md` §21.1, and the result as the second addendum to ADR-046's amendment (`architecture-decisions.md`, rule 1 (1)).
 
 **What it adds:**
 - **Reading, in the Cockpit:**

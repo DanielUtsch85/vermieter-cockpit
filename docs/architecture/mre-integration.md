@@ -455,7 +455,7 @@ The DE layer should consume these entities rather than maintain a competing Prop
 
 ## 21.1 Pinned contract (VC-0-09, baseline `479d0ad`)
 
-Verified against the real MRE images by `services/de-backend/src/integrations/mre/mre.contract.test.ts` (CI job `compose-smoke`); any change of the MRE images (a new digest of the same commit, a new overlay) must keep this suite green (§55; MRE 1.x is excluded). The suite writes accounts, Realms and properties — never point `MRE_CONTRACT_API_URL` at a shared or production MRE.
+Verified against the real MRE images by `services/de-backend/src/integrations/mre/mre.contract.test.ts` and, for the PDF route, `mre-documents.contract.test.ts` (CI job `compose-smoke`); any change of the MRE images (a new digest of the same commit, a new overlay) must keep this suite green (§55; MRE 1.x is excluded). The suite writes accounts, Realms and properties — never point `MRE_CONTRACT_API_URL` at a shared or production MRE.
 
 - All property calls need `Authorization: Bearer <landlord token>` and `organizationid: <realmId>`; a missing `organizationid` is answered with **404**.
 - Fields DE reads for `PropertyReference` (data-model §9): `_id` (24-hex ObjectId), `name`, optional `surface` (number) and `address { street1, zipCode, city, country, … }`. `price` is a JS number and is **not** used as Money (§32).
@@ -467,6 +467,10 @@ Verified against the real MRE images by `services/de-backend/src/integrations/mr
   - fields not sent stay; `address` is set as a whole, so a partial `address` drops the keys not sent;
   - `realmId` in the body is dropped and a top-level `$` key is refused with **422** (the `api` overlay, `deploy/mre-api/realm-398.patch`);
   - the answer has the property's fields plus `phone`, `digicode`, `occupantLabel` and `occupancyHistory[]` with Tenants' names; DE drops these unread (§37.11 rule 3).
+- **`GET /documents/:document/:id/:term`** (through the gateway, served by the `pdfgenerator` overlay; pinned for the Cockpit's PDFs, api-design §37.12 rule 6, VC-X-100; no DE code uses it yet; the Cockpit will call it from the browser, never through the DE backend):
+  - for `rentcall`, `rentcall_reminder`, `rentcall_last_reminder` and `invoice` and a Tenant and term of the Realm: **200**, `application/pdf`, a body starting with `%PDF-`, and `Content-Disposition: attachment; filename="<name>-<term>.pdf"`, the Tenant's name reduced to letters, digits, `.`, `_`, `-` and space, every other character (umlauts too) as `_` (the overlay of #458);
+  - the text of the PDF holds the Tenant's name and the month in the Realm's locale, and not the name of another Tenant of the Realm;
+  - a Tenant of another Realm, an unknown Tenant, an unknown type, a malformed id and a term other than 4 to 10 digits answer **404**; without a token **401**.
 
 ---
 
