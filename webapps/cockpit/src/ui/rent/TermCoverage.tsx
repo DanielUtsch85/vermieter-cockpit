@@ -6,6 +6,7 @@ import { IdText } from '../IdText';
 import { Link } from '../Link';
 import { tenantPath } from '../../routing';
 import { SENT_MEANING, SentNotices, TermDocuments, type ReadTermDocument } from './RentDocuments';
+import { SendNotice, type NoticeSending } from './SendNotice';
 
 /**
  * The coverage of one MRE rent term (api-design.md §37.2; ui-guide.md §6.6): DE's confirmed matches and MRE's own
@@ -18,6 +19,7 @@ export function TermCoverageView({
   coverage: c,
   readDocument,
   tenantName = '',
+  sending,
 }: {
   readonly realmId: string;
   readonly coverage: TermCoverageDto;
@@ -25,6 +27,8 @@ export function TermCoverageView({
   readonly readDocument?: ReadTermDocument | undefined;
   /** The Tenant's name from MRE's list in the browser, for the PDF's file name only; never shown on this page. */
   readonly tenantName?: string;
+  /** Sending a notice (§37.12 rule 5); without it no „Senden …“ is offered. */
+  readonly sending?: NoticeSending | undefined;
 }) {
   return (
     <>
@@ -104,6 +108,7 @@ export function TermCoverageView({
             Dokumente aus MRE
           </h2>
           <TermDocuments read={readDocument} mreTenantId={c.mreTenantId} term={c.mreRentTerm} tenantName={tenantName} />
+          <SendNotice sending={sending} mreTenantId={c.mreTenantId} term={c.mreRentTerm} tenantName={tenantName} notices={c.mre?.notices ?? null} />
         </section>
       )}
       <section aria-labelledby="termin-deckung" className="rounded-card border border-border bg-surface p-6">

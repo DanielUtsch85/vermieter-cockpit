@@ -855,3 +855,28 @@ test('Dokumente (PDF): a term’s invoice from MRE, shown in a new tab and saved
   expect(toDe.filter((r) => r.includes('documents'))).toEqual([]);
   expect(toDe.filter((r) => r.includes('Mieterin'))).toEqual([]);
 });
+
+test('Senden: with the DE backend’s switch off, the month view and the term show the text and no „Senden …“ (§37.12 rule 5)', async ({ page }) => {
+  const s = seed();
+  const W = s.realmW.id;
+  const sends: string[] = [];
+  page.on('request', (request: Request) => {
+    if (new URL(request.url()).pathname === '/api/v1/mre-rent-notices/send') sends.push(request.url());
+  });
+  // The stack passes no DE_ALLOW_SENDING_EMAILS to the DE backend (betrieb.md §9.4): the switch reads as off.
+  const sending = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/v1/mre-rent-notices/sending');
+  await page.goto(realmPath(W, 'mieten/monat/2026-10'));
+  await signIn(page, s.admin);
+  expect(await (await sending).json()).toEqual({ enabled: false });
+  const october = page.getByRole('list', { name: 'Miettermine Oktober 2026', exact: true });
+  const row = october.getByRole('listitem').filter({ hasText: TERM_OCT }).filter({ hasText: 'E2E Mieterin' });
+  await expect(row.getByText('Senden ist in dieser Installation ausgeschaltet', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Senden …' })).toHaveCount(0);
+  await expectNoSideScroll(page, 'month overview with the sending switch off');
+
+  await page.goto(realmPath(W, `mieten/termin/${s.tenantId}/${TERM_OCT}`));
+  const documents = page.getByRole('region', { name: 'Dokumente aus MRE' });
+  await expect(documents.getByText('Senden ist in dieser Installation ausgeschaltet', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Senden …' })).toHaveCount(0);
+  expect(sends).toEqual([]);
+});

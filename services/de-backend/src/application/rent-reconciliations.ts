@@ -10,6 +10,7 @@ import {
   matchFingerprint,
   matchedTotalOf,
   type Coverage,
+  type MreNoticeDocumentName,
   type CreateMatchOutcome,
   type NewMatch,
   type ReconciliationFilter,
@@ -48,7 +49,7 @@ export interface MreRentTermView {
  * recipient. „Gesendet am“ means MRE recorded the sending, not that the mail was delivered.
  */
 export interface MreSentNoticeView {
-  readonly document: 'rentcall' | 'rentcall_reminder' | 'rentcall_last_reminder' | 'invoice';
+  readonly document: MreNoticeDocumentName;
   /** ISO 8601 instant (UTC). */
   readonly sentAt: string;
 }

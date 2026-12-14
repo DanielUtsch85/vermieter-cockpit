@@ -36,10 +36,10 @@ const UNKNOWN = [
 ];
 
 describe('every JSON command names an unknown body field by itself (§58X rules 1, 2, 6)', () => {
-  it('the inventory has 93 POST and PUT routes; only the bank import is exempted, by a literal of one path', () => {
-    expect(commands).toHaveLength(93);
+  it('the inventory has 94 POST and PUT routes; only the bank import is exempted, by a literal of one path', () => {
+    expect(commands).toHaveLength(94);
     expect(commands.filter((r) => EXEMPT.includes(r.path)).map(key)).toEqual(['POST /api/v1/imports/bank-transactions']);
-    expect(json).toHaveLength(92);
+    expect(json).toHaveLength(93);
     for (const name of BODYLESS) expect(json.map(key)).toContain(name);
   });
 
@@ -113,7 +113,7 @@ describe('the body is read after the path (§58X rule 4, Entscheidung des Projek
       if (!ok) wrong.push(`${key(r)}: ${answer.status} ${JSON.stringify(fields)}`);
     }
     expect(wrong).toEqual([]);
-    // §58X (f): 77 of the 93 have a checked path id; the bank import has none.
+    // §58X (f): 77 of the 94 have a checked path id; the bank import has none.
     expect(checked).toBe(77);
   });
 });

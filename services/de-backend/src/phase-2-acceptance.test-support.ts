@@ -323,6 +323,7 @@ export function usePhase2App(name: `${string}_e2e`, options: { readonly taxState
         list: listPropertyReferences({ repository: propertyReferences.repository }),
       },
       mreProperties: mrePropertyCommands(db, client),
+      rentNotices: unusedCommands.rentNotices,
       parties: {
         create: createParty({ repository: parties }),
         get: getParty({ repository: parties }),

@@ -16,11 +16,12 @@ import {
   type MreRawTerm,
   type MreRentPayment,
   type MreRentTerm,
-  type MreSentNotice,
-  MRE_NOTICE_DOCUMENTS,
+  type MreNoticeDocument,
+  type MreNoticeSendResult,
   type MreTermWrite,
   type MreTermWriteResult,
 } from './mre-client.js';
+import { noticeSendResultOf, noticesOf } from './mre-notice-body.js';
 import { decimalText, propertyWriteBody, toEditable } from './mre-property-body.js';
 
 export { decimalText, propertyWriteBody } from './mre-property-body.js';
@@ -452,6 +453,34 @@ export class HttpMreClient implements MreClient {
       : { kind: 'ANSWERED', property: saved };
   }
 
+  async sendNotice(accessToken: string, mreRealmId: string, mreTenantId: string, term: string, document: MreNoticeDocument): Promise<MreNoticeSendResult> {
+    let response: Response;
+    try {
+      response = await this.fetchFn(`${this.baseUrl}/emails`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${accessToken}`, accept: 'application/json', 'content-type': 'application/json', organizationid: mreRealmId },
+        // One Tenant and one term: with several, MRE pairs the n-th term with the n-th Tenant it finds (§37.12 point 4).
+        body: JSON.stringify({ document, tenantIds: [mreTenantId], terms: [term], year: Number(term.slice(0, 4)), month: Number(term.slice(4, 6)) }),
+        signal: AbortSignal.timeout(this.options.timeoutMs),
+        redirect: 'error',
+      });
+    } catch {
+      return { kind: 'NO_ANSWER' };
+    }
+    if (response.status === 401) throw new MreClientError('UNAUTHENTICATED', 'MRE rejected the access token');
+    if (response.status === 403) throw new MreClientError('FORBIDDEN', 'MRE refused the caller');
+    if (response.status === 404) throw new MreClientError('FORBIDDEN', 'MRE does not grant access to this Realm');
+    // The body is never read on a failure: MRE's error entry names the Tenant (#489).
+    if (response.status !== 200) return { kind: 'FAILED', status: response.status };
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      return { kind: 'NO_ANSWER' };
+    }
+    return noticeSendResultOf(body, mreTenantId);
+  }
+
   private async get(path: string, accessToken: string, mreRealmId?: string, notFound: MreClientErrorCode | 'ABSENT' = 'UNAVAILABLE'): Promise<unknown> {
     const headers: Record<string, string> = { authorization: `Bearer ${accessToken}`, accept: 'application/json' };
     if (mreRealmId !== undefined) headers['organizationid'] = mreRealmId;
@@ -483,28 +512,6 @@ export class HttpMreClient implements MreClient {
       throw new MreClientError('UNAVAILABLE', 'MRE returned a non-JSON body');
     }
   }
-}
-
-/**
- * The sendings of a rent's `emailStatus` (api-design.md §37.12 rule 2), newest first. MRE (`frontdata.js` `toRentData`)
- * spreads the emailer's rows of the term into it, one list per template (`rentcall: [{ sentTo, sentDate }, …]`), beside
- * its own `status`, `last` and `count`. Only the four templates' lists are read, and of each entry only `sentDate`:
- * `sentTo` is never read, so it cannot reach a DTO, a log or an error. An entry whose `sentDate` is not a time is
- * skipped; `emailStatus` missing or of another shape reads as no sending. The notices never make a rent unreadable.
- */
-function noticesOf(emailStatus: unknown): MreSentNotice[] {
-  if (typeof emailStatus !== 'object' || emailStatus === null) return [];
-  const notices: MreSentNotice[] = [];
-  for (const document of MRE_NOTICE_DOCUMENTS) {
-    const sendings: unknown = (emailStatus as Record<string, unknown>)[document];
-    if (!Array.isArray(sendings)) continue;
-    for (const sending of sendings as unknown[]) {
-      const sentDate = typeof sending === 'object' && sending !== null ? (sending as Record<string, unknown>)['sentDate'] : undefined;
-      const time = typeof sentDate === 'string' ? Date.parse(sentDate) : Number.NaN;
-      if (Number.isFinite(time)) notices.push({ document, sentAt: new Date(time).toISOString() });
-    }
-  }
-  return notices.sort((a, b) => (a.sentAt < b.sentAt ? 1 : a.sentAt > b.sentAt ? -1 : 0));
 }
 
 /**

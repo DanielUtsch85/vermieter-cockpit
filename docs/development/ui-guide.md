@@ -53,7 +53,7 @@ Bei einem Widerspruch nicht stillschweigend ein UI-Verhalten erfinden: Fundstell
 | Übersicht | Arbeitsnavigation, Datum, Verbindungskontext, Links zu vorhandenen Listen | P1, ohne erfundene Kennzahlen |
 | Buchungen | Liste, Detail, Aufteilung, Bestätigung, Korrektur | P0 |
 | Import | Datei/Konto wählen, Import ausführen, Ergebnis und Klärfälle | P0 |
-| Mieten | Unterseiten „Monatsübersicht“ (Einstieg, `…/mieten`) und „Abgleich“ (`…/mieten/abgleich`): Vorschläge, bestätigte Zuordnungen, Abdeckung, Übertragung und Entfernung; je Termin „Gesendet laut MRE“ und „Dokumente (PDF)“ anzeigen und herunterladen, direkt aus MRE (api-design §37.12); bis api-design §37.10 hieß der Bereich „Mietabgleich“ (Entscheidung des Projektinhabers, 2026-12-12) | P0 |
+| Mieten | Unterseiten „Monatsübersicht“ (Einstieg, `…/mieten`) und „Abgleich“ (`…/mieten/abgleich`): Vorschläge, bestätigte Zuordnungen, Abdeckung, Übertragung und Entfernung; je Termin „Gesendet laut MRE“ und „Dokumente (PDF)“ anzeigen und herunterladen, direkt aus MRE (api-design §37.12); „Senden …“ einer Mitteilung je Termin (§6.6a); bis api-design §37.10 hieß der Bereich „Mietabgleich“ (Entscheidung des Projektinhabers, 2026-12-12) | P0 |
 | Mieter | Liste (`…/mieter`, Filter „Laufend · Beendet · Alle“ in der URL, Suche nur nach Name) und Detail (`…/mieter/<MRE-ID>`) mit Mietvertrag, Kontakt und Mietgeschichte, je Termin „Dokumente (PDF)“ anzeigen und herunterladen (api-design §37.12); aus MRE, nur lesend, Ändern in MRE (api-design §37.10) | P1 |
 | Objekte | Liste (`…/objekte`, Suche nach Name und Adresse, nicht in der URL) und Detail (`…/objekte/<MRE-ID>`) mit Art, Fläche, Miete laut MRE, Adresse, Belegung mit Links zu den Mietern und „im Cockpit verknüpft“; aus MRE, ohne Türcode und Telefon; bearbeiten (Art, Name, Beschreibung, Fläche, Adresse) über das DE-Backend; Verknüpfen unter Einrichtung → Objekte (api-design §37.10, §37.11) | P1 |
 | Finanzierung | Darlehen, Konditionen, Plan, Ist-Restschuld, Objektzuordnung | P1 |
@@ -334,6 +334,20 @@ Mieten-Monatsansicht (VC-X-94, api-design §37.9; Entscheidung des Projektinhabe
 Zuordnung besitzt status **und** mreWriteBackState. Zwei getrennte Badges verwenden. Ein Aufheben der Zuordnung ist kein erfolgreiches Entfernen aus MRE. Nach release ggf. gesondert /remove-from-mre anbieten.
 
 Bei konkurrierender Übertragung Retry-After respektieren, Detail neu laden; keine eng getaktete Endlosschleife. Wiederholung des ausdrücklich vorgesehenen Befehls ist etwas anderes als eine eigenständig konstruierte MRE-PATCH-Anfrage. Die UI schreibt **nie direkt** MRE-Zahlungsrecords.
+
+### 6.6a Mitteilung aus MRE senden (VC-X-100, api-design §37.12 Regel 5)
+
+Eine E-Mail geht sofort und lässt sich nicht zurückholen. Deshalb nur ein Weg, nur für einen Mieter und einen Termin, immer mit Bestätigungsschritt.
+
+- **Wo:** „Senden …“ steht in jeder Zeile der Monatsübersicht, deren Termin MRE kennt, und auf der Terminseite unter „Dokumente aus MRE“. Keine Sammelaktion, kein Senden aus Listen ohne Termin.
+- **Schalter:** GET /mre-rent-notices/sending entscheidet. Aus: statt des Knopfs der Text „Senden ist in dieser Installation ausgeschaltet“, kein Knopf, keine Anfrage an /send. Ist der Schalter nicht lesbar, steht nichts.
+- **Dialog „E-Mail senden“** (ConfirmStep, §7): Art (Zahlungsaufforderung, Mahnung, Letzte Mahnung, Rechnung; Bezeichnungen wie bei „Dokumente (PDF)“), Monat, Mieter, Empfänger, „Zuletzt gesendet“ für die gewählte Art („noch nie“; „unbekannt“, wenn MRE keinen Stand liefert).
+- **Empfänger:** alle E-Mail-Adressen der Kontakte des Mieters aus MRE, wie MRE sie anschreibt (jede Adresse einmal). Gelesen im Browser über GET /api/v2/tenants; Name und Adressen nie in einer URL, in Storage, in Logs oder an /api/v1. Ohne Adresse: „Keine E-Mail-Adresse in MRE“, Senden gesperrt.
+- **Vorschau:** „Vorschau anzeigen“ lädt das PDF aus MRE in den Dialog. „Jetzt senden“ bleibt gesperrt, bis die Vorschau angezeigt wird, und sagt das. Wechsel der Art, Abbrechen und Senden geben die Vorschau frei.
+- **Bestätigungssatz** vor dem Knopf: „Die E-Mail geht sofort an … Sie lässt sich nicht zurückholen.“
+- **Idempotency-Key:** einer je Dialog und Art; eine Wiederholung im selben Dialog nutzt ihn erneut, ein Wechsel der Art erzeugt einen neuen. Nie automatisch wiederholen.
+- **Ergebnis** als Statusmeldung am Termin: „Gesendet am …“; „Nicht gesendet: der Versand ist in MRE ausgeschaltet.“; „MRE hat den Versand nicht verbucht. Bitte in MRE prüfen.“; „Ob die E-Mail gesendet wurde, ist unklar. Bitte in MRE prüfen.“ Danach den Termin neu lesen.
+- **Fehler:** 409 SEND_IN_PROGRESS „Diese E-Mail wird gerade gesendet.“; 502 MRE_SEND_FAILED „MRE konnte die E-Mail nicht senden. Ist in MRE ein E-Mail-Konto eingerichtet?“; 409 SENDING_DISABLED liest den Schalter neu.
 
 ### 6.7 Objekte, Personen, Eigentum und Erwerb
 

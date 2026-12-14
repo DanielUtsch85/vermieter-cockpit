@@ -280,3 +280,14 @@ record_out=$(curl -s -w '\n%{http_code}' -X POST "$DE/depreciation-assets/000000
   -d '{"throughYear":2026,"reason":"Smoke (synthetisch)","expectedInputFingerprint":"0000000000000000000000000000000000000000000000000000000000000000"}')
 expect "record a schedule version while the switch is off" "$(echo "$record_out" | tail -n1)" 409
 expect "the refusal names the switch" "$(echo "$record_out" | sed '$d' | jq -r .error.details.reason)" RECORDING_NOT_ENABLED
+
+# VC-X-100 (api-design.md §37.12 rule 4, question 7; betrieb.md §9.10): the default stack passes no DE_ALLOW_SENDING_EMAILS
+# to the DE backend, so the switch reads as off and a sending answers 409 SENDING_DISABLED before any claim or MRE call.
+sending_out=$(curl -s -w '\n%{http_code}' "$DE/mre-rent-notices/sending" -H "authorization: Bearer $(token "$admin")" -H "organizationid: $realm_id")
+expect "read the sending switch" "$(echo "$sending_out" | tail -n1)" 200
+expect "the sending switch is off" "$(echo "$sending_out" | sed '$d' | jq -r .enabled)" false
+send_out=$(curl -s -w '\n%{http_code}' -X POST "$DE/mre-rent-notices/send" \
+  -H "authorization: Bearer $(token "$admin")" -H "organizationid: $realm_id" -H 'content-type: application/json' \
+  -H 'idempotency-key: smoke-send-1' -d '{"mreTenantId":"6512f0c2a1b2c3d4e5f60a01","term":"2026100100","document":"rentcall"}')
+expect "send a notice while the switch is off" "$(echo "$send_out" | tail -n1)" 409
+expect "the refusal names the switch" "$(echo "$send_out" | sed '$d' | jq -r .error.code)" SENDING_DISABLED

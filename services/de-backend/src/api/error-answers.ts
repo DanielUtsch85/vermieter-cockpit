@@ -8,6 +8,7 @@ import { LEDGER_ANSWERS } from './error-answers/ledger.js';
 import { OWNERSHIP_ANSWERS } from './error-answers/ownership.js';
 import { PARTY_ANSWERS } from './error-answers/party.js';
 import { PROPERTY_REFERENCE_ANSWERS } from './error-answers/property-reference.js';
+import { RENT_NOTICE_ANSWERS } from './error-answers/rent-notice.js';
 import { RENT_RECONCILIATION_ANSWERS } from './error-answers/rent-reconciliation.js';
 import { RENTAL_CONTRACT_REFERENCE_ANSWERS } from './error-answers/rental-contract-reference.js';
 import { SECURITY_DEPOSIT_ANSWERS } from './error-answers/security-deposit.js';
@@ -38,6 +39,7 @@ const TABLE = [
   ...LEDGER_ANSWERS,
   ...FINANCING_ANSWERS,
   ...RENT_RECONCILIATION_ANSWERS,
+  ...RENT_NOTICE_ANSWERS,
   ...SECURITY_DEPOSIT_ANSWERS,
   ...WEG_ANSWERS,
   ...TAXATION_ANSWERS,

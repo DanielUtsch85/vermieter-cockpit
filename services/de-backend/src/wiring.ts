@@ -3,9 +3,12 @@ import {
   MreUnavailableError,
   amendMreProperty,
   getMreProperty,
+  readRentNoticeSending,
+  sendRentNotice,
   type Fingerprinter,
   type MrePropertyAmendStore,
   type MreEditablePropertyReader,
+  type MreNoticeSender,
   type MrePropertyLookup,
   type MrePropertyWriter,
   type MreRentTermLookup,
@@ -20,6 +23,8 @@ import {
   type PrincipalVerifier,
 } from './application/index.js';
 import { createHash } from 'node:crypto';
+import type { Kysely } from 'kysely';
+import { PostgresRentNoticeSendStore, type Database } from './infrastructure/postgres/index.js';
 import { MreAuthError, MreClientError, bearerToken, verifyMrePrincipal, type MreClient } from './integrations/mre/index.js';
 
 /**
@@ -280,6 +285,45 @@ export function mrePropertyCommands(client: MreClient, store: MrePropertyAmendSt
   return {
     get: getMreProperty({ readProperty, fingerprinter }),
     amend: amendMreProperty({ store, readProperty, writeProperty: mrePropertyWriter(client), fingerprinter, ...(now === undefined ? {} : { now }) }),
+  };
+}
+
+/** `POST /emails` for one Tenant and one term (api-design.md §37.12 rule 4) with the caller's own token. */
+export function mreNoticeSender(client: MreClient): MreNoticeSender {
+  return async (authorizationHeader, mreRealmId, mreTenantId, term, document) => {
+    const token = bearerToken(authorizationHeader);
+    if (token === undefined) throw new AccessError('UNAUTHENTICATED', 'Missing or malformed bearer token');
+    try {
+      const result = await client.sendNotice(token, mreRealmId, mreTenantId, term, document);
+      return result.kind === 'FAILED' ? { kind: 'FAILED' } : result;
+    } catch (error) {
+      throw mreError(error);
+    }
+  };
+}
+
+/**
+ * §37.12's sending of one rent notice and the switch's read (VC-X-100 code PR (4)), as main.ts and the suites wire them:
+ * the claim store on `db`, the DE switch and MRE's timeout from the configuration.
+ */
+export function rentNoticeCommands(
+  client: MreClient,
+  db: Kysely<Database>,
+  config: { readonly DE_ALLOW_SENDING_EMAILS: boolean; readonly MRE_TIMEOUT_MS: number },
+  fingerprinter: Fingerprinter,
+  now?: () => Date,
+) {
+  return {
+    sending: readRentNoticeSending({ enabled: config.DE_ALLOW_SENDING_EMAILS }),
+    send: sendRentNotice({
+      enabled: config.DE_ALLOW_SENDING_EMAILS,
+      store: new PostgresRentNoticeSendStore(db),
+      readTerm: mreRentTermReader(client),
+      send: mreNoticeSender(client),
+      fingerprinter,
+      mreTimeoutMs: config.MRE_TIMEOUT_MS,
+      ...(now === undefined ? {} : { now }),
+    }),
   };
 }
 

@@ -5,22 +5,23 @@
  * route the cockpit calls is missing, so a new backend state is checked (routes and DTOs, ui-guide.md §2) before the pin
  * moves. Moving the pin is a change of this file with that check, never a side effect.
  *
- * The pin is the backend commit of „Gesendet laut MRE“ and „Dokumente (PDF)“, §37.12 code PR (3) (VC-X-100; api-design.md
- * §37.12 rule 2): no new route (181, the inventory unchanged), but two DTOs the cockpit reads gain `notices`, the month
- * item (`items[].notices`, `GET /rent-reconciliations/months/:month`) and the term coverage (`mre.notices`,
- * `GET /rent-reconciliations/terms/:mreTenantId/:mreRentTerm`). Commit of this pull request; it reaches `main` with the
- * merge. `USED_ROUTES` is unchanged. Before it the pin was 94e2609, the backend commit of „Objekte bearbeiten“, code PR (2)
+ * The pin is the backend commit of „Senden …“, §37.12 code PR (4) (VC-X-100; api-design.md §37.12 rule 4 and question
+ * 7): two routes more, `GET /mre-rent-notices/sending` and `POST /mre-rent-notices/send` (181 → 183), both called by the
+ * send dialog, with their DTOs `RentNoticeSendingDto`, `SendRentNoticeInputDto` and `RentNoticeSendDto`. Commit of this
+ * pull request; it reaches `main` with the merge. Before it the pin was 84044ce, the backend commit of „Gesendet laut
+ * MRE“ and „Dokumente (PDF)“, §37.12 code PR (3) (rule 2): no new route (181), but two DTOs the cockpit reads gained
+ * `notices`, the month item (`items[].notices`) and the term coverage (`mre.notices`). Before that the pin was 94e2609, the backend commit of „Objekte bearbeiten“, code PR (2)
  * (VC-X-98; api-design.md §37.11 rules 4 and 5): two routes more, `GET /mre-properties/{mrePropertyId}` and
  * `POST /mre-properties/{mrePropertyId}/amend` (179 → 181), called by the property editor since code PR (3). Before that
  * the pin was c3406ce („Mietgeschichte eines Mieters“, VC-X-97, §37.10 rule 4: one
  * route more, `GET /rent-reconciliations/tenants/{mreTenantId}/history`, with its DTO `TenantHistoryDto`, 179 routes).
  */
 export const BACKEND_PIN = {
-  commit: '84044ceeedfd2f9ff36fea35ef812ff496967e59',
-  /** `Routes: 181.` in the inventory. */
-  routes: 181,
+  commit: '22b180374f2e046a8fd951d48800089d43e1557a',
+  /** `Routes: 183.` in the inventory. */
+  routes: 183,
   /** SHA-256 of `docs/development/api-inventory.md` at the pinned commit. */
-  inventorySha256: 'a319fc0850c6140ededbed37532f3c6ee4d826928600f8c1d8ae76b35ee52b8f',
+  inventorySha256: 'bdf641e0bf619b62fe2bf4e40b3d72a7a4f57b9ef3db73a54f7e1dbf928c8828',
 } as const;
 
 /** Every DE route the cockpit calls, as the inventory names it (method, path with `:parameter`). */
@@ -133,4 +134,8 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   // (rule 1: never from the browser). Both in the pinned inventory since #481: the pin stayed then.
   ['GET', '/api/v1/mre-properties/:mrePropertyId'],
   ['POST', '/api/v1/mre-properties/:mrePropertyId/amend'],
+  // „Senden …“ in the month view and on a term (api-design.md §37.12 rule 5, question 7, VC-X-100, code PR (4)): the DE
+  // backend's switch, and the sending with `Idempotency-Key`, which the DE backend makes in MRE (never the browser).
+  ['GET', '/api/v1/mre-rent-notices/sending'],
+  ['POST', '/api/v1/mre-rent-notices/send'],
 ];

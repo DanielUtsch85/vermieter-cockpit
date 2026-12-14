@@ -240,6 +240,7 @@ import {
   mreRentTermReader,
   mreTenantLookup,
   mrePropertyCommands,
+  rentNoticeCommands,
 } from './wiring.js';
 
 /** Composition root: wires configuration, infrastructure and the HTTP app. */
@@ -289,8 +290,9 @@ const app = createApp({
     get: getPropertyReference({ repository: propertyReferences.repository }),
     list: listPropertyReferences({ repository: propertyReferences.repository }),
   },
-  // §37.11 (VC-X-98): MRE's property read from the Realm's list, and the PATCH under the caller's own token.
+  // §37.11 (VC-X-98): MRE's property read from the Realm's list, and the PATCH under the caller's own token; §37.12 (VC-X-100): the sending.
   mreProperties: mrePropertyCommands(mreClient, new PostgresMrePropertyAmendStore(db), sha256Fingerprinter),
+  rentNotices: rentNoticeCommands(mreClient, db, config, sha256Fingerprinter),
   parties: {
     create: createParty({ repository: parties }),
     get: getParty({ repository: parties }),
@@ -583,6 +585,7 @@ const server = app.listen(config.PORT, (error?: Error) => {
   console.log(
     `depreciation schedule recording: ${config.DEPRECIATION_RECORDING_ENABLED ? 'enabled' : 'disabled'}, released stage ${config.DEPRECIATION_RECORDING_STAGE}`,
   );
+  console.log(`sending rent notices: ${config.DE_ALLOW_SENDING_EMAILS ? 'enabled' : 'disabled'}`);
 });
 
 function shutdown(signal: string): void {

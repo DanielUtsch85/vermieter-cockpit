@@ -7,6 +7,8 @@ export type {
   MreAddress,
   MreClient,
   MreClientErrorCode,
+  MreNoticeDocument,
+  MreNoticeSendResult,
   MreMemberRole,
   MreProperty,
   MrePropertyWriteResult,

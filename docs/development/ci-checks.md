@@ -40,7 +40,7 @@ Workflow [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), on every 
 |---|---|---|---|
 | [x] | Proxy configuration | `compose-proxy-check.sh` | the proxy override renders, Caddy binds no wildcard, sign-up off, restart policies, `caddy validate` (`betrieb.md` §9) |
 | [x] | Stack start and health | `docker compose up --wait`, health endpoints | DE, MRE and the databases start; migrations applied; unauthenticated calls refused |
-| [x] | DE against real MRE | `compose-auth-smoke.sh` | sign-up, sign-in, Realm, property link, account, transaction through the real MRE |
+| [x] | DE against real MRE | `compose-auth-smoke.sh` | sign-up, sign-in, Realm, property link, account, transaction through the real MRE; the sending switch of the DE backend unset: `GET /mre-rent-notices/sending` false, `POST /mre-rent-notices/send` 409 `SENDING_DISABLED` (VC-X-100) |
 | [x] | Backup and restore | `compose-backup-smoke.sh` | `backup.sh`, `restore-de.sh` and `mongorestore` into side databases, counts compared |
 | [x] | MRE contract tests | `mre.contract.test.ts`, `mre-documents.contract.test.ts` | the MRE API behaves as DE expects, against the pinned images (VC-0-09); the second file pins the PDF route (api-design §37.12, VC-X-100) |
 | [ ] | Sending switch and `POST /emails` | `mre-emails.contract.test.ts` with the SMTP catcher of `docker-compose.mail-test.yml`, run twice (emailer switch off, then on; afterwards the emailer is restarted with `'false'`) | with `ALLOW_SENDING_EMAILS: 'false'` no mail leaves even with a mail account (the `emailer` overlay, `betrieb.md` §11.10); with `'true'` one mail with the PDF reaches the catcher and DE reads the notice (api-design §37.12, VC-X-100); waiting for its first run |

@@ -145,6 +145,7 @@ function AreaContent(props: {
           realmName={props.realmName}
           readTenantNames={(signal) => listMreTenantNames(session, props.realmId, undefined, signal)}
           readRentDocument={(request, signal) => fetchRentDocument(session, props.realmId, request, undefined, signal)}
+          readTenants={(signal) => listMreTenants(session, props.realmId, undefined, signal)}
         />
       );
     case 'mieter':

@@ -77,3 +77,13 @@ export type {
 export { proposeRentSplit, soleTermProperty } from './split-proposal.js';
 export type { NoPropertyReason, ProposalProperty, RentSplitProposal, RentTermBreakdown, RentTermTotals, SplitProposalFlag } from './split-proposal.js';
 export type { MonthTermReconciliation, RentTenantPage, RentTenantSummary, RentTenantTermQueries, TenantTermReconciliation } from './tenant-terms.js';
+export { RENT_NOTICE_DOCUMENTS, RENT_NOTICE_SEND_SCOPE } from './rent-notice-send.js';
+export type {
+  MreNoticeDocumentName,
+  RentNoticeClaim,
+  RentNoticeOutcome,
+  RentNoticeSendAnswer,
+  RentNoticeSendRequest,
+  RentNoticeSendResult,
+  RentNoticeSendStore,
+} from './rent-notice-send.js';
