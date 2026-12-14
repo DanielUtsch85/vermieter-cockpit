@@ -169,7 +169,8 @@ recording stays disabled. Quoted in full in `docs/germany/recherche-2026-12-13.m
 die Entscheidungen E1, die Reihenfolge, den Schreibpfad und das Vertragstest-Ergebnis zu _id richtig wieder. Eine
 Korrektur dabei: Die Statuszeile „angenommen, wenn Daniel diesen ADR gelesen hat“ wird zu „Accepted 2026-12-13,
 Entscheidung des Projektinhabers“. Daniel kann ihn jederzeit nachlesen; nichts darin widerspricht seinen
-Entscheidungen.“ Both status lines of ADR-046 (English and German) are changed.
+Entscheidungen.“ Both status lines of ADR-046 (English and German) are changed. Because that message speaks of Daniel in the third person, the
+owner was asked to confirm that the acceptance is his own; he confirmed on 2026-12-14: „ja habe ich“.
 
 **Project site, the Pages source.** „In Settings → Pages die Quelle auf „GitHub Actions“ stellen, weil pages.yml selbst
 deployt; „Deploy from a branch“ passt nicht zum Workflow. Die Repository-Variable SITE_PUBLISH = true erst setzen, wenn
