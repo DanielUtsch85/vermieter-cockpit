@@ -92,11 +92,34 @@ jobs:
           node-version-file: .nvmrc
           cache: yarn
       - run: yarn install --immutable
-      - name: MRE contract test (VC-0-09) against the pinned images
+      # VC-X-100 code PR (2) (api-design.md §37.12 rule 6): the SMTP catcher of docker-compose.mail-test.yml (test only) is
+      # the only mail account the contract test's Realm has; the emailer keeps docker-compose.yml's switch 'false'.
+      - name: Start the SMTP catcher for the e-mail contract test (test only; the emailer's switch stays off)
+        run: docker compose -f docker-compose.yml -f docker-compose.mail-test.yml up -d --wait --wait-timeout 120 smtp-catcher emailer
+      - name: MRE contract test (VC-0-09) against the pinned images; POST /emails with the switch off, the emailer overlay's gate case (nothing reaches the catcher)
         env:
           MRE_CONTRACT_API_URL: http://localhost:8080/api/v2
+          MRE_CONTRACT_MAIL_CATCHER_URL: http://127.0.0.1:8025
+          MRE_CONTRACT_EMAILS: 'off'
           REQUIRE_MRE_CONTRACT: '1'
-        run: yarn workspace @vermieter-cockpit/de-backend vitest run src/integrations/mre/mre.contract.test.ts src/integrations/mre/mre-documents.contract.test.ts
+        run: yarn workspace @vermieter-cockpit/de-backend vitest run src/integrations/mre/mre.contract.test.ts src/integrations/mre/mre-documents.contract.test.ts src/integrations/mre/mre-emails.contract.test.ts
+      - name: Turn the emailer's switch on for the test (ALLOW_SENDING_EMAILS true, sending to the SMTP catcher only)
+        env:
+          MRE_TEST_ALLOW_SENDING_EMAILS: 'true'
+        run: docker compose -f docker-compose.yml -f docker-compose.mail-test.yml up -d --wait --wait-timeout 120 emailer
+      - name: MRE contract test of POST /emails with the switch on (one mail caught, the sent notice in MRE's reads as DE reads it)
+        env:
+          MRE_CONTRACT_API_URL: http://localhost:8080/api/v2
+          MRE_CONTRACT_MAIL_CATCHER_URL: http://127.0.0.1:8025
+          MRE_CONTRACT_EMAILS: 'on'
+          REQUIRE_MRE_CONTRACT: '1'
+        run: yarn workspace @vermieter-cockpit/de-backend vitest run src/integrations/mre/mre-emails.contract.test.ts
+      # always(): the later gates and the restart check expect the emailer of docker-compose.yml and no catcher.
+      - name: Switch the emailer off again and remove the SMTP catcher
+        if: always()
+        run: |
+          docker compose up -d --wait --wait-timeout 120 emailer
+          docker compose -f docker-compose.yml -f docker-compose.mail-test.yml rm -sf smtp-catcher
       - name: Build the cockpit-ui image (webapps/cockpit/Dockerfile, the productive UI service of docker-compose.proxy.yml)
         run: docker compose -f docker-compose.yml -f docker-compose.proxy.yml build cockpit-ui
       # Issue 396 (betrieb.md §11.7): it adds docker-compose.proxy.yml with sign-up open, exactly as the cockpit gate

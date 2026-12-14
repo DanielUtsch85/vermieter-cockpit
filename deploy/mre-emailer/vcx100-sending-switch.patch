@@ -1,0 +1,27 @@
+diff -ru a/services/emailer/src/index.js b/services/emailer/src/index.js
+--- a/services/emailer/src/index.js
++++ b/services/emailer/src/index.js
+@@ -1,3 +1,12 @@
++// Vermieter Cockpit overlay (api-design.md §37.12 rule 1, VC-X-100 code PR (2); docs/development/betrieb.md §9.4,
++// §11.10): this file is services/emailer/src/index.js of MicroRealEstate 479d0ad703436071b64dfdf4e48321c121d8efb5 (the
++// pinned image), changed only in the switch ALLOW_SENDING_EMAILS: e-mails are sent only when it is exactly 'true'. At
++// 479d0ad NODE_ENV 'production' turned sending on whatever ALLOW_SENDING_EMAILS said, and the image itself sets
++// NODE_ENV production, so the stack's ALLOW_SENDING_EMAILS: 'false' did not switch sending off.
++// This is our own change against the MIT-licensed base 479d0ad; no code of MRE 1.x is used (it is under another
++// licence, docs/development/betrieb.md §11.7). deploy/mre-emailer/vcx100-sending-switch.patch holds the change;
++// .github/scripts/mre-overlay-check.sh checks it reproduces this file from the original. The overlay stays as long as
++// 479d0ad is the base (VC-X-06: MRE 1.x is excluded).
+ import { EnvironmentConfig, logger, Service } from '@microrealestate/common';
+ import { fileURLToPath } from 'url';
+ import fs from 'fs';
+@@ -32,9 +41,7 @@
+     service = Service.getInstance(
+       new EnvironmentConfig({
+         PORT: Number(process.env.PORT || 8083),
+-        ALLOW_SENDING_EMAILS:
+-          process.env.NODE_ENV === 'production' ||
+-          process.env.ALLOW_SENDING_EMAILS === 'true',
++        ALLOW_SENDING_EMAILS: process.env.ALLOW_SENDING_EMAILS === 'true',
+         APP_NAME: process.env.APP_NAME || 'MicroRealEstate',
+         LANDLORD_APP_URL:
+           process.env.LANDLORD_APP_URL || 'http://localhost:8080/landlord',

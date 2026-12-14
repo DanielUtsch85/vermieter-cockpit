@@ -43,6 +43,7 @@ Workflow [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), on every 
 | [x] | DE against real MRE | `compose-auth-smoke.sh` | sign-up, sign-in, Realm, property link, account, transaction through the real MRE |
 | [x] | Backup and restore | `compose-backup-smoke.sh` | `backup.sh`, `restore-de.sh` and `mongorestore` into side databases, counts compared |
 | [x] | MRE contract tests | `mre.contract.test.ts`, `mre-documents.contract.test.ts` | the MRE API behaves as DE expects, against the pinned images (VC-0-09); the second file pins the PDF route (api-design §37.12, VC-X-100) |
+| [ ] | Sending switch and `POST /emails` | `mre-emails.contract.test.ts` with the SMTP catcher of `docker-compose.mail-test.yml`, run twice (emailer switch off, then on; afterwards the emailer is restarted with `'false'`) | with `ALLOW_SENDING_EMAILS: 'false'` no mail leaves even with a mail account (the `emailer` overlay, `betrieb.md` §11.10); with `'true'` one mail with the PDF reaches the catcher and DE reads the notice (api-design §37.12, VC-X-100); waiting for its first run |
 | [x] | PDF Realm isolation | `compose-pdf-realm-gate.sh` | no PDF of another Realm through Caddy (issue 396) |
 | [x] | MRE Realm isolation | `compose-mre-security-gate.sh` | the hardening of issue 398 and the PDF route input checks (VC-X-93) hold; every case red on the plain images |
 | [x] | Cockpit gate | `compose-cockpit-gate.sh` | UI, sign-in, refresh cookie attributes, sign-up closed through Caddy |
