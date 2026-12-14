@@ -164,3 +164,10 @@ pattern of §37.11 behind `ALLOW_SENDING_EMAILS`, off in operation and turned on
 routes get contract tests first, also against the overlay of #458; no real tenant data in tests, fixtures, screenshots
 or rendered PDFs. Quoted in full in api-design §37.12, "The decided basis". In the same answer, „2 ja“: #483 merged
 once CI is green.
+
+**The ten questions of step 4 (VC-X-100), 2026-12-14.** All as proposed, with one change and two additions: the
+download's file name is `<typ>-<JJJJ-MM>-<name>.pdf`, the Tenant's name reduced to the character set of the overlay of
+#458, no id; the send dialog is a `ConfirmStep` with the PDF's preview visibly opened before sending, with type, month,
+Tenant name and the date of the last sending; until the owner turns both switches on, the Cockpit shows „Senden ist in
+dieser Installation ausgeschaltet“; all four templates, the AuditRecord with type, month and MRE Tenant id only. Code
+PRs in the order (1), (3), (2), (4). Quoted in full in api-design §37.12, "The owner's decision".

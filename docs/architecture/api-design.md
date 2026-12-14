@@ -4178,9 +4178,9 @@ Code PR (3), #482: the cockpit. No backend change, no migration; the pin stays a
 6. **Tests:** the client (`mre-property-edit.test.ts`, with its own gate test of both routes), the form (`property-form.test.ts`), the editor, „Haus“, „Kein WEG-Objekt“ and `?art=offen` in jsdom (`property-editor.test.tsx`), the fifth count in the overview Durchstich (`durchstich-offene-aufgaben.test.tsx`), and in the browser against the real stack (`e2e/durchstich.spec.ts`: a property set to „Haus“ in the editor, then MRE's own list answers `house`, with no changing request from the browser to `/api/v2`).
 7. **Mutations** (each applied alone, restored; each turned tests red): 13 (the cockpit's write sent to MRE's path instead of the DE route: 6 tests), 14 (the fifth count reads `house` as unknown: 2 tests), 15 („Kein WEG-Objekt“ also for an apartment: 2 tests). After the review of #482, four further mutations turn tests red too: no entry at zero removed (`hiddenWhenZero`), the invalidation of `mre-properties` or of DE's property references removed, and the surface compared as text instead of as a number.
 
-## 37.12 Rent calls, reminders and their PDFs in the Cockpit: step 4 of way C, read-mostly, sending behind a switch (VC-X-100, specified, questions open: no migration)
+## 37.12 Rent calls, reminders and their PDFs in the Cockpit: step 4 of way C, read-mostly, sending behind a switch (VC-X-100, specified, decided: no migration)
 
-**Status:** **specified, questions open** (VC-X-100; spec pull request, no code). This is step 4 of the order in ADR-046's amendment (VC-X-88): „rent calls, reminders and PDFs“. The owner started it on 2026-12-13 with three requirements (below, "The decided basis"). The open questions are at the end, each with a proposal. No code is written before the owner decides them.
+**Status:** **specified, decided** (VC-X-100; decided by the owner on 2026-12-14, below "The owner's decision"; no code yet). This is step 4 of the order in ADR-046's amendment (VC-X-88): „rent calls, reminders and PDFs“. The owner started it on 2026-12-13 with three requirements (below, "The decided basis"). The questions at the end are decided: all as proposed, except question 5 (the file name carries the Tenant's name), with additions to questions 7, 8 and 10; the rules below are written to the decision. Code PRs in the order (1), (3), (2), (4).
 
 **What it adds:**
 - **Reading, in the Cockpit:**
@@ -4204,6 +4204,20 @@ Code PR (3), #482: the cockpit. No backend change, no migration; the pin stays a
 - **No migration.** The idempotency store and the AuditRecord table take the new scope and entity type as they are (§37.11 "As the code stands" point 5).
 - **ui-guide.** `docs/development/ui-guide.md` is not touched by this spec pull request (question 9).
 - **Test data.** Only synthetic Tenants, addresses and amounts in tests, fixtures, screenshots and rendered PDFs (the owner's requirement below; rule 7).
+
+### The owner's decision (verbatim)
+
+Entscheidung des Projektinhabers, 2026-12-14, in the chat on the ten open questions of this section:
+
+> **Die zehn Fragen zu #484: alle wie vorgeschlagen, mit einer Abweichung bei 5 und zwei Zusätzen.**
+>
+> - **5, Dateiname:** `<typ>-<JJJJ-MM>-<name>.pdf`, also mit dem Mieternamen, bereinigt auf denselben Zeichenvorrat wie im Overlay aus #458 (Buchstaben, Ziffern, `.`, `_`, `-`, Leerzeichen; Umlaute werden zu `_`). Grund: Fünf Mahnungen eines Monats hießen sonst alle gleich, und der Browser nummeriert sie durch. Die Datei landet auf der eigenen Platte des Vermieters; das verletzt die Regel „Namen nur im Seitenspeicher“ nicht, die sich auf URL, Storage, Logs und das DE-Backend bezieht. Keine ID im Dateinamen.
+> - **Zusatz zu 7 und 8:** Der Sende-Dialog ist ein `ConfirmStep` mit sichtbarer Vorschau des PDFs, das gesendet wird, dazu Typ, Monat, Mietername und das Datum der letzten Sendung. Ohne geöffnete Vorschau kein Senden. Beide Schalter schaltet nur Daniel ein; bis dahin zeigt das Cockpit „Senden ist in dieser Installation ausgeschaltet“ statt des Knopfs.
+> - **Zusatz zu 10:** Alle vier Vorlagen, aber im Audit-Eintrag des DE-Befehls stehen Typ, Monat und MRE-Mieter-ID, kein Name und keine Adresse.
+>
+> Die Reihenfolge aus 1 gilt: (1) Vertragstest PDF-Route, (3) Lesen, (2) Emailer-Overlay mit Gate-Fall, (4) Senden zuletzt. #484 kann gemergt werden; Status „specified, decided“, Datum 14.12.
+
+What it changes in the rules below: rule 3 (the file name), rule 5 (the dialog and the text with the switch off), the tests, and the order of the code PRs ((3) before (2), as question 1 allowed). Rule 4's AuditRecord already holds type, term and MRE Tenant id only.
 
 ### The decided basis (verbatim)
 
@@ -4257,7 +4271,7 @@ The order of ADR-046's amendment, confirmed on 2026-12-11 („Vorgeschlagene Rei
    - Wording: „gesendet am“ means MRE recorded the sending. It does not say that the mail was delivered or read (point 3 of "As the code stands").
 3. **The PDFs, read-only, in the browser** (question 4):
    - The browser fetches `GET /api/v2/documents/<type>/<tenantId>/<term>` from MRE with the session's token and Realm, as it reads `/api/v2/tenants` (§37.10). The PDF never passes through the DE backend, because it carries the Tenant's name and address.
-   - „Anzeigen“ opens the PDF in a new tab from a `blob:` URL; „Herunterladen“ saves it under a file name the cockpit builds: `<type>-<term>.pdf` (for example `mahnung-2027-02.pdf`), without the Tenant's name, so the name does not land in the download folder's listing by default (question 5).
+   - „Anzeigen“ opens the PDF in a new tab from a `blob:` URL; „Herunterladen“ saves it under a file name the cockpit builds: `<typ>-<YYYY-MM>-<name>.pdf` (for example `mahnung-2027-02-Erika Muster.pdf` for a synthetic Tenant), with the Tenant's name as the browser has it from MRE, reduced to the character set of the overlay of #458 (letters, digits, `.`, `_`, `-`, space; umlauts and every other character become `_`), and no id. The file lands on the landlord's own disk; the name is never in a URL, in storage, in a log or in the DE backend (the owner's decision, question 5).
    - Offered for the four types in the rent history of a Tenant and in the row of the month view. A `404` shows „Dieses Dokument kann MRE gerade nicht erzeugen.“; nothing is retried.
    - The `blob:` URL is revoked after use; nothing is stored in the browser.
 4. **Sending, a write path of its own** (the owner's requirement; question 7):
@@ -4281,8 +4295,8 @@ The order of ADR-046's amendment, confirmed on 2026-12-11 („Vorgeschlagene Rei
    - **AuditRecord:** entity type `MreRentNotice`, action `SEND`, with `mreTenantId`, `term`, `document`, `outcome` and, for a late first request, `lateResult: true`; no name, no address, no e-mail.
    - **A resend is a new key.** The cockpit offers a resend only with the date of the last sending in the confirmation text.
 5. **The dialog in the cockpit** (the owner's requirement):
-   - „Senden …“ in the rent history and in the month view's row, only for a term MRE knows, only when the DE backend reports the switch on (question 7).
-   - **Preview before sending:** the dialog shows the document type, the term, the recipient as MRE has it (the Tenant's e-mail address, read in the browser from `/api/v2/tenants`, §37.10's detail), the date of the last sending of this type, and the PDF that will be attached (rule 3's „Anzeigen“).
+   - „Senden …“ in the rent history and in the month view's row, only for a term MRE knows, only when the DE backend reports the switch on (question 7). While it is off, the place of the button shows „Senden ist in dieser Installation ausgeschaltet“. Only the owner turns either switch on.
+   - **Preview before sending, required:** the dialog is a `ConfirmStep` that shows the PDF that will be sent, visibly (rule 3's „Anzeigen“, embedded in the dialog); „Jetzt senden“ stays disabled until that preview has been opened. With it the dialog shows the document type, the month, the Tenant's name (in the browser only), the recipient as MRE has it (the Tenant's e-mail address, read in the browser from `/api/v2/tenants`, §37.10's detail), and the date of the last sending of this type.
    - **`ConfirmStep`:** „Jetzt senden“ is a second step after the preview, with the sentence „Die E-Mail geht sofort an <address>. Sie lässt sich nicht zurückholen.“. A new `Idempotency-Key` per open dialog; the button is disabled while the request runs, and the backend's claim (rule 4) makes a double click or a retry send once even without the browser's lock.
    - After sending: „Gesendet am <date>“, or for `NOT_SENT` „Nicht gesendet: der Versand ist in MRE ausgeschaltet.“, or for `NOT_RECORDED` „MRE hat den Versand nicht verbucht. Bitte in MRE prüfen.“, or for `UNKNOWN` „Ob die E-Mail gesendet wurde, ist unklar. Bitte in MRE prüfen.“, or for `409 SEND_IN_PROGRESS` „Diese E-Mail wird gerade gesendet.“. The month view and the history are re-read.
 6. **The contract tests** (the owner's requirement; the PDF route in code PR (1), `POST /emails` in code PR (2)), in `mre.contract.test.ts`, against the pinned images **with the overlays of #396, #398 and #458**, with synthetic data only:
@@ -4316,12 +4330,12 @@ The order of ADR-046's amendment, confirmed on 2026-12-11 („Vorgeschlagene Rei
 1. The contract tests of rule 6.
 2. The parse: notices kept by template and date, `sentTo` dropped, unknown templates ignored (`otp`, `reset_password` never appear in a rent, but the parse does not rely on it).
 3. The send command: switch off → `409` with no claim and no MRE call; idempotent replay with no second MRE call; two concurrent requests with the same key → one MRE call, the other `409 SEND_IN_PROGRESS`; the same body under two keys **truly in parallel against PostgreSQL** (two connections, started together, `DE_TEST_DATABASE_URL`) → one MRE call and one `409`, repeated enough times to catch the race without the advisory lock; a first request whose MRE call outlasts the lease (fake MRE with a delay, lease shortened in the test) while a retry writes `UNKNOWN` → the first answers its real result, its AuditRecord has `lateResult: true`, the row stays `UNKNOWN` and a replay answers `UNKNOWN`; an expired claim without result → `UNKNOWN` and no MRE call; a failed record after MRE's answer → the retry answers `UNKNOWN` after the lease, never a second MRE call; another Realm → `404`; MRE's `500` → `502` with no Tenant data in the answer or the log, and a replay sends nothing; `<devid>` → `NOT_SENT` with no verify read; the verify-after read; the AuditRecord's fields.
-4. The cockpit: the preview, the two-step confirm, one send per dialog on a double click, the three outcomes' texts, the PDF fetched with token and Realm and its `blob:` URL revoked, no Tenant name in the download's file name.
+4. The cockpit: the preview, the two-step confirm, one send per dialog on a double click, the three outcomes' texts, the PDF fetched with token and Realm and its `blob:` URL revoked, the download's file name `<typ>-<YYYY-MM>-<name>.pdf` with the overlay's character set (umlauts and other characters as `_`, no id); „Jetzt senden“ disabled until the preview is opened; the text „Senden ist in dieser Installation ausgeschaltet“ while the switch is off.
 5. The emailer overlay: switch `'false'` with `NODE_ENV: production` sends nothing (the gate case), switch `'true'` sends to the SMTP catcher.
-6. The browser e2e (CI's `browser-e2e`): open a PDF of a synthetic Tenant; the send dialog with the switch off shows no „Senden“.
-7. **Mutations** (each applied alone): sending without the switch check; the claim written after the MRE call instead of before; the advisory lock removed (the parallel two-keys test must fail); the lease shorter than the MRE calls before the write; an expired claim sending again; keeping `sentTo`; the PDF through the DE backend; the Tenant's name in the file name; `ConfirmStep` skipped; two Tenants in one `POST /emails`.
+6. The browser e2e (CI's `browser-e2e`): open a PDF of a synthetic Tenant; the send dialog with the switch off shows „Senden ist in dieser Installation ausgeschaltet“ and no button.
+7. **Mutations** (each applied alone): sending without the switch check; the claim written after the MRE call instead of before; the advisory lock removed (the parallel two-keys test must fail); the lease shorter than the MRE calls before the write; an expired claim sending again; keeping `sentTo`; the PDF through the DE backend; an id in the file name, or a character outside the overlay's set; `ConfirmStep` skipped; sending without the opened preview; two Tenants in one `POST /emails`.
 
-### Open questions (each with a proposal)
+### Questions (decided 2026-12-14: all as proposed, except 5; additions to 7, 8 and 10; above, "The owner's decision")
 
 1. **Order of the code PRs.**
    - *Proposal:* four PRs as rule 1: (1) the contract test of the PDF route, (2) the emailer overlay, its gate case and the contract test of `POST /emails` (the case "switch off" needs the working switch), (3) reading, (4) sending. (3) can come before (2); (4) only after (2).
@@ -4339,6 +4353,7 @@ The order of ADR-046's amendment, confirmed on 2026-12-11 („Vorgeschlagene Rei
 5. **The download's file name.**
    - *Proposal:* `<typ>-<YYYY-MM>.pdf` in German (`zahlungsaufforderung`, `mahnung`, `letzte-mahnung`, `rechnung`), without the Tenant's name.
    - *Alternative:* MRE's name (`<Tenant name>-<term>.pdf`, umlauts as `_` by the overlay).
+   - **Decided (2026-12-14), differently:** `<typ>-<YYYY-MM>-<name>.pdf`, the name reduced to the overlay's character set, no id (rule 3).
 6. **MRE's uploaded and text documents** (`GET /documents`, `GET /documents/:id`, and the writes).
    - *Proposal:* not in this step. The ui-guide lists document uploads as a gap; they would need their own contract tests and a decision on stored files.
    - *Alternative:* a read-only list in the Tenant's detail now.
