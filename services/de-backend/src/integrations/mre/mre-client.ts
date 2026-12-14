@@ -78,7 +78,8 @@ export interface MreMonthRent {
   readonly term: string;
   readonly amountDue: Money;
   /** MRE's own state of the term and its amounts (api-design.md §37.9 rule 3), from the same month read. */
-  readonly mre: MreMonthRentState; /** The notices MRE recorded as sent for the term (api-design.md §37.12 rule 2), from the same month read. */
+  readonly mre: MreMonthRentState;
+  /** The notices MRE recorded as sent for the term (api-design.md §37.12 rule 2), from the same month read. */
   readonly notices: readonly MreSentNotice[];
 }
 

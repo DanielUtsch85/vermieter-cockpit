@@ -5,14 +5,18 @@
  * route the cockpit calls is missing, so a new backend state is checked (routes and DTOs, ui-guide.md §2) before the pin
  * moves. Moving the pin is a change of this file with that check, never a side effect.
  *
- * The pin is the backend commit of „Objekte bearbeiten“, code PR (2) (VC-X-98; api-design.md §37.11 rules 4 and 5): two
- * routes more, `GET /mre-properties/{mrePropertyId}` and `POST /mre-properties/{mrePropertyId}/amend` (179 → 181). The
- * cockpit calls both since code PR (3) (`USED_ROUTES`, the property editor); no route or DTO the cockpit read before
- * changed. Before it the pin was c3406ce („Mietgeschichte eines Mieters“, VC-X-97, §37.10 rule 4: one
+ * The pin is the backend commit of „Gesendet laut MRE“ and „Dokumente (PDF)“, §37.12 code PR (3) (VC-X-100; api-design.md
+ * §37.12 rule 2): no new route (181, the inventory unchanged), but two DTOs the cockpit reads gain `notices`, the month
+ * item (`items[].notices`, `GET /rent-reconciliations/months/:month`) and the term coverage (`mre.notices`,
+ * `GET /rent-reconciliations/terms/:mreTenantId/:mreRentTerm`). Commit of this pull request; it reaches `main` with the
+ * merge. `USED_ROUTES` is unchanged. Before it the pin was 94e2609, the backend commit of „Objekte bearbeiten“, code PR (2)
+ * (VC-X-98; api-design.md §37.11 rules 4 and 5): two routes more, `GET /mre-properties/{mrePropertyId}` and
+ * `POST /mre-properties/{mrePropertyId}/amend` (179 → 181), called by the property editor since code PR (3). Before that
+ * the pin was c3406ce („Mietgeschichte eines Mieters“, VC-X-97, §37.10 rule 4: one
  * route more, `GET /rent-reconciliations/tenants/{mreTenantId}/history`, with its DTO `TenantHistoryDto`, 179 routes).
  */
 export const BACKEND_PIN = {
-  commit: '94e2609d118243910a7e59d03d5e7275ab97d6d9',
+  commit: '84044ceeedfd2f9ff36fea35ef812ff496967e59',
   /** `Routes: 181.` in the inventory. */
   routes: 181,
   /** SHA-256 of `docs/development/api-inventory.md` at the pinned commit. */
@@ -126,7 +130,7 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   ['GET', '/api/v1/exports/transactions.csv'],
   // „Bearbeiten“ on the property detail (api-design.md §37.11 rule 6, VC-X-98, code PR (3)): the editable fields of one MRE
   // property with their `ETag`, and the change with `If-Match` and `Idempotency-Key`, which the DE backend writes to MRE
-  // (rule 1: never from the browser). Both in the pinned inventory since #481 (the pin's commit): the pin stays.
+  // (rule 1: never from the browser). Both in the pinned inventory since #481: the pin stayed then.
   ['GET', '/api/v1/mre-properties/:mrePropertyId'],
   ['POST', '/api/v1/mre-properties/:mrePropertyId/amend'],
 ];

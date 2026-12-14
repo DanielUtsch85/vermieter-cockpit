@@ -4383,7 +4383,7 @@ The order of ADR-046's amendment, confirmed on 2026-12-11 („Vorgeschlagene Rei
 
 ### As implemented (VC-X-100, PR (3))
 
-Code PR (3): reading the sent notices and the PDFs (rules 2 and 3). No new route, no migration, no MRE write; the route inventory and the cockpit's backend pin are unchanged, and two DTOs gain a field.
+Code PR (3): reading the sent notices and the PDFs (rules 2 and 3). No new route, no migration, no MRE write; the route inventory is unchanged (181 routes), and two DTOs the cockpit reads gain a field, so `BACKEND_PIN` moves to the backend commit of this pull request (84044ce). `USED_ROUTES` is unchanged.
 
 1. **The DE backend** (`http-mre-client.ts`, `noticesOf`):
    - `listRentTerms` (`GET /rents/:year/:month`) and `readRentTerm` (`GET /rents/tenant/:id/:term`) read, of each rent's `emailStatus`, only the lists of the four templates, and of each entry only `sentDate`. `sentTo`, MRE's own `status`, `last` and `count`, and any other template (`otp`, `reset_password`) are never read, so the recipient cannot reach a DTO, a log or an error message.

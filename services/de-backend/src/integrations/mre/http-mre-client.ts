@@ -486,12 +486,6 @@ export class HttpMreClient implements MreClient {
 }
 
 /**
- * An MRE float amount as Money (api-design.md §37.2): exactly its shortest round-trip decimal text, exponent notation
- * included (`grandTotal − balance` of a term with 0 due gives e.g. `2.831068712794149e-15`, review on #78), rounded
- * half-up to the cent. decimal.js' HALF_UP rounds a negative half away from zero (`-0.005` → `-0.01`), and a rounded
- * negative zero is `0.00`. Undefined for a non-finite amount or one outside Money's range.
- */
-/**
  * The sendings of a rent's `emailStatus` (api-design.md §37.12 rule 2), newest first. MRE (`frontdata.js` `toRentData`)
  * spreads the emailer's rows of the term into it, one list per template (`rentcall: [{ sentTo, sentDate }, …]`), beside
  * its own `status`, `last` and `count`. Only the four templates' lists are read, and of each entry only `sentDate`:
@@ -513,6 +507,12 @@ function noticesOf(emailStatus: unknown): MreSentNotice[] {
   return notices.sort((a, b) => (a.sentAt < b.sentAt ? 1 : a.sentAt > b.sentAt ? -1 : 0));
 }
 
+/**
+ * An MRE float amount as Money (api-design.md §37.2): exactly its shortest round-trip decimal text, exponent notation
+ * included (`grandTotal − balance` of a term with 0 due gives e.g. `2.831068712794149e-15`, review on #78), rounded
+ * half-up to the cent. decimal.js' HALF_UP rounds a negative half away from zero (`-0.005` → `-0.01`), and a rounded
+ * negative zero is `0.00`. Undefined for a non-finite amount or one outside Money's range.
+ */
 function toCents(value: number): Money | undefined {
   const text = decimalText(value);
   if (text === undefined) return undefined;
