@@ -2,6 +2,9 @@ import { createHmac } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+/** The four rent-notice templates MRE's emailer sends (api-design.md §37.12). */
+const NOTICE_TEMPLATES = ['rentcall', 'rentcall_reminder', 'rentcall_last_reminder', 'invoice'] as const;
+
 /**
  * Minimal stand-in for the MRE gateway + API `GET /api/v2/realms`, mirroring the
  * pinned baseline (479d0ad) middleware chain: HS256 JWT verified with the access
@@ -404,7 +407,12 @@ export async function startFakeMre(realms: FakeRealm[]): Promise<FakeMre> {
         }
         const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') as Record<string, unknown>;
         emails.push(body);
-        const document = String(body['document']);
+        // One of the four templates, taken from the list (never the request's own text), so no request names a property.
+        const document = NOTICE_TEMPLATES.find((t) => t === body['document']);
+        if (document === undefined) {
+          res.writeHead(422, { 'content-type': 'application/json' }).end('{"message":"unknown document"}');
+          return;
+        }
         const tenantId = Array.isArray(body['tenantIds']) ? String(body['tenantIds'][0]) : '';
         const term = Array.isArray(body['terms']) ? String(body['terms'][0]) : '';
         const fault = emailFaults.shift();
