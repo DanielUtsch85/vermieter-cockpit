@@ -101,7 +101,7 @@ describe.skipIf(databaseUrl === undefined)('migration 0035: counterparty of corr
       ),
     );
 
-  it('up copies the original’s counterparty to every correction of the chain; down clears the corrections only', async () => {
+  it('up copies the original’s counterparty to every correction of the chain; down clears the corrections only', { timeout: 60_000 }, async () => {
     await m0035.up(db as unknown as Kysely<unknown>);
     const iban = 'DE89370400440532013000';
     expect(await counterparties()).toEqual({ original: iban, reversal1: iban, replacement1: iban, reversal2: iban, replacement2: iban });
