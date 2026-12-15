@@ -15,6 +15,8 @@
 
 > **Stand 13.12.2026:** Eine Rechercheauswertung des Projektinhabers zu elf Fragen ist mit dem Abgleich gegen DE in [`recherche-2026-12-13.md`](recherche-2026-12-13.md) festgehalten. Sie ist `Recherche`, keine Fachperson: **keine Zeile ändert dadurch ihr „Bestätigt durch“.** Zwei Fundstellen der Prüfliste sind danach überholt oder unsicher: Das BMF-Schreiben vom 20.10.2017 (A2a und weitere) ist durch das BMF-Schreiben vom **26.01.2026** (Abschnitt III, Rn. 54–68; Randnummern VERIFY) ersetzt, und die BMF-Arbeitshilfe zur Kaufpreisaufteilung führt die Recherche als „Stand Februar 2026“ (hier „Stand März 2026“; VERIFY). Die Zeilen selbst sind unverändert; die Fragen, die daraus folgen, stehen in [`beratungsfragen.md`](beratungsfragen.md).
 
+> **Stand 15.12.2026:** Die Antworten einer Steuerrecherche auf dieselben elf Fragen sind mit Wortlaut und Abgleich gegen DE in [`steuerrecherche-2026-12-15.md`](steuerrecherche-2026-12-15.md) festgehalten. Auch sie ist `Recherche`, keine Fachperson (keine Fachperson genannt, amtliche Texte nach eigener Angabe nicht abgeglichen): **keine Zeile ändert dadurch ihr „Bestätigt durch“.** Sie zitiert zu A2a das BMF-Schreiben vom 20.10.2017 statt vom 26.01.2026 (VERIFY).
+
 **Legende – Spalte „Ergebnis“ (Ergebnis der Recherche):**
 - `OK` = Aussage kann in dieser Form verwendet werden.
 - `KORREKTUR` = Aussage ist falsch, zu pauschal oder benötigt eine entscheidende Ergänzung.
