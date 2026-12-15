@@ -475,6 +475,16 @@ Das Cockpit kann seit Code-PR (4) von api-design §37.12 eine Zahlungsaufforderu
 
 Die produktive Installation läuft mit ausgeschaltetem Schalter. `docker-compose.yml` reicht `DE_ALLOW_SENDING_EMAILS` nicht an den Container `de-backend` durch, wie `DEPRECIATION_RECORDING_ENABLED` (Abschnitt 9.7); ein Eintrag in `.env` allein hat keine Wirkung. So liest das Backend den Schalter (`services/de-backend/src/config.ts`): `z.enum(['true', 'false']).default('false')`, einmal beim Start. Ungesetzt heißt aus. Jeder andere Wert, auch `""`, `TRUE`, `1` oder `yes`, bricht den Start mit `Invalid configuration: DE_ALLOW_SENDING_EMAILS` ab (`config.test.ts`). `main.ts` protokolliert beim Start `sending rent notices: disabled`.
 
+**Wann eingeschaltet wird (Entscheidung des Projektinhabers, 2026-12-15):** „**Versand einschalten:** Das ist an das Go-live gekoppelt, nicht an einen Termin. Bedingungen: die Abnahme aus #391 ist durch, inklusive echtem PDF auf dem Mac mini; der Gate-Fall zum Emailer-Overlay ist grün; und Daniel hat mit dem SMTP-Fänger in der Testumgebung einmal eine Mahnung an sich selbst geschickt und das Ergebnis gesehen. Erst dann setzt Daniel beide Schalter, `ALLOW_SENDING_EMAILS` und `DE_ALLOW_SENDING_EMAILS`, mit einem Eintrag in betrieb.md unter dem Datum. Bis dahin bleibt beides aus.“
+
+Die Bedingungen, Stand 15.12.2026:
+
+- [ ] Abnahme aus #391 durch, inklusive echtem PDF auf dem Mac mini.
+- [ ] Gate-Fall zum Emailer-Overlay grün (Abschnitt 11.10).
+- [ ] Eine Mahnung an den Projektinhaber selbst über den SMTP-Fänger der Testumgebung gesendet und das Ergebnis gesehen.
+
+Einträge zum Einschalten (Datum, beide Schalter, durch den Projektinhaber): keine.
+
 **Einschalten (nur der Projektinhaber):** eine eigene Compose-Datei neben den beiden des Stacks, zum Beispiel `docker-compose.sending.yml`, mit
 
 ```yaml
