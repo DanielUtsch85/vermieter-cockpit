@@ -14930,7 +14930,7 @@ Implemented with this section and §59A's conventions. Code: `domains/depreciati
 2. **The end of a later cost** (new VERIFY point). R 7.4 Abs. 9 EStR, quoted by the reviewer on #179 from memory (**VERIFY**: read the wording of the EStR; AGENTS.md §30): S. 1, for a building depreciated under § 7 Abs. 4 S. 1 EStG the further AfA is the previous percentage of the previous basis increased by the subsequent Herstellungskosten; S. 2, where the full depreciation is not reached within the actual useful life, the AfA may be based on the remaining useful life. **Decided 2026-10-31: the proposal, provisional** (review on #179, made precise on #180): one **pooled basis** per ownership tenure (and one for the `NOT_OWNED` parts), the rate × the whole basis until the whole residual value is zero (`POOLED_BASIS`), with the remaining useful life of S. 2 as an option the user may claim, not computed until confirmed (`remainingUsefulLife.computed: false`). Until the first part is exhausted both readings give the same figures; every year after, where they differ, carries `SUBSEQUENT_COST_END_TO_VERIFY` through the later of the two ends (not before 2056 without a shorter useful life). The points the EStR wording does not settle, each with this spec's proposal ("The end" above), are part of the same question: the still-held fraction weighting each part's share in the allowance; a sale ending the pool instead of exhaustion, with each part's residual kept; one pool per tenure, so a buy-back starts a new pool; heir and `NOT_OWNED` parts as pools of their own at the band's rate, never mixed with a `1/n` purchase; refunds as a series of their own outside the pool (alternative: lowering the pooled basis); the overflow to the running parts oldest first, each capped at its basis, in place of §59A's monthly cap. On a purchase before 2006 (read for "before 2023" since §59A's decision of 2026-10-31, "Decided on 2026-10-31: historical cases and the disposal year") the pooled years from the purchase's nominal last month on are not computable (`NO_APPLICABLE_RULE`) until a verified version for its earlier years exists. **Alternative:** each item as a linear series of its own (`PER_ITEM_SERIES`), which ends later. And with a shorter useful life: the owner's purchase rate, flagged `SUBSEQUENT_COST_SHORTER_LIFE_TO_VERIFY`; the alternative is the band's rate. Both to the tax advisor (beratungsfragen §4).
 3. **A separate asset's cost is its linked items only**, and an anschaffungsnahe item cannot be linked (`ITEM_ANSCHAFFUNGSNAHE`). The alternative is to let the user enter a cost on the asset, which would be a second source of truth beside the classified cash (AGENTS.md §16). **Decided by the owner on 2026-10-31 (second set):** confirmed: the cost comes only from linked capitalised items, no manually kept total; `ITEM_ANSCHAFFUNGSNAHE` stays refused.
 4. **Separate assets acquired before 2023** are not computable (`NO_APPLICABLE_RULE`), as purchases before 2006 are (§59A's decision of 2026-10-31, "Decided on 2026-10-31: historical cases and the disposal year"). A kitchen bought in 2020 is in its seventh year of ten today. **Proposal:** put the earlier years of `DE_AFA_MOVABLE_LINEAR` to the tax advisor together with the confirmation of `DE_AFA_BUILDING_LINEAR@1` (§59A's decision of 2026-10-31), and add a version for them once verified. **Decided 2026-10-31:** not computable until verified; the question to the tax advisor stays in beratungsfragen §4.
-5. **Later items on a separate asset** are computed from `acquiredOn`, flagged `LATER_ITEM_TO_VERIFY` (new VERIFY point). The alternative is to refuse an item dated after `acquiredOn`'s year, which would refuse the common case of an invoice paid in January for a December delivery. **Decided by the owner on 2026-10-31 (second set):** the proposal, provisionally: later items allowed, computed from `acquiredOn` with `LATER_ITEM_TO_VERIFY`; never refused for a later invoice date alone. The tax treatment stays open and is never shown as confirmed.
+5. **Later items on a separate asset** are computed from `acquiredOn`, flagged `LATER_ITEM_TO_VERIFY` (new VERIFY point). The alternative is to refuse an item dated after `acquiredOn`'s year, which would refuse the common case of an invoice paid in January for a December delivery. **Decided by the owner on 2026-10-31 (second set):** the proposal, provisionally: later items allowed, computed from `acquiredOn` with `LATER_ITEM_TO_VERIFY`; never refused for a later invoice date alone. The tax treatment stays open and is never shown as confirmed. *(One case, an addition that becomes part of the asset and is dated in January, is specified in §59H, VC-X-101; its implementation is blocked until a professional confirms the calculation.)*
 
 ---
 
@@ -16132,6 +16132,129 @@ Part 2 as specified above, with the owner's decisions of 2026-11-02 on open ques
 11. **Recorded versions:** a late evidence's component records `rate.kind` `SHORTER_USEFUL_LIFE` with `usefulLifeYears`, its Stichtag and the owners' declared AfA through `YE − 1` in cents (`shorterLifeDeclaredAfa`); `computeSchedule(storedInputs)` re-derives `S` and `L` from the Stichtag and the registry's `evidenceYearCounts`, the owners' spread and the items' `spreadRate` (`version-compute.ts`). The declared AfA counts in `inputFingerprint(Y)` from `YE` only (truncated before it); the Stichtag from the first year, as for `FROM_START` (a superset of "from the earlier `S`", conservative). A recorded component is computable, so its declared AfA matched. `SCHEDULE_CALCULATION_VERSION` stays 1 (0061 refuses while a version exists). The case stays stage 3 (`SHORTER_USEFUL_LIFE_ENTRY`, §60A).
 12. **The response** (additively): the component's `rate.shorterUsefulLife` `{ usefulLifeYears, valuationDate, evidenceDate, method, fromYear, lastMonth }` or `null` (also under Part 1's guard, where the `SHORTER_USEFUL_LIFE` flag is shown), `rate.ratePercent` the effective annual fraction ×100 half-even to four places (`3.0303` for `1/33`, unchanged for `FROM_START`); each purchase year's `rate: { kind, annualFraction }` (item years have none). The asset's `rate` read is unchanged (it shows `1/n` per entry, judged on `n`).
 13. **Open question 5:** unchanged, `USEFUL_LIFE_EVIDENCE_BEFORE_PURCHASE` in every year, whatever the declared AfA.
+
+---
+
+# 59H. A Later Addition to an Einbauküche: Residual Value plus Addition over the Remaining Life (VC-X-101, specified: implementation blocked; migration at implementation)
+
+**Status:** **specified, open questions pending; implementation blocked.** The owner allowed the specification and blocked the code until a professional confirms the calculation (Entscheidung des Projektinhabers, 2026-12-15, below). This section is spec only. It changes no rule module, no pinned hash, no switch and no release stage. Until the confirmation and the owner's go, every later item of a separate asset stays as §59B computes it, flagged `LATER_ITEM_TO_VERIFY`.
+
+**What it amends:** §59B ("Its schedule", "An item dated in a later calendar year than `acquiredOn`", and open question 5 as decided on 2026-10-31), for one case only. **Unchanged guarantees:**
+- an item in `acquiredOn`'s year, and every later item outside the case of rule 1, is computed exactly as §59B computes it today;
+- the building's schedule, pools and items (§59A, §59B, §59G) do not change;
+- the schedule stays computed on every read (P8-D10);
+- recording stays disabled;
+- `MOVABLE_ASSET_LATER_ADDITION` stays a stage-3 criterion (§60A);
+- no amount is ever shown as confirmed while the tax treatment is open.
+
+### The decided basis (verbatim)
+
+The owner on 2026-12-15, on P8 of the tax research of 2026-12-15 (`docs/germany/steuerrecherche-2026-12-15.md` §3):
+
+> 5. **P8: Spec-PR ja, Code nein.** Die Spezifikation für genau den einen Fall (Ergänzung wird Teil der Küche, Zugang zum Jahresbeginn, Restnutzungsdauer unverändert) darf geschrieben werden. Die Umsetzung bleibt gesperrt, bis eine Fachperson den Rechenweg bestätigt; C4 nennt ihn „plausibel“, nicht belegt. Alles andere bleibt `LATER_ITEM_TO_VERIFY`.
+
+The research behind it is not a professional confirmation (the owner on 2026-12-15: „Recherche, keine Fachbestätigung“). Its R-C4 reads: if an addition must be capitalised, becomes part of the existing kitchen and leaves the remaining useful life unchanged, „ist die Verteilung von Restbuchwert und Zugang über die Restnutzungsdauer ein plausibler Ansatz“, with the example 4,000 € + 2,000 € over four remaining years = 1,500 € a year for an addition at the start of a year. Its own limit: „Bei einem unterjährigen Zugang ist die zeitliche Behandlung zusätzlich zu prüfen.“ The confirmed basis (Prüfbericht 2026-11-01, questions 12 and 13, `verification-checklist.md` B8) only covers the kitchen as one movable asset over ten years from the month of acquisition, and the rule that an essential addition is a subsequent acquisition cost. It does not cover how that cost is depreciated.
+
+### As the code stands (main 6c87753; paths relative to `services/de-backend/src/`)
+
+- `domains/depreciation/schedule-items.ts`: every item of a `SEPARATE_ASSET` starts at the month of `acquiredOn` (`startDateSource: 'ACQUIRED_ON'`, `method: 'MONTH_OF_ACQUISITION'`) and runs as its own series over `12 · usefulLifeYears` months (§59B "As implemented" 13: "a separate asset is never pooled"). An item dated in a later calendar year than `acquiredOn` is flagged `LATER_ITEM_TO_VERIFY` with `details: { date, acquiredOn }`.
+  - So a later addition today is depreciated as if bought with the kitchen: its months before its own date are part of its series.
+  - The figure is `PROVISIONAL`, never final.
+- `domains/depreciation/rules/de-afa-movable-linear.ts`: `DE_AFA_MOVABLE_LINEAR@1` has `basis.laterItems: { verified: false }` and no parameter for a method of later items.
+- `domains/depreciation/recording-stage.ts`: a later item (`isLater`: a later calendar year than `acquiredOn`, or an unknown date) raises every component of the asset by `MOVABLE_ASSET_LATER_ADDITION` (stage 3, §60A).
+- The link between an asset and an item (`depreciation_asset_item`, migration 0051) carries no attribute that says what the item is for the asset.
+
+### The rule (proposal)
+
+1. **The case.** An item of a `SEPARATE_ASSET` is an **addition in scope** when all of these hold:
+   - (a) the user has marked its link `role: ADDITION`, meaning „becomes part of the asset“ (question 1);
+   - (b) its date lies in a later calendar year `Y` than `acquiredOn`;
+   - (c) its date lies in **January** of `Y` (question 2);
+   - (d) the asset's `usefulLifeYears` is unchanged. DE has no input for a re-estimated remaining life (P6 as decided on 2026-12-15), so (d) always holds;
+   - (e) the asset is not exhausted on 1 January of `Y` (rule 3).
+
+   Any other later item, including one with `role: ADDITION` dated after January, stays as today: computed from `acquiredOn`, flagged `LATER_ITEM_TO_VERIFY`.
+2. **The calculation, per owner part** (§59B's parts; the addition's owners are those on its date, as for every item). The quantities:
+   - `R` = the residual book value on 1 January of `Y` of the owner's part of the asset's other items. These are the items computed before `Y`: their basis less the AfA of every month before `Y`, as §59B computes it today;
+   - `Z` = the owner's part of the addition;
+   - `M` = the asset's remaining months on 1 January of `Y`: `12 · usefulLifeYears` less the months from `acquiredOn`'s month through December of `Y − 1`.
+
+   From January of `Y` on, the monthly amount of the owner's asset is `(R + Z) / M`, exact. Years are summed and rounded as §59A does, with the remainder in the last month. The asset ends in the same month as before, `M` months after December of `Y − 1`. Together the asset and the addition run as **one series from `Y` on**: the addition does not get a series of its own, and the other items' remaining months do not change.
+3. **Not computable in scope:**
+   - `M ≤ 0` (the asset was exhausted before `Y`): the addition is computed as today, with `LATER_ITEM_TO_VERIFY` and the new reason `ADDITION_AFTER_EXHAUSTION` (informative). Whether it starts a new asset is the advisor's question;
+   - an owner part with `R` not computable in a year before `Y` (`NOT_CALCULABLE` by §59A's reasons): that owner's years from `Y` are `NOT_CALCULABLE` with `ADDITION_RESIDUAL_NOT_CALCULABLE`.
+4. **Two additions** in January of the same year form one `Z`. An addition in a later year's January starts from that year's `R` (which then includes the earlier addition) and `M`.
+5. **Flags:** an addition in scope carries `LATER_ADDITION_RESIDUAL_METHOD` (informative), with `details: { year, residual, addition, remainingMonths, legalBasis }`, instead of `LATER_ITEM_TO_VERIFY`. Until the professional's confirmation is noted under `docs/germany/` (as in `freigabe-afa-erfassung.md` "How a stage is released" 3), this section is **not implemented** (question 6). The flag then needs no open state of its own.
+6. **The rule:** `DE_AFA_MOVABLE_LINEAR` gains `basis.laterItems.addition: { method: 'RESIDUAL_PLUS_ADDITION_OVER_REMAINING_LIFE', month: 'JANUARY', legalBasis }`, and `laterItems.verified` stays `false` for every other later item (question 5 decides the version).
+7. **The stage:** `MOVABLE_ASSET_LATER_ADDITION` (stage 3) applies to an addition in scope as to any later item (question 7).
+
+### Edge cases (proposal)
+
+- **Synthetic example 1** (the research's numbers): an Einbauküche, `acquiredOn` 2027-01-10, 10 years, one item of 10,000.00 → 1,000.00 a year. On 1 January 2033: `R` = 4,000.00, `M` = 48. An addition of 2,000.00 dated 2033-01-15, `role: ADDITION` → 2033–2036: (4,000.00 + 2,000.00) / 48 = 125.00 a month, **1,500.00 a year**. The last month is 2036-12, unchanged. Today's §59B instead gives the addition its own series from 2027-01: 200.00 a year, of which 1,200.00 falls in 2027–2032, before the addition existed.
+- **Synthetic example 2** (§59B's kitchen): `acquiredOn` 2027-04-20, 10 years, 6,000.00; 2027 450.00, 2028–2030 600.00 each. On 1 January 2031: `R` = 3,750.00, `M` = 120 − 45 = 75. An addition of 1,500.00 dated 2031-01-08 → (3,750.00 + 1,500.00) / 75 = 70.00 a month:
+  - 2031–2036: **840.00** a year;
+  - 2037: 3 months, 210.00; the last month is 2037-03, unchanged;
+  - total from 2031: 5,250.00 = `R` + `Z`.
+- **Dated 2031-02-01:** out of scope (rule 1 (c)): as today, `LATER_ITEM_TO_VERIFY`.
+- **`role: ADDITION` on an item in `acquiredOn`'s year:** refused on the link (`400 VALIDATION_ERROR`, `ADDITION_IN_ACQUISITION_YEAR`). That item is acquisition cost.
+- **Owners:** A `3/5`, B `2/5` on both dates: each part as in the examples, A 3/5 and B 2/5 of each figure. An owner who joined between `acquiredOn` and `Y` has `R` 0 for the asset and `Z` for the addition: `Z / M`.
+- **A refund of an addition:** a series of its own, as §59B's refunds (not in scope).
+- **Voided or reclassified addition:** `LINKED_ITEM_NOT_CAPITALIZED` as today. `R` and `M` of the other items do not change.
+
+### Effect on existing clients and tests
+
+- The link gains `role` (`ACQUISITION_COST` by default, `ADDITION`) in create, amend and the asset DTO.
+- The schedule's figures change only for an item with `role: ADDITION` in scope. No such link exists before the implementation, so every existing schedule, recorded version (none, recording is disabled) and test stays as it is.
+
+### Tests the implementation needs
+
+- Both examples; February out of scope; two additions in one January; additions in two Januaries; `M ≤ 0`; `R` not calculable; owners on both dates, and an owner who joined later; the role refused in `acquiredOn`'s year.
+- The flag swapped for an addition in scope and kept for every other later item.
+- The stage unchanged.
+- Property test: for random assets and additions in scope, the sum of every month from `Y` equals `R + Z` per owner part, and the last month is unchanged.
+- Amend and audit of `role`; migration up/down.
+
+### Mutations (each alone must turn a test red)
+
+1. `M` counted from January of `Y` instead of December of `Y − 1`.
+2. `R` taken at 31 December of `Y` instead of 1 January.
+3. February accepted as in scope.
+4. The addition given its own series beside the pooled one.
+5. `LATER_ITEM_TO_VERIFY` kept on an addition in scope.
+6. The last month moved.
+7. `role: ADDITION` accepted in `acquiredOn`'s year.
+
+### Migration
+
+The next free number at implementation: a column `role` on `depreciation_asset_item` (`ACQUISITION_COST` by default; CHECK of the two values; kept on a void as the other link fields).
+
+### Release note
+
+Only when implemented: „Eine spätere Ergänzung einer Einbauküche, die Teil der Küche wird und im Januar hinzukommt, wird mit dem Restbuchwert über die verbleibende Nutzungsdauer verteilt.“ Nothing before.
+
+### Open questions (for the owner)
+
+1. **How DE knows the case:**
+   - *Proposal:* the user marks the link `role: ADDITION` („wird Teil der Küche“). Whether an addition is part of the kitchen, an asset of its own or a repair is a judgement DE cannot make (R-C4: „zuerst zu bestimmen“).
+   - *Alternative:* every later item dated in January counts as an addition. That is simpler, but silently treats an item of its own as part of the kitchen.
+2. **„Zugang zum Jahresbeginn“:**
+   - *Proposal:* a date in January. The movable AfA is monthly (§ 7 Abs. 1 S. 4 EStG), so January counts the full year as 1 January does.
+   - *Alternative:* only 1 January. That is stricter, and hardly ever met by a real invoice.
+3. **The date:**
+   - *Proposal:* the item's date as §59B reads it for a separate asset (booking or withdrawal date, with its flags), because §59F does not apply to separate assets.
+   - *Alternative:* require the performance (`performance.until`) for an addition, as for a building's later costs (§59F). That is stricter, and an addition without a performance would stay out of scope.
+4. **After exhaustion** (`M ≤ 0`):
+   - *Proposal:* out of scope, with the informative `ADDITION_AFTER_EXHAUSTION`, and a question to the advisor.
+   - *Alternative:* the addition as a new asset over a useful life of its own, which DE cannot know.
+5. **The rule version:**
+   - *Proposal:* in place in `DE_AFA_MOVABLE_LINEAR@1`, as long as recording has never been enabled (the freeze point of §60 open question 11), with the old hash in the comment (`tax-rule-change`).
+   - *Alternative:* `@2` from the implementation's date. A rule's version would then change without a change in the law.
+6. **The release of the code:**
+   - *Proposal:* the implementation starts only after a professional has confirmed the calculation in writing (scope: rule 2, the examples, questions 2 and 3), noted under `docs/germany/` with date, role and scope, and after the owner's go in chat. Until then the backlog row stays „specified, implementation blocked“.
+   - *Alternative:* none. This is the owner's decision of 2026-12-15, restated here so the section carries it.
+7. **The stage:**
+   - *Proposal:* stays 3 (`MOVABLE_ASSET_LATER_ADDITION`).
+   - *Alternative:* stage 2 for an addition in scope once confirmed. A confirmed calculation would then release with stage 2.
 
 ---
 
