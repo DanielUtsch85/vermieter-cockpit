@@ -143,7 +143,9 @@ Die Recherche hat die amtlichen Texte nach eigener Angabe nicht live abgeglichen
 
 ## Anhang: Wortlaut der Recherche
 
-Unverändert übernommen, wie am 15.12.2026 übergeben. Die Überschrift ist um eine Ebene versetzt; sonst ist nichts geändert.
+Unverändert übernommen, wie am 15.12.2026 übergeben. Die Überschriften sind um eine Ebene versetzt; sonst ist nichts geändert.
+
+### Steuerrecherche zum Vermieter-Cockpit
 
 
 Dieses Dokument beantwortet die Fragen A1 bis D1 aus der Gesprächsvorlage zur privaten Wohnraumvermietung in Deutschland. Es unterscheidet den gut belegten Regelfall von plausiblen Auslegungen, für die die herangezogenen Fundstellen keine eindeutige Fallentscheidung liefern. Grundlage sind die öffentlich dokumentierten Fundstellen im Repository und die nachstehend benannten Gesetze, Verwaltungsanweisungen und Entscheidungen. Ein Live-Abgleich der amtlichen Texte war in dieser Sitzung technisch nicht möglich. Der Prüfbericht vom 1. November 2026 dient als Ausgangspunkt für die Fragen.
