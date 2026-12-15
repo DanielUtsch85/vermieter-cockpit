@@ -4471,6 +4471,250 @@ Code PR (4): sending, the DE command (rule 4, question 7) and the dialog (rule 5
 7. **Not demonstrated:** a real sending through the whole stack. CI runs the DE backend with its switch off, and the sending path with both switches on is shown against the fake MRE only; the contract test of PR (2) pins MRE's side.
 8. **Documents:** `betrieb.md` §9.4 and §9.10, `.env.example`, ui-guide §6.6a, `mre-integration.md` §21.1.
 
+## 37.13 Editing a Tenant's lease in the Cockpit: step 5 of way C (VC-X-103, specified: open questions pending, no migration)
+
+**Status:** **specified, open questions pending** (VC-X-103). This is step 5, the last step of the order in ADR-046's amendment (VC-X-88): „editing tenants and leases last, spec-first, because of the recomputed rent schedule“. It is the second write path of way C into MRE's own data, after the property editor (§37.11), and the first that changes the rent schedule. Nothing is decided yet. The numbered questions are at the end, each with a proposal; the rule and the edge cases below are written as their proposals assume. No code is written before the owner has decided them.
+
+**What it adds (proposal):**
+- One MRE call that DE has not made before, **`PATCH /api/v2/tenants/:id`**, with its contract test **first**, in a code pull request of its own (ADR-046 point 5; the addendum's rule). Its result goes into ADR-046's amendment as a second addendum.
+- Two DE routes, both through the DE backend:
+  - `GET /api/v1/mre-tenants/{mreTenantId}/lease`: the lease fields of one MRE Tenant, no name or contact, with an `ETag`;
+  - `POST /api/v1/mre-tenants/{mreTenantId}/lease/amend`: one change of the lease, with `Idempotency-Key` and `If-Match`.
+- In the Cockpit, on the tenant detail (`…/mieter/<mreTenantId>`, §37.10), the card „Mietvertrag“ gains „Vertrag ändern“ with four changes (question 2):
+  - **„Kündigung eintragen“** and „Kündigung zurücknehmen“ (MRE's `terminationDate`);
+  - **„Vertrag verlängern“** (MRE's `endDate`, later only);
+  - **„Miete oder Nebenkosten ändern ab …“** (a new rent or new advance payments from the first day of a month, never backwards).
+
+**What it amends:**
+- **ADR-046's amendment:** a second addendum with the result of the contract test (rule 2).
+- **§37.10:** the card „Mietvertrag“ gains the action; its reads stay as they are.
+- **`mre-integration.md` §20.1:** gains the pinned behaviour of `PATCH /tenants/:id` with code PR (1).
+- **The rule „no names in the DE backend“** (§37.9 decision 2, §37.10): only if question 1 is decided as proposed, and only in the narrow form rule 3 gives.
+- **`betrieb.md`:** a sentence that a lease changed in the Cockpit should not be saved again in MRE's form in the same minute (edge case 9).
+
+**Unchanged guarantees:**
+- **No write from the browser to MRE** (ADR-046 addendum, 2026-12-13). The browser keeps reading MRE directly for names and contacts (§37.10).
+- **MRE stays the source of the lease** (`mre-integration.md` §52). DE stores nothing of its own about a lease's dates, rents or advance payments. The only exceptions are the idempotency record (§15) and the AuditRecord, which hold no amount of MRE's and no name.
+- **No backward change of a due amount.** A change never alters what MRE asks for a term before its effective month. Rule 6 builds the body so that it cannot, and rule 7 step 9 checks it after the write.
+- **Payments.** MRE's payments and DE's written-back payments (§37.4) stay where they are. MRE keeps them through the rebuild (`Contract.update` → `payTerm`); the contract test pins it, and rule 7 step 9 checks it.
+- **Money.** MRE's `rent` and expense `amount` are MRE's figures. They never become DE Money values and never feed a DE calculation. They are shown as „laut MRE“ and never next to a DE figure (§37.10 decision 8). The consequences for DE's coverage are shown as counts of terms, not as sums (rule 8).
+- **DE's reconciliation is unchanged.** Matches, suggestions, coverage and the write-back keep their rules (§37.1–§37.5). A change of a later term's due amount changes the coverage of that term as MRE's own form would; DE does not hide or recompute it.
+- **Security deposits** (§47.1) are unchanged. `guaranty` is not edited in this step (question 3).
+- **Realm isolation.** As §37.7 and §37.10. Every MRE call carries the caller's token and Realm; MRE's handler filters by Realm (`findOne({ _id, realmId })`).
+- **No migration.** The idempotency store and the AuditRecord table take the new scope and entity type as they are (§37.11 "As the code stands" point 5).
+- **ui-guide.** `docs/development/ui-guide.md` is not touched by this spec pull request (question 10).
+
+### The decided basis (verbatim)
+
+The order of ADR-046's amendment, confirmed on 2026-12-11 („Vorgeschlagene Reihenfolge ist gut“), point 5: „editing tenants and leases last, spec-first, because of the recomputed rent schedule“ („Mieter und Verträge bearbeiten zuletzt, spec-first, wegen des neu berechneten Mietplans“).
+
+The rule for every MRE write of way C (Entscheidung des Projektinhabers, 2026-12-13, at the start of step 3):
+
+> Jeder Schreibzugriff auf MRE läuft über das DE-Backend, nie aus dem Browser, nach dem Muster von Write-back und §58W: `Idempotency-Key`, `If-Match` gegen den gelesenen Stand, Realm-Prüfung, Vertragstest für `PATCH /properties` vorab.
+
+§37.11 rule 1 records that this holds for step 5.
+
+The start of step 5 (Entscheidung des Projektinhabers, 2026-12-15, in answer to „Soll ich mit der Spezifikation für Schritt 5 anfangen?“, proposed as „Mieter und Verträge im Cockpit bearbeiten … zuerst nur die Spezifikation mit den offenen Fragen, noch keinen Code“):
+
+> Ja, fang mit der Spezifikation für Schritt 5 an
+
+The rule on names, which step 5 meets (Entscheidung des Projektinhabers, 2026-12-11, §37.9 decision 2):
+
+> 2. Mieternamen im Browser: ja. Revidiert #353 Punkt 8 nur für die Anzeige. Das DE-Backend liest, speichert, loggt und beantwortet weiterhin keinen Namen. Der Mutations-Test „Name in einer Anfrage an /api/v1“ ist Pflicht.
+
+### As the code stands (main `6b20362`)
+
+1. **MRE's handler** (MIT base `479d0ad`, `services/api/src/managers/occupantmanager.js`, `update`; route `PATCH /tenants/:id` in `services/api/src/routes.js`):
+   - **Target:** the path's `:id`, looked up with `findOne({ _id, realmId })`. Not found → **`404` „tenant not found“**, nothing changed. Unlike `PATCH /properties` (§37.11) the body's `_id` is not the target. A malformed id is expected to answer `500` (the cast fails); the contract test pins both.
+   - **The body is the whole Tenant.** `_formatTenant(req.body)` builds the new document from the body alone:
+     - no `name` (and, for a person, no `manager`) → **`422` „missing fields“**;
+     - no `properties` → the handler fails on `.map` (expected `500`);
+     - **no `reference` → a new random reference** (`nanoid`, 12 characters). The reference is what tenants write on their transfers, so a body without it would change it silently;
+     - `isCompany` not true → `company`, `legalForm`, `siret` and `capital` are set to `null`;
+     - dates are read as `DD/MM/YYYY` (`beginDate`, `endDate`, `terminationDate`, each property line's `entryDate` and `exitDate`, each expense's `beginDate` and `endDate`).
+   - **Saving:** `Tenant.updateOne({ realmId, _id }, newOccupant)`. A body without operators is applied as `$set`, so a top-level field not sent stays; a field sent replaces the stored value, arrays as a whole. `documents` is taken from the stored Tenant, not from the body.
+   - **Property lines:** a line without `property` (the copy of the property, ADR-046 amendment „Stability“) gets the stored line's copy for the same `propertyId`, else the property as it is now.
+   - **The rent schedule is rebuilt** when `beginDate`, `endDate` and every line's `rent`, `entryDate` and `exitDate` are set (`_propertiesHaveRentData`): `Contract.update(stored contract, modification)` (`managers/contract.js`):
+     - `_checkLostPayments`: a term with a payment, a settlement discount, a debt or a description that would fall outside `beginDate` … (`terminationDate` or `endDate`) → **`409`** with the terms and amounts in the message, nothing changed;
+     - `create` computes every term anew from the lines: a term gets a line's `rent` and the line's expenses whose dates cover it, for each line whose `entryDate` … `exitDate` covers the term (`businesslogic/tasks/1_base.js`). So **a change of a line's `rent` changes every term the line covers, the past ones included**;
+     - `payTerm` then puts each paid term's payments, settlement discounts and VAT, debts and description back, and recomputes the balances from there on.
+   - Otherwise (a lease without full rent data): refused with `409` if a term is paid, else the schedule is emptied.
+   - **Not atomic.** `findOne` and `updateOne` are two statements. A payment written to the same Tenant between them (`PATCH /rents/payment`, from DE's write-back or MRE's form) is lost, because the rebuild starts from the Tenant read first. The window is the handler's own run time.
+   - **The answer** is `toOccupantData` of the saved Tenant: the whole Tenant with names, contacts and address, the lease, the property copies, without `rents`.
+   - **Roles:** any member of the Realm. The `api` overlay (`realm-398.patch`) removes `realmId` from the body and refuses a top-level `$` key with `422`.
+2. **What a term carries afterwards** (`GET /rents/tenant/:id`, contract-tested in step 2, §37.10): the recomputed `grandTotal` and `totalWithoutBalanceAmount` per term, the payments kept.
+3. **What MRE models and what it does not:**
+   - a line has **one `rent` for its whole `entryDate` … `exitDate`**. MRE has no rent with a validity date. A rent from a later month is only possible as a second line of the same property: the first line ends (`exitDate`), the second begins (`entryDate`) with the new `rent`. Whether the handler and the term computation accept two lines with the same `propertyId` is **not known from reading the code** (the merge of the copy takes the first stored line with that id; the term computation takes every line that covers the term). The contract test decides it (rule 2, case 3);
+   - an expense has its own `beginDate` and `endDate`, so new advance payments from a month are a closed expense plus a new one, in the same line;
+   - `frequency` is not in the schema; every Tenant here is monthly (`toOccupantData` answers `months`).
+4. **What DE reads today:**
+   - the Realm's Tenant list `GET /tenants` (§20.1, §37.6, §37.10). §37.6 already parses `properties[]` with `rent`, `entryDate`, `exitDate` and `expenses[]`; `toOccupantData` drops the stored `rents`;
+   - the rent history `GET /rents/tenant/:id` (§37.10) and one term `GET /rents/tenant/:id/:term` (§37.1);
+   - the DE backend parses no name, contact or address of a Tenant and drops them unread (§37.9, §37.10).
+5. **DE's write-back** (§37.4) claims a term with a lease row; a second write-back for a term of the same Tenant waits or answers `WRITE_BACK_IN_PROGRESS`. Nothing ties it to a change of the lease yet.
+6. **The cockpit:** the tenant detail (`ui/tenants/…`, §37.10) shows the card „Mietvertrag“ read-only, with „In MRE öffnen“.
+
+### The rule (proposal)
+
+1. **The write path** is §37.11 rule 1 unchanged: a DE command, the MRE call with the caller's token and Realm, no database transaction during the call, read before write, verify after, `Idempotency-Key`, `If-Match`, the contract test first.
+
+2. **The contract test, before the code** (code PR (1)). `mre.contract.test.ts` gains `PATCH /tenants/:id` against the pinned images with their overlays, on Tenants it creates and deletes itself (synthetic names, no payments other than those it writes). It pins:
+   1. **round trip:** a body built by rule 6 from the list record, with no change → `200`, and the stored Tenant is unchanged: `reference`, `name`, `contacts`, address, every line and expense, and every term's amounts and payments (read through `GET /rents/tenant/:id` before and after);
+   2. **a body without `reference`** → a new reference (the hazard DE avoids by always sending it);
+   3. **a second line of the same property** from the first of a month, the first line ending the day before, with a payment written in a term before and one after: every term before the month has the same amounts and payments as before; every term from the month has the new rent and keeps its payments. If MRE refuses or mishandles two lines of one property, code PR (1) stops and question 4's alternative applies;
+   4. **new advance payments from a month** (the old expense closed, a new one opened in the same line): the same checks as case 3;
+   5. **a line split in the middle of a month:** the month carries both rents. This is why rule 5 allows only the first of a month;
+   6. **termination** inside the lease → the terms after it are gone, the terms before unchanged; **termination before a paid term** → `409`, nothing changed;
+   7. **extension** of `endDate` → new terms at the end, every existing term unchanged;
+   8. **withdrawing a termination** (`terminationDate` not sent; and sent as `null`): what MRE stores in each case. DE sends whichever case 8 shows to remove it;
+   9. **another Realm's Tenant** with this Realm's token → no change there; and an **unknown id** → no change, MRE's status pinned (`404` expected); a **malformed id** → status pinned;
+   10. **without `name`** → `422`; `realmId` in the body dropped and a top-level `$set` → `422` (the overlay);
+   11. **the answer's shape:** the fields DE keeps (rule 4) are there, and so are the fields DE drops (names, contacts, address, `contactEmails`), so the client's drop is tested against reality.
+
+3. **Names in the DE backend: in transit only** (question 1). MRE refuses a body without `name` (point 1), and the body is the whole Tenant. Under the decided write path the DE backend must therefore send the Tenant's name, contacts and address back to MRE unchanged. The narrow rule:
+   - the DE backend takes them from MRE's own answer to `GET /tenants` and puts them into the `PATCH` body, inside the MRE client module, as opaque values it does not parse, compare, transform or keep beyond the one command;
+   - they are never logged, never in an error, an answer of `/api/v1`, an AuditRecord, the idempotency record, a metric or a trace attribute; the browser never sends them to `/api/v1` (§37.9's mutation test stays);
+   - MRE's answer to the `PATCH` is dropped except for the lease fields of rule 4.
+
+4. **`GET /api/v1/mre-tenants/{mreTenantId}/lease`** (the read state for `If-Match`):
+   - **Read:** the Realm's list `GET /tenants`, the Tenant by `_id` (never `GET /tenants/:id`, whose `500` would read as an outage). Not listed → `404 NOT_FOUND`; malformed id → `400`; MRE down → `503`; MRE's `401`/`403` → as §37.1.
+   - **Answer `200`:** `mreTenantId`, `beginDate`, `endDate`, `terminationDate` (ISO dates or `null`), `leaseTypeId` (MRE's `leaseId`), and `lines[]`, each `{ mrePropertyId, entryDate, exitDate, rent, expenses[] }`, each expense `{ title, amount, beginDate, endDate }`. `rent` and `amount` are decimal texts from MRE's numbers, each half-up to the cent (P4-D8, as §37.6). Plus `editable` (rule 5's preconditions as booleans with a reason each, so the Cockpit can say why an action is greyed out). Nothing else; no name, no contact, no property copy.
+   - **`ETag: "ml-<hash>"`**: the first 32 hex digits of SHA-256 over a canonical JSON of exactly the answer's lease fields (not `editable`). A change in MRE's form of any of them changes the tag; a change of a name, a contact or a payment does not.
+   - **Strict:** any query parameter is `400` (§58W).
+
+5. **The four changes** (`POST …/lease/amend`, scope `mre-tenant-lease.amend`; body strict, §58X, exactly one of these):
+   - `{ "change": "TERMINATE", "terminationDate": "YYYY-MM-DD" }`: within `beginDate` … `endDate`. DE refuses it with `409 TERMS_AFTER_END` and the term list when a term after it has a DE match that is not released (§37.1), or a write-back that is not removed (§37.5), so no DE record is left pointing at a term MRE drops. MRE's own `409` for a payment after it (point 1) maps to the same code with `details.source = "MRE"`.
+   - `{ "change": "WITHDRAW_TERMINATION" }`: only when a termination is set.
+   - `{ "change": "EXTEND", "endDate": "YYYY-MM-DD" }`: later than the current `endDate` (question 5: no shortening).
+   - `{ "change": "AMOUNTS_FROM", "mrePropertyId": "…", "effectiveMonth": "YYYY-MM", "rent": "…" , "expenses": [ { "title": "…", "amount": "…" } ] }`: `rent` or `expenses` or both; the month's first day must lie inside the line and after its `entryDate`, and not after the lease's end. Amounts are decimal texts `≥ 0`, at most two decimals, at most 9 integer digits; titles 1–100 characters. `expenses` replaces the set of expenses that cover the month (question 6). A month in the past is allowed (question 7) but never changes a term before it.
+   - Anything else (`beginDate`, a new or removed property, `leaseTypeId`, `guaranty`, `vatRatio`, `discount`, names, contacts) is not a change of this step (question 3): an unknown field, `400`.
+
+6. **The `PATCH` body** (`MreClient.amendTenantLease`, code PR (2)), built from the record of `GET /tenants` read in rule 7 step 4:
+   - every top-level field of MRE's Tenant schema as read (point 1; `reference` always, `isCompany` and the company fields as read), without `realmId`, `rents`, `documents`, `stepperMode` and the fields `toOccupantData` adds (`status`, `terminated`, `lease`, `office`, `parking`, `contactEmails`, `hasContactEmails`, `rental`, `expenses`, `total`, `filesToUpload`). The exact list is what case 1 of the contract test proves to be a no-op;
+   - each property line with `propertyId`, `rent`, `entryDate`, `exitDate` and `expenses[]` only, **never the copy `property`** (MRE keeps the stored copy);
+   - then the one change:
+     - `TERMINATE` / `WITHDRAW_TERMINATION` / `EXTEND`: the date field alone;
+     - `AMOUNTS_FROM` with `rent`: the line ends on the day before `effectiveMonth` (its expenses that run past that day end there too); a new line of the same `propertyId` begins on the month's first day, with the old `exitDate`, the new `rent` and the expenses that covered the month (or the new ones);
+     - `AMOUNTS_FROM` with `expenses` only: in the same line, each expense that covers the month ends on the day before; each new expense begins on the month's first day and ends with the line;
+   - dates as `DD/MM/YYYY`; amounts as JSON numbers from their decimal text, never by float arithmetic (§37.4's rule for `amount`);
+   - never a `$` key; the path's `:id` is the `mreTenantId`.
+
+7. **`POST /api/v1/mre-tenants/{mreTenantId}/lease/amend`** (the command):
+   - **Headers:** `Idempotency-Key` required (`400`), `If-Match` required (`428`; `*` refused; only an `ml-` tag can match), as §37.11 rule 5.
+   - **Order of checks:**
+     1. the Realm check (`mre-integration.md` §47.1), before any check of the request (§58X);
+     2. `400` (path, headers, body), then `428`;
+     3. **idempotent replay** for (Realm, scope, key): the same fingerprint (path id and normalised body, not `If-Match`) → the recorded result without an MRE call; another → `409 IDEMPOTENCY_CONFLICT` (§15);
+     4. **read** the Tenant (rule 4) and its terms (`GET /rents/tenant/:id`). Not listed → `404`; MRE down → `503`;
+     5. **no-op:** the change is already there (the same termination date, the same end date, a line and expenses exactly as the change would build them) → `200` with the read state and its `ETag`, no `PATCH`, whatever `If-Match` says (§16.1's 2xx exception);
+     6. **`If-Match`:** no tag equals the read state's → `412 VERSION_CONFLICT` with `details.currentETag` and the state in `details.current`;
+     7. **DE's preconditions:** rule 5's checks against the state read and DE's own records (`TERMS_AFTER_END`, a line or month out of range → `409` with a reason); a write-back of this Tenant in `PENDING` under a live lease → `409 WRITE_BACK_IN_PROGRESS` (edge case 8);
+     8. **write:** the `PATCH` of rule 6;
+     9. **verify:** read the Tenant and its terms again (MRE's answer to the `PATCH` is not trusted alone, as §37.11):
+        - the change is there (the date, or the lines and expenses as built);
+        - **every term before the effective month** (for `AMOUNTS_FROM`), or **every term that remains** (for the date changes, except the new ones of an extension), has the same `grandTotal` and the same payments as in step 4;
+        - **every payment of step 4** is still there, in its term, with its amount (this also catches a payment lost in the handler's window, point 1).
+        - The change is not there → `503 EXTERNAL_SYSTEM_ERROR` with `details.reason = "MRE_WRITE_REFUSED"` (an error answer) or `"MRE_UNAVAILABLE"` (none), nothing recorded, a retry with the same key runs again.
+        - The change is there but a term before it changed or a payment is missing → **`200` with `details.warnings[]`** naming the terms (never the amounts' sources or names), an AuditRecord `MRE_LEASE_AMEND_DRIFT` with the term list, and the open task „Mietplan in MRE prüfen“ for this Tenant (question 8). DE does not try to repair MRE.
+     10. **record** (one READ COMMITTED transaction, after the MRE call): the idempotency row with the result; an AuditRecord (`entity_type = "MreTenantLease"`, `entity_id = mreTenantId`, `action = "AMENDED_IN_MRE"`, the actor, `metadata` with the Realm, the change kind, the dates and `effectiveMonth`, and the number of terms whose due amount changed; **no amount of MRE's, no name**, question 9).
+   - **Answer `200`:** the state read in step 9 as rule 4 answers it, its `ETag`, and `affectedTerms`: the count of terms whose due amount changed, the count of those with a DE match, and the count of those with a payment in MRE.
+   - **No database transaction during an MRE call, no claim before it**, as §37.11: a crash between the `PATCH` and the record leaves no key; the retry reads, finds the change (step 5) and records the no-op's answer. MRE sees one `PATCH`.
+
+8. **The Cockpit** (code PR (3)):
+   - „Vertrag ändern“ on the card „Mietvertrag“ opens one dialog per change, each with the values „laut MRE“ and a `ConfirmStep` (ui-guide §7).
+   - **Before confirming,** the dialog says what will happen, from the lease and the rent history already loaded: „Ab <Monat>: Miete laut MRE <alt> → <neu>“; „<n> Monate werden neu berechnet, davon <m> mit Zahlungen und <k> mit Zuordnungen aus dem Bankabgleich“; for a termination, the months that end. Counts, not DE sums (§37.10 decision 8).
+   - After the change the rent history and DE's coverage of the Tenant are read again. A warning of rule 7 step 9 is shown as a `Notice` that stays until dismissed and links to the open task.
+   - A `412` shows the difference between the state shown and MRE's and offers „Neu laden“.
+   - The Tenant's name is shown from the browser's own MRE read, as today; nothing of it goes to `/api/v1`.
+
+### Edge cases (proposal)
+
+1. **A Tenant without full rent data** (no `endDate`, or a line without `rent`): MRE would empty the schedule. `editable` says „Vertrag ist in MRE unvollständig“, every change is `409 LEASE_INCOMPLETE`, and the Cockpit points to MRE.
+2. **Two lines of one property already** (made in MRE's form): read and shown as they are. `AMOUNTS_FROM` acts on the line that covers the month; a month covered by two lines of the same property is `409 AMBIGUOUS_LINE`.
+3. **A Tenant with several properties:** `AMOUNTS_FROM` names one `mrePropertyId`; the other lines stay as they are.
+4. **`effectiveMonth` in the past** (question 7): allowed. Only the terms from that month change; the dialog names how many of them are paid or matched. Terms before it never change (rule 7 step 9).
+5. **The same amounts as before** → the no-op of rule 7 step 5, no new line.
+6. **Termination on the last day of a month vs. inside a month:** MRE keeps the term of the termination month whole (its term computation is by month). The dialog says so; DE adds nothing pro rata.
+7. **A change made in MRE's form between the dialog's read and the confirm** → `412`; between DE's read in step 4 and the `PATCH` → MRE rebuilds from its own stored Tenant, so DE's body could undo that change. The window is DE's own run time; rule 7 step 9 sees a lost payment, not a lost lease edit. `betrieb.md` gains the sentence of "What it amends".
+8. **DE's own write-back during a change:** step 7 refuses while one is `PENDING`; a write-back that starts after step 7 races with the handler's window (point 1). Step 9 catches a payment lost that way, and the write-back's own `mrePresence` check (§37.4) shows it as `MISSING`, so it is visible and can be written again.
+9. **MRE's form saved afterwards** with the old values: MRE's normal behaviour, not DE's concern; DE shows MRE's state as it is.
+10. **Realm isolation:** another Realm's id is not in the caller's list → `404`, no `PATCH`.
+11. **MRE refuses** (`409` lost payments, `422`): mapped to `409` with `details.source = "MRE"` and MRE's reason class, never MRE's message text (it can name amounts).
+12. **A security deposit** (§47.1) of the Tenant is not touched; its `expectedAmount` stays what was recorded.
+
+### Effect on existing clients and tests
+
+- Existing routes and answers are unchanged. The tenant detail gains an action; its reads stay.
+- §37.6's parser of `properties[]` is reused for rule 4, so a second line of one property must parse there too (it does: lines are a list).
+- `mre.contract.test.ts` gains the cases of rule 2; the fake MRE gains the handler's behaviour (rebuild, `409` for lost payments, new reference without one, the race switch).
+
+### Tests the implementation needs
+
+- **Contract** (code PR (1)): rule 2, each case restoring what it changed.
+- **MRE client:** the body of rule 6 for each change, built from a recorded list record; the copy `property` never sent; `reference` always sent; amounts from decimal text (`850.10`, `0.01`, `1234567.89`); the answer's names and contacts dropped; a body without `_id`-path refused.
+- **Domain:** each change's preconditions; the line split on the month boundary; the no-op detection; the `ETag` canonical form (a name or payment change does not change it, a lease change does).
+- **Use case:** the order read → checks → `PATCH` → verify → record; no transaction during an MRE call; a lost answer → the second read → success; a crash between `PATCH` and record → retry records the no-op, one `PATCH`; `TERMS_AFTER_END` with a DE match; `WRITE_BACK_IN_PROGRESS`; the drift warning with a fake MRE that changes an earlier term or drops a payment; MRE's `409` mapped without its text.
+- **Privacy:** a test that the request log, the error answers, the AuditRecord and the idempotency record of a command hold no name, contact or address of the synthetic Tenant (the names chosen unique, searched in every captured output); §37.9's browser test stays.
+- **API:** the `400`s, `428`, `412` with `details.current`, the replay, strict body and query.
+- **Cockpit:** each dialog, the counts, the `ConfirmStep`, `412` and „Neu laden“, the warning `Notice`, no name in any request to `/api/v1`, no side-scroll at 390 px.
+- **Browser e2e** (`browser-e2e`): a rent change from next month on a synthetic Tenant; the history shows the new amount from that month and the old one before.
+
+### Mutations (each applied alone, restored byte for byte; each must turn a test red)
+
+1. Not sending `reference` in the body.
+2. Sending the copy `property` of a line.
+3. Ending the old line on the effective month's first day instead of the day before.
+4. Changing the line's `rent` in place instead of splitting it.
+5. Skipping the check of terms before the effective month in step 9.
+6. Skipping the check of payments in step 9.
+7. Writing the name into the AuditRecord's `metadata`.
+8. Skipping `TERMS_AFTER_END` for a term with a DE match.
+9. Comparing `If-Match` against a tag that includes a payment.
+
+### Migration
+
+None (the stores take the new scope and entity type as they are). A migration, if one turns out to be needed, takes the next free number at implementation.
+
+### Release note (with code PR (3))
+
+„Mietverträge im Cockpit ändern: Kündigung eintragen oder zurücknehmen, Vertrag verlängern, Miete oder Nebenkosten ab einem Monat ändern. Die Änderung schreibt das Cockpit über das DE-Backend in MicroRealEstate; frühere Monate bleiben unverändert.“
+
+### Open questions
+
+1. **Names in the DE backend, in transit.** MRE's `PATCH /tenants/:id` refuses a body without `name` and rebuilds the Tenant from the body (point 1), so under the decided write path the DE backend has to carry the name, contacts and address from MRE's read into MRE's write.
+   - *Proposal:* allow exactly that transit, in the narrow form of rule 3 (opaque, in the MRE client only, never logged, kept, audited or answered), with the privacy test. This revises §37.9 decision 2 („Das DE-Backend liest, speichert, loggt und beantwortet weiterhin keinen Namen“) for this one write only.
+   - *Alternative A:* an `api` overlay that lets `PATCH /tenants/:id` take a partial body (the stored Tenant as the base, the body's fields on top, `reference` kept). DE then sends lease fields only and never touches a name. Costs: one more MRE overlay to keep (VC-X-06), a gate case, and MRE's own form unaffected only if the overlay keeps the full-body path as it is.
+   - *Alternative B:* step 5 waits for an own DE module for tenants and leases (ADR-046 "Perspective"); the Cockpit keeps „In MRE öffnen“ for lease changes.
+2. **Scope: which changes.**
+   - *Proposal:* the four of rule 5 (termination, withdrawing it, extension, new rent or advance payments from a month). They are the changes a running lease needs during the year.
+   - *Alternative:* also creating a Tenant (`POST /tenants`, a contract test of its own) and moving out a property line. Proposed as a later step, once the four have run in real operation.
+3. **Not edited in this step:** names, contacts, address, company data, `beginDate`, adding or removing a property, the lease type, `guaranty`, `vatRatio`, `discount`.
+   - *Proposal:* all stay in MRE's form („In MRE öffnen“). Names and contacts would need question 1's transit for their own values, and `guaranty` touches §47.1.
+   - *Alternative:* contacts (e-mail, phone) in this step too, because rent calls (§37.12) need a valid e-mail.
+4. **How a rent change from a month is written.**
+   - *Proposal:* split the line (rule 6): the old line ends the day before, a second line of the same property begins with the new rent. The past cannot change by construction, and MRE's rent history shows the change in the month it happens.
+   - *Alternative:* change the line's `rent` in place. MRE then recomputes **every past term** of the line with the new rent; paid terms keep their payments but show a new due amount, and DE's coverage of past months changes. Not proposed.
+   - If the contract test (case 3) shows MRE cannot hold two lines of one property, code PR (1) stops and this question comes back with the finding.
+5. **Shortening a lease (`endDate` earlier).**
+   - *Proposal:* no; a lease ends early by termination, which MRE models as `terminationDate` and which keeps the agreed end visible.
+   - *Alternative:* allow it under the same checks as termination.
+6. **What `expenses` means in `AMOUNTS_FROM`.**
+   - *Proposal:* the full set of advance payments from that month (the dialog shows the current ones prefilled; a line removed in the dialog ends). This matches how a Nebenkosten-Anpassung is written: a new monthly advance from a date.
+   - *Alternative:* one expense at a time, by title.
+7. **An effective month in the past.**
+   - *Proposal:* allowed, because a rent increase is often entered late; only terms from that month change, the dialog names how many are paid or matched, and terms before it never change.
+   - *Alternative:* only the current or a future month; a late increase is then entered in MRE's form.
+8. **What happens on drift** (a term before the change or a payment differs after the write, rule 7 step 9).
+   - *Proposal:* the change counts as made (`200` with warnings), an AuditRecord, and the open task „Mietplan in MRE prüfen“ on the overview. DE never repairs MRE on its own.
+   - *Alternative:* answer `503` and leave the repair to the user; the change is then in MRE but DE says it failed, which a retry would show as a no-op.
+9. **The AuditRecord's content.**
+   - *Proposal:* the change kind, the dates and `effectiveMonth`, and counts; no amount of MRE's and no name, as §37.11 question 8 decided for properties („keine Freitextwerte“).
+   - *Alternative:* the old and new rent as decimal texts, so the record alone tells the change. Amounts are not personal data, but they are MRE's figures, not DE's.
+10. **ui-guide.** The dialogs need texts and a place in ui-guide §6 (a passage for the tenant detail, next to §6.6a).
+    - *Proposal:* a go for code PR (3) to add them there, as for §37.11 question 9.
+11. **Order of the code.**
+    - *Proposal:* three pull requests as in steps 3 and 4: (1) the contract test, alone, with the addendum to ADR-046; (2) the backend (client, read route, command); (3) the cockpit. (1) is merged before (2) starts, so a finding of case 3 can stop the step before code exists.
+
 ---
 
 # 38. Rent Match Suggestion
