@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { ScheduleInput } from './schedule.js';
-import { EXTENSION, REFUND, amount, codes, derive, item, items, owner, perItem, registry, yearOf } from './schedule-items.test-support.js';
+// §59G before §59I (VC-X-102): these figures are the January rule's, run under its test registry.
+import {
+  EXTENSION,
+  REFUND,
+  amount,
+  codes,
+  derive59G as derive,
+  item,
+  items,
+  owner,
+  perItem,
+  registry59G as registry,
+  yearOf,
+} from './schedule-items.test-support.js';
 import { declared, example, gutachten, purchase } from './schedule-residual.test-support.js';
 import { A, B, C, W, asset, capitalized, eur, ownership } from './schedule.test-support.js';
 

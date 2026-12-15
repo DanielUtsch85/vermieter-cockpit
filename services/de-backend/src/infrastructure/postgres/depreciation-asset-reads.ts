@@ -87,6 +87,8 @@ async function withEntries(trx: Transaction<Database>, rows: readonly AssetRow[]
       'release_note',
       // §59G Part 2 (0061): the declared AfA per owner.
       'declared_afa',
+      // §59I (VC-X-102): the first open year of the release.
+      'first_open_year',
     ])
     .where(
       'asset_id',

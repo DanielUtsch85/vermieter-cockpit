@@ -184,6 +184,13 @@ function purchaseComponent(
             shorterLifeReviewState: shorter ? (w.entry?.reviewState ?? null) : null,
             ...(shorter ? { shorterLifeValuationDate: w.entry?.evidence.valuationDate ?? null } : {}),
             ...(declared === undefined ? {} : { shorterLifeDeclaredAfa: declared }),
+            // §59I (VC-X-102): what re-derives `S` beside the Stichtag, only when a shorter life is used: the document's date
+            // only when it lies after the first year (rule 2, a late document; any other date decides nothing), and the
+            // first open year whenever the entry names one.
+            ...(shorter && w.entry !== undefined && w.firstMonth !== null && Number(w.entry.evidence.date.slice(0, 4)) > Math.floor(w.firstMonth / 12)
+              ? { shorterLifeEvidenceDate: w.entry.evidence.date }
+              : {}),
+            ...(shorter && w.entry !== undefined && w.entry.firstOpenYear !== null ? { shorterLifeFirstOpenYear: w.entry.firstOpenYear } : {}),
           },
     method:
       w.method === null

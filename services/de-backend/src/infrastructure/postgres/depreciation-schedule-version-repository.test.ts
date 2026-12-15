@@ -73,6 +73,7 @@ describe.skipIf(databaseUrl === undefined)('recorded schedule versions (§60, mi
           reviewState: 'ADVISOR_CONFIRMED',
           advisorPartyId: null,
           releaseNote: 'Restwertmethode freigegeben (synthetisch)',
+          firstOpenYear: 2027,
           declaredAfa: [
             { partyId: ownerA, throughYear: 2026, amount: Money.of('1526.40', 'EUR'), evidenceReference: 'Steuerbescheid 2026 (synthetisch)' },
             { partyId: ownerB, throughYear: 2026, amount: Money.of('1017.60', 'EUR'), evidenceReference: 'Steuerbescheid 2026 (synthetisch)' },
@@ -90,10 +91,12 @@ describe.skipIf(databaseUrl === undefined)('recorded schedule versions (§60, mi
         { partyId: b, throughYear: 2026, amount: 101760n },
       ].sort((x, y) => (x.partyId < y.partyId ? -1 : 1)),
     );
-    // 2027 from the residual value: A (152,640.00 − 1,526.40) / 30 = 5,037.12, B 3,358.08.
+    // §59I: Stichtag 2027-03-01, firstOpenYear 2027, so the switch is March 2027. January and February at the band
+    // (A 508.80, B 339.20), then the residual value over 360 months from March: A (152,640.00 − 1,526.40 − 508.80) × 10 / 360
+    // = 4,183.47, together 4,692.27; B (101,760.00 − 1,017.60 − 339.20) × 10 / 360 = 2,788.98, together 3,128.18.
     expect(version.years.map((y) => [y.year, y.amount])).toEqual([
       [2026, 254400n],
-      [2027, 839520n],
+      [2027, 782045n],
     ]);
     expect(reproduce(version, TAX_RULES, sha256Fingerprinter)).toEqual({ reproducible: true, causes: [], years: [] });
     expect(computeVersionEntries(version.inputs, TAX_RULES, 2026, 2027)).toEqual(version.entries);

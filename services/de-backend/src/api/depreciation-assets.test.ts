@@ -64,6 +64,7 @@ const asset: DepreciationAsset = {
       reviewState: 'NEEDS_REVIEW',
       advisorPartyId: null,
       releaseNote: null,
+      firstOpenYear: null,
       declaredAfa: [],
     },
   ],
@@ -126,6 +127,7 @@ const dto = {
       reviewState: 'NEEDS_REVIEW',
       advisorPartyId: null,
       releaseNote: null,
+      firstOpenYear: null,
       declaredAfa: [],
     },
   ],
@@ -368,7 +370,16 @@ describe('amend, confirm, void (§59)', () => {
       buildingCompletionYear: 1994,
       sourceReferences: [],
       notes: null,
-      shorterUsefulLives: [{ acquisitionId: ACQ, usefulLifeYears: 30, evidence: { ...evidence, documentReference: null }, releaseNote: null, declaredAfa: [] }],
+      shorterUsefulLives: [
+        {
+          acquisitionId: ACQ,
+          usefulLifeYears: 30,
+          evidence: { ...evidence, documentReference: null },
+          releaseNote: null,
+          declaredAfa: [],
+          firstOpenYear: null,
+        },
+      ],
       expectedVersions: [2],
     });
     await post(base, `/depreciation-assets/${ASSET}/amend`, { reviewState: 'NEEDS_REVIEW', shorterUsefulLives: null });

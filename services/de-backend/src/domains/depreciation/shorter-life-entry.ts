@@ -77,7 +77,11 @@ export interface DeclaredAfaRefusal {
   readonly contractDate: BusinessDate;
 }
 
-/** The first entry, in the order named, with a declared AfA but no Stichtag after its contract year; else `undefined`. */
+/**
+ * The first entry, in the order named, with a declared AfA but neither a Stichtag nor a document after its contract year;
+ * else `undefined`. §59I rule 2 (Entscheidung des Projektinhabers, 2026-12-15): a document dated after the first year
+ * makes a late evidence even with an early Stichtag, so its declared AfA can be read (migration 0080 relaxes the guard).
+ */
 export function declaredAfaRefusal(
   entries: readonly { readonly acquisitionId: string; readonly evidence: ShorterLifeEvidence; readonly declaredAfa?: readonly DeclaredAfa[] }[],
   found: ReadonlyMap<string, EntryAcquisition>,
@@ -86,8 +90,42 @@ export function declaredAfaRefusal(
     const contractDate = found.get(e.acquisitionId)?.contractDate;
     if ((e.declaredAfa ?? []).length === 0 || contractDate === undefined) continue;
     const valuationDate = e.evidence.valuationDate;
-    if (valuationDate === null || valuationDate.slice(0, 4) <= contractDate.slice(0, 4)) {
+    const contractYear = contractDate.slice(0, 4);
+    const lateDocument = valuationDate !== null && e.evidence.date.slice(0, 4) > contractYear;
+    if (valuationDate === null || (valuationDate.slice(0, 4) <= contractYear && !lateDocument)) {
       return { kind: 'DECLARED_AFA_NOT_APPLICABLE', index, acquisitionId: e.acquisitionId, valuationDate, contractDate };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * §59I edge case 6 (VC-X-102; Entscheidung des Projektinhabers, 2026-12-15): an entry's first open year lies between its
+ * Acquisition's contract year and the current business year + 1 (`422 FIRST_OPEN_YEAR_OUT_OF_RANGE`). A structural bound
+ * of the body: DE never checks the year against assessments (§59I rule 1).
+ */
+export interface FirstOpenYearRefusal {
+  readonly kind: 'FIRST_OPEN_YEAR_OUT_OF_RANGE';
+  readonly index: number;
+  readonly acquisitionId: string;
+  readonly firstOpenYear: number;
+  readonly min: number;
+  readonly max: number;
+}
+
+/** The first entry, in the order named, whose first open year lies outside its bounds; else `undefined`. */
+export function firstOpenYearRefusal(
+  entries: readonly { readonly acquisitionId: string; readonly firstOpenYear?: number | null }[],
+  found: ReadonlyMap<string, EntryAcquisition>,
+  currentYear: number,
+): FirstOpenYearRefusal | undefined {
+  const max = currentYear + 1;
+  for (const [index, e] of entries.entries()) {
+    const contractDate = found.get(e.acquisitionId)?.contractDate;
+    if (e.firstOpenYear === undefined || e.firstOpenYear === null || contractDate === undefined) continue;
+    const min = Number(contractDate.slice(0, 4));
+    if (e.firstOpenYear < min || e.firstOpenYear > max) {
+      return { kind: 'FIRST_OPEN_YEAR_OUT_OF_RANGE', index, acquisitionId: e.acquisitionId, firstOpenYear: e.firstOpenYear, min, max };
     }
   }
   return undefined;

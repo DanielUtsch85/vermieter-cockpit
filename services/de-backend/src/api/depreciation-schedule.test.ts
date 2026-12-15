@@ -511,6 +511,7 @@ describe('GET /depreciation-assets/{assetId}/schedule: the release stage (VC-X-4
             reviewState: 'UNREVIEWED',
             advisorPartyId: null,
             releaseNote: null,
+            firstOpenYear: null,
             declaredAfa: [],
           },
         ],

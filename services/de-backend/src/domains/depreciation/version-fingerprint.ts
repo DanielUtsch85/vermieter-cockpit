@@ -68,6 +68,9 @@ export function countedComponent(c: VersionComponent): Record<string, unknown> {
             ...(c.acquisition.shorterLifeValuationDate === undefined || c.acquisition.shorterLifeValuationDate === null
               ? {}
               : { shorterLifeValuationDate: c.acquisition.shorterLifeValuationDate }),
+            // §59I: the evidence date and the first open year beside it, from the component's first year; no key elsewhere.
+            ...(c.acquisition.shorterLifeEvidenceDate === undefined ? {} : { shorterLifeEvidenceDate: c.acquisition.shorterLifeEvidenceDate }),
+            ...(c.acquisition.shorterLifeFirstOpenYear === undefined ? {} : { shorterLifeFirstOpenYear: c.acquisition.shorterLifeFirstOpenYear }),
             // §59G Part 2: the declared AfA of a late evidence, from `YE` (truncated before it); no key elsewhere.
             ...(c.acquisition.shorterLifeDeclaredAfa === undefined
               ? {}

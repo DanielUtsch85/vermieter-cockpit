@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RuleRegistry } from '../../shared/index.js';
-import { DEPRECIATION_RULE_VERSIONS } from './rules/versions.js';
-import { EXTENSION, perItem, withParameters } from './schedule-items.test-support.js';
+import { EXTENSION, perItem, registry59G, withParameters59G } from './schedule-items.test-support.js';
 import { declared, example, gutachten } from './schedule-residual.test-support.js';
 import { A, B, capitalized, day } from './schedule.test-support.js';
 import { computeVersionEntries } from './version-compute.js';
@@ -13,8 +11,9 @@ import { identity, live } from './version.test-support.js';
  * (migration 0061), so `computeSchedule(storedInputs)` re-derives the switch, the residual values and the items' last
  * month; the declared AfA counts in the fingerprint from `YE` only; the Stichtag from the first year. Synthetic.
  */
-const registry = new RuleRegistry(DEPRECIATION_RULE_VERSIONS);
-const month = withParameters((p) => ({ ...p, shorterUsefulLife: { ...p.shorterUsefulLife, evidenceYearCounts: 'FROM_VALUATION_MONTH' } }));
+// §59G before §59I (VC-X-102): the January rule's test registry; §59I's recorded inputs are `schedule-switch-open-year.test.ts`.
+const registry = registry59G;
+const month = withParameters59G((p) => ({ ...p, shorterUsefulLife: { ...p.shorterUsefulLife, evidenceYearCounts: 'FROM_VALUATION_MONTH' } }));
 const input = (entries = [gutachten('2027-05-20')]) =>
   example(entries, {
     capitalizedItems: [capitalized(EXTENSION, '2025-05-05', '10000.00'), capitalized(EXTENSION.replace('72', '75'), '2030-10-15', '33000.00')],
@@ -65,8 +64,9 @@ describe('a late evidence recorded (§60 "Reproducible", §59G "Recorded version
     expect(inputFingerprint(other, 2027, identity)).not.toBe(inputFingerprint(base, 2027, identity));
     const moved = withEntry(gutachten('2028-02-01', { declaredAfa: [declared(A, '10800.00', 2027), declared(B, '7200.00', 2027)] }));
     expect(inputFingerprint(moved, 2024, identity)).not.toBe(inputFingerprint(base, 2024, identity));
-    // Counter-check: the document's date alone is no input.
+    // §59I rule 2 (VC-X-102): a document dated after the first year is an input from the first year (it decides whether a
+    // first open year is needed); its Stichtag unchanged.
     const document = withEntry(gutachten('2027-05-20', { evidence: { ...gutachten('2027-05-20').evidence, date: day('2027-09-01') } }));
-    expect(inputFingerprint(document, 2062, identity)).toBe(inputFingerprint(base, 2062, identity));
+    expect(inputFingerprint(document, 2024, identity)).not.toBe(inputFingerprint(base, 2024, identity));
   });
 });

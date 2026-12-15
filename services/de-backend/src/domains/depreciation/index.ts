@@ -23,6 +23,8 @@ export {
   MAX_DECLARED_AFA_REFERENCE_LENGTH,
   declaredPartiesOf,
   declaredAfaRefusal,
+  firstOpenYearRefusal,
+  type FirstOpenYearRefusal,
   type DeclaredAfaRefusal,
   sortedDeclaredAfa,
   type DeclaredAfa,

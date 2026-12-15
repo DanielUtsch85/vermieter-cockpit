@@ -80,6 +80,7 @@ export function depreciationAssetRoutes(commands: DepreciationAssetCommandsWithV
           advisorPartyId: e.advisorPartyId ?? null,
           releaseNote: e.releaseNote ?? null,
           declaredAfa: e.declaredAfa ?? [],
+          firstOpenYear: e.firstOpenYear ?? null,
         })),
         // §59C: likewise for a method entry.
         purchaseMethods: purchaseMethodsOf(body.purchaseMethods).map((e) => ({
@@ -256,6 +257,8 @@ function assetDto(a: DepreciationAsset, rate: AssetRate | null, methods: readonl
         amount: r.amount,
         evidenceReference: r.evidenceReference,
       })),
+      // §59I: the first open year of the release, `null` for none (DE does not check it).
+      firstOpenYear: e.firstOpenYear,
     })),
     // §59C: each entry with its derived status and causes (`[]` on a separate asset).
     purchaseMethods: a.purchaseMethods.map((e) => {

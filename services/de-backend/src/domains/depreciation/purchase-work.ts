@@ -25,6 +25,7 @@ import {
   sub,
   yearOfDate,
   yearOfMonth,
+  monthLabel,
   type Frac,
   type RateEntry,
   type YearRate,
@@ -76,7 +77,7 @@ export interface Part {
 export interface ResidualPlan {
   readonly switchMonth: number;
   readonly lastMonth: number;
-  /** `YE`, the year of the Stichtag. */
+  /** The year of `S` (§59I: the Stichtag's year, or the first open year when the switch is held back to it). */
   readonly fromYear: number;
   readonly usefulLifeYears: number;
 }
@@ -203,7 +204,7 @@ export function purchaseWorkOf(ctx: PurchaseContext, a: ScheduleAcquisition, own
   const shorterLife = shorterLifeCaseOf({
     entry,
     contractDate: a.contractDate,
-    firstYear: firstMonth === null ? null : yearOfMonth(firstMonth),
+    firstMonth,
     parameters: firstYearRule?.shorterUsefulLife,
     thresholdOf: (year) => {
       const rule = buildingRuleOn(registry, year) ?? latest;
@@ -215,7 +216,10 @@ export function purchaseWorkOf(ctx: PurchaseContext, a: ScheduleAcquisition, own
   const rateEntry = shorterLife.kind === 'FROM_START' ? shorterLife.entry : undefined;
   // §59G Part 2: a late evidence that is shorter switches to the residual value at `S` (the rule's `fromEvidenceYear`).
   const residual: ResidualPlan | null =
-    shorterLife.kind === 'FROM_EVIDENCE_YEAR' && shorterLife.shorter && shorterLife.fromEvidenceYear === 'RESIDUAL_OVER_REMAINING_LIFE'
+    shorterLife.kind === 'FROM_EVIDENCE_YEAR' &&
+    shorterLife.shorter &&
+    !shorterLife.endedBeforeOpenYear &&
+    shorterLife.fromEvidenceYear === 'RESIDUAL_OVER_REMAINING_LIFE'
       ? {
           switchMonth: shorterLife.switchMonth,
           lastMonth: shorterLife.lastMonth,
@@ -274,6 +278,24 @@ export function purchaseWorkOf(ctx: PurchaseContext, a: ScheduleAcquisition, own
     });
   } else if (shorterLife.kind === 'FROM_EVIDENCE_YEAR' && residual !== null) {
     flags.push(shorterLifeFlag(shorterLife, shorterLife.lastMonth));
+  } else if (shorterLife.kind === 'FROM_EVIDENCE_YEAR' && shorterLife.endedBeforeOpenYear) {
+    // §59I edge case 5: the remaining life ended before the first open year; nothing from it, never the band, never all at once.
+    flags.push(shorterLifeFlag(shorterLife, shorterLife.lastMonth));
+    const e = shorterLife.entry;
+    shorterLifeFrom = {
+      year: shorterLife.fromYear,
+      reasons: [
+        {
+          code: 'SHORTER_USEFUL_LIFE_ENDED_BEFORE_OPEN_YEAR',
+          details: {
+            acquisitionId: a.id,
+            valuationDate: e.evidence.valuationDate,
+            firstOpenYear: e.firstOpenYear,
+            lastMonth: monthLabel(shorterLife.lastMonth),
+          },
+        },
+      ],
+    };
   } else if (shorterLife.kind === 'FROM_EVIDENCE_YEAR') {
     flags.push(shorterLifeFlag(shorterLife, shorterLife.lastMonth));
     const { entry: e, firstYear, fromYear } = shorterLife;

@@ -37,10 +37,14 @@ export type ShorterLifeCase =
       readonly entry: ShorterUsefulLife;
       readonly firstYear: number;
       readonly fromYear: number;
-      /** The switch month `S`: January of `YE` (`FROM_JANUARY`), or the Stichtag's month (`FROM_VALUATION_MONTH`). */
+      /** The switch month `S = max(B, January of O)` (§59I rule 3); with `FIRST_OPEN_YEAR` missing, `B` (a late Stichtag) or `F`. */
       readonly switchMonth: number;
-      /** The last month `L`: `S + 12·n − 1` (December of `YE + n − 1` under `FROM_JANUARY`). */
+      /** The last month `L = B + 12·n − 1` (§59I rule 4), never moved by a held-back switch. */
       readonly lastMonth: number;
+      /** §59I: the years from `B`'s year through `O − 1` when the switch is held back to the first open year, else `null`. */
+      readonly closedYears: { readonly from: number; readonly to: number; readonly firstOpenYear: number } | null;
+      /** §59I edge case 5: the remaining life ended before the first open year (`S > L`). */
+      readonly endedBeforeOpenYear: boolean;
       readonly shorter: boolean;
       readonly shorterThanYears: number | null;
       /** `(YE − Y1) + n`: the useful life from the component's first year, judged against `shorterThanYears`. */
@@ -66,6 +70,49 @@ export function releaseMissing(entry: ShorterUsefulLife, release: ShorterUsefulL
 }
 
 /**
+ * §59I (VC-X-102; Entscheidung des Projektinhabers, 2026-12-15): where a confirmed entry switches, from the component's
+ * first month `F`, the Stichtag, the document's date and the first open year `O`. Shared by the schedule and by
+ * `computeSchedule(storedInputs)`, so both derive the same `S` and `L`.
+ *
+ * - the base month `B`: `F` for a Stichtag in or before the first year (the cases' borders by the Stichtag's year), else
+ *   the Stichtag's month (`FROM_VALUATION_MONTH`; `FROM_JANUARY`, kept for a test registry, January of `YE`);
+ * - the first open year is needed for a late Stichtag and, under `lateDocument`, for a document dated after the first year;
+ * - `S = max(B, January of O)` (`switchNotBefore: FIRST_OPEN_YEAR`), else `B`; `L = B + 12·n − 1`;
+ * - `FROM_START` exactly when `S = F` and nothing is missing.
+ */
+export function switchPlanOf(c: {
+  readonly firstMonth: number;
+  readonly valuationDate: BusinessDate;
+  readonly evidenceDate: BusinessDate;
+  readonly firstOpenYear: number | null;
+  readonly usefulLifeYears: number;
+  readonly parameters: Pick<ShorterUsefulLifeParameters, 'evidenceYearCounts' | 'switchNotBefore' | 'lateDocument' | 'lateEvidenceRelease'>;
+}):
+  | { readonly kind: 'FROM_START' }
+  | {
+      readonly kind: 'SWITCH';
+      readonly baseMonth: number;
+      readonly switchMonth: number;
+      readonly lastMonth: number;
+      readonly firstOpenYearMissing: boolean;
+      readonly closedYears: { readonly from: number; readonly to: number; readonly firstOpenYear: number } | null;
+    } {
+  const { parameters: p, firstMonth } = c;
+  const firstYear = Math.floor(firstMonth / 12);
+  const evidenceYear = yearOfDate(c.valuationDate);
+  const late = evidenceYear > firstYear;
+  const base = !late ? firstMonth : p.evidenceYearCounts === 'FROM_VALUATION_MONTH' ? monthOf(c.valuationDate) : evidenceYear * 12;
+  const lateDocument = p.lateDocument === 'FIRST_YEAR_BY_DOCUMENT_DATE' && yearOfDate(c.evidenceDate) > firstYear;
+  const needsOpenYear = p.switchNotBefore === 'FIRST_OPEN_YEAR' && (late || lateDocument);
+  const open = needsOpenYear ? c.firstOpenYear : null;
+  const firstOpenYearMissing = needsOpenYear && open === null && p.lateEvidenceRelease.firstOpenYear;
+  const switchMonth = open === null ? base : Math.max(base, open * 12);
+  if (switchMonth === firstMonth && !firstOpenYearMissing) return { kind: 'FROM_START' };
+  const closedYears = open !== null && open * 12 > base ? { from: Math.floor(base / 12), to: open - 1, firstOpenYear: open } : null;
+  return { kind: 'SWITCH', baseMonth: base, switchMonth, lastMonth: base + 12 * c.usefulLifeYears - 1, firstOpenYearMissing, closedYears };
+}
+
+/**
  * §59G Part 2 (Entscheidung des Projektinhabers, 2026-11-02, open question 11): an owner's declared AfA through `YE − 1`,
  * or `undefined` when none is recorded for the owner. One declared through another year is counted as none (#250's
  * reading): it does not state the AfA behind the residual value at the switch.
@@ -76,8 +123,8 @@ export const declaredAfaOf = (entry: ShorterUsefulLife, partyId: string, fromYea
 export function shorterLifeCaseOf(c: {
   readonly entry: ShorterUsefulLife | undefined;
   readonly contractDate: BusinessDate;
-  /** The year of the component's first month; `null` without a start. */
-  readonly firstYear: number | null;
+  /** The component's first month `F`; `null` without a start. */
+  readonly firstMonth: number | null;
   /** Of the version of the component's first year, else the latest; `undefined` without any version. */
   readonly parameters: ShorterUsefulLifeParameters | undefined;
   /** The band's `shorterThanYears` in the version selected for `year`; `null` when it cannot be read. */
@@ -100,25 +147,32 @@ export function shorterLifeCaseOf(c: {
       },
     };
   }
-  if (c.firstYear === null) return { kind: 'NOT_JUDGED' };
-  if (evidenceYear <= c.firstYear) return { kind: 'FROM_START', entry, firstYear: c.firstYear };
-  const shorterThanYears = c.thresholdOf(evidenceYear);
+  if (c.firstMonth === null) return { kind: 'NOT_JUDGED' };
+  const firstYear = Math.floor(c.firstMonth / 12);
   const n = entry.usefulLifeYears;
-  // Open question 4: the useful life from the first year (`thresholdYears: FROM_FIRST_YEAR`), never `n` alone.
-  const yearsFromFirstYear = evidenceYear - c.firstYear + n;
-  const switchMonth = parameters.evidenceYearCounts === 'FROM_VALUATION_MONTH' ? monthOf(valuationDate) : evidenceYear * 12;
+  const plan = switchPlanOf({ firstMonth: c.firstMonth, valuationDate, evidenceDate, firstOpenYear: entry.firstOpenYear, usefulLifeYears: n, parameters });
+  if (plan.kind === 'FROM_START') return { kind: 'FROM_START', entry, firstYear };
+  // Open question 4: the useful life from the first year (`thresholdYears: FROM_FIRST_YEAR`), never `n` alone; a late
+  // document with an early Stichtag is judged as from the start (`max(YE, Y1)`).
+  const judgedYear = Math.max(evidenceYear, firstYear);
+  const shorterThanYears = c.thresholdOf(judgedYear);
+  const yearsFromFirstYear = judgedYear - firstYear + n;
+  const missing = releaseMissing(entry, parameters.lateEvidenceRelease);
   return {
     kind: 'FROM_EVIDENCE_YEAR',
     entry,
-    firstYear: c.firstYear,
-    fromYear: evidenceYear,
-    switchMonth,
-    lastMonth: switchMonth + 12 * n - 1,
+    firstYear,
+    fromYear: Math.floor(plan.switchMonth / 12),
+    switchMonth: plan.switchMonth,
+    lastMonth: plan.lastMonth,
+    closedYears: plan.closedYears,
+    endedBeforeOpenYear: plan.switchMonth > plan.lastMonth,
     // A threshold that cannot be read is never taken as "not shorter": the years from the evidence stay not computed.
     shorter: shorterThanYears === null || yearsFromFirstYear < shorterThanYears,
     shorterThanYears,
     yearsFromFirstYear,
-    releaseMissing: releaseMissing(entry, parameters.lateEvidenceRelease),
+    // §59I rule 2: the first open year after the release note, before the per-owner `DECLARED_AFA`.
+    releaseMissing: plan.firstOpenYearMissing ? [...missing, 'FIRST_OPEN_YEAR'] : missing,
     fromEvidenceYear: parameters.fromEvidenceYear,
   };
 }

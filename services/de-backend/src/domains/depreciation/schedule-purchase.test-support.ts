@@ -34,10 +34,28 @@ export const withParameters = (change: (p: BuildingLinearParameters) => Building
  * §59G: Part 1's guard as a test registry (`fromEvidenceYear` and `subsequentCostRate.shorterLife` at `NOT_COMPUTABLE`),
  * the other value of each parameter Part 2 changed; the rule itself carries Part 2's values.
  */
-export const part1Registry = withParameters((p) => ({
+/**
+ * §59G before §59I (VC-X-102): the switch at January of the Stichtag's year (`FROM_JANUARY`), no first open year, a
+ * document's date never read; the figures of §59G's examples, kept testable as the other values of the parameters §59I set.
+ */
+export const before59I = (p: BuildingLinearParameters): BuildingLinearParameters => ({
   ...p,
-  shorterUsefulLife: { ...p.shorterUsefulLife, fromEvidenceYear: 'NOT_COMPUTABLE' },
-  subsequentCostRate: { ...p.subsequentCostRate, shorterLife: 'NOT_COMPUTABLE' },
+  shorterUsefulLife: {
+    ...p.shorterUsefulLife,
+    evidenceYearCounts: 'FROM_JANUARY',
+    switchNotBefore: 'NONE',
+    lateDocument: 'NONE',
+    lateEvidenceRelease: { ...p.shorterUsefulLife.lateEvidenceRelease, firstOpenYear: false },
+  },
+});
+export const registry59G = withParameters(before59I);
+/** A registry of §59G before §59I with other parameters besides (`before59I` first). */
+export const withParameters59G = (change: (p: BuildingLinearParameters) => BuildingLinearParameters) => withParameters((p) => change(before59I(p)));
+export const derive59G = (input: ScheduleInput, reg: RuleRegistry = registry59G) => deriveSchedule(input, reg);
+export const part1Registry = withParameters((q) => ({
+  ...before59I(q),
+  shorterUsefulLife: { ...before59I(q).shorterUsefulLife, fromEvidenceYear: 'NOT_COMPUTABLE' },
+  subsequentCostRate: { ...q.subsequentCostRate, shorterLife: 'NOT_COMPUTABLE' },
 }));
 /** A sole owner A of `acq` (1/1) from its transfer date. */
 export const sole = (acq: Partial<ScheduleAcquisition>, assetFacts: Partial<DepreciationAsset> = {}, extra: Partial<ScheduleInput> = {}): ScheduleInput => {

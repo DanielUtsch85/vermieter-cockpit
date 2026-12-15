@@ -90,6 +90,12 @@ export interface VersionAcquisitionInputs {
    * fingerprint from `YE` only (a changed declared AfA changes the years from `YE`, none before).
    */
   readonly shorterLifeDeclaredAfa?: readonly { readonly partyId: string; readonly throughYear: number; readonly amount: bigint }[];
+  /**
+   * §59I (migration 0080): the entry's first open year and its document's date when a shorter life is used, so the stored
+   * inputs re-derive `S` and `L` (a late document, the switch held back to the first open year). Absent when none.
+   */
+  readonly shorterLifeFirstOpenYear?: number;
+  readonly shorterLifeEvidenceDate?: BusinessDate;
 }
 
 /**

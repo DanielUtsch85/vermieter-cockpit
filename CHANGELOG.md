@@ -27,6 +27,7 @@ Planned (proposal, not yet decided by the owner; [`docs/development/release.md`]
 
 ### Changed
 
+- Kürzere Nutzungsdauer mit spätem Gutachten (api-design §59I, VC-X-102): Die Umstellung beginnt jetzt im Monat des Gutachten-Stichtags, frühestens im ersten verfahrensrechtlich offenen Jahr, das bei der Freigabe angegeben werden muss (neues Feld `firstOpenYear`; die Software prüft diese Angabe nicht); eine Januar-Regel gibt es nicht mehr. Bestehende Einträge mit spätem Gutachten brauchen diese Angabe und eine erneute Bestätigung. Jahre zwischen Stichtag und erstem offenen Jahr tragen den Hinweis, dass die bisherige AfA dort bestandskräftig bleibt. Migration 0080. Stufe 3 bleibt gesperrt, die AfA-Erfassung bleibt ausgeschaltet.
 - Cockpit: der Bereich „Mietabgleich“ heißt jetzt „Mieten“ (api-design §37.10, VC-X-97). Er öffnet mit der Monatsübersicht des laufenden Monats; die Liste der Zuordnungen mit den Vorschlägen ist die Unterseite „Abgleich“. Alte Lesezeichen und Links unter `…/mietabgleich` führen weiter auf die neuen Seiten, ihre Filter bleiben erhalten.
 - Dependabot proposes a new version only 4 days after its release, the same for every group; security updates come without waiting.
 - The README is reduced to an overview; status, documentation index and development notes moved to their own files.

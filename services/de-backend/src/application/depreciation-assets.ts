@@ -23,6 +23,7 @@ import {
   type PurchaseMethodStatus,
   type ValuationDateRefusal,
   type DeclaredAfaRefusal,
+  type FirstOpenYearRefusal,
 } from '../domains/depreciation/index.js';
 import { businessDayOf } from '../domains/ledger/index.js';
 import { TAX_RULES } from '../domains/tax-rules/index.js';
@@ -121,6 +122,25 @@ export class DeclaredAfaNotApplicableError extends Error {
     readonly contractDate: string,
   ) {
     super(`The shorter useful life of Acquisition ${acquisitionId} (Stichtag ${valuationDate ?? 'none'}, contract ${contractDate}) takes no declared AfA`);
+  }
+}
+
+/**
+ * A shorter life's first open year outside the contract year .. the current business year + 1 (→ 422
+ * FIRST_OPEN_YEAR_OUT_OF_RANGE; §59I edge case 6, Entscheidung des Projektinhabers, 2026-12-15): a structural bound of the
+ * body, judged once the PropertyReference or the asset is found in the Realm; never a check against assessments.
+ */
+export class FirstOpenYearOutOfRangeError extends Error {
+  override readonly name = 'FirstOpenYearOutOfRangeError';
+
+  constructor(
+    readonly index: number,
+    readonly acquisitionId: string,
+    readonly firstOpenYear: number,
+    readonly min: number,
+    readonly max: number,
+  ) {
+    super(`The first open year ${firstOpenYear} of the shorter useful life of Acquisition ${acquisitionId} lies outside ${min}..${max}`);
   }
 }
 
@@ -251,6 +271,7 @@ function refuseEntry(
     | ItemRefusal
     | ValuationDateRefusal
     | DeclaredAfaRefusal
+    | FirstOpenYearRefusal
     | {
         readonly kind: 'PARTY_NOT_FOUND' | 'ACQUISITION_NOT_FOUND' | 'ACQUISITION_NOT_OF_PROPERTY' | 'ACQUISITION_CANCELLED';
         readonly partyId?: string;
@@ -264,6 +285,9 @@ function refuseEntry(
   }
   if (outcome.kind === 'DECLARED_AFA_NOT_APPLICABLE') {
     throw new DeclaredAfaNotApplicableError(outcome.index, outcome.acquisitionId, outcome.valuationDate, outcome.contractDate);
+  }
+  if (outcome.kind === 'FIRST_OPEN_YEAR_OUT_OF_RANGE') {
+    throw new FirstOpenYearOutOfRangeError(outcome.index, outcome.acquisitionId, outcome.firstOpenYear, outcome.min, outcome.max);
   }
   const entry = outcome as { kind: string; partyId?: string; acquisitionId?: string; propertyReferenceId?: string };
   switch (entry.kind) {

@@ -27,6 +27,7 @@ const entry = (overrides: Partial<ShorterUsefulLife> = {}): ShorterUsefulLife =>
   reviewState: 'CONFIRMED',
   advisorPartyId: null,
   releaseNote: null,
+  firstOpenYear: null,
   declaredAfa: [],
   ...overrides,
 });

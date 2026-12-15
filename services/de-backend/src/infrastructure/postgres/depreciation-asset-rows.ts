@@ -75,6 +75,8 @@ export interface EntryRow {
   release_note: string | null;
   /** §59G Part 2 (0061): per owner, `[]` for none. */
   declared_afa: DeclaredAfaRow[];
+  /** §59I (VC-X-102): the first open year of the release, `NULL` for none (no backfill). */
+  first_open_year: number | null;
 }
 
 /** §59G Part 2: a declared AfA as the domain holds it (the amount in EUR, as the guard of 0061 checked it). */
@@ -155,6 +157,7 @@ export function toDomain(row: AssetRow, entries: readonly EntryRow[], items: rea
       advisorPartyId: e.advisor_party_id,
       releaseNote: e.release_note,
       declaredAfa: declaredAfaOf(e.declared_afa),
+      firstOpenYear: e.first_open_year,
     })),
     purchaseMethods: methods.map(methodOf),
     notes: row.notes,

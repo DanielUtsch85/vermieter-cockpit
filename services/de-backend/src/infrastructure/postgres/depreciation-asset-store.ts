@@ -3,6 +3,7 @@ import {
   addedItems,
   advisorsOf,
   declaredAfaRefusal,
+  firstOpenYearRefusal,
   declaredPartiesOf,
   valuationDateAfterEvidence,
   amendFieldsNotAllowed,
@@ -23,6 +24,7 @@ import {
   type ShorterUsefulLife,
   type VoidAssetOutcome,
 } from '../../domains/depreciation/index.js';
+import { businessDayOf } from '../../domains/ledger/index.js';
 import { checkVersion, type AuditActor, type BusinessDate } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
 import type { CapitalizedSourcesReader } from './capitalized-items.js';
@@ -82,7 +84,10 @@ export async function create(
         // §59C: the method entries' Acquisitions in the same step as the shorter lives', shorter lives first.
         const named = [...asset.shorterUsefulLives, ...asset.purchaseMethods];
         const acquisitions = await entryAcquisitions(trx, named, asset.mreRealmId);
-        const refusal = entryAcquisitionRefusal(named, acquisitions, asset.propertyReferenceId) ?? declaredAfaRefusal(asset.shorterUsefulLives, acquisitions);
+        const refusal =
+          entryAcquisitionRefusal(named, acquisitions, asset.propertyReferenceId) ??
+          declaredAfaRefusal(asset.shorterUsefulLives, acquisitions) ??
+          firstOpenYearRefusal(asset.shorterUsefulLives, acquisitions, Number(businessDayOf(now()).slice(0, 4)));
         if (refusal !== undefined) throw new Rejected(refusal);
         const itemRefusal = await separateAssets.itemRefusal(trx, capitalizedSources, now, asset.items, asset.mreRealmId, asset.propertyReferenceId, null);
         if (itemRefusal !== undefined) throw new Rejected(itemRefusal);
@@ -169,7 +174,10 @@ export async function amend(
         );
         if (party !== undefined) return { kind: 'PARTY_NOT_FOUND', partyId: party };
         const found = await entryAcquisitions(trx, written, mreRealmId);
-        const refusal = entryAcquisitionRefusal(written, found, before.propertyReferenceId) ?? declaredAfaRefusal(amendment.shorterUsefulLives ?? [], found);
+        const refusal =
+          entryAcquisitionRefusal(written, found, before.propertyReferenceId) ??
+          declaredAfaRefusal(amendment.shorterUsefulLives ?? [], found) ??
+          firstOpenYearRefusal(amendment.shorterUsefulLives ?? [], found, Number(businessDayOf(now()).slice(0, 4)));
         if (refusal !== undefined) return refusal as AmendAssetOutcome;
         // Only items new to the list are checked (§59B): an unchanged link of a since-reclassified item does not block.
         const itemRefusal = await separateAssets.itemRefusal(
@@ -224,6 +232,7 @@ export async function amend(
                 advisor_party_id: to.advisorPartyId,
                 release_note: to.releaseNote,
                 declared_afa: declaredAfaJson(to.declaredAfa),
+                first_open_year: to.firstOpenYear,
               })
               .where('asset_id', '=', id)
               .where('acquisition_id', '=', entry.acquisitionId)
@@ -449,6 +458,7 @@ async function insertEntry(
       advisor_party_id: entry.advisorPartyId,
       release_note: entry.releaseNote,
       declared_afa: declaredAfaJson(entry.declaredAfa),
+      first_open_year: entry.firstOpenYear,
     })
     .execute();
 }

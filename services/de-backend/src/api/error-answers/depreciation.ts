@@ -19,6 +19,7 @@ import {
   StageNotReleasedError,
   ValuationDateAfterEvidenceDateError,
   DeclaredAfaNotApplicableError,
+  FirstOpenYearOutOfRangeError,
   centsText,
 } from '../../application/index.js';
 import { answer, on, validation } from './answer.js';
@@ -59,12 +60,27 @@ export const DEPRECIATION_ANSWERS = [
     answer(
       422,
       'DECLARED_AFA_NOT_APPLICABLE',
-      "A declared AfA belongs only to a shorter useful life whose valuationDate lies after its Acquisition's contract year.",
+      "A declared AfA belongs only to a shorter useful life whose valuationDate or document date lies after its Acquisition's contract year.",
       {
         index: error.index,
         acquisitionId: error.acquisitionId,
         valuationDate: error.valuationDate,
         contractDate: error.contractDate,
+      },
+    ),
+  ),
+  // §59I (VC-X-102; Entscheidung des Projektinhabers, 2026-12-15, edge case 6): a structural bound, never checked against assessments.
+  on(FirstOpenYearOutOfRangeError, (error) =>
+    answer(
+      422,
+      'FIRST_OPEN_YEAR_OUT_OF_RANGE',
+      "A shorter useful life's firstOpenYear must lie between its Acquisition's contract year and the current year + 1.",
+      {
+        index: error.index,
+        acquisitionId: error.acquisitionId,
+        firstOpenYear: error.firstOpenYear,
+        min: error.min,
+        max: error.max,
       },
     ),
   ),

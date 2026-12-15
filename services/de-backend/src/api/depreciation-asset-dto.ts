@@ -114,6 +114,9 @@ const entry = z
     releaseNote: optionalText(MAX_RELEASE_NOTE_LENGTH).nullish(),
     // §59G Part 2: the declared AfA per owner; omitted or null is none (the whole entry is named).
     declaredAfa: declaredAfaList.nullish(),
+    // §59I (VC-X-102): the first open year (a year); omitted or null is none (the whole entry is named). Its bounds
+    // against the contract year and today are a fact check of the command (`422 FIRST_OPEN_YEAR_OUT_OF_RANGE`).
+    firstOpenYear: integerIn(1900, 2999).nullish(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -343,6 +346,7 @@ export const entriesOf = (list: readonly z.infer<typeof entry>[] | null | undefi
       amount: r.amount,
       evidenceReference: r.evidenceReference,
     })),
+    firstOpenYear: e.firstOpenYear ?? null,
   }));
 
 /** §59C: the method entries of a body; `null` (an amend's "remove every entry") is `[]`. */
