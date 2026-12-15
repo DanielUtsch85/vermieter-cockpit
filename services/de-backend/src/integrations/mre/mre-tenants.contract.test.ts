@@ -393,7 +393,10 @@ describe.skipIf(apiUrl === undefined)('MRE PATCH /tenants/:id contract (pinned b
     for (const term of months(4, 6)) expect(termsAfter.get(term)?.totalWithoutBalanceAmount).toBe(800);
   });
 
-  it('case 8: withdrawing a termination: terminationDate as null and left out of the body both remove it, and the terms come back', async () => {
+  // Finding (PR 1): MRE cannot withdraw a termination through PATCH. _formatTenant maps null and a missing
+  // terminationDate both to undefined, Mongoose leaves undefined out of $set, so the stored termination stays;
+  // Contract.update gets no termination and rebuilds the full schedule. The record is inconsistent afterwards.
+  it('case 8: withdrawing a termination: null and a left-out terminationDate keep the stored termination, the schedule goes back to the end date', async () => {
     const id = await createTenant('Mieterin Rücknahme');
     const before = await mustRecord(realmA, id);
     const terminate = async () => {
@@ -403,13 +406,13 @@ describe.skipIf(apiUrl === undefined)('MRE PATCH /tenants/:id contract (pinned b
 
     await terminate();
     expect((await patch(realmA, id, leaseBody(before, { terminationDate: null }))).status).toBe(200);
-    expect((await mustRecord(realmA, id)).terminationDate ?? null).toBeNull();
+    expect((await mustRecord(realmA, id)).terminationDate).toBe('30/09/2025');
     expect([...(await terms(realmA, id)).keys()].sort()).toEqual(months(1, 12));
 
     await terminate();
     const { terminationDate: _left, ...withoutTermination } = leaseBody(await mustRecord(realmA, id));
     expect((await patch(realmA, id, withoutTermination)).status).toBe(200);
-    expect((await mustRecord(realmA, id)).terminationDate ?? null).toBeNull();
+    expect((await mustRecord(realmA, id)).terminationDate).toBe('30/09/2025');
     expect([...(await terms(realmA, id)).keys()].sort()).toEqual(months(1, 12));
   });
 
