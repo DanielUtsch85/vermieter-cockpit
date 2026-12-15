@@ -1843,6 +1843,15 @@ Feasibility check of point 4, 2026-12-11, by reading the code of MRE at `479d0ad
   - `POST /emails` is no longer a call without a contract test; the `/documents/*` downloads have had theirs since code PR (1).
 - **What follows for the code:** the emailer's `ALLOW_SENDING_EMAILS` is the only switch of MRE's sending (`betrieb.md` §11.10). Code PR (4) calls `POST /emails` with one Tenant and one term only, reads only `"0".status.id` (`<devid>` = not sent) and whether `error` is there, and treats `500` as a failure of the one sending. `name`, `"0".email`, `"0".status.to`, `"0".status.message` and `error.message` carry the Tenant's name or address: DE never reads, keeps, logs or audits them (§37.12 rule 4, addition to question 10).
 
+**Third addendum to the amendment (VC-X-103, step 5, 2026-12-16): `PATCH /tenants/:id`.** The eleven questions of step 5 were decided by the owner on 2026-12-16 (api-design §37.13). Rule 2 puts the result of the contract test of `PATCH /tenants/:id` here. The status of this ADR stays Accepted (2026-12-13).
+- **Result of the contract test** (code PR (1) of §37.13, #504, `mre-tenants.contract.test.ts`; CI job `compose-smoke` against the pinned images with their overlays): **editing a lease can go on, with three changes.**
+  - A body built from the list record, without the fields `toOccupantData` adds, is a no-op; a body without `reference` gets a new random one, so DE always sends it.
+  - MRE carries two lines of one property: a line split on the first of a month leaves every earlier term and every payment as it was. The rent change from a month (`AMOUNTS_FROM`) stays.
+  - A termination, an extension and new advance payments behave as §37.13 expected; a termination before a paid term answers `409` without a change.
+  - **A termination cannot be withdrawn**: `null`, `''` and a missing `terminationDate` all keep the stored date, while the schedule is rebuilt to `endDate`. MRE's own form sends `''` and cannot withdraw it either. By the owner's decision of 2026-12-16 `WITHDRAW_TERMINATION` dropped out of step 5 (backlog VC-X-104 for later).
+  - Another Realm's Tenant and an unknown id answer `404` without a change; a malformed id `500`; without `name` `422`; the overlay drops `realmId` and refuses a top-level `$set`.
+- **What follows for the code:** code PR (2) builds the body exactly as the no-op case does, always with `reference`, and carries the Tenant's name, contacts and address in transit only (§37.13 rule 3).
+
 ## Deutsche Fassung
 
 **Titel:** Eine Oberfläche: Das Cockpit baut die MRE-Bildschirme schrittweise nach.
@@ -1914,6 +1923,15 @@ Feasibility check of point 4, 2026-12-11, by reading the code of MRE at `479d0ad
   - *Schalter an* (nur im Testlauf): `"0".email` ist die Adresse des Mieters und `"0".status.id` eine echte Nachrichten-ID; genau eine E-Mail mit dem PDF im Anhang erreicht den Fänger, MRE vermerkt die Sendung zur Periode, und das DE-Backend liest sie als Mitteilung `{ document, sentAt }` in der Periode und im Monat. Am Ende des Jobs steht der Schalter wieder auf `'false'`.
   - `POST /emails` ist kein Aufruf ohne Vertragstest mehr; die Downloads unter `/documents/*` haben ihren seit Code-PR (1).
 - **Was daraus für den Code folgt:** `ALLOW_SENDING_EMAILS` des Emailers ist der einzige Schalter für das Senden in MRE (`betrieb.md` §11.10). Code-PR (4) ruft `POST /emails` nur mit einem Mieter und einer Periode auf, liest nur `"0".status.id` (`<devid>` = nicht gesendet) und ob `error` da ist, und wertet `500` als Fehlschlag dieser einen Sendung. `name`, `"0".email`, `"0".status.to`, `"0".status.message` und `error.message` tragen Namen oder Adresse des Mieters: DE liest, speichert, protokolliert und auditiert sie nie (§37.12 Regel 4, Zusatz zu Frage 10).
+
+**Dritter Nachtrag zur Ergänzung (VC-X-103, Schritt 5, 2026-12-16): `PATCH /tenants/:id`.** Die elf Fragen zu Schritt 5 hat der Projektinhaber am 2026-12-16 entschieden (api-design §37.13). Regel 2 legt das Ergebnis des Vertragstests von `PATCH /tenants/:id` hierher. Der Status dieses ADR bleibt Accepted (2026-12-13).
+- **Ergebnis des Vertragstests** (Code-PR (1) aus §37.13, #504, `mre-tenants.contract.test.ts`; CI-Job `compose-smoke` gegen die gepinnten Images mit ihren Overlays): **Das Bearbeiten eines Mietvertrags kann weitergehen, mit drei Änderungen.**
+  - Ein Body aus dem Listeneintrag, ohne die Felder, die `toOccupantData` hinzufügt, ändert nichts; ein Body ohne `reference` bekommt eine neue zufällige, deshalb sendet DE sie immer.
+  - MRE trägt zwei Zeilen desselben Objekts: Eine Zeile, die am Ersten eines Monats geteilt wird, lässt jeden früheren Termin und jede Zahlung unverändert. Die Mietänderung ab einem Monat (`AMOUNTS_FROM`) bleibt.
+  - Kündigung, Verlängerung und neue Vorauszahlungen verhalten sich wie in §37.13 erwartet; eine Kündigung vor einem bezahlten Termin antwortet `409` ohne Änderung.
+  - **Eine Kündigung lässt sich nicht zurücknehmen**: `null`, `''` und ein fehlendes `terminationDate` behalten alle das gespeicherte Datum, während der Mietplan bis `endDate` neu aufgebaut wird. Das Formular von MRE sendet `''` und kann sie ebenfalls nicht zurücknehmen. Nach der Entscheidung des Projektinhabers vom 2026-12-16 entfällt `WITHDRAW_TERMINATION` für Schritt 5 (Backlog VC-X-104 für später).
+  - Ein Mieter eines anderen Realms und eine unbekannte ID antworten `404` ohne Änderung; eine fehlerhafte ID `500`; ohne `name` `422`; das Overlay verwirft `realmId` und lehnt ein `$set` auf oberster Ebene ab.
+- **Was daraus für den Code folgt:** Code-PR (2) baut den Body genau wie im Fall ohne Änderung, immer mit `reference`, und trägt Name, Kontakte und Adresse des Mieters nur im Transit (§37.13 Regel 3).
 
 ---
 

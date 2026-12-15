@@ -224,3 +224,11 @@ stops and the question comes back with the finding; a change of the rent in plac
 
 **The dialog (question 7).** Terms from the effective month with a confirmed match or a written-back payment are named
 one by one, not only counted.
+
+**Withdrawing a termination (contract case 8 of #504).** MRE keeps `terminationDate` when it is sent as `null`, as `''`
+or left out, and still rebuilds the schedule; MRE's own form sends `''` and cannot withdraw it either. Decision:
+„Option 1: `WITHDRAW_TERMINATION` entfällt für Schritt 5.“ Option 2 (a termination on the end date) „erzeugt einen
+Zustand, der lügt“; option 3 (an overlay) „das Verhältnis von Nutzen zu Verantwortung stimmt nicht“. The Cockpit says
+„Eine Kündigung lässt sich in dieser Installation nicht zurücknehmen.“ and does not point to „In MRE öffnen“ for it.
+Backlog VC-X-104 keeps the two ways for later (a small overlay, or DE's own module); „Entschieden wird das, wenn der Fall
+im Echtbetrieb zum ersten Mal auftritt.“ Quoted in full in api-design §37.13, "Contract case 8".
