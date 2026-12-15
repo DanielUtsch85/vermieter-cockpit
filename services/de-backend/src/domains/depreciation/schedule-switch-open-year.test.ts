@@ -130,6 +130,21 @@ describe('the switch plan (§59I rules 3 and 4, pure)', () => {
     // (2024 − 2020) + 45 = 49 < 50: shorter, whatever O.
     expect(late).toMatchObject({ shorter: true });
   });
+
+  it('edge case 7: a Stichtag in the contract year before the first year, with a late document, is judged from Y1 (max(YE, Y1)), n at the threshold not shorter', () => {
+    const c = shorterLifeCaseOf({
+      entry: gutachten('2019-12-15', 2023, {
+        usefulLifeYears: 50,
+        evidence: { source: 'Gutachten', date: day('2027-03-01'), documentReference: 'Gutachten Nr. 0000-SYN', valuationDate: day('2019-12-15') },
+      }),
+      contractDate: day('2019-12-01'),
+      firstMonth: F,
+      parameters,
+      thresholdOf: () => 50,
+    });
+    // (max(2019, 2020) − 2020) + 50 = 50, not below 50: the band stays; from YE it would read 49 and be shorter.
+    expect(c).toMatchObject({ kind: 'FROM_EVIDENCE_YEAR', yearsFromFirstYear: 50, shorter: false });
+  });
 });
 
 describe('§59I’s example (the columns O = 2023 and O = 2026)', () => {
@@ -244,6 +259,13 @@ describe('§59I’s example (the columns O = 2023 and O = 2026)', () => {
     );
   });
 
+  it('the first open year missing, a row through another year than YE − 1 recorded: not judged, neither DECLARED_AFA nor DECLARED_AFA_DIFFERS', () => {
+    const input = example([gutachten('2024-07-01', null, { declaredAfa: [declared('36000.00', 2025)] })]);
+    const reasons = reasonsOf(input, 2024);
+    expect(codes(reasons)).toEqual(['SHORTER_USEFUL_LIFE_RELEASE_MISSING']);
+    expect(reasons[0]?.details).toMatchObject({ missing: ['FIRST_OPEN_YEAR'] });
+  });
+
   it('a Stichtag in the first year (2020-07-01, its document too): FROM_START, 10,000.00 a year through December 2049, no O needed', () => {
     const input = example([gutachten('2020-07-01', null)]);
     expect(amounts(input, [2020, 2049, 2050])).toEqual(['10000.00', '10000.00', null]);
@@ -262,9 +284,10 @@ describe('§59I’s example (the columns O = 2023 and O = 2026)', () => {
     expect(reasonsOf(late(null), 2020)).toContainEqual(
       expect.objectContaining({ details: expect.objectContaining({ missing: ['FIRST_OPEN_YEAR', 'DECLARED_AFA'] }) }),
     );
-    expect(reasonsOf(late(null, { declaredAfa: [declared('1.00', 2019)] }), 2020)).toContainEqual(
-      expect.objectContaining({ details: expect.objectContaining({ missing: ['FIRST_OPEN_YEAR'] }) }),
-    );
+    // A recorded row is not judged before O is entered: never DECLARED_AFA_DIFFERS, never DECLARED_AFA (As implemented 5).
+    const notJudged = reasonsOf(late(null, { declaredAfa: [declared('1.00', 2019)] }), 2020);
+    expect(codes(notJudged)).toEqual(['SHORTER_USEFUL_LIFE_RELEASE_MISSING']);
+    expect(notJudged[0]?.details).toMatchObject({ missing: ['FIRST_OPEN_YEAR'] });
     expect(amounts(late(2020), [2020, 2049, 2050])).toEqual(['10000.00', '10000.00', null]);
     const switched = late(2023, { declaredAfa: [declared('18000.00', 2022)] });
     expect(amounts(switched, [2022, 2023, 2049, 2050])).toEqual(['6000.00', '10444.44', '10444.44', null]);

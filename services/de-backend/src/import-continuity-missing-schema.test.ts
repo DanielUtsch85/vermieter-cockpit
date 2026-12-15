@@ -107,61 +107,56 @@ describe.skipIf(databaseUrl === undefined)('the reason for a missing continuity 
     await pool.query(`UPDATE import_batch SET continuity = NULL WHERE id = $1`, [id]);
   });
 
-  it(
-    'the backfill names version 1 batches without a report only; down drops the column and nothing else',
-    { timeout: 60_000 },
-    async () => {
-      const downSchema = testSchemaName('import_continuity_missing_down_test');
-      const admin = new pg.Client({ connectionString: databaseUrl });
-      await admin.connect();
-      await admin.query(`CREATE SCHEMA "${downSchema}"`);
-      await admin.end();
-      const down = new pg.Pool({ connectionString: databaseUrl, options: `-c search_path=${downSchema}`, max: 2 });
-      try {
-        const before = Object.fromEntries(Object.entries(migrations).filter(([name]) => name < '0079'));
-        await migrateToLatest(down, { migrationTableSchema: downSchema, migrations: before });
-        const [{ id: account }] = (
-          await down.query(
-            `INSERT INTO financial_account (mre_realm_id, account_type, display_name, currency, status, created_by) VALUES ($1, 'BANK', 'Giro', 'EUR', 'OPEN', 'x') RETURNING id`,
-            [REALM],
-          )
-        ).rows;
-        const batch = (n: number, version: string, continuity: string | null) =>
-          down.query(
-            `INSERT INTO import_batch (id, mre_realm_id, financial_account_id, adapter_id, adapter_version, content_hash, provenance, status,
+  it('the backfill names version 1 batches without a report only; down drops the column and nothing else', async () => {
+    const downSchema = testSchemaName('import_continuity_missing_down_test');
+    const admin = new pg.Client({ connectionString: databaseUrl });
+    await admin.connect();
+    await admin.query(`CREATE SCHEMA "${downSchema}"`);
+    await admin.end();
+    const down = new pg.Pool({ connectionString: databaseUrl, options: `-c search_path=${downSchema}`, max: 2 });
+    try {
+      const before = Object.fromEntries(Object.entries(migrations).filter(([name]) => name < '0079'));
+      await migrateToLatest(down, { migrationTableSchema: downSchema, migrations: before });
+      const [{ id: account }] = (
+        await down.query(
+          `INSERT INTO financial_account (mre_realm_id, account_type, display_name, currency, status, created_by) VALUES ($1, 'BANK', 'Giro', 'EUR', 'OPEN', 'x') RETURNING id`,
+          [REALM],
+        )
+      ).rows;
+      const batch = (n: number, version: string, continuity: string | null) =>
+        down.query(
+          `INSERT INTO import_batch (id, mre_realm_id, financial_account_id, adapter_id, adapter_version, content_hash, provenance, status,
              transaction_count, duplicate_count, needs_review_count, error_count, skipped_count, rows, imported_by, continuity)
            VALUES ($1, $2, $3, 'generic-csv', $4, $5, 'BANK_CSV', 'COMPLETED', 0, 0, 0, 0, 0, '[]', 'x', $6)`,
-            [`00000000-0000-4000-8000-00000000000${n}`, REALM, account, version, `h${n}`, continuity],
-          );
-        await batch(1, '1', null);
-        await batch(2, '2', null);
-        await batch(3, '2', REPORT);
-        const rows = async () => (await down.query(`SELECT id, md5(b::text) AS h FROM import_batch b ORDER BY id`)).rows;
-        const original = await rows();
-
-        await migrateToLatest(down, { migrationTableSchema: downSchema });
-        expect((await down.query(`SELECT adapter_version, continuity IS NOT NULL AS report, continuity_missing FROM import_batch ORDER BY id`)).rows).toEqual([
-          { adapter_version: '1', report: false, continuity_missing: 'NO_BALANCE_COLUMN' },
-          // A version 2 batch before 0079: its reason was never recorded.
-          { adapter_version: '2', report: false, continuity_missing: null },
-          { adapter_version: '2', report: true, continuity_missing: null },
-        ]);
-
-        await withMigrationLock(() =>
-          (migrations['0079_import_batch_continuity_missing'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never),
+          [`00000000-0000-4000-8000-00000000000${n}`, REALM, account, version, `h${n}`, continuity],
         );
-        expect(await rows()).toEqual(original);
-        expect(
-          (
-            await down.query(`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_schema = $1 AND column_name = 'continuity_missing'`, [
-              downSchema,
-            ])
-          ).rows[0].n,
-        ).toBe(0);
-      } finally {
-        await down.end();
-      }
-    },
-    120_000,
-  );
+      await batch(1, '1', null);
+      await batch(2, '2', null);
+      await batch(3, '2', REPORT);
+      const rows = async () => (await down.query(`SELECT id, md5(b::text) AS h FROM import_batch b ORDER BY id`)).rows;
+      const original = await rows();
+
+      await migrateToLatest(down, { migrationTableSchema: downSchema });
+      expect((await down.query(`SELECT adapter_version, continuity IS NOT NULL AS report, continuity_missing FROM import_batch ORDER BY id`)).rows).toEqual([
+        { adapter_version: '1', report: false, continuity_missing: 'NO_BALANCE_COLUMN' },
+        // A version 2 batch before 0079: its reason was never recorded.
+        { adapter_version: '2', report: false, continuity_missing: null },
+        { adapter_version: '2', report: true, continuity_missing: null },
+      ]);
+
+      await withMigrationLock(() =>
+        (migrations['0079_import_batch_continuity_missing'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never),
+      );
+      expect(await rows()).toEqual(original);
+      expect(
+        (
+          await down.query(`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_schema = $1 AND column_name = 'continuity_missing'`, [
+            downSchema,
+          ])
+        ).rows[0].n,
+      ).toBe(0);
+    } finally {
+      await down.end();
+    }
+  }, 120_000);
 });
