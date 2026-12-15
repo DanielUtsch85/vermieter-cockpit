@@ -102,7 +102,7 @@ jobs:
           MRE_CONTRACT_MAIL_CATCHER_URL: http://127.0.0.1:8025
           MRE_CONTRACT_EMAILS: 'off'
           REQUIRE_MRE_CONTRACT: '1'
-        run: yarn workspace @vermieter-cockpit/de-backend vitest run src/integrations/mre/mre.contract.test.ts src/integrations/mre/mre-documents.contract.test.ts src/integrations/mre/mre-emails.contract.test.ts
+        run: yarn workspace @vermieter-cockpit/de-backend vitest run src/integrations/mre/mre.contract.test.ts src/integrations/mre/mre-documents.contract.test.ts src/integrations/mre/mre-emails.contract.test.ts src/integrations/mre/mre-tenants.contract.test.ts
       - name: Turn the emailer's switch on for the test (ALLOW_SENDING_EMAILS true, sending to the SMTP catcher only)
         env:
           MRE_TEST_ALLOW_SENDING_EMAILS: 'true'
