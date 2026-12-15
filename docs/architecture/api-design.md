@@ -16137,7 +16137,7 @@ Part 2 as specified above, with the owner's decisions of 2026-11-02 on open ques
 
 # 59I. The Switch to a Shorter Useful Life at the Stichtag, Not Before the First Open Year (VC-X-102, specified: migration at implementation)
 
-**Status:** specified, open questions pending (VC-X-102; spec PR). It re-presents §59G open question 2 as the owner asked on 2026-12-15 (below) and replaces, once decided, the January rule of §59G "The reading" case 2 and of "As implemented (VC-X-41 Part 2)" 1 and 2. **Stage 3 stays locked** („Stufe 3 bleibt gesperrt“): a late evidence stays a stage-3 criterion (§60A), and nothing here enables recording (`DEPRECIATION_RECORDING_ENABLED` stays `false`, §60) or ticks the release protocol (`docs/development/freigabe-afa-erfassung.md`). **Migration:** one column on the shorter-life entry, the next free number at implementation.
+**Status:** specified and decided (VC-X-102; Entscheidung des Projektinhabers, 2026-12-15: all seven open questions as proposed, with two additions to 1 and 6; "Decided" at the end of this section); the code follows (VC-X-102 code PR). It re-presents §59G open question 2 as the owner asked on 2026-12-15 (below) and replaces, once decided, the January rule of §59G "The reading" case 2 and of "As implemented (VC-X-41 Part 2)" 1 and 2. **Stage 3 stays locked** („Stufe 3 bleibt gesperrt“): a late evidence stays a stage-3 criterion (§60A), and nothing here enables recording (`DEPRECIATION_RECORDING_ENABLED` stays `false`, §60) or ticks the release protocol (`docs/development/freigabe-afa-erfassung.md`). **Migration:** one column on the shorter-life entry, the next free number at implementation.
 
 **What it amends:** §59G "The reading" case 2 (the switch month `S` and the last month `L`), §59G "Part 2" (the residual value per owner, the declared AfA's year, the later costs' `S`), §59G "Reasons, flags and the response" (one release item, one reason), the parameter `shorterUsefulLife.evidenceYearCounts` and `lateEvidenceRelease` of `DE_AFA_BUILDING_LINEAR@1` and `@2`, and §59 (one field of the entry).
 
@@ -16169,7 +16169,7 @@ What it replaces: §59G open question 2, decided by the owner on 2026-11-02 („
 Let `Y1` be the year of the component's first month `F` (§59A), `M_E` the Stichtag's month (`evidence.valuationDate`), `YE` its year, `n` the entry's `usefulLifeYears` (the remaining useful life as of the Stichtag, §59G), and `O` the entry's **first open year** (new, below).
 
 1. **The first open year** (new field of the shorter-life entry, proposed `firstOpenYear`, an integer year, `null` for none): the first assessment year that, by the release, is still open under procedural law, so that the shorter life may be applied in it. DE does not derive it, check it against assessments or record a status per year (P5); it is a statement of the release, like the release note, and the release note names who stated it. It is entered by the person, changes reset the entry's review state (§59 amend, as a changed evidence or release note does), and it enters the stored inputs and the fingerprint (§60) from the first year it can move, `Y1`.
-2. **When it is needed** (the release of a late evidence, §59G open question 10, extended): an entry needs `firstOpenYear` when its Stichtag lies after the first year (`YE > Y1`, today's `FROM_EVIDENCE_YEAR`) **or** its document is dated after the first year (year of `evidence.date` > `Y1`; open question 3). Without it, the years from `YE` (a late Stichtag: every month before it is at the band's rate whatever `O`), or for a late document with an early Stichtag every year from `Y1` (whether `Y1` runs at the band or at `1/n` depends on `O`), are not computable, reason `SHORTER_USEFUL_LIFE_RELEASE_MISSING` with `missing` naming **`FIRST_OPEN_YEAR`** (after `ADVISOR_CONFIRMED`, `EVIDENCE`, `RELEASE_NOTE` and before `DECLARED_AFA`). An entry whose document and Stichtag both lie in or before the first year needs none: it is `FROM_START` as today.
+2. **When it is needed** (the release of a late evidence, §59G open question 10, extended; **mandatory** in the release, decided 2026-12-15, with the release text saying that DE does not check it): an entry needs `firstOpenYear` when its Stichtag lies after the first year (`YE > Y1`, today's `FROM_EVIDENCE_YEAR`) **or** its document is dated after the first year (year of `evidence.date` > `Y1`; open question 3). Without it, the years from `YE` (a late Stichtag: every month before it is at the band's rate whatever `O`), or for a late document with an early Stichtag every year from `Y1` (whether `Y1` runs at the band or at `1/n` depends on `O`), are not computable, reason `SHORTER_USEFUL_LIFE_RELEASE_MISSING` with `missing` naming **`FIRST_OPEN_YEAR`** (after `ADVISOR_CONFIRMED`, `EVIDENCE`, `RELEASE_NOTE` and before `DECLARED_AFA`). An entry whose document and Stichtag both lie in or before the first year needs none: it is `FROM_START` as today.
 3. **The base month and the switch month.** The base month `B` follows the cases' borders by the Stichtag's year, as today: `B = F` when `YE ≤ Y1` (a Stichtag in or before the first year, wherever in that year), else `B = M_E`. The switch month is `S = max(B, January of O)`: the Stichtag's month for a late evidence, the first month for an evidence of the first year, and never before the first open year. No January of `YE` (**„keine Januar-Regel“**). The Stichtag's month counts at the new rate (open question 2).
 4. **The last month** `L = B + 12·n − 1`: the end of the remaining useful life the evidence states, counted from the Stichtag's month for a late evidence and from the first month for an evidence of the first year (today's `FROM_START` end). `L` does not move with `S`: a switch held back to the first open year shortens the spread, it does not extend the life.
 5. **The cases:**
@@ -16182,7 +16182,7 @@ Let `Y1` be the year of the component's first month `F` (§59A), `M_E` the Stich
 ### Edge cases (proposal)
 
 1. **`O` ≤ `YE`** (the Stichtag's year open): `S = M_E` (or `F`); the first open year changes nothing. This is the normal case of a recent evidence.
-2. **`O` > `YE`** (the Stichtag lies in a closed year): `S` = January of `O`, `L` unchanged, so `R_i` runs over fewer than `12·n` months. The years `Y1 … O − 1` stay at the band's rate, as the assessments say; nothing is reopened.
+2. **`O` > `YE`** (the Stichtag lies in a closed year): `S` = January of `O`, `L` unchanged, so `R_i` runs over fewer than `12·n` months. The years `Y1 … O − 1` stay at the band's rate, as the assessments say; nothing is reopened. **Each year from the Stichtag's year (or, for a late document with an early Stichtag, from `Y1`) through `O − 1`** carries the informative flag **`SHORTER_LIFE_YEAR_CLOSED`** (`details: { acquisitionId, valuationDate, firstOpenYear }`; decided 2026-12-15): the AfA so far stays final in that year, and the residual value at `S` follows it. German text: „Dieses Jahr ist laut Freigabe bestandskräftig: Die bisherige AfA bleibt, der Restwert ab {firstOpenYear} folgt ihr.“
 3. **`O` ≤ `Y1`**: all years open; `S = B` (`F` for a Stichtag in or before the first year, `M_E` for a later one). A Stichtag in the first year after `F` (e.g. `F` January 2020, Stichtag 2020-07-01) stays `FROM_START`: `1/n` from January 2020, last month December 2049 for `n` = 30, byte-identical to today.
 4. **A late document with an early Stichtag** (year of `evidence.date` > `Y1`, `YE` ≤ `Y1`): with `O ≤ Y1`, `FROM_START` (the first year is open, the evidence applies from the start); with `O > Y1`, from the switch at January of `O`, `L = B + 12·n − 1 = F + 12·n − 1` (rules 3 and 4, `B = F`).
 5. **`S` > `L`** (the remaining life the evidence states ended before the first open year): the years from `O` are not computable, new reason **`SHORTER_USEFUL_LIFE_ENDED_BEFORE_OPEN_YEAR`** (open, `details: { acquisitionId, valuationDate, firstOpenYear, lastMonth }`); DE neither depreciates the residual in one month nor falls back to the band. A new evidence and a new clarification are needed (as §59G open question 9).
@@ -16232,6 +16232,7 @@ Each series closes at 300,000.00 € to the cent (`O` = 2026: 36,000.00 + 259,36
 11. The fingerprint: `firstOpenYear` changes `inputFingerprint(Y)` for `Y ≥ Y1`.
 12. The rule: both versions identical; the pinned hashes updated explicitly; `switchNotBefore: "NONE"` in a test registry gives today's `FROM_VALUATION_MONTH` figures.
 13. The stage: a late evidence or a late document stays stage 3 (§60A).
+14. `SHORTER_LIFE_YEAR_CLOSED` on 2024 and 2025 for `O` = 2026 in the example, not on 2026; none for `O` ≤ `YE`.
 
 ### Mutations (each alone must turn a test red)
 
@@ -16246,10 +16247,11 @@ Each series closes at 300,000.00 € to the cent (`O` = 2026: 36,000.00 + 259,36
 9. The document's date ignored (a late document with an early Stichtag run `FROM_START` with `O > Y1`).
 10. `S > L` depreciating the residual in one month, or falling back to the band.
 11. `firstOpenYear` left out of the fingerprint.
+12. `SHORTER_LIFE_YEAR_CLOSED` missing on a year between the Stichtag and `O − 1`, or set on `O`.
 
 ### Release note
 
-„Kürzere Nutzungsdauer mit spätem Gutachten: Die Umstellung beginnt jetzt im Monat des Gutachten-Stichtags, frühestens im ersten verfahrensrechtlich offenen Jahr, das bei der Freigabe angegeben wird; eine Januar-Regel gibt es nicht mehr. Bestehende Einträge mit spätem Gutachten brauchen diese Angabe und eine erneute Bestätigung. Stufe 3 bleibt gesperrt.“
+„Kürzere Nutzungsdauer mit spätem Gutachten: Die Umstellung beginnt jetzt im Monat des Gutachten-Stichtags, frühestens im ersten verfahrensrechtlich offenen Jahr, das bei der Freigabe angegeben werden muss (die Software prüft diese Angabe nicht); eine Januar-Regel gibt es nicht mehr. Bestehende Einträge mit spätem Gutachten brauchen diese Angabe und eine erneute Bestätigung. Stufe 3 bleibt gesperrt.“
 
 ### Open questions
 
@@ -16260,6 +16262,21 @@ Each series closes at 300,000.00 € to the cent (`O` = 2026: 36,000.00 + 259,36
 5. **In place or a new version.** **Proposal:** in place in `@1` and `@2` (before the first enablement, §60 open question 11, as §59G did). **Alternative:** `@3` from a year (only needed once stage 1 has been enabled).
 6. **The Stichtag in a closed year** (edge case 2). **Proposal:** switch at January of `O` with `L` unchanged. **Alternative:** not computable (`SHORTER_USEFUL_LIFE_STICHTAG_IN_CLOSED_YEAR`) until the advisor states the switch; DE then computes only evidence whose Stichtag year is open.
 7. **The advisor's confirmation.** **Proposal:** the switch at the Stichtag and the first open year are confirmed in writing as part of stage 3 (`docs/germany/beratungsfragen.md` §4, R-C1), as §59G's January rule was to be; the implementation does not wait for it, the release does. **Alternative:** the implementation waits for it (as §59H does).
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-15)
+
+The owner in chat on 2026-12-15:
+
+> **#500 (§59I): alle wie vorgeschlagen.** Ein Zusatz zu 1: Das Feld „erstes offenes Jahr“ ist bei der Freigabe Pflicht, nicht optional, und der Freigabetext nennt, dass die Software es nicht prüft. Zu 6: Der Hinweis an den Jahren zwischen Stichtag und erstem offenen Jahr sagt, dass dort die bisherige AfA bestandskräftig bleibt und der Restwert ihr folgt.
+
+Per question:
+1. **As proposed, with the addition:** one field `firstOpenYear` per entry, **mandatory** in the release of every entry rule 2 names (without it `SHORTER_USEFUL_LIFE_RELEASE_MISSING` naming `FIRST_OPEN_YEAR`); the release text (the UI's release dialog and the release note's help text) says that DE does not check it.
+2. **As proposed:** the Stichtag's month counts at the new rate.
+3. **As proposed:** a late document with an early Stichtag needs the release of a late evidence.
+4. **As proposed:** the declared AfA through `year(S) − 1`.
+5. **As proposed:** in place in `DE_AFA_BUILDING_LINEAR@1` and `@2`, before the first enablement.
+6. **As proposed, with the addition:** a Stichtag in a closed year switches in January of `O` with `L` unchanged; each year from the Stichtag (or `Y1`) through `O − 1` carries the informative `SHORTER_LIFE_YEAR_CLOSED` (edge case 2, test 14, mutation 12).
+7. **As proposed:** the advisor's written confirmation is part of the stage-3 release; the implementation does not wait for it. Stage 3 stays locked.
 
 ---
 
