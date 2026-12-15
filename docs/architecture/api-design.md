@@ -16170,10 +16170,10 @@ Let `Y1` be the year of the component's first month `F` (§59A), `M_E` the Stich
 
 1. **The first open year** (new field of the shorter-life entry, proposed `firstOpenYear`, an integer year, `null` for none): the first assessment year that, by the release, is still open under procedural law, so that the shorter life may be applied in it. DE does not derive it, check it against assessments or record a status per year (P5); it is a statement of the release, like the release note, and the release note names who stated it. It is entered by the person, changes reset the entry's review state (§59 amend, as a changed evidence or release note does), and it enters the stored inputs and the fingerprint (§60) from the first year it can move, `Y1`.
 2. **When it is needed** (the release of a late evidence, §59G open question 10, extended): an entry needs `firstOpenYear` when its Stichtag lies after the first year (`YE > Y1`, today's `FROM_EVIDENCE_YEAR`) **or** its document is dated after the first year (year of `evidence.date` > `Y1`; open question 3). Without it, the years from `YE` (a late Stichtag: every month before it is at the band's rate whatever `O`), or for a late document with an early Stichtag every year from `Y1` (whether `Y1` runs at the band or at `1/n` depends on `O`), are not computable, reason `SHORTER_USEFUL_LIFE_RELEASE_MISSING` with `missing` naming **`FIRST_OPEN_YEAR`** (after `ADVISOR_CONFIRMED`, `EVIDENCE`, `RELEASE_NOTE` and before `DECLARED_AFA`). An entry whose document and Stichtag both lie in or before the first year needs none: it is `FROM_START` as today.
-3. **The switch month** `S = max(F, M_E, January of O)`: the Stichtag's month, never before the component's first month, and never before the first open year. No January of `YE` (**„keine Januar-Regel“**). The Stichtag's month counts at the new rate (open question 2).
-4. **The last month** `L = max(F, M_E) + 12·n − 1`: the end of the remaining useful life the evidence states, counted from the Stichtag (or from the first month when the Stichtag lies before it). `L` does not move with `S`: a switch held back to the first open year shortens the spread, it does not extend the life.
+3. **The base month and the switch month.** The base month `B` follows the cases' borders by the Stichtag's year, as today: `B = F` when `YE ≤ Y1` (a Stichtag in or before the first year, wherever in that year), else `B = M_E`. The switch month is `S = max(B, January of O)`: the Stichtag's month for a late evidence, the first month for an evidence of the first year, and never before the first open year. No January of `YE` (**„keine Januar-Regel“**). The Stichtag's month counts at the new rate (open question 2).
+4. **The last month** `L = B + 12·n − 1`: the end of the remaining useful life the evidence states, counted from the Stichtag's month for a late evidence and from the first month for an evidence of the first year (today's `FROM_START` end). `L` does not move with `S`: a switch held back to the first open year shortens the spread, it does not extend the life.
 5. **The cases:**
-   - **`FROM_START`** when `S = F` (Stichtag in or before the first year, and the first year open or no first open year needed): `1/n` from `F` for `12·n` months, as today.
+   - **`FROM_START`** exactly when `S = F` (`YE ≤ Y1`, and the first year open or no first open year needed): `1/n` from `F` for `12·n` months, as today, also for a Stichtag later in the first year than `F`.
    - **From the switch** (`FROM_EVIDENCE_YEAR`; the code's name stays) when `S > F`: the months `F … S − 1` at the band's rate of each year's version (§59A, unchanged); from `S` through `L` each owner's residual value `R_i = b_i − round(b_i · C_i(S − 1))` (§59G open question 3, at `S − 1`) spread evenly over the `L − S + 1` months, weighted by the still-held fraction as §59G says. The later costs of the pool run from `S` to `L` as §59G "Later costs" says, with this `S`.
    - **Evidence before the purchase** (`YE` < contract year): unchanged, not computable.
 6. **The declared AfA** (§59G open question 11): per owner, the cumulative AfA declared through **`year(S) − 1`** (today `YE − 1`), compared with `round(C_i(year(S) − 1))`, the AfA DE shows through that year. Matching: the switch runs on `R_i`; differing: `DECLARED_AFA_DIFFERS` as today; missing: `SHORTER_USEFUL_LIFE_RELEASE_MISSING` naming `DECLARED_AFA`. When `S` lies after January, the months of `year(S)` before `S` are at the band's rate, behind `R_i`, and not part of the comparison: they are not declared yet in an open year (open question 4).
@@ -16183,8 +16183,8 @@ Let `Y1` be the year of the component's first month `F` (§59A), `M_E` the Stich
 
 1. **`O` ≤ `YE`** (the Stichtag's year open): `S = M_E` (or `F`); the first open year changes nothing. This is the normal case of a recent evidence.
 2. **`O` > `YE`** (the Stichtag lies in a closed year): `S` = January of `O`, `L` unchanged, so `R_i` runs over fewer than `12·n` months. The years `Y1 … O − 1` stay at the band's rate, as the assessments say; nothing is reopened.
-3. **`O` ≤ `Y1`**: all years open; `S = max(F, M_E)`.
-4. **A late document with an early Stichtag** (year of `evidence.date` > `Y1`, `YE` ≤ `Y1`): with `O ≤ Y1`, `FROM_START` (the first year is open, the evidence applies from the start); with `O > Y1`, from the switch at January of `O`, `L = F + 12·n − 1` (rule 4).
+3. **`O` ≤ `Y1`**: all years open; `S = B` (`F` for a Stichtag in or before the first year, `M_E` for a later one). A Stichtag in the first year after `F` (e.g. `F` January 2020, Stichtag 2020-07-01) stays `FROM_START`: `1/n` from January 2020, last month December 2049 for `n` = 30, byte-identical to today.
+4. **A late document with an early Stichtag** (year of `evidence.date` > `Y1`, `YE` ≤ `Y1`): with `O ≤ Y1`, `FROM_START` (the first year is open, the evidence applies from the start); with `O > Y1`, from the switch at January of `O`, `L = B + 12·n − 1 = F + 12·n − 1` (rules 3 and 4, `B = F`).
 5. **`S` > `L`** (the remaining life the evidence states ended before the first open year): the years from `O` are not computable, new reason **`SHORTER_USEFUL_LIFE_ENDED_BEFORE_OPEN_YEAR`** (open, `details: { acquisitionId, valuationDate, firstOpenYear, lastMonth }`); DE neither depreciates the residual in one month nor falls back to the band. A new evidence and a new clarification are needed (as §59G open question 9).
 6. **`O` later than the current year + 1**, or before the contract year: refused on write, `422 FIRST_OPEN_YEAR_OUT_OF_RANGE` (`details: { firstOpenYear, min, max }`); the bounds are the contract year and the current business year + 1.
 7. **The threshold** stays `(max(YE, Y1) − Y1) + n` < `shorterThanYears` (§59G open question 4, the law's wording); `O` does not enter it. An entry that is not shorter keeps the band in every year, whatever `O`.
@@ -16221,7 +16221,7 @@ Each series closes at 300,000.00 € to the cent (`O` = 2026: 36,000.00 + 259,36
 
 1. The three columns of the example, per year, and the series sum.
 2. `O` = 2025 in the example: `S` January 2025, 2024 at 6,000.00.
-3. `O` ≤ `Y1` and `YE` = `Y1`: `FROM_START`, figures byte-identical to today.
+3. `O` ≤ `Y1` and `YE` = `Y1`: `FROM_START`, figures byte-identical to today, both for a Stichtag in `F`'s month and for one later in the first year (`F` January 2020, Stichtag 2020-07-01, `n` = 30: 10,000.00 € a year from 2020 on 300,000.00 €, last month December 2049).
 4. A late document with a Stichtag in the first year: `O ≤ Y1` → `FROM_START`; `O > Y1` → switch at January of `O`, `L = F + 12·n − 1`.
 5. `firstOpenYear` missing on a late evidence and on a late document: `SHORTER_USEFUL_LIFE_RELEASE_MISSING`, `missing` in the order of rule 2.
 6. `S > L`: `SHORTER_USEFUL_LIFE_ENDED_BEFORE_OPEN_YEAR` from `O`, amounts `null`.
@@ -16236,15 +16236,16 @@ Each series closes at 300,000.00 € to the cent (`O` = 2026: 36,000.00 + 259,36
 ### Mutations (each alone must turn a test red)
 
 1. `S` = January of `YE` (the January rule back).
-2. `S` ignoring `O` (`max(F, M_E)` only).
-3. `S` = `O`'s January even when `M_E` is later.
-4. `L` counted from `S` instead of the Stichtag.
-5. `R_i` taken at the end of `YE − 1` instead of `S − 1`.
-6. The declared AfA compared through `YE − 1` instead of `year(S) − 1`.
-7. A missing `firstOpenYear` read as "all open".
-8. The document's date ignored (a late document with an early Stichtag run `FROM_START` with `O > Y1`).
-9. `S > L` depreciating the residual in one month, or falling back to the band.
-10. `firstOpenYear` left out of the fingerprint.
+2. `S = M_E` also when `YE = Y1` (a Stichtag later in the first year switched at its month, `L` moved).
+3. `S` ignoring `O` (`B` only).
+4. `S` = `O`'s January even when `M_E` is later.
+5. `L` counted from `S` instead of `B`.
+6. `R_i` taken at the end of `YE − 1` instead of `S − 1`.
+7. The declared AfA compared through `YE − 1` instead of `year(S) − 1`.
+8. A missing `firstOpenYear` read as "all open".
+9. The document's date ignored (a late document with an early Stichtag run `FROM_START` with `O > Y1`).
+10. `S > L` depreciating the residual in one month, or falling back to the band.
+11. `firstOpenYear` left out of the fingerprint.
 
 ### Release note
 
