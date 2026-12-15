@@ -1,6 +1,6 @@
 import type { DeclaredAfa, ShorterUsefulLife } from './asset.js';
 import type { ScheduleAcquisition, ScheduleInput } from './schedule.js';
-import { amount, component, derive, ownerIn } from './schedule-purchase.test-support.js';
+import { amount, component, derive59G as derive, ownerIn } from './schedule-purchase.test-support.js';
 import { A, B, W, acquisition, asset, day, eur, life, ownership } from './schedule.test-support.js';
 
 /**

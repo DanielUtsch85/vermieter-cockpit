@@ -49,8 +49,12 @@ const PINNED: readonly (readonly [string, number, string])[] = [
   // `evidenceYearCounts` FROM_JANUARY, `thresholdYears` FROM_FIRST_YEAR, `lateEvidenceRelease.declaredAfa`,
   // `declaredAfaDiffers`, the source; `subsequentCostRate.shorterLife` REMAINING_USEFUL_LIFE and `partsBeforeSwitch`.
   // Recording is still disabled. Before: @1 e7cc8abb…5fce, @2 b7cd96ab…33d8 (the counter-check below recomputes both).
-  ['DE_AFA_BUILDING_LINEAR', 1, 'faf89a3f6c7f887429c55513b15c0e63424d006d75d767267d69328bcc7f5d87'],
-  ['DE_AFA_BUILDING_LINEAR', 2, 'cae4d35f4c1927c41ade1b9019f5cf90cd153a98dd1978fcd54e3166a57736f8'],
+  // Again for @1 and @2 for §59I (VC-X-102; Entscheidung des Projektinhabers, 2026-12-15, replacing §59G open question
+  // 2's January rule before the first enablement): `evidenceYearCounts` FROM_VALUATION_MONTH, the new `switchNotBefore`,
+  // `lastMonthFrom` and `lateDocument`, `lateEvidenceRelease.firstOpenYear`, the source. Recording is still disabled.
+  // Before: @1 faf89a3f…5d87, @2 cae4d35f…36f8 (the counter-check below recomputes both).
+  ['DE_AFA_BUILDING_LINEAR', 1, '291529458ebb2875aab8de2ae90e496bf56ef9dbfb27d1cfd3848abba48e9ceb'],
+  ['DE_AFA_BUILDING_LINEAR', 2, '1e2d671ef5ef335766ad000eefa85456c40c4e9382f99dff21c69a1b14d719e1'],
   ['DE_AFA_MOVABLE_LINEAR', 1, '85d929633060b63636187e42a65e5856bdc58c65f86bd1ae22284a8278b1f06a'],
   // A Phase-7 rule, pinned from §59D on (VC-X-42; §59D open question 3, decided by the owner on 2026-11-01): changed in
   // place by the parameter `costClassification` (Prüfbericht 2026-11-01, Fragen 10 und 24, mündlich bestätigt durch den
@@ -148,8 +152,50 @@ describe('the frozen rule versions (§60)', () => {
     expect(hash({ ...v, effectiveTo: '2040-01-01' as BusinessDate })).toBe(hash(v));
   });
 
+  /** §59I: the building rule as §59G Part 2 left it: §59I's parameters taken out, the January rule and the source back. */
+  const before59IOf = (rule: typeof DE_AFA_BUILDING_LINEAR_V2) => {
+    const { switchNotBefore, lastMonthFrom, lateDocument, ...shorter } = rule.parameters.shorterUsefulLife;
+    void [switchNotBefore, lastMonthFrom, lateDocument];
+    const { firstOpenYear, ...release } = shorter.lateEvidenceRelease;
+    void firstOpenYear;
+    return {
+      ...rule,
+      parameters: {
+        ...rule.parameters,
+        shorterUsefulLife: {
+          ...shorter,
+          evidenceYearCounts: 'FROM_JANUARY',
+          lateEvidenceRelease: release,
+          source:
+            'Prüfbericht 2026-11-01, Frage 8 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); Entscheidungen des Projektinhabers vom 2026-11-02 (api-design §59G Teil 1 und Teil 2: Fragen 2, 3, 4, 5, 8, 11)',
+        },
+      },
+    } as unknown as typeof rule;
+  };
+
+  it('counter-check of VC-X-102 (§59I): the building rules with §59G Part 2’s values had the former pinned hashes, and each §59I value moves the hash', () => {
+    expect(ruleVersionHash(before59IOf(DE_AFA_BUILDING_LINEAR_V1), sha256Fingerprinter)).toBe(
+      'faf89a3f6c7f887429c55513b15c0e63424d006d75d767267d69328bcc7f5d87',
+    );
+    expect(ruleVersionHash(before59IOf(DE_AFA_BUILDING_LINEAR_V2), sha256Fingerprinter)).toBe(
+      'cae4d35f4c1927c41ade1b9019f5cf90cd153a98dd1978fcd54e3166a57736f8',
+    );
+    const v = DE_AFA_BUILDING_LINEAR_V2;
+    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
+    const shorter = v.parameters.shorterUsefulLife;
+    for (const changed of [
+      { ...shorter, evidenceYearCounts: 'FROM_JANUARY' as const },
+      { ...shorter, switchNotBefore: 'NONE' as const },
+      { ...shorter, lateDocument: 'NONE' as const },
+      { ...shorter, lateEvidenceRelease: { ...shorter.lateEvidenceRelease, firstOpenYear: false } },
+    ]) {
+      expect(hash({ ...v, parameters: { ...v.parameters, shorterUsefulLife: changed } })).not.toBe(hash(v));
+    }
+  });
+
   /** §59G: the building rule as Part 1 (#238, #244) left it: Part 2's parameters taken out, the values and source back. */
-  const part1Of = (rule: typeof DE_AFA_BUILDING_LINEAR_V2) => {
+  const part1Of = (current: typeof DE_AFA_BUILDING_LINEAR_V2) => {
+    const rule = before59IOf(current);
     const { residualValue, evidenceYearCounts, thresholdYears, declaredAfaDiffers, ...shorter } = rule.parameters.shorterUsefulLife;
     void [residualValue, evidenceYearCounts, thresholdYears, declaredAfaDiffers];
     const { declaredAfa, ...release } = shorter.lateEvidenceRelease;
@@ -180,7 +226,7 @@ describe('the frozen rule versions (§60)', () => {
     const shorter = v.parameters.shorterUsefulLife;
     for (const changed of [
       { ...shorter, fromEvidenceYear: 'NOT_COMPUTABLE' as const },
-      { ...shorter, evidenceYearCounts: 'FROM_VALUATION_MONTH' as const },
+      { ...shorter, evidenceYearCounts: 'FROM_JANUARY' as const },
       { ...shorter, lateEvidenceRelease: { ...shorter.lateEvidenceRelease, declaredAfa: 'NOT_REQUIRED' as const } },
     ]) {
       expect(hash({ ...v, parameters: { ...v.parameters, shorterUsefulLife: changed } })).not.toBe(hash(v));

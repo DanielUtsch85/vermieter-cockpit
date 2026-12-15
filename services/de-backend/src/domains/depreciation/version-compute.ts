@@ -8,6 +8,7 @@ import { buildingRuleOn } from './rate.js';
 import { accumulateMonths } from './purchase-tenure.js';
 import { nominalMonths, type Part, type ResidualPlan, type Work } from './purchase-work.js';
 import { heldAtSwitch } from './residual-value.js';
+import { switchPlanOf } from './shorter-life.js';
 import { AFA_BUILDING_LINEAR, type BuildingLinearParameters } from './rules/de-afa-building-linear.js';
 import { RANGE_MAX_YEAR } from './schedule-model.js';
 import { entriesOf } from './version-inputs.js';
@@ -74,20 +75,29 @@ export function rebuildWorks(inputs: VersionInputs, registry: RuleRegistry): { r
 function purchaseWork(c: VersionComponent, registry: RuleRegistry, completionYear: number | null, supportedYear: number): Work {
   const start = c.start.date as BusinessDate;
   const firstMonth = monthOf(`${c.start.month as string}-01` as BusinessDate);
-  // §59G: a stored shorter life applies from the start, or (Part 2) from its Stichtag's switch when that lies after the
-  // first year: the stored valuation date re-derives the case, `S` and `L` under the registry's `evidenceYearCounts`.
-  // A recorded component is computable, so its late evidence was released and its declared AfA matched. No type cast.
+  // §59G/§59I: a stored shorter life applies from the start, or from its switch `S` through `L`: the stored Stichtag, the
+  // document's date and the first open year re-derive both under the registry's parameters (`switchPlanOf`, the same
+  // function the schedule uses). A recorded component is computable, so its release was complete and its declared AfA
+  // matched. No type cast.
   const years = c.rate.kind === 'SHORTER_USEFUL_LIFE' ? c.rate.usefulLifeYears : null;
   const valuationDate = c.acquisition?.shorterLifeValuationDate ?? null;
   const firstYear = Math.floor(firstMonth / 12);
   const versions = registry.versions(AFA_BUILDING_LINEAR) as readonly RuleVersion<BuildingLinearParameters>[];
-  const counts = (buildingRuleOn(registry, firstYear) ?? versions[versions.length - 1])?.parameters.shorterUsefulLife.evidenceYearCounts;
+  const shorterParameters = (buildingRuleOn(registry, firstYear) ?? versions[versions.length - 1])?.parameters.shorterUsefulLife;
+  const plan =
+    years === null || valuationDate === null || shorterParameters === undefined
+      ? null
+      : switchPlanOf({
+          firstMonth,
+          valuationDate,
+          evidenceDate: c.acquisition?.shorterLifeEvidenceDate ?? valuationDate,
+          firstOpenYear: c.acquisition?.shorterLifeFirstOpenYear ?? null,
+          usefulLifeYears: years,
+          parameters: shorterParameters,
+        });
   const residual: ResidualPlan | null =
-    years !== null && valuationDate !== null && yearOfDate(valuationDate) > firstYear
-      ? (() => {
-          const switchMonth = counts === 'FROM_VALUATION_MONTH' ? monthOf(valuationDate) : yearOfDate(valuationDate) * 12;
-          return { switchMonth, lastMonth: switchMonth + 12 * years - 1, fromYear: yearOfDate(valuationDate), usefulLifeYears: years };
-        })()
+    plan !== null && plan.kind === 'SWITCH' && years !== null
+      ? { switchMonth: plan.switchMonth, lastMonth: plan.lastMonth, fromYear: Math.floor(plan.switchMonth / 12), usefulLifeYears: years }
       : null;
   const entry: RateEntry | undefined =
     years !== null && residual === null

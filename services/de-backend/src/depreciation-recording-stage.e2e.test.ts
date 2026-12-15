@@ -91,6 +91,7 @@ describe.skipIf(databaseUrl === undefined)('release stages for recording (VC-X-4
       reviewState,
       advisorPartyId: null,
       releaseNote: null,
+      firstOpenYear: null,
       declaredAfa: [],
     },
   ];

@@ -1188,6 +1188,18 @@ Tax review of 2026-11-01, questions 8 and 9 (mündlich bestätigt durch den Steu
 | **The rule in place:** `@1` and `@2` identical; the pinned hashes updated explicitly, a counter-check recomputing Part 1's; each Part 2 value moves the hash | `domains/tax-rules/registry.test.ts` "DE_AFA_BUILDING_LINEAR: §59G Parts 1 and 2 (VC-X-41) …"; FRZ "counter-check of VC-X-41 Part 2 (§59G): …", "%s@%i keeps its pinned hash" |
 | **History, money, Realm isolation:** no cash, split, classification, purchase or Ownership row changed; one AuditRecord per amend with the declared AfA | SLE "a Stichtag in the first year, moved after it …" |
 
+## 53A. The switch at the Stichtag, not before the first open year (VC-X-102, api-design §59I)
+
+The owner's decisions of 2026-12-15 on §59I (Entscheidung des Projektinhabers, 2026-12-15). `SOY` = `domains/depreciation/schedule-switch-open-year.test.ts`, `FOY` = `infrastructure/postgres/depreciation-first-open-year-schema.test.ts`; `SLE`, `SVR`, `FRZ` as in §53.
+
+| Invariant | Tests |
+|---|---|
+| **The switch month:** `S = max(B, January of O)`, `B = F` for a Stichtag in or before the first year, else the Stichtag's month; `L = B + 12·n − 1`, not moved by `O`; `FROM_START` exactly when `S = F`; no January rule; the residual value at the end of `S − 1` | SOY (the example's columns, `O` = 2025, `FROM_START` for a Stichtag later in the first year) |
+| **The first open year is part of the release:** missing on a late Stichtag or a late document → `SHORTER_USEFUL_LIFE_RELEASE_MISSING` naming `FIRST_OPEN_YEAR` before `DECLARED_AFA`; never read as "all open"; `S > L` → `SHORTER_USEFUL_LIFE_ENDED_BEFORE_OPEN_YEAR`, amounts `null` | SOY; SLE |
+| **The declared AfA through `year(S) − 1`**; `SHORTER_LIFE_YEAR_CLOSED` informative on the years from the Stichtag (or `Y1`) through `O − 1`, never on `O` | SOY |
+| **The field at the boundary and in the database (0080):** 1900–2999; `422 FIRST_OPEN_YEAR_OUT_OF_RANGE` outside the contract year … current year + 1, nothing written; a change resets the review state; `up` / `down` refused as stated; no backfill | FOY; SLE |
+| **Recorded versions:** `firstOpenYear` and a late document's date in the stored inputs and the fingerprint from the first year; read back, they recompute the entries | SOY; SVR; FRZ (the pinned hashes, explicitly updated) |
+
 ## Keeping this current
 
 A new invariant gets a schema-level test when the schema can express it, a

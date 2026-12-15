@@ -162,11 +162,25 @@ export interface ShorterUsefulLifeParameters {
    */
   readonly residualValue: 'CARRIED_FORWARD_ROUNDED';
   /**
-   * The switch month (§59G open question 2; Entscheidung des Projektinhabers, 2026-11-02): January of the Stichtag's year,
-   * whole years through December of `YE + n − 1` (`FROM_JANUARY`); `FROM_VALUATION_MONTH` (the Stichtag's month, `12·n`
-   * months) is the alternative, kept testable.
+   * The base month of a late evidence: the Stichtag's month (`FROM_VALUATION_MONTH`; §59I rule 3, Entscheidung des
+   * Projektinhabers, 2026-12-15: „keine Januar-Regel“); `FROM_JANUARY` (January of the Stichtag's year, the decision of
+   * 2026-11-02 that §59I replaces) stays implemented for the test registry of §59G.
    */
   readonly evidenceYearCounts: 'FROM_JANUARY' | 'FROM_VALUATION_MONTH';
+  /**
+   * §59I (VC-X-102; Entscheidung des Projektinhabers, 2026-12-15): the switch never lies before January of the entry's
+   * first open year (`FIRST_OPEN_YEAR`: `S = max(B, January of O)`, `B` the base month); `NONE` switches at `B` (the
+   * figures of `FROM_VALUATION_MONTH` before §59I, kept for a test registry).
+   */
+  readonly switchNotBefore: 'FIRST_OPEN_YEAR' | 'NONE';
+  /** §59I rule 4: the last month `L = B + 12·n − 1`, counted from the base month, never from a held-back switch. */
+  readonly lastMonthFrom: 'STICHTAG';
+  /**
+   * §59I rule 2 (open question 3): an entry whose document is dated after the component's first year needs the release of
+   * a late evidence even when its Stichtag lies in the first year (`FIRST_YEAR_BY_DOCUMENT_DATE`); `NONE` keeps it
+   * `FROM_START` whatever the document's date (before §59I).
+   */
+  readonly lateDocument: 'FIRST_YEAR_BY_DOCUMENT_DATE' | 'NONE';
   /**
    * The threshold for a late evidence (§59G open question 4; Entscheidung des Projektinhabers, 2026-11-02): the useful life
    * from the component's first year, `(YE − Y1) + n`, below the band's `shorterThanYears` (§ 7 Abs. 4 S. 2 EStG).
@@ -177,13 +191,18 @@ export interface ShorterUsefulLifeParameters {
    * names what counts as the evidence: the entry's own `evidence.documentReference` only, never the asset's
    * `sourceReferences` (Entscheidung des Projektinhabers, 2026-11-02, 238-3); `NOT_REQUIRED` asks for none.
    * `declaredAfa` (Entscheidung des Projektinhabers, 2026-11-02, open question 11): each owner's cumulative AfA declared
-   * per the tax assessments through `YE − 1`, with its evidence reference (`PER_OWNER_THROUGH_YEAR_BEFORE`).
+   * per the tax assessments through `year(S) − 1` (§59I rule 6), with its evidence reference (`PER_OWNER_THROUGH_YEAR_BEFORE`).
    */
   readonly lateEvidenceRelease: {
     readonly reviewState: string;
     readonly evidence: 'ENTRY_DOCUMENT_REFERENCE' | 'NOT_REQUIRED';
     readonly releaseNote: boolean;
     readonly declaredAfa: 'PER_OWNER_THROUGH_YEAR_BEFORE' | 'NOT_REQUIRED';
+    /**
+     * §59I (Entscheidung des Projektinhabers, 2026-12-15, open question 1 with the addition): the entry's first open year
+     * (`firstOpenYear`) is mandatory in the release; DE does not check it.
+     */
+    readonly firstOpenYear: boolean;
   };
   /** A declared AfA other than the computed one: the owner's years from the Stichtag's year not computed (`DECLARED_AFA_DIFFERS`). */
   readonly declaredAfaDiffers: 'NOT_COMPUTABLE';
@@ -210,7 +229,7 @@ const CONFIRMED = 'Prüfbericht 01.11.2026, mündlich bestätigt durch den Steue
 /** The parameters both versions share (§59A); only the bands and `verified` differ. */
 /** §59G (VC-X-41): Prüfbericht Frage 8 and the owner's decisions of 2026-11-02 (Part 1 and Part 2). */
 const SHORTER_LIFE_SOURCE =
-  'Prüfbericht 2026-11-01, Frage 8 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); Entscheidungen des Projektinhabers vom 2026-11-02 (api-design §59G Teil 1 und Teil 2: Fragen 2, 3, 4, 5, 8, 11)';
+  'Prüfbericht 2026-11-01, Frage 8 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); Entscheidungen des Projektinhabers vom 2026-11-02 (api-design §59G Teil 1 und Teil 2: Fragen 2, 3, 4, 5, 8, 11); Entscheidung des Projektinhabers vom 2026-12-15 (api-design §59I: Umstellung zum Stichtag, frühestens im ersten offenen Jahr)';
 
 const COMMON = {
   // §59G Parts 1 and 2 (VC-X-41), taken into both versions in place before the first productive enablement (§60 open
@@ -224,13 +243,17 @@ const COMMON = {
     evidenceBeforeContractYear: 'NOT_COMPUTABLE',
     fromEvidenceYear: 'RESIDUAL_OVER_REMAINING_LIFE',
     residualValue: 'CARRIED_FORWARD_ROUNDED',
-    evidenceYearCounts: 'FROM_JANUARY',
+    evidenceYearCounts: 'FROM_VALUATION_MONTH',
+    switchNotBefore: 'FIRST_OPEN_YEAR',
+    lastMonthFrom: 'STICHTAG',
+    lateDocument: 'FIRST_YEAR_BY_DOCUMENT_DATE',
     thresholdYears: 'FROM_FIRST_YEAR',
     lateEvidenceRelease: {
       reviewState: 'ADVISOR_CONFIRMED',
       evidence: 'ENTRY_DOCUMENT_REFERENCE',
       releaseNote: true,
       declaredAfa: 'PER_OWNER_THROUGH_YEAR_BEFORE',
+      firstOpenYear: true,
     },
     declaredAfaDiffers: 'NOT_COMPUTABLE',
     source: SHORTER_LIFE_SOURCE,

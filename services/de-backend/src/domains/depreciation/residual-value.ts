@@ -15,7 +15,7 @@ import { declaredAfaOf } from './shorter-life.js';
  *   the sold fraction's, which keeps it (P8-D8), so `R_i` is not the held part's residual: **still not supported**,
  *   `SHORTER_USEFUL_LIFE_RESIDUAL_NOT_SUPPORTED` with `cause: SHARE_REDUCED_BEFORE_SWITCH` (the conservative reading);
  * - otherwise the release: the entry's own conditions (`ADVISOR_CONFIRMED`, its evidence, its release note) and the
- *   owner's declared AfA through `YE − 1` (`DECLARED_AFA`), missing ones named by `SHORTER_USEFUL_LIFE_RELEASE_MISSING`;
+ *   owner's declared AfA through `year(S) − 1` (`DECLARED_AFA`; §59I), missing ones named by `SHORTER_USEFUL_LIFE_RELEASE_MISSING`;
  *   a declared AfA other than the computed one, to the cent, is `DECLARED_AFA_DIFFERS` (both amounts). Each stops that
  *   owner's years from `YE` only; the other owners and the years before `YE` stand.
  */
@@ -61,10 +61,14 @@ export function residualStopOf(w: Work, p: Part, parameters: BuildingLinearParam
   }
   const reasons: Flag[] = [];
   const declared = declaredAfaOf(entry, p.ownerPartyId, fromYear);
+  // §59I: without the first open year `S` is not known, so neither is the year the declared AfA runs through: the owner's
+  // declared AfA is then named missing only when none is recorded for any year, and no comparison is made before.
+  const switchKnown = !c.releaseMissing.includes('FIRST_OPEN_YEAR');
   const declaredRequired = (parameters?.shorterUsefulLife.lateEvidenceRelease.declaredAfa ?? 'PER_OWNER_THROUGH_YEAR_BEFORE') !== 'NOT_REQUIRED';
-  const missing = [...c.releaseMissing, ...(declaredRequired && declared === undefined ? ['DECLARED_AFA'] : [])];
+  const declaredMissing = switchKnown ? declared === undefined : !(entry.declaredAfa ?? []).some((r) => r.partyId === p.ownerPartyId);
+  const missing = [...c.releaseMissing, ...(declaredRequired && declaredMissing ? ['DECLARED_AFA'] : [])];
   if (missing.length > 0) reasons.push({ code: 'SHORTER_USEFUL_LIFE_RELEASE_MISSING', details: { acquisitionId, missing } });
-  if (declared !== undefined) {
+  if (declared !== undefined && switchKnown) {
     const computed = shownCumulativeCents(p, fromYear - 1);
     // Equal to the cent, never within a tolerance: DE corrects neither amount and picks neither (open question 11).
     if (centsOf(declared.amount) !== computed) {

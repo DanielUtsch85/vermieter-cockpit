@@ -1,16 +1,14 @@
 import type { AuditActor, BusinessDate, RuleRef, VersionConflict } from '../../shared/index.js';
-import { declaredAfaKey, sortedDeclaredAfa, type DeclaredAfa, type DeclaredAfaRefusal, type ValuationDateRefusal } from './shorter-life-entry.js';
-export {
-  MAX_DECLARED_AFA,
-  MAX_DECLARED_AFA_REFERENCE_LENGTH,
-  declaredAfaRefusal,
-  declaredPartiesOf,
+import {
+  declaredAfaKey,
   sortedDeclaredAfa,
-  valuationDateAfterEvidence,
   type DeclaredAfa,
   type DeclaredAfaRefusal,
+  type FirstOpenYearRefusal,
   type ValuationDateRefusal,
 } from './shorter-life-entry.js';
+// The shorter-life entry's own checks and types (§59G Part 2, §59I) live in `shorter-life-entry.ts`.
+export * from './shorter-life-entry.js';
 import { componentIdOf, sameItem, type ItemRef } from './capitalized-item.js';
 import {
   changedPurchaseMethods,
@@ -96,6 +94,12 @@ export interface ShorterUsefulLife {
   readonly releaseNote: string | null;
   /** §59G Part 2: each owner's declared AfA through `YE − 1` (`declared-afa.ts`), `[]` for none; a fact of the entry. */
   readonly declaredAfa: readonly DeclaredAfa[];
+  /**
+   * §59I (VC-X-102; Entscheidung des Projektinhabers, 2026-12-15): the first assessment year that, by the release, is
+   * still open under procedural law; the switch never lies before its January. Mandatory in the release of a late
+   * evidence or a late document, never checked by DE; `null` for none. A fact of the entry: a change resets the review state.
+   */
+  readonly firstOpenYear: number | null;
 }
 
 /** §59G: 1–500 characters. */
@@ -179,6 +183,7 @@ export function assetFingerprint(asset: NewDepreciationAsset): string {
       e.advisorPartyId,
       e.releaseNote,
       declaredAfaKey(e.declaredAfa),
+      e.firstOpenYear,
     ]),
     asset.notes,
     sortedEntries(asset.purchaseMethods).map(purchaseMethodFingerprint),
@@ -204,6 +209,8 @@ export interface UsefulLifeAmendment {
   readonly releaseNote?: string | null;
   /** §59G Part 2: the whole entry is named, so an omitted declared AfA is none. */
   readonly declaredAfa?: readonly DeclaredAfa[];
+  /** §59I: the whole entry is named, so an omitted first open year is none. */
+  readonly firstOpenYear?: number | null;
 }
 
 /** The fields an amend names; an omitted one keeps its value. */
@@ -274,7 +281,8 @@ const sameEntry = (a: ShorterUsefulLife, b: ShorterUsefulLife) =>
   a.reviewState === b.reviewState &&
   a.advisorPartyId === b.advisorPartyId &&
   a.releaseNote === b.releaseNote &&
-  declaredAfaKey(a.declaredAfa) === declaredAfaKey(b.declaredAfa);
+  declaredAfaKey(a.declaredAfa) === declaredAfaKey(b.declaredAfa) &&
+  a.firstOpenYear === b.firstOpenYear;
 
 /**
  * The entry an amend leaves: a changed fact takes the state the body gives (default `UNREVIEWED`); an unchanged one
@@ -284,13 +292,22 @@ const sameEntry = (a: ShorterUsefulLife, b: ShorterUsefulLife) =>
 function nextEntry(current: ShorterUsefulLife | undefined, named: UsefulLifeAmendment): ShorterUsefulLife {
   const releaseNote = named.releaseNote ?? null;
   const declaredAfa = sortedDeclaredAfa(named.declaredAfa ?? []);
+  const firstOpenYear = named.firstOpenYear ?? null;
   const factsChanged =
     current === undefined ||
     current.usefulLifeYears !== named.usefulLifeYears ||
     !sameShorterEvidence(current.evidence, named.evidence) ||
     current.releaseNote !== releaseNote ||
-    declaredAfaKey(current.declaredAfa) !== declaredAfaKey(declaredAfa);
-  const facts = { acquisitionId: named.acquisitionId, usefulLifeYears: named.usefulLifeYears, evidence: named.evidence, releaseNote, declaredAfa };
+    declaredAfaKey(current.declaredAfa) !== declaredAfaKey(declaredAfa) ||
+    current.firstOpenYear !== firstOpenYear;
+  const facts = {
+    acquisitionId: named.acquisitionId,
+    usefulLifeYears: named.usefulLifeYears,
+    evidence: named.evidence,
+    releaseNote,
+    declaredAfa,
+    firstOpenYear,
+  };
   if (factsChanged || named.reviewState !== undefined) {
     return { ...facts, reviewState: named.reviewState ?? 'UNREVIEWED', advisorPartyId: named.advisorPartyId ?? null };
   }
@@ -437,6 +454,7 @@ export type CreateAssetRefusal =
   | { readonly kind: 'ACQUISITION_CANCELLED'; readonly acquisitionId: string }
   | ValuationDateRefusal
   | DeclaredAfaRefusal
+  | FirstOpenYearRefusal
   | ItemRefusal;
 
 /** Steps 4–5 of a separate asset's create and amend (§59B), each check over all items, in this order. */

@@ -6,12 +6,13 @@ import type { ScheduleAcquisition, ScheduleInput } from './schedule.js';
 import { A, B, C, W, acquisition, asset, capitalized, day, eur, life, ownership } from './schedule.test-support.js';
 import {
   amount,
+  before59I,
   codes,
   component,
   derive as deriveWith,
   ownerIn,
   part1Registry,
-  registry as REGISTRY,
+  registry59G,
   withParameters,
   yearOf,
 } from './schedule-purchase.test-support.js';
@@ -73,12 +74,14 @@ const rows = (input: ScheduleInput, reg = part1Registry) =>
   component(derive(input, reg)).years.map((y) => [y.year, amount(ownerIn(y, A)?.amount), amount(ownerIn(y, B)?.amount), y.calculationStatus]);
 
 describe('the case of an entry, on its Stichtag (§59G Part 1, pure)', () => {
-  const parameters = DE_AFA_BUILDING_LINEAR_V2.parameters.shorterUsefulLife;
+  // §59G before §59I: the pure case under the values §59I replaced (`before59I`); §59I is `schedule-switch-open-year.test.ts`.
+  const parameters = before59I(DE_AFA_BUILDING_LINEAR_V2.parameters).shorterUsefulLife;
+  /** The first month April of `firstYear` (the example's transfer 2024-04-01). */
   const judge = (valuationDate: string | null, contractDate = '2024-02-10', firstYear: number | null = 2024, entry: Partial<ShorterUsefulLife> = {}) =>
     shorterLifeCaseOf({
       entry: gutachten(valuationDate, entry),
       contractDate: day(contractDate),
-      firstYear,
+      firstMonth: firstYear === null ? null : firstYear * 12 + 3,
       parameters,
       thresholdOf: () => 50,
     });
@@ -134,7 +137,7 @@ describe('the case of an entry, on its Stichtag (§59G Part 1, pure)', () => {
       shorterLifeCaseOf({
         entry: gutachten(valuationDate, { evidence: { ...gutachten(null).evidence, date: day('2024-05-01'), valuationDate: day(valuationDate) } }),
         contractDate: day('2024-02-10'),
-        firstYear: 2024,
+        firstMonth: 2024 * 12 + 3,
         parameters,
         thresholdOf: () => 50,
       });
@@ -215,12 +218,12 @@ describe('the purchase under Part 1 (§59G "Example", the Part 1 column)', () =>
     const named = derive({ ...example([entry]), asset: asset({ buildingCompletionYear: 1965, shorterUsefulLives: [entry], sourceReferences: ['Gutachten'] }) });
     expect(ownerIn(yearOf(component(named), 2027), A)?.reasons[1]?.details['missing']).toEqual(['ADVISOR_CONFIRMED', 'EVIDENCE', 'RELEASE_NOTE']);
     // The release is the rule's parameter, never a constant: a test registry that asks for a user's CONFIRMED only.
-    const userRelease = withParameters((p) => ({
-      ...p,
+    const userRelease = withParameters((q) => ({
+      ...before59I(q),
       shorterUsefulLife: {
-        ...p.shorterUsefulLife,
+        ...before59I(q).shorterUsefulLife,
         fromEvidenceYear: 'NOT_COMPUTABLE',
-        lateEvidenceRelease: { reviewState: 'CONFIRMED', evidence: 'NOT_REQUIRED', releaseNote: false, declaredAfa: 'NOT_REQUIRED' },
+        lateEvidenceRelease: { reviewState: 'CONFIRMED', evidence: 'NOT_REQUIRED', releaseNote: false, declaredAfa: 'NOT_REQUIRED', firstOpenYear: false },
       },
     }));
     expect(codes(ownerIn(yearOf(component(derive(example([entry]), userRelease)), 2027), A)?.reasons ?? [])).toEqual([
@@ -262,14 +265,16 @@ describe('the purchase under Part 1 (§59G "Example", the Part 1 column)', () =>
     // Review of #238: the cautious branch of `shorterLifeCaseOf` (`shorterThanYears === null`). A test registry whose
     // version from 2027 has no band for 1965: the threshold of the Stichtag's year cannot be read, so the years from it
     // stay not computed (never the band with USEFUL_LIFE_NOT_SHORTER).
-    const v2 = { ...DE_AFA_BUILDING_LINEAR_V2, effectiveTo: '2027-01-01' as BusinessDate };
+    // §59G before §59I: the January rule's values (`before59I`).
+    const v1 = { ...DE_AFA_BUILDING_LINEAR_V1, parameters: before59I(DE_AFA_BUILDING_LINEAR_V1.parameters) };
+    const v2 = { ...DE_AFA_BUILDING_LINEAR_V2, parameters: before59I(DE_AFA_BUILDING_LINEAR_V2.parameters), effectiveTo: '2027-01-01' as BusinessDate };
     const v3 = {
       ...DE_AFA_BUILDING_LINEAR_V2,
       version: 3,
       effectiveFrom: '2027-01-01' as BusinessDate,
-      parameters: { ...DE_AFA_BUILDING_LINEAR_V2.parameters, bands: DE_AFA_BUILDING_LINEAR_V2.parameters.bands.filter((b) => b.band !== 'B') },
+      parameters: { ...v2.parameters, bands: DE_AFA_BUILDING_LINEAR_V2.parameters.bands.filter((b) => b.band !== 'B') },
     };
-    const noBand = new RuleRegistry([DE_AFA_BUILDING_LINEAR_V1, v2, v3]);
+    const noBand = new RuleRegistry([v1, v2, v3]);
     const c = component(derive(example([gutachten('2027-05-20', RELEASED)]), noBand));
     // The years from 2027 are blocked anyway (NO_APPLICABLE_RULE); the case itself stays a shorter life from its year.
     expect([c.status, codes(c.reasons)]).toEqual(['NOT_COMPUTABLE', ['NO_APPLICABLE_RULE']]);
@@ -290,8 +295,8 @@ describe('the purchase under Part 1 (§59G "Example", the Part 1 column)', () =>
     const pure = shorterLifeCaseOf({
       entry: gutachten('2027-05-20', RELEASED),
       contractDate: day('2024-02-10'),
-      firstYear: 2024,
-      parameters: DE_AFA_BUILDING_LINEAR_V2.parameters.shorterUsefulLife,
+      firstMonth: 2024 * 12 + 3,
+      parameters: before59I(DE_AFA_BUILDING_LINEAR_V2.parameters).shorterUsefulLife,
       thresholdOf: (year) => (year >= 2027 ? null : 50),
     });
     expect(pure).toMatchObject({ kind: 'FROM_EVIDENCE_YEAR', fromYear: 2027, shorter: true, shorterThanYears: null });
@@ -396,7 +401,8 @@ describe('later costs on such a purchase (§59G Part 1 "Later costs")', () => {
 
 describe('the recorded inputs and the fingerprint (§60, §59G)', () => {
   it('a FROM_START component stores its Stichtag; a moved Stichtag changes the fingerprint from the first year; a band component has none', () => {
-    const inputs = (entries: readonly ShorterUsefulLife[], reg = REGISTRY) => live(example(entries), reg, 2040).inputs;
+    // §59G before §59I (the January rule's test registry); §59I's inputs are `schedule-switch-open-year.test.ts`.
+    const inputs = (entries: readonly ShorterUsefulLife[], reg = registry59G) => live(example(entries), reg, 2040).inputs;
     const stored = inputs([gutachten('2024-11-30')]).components[0]?.acquisition;
     expect(stored?.shorterLifeValuationDate).toBe('2024-11-30');
     expect(inputs([]).components[0]?.acquisition).not.toHaveProperty('shorterLifeValuationDate');
@@ -406,8 +412,13 @@ describe('the recorded inputs and the fingerprint (§60, §59G)', () => {
     const a = inputs([gutachten('2024-11-30')]);
     const b = inputs([gutachten('2024-06-01')]);
     expect(inputFingerprint(a, 2024, identity)).not.toBe(inputFingerprint(b, 2024, identity));
-    // Counter-check: the same Stichtag, the same fingerprint (the document's date is not an input).
-    const c = inputs([gutachten('2024-11-30', { evidence: { ...gutachten(null).evidence, date: day('2025-01-01'), valuationDate: day('2024-11-30') } })]);
-    expect(inputFingerprint(a, 2030, identity)).toBe(inputFingerprint(c, 2030, identity));
+    // Counter-check: the same Stichtag, the same fingerprint, when the document is of the first year (its date decides
+    // nothing); a document after the first year is an input from it (§59I rule 2, a late document).
+    const ofFirstYear = (date: string) =>
+      inputs([gutachten('2024-11-30', { evidence: { ...gutachten(null).evidence, date: day(date), valuationDate: day('2024-11-30') } })]);
+    expect(inputFingerprint(ofFirstYear('2024-11-30'), 2030, identity)).toBe(inputFingerprint(ofFirstYear('2024-12-31'), 2030, identity));
+    expect(ofFirstYear('2024-12-31').components[0]?.acquisition).not.toHaveProperty('shorterLifeEvidenceDate');
+    expect(a.components[0]?.acquisition?.shorterLifeEvidenceDate).toBe('2027-06-15');
+    expect(inputFingerprint(ofFirstYear('2025-01-01'), 2024, identity)).not.toBe(inputFingerprint(a, 2024, identity));
   });
 });

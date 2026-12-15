@@ -155,6 +155,7 @@ export function useDepreciationAssetDatabase(name: `${string}_test`) {
     reviewState: 'UNREVIEWED',
     advisorPartyId: null,
     releaseNote: null,
+    firstOpenYear: null,
     declaredAfa: [],
     ...overrides,
   });

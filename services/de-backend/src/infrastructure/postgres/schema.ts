@@ -873,6 +873,11 @@ export interface DepreciationAssetUsefulLifeTable {
    * (`amount` a decimal string); `[]` for none.
    */
   declared_afa: ColumnType<DeclaredAfaRow[], string | undefined, string>;
+  /**
+   * VC-X-102 (api-design §59I): the first assessment year still open by the release; `NULL` for none (no backfill: a value
+   * would be a statement nobody made). Checked against the contract year and today by the command, a plain year here.
+   */
+  first_open_year: ColumnType<number | null, number | null | undefined, number | null>;
 }
 
 export interface DeclaredAfaRow {

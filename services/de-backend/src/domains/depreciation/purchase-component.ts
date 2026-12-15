@@ -109,6 +109,19 @@ export function componentOf(
     if (ruleOfYear !== undefined && !isRateVerified(ruleOfYear.parameters, rateOfThisYear?.kind === 'SHORTER_USEFUL_LIFE')) {
       flags.push({ code: 'HISTORICAL_RULE_TO_VERIFY', details: { ruleCode: ruleOfYear.ruleCode, version: ruleOfYear.version } });
     }
+    // §59I (Entscheidung des Projektinhabers, 2026-12-15, question 6): a year between the Stichtag and the first open year
+    // is closed by the release; the AfA so far stays, and the residual value from the first open year follows it.
+    const closed = w.shorterLife.kind === 'FROM_EVIDENCE_YEAR' && w.shorterLife.shorter ? w.shorterLife.closedYears : null;
+    if (closed !== null && year >= closed.from && year <= closed.to) {
+      flags.push({
+        code: 'SHORTER_LIFE_YEAR_CLOSED',
+        details: {
+          acquisitionId: w.acquisition.id,
+          valuationDate: w.shorterLife.kind === 'FROM_EVIDENCE_YEAR' ? w.shorterLife.entry.evidence.valuationDate : null,
+          firstOpenYear: closed.firstOpenYear,
+        },
+      });
+    }
     const disposal = p.disposals.get(year);
     if (disposal !== undefined && ruleOfYear !== undefined && !ruleOfYear.parameters.end.disposal.verified)
       flags.push({ code: 'DISPOSAL_YEAR_TO_VERIFY', details: disposal });

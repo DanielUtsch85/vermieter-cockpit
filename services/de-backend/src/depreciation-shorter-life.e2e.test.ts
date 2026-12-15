@@ -102,7 +102,7 @@ describe.skipIf(databaseUrl === undefined)('the shorter useful life from its Sti
       ]);
       const reasons2028 = s2.components[0].years.find((y: Json) => y.year === 2028).owners[0].reasons;
       expect(reasons2028.map((r: Json) => [r.code, r.details.missing ?? null])).toEqual([
-        ['SHORTER_USEFUL_LIFE_RELEASE_MISSING', ['ADVISOR_CONFIRMED', 'EVIDENCE', 'RELEASE_NOTE', 'DECLARED_AFA']],
+        ['SHORTER_USEFUL_LIFE_RELEASE_MISSING', ['ADVISOR_CONFIRMED', 'EVIDENCE', 'RELEASE_NOTE', 'FIRST_OPEN_YEAR', 'DECLARED_AFA']],
       ]);
       // The tax-year view: 2027 unchanged against the band (the schedule is unaffected there), 2028 not available.
       expect(totalOf(await view(pr, 2027), 'AFA_BUILDING')).toBe(bandView2027);
@@ -113,7 +113,8 @@ describe.skipIf(databaseUrl === undefined)('the shorter useful life from its Sti
         [['SHORTER_USEFUL_LIFE_RELEASE_MISSING', ['SHORTER_USEFUL_LIFE_RELEASE_MISSING']]],
       ]);
 
-      // Released by the advisor with evidence and a release note: only the declared AfA per owner is still missing.
+      // Released by the advisor with evidence, a release note and the first open year (§59I: 2028, the Stichtag's year):
+      // only the declared AfA per owner is still missing.
       const advisor = await api.party('Steuerberatung S');
       const releasedEntry = (extra: Record<string, unknown> = {}) =>
         entry(w, '2028-03-01', {
@@ -126,6 +127,7 @@ describe.skipIf(databaseUrl === undefined)('the shorter useful life from its Sti
             valuationDate: '2028-03-01',
             documentReference: 'Gutachten Nr. 0000-SYN',
           },
+          firstOpenYear: 2028,
           ...extra,
         });
       const released = await amend(building, releasedEntry());
@@ -135,8 +137,10 @@ describe.skipIf(databaseUrl === undefined)('the shorter useful life from its Sti
         ['SHORTER_USEFUL_LIFE_RELEASE_MISSING', ['DECLARED_AFA']],
       ]);
 
-      // §59G Part 2: each owner's declared AfA through 2027 recorded and matching (A 1,526.40 + 3,052.80, B 1,017.60 +
-      // 2,035.20): from 2028-01 each owner's carried-forward residual value over 30 years (A 148,060.80 / 30, B 98,707.20 / 30).
+      // §59G Part 2 with §59I: each owner's declared AfA through 2027 recorded and matching (A 1,526.40 + 3,052.80, B
+      // 1,017.60 + 2,035.20): January and February 2028 at the band (A 508.80, B 339.20), from the Stichtag's month March
+      // 2028 each owner's carried-forward residual value over 360 months to February 2058 (A 147,552.00, B 98,368.00):
+      // 2028 A 508.80 + 4,098.67 = 4,607.47, B 339.20 + 2,732.44 = 3,071.64.
       const declared = (amountA: string) => [
         { partyId: a, throughYear: 2027, amount: { amount: amountA, currency: 'EUR' }, evidenceReference: 'Steuerbescheide 2026–2027 (synthetisch)' },
         { partyId: b, throughYear: 2027, amount: { amount: '3052.80', currency: 'EUR' }, evidenceReference: 'Steuerbescheide 2026–2027 (synthetisch)' },
@@ -152,10 +156,10 @@ describe.skipIf(databaseUrl === undefined)('the shorter useful life from its Sti
       expect(owners(s4).slice(0, 2)).toEqual(band.slice(0, 2));
       const amountsOf = (s: Json, year: number) =>
         s.components[0].years.find((y: Json) => y.year === year).owners.map((o: Json) => [o.ownerPartyId, o.amount?.amount ?? null]);
-      expect(Object.fromEntries(amountsOf(s4, 2028))).toEqual({ [a]: '4935.36', [b]: '3290.24' });
-      expect(s4.components[0].rate.shorterUsefulLife).toMatchObject({ method: 'FROM_EVIDENCE_YEAR', fromYear: 2028, lastMonth: '2057-12' });
-      expect(s4.components[0].years.find((y: Json) => y.year === 2028).rate).toEqual({ kind: 'SHORTER_USEFUL_LIFE', annualFraction: '97/3000' });
-      expect(totalOf(await view(pr, 2028), 'AFA_BUILDING')).toBe('8225.60');
+      expect(Object.fromEntries(amountsOf(s4, 2028))).toEqual({ [a]: '4607.47', [b]: '3071.64' });
+      expect(s4.components[0].rate.shorterUsefulLife).toMatchObject({ method: 'FROM_EVIDENCE_YEAR', fromYear: 2028, lastMonth: '2058-02' });
+      expect(s4.components[0].years.find((y: Json) => y.year === 2028).rate).toEqual({ kind: 'SHORTER_USEFUL_LIFE', annualFraction: '29/900' });
+      expect(totalOf(await view(pr, 2028), 'AFA_BUILDING')).toBe('7679.11');
       // One cent off for A: A's years from 2028 not computable (DECLARED_AFA_DIFFERS, both amounts), B's computed.
       await amend(building, releasedEntry({ declaredAfa: declared('4579.21') }));
       const s5 = await schedule(building, 'from=2028&to=2028');
@@ -171,7 +175,7 @@ describe.skipIf(databaseUrl === undefined)('the shorter useful life from its Sti
           },
         },
       ]);
-      expect(Object.fromEntries(amountsOf(s5, 2028))).toEqual({ [a]: null, [b]: '3290.24' });
+      expect(Object.fromEntries(amountsOf(s5, 2028))).toEqual({ [a]: null, [b]: '3071.64' });
       expect(s5.years[0].amount).toBeNull();
 
       // History: one AuditRecord per amend, each with the entry's old and new values; nothing overwritten.
@@ -266,7 +270,7 @@ describe.skipIf(databaseUrl === undefined)('the shorter useful life from its Sti
       422,
       {
         code: 'DECLARED_AFA_NOT_APPLICABLE',
-        message: "A declared AfA belongs only to a shorter useful life whose valuationDate lies after its Acquisition's contract year.",
+        message: "A declared AfA belongs only to a shorter useful life whose valuationDate or document date lies after its Acquisition's contract year.",
         details: { index: 0, acquisitionId: w, valuationDate: '2026-06-15', contractDate: '2026-05-20' },
       },
     ]);
@@ -350,7 +354,7 @@ describe.skipIf(databaseUrl === undefined)('the shorter useful life from its Sti
       const s = await schedule(assetId, 'from=2026&to=2028');
       const reasons2028 = s.components[0].years.find((y: Json) => y.year === 2028).owners[0].reasons;
       expect(reasons2028.map((r: Json) => [r.code, r.details.missing ?? null])).toEqual([
-        ['SHORTER_USEFUL_LIFE_RELEASE_MISSING', ['ADVISOR_CONFIRMED', 'EVIDENCE', 'RELEASE_NOTE', 'DECLARED_AFA']],
+        ['SHORTER_USEFUL_LIFE_RELEASE_MISSING', ['ADVISOR_CONFIRMED', 'EVIDENCE', 'RELEASE_NOTE', 'FIRST_OPEN_YEAR', 'DECLARED_AFA']],
       ]);
       const band = owners(s).slice(0, 2);
 
@@ -384,9 +388,12 @@ describe.skipIf(databaseUrl === undefined)('the shorter useful life from its Sti
       await amend(assetId, late('2028-03-01', '2028-03-01', byAdvisor));
       const missing2028 = async () =>
         (await schedule(assetId, 'from=2028&to=2028')).components[0].years[0].owners[0].reasons.map((r: Json) => [r.code, r.details.missing ?? null]);
-      expect(await missing2028()).toEqual([['SHORTER_USEFUL_LIFE_RELEASE_MISSING', ['EVIDENCE', 'DECLARED_AFA']]]);
+      expect(await missing2028()).toEqual([['SHORTER_USEFUL_LIFE_RELEASE_MISSING', ['EVIDENCE', 'FIRST_OPEN_YEAR', 'DECLARED_AFA']]]);
       const own = late('2028-03-01', '2028-03-01', byAdvisor);
       await amend(assetId, { ...own, evidence: { ...own.evidence, documentReference: 'Gutachten Nr. 0000-SYN' } });
+      expect(await missing2028()).toEqual([['SHORTER_USEFUL_LIFE_RELEASE_MISSING', ['FIRST_OPEN_YEAR', 'DECLARED_AFA']]]);
+      // §59I: with the first open year named, only the declared AfA.
+      await amend(assetId, { ...own, evidence: { ...own.evidence, documentReference: 'Gutachten Nr. 0000-SYN' }, firstOpenYear: 2028 });
       expect(await missing2028()).toEqual([['SHORTER_USEFUL_LIFE_RELEASE_MISSING', ['DECLARED_AFA']]]);
       // The band years are the same in every step: no amount moved by any decision.
       expect(owners(await schedule(assetId, 'from=2026&to=2028')).slice(0, 2)).toEqual(band);

@@ -11,6 +11,8 @@ import type { Flag, ItemComponent, ScheduleComponent, ScheduleYear } from './sch
 /** Open: a person must act (P7-D8); informative: nothing to do. Everything not listed here is open. */
 export const INFORMATIVE_CODES: readonly string[] = [
   'SHORTER_USEFUL_LIFE',
+  // §59I (Entscheidung des Projektinhabers, 2026-12-15): the AfA so far stays final in a closed year, a hint.
+  'SHORTER_LIFE_YEAR_CLOSED',
   'ACQUISITION_COST_UNPAID',
   'OWNER_SHARE_CHANGED',
   // §59B

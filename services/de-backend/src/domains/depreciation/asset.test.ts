@@ -44,6 +44,7 @@ const entry = (acquisitionId: string, overrides: Partial<ShorterUsefulLife> = {}
   reviewState: 'CONFIRMED',
   advisorPartyId: null,
   releaseNote: null,
+  firstOpenYear: null,
   declaredAfa: [],
   ...overrides,
 });

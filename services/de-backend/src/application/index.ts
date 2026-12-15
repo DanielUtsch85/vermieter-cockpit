@@ -845,6 +845,7 @@ export {
   NotAnOwnerError,
   ValuationDateAfterEvidenceDateError,
   DeclaredAfaNotApplicableError,
+  FirstOpenYearOutOfRangeError,
   amendDepreciationAsset,
   confirmDepreciationAsset,
   createDepreciationAsset,

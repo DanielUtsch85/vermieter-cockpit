@@ -140,6 +140,7 @@ const COMPONENT_COLUMNS = [
   'method_special_depreciation', 'method_subsidies_received', 'method_new_building_by_conversion', 'method_other_special_case', 'method_review_state',
   'cost_classification_ids', 'loan_id', 'allocation_set_id', 'share_numerator', 'share_denominator', 'construction_period_interest_id',
   'shorter_life_valuation_date', 'item_performed_from', 'item_performed_until', 'shorter_life_declared_afa',
+  'shorter_life_first_open_year', 'shorter_life_evidence_date',
 ]; // prettier-ignore
 
 function componentValues(c: VersionComponent): RawBuilder<unknown>[] {
@@ -172,6 +173,8 @@ function componentValues(c: VersionComponent): RawBuilder<unknown>[] {
     v(i?.performedFrom ?? null, 'date'), v(i?.performedUntil ?? null, 'date'),
     // §59G Part 2 (migration 0061): the declared AfA of a late evidence whose residual value is spread (cents as text).
     v(q?.shorterLifeDeclaredAfa === undefined ? null : JSON.stringify(q.shorterLifeDeclaredAfa.map((r) => ({ ...r, amount: centsText(r.amount) }))), 'jsonb'),
+    // §59I (migration 0080): the first open year and the document's date that re-derive `S` and `L`.
+    v(q?.shorterLifeFirstOpenYear ?? null, 'integer'), v(q?.shorterLifeEvidenceDate ?? null, 'date'),
   ]; // prettier-ignore
 }
 
@@ -219,6 +222,7 @@ export async function readVersions(trx: Trx, headers: readonly Row[], full: bool
         total_allocable_amount::text AS total, building_amount::text AS building, to_char(start_date, 'YYYY-MM-DD') AS start_day,
         to_char(start_month, 'YYYY-MM') AS start_ym, to_char(item_date, 'YYYY-MM-DD') AS item_day,
         to_char(shorter_life_valuation_date, 'YYYY-MM-DD') AS shorter_life_valuation_day,
+        to_char(shorter_life_evidence_date, 'YYYY-MM-DD') AS shorter_life_evidence_day,
         to_char(item_performed_from, 'YYYY-MM-DD') AS item_performed_from_day, to_char(item_performed_until, 'YYYY-MM-DD') AS item_performed_until_day,
         share_numerator::text AS share_n, share_denominator::text AS share_d
         FROM depreciation_schedule_version_component WHERE ${where} ORDER BY position`)
@@ -338,6 +342,8 @@ function componentOf(c: Row, parts: readonly Row[], fractions: readonly Row[]): 
           buildingAmount: cents(text(c['building'])),
           shorterLifeReviewState: (c['shorter_life_review_state'] as string | null) ?? null,
           ...(c['shorter_life_valuation_day'] === null ? {} : { shorterLifeValuationDate: day(c['shorter_life_valuation_day']) as BusinessDate }),
+          ...(c['shorter_life_evidence_day'] === null ? {} : { shorterLifeEvidenceDate: day(c['shorter_life_evidence_day']) as BusinessDate }),
+          ...(c['shorter_life_first_open_year'] === null ? {} : { shorterLifeFirstOpenYear: num(c['shorter_life_first_open_year']) as number }),
           ...(c['shorter_life_declared_afa'] === null || c['shorter_life_declared_afa'] === undefined
             ? {}
             : {

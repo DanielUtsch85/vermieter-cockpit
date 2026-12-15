@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { amount, codes, component, derive, ownerIn, withParameters, yearOf } from './schedule-purchase.test-support.js';
+// §59G before §59I (VC-X-102): these figures are the January rule's, run under its test registry.
+import { amount, codes, component, derive59G as derive, ownerIn, withParameters59G as withParameters, yearOf } from './schedule-purchase.test-support.js';
 import { declared, example, gutachten, onDay, purchase, purchaseRows, spreadYears } from './schedule-residual.test-support.js';
 import { A, B, C, D, W, X, asset, day, eur, ownership } from './schedule.test-support.js';
 
