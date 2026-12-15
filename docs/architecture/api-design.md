@@ -4596,6 +4596,7 @@ The rule on names, which step 5 meets (Entscheidung des Projektinhabers, 2026-12
 6. **The `PATCH` body** (`MreClient.amendTenantLease`, code PR (2)), built from the record of `GET /tenants` read in rule 7 step 4:
    - every top-level field of MRE's Tenant schema as read (point 1; `reference` always, `isCompany` and the company fields as read), without `realmId`, `rents`, `documents`, `stepperMode` and the fields `toOccupantData` adds (`status`, `terminated`, `lease`, `office`, `parking`, `contactEmails`, `hasContactEmails`, `rental`, `expenses`, `total`, `filesToUpload`). The exact list is what case 1 of the contract test proves to be a no-op;
    - each property line with `propertyId`, `rent`, `entryDate`, `exitDate` and `expenses[]` only, **never the copy `property`** (MRE keeps the stored copy);
+   - **`terminationDate` always, as read**, with every change (contract case 8): a body without it keeps MRE's stored termination but rebuilds the schedule up to `endDate`, so a lease with a termination would get its terms after the termination back. A test of the MRE client pins it, with a mutation that leaves the field out;
    - then the one change:
      - `TERMINATE` / `EXTEND`: the date field alone;
      - `AMOUNTS_FROM` with `rent`: the line ends on the day before `effectiveMonth` (its expenses that run past that day end there too); a new line of the same `propertyId` begins on the month's first day, with the old `exitDate`, the new `rent` and the expenses that covered the month (or the new ones);
@@ -4794,7 +4795,7 @@ Code PR (1), #504: the contract test of rule 2, before any code uses the call. N
    5. a line split in the middle of a month → that month carries both rents;
    6. a termination before a paid term → `409`, nothing changed; inside the lease → the terms after it gone, the terms before unchanged;
    7. an extension of `endDate` → new terms at the end, every existing term unchanged;
-   8. withdrawing a termination with `null`, `''` or the field left out → `200`, the stored `terminationDate` stays, the schedule goes back to `endDate` (the finding above);
+   8. withdrawing a termination with `null`, `''` or the field left out → `200`, the stored `terminationDate` stays, the schedule goes back to `endDate` (the finding above). The first version of the case expected the termination to go and was red in CI (`compose-smoke` on `d80922d`: `expected '30/09/2025' to be null`); it was rewritten to pin the behaviour as it is. Hence rule 6: DE sends `terminationDate` with every change;
    9. another Realm's Tenant and an unknown id → `404`, nothing changed; a malformed id → `500`;
    10. without `name` → `422`; `realmId` in the body dropped and a top-level `$set` refused with `422` (the overlay);
    11. the answer is the saved Tenant through `toOccupantData`: the lease fields of rule 4, and the names, contacts and `contactEmails` DE drops unread; no `rents`.
