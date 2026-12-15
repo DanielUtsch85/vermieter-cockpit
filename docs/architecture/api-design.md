@@ -4473,20 +4473,20 @@ Code PR (4): sending, the DE command (rule 4, question 7) and the dialog (rule 5
 
 ## 37.13 Editing a Tenant's lease in the Cockpit: step 5 of way C (VC-X-103, specified, decided: no migration)
 
-**Status:** **specified, decided** (VC-X-103; the eleven questions decided by the owner on 2026-12-16, all as proposed, with additions to questions 1, 4 and 7, below). This is step 5, the last step of the order in ADR-046's amendment (VC-X-88): „editing tenants and leases last, spec-first, because of the recomputed rent schedule“. It is the second write path of way C into MRE's own data, after the property editor (§37.11), and the first that changes the rent schedule. The rule and the edge cases below carry the decisions. The code follows in three pull requests (question 11): (1) the contract test of `PATCH /tenants/:id`, merged before (2) the backend begins, then (3) the cockpit.
+**Status:** **specified, decided; code PR (1), the contract test, done** (VC-X-103; the eleven questions decided by the owner on 2026-12-16, all as proposed, with additions to questions 1, 4 and 7, below). Contract case 8 showed that MRE cannot withdraw a termination through `PATCH /tenants/:id`; by the owner's decision of 2026-12-16 `WITHDRAW_TERMINATION` drops out of step 5, which now has **three** changes ("Contract case 8" below). This is step 5, the last step of the order in ADR-046's amendment (VC-X-88): „editing tenants and leases last, spec-first, because of the recomputed rent schedule“. It is the second write path of way C into MRE's own data, after the property editor (§37.11), and the first that changes the rent schedule. The rule and the edge cases below carry the decisions. The code follows in three pull requests (question 11): (1) the contract test of `PATCH /tenants/:id`, merged before (2) the backend begins, then (3) the cockpit.
 
 **What it adds:**
 - One MRE call that DE has not made before, **`PATCH /api/v2/tenants/:id`**, with its contract test **first**, in a code pull request of its own (ADR-046 point 5; the addendum's rule). Its result goes into ADR-046's amendment as a second addendum.
 - Two DE routes, both through the DE backend:
   - `GET /api/v1/mre-tenants/{mreTenantId}/lease`: the lease fields of one MRE Tenant, no name or contact, with an `ETag`;
   - `POST /api/v1/mre-tenants/{mreTenantId}/lease/amend`: one change of the lease, with `Idempotency-Key` and `If-Match`.
-- In the Cockpit, on the tenant detail (`…/mieter/<mreTenantId>`, §37.10), the card „Mietvertrag“ gains „Vertrag ändern“ with four changes (question 2):
-  - **„Kündigung eintragen“** and „Kündigung zurücknehmen“ (MRE's `terminationDate`);
+- In the Cockpit, on the tenant detail (`…/mieter/<mreTenantId>`, §37.10), the card „Mietvertrag“ gains „Vertrag ändern“ with three changes (question 2; „Kündigung zurücknehmen“ dropped out after contract case 8, decided 2026-12-16):
+  - **„Kündigung eintragen“** (MRE's `terminationDate`);
   - **„Vertrag verlängern“** (MRE's `endDate`, later only);
   - **„Miete oder Nebenkosten ändern ab …“** (a new rent or new advance payments from the first day of a month, never backwards).
 
 **What it amends:**
-- **ADR-046's amendment:** a second addendum with the result of the contract test (rule 2).
+- **ADR-046's amendment:** an addendum with the result of the contract test (rule 2); it became the third, after step 4's.
 - **§37.10:** the card „Mietvertrag“ gains the action; its reads stay as they are.
 - **`mre-integration.md` §20.1:** gains the pinned behaviour of `PATCH /tenants/:id` with code PR (1).
 - **The rule „no names in the DE backend“** (§37.9 decision 2, §37.10): revised for this one write path only, in the narrow form of rule 3 (question 1, decided 2026-12-16; also recorded in `owner-decisions.md` §7).
@@ -4566,7 +4566,7 @@ The rule on names, which step 5 meets (Entscheidung des Projektinhabers, 2026-12
    5. **a line split in the middle of a month:** the month carries both rents. This is why rule 5 allows only the first of a month;
    6. **termination** inside the lease → the terms after it are gone, the terms before unchanged; **termination before a paid term** → `409`, nothing changed;
    7. **extension** of `endDate` → new terms at the end, every existing term unchanged;
-   8. **withdrawing a termination** (`terminationDate` not sent; and sent as `null`): what MRE stores in each case. DE sends whichever case 8 shows to remove it;
+   8. **withdrawing a termination** (`terminationDate` not sent; and sent as `null`): what MRE stores in each case. DE sends whichever case 8 shows to remove it. *Result:* neither removes it, nor does `''`; `WITHDRAW_TERMINATION` dropped out ("Contract case 8" below);
    9. **another Realm's Tenant** with this Realm's token → no change there; and an **unknown id** → no change, MRE's status pinned (`404` expected); a **malformed id** → status pinned;
    10. **without `name`** → `422`; `realmId` in the body dropped and a top-level `$set` → `422` (the overlay);
    11. **the answer's shape:** the fields DE keeps (rule 4) are there, and so are the fields DE drops (names, contacts, address, `contactEmails`), so the client's drop is tested against reality.
@@ -4586,18 +4586,18 @@ The rule on names, which step 5 meets (Entscheidung des Projektinhabers, 2026-12
    - **`ETag: "ml-<hash>"`**: the first 32 hex digits of SHA-256 over a canonical JSON of exactly the answer's lease fields (not `editable`). A change in MRE's form of any of them changes the tag; a change of a name, a contact or a payment does not.
    - **Strict:** any query parameter is `400` (§58W).
 
-5. **The four changes** (`POST …/lease/amend`, scope `mre-tenant-lease.amend`; body strict, §58X, exactly one of these):
+5. **The three changes** (`POST …/lease/amend`, scope `mre-tenant-lease.amend`; body strict, §58X, exactly one of these; `WITHDRAW_TERMINATION` dropped out after contract case 8, decided 2026-12-16):
    - `{ "change": "TERMINATE", "terminationDate": "YYYY-MM-DD" }`: within `beginDate` … `endDate`. DE refuses it with `409 TERMS_AFTER_END` and the term list when a term after it has a DE match that is not released (§37.1), or a write-back that is not removed (§37.5), so no DE record is left pointing at a term MRE drops. MRE's own `409` for a payment after it (point 1) maps to the same code with `details.source = "MRE"`.
-   - `{ "change": "WITHDRAW_TERMINATION" }`: only when a termination is set.
    - `{ "change": "EXTEND", "endDate": "YYYY-MM-DD" }`: later than the current `endDate` (question 5: no shortening).
    - `{ "change": "AMOUNTS_FROM", "mrePropertyId": "…", "effectiveMonth": "YYYY-MM", "rent": "…" , "expenses": [ { "title": "…", "amount": "…" } ] }`: `rent` or `expenses` or both; the month's first day must lie inside the line and after its `entryDate`, and not after the lease's end. Amounts are decimal texts `≥ 0`, at most two decimals, at most 9 integer digits; titles 1–100 characters. `expenses` replaces the set of expenses that cover the month (question 6). A month in the past is allowed (question 7) but never changes a term before it.
+   - `{ "change": "WITHDRAW_TERMINATION" }` is an unknown `change`, `400`, like any other value.
    - Anything else (`beginDate`, a new or removed property, `leaseTypeId`, `guaranty`, `vatRatio`, `discount`, names, contacts) is not a change of this step (question 3): an unknown field, `400`.
 
 6. **The `PATCH` body** (`MreClient.amendTenantLease`, code PR (2)), built from the record of `GET /tenants` read in rule 7 step 4:
    - every top-level field of MRE's Tenant schema as read (point 1; `reference` always, `isCompany` and the company fields as read), without `realmId`, `rents`, `documents`, `stepperMode` and the fields `toOccupantData` adds (`status`, `terminated`, `lease`, `office`, `parking`, `contactEmails`, `hasContactEmails`, `rental`, `expenses`, `total`, `filesToUpload`). The exact list is what case 1 of the contract test proves to be a no-op;
    - each property line with `propertyId`, `rent`, `entryDate`, `exitDate` and `expenses[]` only, **never the copy `property`** (MRE keeps the stored copy);
    - then the one change:
-     - `TERMINATE` / `WITHDRAW_TERMINATION` / `EXTEND`: the date field alone;
+     - `TERMINATE` / `EXTEND`: the date field alone;
      - `AMOUNTS_FROM` with `rent`: the line ends on the day before `effectiveMonth` (its expenses that run past that day end there too); a new line of the same `propertyId` begins on the month's first day, with the old `exitDate`, the new `rent` and the expenses that covered the month (or the new ones);
      - `AMOUNTS_FROM` with `expenses` only: in the same line, each expense that covers the month ends on the day before; each new expense begins on the month's first day and ends with the line;
    - dates as `DD/MM/YYYY`; amounts as JSON numbers from their decimal text, never by float arithmetic (§37.4's rule for `amount`);
@@ -4631,6 +4631,7 @@ The rule on names, which step 5 meets (Entscheidung des Projektinhabers, 2026-12
    - After the change the rent history and DE's coverage of the Tenant are read again. A warning of rule 7 step 9 is shown as a `Notice` that stays until dismissed and links to the open task.
    - A `412` shows the difference between the state shown and MRE's and offers „Neu laden“.
    - The Tenant's name is shown from the browser's own MRE read, as today; nothing of it goes to `/api/v1`.
+   - **A lease with a termination** offers no withdrawal and does not point to „In MRE öffnen“ for it, because MRE's own form cannot withdraw it either ("Contract case 8" below). The card says: „Eine Kündigung lässt sich in dieser Installation nicht zurücknehmen.“
 
 ### Edge cases (decided)
 
@@ -4685,7 +4686,7 @@ None (the stores take the new scope and entity type as they are). A migration, i
 
 ### Release note (with code PR (3))
 
-„Mietverträge im Cockpit ändern: Kündigung eintragen oder zurücknehmen, Vertrag verlängern, Miete oder Nebenkosten ab einem Monat ändern. Die Änderung schreibt das Cockpit über das DE-Backend in MicroRealEstate; frühere Monate bleiben unverändert.“
+„Mietverträge im Cockpit ändern: Kündigung eintragen, Vertrag verlängern, Miete oder Nebenkosten ab einem Monat ändern. Die Änderung schreibt das Cockpit über das DE-Backend in MicroRealEstate; frühere Monate bleiben unverändert.“
 
 ### The questions (as proposed; decided below)
 
@@ -4694,7 +4695,7 @@ None (the stores take the new scope and entity type as they are). A migration, i
    - *Alternative A:* an `api` overlay that lets `PATCH /tenants/:id` take a partial body (the stored Tenant as the base, the body's fields on top, `reference` kept). DE then sends lease fields only and never touches a name. Costs: one more MRE overlay to keep (VC-X-06), a gate case, and MRE's own form unaffected only if the overlay keeps the full-body path as it is.
    - *Alternative B:* step 5 waits for an own DE module for tenants and leases (ADR-046 "Perspective"); the Cockpit keeps „In MRE öffnen“ for lease changes.
 2. **Scope: which changes.**
-   - *Proposal:* the four of rule 5 (termination, withdrawing it, extension, new rent or advance payments from a month). They are the changes a running lease needs during the year.
+   - *Proposal:* the four of rule 5 as first proposed (termination, withdrawing it, extension, new rent or advance payments from a month; the withdrawal dropped out after contract case 8). They are the changes a running lease needs during the year.
    - *Alternative:* also creating a Tenant (`POST /tenants`, a contract test of its own) and moving out a property line. Proposed as a later step, once the four have run in real operation.
 3. **Not edited in this step:** names, contacts, address, company data, `beginDate`, adding or removing a property, the lease type, `guaranty`, `vatRatio`, `discount`.
    - *Proposal:* all stay in MRE's form („In MRE öffnen“). Names and contacts would need question 1's transit for their own values, and `guaranty` touches §47.1.
@@ -4754,6 +4755,51 @@ Per question:
 9. **As proposed.**
 10. **As proposed.** Go for code PR (3) to add the dialogs to ui-guide §6.
 11. **As proposed.** (1) is merged before (2) begins.
+
+### Contract case 8: withdrawing a termination (finding; Entscheidung des Projektinhabers, 2026-12-16)
+
+**The finding** (code PR (1), #504, `mre-tenants.contract.test.ts` case 8, CI job `compose-smoke`): **MRE cannot withdraw a termination through `PATCH /tenants/:id`.** With `terminationDate` sent as `null`, as `''`, or left out of the body, MRE answers `200`, **keeps the stored `terminationDate`**, and still rebuilds the schedule up to `endDate` (twelve terms instead of nine in the test). The Tenant is then marked terminated in MRE while its schedule runs to the end: an inconsistent record. Read from the code at `479d0ad`: `_formatTenant` maps `null`, `''` and a missing value alike to `undefined`; Mongoose leaves `undefined` out of the `$set`, so the stored value stays; `Contract.update` gets no `termination` and rebuilds the whole schedule.
+
+**MRE's own form cannot either** (read at `479d0ad`, not run): the lease form (`webapps/landlord/src/components/tenants/forms/LeaseContractForm.js`) sends `terminationDate: lease.terminationDate?.format('DD/MM/YYYY') || ''`, so a cleared date goes out as `''`; the tenant page merges it over the stored Tenant (`pages/[organization]/tenants/[id].js`, `onSubmit`) and sends it with the same `PATCH /tenants/:id` (`store/Tenant.js`, `update`). Contract case 8 pins `''` too. So „In MRE öffnen“ is no way out, and rule 8 says so.
+
+**The decision (verbatim):**
+
+> **Option 1: `WITHDRAW_TERMINATION` entfällt für Schritt 5.**
+>
+> Begründung: Option 2 erzeugt einen Zustand, der lügt, ein Vertrag mit Kündigung zum Vertragsende gilt in MRE als gekündigt, mit Status und Markierung, obwohl niemand gekündigt hat. Option 3 ist ein Overlay, das MRE-Semantik für einen seltenen Fall ändert, mit Gate-Fall und Pflege unter VC-X-06; das Verhältnis von Nutzen zu Verantwortung stimmt nicht. Eine Kündigung zurückzunehmen passiert selten genug, dass der Fall warten kann.
+>
+> Drei Dinge dazu in #504:
+>
+> - In §37.13 bleibt der Fall als dokumentierter Befund stehen: MRE behält `terminationDate` bei `null` und bei fehlendem Feld und baut trotzdem alle Termine neu auf, belegt durch den Vertragstest. Regel 5 nennt nur noch drei Änderungen.
+> - Bitte prüfen und notieren, ob das MRE-Formular am Stand `479d0ad` eine Kündigung selbst zurücknehmen kann; wenn es denselben Handler mit leerem oder fehlendem Feld nutzt, kann es das nicht, und der Dialog darf dann nicht „In MRE öffnen“ als Ausweg nennen, sondern sagt ehrlich: „Eine Kündigung lässt sich in dieser Installation nicht zurücknehmen.“
+> - Eine Backlog-Zeile „Kündigung zurücknehmen“ als planned, mit zwei Wegen für später: kleines Overlay oder das eigene DE-Modul aus der ADR-046-Perspektive. Entschieden wird das, wenn der Fall im Echtbetrieb zum ersten Mal auftritt.
+>
+> Danach Doku ergänzen, #504 mergen.
+
+**What follows:**
+1. `WITHDRAW_TERMINATION` drops out of step 5; rule 5 names three changes. Option 2 (a termination on `endDate`) and option 3 (an `api` overlay that removes the field) were refused.
+2. Case 8 stays in the contract test and pins the behaviour as it is, so a change of MRE's images that would make a withdrawal possible turns it red.
+3. The Cockpit says „Eine Kündigung lässt sich in dieser Installation nicht zurücknehmen.“ (rule 8) and does not offer „In MRE öffnen“ for it.
+4. Backlog VC-X-104 „Kündigung zurücknehmen“, planned, with two ways for later: a small overlay, or DE's own module of ADR-046's "Perspective". It is decided when the case first occurs in real operation.
+
+### As implemented (VC-X-103, PR (1))
+
+Code PR (1), #504: the contract test of rule 2, before any code uses the call. No DE code, route or migration.
+
+1. **The eleven cases** (`services/de-backend/src/integrations/mre/mre-tenants.contract.test.ts`, a file of its own next to `mre.contract.test.ts`, run in CI's `compose-smoke` against the pinned MRE images with their overlays). Two Realms of one account with a property each; synthetic Tenants (rent 700, one expense of 100, a contact), terms read through `GET /rents/tenant/:id`, payments written through `PATCH /rents/payment`. The body is built as rule 6 says: the list record without `realmId`, `rents`, `documents`, `stepperMode`, `__v`, `frequency` and the fields `toOccupantData` adds (`status`, `terminated`, `lease`, `office`, `parking`, `contactEmails`, `hasContactEmails`, `rental`, `expenses`, `preTaxTotal`, `vat`, `total`, `filesToUpload`, `hasPayments`), each line with `propertyId`, `rent`, `entryDate`, `exitDate` and `expenses` only.
+   1. the list record sent back → `200`; the Tenant, every term's amounts and every payment unchanged (the exact list above is what makes it a no-op);
+   2. a body without `reference` → a new random reference of 12 characters;
+   3. **a second line of the same property from the first of a month → `200`; every term before the month unchanged with its payment, every term from it with the new rent and its payment kept. MRE carries two lines of one property, so `AMOUNTS_FROM` stays** (question 4's stop rule does not apply);
+   4. new advance payments from a month (the old expense closed, a new one in the same line) → the same checks as case 3;
+   5. a line split in the middle of a month → that month carries both rents;
+   6. a termination before a paid term → `409`, nothing changed; inside the lease → the terms after it gone, the terms before unchanged;
+   7. an extension of `endDate` → new terms at the end, every existing term unchanged;
+   8. withdrawing a termination with `null`, `''` or the field left out → `200`, the stored `terminationDate` stays, the schedule goes back to `endDate` (the finding above);
+   9. another Realm's Tenant and an unknown id → `404`, nothing changed; a malformed id → `500`;
+   10. without `name` → `422`; `realmId` in the body dropped and a top-level `$set` refused with `422` (the overlay);
+   11. the answer is the saved Tenant through `toOccupantData`: the lease fields of rule 4, and the names, contacts and `contactEmails` DE drops unread; no `rents`.
+2. **Recorded:** the result in the third addendum to ADR-046's amendment (English and German), the pinned behaviour in `mre-integration.md` §20.1, the decision in `owner-decisions.md` §7, backlog VC-X-103 and VC-X-104.
+3. **CI:** `ci.yml` runs the file in `compose-smoke` with the other two contract files; `ci-checks.md` names it.
 
 ---
 
