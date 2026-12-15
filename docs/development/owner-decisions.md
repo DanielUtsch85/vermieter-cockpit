@@ -198,3 +198,29 @@ download's file name is `<typ>-<JJJJ-MM>-<name>.pdf`, the Tenant's name reduced 
 Tenant name and the date of the last sending; until the owner turns both switches on, the Cockpit shows „Senden ist in
 dieser Installation ausgeschaltet“; all four templates, the AuditRecord with type, month and MRE Tenant id only. Code
 PRs in the order (1), (3), (2), (4). Quoted in full in api-design §37.12, "The owner's decision".
+
+## 7. Decisions of 2026-12-16
+
+Entscheidung des Projektinhabers, 2026-12-16, in the chat; quoted in full in api-design §37.13, "The questions, decided".
+
+**Step 5 of way C (VC-X-103), the eleven questions of #503.** „alle wie vorgeschlagen, mit Zusätzen zu 1, 4 und 7.“
+
+**Names in the DE backend, in transit (question 1): a revision of §37.9 decision 2 for one write path.** „Namen im
+Transit: ja, in der engen Form von Regel 3. Das revidiert §37.9 Entscheidung 2 genau für diesen einen Schreibpfad und ist
+so in owner-decisions.md festzuhalten. Drei Verschärfungen: Die Antwort von GET /tenants wird im Backend nicht
+zwischengespeichert, auch nicht für die Dauer der Idempotenz; der Datenschutztest prüft Logs, Fehlerantworten,
+AuditRecord, Idempotenz-Zeile und Trace-Attribute mit einem erfundenen Namen, der sonst nirgends vorkommt; und die
+Mutation „Name in einem Log-Aufruf“ muss rot werden. Alternative A (Overlay für Teil-Bodies) lehne ich ab, weil sie
+MRE-Logik zum Zusammenführen in unsere Verantwortung holt; Alternative B wäre das Ende von Schritt 5.“
+
+So the DE backend may carry a Tenant's name, contacts and address **only** from MRE's `GET /tenants` answer into the
+body of `PATCH /tenants/:id`, inside the MRE client, for the command `POST /api/v1/mre-tenants/{id}/lease/amend`
+(api-design §37.13 rule 3). Every other DE route keeps §37.9 decision 2 unchanged: the DE backend reads, keeps, logs and
+answers no name.
+
+**The rent change (question 4).** If contract case 3 shows that MRE cannot hold two lines of one property, code PR (1)
+stops and the question comes back with the finding; a change of the rent in place is not a substitute, and
+`AMOUNTS_FROM` then drops out of step 5.
+
+**The dialog (question 7).** Terms from the effective month with a confirmed match or a written-back payment are named
+one by one, not only counted.
