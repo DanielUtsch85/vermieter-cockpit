@@ -232,3 +232,8 @@ Zustand, der lügt“; option 3 (an overlay) „das Verhältnis von Nutzen zu Ve
 „Eine Kündigung lässt sich in dieser Installation nicht zurücknehmen.“ and does not point to „In MRE öffnen“ for it.
 Backlog VC-X-104 keeps the two ways for later (a small overlay, or DE's own module); „Entschieden wird das, wenn der Fall
 im Echtbetrieb zum ersten Mal auftritt.“ Quoted in full in api-design §37.13, "Contract case 8".
+
+**The send dialog's recipients and keys (open after #493).** „Frage aus #493: Ja, so wie am 15.12. entschieden, mit den zwei Zusätzen: Hat der Bestand mehr als ein Mitglied, steht im Dialog der Satz „Kopie an die weiteren Mitglieder des Bestands“; und der Schlüssel je Mitteilungsart wird einmal pro Dialog erzeugt und in einer Map gehalten, ein Wechsel der Art und zurück erzeugt keinen neuen, mit einer Mutation dafür.“ So MRE's recipients stay as they
+are (every contact address, the Realm's registered members in blind copy); the dialog names the copy when the Realm has
+more than one registered member; and each template's `Idempotency-Key` is made once per dialog and kept in a map
+(api-design §37.12, "The recipients and the keys").
