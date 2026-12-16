@@ -40,6 +40,9 @@ function fakeClient(behaviour: 'ok' | MreClientError = 'ok'): MreClient & { call
     readEditableProperty: async () => undefined,
     amendProperty: async () => ({ kind: 'REFUSED', status: 500 }),
     sendNotice: async () => ({ kind: 'FAILED', status: 500 }),
+    readTenantLease: async () => undefined,
+    listTenantLeaseTerms: async () => undefined,
+    amendTenantLease: async () => ({ kind: 'REFUSED', status: 500 }),
   };
 }
 
@@ -107,6 +110,9 @@ describe('verifyMrePrincipal', () => {
       readEditableProperty: async () => undefined,
       amendProperty: async () => ({ kind: 'REFUSED', status: 500 }),
       sendNotice: async () => ({ kind: 'FAILED', status: 500 }),
+      readTenantLease: async () => undefined,
+      listTenantLeaseTerms: async () => undefined,
+      amendTenantLease: async () => ({ kind: 'REFUSED', status: 500 }),
     };
     await expectCode(verifyMrePrincipal(client, bearer(payload), 'realm-a'), 'NOT_A_REALM_MEMBER');
   });

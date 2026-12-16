@@ -28,3 +28,32 @@ export type {
   RentalContractReferenceId,
   RentalContractReferenceRepository,
 } from './reference.js';
+export {
+  LEASE_CHANGES,
+  MRE_LEASE_ETAG,
+  applyChange,
+  driftedTerms,
+  editabilityOf,
+  effectiveMonthOf,
+  holdsChange,
+  leaseChangeFingerprint,
+  leaseIsComplete,
+  leaseLastDay,
+  mreLeaseETag,
+  refuseChange,
+} from './mre-tenant-lease.js';
+export type {
+  AffectedTerms,
+  LeaseChange,
+  LeaseChangeKind,
+  LeaseChangeRefusal,
+  LeaseEditability,
+  LeaseTermSnapshot,
+  MreLeaseAmendKey,
+  MreLeaseAmendRecord,
+  MreLeaseAmendResult,
+  MreLeaseAmendStore,
+  MreLeaseExpense,
+  MreLeaseLine,
+  MreTenantLease,
+} from './mre-tenant-lease.js';

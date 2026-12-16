@@ -828,6 +828,8 @@ export type {
   ListRentalContractReferences,
 } from './rental-contract-references.js';
 export { MAX_EVIDENCE_REFERENCE, MAX_RENT_DUE_DAYS, dueDaysEvidenceRecommended, rentDueDaysError } from '../domains/rental-contract-reference/index.js';
+export { LEASE_CHANGES, MRE_LEASE_ETAG, editabilityOf } from '../domains/rental-contract-reference/index.js';
+export type { AffectedTerms, LeaseChange, LeaseEditability, MreLeaseAmendResult, MreTenantLease } from '../domains/rental-contract-reference/index.js';
 export type { ChangedEntry, RentDueDay, RentalContractReference } from '../domains/rental-contract-reference/index.js';
 export {
   AcquisitionNotOfPropertyError,
@@ -973,6 +975,18 @@ export type {
 } from '../domains/taxation/index.js';
 export { MrePropertyChangedError, MreWriteFailedError, amendMreProperty, getMreProperty } from './mre-property-edit.js';
 export type { AmendMreProperty, GetMreProperty, MreEditablePropertyReader, MrePropertyWriter } from './mre-property-edit.js';
+export { LeaseChangeRefusedError, MreLeaseChangedError, MreLeaseRefusedError, amendMreTenantLease, getMreTenantLease } from './mre-tenant-lease-edit.js';
+export type {
+  AmendMreTenantLease,
+  GetMreTenantLease,
+  LeaseRead,
+  MreLeaseReader,
+  MreLeaseState,
+  MreLeaseTermsReader,
+  MreLeaseWriter,
+  TenantTermRecord,
+  TenantTermRecords,
+} from './mre-tenant-lease-edit.js';
 export {
   MreSendFailedError,
   RENT_NOTICE_DOCUMENTS,

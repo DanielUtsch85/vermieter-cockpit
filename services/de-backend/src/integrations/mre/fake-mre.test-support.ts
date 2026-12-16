@@ -127,6 +127,12 @@ export interface FakeMre {
   /** Run before the next property PATCHes are applied, one per PATCH: a change in MRE's form between DE's read and its PATCH. */
   beforePropertyPatch: (() => void)[];
   requests: { path: string; authorization: string | undefined; organizationid: string | undefined }[];
+  /** The bodies of every Tenant PATCH MRE applied, in order (§37.13). */
+  tenantPatches: Record<string, unknown>[];
+  /** Faults for the next Tenant PATCHes, consumed one per PATCH that reaches a Tenant; `REFUSE_409` as MRE's lost-payment refusal. */
+  tenantFaults: (FakePatchFault | 'REFUSE_409')[];
+  /** Run before the next Tenant PATCHes are applied, one per PATCH (e.g. MRE's own rebuild of the terms). */
+  beforeTenantPatch: ((tenant: Record<string, unknown>) => void)[];
   /** The bodies of every PATCH MRE applied, in order. */
   patches: unknown[];
   /** Faults for the next PATCHes, consumed one per PATCH. */
@@ -192,6 +198,9 @@ export async function startFakeMre(realms: FakeRealm[]): Promise<FakeMre> {
   const requests: FakeMre['requests'] = [];
   const patches: unknown[] = [];
   const faults: FakePatchFault[] = [];
+  const tenantPatches: Record<string, unknown>[] = [];
+  const tenantFaults: FakeMre['tenantFaults'] = [];
+  const beforeTenantPatch: FakeMre['beforeTenantPatch'] = [];
   const propertyPatches: unknown[] = [];
   const propertyFaults: FakePatchFault[] = [];
   const beforePropertyPatch: (() => void)[] = [];
@@ -215,6 +224,11 @@ export async function startFakeMre(realms: FakeRealm[]): Promise<FakeMre> {
     }
     if (req.method === 'POST' && path === '/api/v2/emails') {
       postEmails(req, res);
+      return;
+    }
+    const tenantPath = req.method === 'PATCH' ? /^\/api\/v2\/tenants\/([^/]+)$/.exec(path ?? '') : null;
+    if (tenantPath !== null) {
+      patchTenant(req, res, tenantPath[1] ?? '');
       return;
     }
     if (req.method === 'PATCH' && /^\/api\/v2\/properties\/[^/]+$/.test(path ?? '')) {
@@ -509,6 +523,57 @@ export async function startFakeMre(realms: FakeRealm[]): Promise<FakeMre> {
     });
   }
 
+  /**
+   * `PATCH /tenants/:id` as `occupantmanager.update` with the `api` overlay (§37.13, pinned by `mre-tenants.contract.test.ts`):
+   * a malformed id `500`, an unknown one or another Realm's `404`, no `name` `422`; a body without `reference` gets a new
+   * one; `terminationDate` `null`, `''` or absent keeps the stored one (contract case 8). The terms are not rebuilt here:
+   * a test does that in `beforeTenantPatch`.
+   */
+  function patchTenant(req: IncomingMessage, res: ServerResponse, id: string): void {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => chunks.push(chunk));
+    req.on('end', () => {
+      const account = verifyJwt(req.headers.authorization?.split(' ')[1] ?? '')?.['account'] as { email?: string } | undefined;
+      if (account === undefined) {
+        res.writeHead(401).end('Unauthorized');
+        return;
+      }
+      if (!/^[0-9a-f]{24}$/.test(id)) {
+        res.writeHead(500).end('Internal Server Error');
+        return;
+      }
+      const realm = realms.find((r) => r._id === req.headers['organizationid'] && r.members.some((m) => m.email === account.email));
+      const tenant = realm?.tenants?.find((t) => t['_id'] === id);
+      if (tenant === undefined) {
+        res.writeHead(404).end();
+        return;
+      }
+      const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') as Record<string, unknown>;
+      if (Object.keys(body).some((key) => key.startsWith('$')) || typeof body['name'] !== 'string' || body['name'] === '') {
+        res.writeHead(422).end('Unprocessable Entity: Mrs Example owes 123.45');
+        return;
+      }
+      delete body['realmId'];
+      const fault = tenantFaults.shift();
+      if (fault === 'FAIL' || fault === 'REFUSE_409') {
+        res.writeHead(fault === 'FAIL' ? 500 : 409).end('Conflict: Mrs Example paid 123.45');
+        return;
+      }
+      beforeTenantPatch.shift()?.(tenant);
+      const stored = tenant['terminationDate'];
+      const termination = body['terminationDate'];
+      for (const [key, value] of Object.entries(body)) if (key !== '_id') tenant[key] = value;
+      if (termination === null || termination === '' || termination === undefined) tenant['terminationDate'] = stored ?? null;
+      if (typeof body['reference'] !== 'string') tenant['reference'] = `R${Math.floor(Math.random() * 1e9)}`;
+      tenantPatches.push(body);
+      if (fault === 'DROP_ANSWER') {
+        res.destroy();
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ...tenant, status: 'enabled', contactEmails: ['tenant@example.com'] }));
+    });
+  }
+
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
   return {
@@ -516,6 +581,9 @@ export async function startFakeMre(realms: FakeRealm[]): Promise<FakeMre> {
     requests,
     patches,
     faults,
+    tenantPatches,
+    tenantFaults,
+    beforeTenantPatch,
     propertyPatches,
     propertyFaults,
     beforePropertyPatch,

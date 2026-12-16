@@ -23,6 +23,9 @@ import {
 } from './mre-client.js';
 import { noticeSendResultOf, noticesOf } from './mre-notice-body.js';
 import { decimalText, propertyWriteBody, toEditable } from './mre-property-body.js';
+import type { MreTenantRecord } from './mre-tenant-lease-body.js';
+import { MreTenantLeaseHttp, type MreLeaseWriteResult, type MreTenantLeaseRead } from './mre-tenant-lease-client.js';
+import type { LeaseTermSnapshot, MreTenantLease } from '../../domains/rental-contract-reference/index.js';
 
 export { decimalText, propertyWriteBody } from './mre-property-body.js';
 
@@ -201,10 +204,25 @@ export interface HttpMreClientOptions {
 export class HttpMreClient implements MreClient {
   private readonly baseUrl: string;
   private readonly fetchFn: typeof globalThis.fetch;
+  private readonly lease: MreTenantLeaseHttp;
 
   constructor(private readonly options: HttpMreClientOptions) {
     this.baseUrl = options.apiBaseUrl.replace(/\/+$/, '');
     this.fetchFn = options.fetch ?? globalThis.fetch;
+    const get = (path: string, token: string, realm: string, notFound: 'FORBIDDEN' | 'ABSENT') => this.get(path, token, realm, notFound);
+    this.lease = new MreTenantLeaseHttp(get, ABSENT, { baseUrl: this.baseUrl, fetchFn: this.fetchFn, timeoutMs: options.timeoutMs });
+  }
+
+  readTenantLease(accessToken: string, mreRealmId: string, mreTenantId: string): Promise<MreTenantLeaseRead | undefined> {
+    return this.lease.read(accessToken, mreRealmId, mreTenantId);
+  }
+
+  listTenantLeaseTerms(accessToken: string, mreRealmId: string, mreTenantId: string): Promise<readonly LeaseTermSnapshot[] | undefined> {
+    return this.lease.terms(accessToken, mreRealmId, mreTenantId);
+  }
+
+  amendTenantLease(accessToken: string, mreRealmId: string, record: MreTenantRecord, lease: MreTenantLease): Promise<MreLeaseWriteResult> {
+    return this.lease.amend(accessToken, mreRealmId, record, lease);
   }
 
   async listRealms(accessToken: string): Promise<readonly MreRealmMembership[]> {

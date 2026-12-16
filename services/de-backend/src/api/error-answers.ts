@@ -7,6 +7,7 @@ import { FINANCING_ANSWERS } from './error-answers/financing.js';
 import { LEDGER_ANSWERS } from './error-answers/ledger.js';
 import { OWNERSHIP_ANSWERS } from './error-answers/ownership.js';
 import { PARTY_ANSWERS } from './error-answers/party.js';
+import { MRE_TENANT_LEASE_ANSWERS } from './error-answers/mre-tenant-lease.js';
 import { PROPERTY_REFERENCE_ANSWERS } from './error-answers/property-reference.js';
 import { RENT_NOTICE_ANSWERS } from './error-answers/rent-notice.js';
 import { RENT_RECONCILIATION_ANSWERS } from './error-answers/rent-reconciliation.js';
@@ -33,6 +34,7 @@ const TABLE = [
   ...COMMON_ANSWERS,
   ...PARTY_ANSWERS,
   ...PROPERTY_REFERENCE_ANSWERS,
+  ...MRE_TENANT_LEASE_ANSWERS,
   ...RENTAL_CONTRACT_REFERENCE_ANSWERS,
   ...ACQUISITION_ANSWERS,
   ...OWNERSHIP_ANSWERS,

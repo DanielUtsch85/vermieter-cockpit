@@ -1,5 +1,5 @@
 import { unusedCommands } from './api/app.test-support.js';
-import { mrePropertyCommands } from './mre-property-edit.test-support.js';
+import { mrePropertyCommands, mreTenantLeaseCommands } from './mre-property-edit.test-support.js';
 import { sha256Fingerprinter } from './infrastructure/hashing/index.js';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
@@ -282,6 +282,7 @@ describe.skipIf(databaseUrl === undefined)('Slice 1 acceptance (definition of do
         list: listPropertyReferences({ repository: propertyReferences.repository }),
       },
       mreProperties: mrePropertyCommands(db, client),
+      mreTenantLeases: mreTenantLeaseCommands(db, client),
       rentNotices: unusedCommands.rentNotices,
       parties: {
         create: createParty({ repository: parties }),

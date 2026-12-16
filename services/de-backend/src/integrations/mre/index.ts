@@ -17,6 +17,8 @@ export type {
   MreTenantDeposit,
 } from './mre-client.js';
 export { HttpMreClient } from './http-mre-client.js';
+export { MreTenantRecord, NOT_SENT_FIELDS, leaseWriteBody, readTenantLease } from './mre-tenant-lease-body.js';
+export type { MreLeaseWriteResult, MreTenantLeaseRead } from './mre-tenant-lease-client.js';
 export type { HttpMreClientOptions } from './http-mre-client.js';
 export { MreAuthError, bearerToken, verifyMrePrincipal } from './mre-auth.js';
 export type { MreAuthErrorCode, VerifiedMrePrincipal } from './mre-auth.js';
