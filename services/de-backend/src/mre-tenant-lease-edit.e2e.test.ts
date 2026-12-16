@@ -138,7 +138,7 @@ describe.skipIf(databaseUrl === undefined)('editing an MRE Tenant’s lease thro
     });
   const stored = () => realms[0]?.tenants?.[0] as Record<string, unknown>;
   const rows = async (sql: string, values: unknown[] = []) => (await pool.query(sql, values)).rows as Record<string, unknown>[];
-  const audits = (columns: string) => rows(`SELECT ${columns} FROM audit_record WHERE NOT (id = ANY($1)) ORDER BY occurred_at, id`, [seenAudits]);
+  const audits = (columns: string) => rows(`SELECT ${columns} FROM audit_record WHERE NOT (id = ANY($1)) ORDER BY occurred_at, action, id`, [seenAudits]);
   const RAISE = { change: 'AMOUNTS_FROM', mrePropertyId: P1, effectiveMonth: '2026-04', rent: '750.00' };
 
   it('read → raise the rent from April → MRE holds two lines, everything else as it was; the old tag is now 412', async () => {

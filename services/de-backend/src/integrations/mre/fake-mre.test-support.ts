@@ -543,8 +543,9 @@ export async function startFakeMre(realms: FakeRealm[]): Promise<FakeMre> {
         return;
       }
       const realm = realms.find((r) => r._id === req.headers['organizationid'] && r.members.some((m) => m.email === account.email));
-      const tenant = realm?.tenants?.find((t) => t['_id'] === id);
-      if (tenant === undefined) {
+      const index = realm?.tenants?.findIndex((t) => t['_id'] === id) ?? -1;
+      const tenant = realm?.tenants?.[index];
+      if (realm?.tenants === undefined || tenant === undefined) {
         res.writeHead(404).end();
         return;
       }
@@ -562,15 +563,22 @@ export async function startFakeMre(realms: FakeRealm[]): Promise<FakeMre> {
       beforeTenantPatch.shift()?.(tenant);
       const stored = tenant['terminationDate'];
       const termination = body['terminationDate'];
-      for (const [key, value] of Object.entries(body)) if (key !== '_id') tenant[key] = value;
-      if (termination === null || termination === '' || termination === undefined) tenant['terminationDate'] = stored ?? null;
-      if (typeof body['reference'] !== 'string') tenant['reference'] = `R${Math.floor(Math.random() * 1e9)}`;
+      // A spread, not a write per body key: the stored record takes the body's fields as own properties (CodeQL
+      // js/remote-property-injection on a `tenant[key] = …` loop).
+      const updated: Record<string, unknown> = {
+        ...tenant,
+        ...body,
+        _id: tenant['_id'],
+        terminationDate: termination === null || termination === '' || termination === undefined ? (stored ?? null) : termination,
+        reference: typeof body['reference'] === 'string' ? body['reference'] : `R${Math.floor(Math.random() * 1e9)}`,
+      };
+      realm.tenants[index] = updated;
       tenantPatches.push(body);
       if (fault === 'DROP_ANSWER') {
         res.destroy();
         return;
       }
-      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ...tenant, status: 'enabled', contactEmails: ['tenant@example.com'] }));
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ...updated, status: 'enabled', contactEmails: ['tenant@example.com'] }));
     });
   }
 
