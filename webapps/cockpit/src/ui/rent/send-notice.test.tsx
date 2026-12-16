@@ -14,7 +14,7 @@ import { monthTerms, TENANT, TENANT_2, TERM, termCoverage } from '../../rent/fix
 import { parseRoute } from '../../routing';
 import { REALM_A } from '../../transactions/fixtures.test-support';
 import { RentArea } from './RentArea';
-import { SENDING_OFF } from './SendNotice';
+import { COPY_TO_MEMBERS, SENDING_OFF } from './SendNotice';
 
 /**
  * api-design.md §37.12 rule 5 (VC-X-100, code PR (4)): „Senden …“ only with the DE backend's switch on, the preview
@@ -44,7 +44,12 @@ const NAMES = ['Erika', 'Müller', 'Max Beispiel', 'max@example.com', 'zweit@exa
 const sent = (outcome: string, document = 'rentcall', id = TENANT) =>
   json(200, { mreTenantId: id, term: TERM, document, sentAt: '2026-03-02T09:15:00.000Z', outcome });
 
-function Routed(props: { readonly client: ReturnType<typeof createDeClient>; readonly fetch: FetchLike; readonly withTenants: boolean }) {
+function Routed(props: {
+  readonly client: ReturnType<typeof createDeClient>;
+  readonly fetch: FetchLike;
+  readonly withTenants: boolean;
+  readonly realmMembers: number | undefined;
+}) {
   const route = parseRoute(useLocationPath());
   const search = useLocationSearch();
   if (route.kind !== 'area') return null;
@@ -62,29 +67,35 @@ function Routed(props: { readonly client: ReturnType<typeof createDeClient>; rea
       readTenantNames={(signal) => listMreTenantNames(countingTokens(), REALM_A, props.fetch, signal)}
       readRentDocument={(request, signal) => fetchRentDocument(countingTokens(), REALM_A, request, props.fetch, signal)}
       readTenants={props.withTenants ? (signal) => listMreTenants(countingTokens(), REALM_A, props.fetch, signal) : undefined}
+      realmMembers={props.realmMembers}
     />
   );
 }
 
-function area(routes: Record<string, (() => Response)[]>, path = `${BASE}/monat/2026-03`, withTenants = true) {
+function area(routes: Record<string, (() => Response)[]>, path = `${BASE}/monat/2026-03`, withTenants = true, realmMembers: number | null = 1) {
   window.history.pushState(null, '', path);
   const { fetch, calls } = routedFetch(routes);
   const client = createDeClient({ tokens: countingTokens(), realmId: REALM_A, fetch });
   render(
     <QueryClientProvider client={createQueryClient()}>
-      <Routed client={client} fetch={fetch} withTenants={withTenants} />
+      <Routed client={client} fetch={fetch} withTenants={withTenants} realmMembers={realmMembers ?? undefined} />
     </QueryClientProvider>,
   );
   return { calls };
 }
 
-const month = (extra: Record<string, (() => Response)[]> = {}, on = true) =>
-  area({
-    [MONTH]: [() => json(200, monthTerms()), () => json(200, monthTerms())],
-    [TENANTS]: [() => json(200, tenants), () => json(200, tenants), () => json(200, tenants)],
-    [SWITCH]: [() => json(200, { enabled: on })],
-    ...extra,
-  });
+const month = (extra: Record<string, (() => Response)[]> = {}, on = true, realmMembers: number | null = 1) =>
+  area(
+    {
+      [MONTH]: [() => json(200, monthTerms()), () => json(200, monthTerms())],
+      [TENANTS]: [() => json(200, tenants), () => json(200, tenants), () => json(200, tenants)],
+      [SWITCH]: [() => json(200, { enabled: on })],
+      ...extra,
+    },
+    `${BASE}/monat/2026-03`,
+    true,
+    realmMembers,
+  );
 const rows = () => within(screen.getByRole('list', { name: 'Miettermine März 2026' })).getAllByRole('listitem');
 const rowOf = (id: string, term = TERM) => rows().find((row) => row.textContent?.includes(`${id} · Terminschlüssel ${term}`)) as HTMLElement;
 const dialog = () => screen.getByRole('dialog', { name: 'E-Mail senden' });
@@ -187,12 +198,54 @@ describe('the dialog (rule 5)', () => {
     expect(dialog().textContent).toContain('Zuletzt gesendet (Letzte Mahnung)noch nie');
     await openPreview();
     expect(sendButton().disabled).toBe(false);
-    // The key belongs to one body: the other template is sent under a new key.
+    // The key belongs to one body: the other template is sent under its own key.
     fireEvent.click(sendButton());
     await settle();
     const [call] = sends(calls);
     expect(JSON.parse(call?.body ?? '')).toMatchObject({ document: 'rentcall_last_reminder' });
     expect(call?.headers.get('idempotency-key')).toBe('00000000-0000-4000-8000-000000000002');
+  });
+
+  it('back to a template is its first key again: one key per template and dialog, kept in a map (owner 2026-12-16)', async () => {
+    const { calls } = month({
+      [DOC('rentcall', TENANT)]: [pdf, pdf],
+      [DOC('rentcall_reminder', TENANT)]: [pdf],
+      [SEND]: [() => sent('SENT')],
+    });
+    await openDialog();
+    const combobox = () => within(dialog()).getByRole('combobox');
+    fireEvent.change(combobox(), { target: { value: 'rentcall_reminder' } });
+    await settle();
+    await openPreview();
+    fireEvent.change(combobox(), { target: { value: 'rentcall' } });
+    await settle();
+    fireEvent.change(combobox(), { target: { value: 'rentcall_reminder' } });
+    await settle();
+    fireEvent.change(combobox(), { target: { value: 'rentcall' } });
+    await settle();
+    await openPreview();
+    fireEvent.click(sendButton());
+    await settle();
+    const [call] = sends(calls);
+    expect(JSON.parse(call?.body ?? '')).toMatchObject({ document: 'rentcall' });
+    expect(call?.headers.get('idempotency-key')).toBe('00000000-0000-4000-8000-000000000001');
+    // Two templates seen, two keys made, however often the choice changed.
+    expect(keys).toBe(2);
+  });
+
+  it('more than one registered member: the dialog says the copy goes to the other members; one or unknown: nothing', async () => {
+    month({}, true, 2);
+    await openDialog();
+    expect(within(dialog()).getByText(COPY_TO_MEMBERS)).toBeTruthy();
+    cleanup();
+    month({}, true, 1);
+    await openDialog();
+    expect(within(dialog()).queryByText(COPY_TO_MEMBERS)).toBeNull();
+    cleanup();
+    // null: the Realm list not read (yet), so the count is unknown.
+    month({}, true, null);
+    await openDialog();
+    expect(within(dialog()).queryByText(COPY_TO_MEMBERS)).toBeNull();
   });
 
   it('a Tenant without an e-mail address: „Keine E-Mail-Adresse in MRE“ and „Jetzt senden“ stays disabled', async () => {

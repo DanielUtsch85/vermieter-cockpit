@@ -71,6 +71,8 @@ export function RentArea(
      * Without it, or without `readRentDocument` (the preview), no „Senden …“ is offered.
      */
     readonly readTenants?: ((signal: AbortSignal) => Promise<readonly MreTenant[]>) | undefined;
+    /** The Realm's registered members, MRE's blind copies of a sent notice (§37.12, the owner's decision of 2026-12-16). */
+    readonly realmMembers?: number | undefined;
   },
 ) {
   const listHref = rentListPath(props.realmId);
@@ -186,6 +188,8 @@ function TermPage(
     readonly readTenantNames?: ((signal: AbortSignal) => Promise<readonly MreTenantName[]>) | undefined;
     readonly readRentDocument?: ReadTermDocument | undefined;
     readonly readTenants?: ((signal: AbortSignal) => Promise<readonly MreTenant[]>) | undefined;
+    /** The Realm's registered members, MRE's blind copies of a sent notice (§37.12, the owner's decision of 2026-12-16). */
+    readonly realmMembers?: number | undefined;
   },
 ) {
   const { mreTenantId, mreRentTerm } = props.rentTerm;
@@ -252,6 +256,8 @@ function MonthPage(
     readonly readTenantNames?: ((signal: AbortSignal) => Promise<readonly MreTenantName[]>) | undefined;
     readonly readRentDocument?: ReadTermDocument | undefined;
     readonly readTenants?: ((signal: AbortSignal) => Promise<readonly MreTenant[]>) | undefined;
+    /** The Realm's registered members, MRE's blind copies of a sent notice (§37.12, the owner's decision of 2026-12-16). */
+    readonly realmMembers?: number | undefined;
   },
 ) {
   const read = useQuery({
@@ -301,8 +307,9 @@ function noticeSending(props: {
   readonly epoch: number;
   readonly readRentDocument?: ReadTermDocument | undefined;
   readonly readTenants?: ((signal: AbortSignal) => Promise<readonly MreTenant[]>) | undefined;
+  readonly realmMembers?: number | undefined;
 }): NoticeSending | undefined {
   const { readRentDocument, readTenants } = props;
   if (readRentDocument === undefined || readTenants === undefined) return undefined;
-  return { client: props.client, realmId: props.realmId, epoch: props.epoch, readTenants, readDocument: readRentDocument };
+  return { client: props.client, realmId: props.realmId, epoch: props.epoch, readTenants, readDocument: readRentDocument, realmMembers: props.realmMembers };
 }

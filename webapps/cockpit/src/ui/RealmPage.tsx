@@ -68,7 +68,8 @@ export function RealmPage(props: {
   const client = useMemo(() => createDeClient({ tokens: session, realmId: props.realmId }), [session, props.realmId]);
   const health = useQuery({ queryKey: realmKey(props.realmId, props.epoch, 'health'), queryFn: ({ signal }) => fetchHealth(client, signal) });
   const realms = useRealms(props.epoch);
-  const realmName = realms.data?.find((realm) => realm.id === props.realmId)?.name;
+  const realm = realms.data?.find((r) => r.id === props.realmId);
+  const realmName = realm?.name;
 
   const access = health.isPending ? (
     <LoadingState label="Zugriff auf den Bestand wird geprüft …" />
@@ -80,7 +81,7 @@ export function RealmPage(props: {
     <AppShell realmId={props.realmId} realmName={realmName} area={props.area} email={props.email} access={access} focusKey={props.path}>
       {health.isSuccess && (
         <SetupRealmContext.Provider value={props.realmId}>
-          <AreaContent {...props} client={client} realmName={realmName} health={health.data} />
+          <AreaContent {...props} client={client} realmName={realmName} realmMembers={realm?.registeredMembers} health={health.data} />
         </SetupRealmContext.Provider>
       )}
     </AppShell>
@@ -91,6 +92,8 @@ function AreaContent(props: {
   readonly client: ReturnType<typeof createDeClient>;
   readonly realmId: string;
   readonly realmName: string | undefined;
+  /** The Realm's registered members (MRE's blind copies of a sent notice, §37.12); unknown while the list is read. */
+  readonly realmMembers: number | undefined;
   readonly area: Area;
   readonly transactionId?: string | undefined;
   readonly importBatchId?: string | undefined;
@@ -143,6 +146,7 @@ function AreaContent(props: {
           rentList={props.rentList}
           search={props.search ?? ''}
           realmName={props.realmName}
+          realmMembers={props.realmMembers}
           readTenantNames={(signal) => listMreTenantNames(session, props.realmId, undefined, signal)}
           readRentDocument={(request, signal) => fetchRentDocument(session, props.realmId, request, undefined, signal)}
           readTenants={(signal) => listMreTenants(session, props.realmId, undefined, signal)}

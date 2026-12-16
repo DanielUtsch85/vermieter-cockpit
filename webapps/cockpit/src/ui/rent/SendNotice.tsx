@@ -17,9 +17,10 @@ import { rentKeys } from './rent-keys';
 /**
  * Sending one rent notice from the cockpit (api-design.md §37.12 rule 5, VC-X-100 code PR (4)). „Senden …“ opens a
  * `ConfirmStep` with the PDF that will be sent, embedded; „Jetzt senden“ stays disabled until that preview is shown and
- * while MRE has no e-mail address. The command goes to the DE backend with one `Idempotency-Key` per open dialog (a new
- * one when the template is changed, since the key belongs to one body). The Tenant's name and addresses are read in the
- * browser from MRE and never sent to the DE backend.
+ * while MRE has no e-mail address. The command goes to the DE backend with one `Idempotency-Key` per open dialog and
+ * template: the key belongs to one body, so each template gets its own, made once per dialog and kept in a map, and
+ * changing the template and back sends the first one again (Entscheidung des Projektinhabers, 2026-12-16). The Tenant's
+ * name and addresses are read in the browser from MRE and never sent to the DE backend.
  */
 
 /** What a page gives the dialog; without it no „Senden …“ is offered. */
@@ -33,7 +34,15 @@ export interface NoticeSending {
   readonly readDocument: ReadTermDocument;
   /** For tests: the Idempotency-Key of a new dialog. */
   readonly newKey?: () => string;
+  /**
+   * The Realm's registered members, read in the browser from `GET /api/v2/realms` (a count only): MRE puts them in blind
+   * copy of each sending. More than one, and the dialog says so (`COPY_TO_MEMBERS`); unknown, and it says nothing.
+   */
+  readonly realmMembers?: number | undefined;
 }
+
+/** The dialog's sentence when the Realm has more than one member (Entscheidung des Projektinhabers, 2026-12-16). */
+export const COPY_TO_MEMBERS = 'Kopie an die weiteren Mitglieder des Bestands';
 
 /** The DE backend's switch (question 7), read once per Realm and epoch. */
 export const noticeKeys = {
@@ -170,8 +179,17 @@ function SendDialog(props: {
   const newKey = props.sending.newKey ?? newIdempotencyKey;
   const queryClient = useQueryClient();
   const [document, setDocument] = useState<RentDocument>('rentcall');
-  const key = useRef<string>('');
-  if (key.current === '') key.current = newKey();
+  // One key per template, made once per dialog: back to a template is its first key again, so a retry after a failure
+  // without an answer, through another template and back, cannot send twice.
+  const keys = useRef(new Map<RentDocument, string>());
+  const keyOf = (d: RentDocument): string => {
+    const known = keys.current.get(d);
+    if (known !== undefined) return known;
+    const made = newKey();
+    keys.current.set(d, made);
+    return made;
+  };
+  keyOf(document);
   const [preview, setPreview] = useState<Preview>({ status: 'idle' });
   const [sending, setSending] = useState(false);
   const [alert, setAlert] = useState<string | undefined>(undefined);
@@ -196,8 +214,6 @@ function SendDialog(props: {
     setPreview({ status: 'idle' });
     setAlert(undefined);
     setDocument(next);
-    // The key belongs to one body: another template is another sending.
-    key.current = newKey();
   };
 
   const showPreview = async () => {
@@ -222,7 +238,7 @@ function SendDialog(props: {
     setSending(true);
     setAlert(undefined);
     try {
-      const answer = await sendRentNotice(client, key.current, { mreTenantId: props.mreTenantId, term: props.term, document });
+      const answer = await sendRentNotice(client, keyOf(document), { mreTenantId: props.mreTenantId, term: props.term, document });
       dropPreview();
       props.onDone(outcomeText(answer));
       void queryClient.invalidateQueries({ queryKey: rentKeys.all(realmId, epoch) });
@@ -320,6 +336,7 @@ function SendDialog(props: {
           </p>
         )}
         {hasRecipients && <p className="font-semibold">{`Die E-Mail geht sofort an ${recipients.join(', ')}. Sie lässt sich nicht zurückholen.`}</p>}
+        {(props.sending.realmMembers ?? 0) > 1 && <p data-field="kopie">{COPY_TO_MEMBERS}</p>}
         {alert !== undefined && (
           <p role="alert" className="text-danger-text">
             {alert}
