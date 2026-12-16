@@ -169,6 +169,23 @@ describe.skipIf(databaseUrl === undefined)('editing an MRE Tenant’s lease thro
     expect(mre.tenantPatches).toHaveLength(1);
   });
 
+  it('an amount MRE holds beyond the cent: answered half-up to the cent, sent back to MRE exactly as held', async () => {
+    const odd = tenant();
+    const [line] = odd['properties'] as Record<string, unknown>[];
+    (realms[0] as FakeRealm).tenants = [
+      {
+        ...odd,
+        properties: [{ ...line, rent: 700.005, expenses: [{ title: 'Nebenkosten', amount: 33.333, beginDate: '01/01/2026', endDate: '31/12/2026' }] }],
+      },
+    ];
+    const first = await read();
+    expect(first.body['lines']).toMatchObject([{ rent: '700.01', expenses: [{ amount: '33.33' }] }]);
+    const terminated = await amend({ change: 'TERMINATE', terminationDate: '2026-06-30' }, first.etag);
+    expect(terminated.status).toBe(200);
+    expect(mre.tenantPatches[0]?.['properties']).toMatchObject([{ rent: 700.005, expenses: [{ amount: 33.333 }] }]);
+    expect(terminated.body['lines']).toMatchObject([{ rent: '700.01', expenses: [{ amount: '33.33' }] }]);
+  });
+
   it('records the AuditRecord with the kind, the dates and the count, and the idempotency row; no amount, no name', async () => {
     const { etag } = await read();
     expect((await amend(RAISE, etag)).status).toBe(200);

@@ -2,6 +2,7 @@ import { inspect } from 'node:util';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { HttpMreClient } from './http-mre-client.js';
 import { MreClientError } from './mre-client.js';
+import { applyChange, type LeaseChange } from '../../domains/rental-contract-reference/index.js';
 import { MreTenantRecord, NOT_SENT_FIELDS, leaseWriteBody, readTenantLease } from './mre-tenant-lease-body.js';
 import { signJwt, startFakeMre, type FakeMre, type FakeRealm } from './fake-mre.test-support.js';
 
@@ -91,7 +92,7 @@ beforeEach(() => {
 });
 
 describe('readTenantLease (rule 4)', () => {
-  it('reads the lease fields from the Realm’s list, amounts half-up to the cent, and nothing else', async () => {
+  it('reads the lease fields from the Realm’s list, amounts as MRE holds them, and nothing else', async () => {
     const read = await client.readTenantLease(anna(), 'realm-a', T1);
     expect(read?.lease).toEqual({
       mreTenantId: T1,
@@ -104,8 +105,8 @@ describe('readTenantLease (rule 4)', () => {
           mrePropertyId: P1,
           entryDate: '2025-01-01',
           exitDate: '2027-12-31',
-          rent: '850.10',
-          expenses: [{ title: 'Nebenkosten', amount: '150.00', beginDate: '2025-01-01', endDate: '2027-12-31' }],
+          rent: '850.1',
+          expenses: [{ title: 'Nebenkosten', amount: '150', beginDate: '2025-01-01', endDate: '2027-12-31' }],
         },
       ],
     });
@@ -199,6 +200,41 @@ describe('leaseWriteBody (rule 6)', () => {
       const body = leaseWriteBody(record, { ...lease, lines: [{ ...lease.lines[0]!, rent: text }] });
       expect((body['properties'] as { rent: number }[])[0]?.rent).toBe(number);
     }
+  });
+
+  it('sends every amount the change does not set as MRE holds it, never rounded (a rounded one rebuilds past terms)', () => {
+    const P2 = '6512f0c2a1b2c3d4e5f60b02';
+    const line = (propertyId: string, rent: number, amount: number) => ({
+      propertyId,
+      rent,
+      entryDate: '01/01/2025',
+      exitDate: '31/12/2027',
+      expenses: [{ title: 'Nebenkosten', amount, beginDate: '01/01/2025', endDate: '31/12/2027' }],
+    });
+    const r = readTenantLease(tenant({ properties: [line(P1, 700.005, 33.333), line(P2, 500, 12.345)] }));
+    if (r === undefined) throw new Error('unreadable');
+    expect(r.lease.lines.map((l) => [l.rent, l.expenses[0]?.amount])).toEqual([
+      ['700.005', '33.333'],
+      ['500', '12.345'],
+    ]);
+    type Sent = { propertyId: string; rent: number; expenses: { amount: number }[] };
+    const sent = (change: LeaseChange) => leaseWriteBody(r.record, applyChange(r.lease, change))['properties'] as Sent[];
+    for (const change of [
+      { change: 'TERMINATE', terminationDate: '2026-06-30' },
+      { change: 'EXTEND', endDate: '2028-12-31' },
+      { change: 'AMOUNTS_FROM', mrePropertyId: P2, effectiveMonth: '2026-04', rent: '520.00' },
+    ] as const) {
+      const p1 = sent(change).find((l) => l.propertyId === P1);
+      expect(p1?.rent, change.change).toBe(700.005);
+      expect(p1?.expenses[0]?.amount, change.change).toBe(33.333);
+    }
+    // The line the change splits: its earlier part keeps MRE's numbers, the new part takes the rent asked for and keeps
+    // the expenses it carries over.
+    const split = sent({ change: 'AMOUNTS_FROM', mrePropertyId: P2, effectiveMonth: '2026-04', rent: '520.00' }).filter((l) => l.propertyId === P2);
+    expect(split.map((l) => [l.rent, l.expenses.map((e) => e.amount)])).toEqual([
+      [500, [12.345]],
+      [520, [12.345]],
+    ]);
   });
 
   it('never sends a $ key, and refuses a record without reference or of another Tenant', () => {

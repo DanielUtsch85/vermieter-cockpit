@@ -7,7 +7,7 @@ import { ExactDecimal, canonicalJson, type AuditActor, type Fingerprinter } from
  * lease; DE stores none of it apart from the idempotency record and the AuditRecord, and neither holds an amount of
  * MRE's or a name (question 9).
  *
- * Dates are ISO `YYYY-MM-DD`; `rent` and `amount` are decimal texts, half-up to the cent (rule 4).
+ * Dates are ISO `YYYY-MM-DD`; `rent` and `amount` are MRE's exact decimal texts (the write sends them back unchanged); rule 4's answer rounds them.
  */
 
 export interface MreLeaseExpense {

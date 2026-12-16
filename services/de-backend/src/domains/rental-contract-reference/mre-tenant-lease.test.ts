@@ -98,10 +98,21 @@ describe('refuseChange and editabilityOf (rule 5, edge cases 1 and 2)', () => {
   it('checks the month of AMOUNTS_FROM against the line and the lease', () => {
     expect(refuseChange(lease, amounts({ rent: '800.00' }))).toBeUndefined();
     expect(refuseChange(lease, amounts({ rent: '800.00', effectiveMonth: '2025-01' }))).toMatchObject({ reason: 'MONTH_NOT_AFTER_ENTRY' });
-    expect(refuseChange(lease, amounts({ expenses: [], effectiveMonth: '2025-01' }))).toBeUndefined();
     expect(refuseChange(lease, amounts({ rent: '800.00', effectiveMonth: '2028-01' }))).toMatchObject({ reason: 'MONTH_AFTER_LEASE_END' });
     expect(refuseChange({ ...lease, terminationDate: '2026-02-28' }, amounts({ rent: '800.00' }))).toMatchObject({ reason: 'MONTH_AFTER_LEASE_END' });
     expect(refuseChange(lease, amounts({ rent: '800.00', mrePropertyId: '6512f0c2a1b2c3d4e5f60b09' }))).toMatchObject({ reason: 'NO_LINE_FOR_MONTH' });
+  });
+
+  it('lets an expenses-only change start in the entry month: it splits no line, so no earlier term changes (As implemented 6)', () => {
+    const entryMonth = { expenses: [{ title: 'Nebenkosten', amount: '160.00' }], effectiveMonth: '2025-01' };
+    const fromEntry = amounts(entryMonth);
+    expect(refuseChange(lease, fromEntry)).toBeUndefined();
+    expect(applyChange(lease, fromEntry).lines[0]).toEqual({
+      ...lease.lines[0],
+      expenses: [{ title: 'Nebenkosten', amount: '160.00', beginDate: '2025-01-01', endDate: '2027-12-31' }],
+    });
+    // With a rent the same month is refused: the line would have no earlier part to keep.
+    expect(refuseChange(lease, amounts({ ...entryMonth, rent: '800.00' }))).toMatchObject({ reason: 'MONTH_NOT_AFTER_ENTRY' });
   });
 
   it('refuses a month covered by two lines of the same property as ambiguous', () => {

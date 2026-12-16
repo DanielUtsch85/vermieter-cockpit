@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { MreLeaseExpense, MreLeaseLine, MreTenantLease } from '../../domains/rental-contract-reference/index.js';
-import { ExactDecimal, Money, RoundingMode, zod3 } from '../../shared/index.js';
+import { ExactDecimal, zod3 } from '../../shared/index.js';
 import { decimalText } from './mre-property-body.js';
 
 /*
@@ -74,12 +74,16 @@ export function dmyOf(iso: string): string {
   return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 }
 
-/** An MRE number as a decimal text, half-up to the cent (rule 4, as §37.6); undefined when it is not one. */
-function centsText(value: number): string | undefined {
+/**
+ * An MRE number as its exact decimal text; undefined when it is not one. Never rounded here: the write body sends every
+ * amount the change does not set back as MRE holds it, since MRE rebuilds every term of a line from its `rent` and
+ * `expenses` (a rounded `700.005` would change each past term). Rule 4's answer rounds (`toMreTenantLeaseDto`).
+ */
+function exactText(value: number): string | undefined {
   const text = decimalText(value);
   if (text === undefined) return undefined;
   try {
-    return Money.rounded(ExactDecimal.of(text), 'EUR', RoundingMode.HALF_UP).amount;
+    return ExactDecimal.of(text).toString();
   } catch {
     return undefined;
   }
@@ -96,11 +100,11 @@ export function readTenantLease(value: unknown): { readonly lease: MreTenantLeas
   const t = parsed.data;
   const lines: MreLeaseLine[] = [];
   for (const p of t.properties ?? []) {
-    const rent = p.rent === null || p.rent === undefined ? null : centsText(p.rent);
+    const rent = p.rent === null || p.rent === undefined ? null : exactText(p.rent);
     if (rent === undefined) return undefined;
     const expenses: MreLeaseExpense[] = [];
     for (const e of p.expenses ?? []) {
-      const amount = centsText(e.amount);
+      const amount = exactText(e.amount);
       if (amount === undefined) return undefined;
       expenses.push({ title: e.title ?? '', amount, beginDate: isoOf(e.beginDate), endDate: isoOf(e.endDate) });
     }
