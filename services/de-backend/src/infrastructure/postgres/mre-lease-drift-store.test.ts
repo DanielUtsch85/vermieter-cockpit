@@ -146,4 +146,28 @@ describe.skipIf(databaseUrl === undefined)('the drift task in PostgreSQL (§37.1
     expect(await checkedRecords(tenant1)).toEqual([]);
     expect(await check(tenant1, newer, `ok-${n}`)).toMatchObject({ kind: 'CHECKED', result: { recorded: true } });
   });
+
+  /** Review of #507: a refusal rolls its claim back, so the same key asked again is answered afresh, never a 500. */
+  const keyRow = async (key: string) => (await pool.query(`SELECT result FROM idempotency_key WHERE key = $1`, [key])).rows;
+
+  it('the same key after a 404 answers 404 again, and leaves no key behind', async () => {
+    const foreign = await drift(tenant2, '2025-06-01T10:00:00Z');
+    const key = `nf-${n}`;
+    expect(await check(tenant1, foreign, key)).toEqual({ kind: 'NOT_FOUND' });
+    expect(await keyRow(key)).toEqual([]);
+    expect(await check(tenant1, foreign, key)).toEqual({ kind: 'NOT_FOUND' });
+  });
+
+  it('the same key after a 409 NEWER_DRIFT answers 409 again; once the situation changed, the new answer holds', async () => {
+    const older = await drift(tenant1, '2025-07-01T10:00:00Z');
+    const newer = await drift(tenant1, '2025-07-02T10:00:00Z');
+    const key = `sup-${n}`;
+    expect(await check(tenant1, older, key)).toMatchObject({ kind: 'SUPERSEDED', current: { auditRecordId: newer } });
+    expect(await keyRow(key)).toEqual([]);
+    expect(await check(tenant1, older, key)).toMatchObject({ kind: 'SUPERSEDED', current: { auditRecordId: newer } });
+    // The newer drift checked under another key: the older one now has no open drift above it, a no-op.
+    expect(await check(tenant1, newer, `sup2-${n}`)).toMatchObject({ kind: 'CHECKED', result: { recorded: true } });
+    expect(await check(tenant1, older, key)).toEqual({ kind: 'CHECKED', result: { mreTenantId: tenant1, checkedAuditRecordId: older, recorded: false } });
+    expect(await check(tenant1, older, key)).toMatchObject({ kind: 'REPLAY' });
+  });
 });

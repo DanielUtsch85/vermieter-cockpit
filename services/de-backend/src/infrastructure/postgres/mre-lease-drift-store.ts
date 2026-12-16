@@ -11,6 +11,13 @@ export const MRE_LEASE_DRIFT_CHECK_SCOPE = 'mre-tenant-lease.drift-checked';
 export const MRE_LEASE_AMEND_DRIFT = 'MRE_LEASE_AMEND_DRIFT';
 export const MRE_LEASE_DRIFT_CHECKED = 'MRE_LEASE_DRIFT_CHECKED';
 
+/** A refusal inside the transaction: thrown so the claimed key goes with the rollback (no key left without a result). */
+class Rejected extends Error {
+  constructor(readonly outcome: MreLeaseDriftCheckOutcome) {
+    super(outcome.kind);
+  }
+}
+
 interface DriftRow {
   readonly id: string;
   readonly entity_id: string;
@@ -67,7 +74,8 @@ export class PostgresMreLeaseDriftStore implements MreLeaseDriftStore {
 
   /**
    * One READ COMMITTED transaction: the key is claimed, the drift named is looked up among the Tenant's drift records in
-   * the Realm, and the checked record is written with the result. Two checks of the same drift with different keys may
+   * the Realm, and the checked record is written with the result. A `NOT_FOUND` or `SUPERSEDED` is thrown and rolls the
+   * claim back, so the same key asked again is answered afresh, never left without a result (review of #507). Two checks of the same drift with different keys may
    * both write a record; both are true, and the task is closed either way.
    */
   async check(input: {
@@ -96,11 +104,11 @@ export class PostgresMreLeaseDriftStore implements MreLeaseDriftStore {
           .where('id', '=', input.auditRecordId)
           .where(sql<boolean>`metadata->>'mreRealmId' = ${input.mreRealmId}`)
           .executeTakeFirst();
-        if (named === undefined) return { kind: 'NOT_FOUND' };
+        if (named === undefined) throw new Rejected({ kind: 'NOT_FOUND' });
 
         const { rows } = await openDrifts(trx, input.mreRealmId, input.mreTenantId).execute(trx);
         const open = rows[0];
-        if (open !== undefined && open.id !== input.auditRecordId) return { kind: 'SUPERSEDED', current: driftOf(input.mreRealmId, open) };
+        if (open !== undefined && open.id !== input.auditRecordId) throw new Rejected({ kind: 'SUPERSEDED', current: driftOf(input.mreRealmId, open) });
 
         const result: MreLeaseDriftCheckResult = { mreTenantId: input.mreTenantId, checkedAuditRecordId: input.auditRecordId, recorded: open !== undefined };
         if (open !== undefined) {
@@ -110,6 +118,10 @@ export class PostgresMreLeaseDriftStore implements MreLeaseDriftStore {
         }
         await recordIdempotentResult(trx, ref, input.mreTenantId, result);
         return { kind: 'CHECKED', result };
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Rejected) return error.outcome;
+        throw error;
       });
   }
 }
