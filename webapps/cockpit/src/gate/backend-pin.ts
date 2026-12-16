@@ -147,4 +147,12 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   // backend's switch, and the sending with `Idempotency-Key`, which the DE backend makes in MRE (never the browser).
   ['GET', '/api/v1/mre-rent-notices/sending'],
   ['POST', '/api/v1/mre-rent-notices/send'],
+  // „Vertrag ändern“ on the tenant detail (api-design.md §37.13 rule 8, VC-X-103, code PR (3)): the lease with its `ETag`,
+  // and the change with `If-Match` and `Idempotency-Key`, which the DE backend writes to MRE (never the browser); the open
+  // task „Mietplan in MRE prüfen“, read on the tenant detail and counted on the overview, and its „Geprüft“. All four in
+  // the pinned inventory since dfe6983: the pin stays.
+  ['GET', '/api/v1/mre-tenants/:mreTenantId/lease'],
+  ['POST', '/api/v1/mre-tenants/:mreTenantId/lease/amend'],
+  ['GET', '/api/v1/mre-lease-drifts'],
+  ['POST', '/api/v1/mre-tenants/:mreTenantId/lease/drift-checked'],
 ];

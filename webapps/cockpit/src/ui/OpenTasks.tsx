@@ -1,10 +1,19 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import type { DeClient } from '../api/client';
 import type { MreRealmProperty } from '../api/properties';
-import { countOpenImports, countOpenRemovals, countOpenRent, countOpenTransactions, OPEN_REMOVAL, OPEN_RENT, OPEN_TRANSACTIONS } from '../api/open-tasks';
+import {
+  countOpenImports,
+  countOpenLeaseDrifts,
+  countOpenRemovals,
+  countOpenRent,
+  countOpenTransactions,
+  OPEN_REMOVAL,
+  OPEN_RENT,
+  OPEN_TRANSACTIONS,
+} from '../api/open-tasks';
 import { realmKey } from '../query';
 import { needsPropertyType } from '../rent/properties';
-import { AREAS, areaPath, propertyListPath, rentListPath, type Area, type AreaId } from '../routing';
+import { AREAS, areaPath, propertyListPath, rentListPath, tenantListPath, tenantPath, type Area, type AreaId } from '../routing';
 import { toSearch } from '../transactions/list-params';
 import { historySearch } from './imports/ImportHistory';
 import { Link } from './Link';
@@ -23,6 +32,8 @@ export const openTaskKeys = {
   transactions: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'transactions', 'open-count'),
   rent: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'rent-reconciliations', 'open-count'),
   removal: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'rent-reconciliations', 'removal-count'),
+  /** Under `mre-lease-drifts`: a change or a „geprüft“ that invalidates the Tenant's drifts invalidates the count. */
+  leaseDrift: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'mre-lease-drifts', 'open-count'),
 };
 
 function area(id: AreaId): Area {
@@ -33,8 +44,10 @@ function area(id: AreaId): Area {
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** The links: each list with exactly the filter its count was read with, built by the list's own URL function. */
-export function openTaskLinks(realmId: string) {
+export function openTaskLinks(realmId: string, onlyDriftTenantId?: string) {
   return {
+    // One open drift: that Tenant's page, where the task and „Geprüft“ are; more: the list „Mieter“ (§37.13 as implemented).
+    leaseDrift: onlyDriftTenantId === undefined ? tenantListPath(realmId) : tenantPath(realmId, onlyDriftTenantId),
     imports: areaPath(realmId, area('import'), historySearch({ page: 1, openOnly: true, financialAccountId: undefined })),
     transactions: areaPath(realmId, area('buchungen'), toSearch({ filters: { ...OPEN_TRANSACTIONS }, page: '1', pageSize: '50' })),
     rent: rentListPath(realmId, rentListSearch({ status: OPEN_RENT.status, mreWriteBackState: OPEN_RENT.mreWriteBackState, page: 1 })),
@@ -44,12 +57,12 @@ export function openTaskLinks(realmId: string) {
 }
 
 interface Task {
-  readonly id: 'imports' | 'transactions' | 'rent' | 'removal' | 'propertyType';
+  readonly id: 'imports' | 'transactions' | 'rent' | 'removal' | 'propertyType' | 'leaseDrift';
   readonly label: string;
   readonly href: string;
   readonly read: UseQueryResult<number>;
   readonly text: (n: number) => string;
-  /** With zero, no entry at all (the fifth count, §37.11 rule 8); the four DE counts show their zero. */
+  /** With zero, no entry at all (the fifth and sixth counts, §37.11 rule 8, §37.13); the four other DE counts show their zero. */
   readonly hiddenWhenZero?: true;
   /** What a failed read says instead of the error (MRE's list: „nicht lesbar“, the other counts still show). */
   readonly unreadable?: string;
@@ -62,7 +75,7 @@ interface Task {
  * only; opening the overview triggers no booking, no transfer and no removal. Each read stands alone: one that fails is
  * shown as its error with „Erneut laden“ and hides none of the others. The fifth, „Art der Immobilie wählen“ (api-design.md
  * §37.11 rule 8, #455 answer 4), counts MRE's properties without a known type from MRE's list in the browser: no entry
- * at zero, „Aus MRE gerade nicht lesbar.“ while MRE is down. All five empty is „Keine offenen Aufgaben“. The time of the
+ * at zero, „Aus MRE gerade nicht lesbar.“ while MRE is down. The sixth, „Mietplan in MRE prüfen“ (§37.13, decision of 2026-12-16), counts the Tenants with an open lease drift, no entry at zero. All six empty is „Keine offenen Aufgaben“. The time of the
  * reads is said (ui-guide.md §3.3: separate reads, not one snapshot; their range when they differ).
  */
 export function OpenTasks(props: {
@@ -85,7 +98,14 @@ export function OpenTasks(props: {
     retry: false,
     select: (list: readonly MreRealmProperty[]) => list.filter((p) => needsPropertyType(p.type)).length,
   });
-  const links = openTaskLinks(realmId);
+  // One read, two views of it (same key, same cache): the count and, with exactly one, the Tenant to link.
+  const driftQuery = {
+    queryKey: openTaskKeys.leaseDrift(realmId, epoch),
+    queryFn: ({ signal }: { signal: AbortSignal }) => countOpenLeaseDrifts(client, signal),
+  };
+  const leaseDrift = useQuery({ ...driftQuery, select: (d) => d.total });
+  const driftTenant = useQuery({ ...driftQuery, select: (d) => d.onlyMreTenantId });
+  const links = openTaskLinks(realmId, driftTenant.data);
   const tasks: readonly Task[] = [
     {
       id: 'imports',
@@ -125,6 +145,15 @@ export function OpenTasks(props: {
       text: (n) => `${count(n, 'Objekt', 'Objekte')} ohne bekannte Art`,
       hiddenWhenZero: true,
       unreadable: 'Aus MRE gerade nicht lesbar.',
+    },
+    {
+      // §37.13, Entscheidung des Projektinhabers 2026-12-16, Punkt 1: a lease change whose rent plan MRE did not keep.
+      id: 'leaseDrift',
+      label: 'Mietplan in MRE prüfen',
+      href: links.leaseDrift,
+      read: leaseDrift,
+      text: (n) => `${count(n, 'Mieter', 'Mieter')}, deren Mietplan in MRE nach einer Vertragsänderung zu prüfen ist`,
+      hiddenWhenZero: true,
     },
   ];
   const loaded = tasks.flatMap((task) => (task.read.status === 'success' ? [task.read] : []));

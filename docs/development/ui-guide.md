@@ -54,7 +54,7 @@ Bei einem Widerspruch nicht stillschweigend ein UI-Verhalten erfinden: Fundstell
 | Buchungen | Liste, Detail, Aufteilung, Bestätigung, Korrektur | P0 |
 | Import | Datei/Konto wählen, Import ausführen, Ergebnis und Klärfälle | P0 |
 | Mieten | Unterseiten „Monatsübersicht“ (Einstieg, `…/mieten`) und „Abgleich“ (`…/mieten/abgleich`): Vorschläge, bestätigte Zuordnungen, Abdeckung, Übertragung und Entfernung; je Termin „Gesendet laut MRE“ und „Dokumente (PDF)“ anzeigen und herunterladen, direkt aus MRE (api-design §37.12); „Senden …“ einer Mitteilung je Termin (§6.6a); bis api-design §37.10 hieß der Bereich „Mietabgleich“ (Entscheidung des Projektinhabers, 2026-12-12) | P0 |
-| Mieter | Liste (`…/mieter`, Filter „Laufend · Beendet · Alle“ in der URL, Suche nur nach Name) und Detail (`…/mieter/<MRE-ID>`) mit Mietvertrag, Kontakt und Mietgeschichte, je Termin „Dokumente (PDF)“ anzeigen und herunterladen (api-design §37.12); aus MRE, nur lesend, Ändern in MRE (api-design §37.10) | P1 |
+| Mieter | Liste (`…/mieter`, Filter „Laufend · Beendet · Alle“ in der URL, Suche nur nach Name) und Detail (`…/mieter/<MRE-ID>`) mit Mietvertrag, Kontakt und Mietgeschichte, je Termin „Dokumente (PDF)“ anzeigen und herunterladen (api-design §37.12); aus MRE (api-design §37.10); „Vertrag ändern“ (Kündigung, Verlängerung, Miete oder Nebenkosten ab einem Monat) über das DE-Backend und die Aufgabe „Mietplan in MRE prüfen“ (api-design §37.13, §6.6b); Kontakt und Name ändern in MRE | P1 |
 | Objekte | Liste (`…/objekte`, Suche nach Name und Adresse, nicht in der URL) und Detail (`…/objekte/<MRE-ID>`) mit Art, Fläche, Miete laut MRE, Adresse, Belegung mit Links zu den Mietern und „im Cockpit verknüpft“; aus MRE, ohne Türcode und Telefon; bearbeiten (Art, Name, Beschreibung, Fläche, Adresse) über das DE-Backend; Verknüpfen unter Einrichtung → Objekte (api-design §37.10, §37.11) | P1 |
 | Finanzierung | Darlehen, Konditionen, Plan, Ist-Restschuld, Objektzuordnung | P1 |
 | Kautionen | Erwartet/erhalten/gehalten/zurückgezahlt, Abschluss | P1 |
@@ -348,6 +348,21 @@ Eine E-Mail geht sofort und lässt sich nicht zurückholen. Deshalb nur ein Weg,
 - **Idempotency-Key:** einer je Dialog und Art; eine Wiederholung im selben Dialog nutzt ihn erneut, ein Wechsel der Art erzeugt einen neuen. Nie automatisch wiederholen.
 - **Ergebnis** als Statusmeldung am Termin: „Gesendet am …“; „Nicht gesendet: der Versand ist in MRE ausgeschaltet.“; „MRE hat den Versand nicht verbucht. Bitte in MRE prüfen.“; „Ob die E-Mail gesendet wurde, ist unklar. Bitte in MRE prüfen.“ Danach den Termin neu lesen.
 - **Fehler:** 409 SEND_IN_PROGRESS „Diese E-Mail wird gerade gesendet.“; 502 MRE_SEND_FAILED „MRE konnte die E-Mail nicht senden. Ist in MRE ein E-Mail-Konto eingerichtet?“; 409 SENDING_DISABLED liest den Schalter neu.
+
+### 6.6b Mietvertrag ändern (VC-X-103, api-design §37.13 Regel 8)
+
+Eine Vertragsänderung lässt MRE den Mietplan neu berechnen. Deshalb vor dem Senden sagen, was sich ändert, und immer mit Bestätigungsschritt.
+
+- **Wo:** „Vertrag ändern“ auf der Karte „Mietvertrag“ des Mieters. Der Vertrag wird dann über GET /mre-tenants/{id}/lease frisch gelesen, mit seinem ETag. Drei Änderungen: „Kündigung eintragen“, „Vertrag verlängern“, „Miete oder Nebenkosten ändern ab …“; was `editable` nicht erlaubt, ist ausgegraut, mit dem Grund darunter („Vertrag ist in MRE unvollständig …“).
+- **Dialog:** je Änderung einer, mit den Werten „laut MRE“ (Mietbeginn, Mietende, Kündigung; für Beträge jede Zeile mit Miete und Nebenkosten). „Miete oder Nebenkosten ändern ab …“: Objekt, „Ab Monat“ (vorbelegt: nächster Monat), Miete und alle Nebenkostenpositionen ab dem Monat, vorbelegt mit den Werten laut MRE. Gesendet wird nur, was sich gegenüber MRE ändert. „Weiter“ prüft die Eingabe und öffnet den Bestätigungsschritt (ConfirmStep, §7).
+- **Vor dem Bestätigen,** aus Vertrag und geladener Mietgeschichte, ohne eigene Anfrage: „Ab <Monat>: Miete laut MRE <alt> → <neu>“; „<n> Monate werden neu berechnet, davon <m> mit Zahlungen und <k> mit Zuordnungen aus dem Bankabgleich“ (Kündigung: „<n> Monate enden …“ und die Monate mit Namen; Verlängerung: die neuen Monate); darunter jeder Termin ab dem Monat mit bestätigter Zuordnung oder Zahlung einzeln, mit Monat und Art, ohne Betrag und ohne Namen. Zählungen, keine DE-Summen.
+- **Idempotency-Key:** einer je bestätigter Änderung; eine Wiederholung nach unklarer Antwort nutzt ihn erneut. Nie automatisch wiederholen.
+- **Danach:** Mieterliste aus MRE, Mietgeschichte, offene Aufgaben und Vertrag neu lesen; Meldung mit `affectedTerms`. Eine Abweichung des Mietplans (Warnung `MRE_LEASE_DRIFT`) steht als Hinweis, bis er ausgeblendet wird, mit Link zur Aufgabe.
+- **412:** die Werte, die sich gegenüber dem angezeigten Stand geändert haben, und „Neu laden“; die Eingabe bleibt, gesendet wird erst nach erneuter Bestätigung.
+- **Fehler** auf Deutsch nach `details.reason`; eine Ablehnung von MRE selbst ist als solche bezeichnet, nie mit MREs Text.
+- **Gekündigt:** „Eine Kündigung lässt sich in dieser Installation nicht zurücknehmen.“ Kein Zurücknehmen, kein „In MRE öffnen“ dafür.
+- **Aufgabe „Mietplan in MRE prüfen“:** über der Karte „Mietvertrag“, wenn GET /mre-lease-drifts?mreTenantId=… einen Eintrag liefert: Zeitpunkt, die Termine und „Geprüft“ für genau diesen Eintrag. Ein 409 NEWER_DRIFT zeigt, dass es eine neuere Abweichung gibt, und liest neu. Auf der Übersicht zählt „Offene Aufgaben“ sie; bei genau einer führt der Link zum Mieter, sonst zur Mieterliste.
+- **Name:** nur aus dem eigenen MRE-Lesen des Browsers; nichts davon an /api/v1.
 
 ### 6.7 Objekte, Personen, Eigentum und Erwerb
 

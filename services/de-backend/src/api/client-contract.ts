@@ -19,6 +19,9 @@ import type { linkBody, toDto as toPropertyReferenceDto } from './property-refer
 import type { amendMrePropertyBody } from './mre-properties.js';
 import type { sendRentNoticeBody } from './mre-rent-notices.js';
 import type { toMrePropertyDto } from './mre-property-dto.js';
+import type { amendMreTenantLeaseBody } from './mre-tenant-lease.js';
+import type { toMreTenantLeaseDto } from './mre-tenant-lease-dto.js';
+import type { toMreLeaseDriftDto } from './mre-lease-drift-dto.js';
 import type {
   confirmBody,
   createBody,
@@ -204,6 +207,26 @@ export type TenantHistoryDto = Wire<ReturnType<typeof toTenantHistoryDto>>;
 export type MrePropertyDto = Wire<ReturnType<typeof toMrePropertyDto>>;
 /** The request of `POST /mre-properties/{mrePropertyId}/amend` (§37.11 rule 5): only the fields changed, never `price`. */
 export type AmendMrePropertyInputDto = z.input<typeof amendMrePropertyBody>;
+/**
+ * `GET /mre-tenants/{mreTenantId}/lease` (api-design.md §37.13 rule 4): the lease fields of one MRE Tenant, amounts
+ * rounded half-up to the cent, and `editable`; no name, no contact. The `ETag` (`"ml-…"`) is the response header.
+ */
+export type MreTenantLeaseDto = Wire<ReturnType<typeof toMreTenantLeaseDto>>;
+/** The request of `POST /mre-tenants/{mreTenantId}/lease/amend` (§37.13 rule 5): one of the three changes. */
+export type AmendMreTenantLeaseInputDto = z.input<typeof amendMreTenantLeaseBody>;
+/** Its `200` (rule 7): the lease after, the counts of the terms touched, and the drift warning of step 9 when there is one. */
+export type AmendedMreTenantLeaseDto = MreTenantLeaseDto & {
+  readonly affectedTerms: { readonly dueChanged: number; readonly withDeMatch: number; readonly withMrePayment: number };
+  readonly details?: { readonly warnings: readonly { readonly code: 'MRE_LEASE_DRIFT'; readonly terms: readonly string[] }[] };
+};
+/** One open task „Mietplan in MRE prüfen“ (`GET /mre-lease-drifts`, §37.13, decided 2026-12-16): ids, terms, the time. */
+export type MreLeaseDriftDto = Wire<ReturnType<typeof toMreLeaseDriftDto>>;
+/** The answer of `POST /mre-tenants/{mreTenantId}/lease/drift-checked`. */
+export interface MreLeaseDriftCheckDto {
+  readonly mreTenantId: string;
+  readonly checkedAuditRecordId: string;
+  readonly recorded: boolean;
+}
 /** `GET /mre-rent-notices/sending` (api-design.md §37.12 question 7): whether this installation lets the cockpit send. */
 export interface RentNoticeSendingDto {
   readonly enabled: boolean;

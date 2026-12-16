@@ -32,6 +32,8 @@ const BASE = `/cockpit/r/${REALM_A}/mieter`;
 const TENANTS = 'GET /api/v2/tenants';
 const PROPERTIES = 'GET /api/v2/properties';
 const HISTORY = (id: string) => `GET /api/v1/rent-reconciliations/tenants/${id}/history`;
+const DRIFTS = 'GET /api/v1/mre-lease-drifts';
+const noDrifts = () => json(200, { items: [], page: 1, pageSize: 50, total: 0 });
 const routeOf = (call: Call) => `${call.method} ${new URL(call.url, 'https://cockpit.internal').pathname}`;
 const plain = (text: string | null | undefined) => (text ?? '').replace(/\u00a0/g, ' ');
 
@@ -114,7 +116,8 @@ const recordTitle = (title: string | undefined) => {
 function area(routes: Record<string, (() => Response)[]>, path: string) {
   window.history.pushState(null, '', path);
   titles = [];
-  const { fetch, calls } = routedFetch(routes);
+  // The detail reads the open task „Mietplan in MRE prüfen“ (§37.13); unscripted, the Tenant has none.
+  const { fetch, calls } = routedFetch({ [DRIFTS]: [noDrifts, noDrifts, noDrifts], ...routes });
   const client = createDeClient({ tokens: countingTokens(), realmId: REALM_A, fetch });
   render(
     <QueryClientProvider client={createQueryClient()}>
@@ -256,7 +259,7 @@ describe('the Tenant detail (§37.10 rules 3, 4 and 8)', () => {
     await screen.findByText('2026');
     await settle();
     expectNoPersonalDataSentToDe(calls);
-    expect(calls.map(routeOf).sort()).toEqual([HISTORY(TENANT), PROPERTIES, TENANTS].sort());
+    expect(calls.map(routeOf).sort()).toEqual([DRIFTS, HISTORY(TENANT), PROPERTIES, TENANTS].sort());
     expect(calls.map(routeOf)).not.toContain(`GET /api/v2/tenants/${TENANT}`);
   });
 
