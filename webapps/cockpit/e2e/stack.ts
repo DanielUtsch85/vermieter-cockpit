@@ -296,3 +296,51 @@ export async function mrePropertyType(s: Seed, propertyId: string): Promise<unkn
   );
   return (properties as { _id: string; type?: unknown }[]).find((p) => p._id === propertyId)?.type;
 }
+
+/**
+ * The lease editor walk (api-design.md §37.13, VC-X-105): a Tenant of its own in Realm W, so no other walk sees its
+ * rent change. Made-up name and amounts; the lease runs from the first of the month before the run's month for two
+ * years, at 600,00 rent plus 100,00 charges, so the run's month is due and next month lies inside the lease whatever
+ * the day of the run.
+ */
+export const LEASE_TENANT_NAME = 'E2E Vertragsmieterin Quendel';
+export const LEASE_PROPERTY_NAME = 'E2E Vertragswohnung';
+
+/** `YYYY-MM-DD` of today in Europe/Berlin, the browser's time zone in the run (playwright.config.ts). */
+export function berlinToday(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+
+/** The month `YYYY-MM` `n` months after `month`. */
+export function addMonths(month: string, n: number): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  const index = y * 12 + (m - 1) + n;
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
+}
+
+/** MRE's date form `DD/MM/YYYY` of the first of a month `YYYY-MM`, or of its last day with `last`. */
+function mreDay(month: string, last = false): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  const day = last ? new Date(Date.UTC(y, m, 0)).getUTCDate() : 1;
+  return `${String(day).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+}
+
+/** The property, lease type and Tenant of the lease editor walk, created through MRE's API; the Tenant's id. */
+export async function addLeaseTenant(s: Seed): Promise<string> {
+  const inW = async (path: string, json: unknown) => call(MRE, 'POST', path, { token: await adminToken(s), realm: s.realmW.id, json });
+  const start = addMonths(berlinToday().slice(0, 7), -1);
+  const [begin, end] = [mreDay(start), mreDay(addMonths(start, 23), true)];
+  const property = idOf(await inW('/properties', { type: 'apartment', name: LEASE_PROPERTY_NAME, surface: 55, price: 600 }), '_id');
+  const lease = idOf(await inW('/leases', { name: 'E2E Vertrag Editor', numberOfTerms: 24, timeRange: 'months', active: true }), '_id');
+  const tenant = await inW('/tenants', {
+    name: LEASE_TENANT_NAME,
+    leaseId: lease,
+    frequency: 'months',
+    beginDate: begin,
+    endDate: end,
+    properties: [
+      { propertyId: property, rent: 600, entryDate: begin, exitDate: end, expenses: [{ title: 'Nebenkosten', amount: 100, beginDate: begin, endDate: end }] },
+    ],
+  });
+  return idOf(tenant, '_id');
+}
