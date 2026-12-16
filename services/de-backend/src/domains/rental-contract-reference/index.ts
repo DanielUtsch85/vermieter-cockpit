@@ -57,3 +57,4 @@ export type {
   MreLeaseLine,
   MreTenantLease,
 } from './mre-tenant-lease.js';
+export type { MreLeaseDrift, MreLeaseDriftCheckOutcome, MreLeaseDriftCheckResult, MreLeaseDriftPage, MreLeaseDriftStore } from './mre-lease-drift.js';

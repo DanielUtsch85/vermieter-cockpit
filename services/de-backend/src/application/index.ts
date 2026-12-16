@@ -976,6 +976,15 @@ export type {
 export { MrePropertyChangedError, MreWriteFailedError, amendMreProperty, getMreProperty } from './mre-property-edit.js';
 export type { AmendMreProperty, GetMreProperty, MreEditablePropertyReader, MrePropertyWriter } from './mre-property-edit.js';
 export { LeaseChangeRefusedError, MreLeaseChangedError, MreLeaseRefusedError, amendMreTenantLease, getMreTenantLease } from './mre-tenant-lease-edit.js';
+export { MreLeaseDriftNotFoundError, MreLeaseDriftSupersededError, checkMreLeaseDrift, listMreLeaseDrifts } from './mre-lease-drift.js';
+export type { CheckMreLeaseDrift, ListMreLeaseDrifts } from './mre-lease-drift.js';
+export type {
+  MreLeaseDrift,
+  MreLeaseDriftCheckOutcome,
+  MreLeaseDriftCheckResult,
+  MreLeaseDriftPage,
+  MreLeaseDriftStore,
+} from '../domains/rental-contract-reference/index.js';
 export type {
   AmendMreTenantLease,
   GetMreTenantLease,

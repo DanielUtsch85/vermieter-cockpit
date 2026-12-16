@@ -76,6 +76,7 @@ const TENANT = '6512f0c2a1b2c3d4e5f60a61';
  */
 const ADDED_SINCE_RECORD = [
   '/api/v1/imports',
+  '/api/v1/mre-lease-drifts',
   '/api/v1/mre-properties/:mrePropertyId',
   '/api/v1/mre-rent-notices/sending',
   '/api/v1/mre-tenants/:mreTenantId/lease',
@@ -87,13 +88,14 @@ const ADDED_SINCE_RECORD = [
 const EXEMPT_BODY = ['/api/v1/imports/bank-transactions'];
 /**
  * JSON commands added after both records: §37.11's amend (VC-X-98), tested in `api/mre-properties.test.ts`; §37.12's send
- * (VC-X-100), tested in `mre-rent-notice-send.e2e.test.ts`; §37.13's lease amend (VC-X-103), tested in
- * `api/mre-tenant-lease.test.ts`.
+ * (VC-X-100), tested in `mre-rent-notice-send.e2e.test.ts`; §37.13's lease amend (VC-X-103) and drift check, tested
+ * in `api/mre-tenant-lease.test.ts`.
  */
 const ADDED_COMMANDS_SINCE_RECORD = [
   '/api/v1/mre-properties/:mrePropertyId/amend',
   '/api/v1/mre-rent-notices/send',
   '/api/v1/mre-tenants/:mreTenantId/lease/amend',
+  '/api/v1/mre-tenants/:mreTenantId/lease/drift-checked',
 ];
 const EXEMPT_QUERY = ['/health/live', '/health/ready'];
 
