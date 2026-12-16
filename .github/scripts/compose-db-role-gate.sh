@@ -52,7 +52,7 @@ echo "de-backend as $owner: refused (exit 1) with the remedy"
 refused 'permission denied for table audit_record' 'DELETE FROM audit_record'
 refused 'permission denied for table audit_record' 'TRUNCATE audit_record'
 refused 'must be owner of table audit_record' 'ALTER TABLE audit_record DISABLE TRIGGER audit_record_delete_guard'
-refused 'must be owner of table audit_record' 'DROP TRIGGER audit_record_update_guard ON audit_record'
+refused 'must be owner of relation audit_record' 'DROP TRIGGER audit_record_update_guard ON audit_record'
 refused 'permission denied for table audit_record' "UPDATE audit_record SET action = action WHERE false"
 refused 'permission denied to create temporary tables' 'CREATE TEMP TABLE t (x int)'
 
