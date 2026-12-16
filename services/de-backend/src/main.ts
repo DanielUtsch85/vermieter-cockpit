@@ -220,7 +220,7 @@ import {
   startAuditPseudonymisation,
   createPool,
   isDatabaseReachable,
-  migrateToLatest,
+  exitUnlessFitToStart,
 } from './infrastructure/postgres/index.js';
 import { sha256Fingerprinter } from './infrastructure/hashing/index.js';
 import { findBankStatementAdapter } from './integrations/bank-import/index.js';
@@ -546,9 +546,9 @@ const app = createApp({
   },
 });
 
-// Migrate before accepting requests; a failed migration aborts the start.
-const applied = await migrateToLatest(pool);
-console.log(`database migrations applied: ${applied.length === 0 ? 'none pending' : applied.map((r) => r.migrationName).join(', ')}`);
+// VC-X-63 (api-design.md §58Z rule 5): no migration here (`de-migrate` runs them as the owner); exits 1 as a superuser,
+// an owner of the schema or on an unmigrated database, naming the remedy.
+await exitUnlessFitToStart(pool);
 // Every stored rule reference (Taxation's and Depreciation's, §59) resolves against the registry, or the start aborts
 // naming the missing ones (§58).
 try {

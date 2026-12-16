@@ -14244,9 +14244,9 @@ Each record carries the actor, and the version before and after (§17). No-ops w
 
 ---
 
-# 58Z. A Database Role of Its Own for the DE Backend (VC-X-63, specified, decided: no migration)
+# 58Z. A Database Role of Its Own for the DE Backend (VC-X-63, implemented: no migration)
 
-**Status:** **specified, decided** (VC-X-63). The project owner asked for this spec on 2026-12-16 (below, "The decided basis") and decided the eight open questions on 2026-12-17, all as proposed, with four additions ("Decided", at the end of the section); the rules below carry the additions. Next: one code PR (question 8), then the changeover on the Mac mini. This is ops hardening: the backend gets a role of its own with only the rights it needs, separate from the role that owns the schema and runs the migrations.
+**Status:** **implemented** (VC-X-63, code PR #516). The project owner asked for this spec on 2026-12-16 (below, "The decided basis") and decided the eight open questions on 2026-12-17, all as proposed, with four additions ("Decided"); the rules below carry the additions. What was built and where it deviates: "As implemented (VC-X-63)", at the end of the section. Next: the changeover on the Mac mini (`betrieb.md` §9.5), which only the owner runs. This is ops hardening: the backend gets a role of its own with only the rights it needs, separate from the role that owns the schema and runs the migrations.
 
 **What it amends:** `docker-compose.yml` (a one-shot service `de-migrate`; `de-backend`'s `DATABASE_URL`), `services/de-backend/src/main.ts` (no migration at start; a check of its own role), a new entry point `dist/migrate.js`, `.env.example`, `scripts/ops/backup.sh` and `scripts/ops/restore-de.sh` (comments and one hint, see question 2), `betrieb.md` §6, §7, §9.5, §9.6, §12, and CI's compose job. It completes what §58U decision 8 left open: 0076's guard protects `audit_record` against a bug in the service's own role, not against the role that owns the table, which can disable the trigger.
 
@@ -14441,6 +14441,17 @@ Per question, and where the text above carries it:
 6. As proposed: no further restriction now; backlog row VC-X-106 („nach Version 1 prüfen, welche Tabellen `DELETE` wirklich brauchen“).
 7. As proposed: `de_app`, `DE_DB_APP_USER`/`DE_DB_APP_PASSWORD`.
 8. As proposed: one code PR, plus the three gate cases in `compose-smoke` (rule 9).
+
+## As implemented (VC-X-63)
+
+1. **Modules.** `services/de-backend/src/infrastructure/postgres/service-role.ts` (the SCRAM-SHA-256 verifier, the role name check, the role step, the converging grants, the self-check and `setUpServiceRole`, which runs them in one transaction under the migration's advisory lock), `infrastructure/postgres/start-checks.ts` (the role check and the migration-state check of rule 5, `exitUnlessFitToStart`) and the entry point `src/migrate.ts` (`dist/migrate.js`, compose service `de-migrate`). `main.ts` no longer migrates; it calls `exitUnlessFitToStart(pool)` before the first job and before `listen`.
+2. **Test 8, server log.** Instead of reading the server's log after a forced failure, the test records every statement and every parameter the step sends on its connection and asserts that the password appears in none of them: the server can only log what it receives. `pg_authid.rolpassword` holds `SCRAM-SHA-256$4096:…`, and the role logs in with the cleartext. The verifier is checked against RFC 7677's example through its `ClientProof` and `ServerSignature`, which depend on StoredKey and ServerKey.
+3. **Test 4.** In the unit suite a restore is simulated by a freshly migrated schema without grants; the real `pg_dump --no-owner --no-privileges` → `pg_restore` → `de-migrate` runs in CI as gate case 3 of `compose-backup-smoke.sh`.
+4. **Test 5.** "Owner of a table" is tested with `SET LOCAL ROLE` to the owner inside a transaction; superuser and unmigrated database as specified; the service role on a migrated database passes. `exitUnlessFitToStart` has its own test (logs the lines, ends the pool, exit 1).
+5. **Beyond the spec, same direction.** The role step also revokes every role membership of the service role, and the grants begin with `REVOKE ALL ON DATABASE` followed by `GRANT CONNECT`; `TEMPORARY` is revoked from `PUBLIC` on the database the step runs in.
+6. **CI.** New script `.github/scripts/compose-db-role-gate.sh` (gate cases 1 and 2, the connection and environment checks, `de-migrate`'s exit code and log lines); gate case 3 in `compose-backup-smoke.sh`. `compose-restart-check.sh`, `compose-proxy-check.sh` and `image-scan-ref.sh` treat `de-migrate` as the one-shot service it is (`restart: "no"`, exit 0, no healthcheck, the same image as `de-backend`).
+7. **Mutations run,** each alone, each red: table `UPDATE` on `audit_record` not revoked; `DELETE` granted; `TRUNCATE` granted; `REVOKE ALL` removed; `NOINHERIT` removed; `NOSUPERUSER` removed; the self-check skipped; the cleartext sent instead of the verifier; `REVOKE TEMPORARY` removed; each start check removed from `exitUnlessFitToStart`; `exit(0)` instead of `exit(1)`. "The password logged" has no test of its own: `migrate.ts` prints fixed lines only (role name, "created"/"updated", counts).
+8. **Not run locally:** the compose gates (no Docker daemon in the development container); they run in CI's compose job.
 
 # 59A. Depreciation Schedule of the Purchase (VC-8-02, spec)
 

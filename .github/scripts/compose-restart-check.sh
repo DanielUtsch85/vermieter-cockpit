@@ -58,7 +58,10 @@ req -X POST "${json[@]}" -H "authorization: Bearer $tok" "$base/api/v2/realms" \
 realm=$(jq -r '._id' "$work/b")
 docker compose "${files[@]}" up -d --wait --wait-timeout 300
 
-services=$(docker compose "${files[@]}" config --services | sort)
+# de-migrate is the one-shot step before de-backend (api-design §58Z rule 2, `restart: "no"`): it ran and exited 0 at the
+# last `up`, and a restart of the daemon does not run it again (no update, nothing to migrate). Not a service that runs.
+services=$(docker compose "${files[@]}" config --services | grep -vx de-migrate | sort)
+test "$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose "${files[@]}" ps -aq de-migrate)")" = 0 || fail "de-migrate did not exit 0"
 declare -A id_before started_before
 for service in $services; do
   id_before[$service]=$(docker compose "${files[@]}" ps -q "$service")

@@ -3,7 +3,7 @@
 # ADR-045). Usage: image-scan-ref.sh list | image-scan-ref.sh <service>
 #
 #   list       prints the services of docker-compose.yml plus docker-compose.proxy.yml as a JSON array (the scan matrix),
-#              so a new service is scanned without changing the workflow.
+#              so a new service is scanned without changing the workflow (de-migrate, de-backend's image, once).
 #   <service>  prints `ref=<image>` and `kind=built|pulled` for $GITHUB_OUTPUT. A service with a `build:` section
 #              (de-backend, cockpit-ui, the MRE overlays) is built first and its local image named; any other service is
 #              named by its pinned reference (tag@sha256:...), which Trivy pulls itself.
@@ -16,7 +16,8 @@ project=${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME must be set}
 rendered=$(docker compose "${files[@]}" config --format json)
 
 if [ "${1:-}" = list ]; then
-  jq -c '[.services | keys[]]' <<<"$rendered"
+  # de-migrate is built from de-backend's Dockerfile (api-design §58Z rule 2): the same image, scanned once as de-backend.
+  jq -c '[.services | keys[] | select(. != "de-migrate")]' <<<"$rendered"
   exit 0
 fi
 

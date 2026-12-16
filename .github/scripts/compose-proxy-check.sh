@@ -33,9 +33,14 @@ echo "$rendered" | jq -e '.services.gateway.environment | .EXPOSE_FRONTENDS == "
 # Automatic restart after a crash or a host reboot (issue #398; Auftrag des Projektinhabers, 2026-11-18: „Bitte den
 # vollständigen automatischen Wiederanlauf gewährleisten …“): every service of the productive stack has
 # `restart: unless-stopped` (or `always`), in the base file and with the override alike. The restart itself is checked in
-# compose-smoke by .github/scripts/compose-restart-check.sh.
+# compose-smoke by .github/scripts/compose-restart-check.sh. The one exception is the one-shot step de-migrate
+# (api-design §58Z rule 2): it must have `restart: "no"`, so a failed step stays failed and de-backend stays off.
 for rendered_set in "$(docker compose -f docker-compose.yml config --format json)" "$rendered"; do
-  missing=$(echo "$rendered_set" | jq -r '.services | to_entries[] | select(.value.restart != "unless-stopped" and .value.restart != "always") | .key')
+  echo "$rendered_set" | jq -e '.services["de-migrate"].restart == "no"' >/dev/null || {
+    echo 'de-migrate must have restart: "no"' >&2
+    exit 1
+  }
+  missing=$(echo "$rendered_set" | jq -r '.services | to_entries[] | select(.key != "de-migrate") | select(.value.restart != "unless-stopped" and .value.restart != "always") | .key')
   if [ -n "$missing" ]; then
     echo "service(s) without restart: unless-stopped: $(echo $missing)" >&2
     exit 1
