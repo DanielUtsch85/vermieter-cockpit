@@ -227,20 +227,29 @@ describe('sign-out while the start is still checking (review on #319, hint V3)',
 
 describe('Realm choice from GET /api/v2/realms (§47.2 point 3)', () => {
   const realms = [
-    { _id: '64b7f0c2a1b2c3d4e5f60718', name: 'Bestand Nord', members: [{ email: 'admin1@example.com', role: 'administrator' }] },
-    { _id: '64b7f0c2a1b2c3d4e5f60719', members: [] },
+    {
+      _id: '64b7f0c2a1b2c3d4e5f60718',
+      name: 'Bestand Nord',
+      members: [
+        { email: 'admin1@example.com', role: 'administrator', registered: true },
+        { email: 'zwei@example.com', role: 'renter', registered: true },
+        { email: 'eingeladen@example.com', role: 'renter', registered: false },
+        { email: 'ohne-flag@example.com', role: 'renter' },
+      ],
+    },
+    { _id: '64b7f0c2a1b2c3d4e5f60719', members: 'keine Liste' },
     { name: 'ohne id' },
     { _id: '', name: 'leere id' },
     'kein Objekt',
   ];
 
-  it('lists id and name with the session token, drops entries without an id', async () => {
+  it('lists id, name and the count of registered members (no address) with the session token, drops entries without an id', async () => {
     const { session, calls } = setup(json(200, { accessToken: token(1) }));
     await session.start();
     const fetch = scriptedFetch(json(200, realms));
     await expect(listRealms(session, fetch.fetch)).resolves.toEqual([
-      { id: '64b7f0c2a1b2c3d4e5f60718', name: 'Bestand Nord' },
-      { id: '64b7f0c2a1b2c3d4e5f60719', name: '' },
+      { id: '64b7f0c2a1b2c3d4e5f60718', name: 'Bestand Nord', registeredMembers: 2 },
+      { id: '64b7f0c2a1b2c3d4e5f60719', name: '', registeredMembers: 0 },
     ]);
     expect(fetch.calls[0]).toMatchObject({ url: '/api/v2/realms', method: 'GET' });
     expect(fetch.calls[0]?.headers.get('authorization')).toBe(`Bearer ${token(1)}`);
