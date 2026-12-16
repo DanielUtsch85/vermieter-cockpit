@@ -14230,9 +14230,9 @@ Each record carries the actor, and the version before and after (§17). No-ops w
 
 ---
 
-# 58Z. A Database Role of Its Own for the DE Backend (VC-X-63, specified: open questions pending, no migration)
+# 58Z. A Database Role of Its Own for the DE Backend (VC-X-63, specified, decided: no migration)
 
-**Status:** **specified, open questions pending** (VC-X-63). The project owner asked for this spec on 2026-12-16 (below, "The decided basis"). The open questions at the end each carry a proposal; no code is written before they are decided. This is ops hardening: the backend gets a role of its own with only the rights it needs, separate from the role that owns the schema and runs the migrations.
+**Status:** **specified, decided** (VC-X-63). The project owner asked for this spec on 2026-12-16 (below, "The decided basis") and decided the eight open questions on 2026-12-17, all as proposed, with four additions ("Decided", at the end of the section); the rules below carry the additions. Next: one code PR (question 8), then the changeover on the Mac mini. This is ops hardening: the backend gets a role of its own with only the rights it needs, separate from the role that owns the schema and runs the migrations.
 
 **What it amends:** `docker-compose.yml` (a one-shot service `de-migrate`; `de-backend`'s `DATABASE_URL`), `services/de-backend/src/main.ts` (no migration at start; a check of its own role), a new entry point `dist/migrate.js`, `.env.example`, `scripts/ops/backup.sh` and `scripts/ops/restore-de.sh` (comments and one hint, see question 2), `betrieb.md` §6, §7, §9.5, §9.6, §12, and CI's compose job. It completes what §58U decision 8 left open: 0076's guard protects `audit_record` against a bug in the service's own role, not against the role that owns the table, which can disable the trigger.
 
@@ -14274,6 +14274,7 @@ The owner's request for this spec, in the chat on 2026-12-16:
    2. the **role**: `CREATE ROLE` if it does not exist, then `ALTER ROLE … LOGIN PASSWORD '<verifier>'` with the attributes of rule 1 on every run, so a changed `DE_DB_APP_PASSWORD` takes effect at the next start. **The cleartext never appears in a statement:** neither a `DO` block nor `ALTER ROLE … PASSWORD` takes a bind parameter, and PostgreSQL writes a failed statement to the server log (`log_min_error_statement`, default `error`). So the step computes the SCRAM-SHA-256 verifier itself (`SCRAM-SHA-256$4096:<salt>$<StoredKey>:<ServerKey>`, RFC 7677 and PostgreSQL's format, with Node's `crypto`: PBKDF2-HMAC-SHA-256, 4096 iterations, a random 16-byte salt per run) and sends only that, quoted with the client's `escapeLiteral`. PostgreSQL stores a verifier it is given as it is. A failed statement can thus put the verifier in the server log, never the password; the verifier does not let anyone log in, and with a 32-byte random password it cannot be guessed back. The step's own log prints neither (review on #515);
    3. the **grants** (rule 3), idempotently, on every run, in one transaction;
    4. a **self-check** of the result (rule 4); any failure exits non-zero, and `de-backend` does not start (`depends_on: de-migrate: condition: service_completed_successfully`).
+   In compose, `de-migrate` has `restart: "no"`. The owner's password (`DE_DB_PASSWORD`, in `DATABASE_OWNER_URL`) is in `de-migrate`'s environment only, nowhere in `de-backend`'s (decided 2026-12-17, addition to question 1).
    It prints one line per stage (`database migrations applied: …`, `service role de_app: created|updated`, `grants applied: <n> tables, <m> sequences`) and no secret.
 3. **The grants** (`public` schema), applied in this order:
    - `REVOKE ALL ON ALL TABLES IN SCHEMA public FROM <role>` and the same for sequences and functions, so a right removed from this list is also removed from an installation (the step converges, it does not only add);
@@ -14286,22 +14287,26 @@ The owner's request for this spec, in the chat on 2026-12-16:
    Tables created by a later migration are covered because the step runs after every migration run; no `ALTER DEFAULT PRIVILEGES` is needed, and none is used, so the list above stays the single place where rights are written.
 4. **The step's self-check** (fails the step, so the backend does not start): the role exists, can log in, is not a superuser and has none of the attributes of rule 1; it owns no object in the database; it has no `TRUNCATE`, `REFERENCES` or `TRIGGER` on any table; `has_table_privilege(role, 'audit_record', 'DELETE')` and `'UPDATE'` on the table level are false, and `has_column_privilege` for `metadata` and `pseudonymised_at` is true; it has no `CREATE` on the schema or the database and no `TEMPORARY` on the database (`has_database_privilege(role, <db>, 'TEMP')` false, also through `PUBLIC`); no function in `public` is `SECURITY DEFINER`.
 5. **`de-backend` at start** (`main.ts`): no `migrateToLatest` any more. Instead, before it serves:
-   - its own role: `SELECT rolsuper, … FROM pg_roles WHERE rolname = current_user`, and whether it owns any table of `public`; a superuser or an owner is refused with the line `database role <name> must not be a superuser or own the schema (api-design §58Z); start refused` and exit code 1 (question 4);
+   - its own role: `SELECT rolsuper, … FROM pg_roles WHERE rolname = current_user`, and whether it owns any table of `public`; a superuser or an owner is refused with the line `database role <name> must not be a superuser or own the schema (api-design §58Z); start refused` followed by the remedy in one sentence, `DE_DB_APP_USER setzen, siehe betrieb.md §9.5`, and exit code 1 (question 4; the remedy decided 2026-12-17, so nobody stands at night before a container that does not come up without knowing why);
    - the migration state: the newest name in `kysely_migration` must equal the newest of the registered migrations; otherwise `database not migrated (expected <name>, found <name>); run de-migrate` and exit 1. The backend never applies a migration.
    The rest of the start is unchanged (the rule references check, the idempotency cleanup, the pseudonymisation's first run).
 6. **The erasure on request** (`scripts/ops/audit-erasure.sh`) keeps running inside `de-backend` with its `DATABASE_URL`, so under the service role: it needs exactly the pseudonymisation's column grant and `INSERT` (rule 3). No change to the script.
-7. **Variables** (question 2): `.env.example` gains `DE_DB_APP_USER=de_app` and `DE_DB_APP_PASSWORD=CHANGE_ME_hex_32_bytes`, explained next to `DE_DB_USER`/`DE_DB_PASSWORD` (which become "Eigentümer der DE-Datenbank: Migrationen, Backup, Restore; nicht im laufenden Backend"). `docker-compose.yml` uses `${DE_DB_APP_PASSWORD:-de_app_dev_password}` as the development default, like every other secret (§9.5); `betrieb.md` §9.5's list of values that must be overridden in production gains `DE_DB_APP_PASSWORD`, and its control (`… config | grep …`) catches the default.
+7. **Variables** (question 2): `.env.example` gains `DE_DB_APP_USER=de_app` and `DE_DB_APP_PASSWORD=CHANGE_ME_hex_32_bytes`, explained next to `DE_DB_USER`/`DE_DB_PASSWORD` (which become "Eigentümer der DE-Datenbank: Migrationen, Backup, Restore; nicht im laufenden Backend"). `docker-compose.yml` uses `${DE_DB_APP_PASSWORD:-de_app_dev_password}` as the development default, like every other secret (§9.5); `DE_DB_APP_PASSWORD` is made with `openssl rand -hex 32` like the other eight; `betrieb.md` §9.5's list of values that must be overridden in production gains it, and its control (`… config | grep …`) then checks nine values and catches the default (decided 2026-12-17, addition to question 2).
 8. **Backup and restore** (question 2):
    - `backup.sh`: unchanged in what it runs: it dumps as the owner, the dump has no roles and no grants, so the service role and its password are **not** in the backup. The comment of `DE_DB_USER` says "the owner (not the service role)". The `.env` copy in the backup (`betrieb.md` §1) carries `DE_DB_APP_PASSWORD` like every other secret.
    - `restore-de.sh`: unchanged in what it runs (as the owner, `--no-owner --no-privileges`, into an empty database). After a restore the service role has **no** rights in the restored database until `de-migrate` runs; the script's last line says so: `Rechte der Dienstrolle fehlen noch: docker compose up -d --wait (de-migrate setzt sie)`. `betrieb.md` §6 step 8 already starts everything; its text names `de-migrate` instead of `de-backend` for the migration line, and §6 step 4 keeps `de-migrate` stopped, as it keeps `de-backend` today.
+   - Backup and restore run as the owner; after a restore `docker compose up` is enough, because `de-migrate` restores the rights. Exactly this stands as a hint at the end of `betrieb.md` §8 (decided 2026-12-17, addition to question 2).
    - `betrieb.md` §7 gains a check: `docker compose exec -T de-postgres psql -U <owner> -d <db> -tAc "SELECT has_table_privilege('de_app','audit_record','DELETE')"` answers `f`.
-9. **CI**: the compose job runs with the defaults (the role `de_app` with its development password); its `psql -U de` read of `kysely_migration` stays (owner). A new step asserts the self-check from outside: `de-backend`'s role is `de_app`, `DELETE` on `audit_record` is refused for it (`ERROR: permission denied for table audit_record`), and `ALTER TABLE audit_record DISABLE TRIGGER audit_record_delete_guard` as `de_app` is refused (`must be owner of table`).
+9. **CI**: the compose job runs with the defaults (the role `de_app` with its development password); its `psql -U de` read of `kysely_migration` stays (owner). A new step asserts the self-check from outside: `de-backend`'s role is `de_app`, `DELETE` on `audit_record` is refused for it (`ERROR: permission denied for table audit_record`), and `ALTER TABLE audit_record DISABLE TRIGGER audit_record_delete_guard` as `de_app` is refused (`must be owner of table`). **Three gate cases in `compose-smoke`** (decided 2026-12-17, addition to question 8), each red if it does not hold:
+   1. `de-backend` with the owner as its user does not start (exit 1, the line and the remedy of rule 5);
+   2. `de_app` cannot delete from `audit_record` and cannot change a trigger (`DISABLE TRIGGER`, `DROP TRIGGER`);
+   3. after a restore with `--no-privileges` and one run of `de-migrate` against the restored database, the rights of rule 3 are there again (before the run, `de_app` cannot read it).
 
 ## Edge cases (proposal)
 
 1. **First start of a fresh installation:** `de-postgres` initialises the volume with the owner; `de-migrate` applies all migrations, creates `de_app`, grants, checks, exits 0; then `de-backend` starts as `de_app`.
 2. **A restored database** (`--no-privileges`): no grants until `de-migrate` runs; `de-backend` cannot start before it (compose order), and if started by hand it fails its first read with `permission denied`, not with wrong data.
-3. **The restore probes of `betrieb.md` §8** run in a second Compose project `restore-probe` (`docker compose -p restore-probe -f docker-compose.yml`), so with a container and a cluster of their own. There `de-migrate` runs at section 6 step 8 like in the installation and creates `de_app` in the probe's cluster from the `.env` the probe uses; the probe's checks (§7, including the new privilege check) run against that. A second database in the installation's own cluster does not occur and is not supported.
+3. **The restore probes of `betrieb.md` §8** run in a second Compose project `restore-probe` (`docker compose -p restore-probe -f docker-compose.yml`), so with a container and a cluster of their own. There `de-migrate` runs at section 6 step 8 like in the installation and creates `de_app` in the probe's cluster from the `.env` the probe uses; the probe's checks (§7, including the new privilege check) run against that. A second database in the installation's own cluster does not occur in operation; CI's backup smoke restores into a side database of the same container (`de_restore_check`), where the role already exists and `de-migrate` sets only the grants (gate case 3 of rule 9).
 4. **`DE_DB_APP_PASSWORD` changed in `.env`:** the next `docker compose up` runs `de-migrate`, which sets the new password, then `de-backend` connects with it. Rotation needs no other step.
 5. **`DE_DB_APP_USER` changed** (renaming the role): the new role is created and granted; the old one keeps its rights. Proposal: not supported; `betrieb.md` says to keep `de_app`, and the step logs a warning if a role other than the configured one has rights on `audit_record` beyond `SELECT`.
 6. **`DE_DB_APP_USER` equal to `DE_DB_USER`:** refused by `de-migrate` (`service role must differ from the owner`), exit 1.
@@ -14318,15 +14323,18 @@ On a day without imports, in this order; each step can stop and go back:
 2. **`.env`:** add `DE_DB_APP_USER=de_app` and `DE_DB_APP_PASSWORD=$(openssl rand -hex 32)`; `chmod 600` stays. The `.env` copy at the second site is renewed with the next backup.
 3. **Code:** `git pull` to the merged commit (the code PR of this section).
 4. **Start:** `docker compose -f docker-compose.yml -f docker-compose.proxy.yml up -d --build --wait`. Expected log of `de-migrate`: `database migrations applied: none pending`, `service role de_app: created`, `grants applied: …`, and exit 0; `de-backend` then starts as `de_app`.
-5. **Check:**
-   - `docker compose ps`: `de-migrate` `exited (0)`, `de-backend` `healthy`;
+5. **Check** (decided 2026-12-17, addition to question 3: three checks in this order: `betrieb.md` §9.6, then `scripts/ops/backup-check.sh`, then one booking confirmed in the Cockpit so the write path under the new role is shown):
+   - `betrieb.md` §9.6 in full;
+   - `scripts/ops/backup-check.sh` (silent on the backup of step 1);
+   - one booking confirmed („Buchung bestätigen“), for `INSERT` and `UPDATE` under `de_app`;
+   - in addition, `docker compose ps`: `de-migrate` `exited (0)`, `de-backend` `healthy`;
    - `docker compose exec -T de-postgres psql -U de -d de -tAc "SELECT usename FROM pg_stat_activity WHERE application_name <> 'psql' AND datname = 'de' GROUP BY usename"` shows `de_app` only;
    - the privilege check of §7 (`f`);
-   - `betrieb.md` §7's read per area through the Cockpit; the start's line `idempotency key cleanup: <n> expired key(s) deleted (retention 7 days)` without `failed` (a `DELETE` under the role); and the next command the operator would run anyway (e.g. confirming a suggested match) for `INSERT` and `UPDATE`;
+   - `betrieb.md` §7's read per area through the Cockpit; the start's line `idempotency key cleanup: <n> expired key(s) deleted (retention 7 days)` without `failed` (a `DELETE` under the role);
    - the next day's log line of the pseudonymisation (`audit pseudonymisation: …`) without `failed`.
 6. **Record** the changeover with its date in `betrieb.md` §9.5.
 
-**Going back** (if step 4 or 5 fails): check out the previous commit and `docker compose up -d --build`; that version's `de-backend` connects as the owner and migrates at start as before. The role `de_app` stays and does no harm; `DROP ROLE de_app` after `REVOKE ALL … FROM de_app` removes it if wanted. No data is changed by the changeover itself: no migration, only roles and grants.
+**Going back** (if step 4 or 5 fails; decided 2026-12-17: the way back is the previous commit): check out the previous commit and `docker compose up -d --build`; that version's `de-backend` connects as the owner and migrates at start as before. The role `de_app` stays and does no harm; `DROP ROLE de_app` after `REVOKE ALL … FROM de_app` removes it if wanted. No data is changed by the changeover itself: no migration, only roles and grants.
 
 ## Effect on existing clients and tests
 
@@ -14387,7 +14395,7 @@ On a day without imports, in this order; each step can stop and go back:
    - *Proposal:* the column grant `UPDATE (metadata, pseudonymised_at)` in addition to 0076's guard (rule 3): two independent locks, and a bug that touches another column fails at the grant before the trigger.
    - *Alternative:* table-level `UPDATE` and the guard alone. Simpler grants; the guard already refuses everything but the pseudonymisation, and the role can no longer disable it.
 6. **Other tables: restrict `DELETE` further?**
-   - *Proposal:* not now. Only the tables of "As the code stands" point 3 are deleted from; the others are protected by their triggers (ADR-037), which the service role can no longer disable. A per-table `DELETE` list would have to follow every migration and is a later step if wanted (a backlog row).
+   - *Proposal:* not now. Only the tables of "As the code stands" point 3 are deleted from; the others are protected by their triggers (ADR-037), which the service role can no longer disable. A per-table `DELETE` list would have to follow every migration and is a later step if wanted (a backlog row; decided 2026-12-17: VC-X-106).
    - *Alternative:* `DELETE` only on the seven tables the backend deletes from, revoked everywhere else, with a test that the list matches the code.
 7. **The role's name and the variables' names.**
    - *Proposal:* role `de_app`, variables `DE_DB_APP_USER`/`DE_DB_APP_PASSWORD`; the owner keeps `DE_DB_USER`/`DE_DB_PASSWORD`, so the running installation's `.env` needs only two new lines.
@@ -14395,6 +14403,30 @@ On a day without imports, in this order; each step can stop and go back:
 8. **The order of the pull requests.**
    - *Proposal:* one code PR: the step, `main.ts`, compose, `.env.example`, the scripts' comments, `betrieb.md`, the tests and CI, because none of the parts works alone (a backend without migration at start needs `de-migrate` in the same commit). Then the changeover on the Mac mini (question 3) by Daniel.
    - *Alternative:* two PRs: (1) the step and the grants, run in addition while the backend still connects as the owner; (2) the switch of `DATABASE_URL` and the start checks. Each smaller, but (1) protects nothing until (2).
+
+## Decided (Entscheidung des Projektinhabers, 2026-12-17)
+
+> **#515, die acht Fragen zu §58Z: alle wie vorgeschlagen**, mit vier Zusätzen:
+>
+> 1. **`de-migrate` als eigener Schritt: ja.** In Compose mit `restart: "no"` und `de-backend` mit `depends_on: condition: service_completed_successfully`; das Eigentümer-Passwort steht nur in der Umgebung von `de-migrate`, nirgends in der von `de-backend`.
+> 2. **Zwei neue Variablen: ja.** `DE_DB_APP_PASSWORD` wird wie die anderen acht mit `openssl rand -hex 32` erzeugt und kommt in die Kontrolle aus §9.5, die dann neun Werte prüft. Backup und Restore laufen als Eigentümer; nach dem Restore reicht `docker compose up`, weil `de-migrate` die Rechte wiederherstellt, und genau das steht als Hinweis am Ende von §8.
+> 3. **Umstellung auf dem Mac mini: ja**, mit Backup zuerst. Danach die drei Prüfungen in dieser Reihenfolge: §9.6, `backup-check.sh`, und einmal eine Buchung bestätigen, damit der Schreibpfad unter der neuen Rolle belegt ist. Weg zurück ist der vorige Commit.
+> 4. **Start als Superuser oder Eigentümer verweigern: ja.** Die Fehlermeldung nennt die Abhilfe in einem Satz („`DE_DB_APP_USER` setzen, siehe betrieb.md §9.5“), sonst steht jemand nachts vor einem Container, der nicht hochkommt.
+> 5. **Spaltenrecht für `UPDATE` auf `audit_record`: ja**, zusätzlich zum Trigger.
+> 6. **`DELETE` auf anderen Tabellen nicht weiter einschränken: ja**, mit einer Backlog-Zeile „nach Version 1 prüfen, welche Tabellen `DELETE` wirklich brauchen“.
+> 7. **Name `de_app`: ja.**
+> 8. **Ein Code-PR: ja.** Drei Gate-Fälle in `compose-smoke` gehören hinein: `de-backend` mit dem Eigentümer als Benutzer startet nicht; `de_app` kann `audit_record` nicht löschen und keine Trigger ändern; nach Restore mit `--no-privileges` und einem Lauf von `de-migrate` sind die Rechte wieder da.
+
+Per question, and where the text above carries it:
+
+1. As proposed (rule 2), plus `restart: "no"` and the owner's password in `de-migrate`'s environment only (rule 2).
+2. As proposed (rules 7 and 8), plus `openssl rand -hex 32`, §9.5's control of nine values (rule 7) and the hint at the end of `betrieb.md` §8 (rule 8).
+3. As proposed, with the three checks in the owner's order (the changeover, step 5); the way back is the previous commit.
+4. As proposed (rule 5), plus the remedy in one sentence in the refusal.
+5. As proposed (rule 3): the column grant in addition to 0076's guard.
+6. As proposed: no further restriction now; backlog row VC-X-106 („nach Version 1 prüfen, welche Tabellen `DELETE` wirklich brauchen“).
+7. As proposed: `de_app`, `DE_DB_APP_USER`/`DE_DB_APP_PASSWORD`.
+8. As proposed: one code PR, plus the three gate cases in `compose-smoke` (rule 9).
 
 # 59A. Depreciation Schedule of the Purchase (VC-8-02, spec)
 
