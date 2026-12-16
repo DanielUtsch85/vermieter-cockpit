@@ -237,3 +237,15 @@ im Echtbetrieb zum ersten Mal auftritt.“ Quoted in full in api-design §37.13,
 are (every contact address, the Realm's registered members in blind copy); the dialog names the copy when the Realm has
 more than one registered member; and each template's `Idempotency-Key` is made once per dialog and kept in a map
 (api-design §37.12, "The recipients and the keys").
+
+## 8. Decisions of 2026-12-17
+
+Entscheidung des Projektinhabers, 2026-12-17, in the chat; quoted in full in api-design §58Z, "Decided".
+
+**A database role of its own for the DE backend (VC-X-63), the eight questions of #515.** „alle wie vorgeschlagen, mit
+vier Zusätzen“: `de-migrate` with `restart: "no"` and the owner's password only in its environment; `DE_DB_APP_PASSWORD`
+made with `openssl rand -hex 32`, the control of `betrieb.md` §9.5 then checks nine values, and the hint at the end of §8
+that `docker compose up` restores the rights after a restore; the changeover on the Mac mini with the backup first and
+three checks in this order (§9.6, `backup-check.sh`, one booking confirmed), the way back the previous commit; the refusal
+to start as a superuser or owner names the remedy in one sentence. `DELETE` on other tables is not restricted now
+(backlog VC-X-106, after version 1). One code PR, with three gate cases in `compose-smoke`.
