@@ -8,7 +8,7 @@ Implemented routes only: a route in `docs/architecture/api-design.md` that is no
 Contracts, payloads and error codes are in `api-design.md`; the business routes need `Authorization: Bearer <MRE token>` and
 `organizationid: <mreRealmId>` (`mre-integration.md` §47.2).
 
-Routes: 183.
+Routes: 185.
 
 | Method | Path |
 |---|---|
@@ -85,6 +85,8 @@ Routes: 183.
 | POST | `/api/v1/mre-properties/:mrePropertyId/amend` |
 | POST | `/api/v1/mre-rent-notices/send` |
 | GET | `/api/v1/mre-rent-notices/sending` |
+| GET | `/api/v1/mre-tenants/:mreTenantId/lease` |
+| POST | `/api/v1/mre-tenants/:mreTenantId/lease/amend` |
 | POST | `/api/v1/ownerships` |
 | GET | `/api/v1/ownerships/:ownershipId` |
 | POST | `/api/v1/ownerships/:ownershipId/close` |
@@ -305,6 +307,11 @@ Routes: 183.
 
 - POST `/api/v1/mre-rent-notices/send`
 - GET `/api/v1/mre-rent-notices/sending`
+
+### `mre-tenants`
+
+- GET `/api/v1/mre-tenants/:mreTenantId/lease`
+- POST `/api/v1/mre-tenants/:mreTenantId/lease/amend`
 
 ### `ownerships`
 

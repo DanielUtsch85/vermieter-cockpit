@@ -2,11 +2,17 @@ import {
   AccessError,
   MreUnavailableError,
   amendMreProperty,
+  amendMreTenantLease,
   getMreProperty,
+  getMreTenantLease,
   readRentNoticeSending,
   sendRentNotice,
   type Fingerprinter,
   type MrePropertyAmendStore,
+  type MreLeaseReader,
+  type MreLeaseTermsReader,
+  type MreLeaseWriter,
+  type TenantTermRecords,
   type MreEditablePropertyReader,
   type MreNoticeSender,
   type MrePropertyLookup,
@@ -24,8 +30,14 @@ import {
 } from './application/index.js';
 import { createHash } from 'node:crypto';
 import type { Kysely } from 'kysely';
-import { PostgresRentNoticeSendStore, type Database } from './infrastructure/postgres/index.js';
-import { MreAuthError, MreClientError, bearerToken, verifyMrePrincipal, type MreClient } from './integrations/mre/index.js';
+import {
+  PostgresMreLeaseAmendStore,
+  PostgresMrePropertyAmendStore,
+  PostgresRentNoticeSendStore,
+  tenantTermRecords,
+  type Database,
+} from './infrastructure/postgres/index.js';
+import { MreAuthError, MreClientError, MreTenantRecord, bearerToken, verifyMrePrincipal, type MreClient } from './integrations/mre/index.js';
 
 /**
  * Adapts the MRE integration to the application's ports. Lives outside the
@@ -285,6 +297,67 @@ export function mrePropertyCommands(client: MreClient, store: MrePropertyAmendSt
   return {
     get: getMreProperty({ readProperty, fingerprinter }),
     amend: amendMreProperty({ store, readProperty, writeProperty: mrePropertyWriter(client), fingerprinter, ...(now === undefined ? {} : { now }) }),
+  };
+}
+
+/** One Tenant's lease and list record from the Realm's list (api-design.md §37.13 rule 4) with the caller's own token. */
+export function mreLeaseReader(client: MreClient): MreLeaseReader {
+  return withToken((token, mreRealmId, mreTenantId: string) => client.readTenantLease(token, mreRealmId, mreTenantId));
+}
+
+/** The Tenant's terms with due amounts and payments (§37.13 rule 7 steps 4 and 9) with the caller's own token. */
+export function mreLeaseTermsReader(client: MreClient): MreLeaseTermsReader {
+  return withToken((token, mreRealmId, mreTenantId: string) => client.listTenantLeaseTerms(token, mreRealmId, mreTenantId));
+}
+
+/** The lease PATCH (§37.13 rule 6) with the caller's own token; only a refusal of the caller throws. */
+export function mreLeaseWriter(client: MreClient): MreLeaseWriter {
+  return withToken(async (token, mreRealmId, record: unknown, lease: Parameters<MreLeaseWriter>[3]) => {
+    // The record passes through the application opaquely (rule 3); only the client's own type builds a body.
+    if (!(record instanceof MreTenantRecord)) throw new Error('The lease write needs the MRE tenant record of the same command');
+    const result = await client.amendTenantLease(token, mreRealmId, record, lease);
+    return result.kind === 'NO_ANSWER' ? { kind: 'NO_ANSWER' as const } : result;
+  });
+}
+
+/**
+ * §37.13's read and amend of an MRE Tenant's lease (VC-X-103), as main.ts and the acceptance suites wire them: the record
+ * store and DE's records of the Tenant's terms on `db`.
+ */
+export function mreTenantLeaseCommands(client: MreClient, db: Kysely<Database>, fingerprinter: Fingerprinter) {
+  const readLease = mreLeaseReader(client);
+  const termRecords: TenantTermRecords = (realm, tenant) => tenantTermRecords(db, realm, tenant);
+  return {
+    get: getMreTenantLease({ readLease, fingerprinter }),
+    amend: amendMreTenantLease({
+      store: new PostgresMreLeaseAmendStore(db),
+      readLease,
+      readTerms: mreLeaseTermsReader(client),
+      writeLease: mreLeaseWriter(client),
+      termRecords,
+      fingerprinter,
+    }),
+  };
+}
+
+/** The editors of MRE's own records through DE: §37.11's property (VC-X-98) and §37.13's lease (VC-X-103), as main.ts wires them. */
+export function mreEditCommands(client: MreClient, db: Kysely<Database>, fingerprinter: Fingerprinter) {
+  return {
+    mreProperties: mrePropertyCommands(client, new PostgresMrePropertyAmendStore(db), fingerprinter),
+    mreTenantLeases: mreTenantLeaseCommands(client, db, fingerprinter),
+  };
+}
+
+/** Runs an MRE call with the bearer token of the header, translating the client's errors to the application's. */
+function withToken<A extends unknown[], R>(call: (token: string, mreRealmId: string, ...args: A) => Promise<R>) {
+  return async (authorizationHeader: string, mreRealmId: string, ...args: A): Promise<R> => {
+    const token = bearerToken(authorizationHeader);
+    if (token === undefined) throw new AccessError('UNAUTHENTICATED', 'Missing or malformed bearer token');
+    try {
+      return await call(token, mreRealmId, ...args);
+    } catch (error) {
+      throw mreError(error);
+    }
   };
 }
 

@@ -205,7 +205,6 @@ import {
   PostgresImportRepository,
   PostgresImportBatchQueries,
   PostgresPropertyReferenceRepository,
-  PostgresMrePropertyAmendStore,
   PostgresCorrectionRepository,
   PostgresTransactionQueries,
   PostgresTransactionExport,
@@ -239,7 +238,7 @@ import {
   mreWriteBackTermWriter,
   mreRentTermReader,
   mreTenantLookup,
-  mrePropertyCommands,
+  mreEditCommands,
   rentNoticeCommands,
 } from './wiring.js';
 
@@ -290,8 +289,9 @@ const app = createApp({
     get: getPropertyReference({ repository: propertyReferences.repository }),
     list: listPropertyReferences({ repository: propertyReferences.repository }),
   },
-  // §37.11 (VC-X-98): MRE's property read from the Realm's list, and the PATCH under the caller's own token; §37.12 (VC-X-100): the sending.
-  mreProperties: mrePropertyCommands(mreClient, new PostgresMrePropertyAmendStore(db), sha256Fingerprinter),
+  // §37.11 (VC-X-98) and §37.13 (VC-X-103): MRE's property and a Tenant's lease, read from the Realm's lists and changed by a PATCH under
+  // the caller's own token; §37.12 (VC-X-100): the sending.
+  ...mreEditCommands(mreClient, db, sha256Fingerprinter),
   rentNotices: rentNoticeCommands(mreClient, db, config, sha256Fingerprinter),
   parties: {
     create: createParty({ repository: parties }),

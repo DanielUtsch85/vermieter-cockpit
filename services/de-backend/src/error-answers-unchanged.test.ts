@@ -71,12 +71,14 @@ const TENANT = '6512f0c2a1b2c3d4e5f60a61';
  * GET routes added after both records: §32.6 (#369), tested in `api/imports.test.ts` and `bank-import.e2e.test.ts`; §37.7
  * (#364), tested in `api/rent-reconciliations.test.ts`; §37.8 (#440), tested in `api/rent-month-terms.test.ts`; §37.10
  * (VC-X-97), tested in `api/rent-tenant-history.test.ts`; §37.11 (VC-X-98), tested in `api/mre-properties.test.ts`; §37.12
- * (VC-X-100), tested in `mre-rent-notice-send.e2e.test.ts`. In inventory order.
+ * (VC-X-100), tested in `mre-rent-notice-send.e2e.test.ts`; §37.13 (VC-X-103), tested in `api/mre-tenant-lease.test.ts`. In
+ * inventory order.
  */
 const ADDED_SINCE_RECORD = [
   '/api/v1/imports',
   '/api/v1/mre-properties/:mrePropertyId',
   '/api/v1/mre-rent-notices/sending',
+  '/api/v1/mre-tenants/:mreTenantId/lease',
   '/api/v1/rent-reconciliations/months/:month',
   '/api/v1/rent-reconciliations/tenants',
   '/api/v1/rent-reconciliations/tenants/:mreTenantId/history',
@@ -85,9 +87,14 @@ const ADDED_SINCE_RECORD = [
 const EXEMPT_BODY = ['/api/v1/imports/bank-transactions'];
 /**
  * JSON commands added after both records: §37.11's amend (VC-X-98), tested in `api/mre-properties.test.ts`; §37.12's send
- * (VC-X-100), tested in `mre-rent-notice-send.e2e.test.ts`.
+ * (VC-X-100), tested in `mre-rent-notice-send.e2e.test.ts`; §37.13's lease amend (VC-X-103), tested in
+ * `api/mre-tenant-lease.test.ts`.
  */
-const ADDED_COMMANDS_SINCE_RECORD = ['/api/v1/mre-properties/:mrePropertyId/amend', '/api/v1/mre-rent-notices/send'];
+const ADDED_COMMANDS_SINCE_RECORD = [
+  '/api/v1/mre-properties/:mrePropertyId/amend',
+  '/api/v1/mre-rent-notices/send',
+  '/api/v1/mre-tenants/:mreTenantId/lease/amend',
+];
 const EXEMPT_QUERY = ['/health/live', '/health/ready'];
 
 /** The required parameters of the routes that have any, at valid values (as in `api/query-parameters.test.ts`). */

@@ -1,3 +1,6 @@
+import type { LeaseTermSnapshot, MreTenantLease } from '../../domains/rental-contract-reference/index.js';
+import type { MreTenantRecord } from './mre-tenant-lease-body.js';
+import type { MreLeaseWriteResult, MreTenantLeaseRead } from './mre-tenant-lease-client.js';
 import type { MreEditableProperty, MrePropertyAmendment } from '../../domains/property-reference/index.js';
 import type { BusinessDate, ExactDecimal, Money } from '../../shared/index.js';
 
@@ -319,4 +322,16 @@ export interface MreClient {
    * result, since a call without an answer may still have sent the mail.
    */
   sendNotice(accessToken: string, mreRealmId: string, mreTenantId: string, term: string, document: MreNoticeDocument): Promise<MreNoticeSendResult>;
+
+  /**
+   * One Tenant's lease from the Realm's list (api-design.md §37.13 rule 4) and its list record for the PATCH of the same
+   * command (rule 3); undefined when the list has no such Tenant.
+   */
+  readTenantLease(accessToken: string, mreRealmId: string, mreTenantId: string): Promise<MreTenantLeaseRead | undefined>;
+
+  /** The Tenant's terms with MRE's due amount and payments (§37.13 rule 7 steps 4 and 9); undefined on MRE's `404`. */
+  listTenantLeaseTerms(accessToken: string, mreRealmId: string, mreTenantId: string): Promise<readonly LeaseTermSnapshot[] | undefined>;
+
+  /** `PATCH /tenants/:id` with the body of §37.13 rule 6, built from the record and the lease after the change. */
+  amendTenantLease(accessToken: string, mreRealmId: string, record: MreTenantRecord, lease: MreTenantLease): Promise<MreLeaseWriteResult>;
 }
