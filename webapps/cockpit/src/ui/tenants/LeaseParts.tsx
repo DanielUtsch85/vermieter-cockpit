@@ -182,6 +182,8 @@ export function LeasePreviewText(props: {
   readonly lease: MreTenantLeaseDto;
   readonly history: TenantHistoryDto | undefined;
   readonly historyFailed: boolean;
+  /** Reads the history again after it failed: without it, nothing can be sent (rule 8). */
+  readonly onRetry: () => void;
 }) {
   const { change, lease, history } = props;
   const line = change.change === 'AMOUNTS_FROM' ? lineFor(lease, change.mrePropertyId ?? '', change.effectiveMonth ?? '') : undefined;
@@ -192,11 +194,18 @@ export function LeasePreviewText(props: {
       {change.change === 'TERMINATE' && <p>{`Gekündigt zum ${dateText(change.terminationDate ?? null)}.`}</p>}
       {change.change === 'EXTEND' && <p>{`Mietende laut MRE ${dateText(lease.endDate)} → ${dateText(change.endDate ?? null)}.`}</p>}
       {preview === undefined ? (
-        <p className="text-muted">
-          {props.historyFailed
-            ? 'Die Mietgeschichte ist nicht lesbar; die betroffenen Monate können nicht gezählt werden.'
-            : 'Die Mietgeschichte wird geladen …'}
-        </p>
+        <div id="vertrag-ohne-vorschau" className="flex flex-col gap-2">
+          <p className="text-muted">
+            {props.historyFailed
+              ? 'Die Mietgeschichte ist nicht lesbar; die betroffenen Monate können nicht gezählt werden. Ohne diese Vorschau wird nichts gesendet.'
+              : 'Die Mietgeschichte wird geladen …; gesendet werden kann erst mit der Vorschau.'}
+          </p>
+          {props.historyFailed && (
+            <button type="button" className={`${secondaryButtonClass} self-start`} onClick={props.onRetry}>
+              Erneut laden
+            </button>
+          )}
+        </div>
       ) : (
         <>
           {preview.mreUnknown && <p className="text-muted">MRE war beim Lesen der Mietgeschichte nicht erreichbar: Gezählt sind nur die Zuordnungen von DE.</p>}
@@ -230,12 +239,19 @@ export function LeasePreviewText(props: {
   );
 }
 
-function lineText(line: LeaseLine): string {
+/** A line as the `412` compares it: its property (id shown, so a swapped property is visible), dates, rent and expenses. */
+function lineText(line: LeaseLine, names: ReadonlyMap<string, string>): string {
   const expenses = line.expenses.map((e) => `${e.title} ${moneyText(e.amount)} (${dateText(e.beginDate)} bis ${dateText(e.endDate)})`).join(', ');
-  return `${dateText(line.entryDate)} bis ${dateText(line.exitDate)}, Miete ${moneyText(line.rent)}${expenses === '' ? '' : `, Nebenkosten ${expenses}`}`;
+  const property = `${names.get(line.mrePropertyId) ?? 'Objekt'} (${line.mrePropertyId})`;
+  return `${property}, ${dateText(line.entryDate)} bis ${dateText(line.exitDate)}, Miete ${moneyText(line.rent)}${expenses === '' ? '' : `, Nebenkosten ${expenses}`}`;
 }
 
-/** A `412`: every value that differs between the state shown and MRE's state now (rule 8), nothing else. */
+/**
+ * A `412`: every value that differs between the state shown and MRE's state now (rule 8), nothing else. It compares every
+ * field `mreLeaseETag` covers (backend `mre-tenant-lease.ts`): the dates, `leaseTypeId`, and per line the property, its
+ * dates, rent and expenses (`mreTenantId` is the same by `leaseConflictOf`). Only when all of them look equal did an
+ * amount below the cent change, which the answer rounds (review of #505).
+ */
 export function LeaseDifference({
   shown,
   now,
@@ -249,12 +265,12 @@ export function LeaseDifference({
     ['Mietbeginn', dateText(shown.beginDate), dateText(now.beginDate)],
     ['Mietende', dateText(shown.endDate), dateText(now.endDate)],
     ['Gekündigt zum', dateText(shown.terminationDate), dateText(now.terminationDate)],
+    ['Vertragsart laut MRE', shown.leaseTypeId ?? '–', now.leaseTypeId ?? '–'],
   ];
   for (let n = 0; n < Math.max(shown.lines.length, now.lines.length); n++) {
     const a = shown.lines[n];
     const b = now.lines[n];
-    const id = (a ?? b)?.mrePropertyId ?? '';
-    rows.push([`Zeile ${n + 1} (${propertyName(propertyNames, id)})`, a === undefined ? '–' : lineText(a), b === undefined ? '–' : lineText(b)]);
+    rows.push([`Zeile ${n + 1}`, a === undefined ? '–' : lineText(a, propertyNames), b === undefined ? '–' : lineText(b, propertyNames)]);
   }
   const differing = rows.filter(([, a, b]) => a !== b);
   if (differing.length === 0)

@@ -234,7 +234,7 @@ function LeaseDialog(
   };
 
   const send = () => {
-    if (change === undefined || inFlight.current) return;
+    if (change === undefined || history.data === undefined || inFlight.current) return;
     const payload = JSON.stringify([base.etag, change]);
     if (intent.current?.payload !== payload) intent.current = { key: props.newKey(), payload };
     const key = intent.current.key;
@@ -331,14 +331,22 @@ function LeaseDialog(
           confirmLabel="In MRE ändern"
           sendingLabel="Wird in MRE geändert …"
           sending={sending}
-          disabled={false}
+          // Rule 8, question 7: never sent without the preview and its terms one by one.
+          disabled={history.data === undefined}
+          describedBy={history.data === undefined ? 'vertrag-ohne-vorschau' : undefined}
           onConfirm={send}
           onCancel={() => {
             setChange(undefined);
             setRefusal(undefined);
           }}
         >
-          <LeasePreviewText change={change} lease={lease} history={history.data} historyFailed={history.status === 'error'} />
+          <LeasePreviewText
+            change={change}
+            lease={lease}
+            history={history.data}
+            historyFailed={history.status === 'error'}
+            onRetry={() => void history.refetch()}
+          />
           {refusal !== undefined && (
             <div ref={problem} tabIndex={-1} className="mt-3">
               <LeaseRefusal error={refusal.error} mreHref={props.mreHref}>

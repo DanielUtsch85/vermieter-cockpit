@@ -11,6 +11,7 @@ import { TENANT } from '../../rent/fixtures.test-support';
 import { DRIFT_ID, DRIFT_ID_2, drift, historyItem, lease, LEASE_PROPERTY, LEASE_TAG, LEASE_TAG_2, leaseHistory } from '../../rent/lease-fixtures.test-support';
 import { REALM_A } from '../../transactions/fixtures.test-support';
 import { leaseRefusalText } from './lease-refusal';
+import { LeaseDifference } from './LeaseParts';
 import { TenantsArea } from './TenantsArea';
 import { ApiError } from '../../api/errors';
 
@@ -256,6 +257,40 @@ describe('„Vertrag ändern“ (§37.13 rule 8)', () => {
     expect(calls.filter((c) => routeOf(c) === AMEND).map((c) => c.headers.get('idempotency-key'))).toEqual(['key-1', 'key-1', 'key-1']);
   });
 
+  it('the rent history not readable: „In MRE ändern“ disabled with the reason, „Erneut laden“, and nothing sent until the preview stands', async () => {
+    let readable = false;
+    const answer = () => (readable ? json(200, leaseHistory(HISTORY_ITEMS)) : envelope(500, 'INTERNAL_ERROR'));
+    const { calls } = detail({ [HISTORY]: times(answer, 10), [AMEND]: [amended()] });
+    const dialog = await openChange('Kündigung eintragen');
+    fireEvent.change(within(dialog).getByLabelText('Gekündigt zum'), { target: { value: '2026-04-30' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Weiter' }));
+    expect(await screen.findByText(/Ohne diese Vorschau wird nichts gesendet\./)).toBeTruthy();
+    const confirm = screen.getByRole<HTMLButtonElement>('button', { name: 'In MRE ändern' });
+    expect(confirm.disabled).toBe(true);
+    expect(confirm.getAttribute('aria-describedby')).toBe('vertrag-ohne-vorschau');
+    fireEvent.click(confirm);
+    await settle();
+    expect(calls.filter((c) => routeOf(c) === AMEND)).toEqual([]);
+    readable = true;
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Erneut laden' }));
+    expect(await screen.findByText(/2 Monate enden/)).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'In MRE ändern' }).disabled).toBe(false);
+  });
+
+  it('the rent history still loading: „In MRE ändern“ disabled, nothing sent', async () => {
+    const pending = (() => new Promise<Response>(() => undefined)) as unknown as () => Response;
+    const { calls } = detail({ [HISTORY]: [pending], [AMEND]: [amended()] });
+    const dialog = await openChange('Kündigung eintragen');
+    fireEvent.change(within(dialog).getByLabelText('Gekündigt zum'), { target: { value: '2026-04-30' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Weiter' }));
+    expect(confirmText()).toContain('gesendet werden kann erst mit der Vorschau');
+    const confirm = screen.getByRole<HTMLButtonElement>('button', { name: 'In MRE ändern' });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.click(confirm);
+    await settle();
+    expect(calls.filter((c) => routeOf(c) === AMEND)).toEqual([]);
+  });
+
   it('a terminated lease says it cannot be withdrawn here, offers no withdrawal and no way to MRE for it', async () => {
     detail({}, '30/06/2027');
     const card = await screen.findByRole('region', { name: 'Mietvertrag' });
@@ -286,6 +321,36 @@ describe('„Vertrag ändern“ (§37.13 rule 8)', () => {
       expect((await screen.findByRole<HTMLButtonElement>('button', { name: label })).disabled).toBe(true);
     }
     expect(screen.getAllByText(/Vertrag ist in MRE unvollständig/)).toHaveLength(3);
+  });
+});
+
+describe('the difference of a 412 (every field the lease ETag covers)', () => {
+  const names = new Map([[LEASE_PROPERTY, 'Wohnung 1']]);
+  const differences = () =>
+    within(screen.getByRole('list', { name: 'Unterschiede zu MRE' }))
+      .getAllByRole('listitem')
+      .map((li) => plain(li.textContent));
+
+  it('a changed lease type is its own row, by id', () => {
+    render(<LeaseDifference shown={lease()} now={lease({ leaseTypeId: 'lease-2' })} propertyNames={names} />);
+    expect(differences()).toEqual(['Vertragsart laut MRE: angezeigt lease-1, in MRE jetzt lease-2']);
+    expect(screen.queryByText(/unterhalb eines Cents/)).toBeNull();
+  });
+
+  it('a swapped property on a line is shown with its id', () => {
+    const line = lease().lines[0];
+    if (line === undefined) throw new Error('fixture');
+    const other = '64b7f0c2a1b2c3d4e5f60731';
+    render(<LeaseDifference shown={lease()} now={lease({ lines: [{ ...line, mrePropertyId: other }] })} propertyNames={names} />);
+    const [row] = differences();
+    expect(row).toContain(`angezeigt Wohnung 1 (${LEASE_PROPERTY}),`);
+    expect(row).toContain(`in MRE jetzt Objekt (${other}),`);
+    expect(screen.queryByText(/unterhalb eines Cents/)).toBeNull();
+  });
+
+  it('all equal: only then the sentence of an amount below the cent', () => {
+    render(<LeaseDifference shown={lease()} now={lease()} propertyNames={names} />);
+    expect(screen.getByText(/unterhalb eines Cents/)).toBeTruthy();
   });
 });
 
