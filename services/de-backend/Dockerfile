@@ -25,6 +25,10 @@ COPY services/de-backend/package.json services/de-backend/
 COPY webapps/cockpit/package.json webapps/cockpit/
 RUN node .yarn/releases/yarn-3.3.0.cjs workspaces focus @vermieter-cockpit/de-backend --production \
   && node .yarn/releases/yarn-3.3.0.cjs cache clean --all
+# The runtime needs node and the repository's own Yarn release only. The package managers the base image ships (npm with
+# its bundled dependencies, corepack, Yarn 1) are never used at runtime; removed so the image carries no code it does not run.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-v* \
+  /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 COPY --from=build /app/services/de-backend/dist services/de-backend/dist
 WORKDIR /app/services/de-backend
 USER node
