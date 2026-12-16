@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { envelope } from '../api/fetch.test-support';
 import { REALM_A, REALM_B } from '../transactions/fixtures.test-support';
@@ -185,6 +185,40 @@ describe('Offene Aufgaben on the overview (#439)', () => {
     expect(commands(backend())).toEqual([]);
   });
 
+  it('the sixth count „Mietplan in MRE prüfen“ (§37.13): hidden at zero; one open drift links its Tenant, more link the list „Mieter“', async () => {
+    const one = {
+      mreRealmId: REALM_A,
+      mreTenantId: '64b7f0c2a1b2c3d4e5f60720',
+      auditRecordId: '0b7c2f8e-1d3a-4c5b-9e6f-7a8b9c0d1e2f',
+      terms: ['2026010100'],
+      driftAt: NOW,
+    };
+    try {
+      await openApp(backend(), OVERVIEW);
+      await entry('Zahlung aus MRE zu entfernen');
+      await settle();
+      expect(within(await card()).queryByRole('listitem', { name: 'Mietplan in MRE prüfen' })).toBeNull();
+      expect(requests(backend(), 'GET', '/api/v1/mre-lease-drifts').map((s) => s.search)).toEqual(['?page=1&pageSize=1']);
+
+      backend().leaseDrifts.push(one, { ...one, mreRealmId: REALM_B });
+      cleanup();
+      await openApp(backend(), OVERVIEW);
+      const single = await entry('Mietplan in MRE prüfen');
+      expect(await within(single).findByText('1 Mieter, deren Mietplan in MRE nach einer Vertragsänderung zu prüfen ist')).toBeTruthy();
+      expect(within(single).getByRole('link', { name: 'Mietplan in MRE prüfen' }).getAttribute('href')).toBe(`/cockpit/r/${REALM_A}/mieter/${one.mreTenantId}`);
+
+      backend().leaseDrifts.push({ ...one, mreTenantId: '64b7f0c2a1b2c3d4e5f60799' });
+      cleanup();
+      await openApp(backend(), OVERVIEW);
+      const two = await entry('Mietplan in MRE prüfen');
+      expect(await within(two).findByText('2 Mieter, deren Mietplan in MRE nach einer Vertragsänderung zu prüfen ist')).toBeTruthy();
+      expect(within(two).getByRole('link', { name: 'Mietplan in MRE prüfen' }).getAttribute('href')).toBe(`/cockpit/r/${REALM_A}/mieter`);
+      expect(commands(backend())).toEqual([]);
+    } finally {
+      backend().leaseDrifts.length = 0;
+    }
+  });
+
   it('the rent list ignores a write-back state it does not know: no filter is sent', async () => {
     confirmedRec('NOT_WRITTEN');
     await openApp(backend(), `/cockpit/r/${REALM_A}/mieten/abgleich?status=CONFIRMED&mreWriteBackState=NOT_WRITTEN,NOPE`);
@@ -236,10 +270,10 @@ describe('Offene Aufgaben on the overview (#439)', () => {
     expect(commands(backend())).toEqual([]);
   });
 
-  it('every read failing: four errors and MRE „nicht lesbar“, no count, no time, no empty state; „Neu laden“ reads all again, still GET only', async () => {
+  it('every read failing: five errors and MRE „nicht lesbar“, no count, no time, no empty state; „Neu laden“ reads all again, still GET only', async () => {
     backend().fresh();
     backend().mreUp = false;
-    for (const route of ['GET /api/v1/imports', 'GET /api/v1/transactions']) {
+    for (const route of ['GET /api/v1/imports', 'GET /api/v1/transactions', 'GET /api/v1/mre-lease-drifts']) {
       backend().fault(route, { answer: () => envelope(503, 'EXTERNAL_SYSTEM_ERROR') });
     }
     // The rent list is read twice, once per count: one fault each.
@@ -247,7 +281,14 @@ describe('Offene Aufgaben on the overview (#439)', () => {
     backend().fault('GET /api/v1/rent-reconciliations', down, down);
     await openApp(backend(), OVERVIEW);
     const region = await card();
-    for (const name of ['Klärfälle im Import', 'Zu prüfende Buchungen', 'Übertragung an MRE ausstehend', 'Zahlung aus MRE zu entfernen']) {
+    // The sixth count (§37.13, „Mietplan in MRE prüfen“) is hidden at zero, but a failed read is shown.
+    for (const name of [
+      'Klärfälle im Import',
+      'Zu prüfende Buchungen',
+      'Übertragung an MRE ausstehend',
+      'Zahlung aus MRE zu entfernen',
+      'Mietplan in MRE prüfen',
+    ]) {
       expect(await within(await entry(name)).findByRole('alert')).toBeTruthy();
     }
     // The fifth count (§37.11 rule 8) reads MRE: down is its own sentence, not an error of the DE backend.

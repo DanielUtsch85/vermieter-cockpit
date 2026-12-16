@@ -28,6 +28,8 @@ import { coverageShortText } from '../rent/rent-labels';
 import { TermDate } from '../rent/RentParts';
 import { LoadingState, Notice, ReadProblem, secondaryButtonClass } from '../states';
 import { TechnicalDetails } from '../technical';
+import { LeaseDriftTask } from './LeaseDriftTask';
+import { LeaseEditor, type LeaseEditorProps } from './LeaseEditor';
 import { tenantKeys } from './tenant-keys';
 
 interface AreaProps {
@@ -41,13 +43,16 @@ interface AreaProps {
   readonly readProperties?: ((signal: AbortSignal) => Promise<readonly MreProperty[]>) | undefined;
   /** Reads a term's PDF from MRE in the browser (§37.12 rule 3); without it the history offers no „Dokumente (PDF)“. */
   readonly readRentDocument?: ReadTermDocument | undefined;
+  /** A new `Idempotency-Key` for a lease change or a „Geprüft“ (§37.13); injectable for tests. */
+  readonly newKey?: (() => string) | undefined;
 }
 
 /**
  * The area „Mieter“ (api-design.md §37.10 rules 2 to 4, VC-X-97; Entscheidung des Projektinhabers, 2026-12-12): the
  * Tenants of MRE, read-only, at `…/mieter`, and one Tenant at `…/mieter/<mreTenantId>`, taken from the same list read
  * (decision 9: no `/:id` call). Names, contacts and addresses come from MRE in the browser and stay in the page's memory;
- * the only DE read is the rent history, by the Tenant's MRE id. No command; editing stays in MRE („In MRE öffnen“).
+ * the DE reads are the rent history and the open task „Mietplan in MRE prüfen“, by the Tenant's MRE id. The one command
+ * is „Vertrag ändern“ (§37.13 rule 8, VC-X-103), through the DE backend, with ids, dates and amounts only.
  */
 export function TenantsArea(props: AreaProps & { readonly mreTenantId: string | undefined; readonly search: string }) {
   if (props.mreTenantId !== undefined) return <TenantDetailPage key={props.mreTenantId} {...props} mreTenantId={props.mreTenantId} />;
@@ -203,15 +208,20 @@ export function Field({ label, children }: { readonly label: string; readonly ch
   );
 }
 
-/** The lease (rule 3, decision 4): no `legalForm`, `siret`, `vatRatio`; the discount only when it is not zero. */
+/**
+ * The lease (rule 3, decision 4): no `legalForm`, `siret`, `vatRatio`; the discount only when it is not zero. With
+ * „Vertrag ändern“ (§37.13 rule 8); a terminated lease says that it cannot be withdrawn here, without a way to MRE for it.
+ */
 function LeaseCard({
   realmId,
   tenant,
   propertyNames,
+  editor,
 }: {
   readonly realmId: string;
   readonly tenant: MreTenant;
   readonly propertyNames: ReadonlyMap<string, string>;
+  readonly editor: Omit<LeaseEditorProps, 'realmId' | 'mreTenantId' | 'propertyNames'>;
 }) {
   return (
     <section aria-labelledby="mietvertrag" className="rounded-card border border-border bg-surface p-6">
@@ -229,6 +239,9 @@ function LeaseCard({
         </Field>
         <Field label="Gekündigt zum">
           <DateText value={tenant.terminationDate} missing="–" />
+          {tenant.terminationDate !== null && (
+            <span className="block text-label text-muted">Eine Kündigung lässt sich in dieser Installation nicht zurücknehmen.</span>
+          )}
         </Field>
         <Field label="Stand">{standText(tenant.status)}</Field>
         <Field label="Kaution laut MRE">
@@ -278,6 +291,7 @@ function LeaseCard({
           })}
         </ul>
       )}
+      <LeaseEditor {...editor} realmId={realmId} mreTenantId={tenant.id} propertyNames={propertyNames} />
     </section>
   );
 }
@@ -444,6 +458,9 @@ function TenantDetailPage(props: AreaProps & { readonly mreTenantId: string }) {
   });
   const propertyNames = new Map((properties.data ?? []).filter((p) => p.name !== '').map((p) => [p.id, p.name]));
   const listHref = tenantListPath(props.realmId);
+  const mreHref = mreTenantPagePath(props.realmName, props.mreTenantId);
+  const newKey = props.newKey === undefined ? {} : { newKey: props.newKey };
+  const driftProps = { client: props.client, realmId: props.realmId, epoch: props.epoch, mreTenantId: props.mreTenantId, mreHref, ...newKey };
   // The title never carries the name: it would reach the browser's history (rule 8).
   const title = <PageTitle title="Mieter im Detail" />;
   if (tenants.status === 'pending') {
@@ -462,6 +479,7 @@ function TenantDetailPage(props: AreaProps & { readonly mreTenantId: string }) {
         <ReadProblem error={tenants.error} onRetry={() => void tenants.refetch()}>
           <p>Vertrag und Kontakt kommen aus MRE; MRE ist gerade nicht lesbar.</p>
         </ReadProblem>
+        <LeaseDriftTask {...driftProps} />
         <HistoryCard
           realmId={props.realmId}
           mreTenantId={props.mreTenantId}
@@ -502,12 +520,18 @@ function TenantDetailPage(props: AreaProps & { readonly mreTenantId: string }) {
         </h2>
         <p className="flex flex-wrap gap-4">
           <Link href={listHref}>Zur Mieterliste</Link>
-          <Link href={mreTenantPagePath(props.realmName, tenant.id)} title="Öffnet in einem neuen Tab" newTab>
+          <Link href={mreHref} title="Öffnet in einem neuen Tab" newTab>
             In MRE öffnen
           </Link>
         </p>
       </section>
-      <LeaseCard realmId={props.realmId} tenant={tenant} propertyNames={propertyNames} />
+      <LeaseDriftTask {...driftProps} />
+      <LeaseCard
+        realmId={props.realmId}
+        tenant={tenant}
+        propertyNames={propertyNames}
+        editor={{ client: props.client, epoch: props.epoch, mreHref, ...newKey }}
+      />
       <ContactCard tenant={tenant} />
       <HistoryCard
         realmId={props.realmId}

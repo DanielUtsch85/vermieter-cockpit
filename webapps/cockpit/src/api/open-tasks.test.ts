@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { USED_ROUTES } from '../gate/backend-pin';
 import { batchSummary } from '../imports/fixtures.test-support';
-import { confirmed, released, written } from '../rent/fixtures.test-support';
+import { confirmed, released, TENANT, written } from '../rent/fixtures.test-support';
+import { drift } from '../rent/lease-fixtures.test-support';
 import { listItem, page, REALM_A, REALM_B } from '../transactions/fixtures.test-support';
 import { createDeClient } from './client';
 import { CLIENT_CODES } from './errors';
 import { countingTokens, envelope, json, scriptedFetch } from './fetch.test-support';
-import { countOpenImports, countOpenRemovals, countOpenRent, countOpenTransactions, OPEN_REMOVAL, OPEN_RENT } from './open-tasks';
+import { countOpenImports, countOpenLeaseDrifts, countOpenRemovals, countOpenRent, countOpenTransactions, OPEN_REMOVAL, OPEN_RENT } from './open-tasks';
 
 /**
  * Client contract of „Offene Aufgaben“ (Issue #439; the fourth count since the owner's decision of 2026-12-12): four GETs of existing lists with one item per page, the count from
@@ -82,5 +83,29 @@ describe('the four counts of Offene Aufgaben (#439)', () => {
   it('an error answer is the error of that read', async () => {
     const { client: de } = client(envelope(503, 'EXTERNAL_SYSTEM_ERROR'));
     await expect(countOpenRent(de)).rejects.toMatchObject({ status: 503 });
+  });
+});
+
+describe('the count „Mietplan in MRE prüfen“ (§37.13, decision of 2026-12-16)', () => {
+  it('one GET of the open drifts with pageSize=1; the count is total, with one the Tenant to link', async () => {
+    const { client: de, calls } = client(one(drift(), 1), one(drift(), 3), one(undefined, 0));
+    expect(await countOpenLeaseDrifts(de)).toEqual({ total: 1, onlyMreTenantId: TENANT });
+    expect(await countOpenLeaseDrifts(de)).toEqual({ total: 3, onlyMreTenantId: undefined });
+    expect(await countOpenLeaseDrifts(de)).toEqual({ total: 0, onlyMreTenantId: undefined });
+    expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual(Array(3).fill('GET /api/v1/mre-lease-drifts?page=1&pageSize=1'));
+    expect(calls.every((call) => !call.headers.has('idempotency-key'))).toBe(true);
+  });
+
+  it('refused, not counted: another Realm, another page, a total that is not a count of its items', async () => {
+    const refused = [
+      [one(drift({ mreRealmId: REALM_B }), 1), CLIENT_CODES.realmMismatch],
+      [json(200, page([], { pageSize: 50, total: 0 })), CLIENT_CODES.unexpected],
+      [one(undefined, 2), CLIENT_CODES.unexpected],
+      [one(drift(), 0), CLIENT_CODES.unexpected],
+    ] as const;
+    for (const [answer, code] of refused) {
+      const { client: de } = client(answer);
+      await expect(countOpenLeaseDrifts(de), code).rejects.toMatchObject({ code });
+    }
   });
 });

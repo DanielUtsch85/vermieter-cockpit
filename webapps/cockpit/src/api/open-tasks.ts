@@ -1,6 +1,7 @@
 import type { ImportBatchSummaryDto, PageDto, RentReconciliationDto, TransactionListItemDto } from '@vermieter-cockpit/de-backend/client-contract';
 import type { DeClient } from './client';
 import { ApiError, CLIENT_CODES } from './errors';
+import { listMreLeaseDrifts } from './mre-tenant-lease';
 import { checkRealm } from './transactions';
 
 /**
@@ -77,4 +78,18 @@ export async function countOpenRemovals(client: DeClient, signal?: AbortSignal):
   const { data } = await client.get<PageDto<RentReconciliationDto>>('/rent-reconciliations', { query: { ...OPEN_REMOVAL, ...page }, ...withSignal(signal) });
   const states: readonly string[] = OPEN_REMOVAL_WRITE_BACK_STATES;
   return countOf(client, data, (r) => r.status === OPEN_REMOVAL.status && states.includes(r.mreWriteBackState));
+}
+
+/**
+ * „Mietplan in MRE prüfen“ (api-design.md §37.13, Entscheidung des Projektinhabers, 2026-12-16, Punkt 1): the Tenants
+ * whose latest lease drift is younger than their latest „geprüft“ (`GET /mre-lease-drifts`, one item per page). With
+ * exactly one, its Tenant is returned too, so the overview can link that Tenant's page instead of the list.
+ */
+export async function countOpenLeaseDrifts(
+  client: DeClient,
+  signal?: AbortSignal,
+): Promise<{ readonly total: number; readonly onlyMreTenantId: string | undefined }> {
+  const data = await listMreLeaseDrifts(client, page, signal);
+  const total = countOf(client, data, () => true);
+  return { total, onlyMreTenantId: total === 1 ? data.items[0]?.mreTenantId : undefined };
 }

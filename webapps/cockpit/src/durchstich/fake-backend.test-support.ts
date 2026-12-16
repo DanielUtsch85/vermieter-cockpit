@@ -66,6 +66,8 @@ export interface Backend {
    * overview then shows its notice, as before).
    */
   mreTenants: Record<string, unknown>[] | undefined;
+  /** The open drifts of `GET /mre-lease-drifts` (§37.13, the drift task), newest first; none by default. */
+  readonly leaseDrifts: { mreRealmId: string; mreTenantId: string; auditRecordId: string; terms: string[]; driftAt: string }[];
   /**
    * The suggest run's rule (fake-rent.test-support.ts): `ANY_AMOUNT`, the walk's simplification of step 7 (default), or
    * `EXACT`, §37.3's exact fit on the terms the fake knows (step 8: partial and collective payments are not suggested).
@@ -602,6 +604,16 @@ export function createBackend(real: RealMappings): Backend {
       }
       case 'POST rent-reconciliations':
         return createMatch(realm, headers, body);
+      case 'GET mre-lease-drifts': {
+        const tenant = search.get('mreTenantId');
+        return json(
+          200,
+          paged(
+            backend.leaseDrifts.filter((d) => d.mreRealmId === realm && (tenant === null || d.mreTenantId === tenant)),
+            search,
+          ),
+        );
+      }
       case 'POST rent-reconciliations/{id}':
         return id === 'suggest' ? suggest(realm, body) : notFound();
       default:
@@ -705,6 +717,7 @@ export function createBackend(real: RealMappings): Backend {
     },
     mreUp: true,
     mreTenants: undefined,
+    leaseDrifts: [],
     suggestRule: 'ANY_AMOUNT',
     addMreTerm: (tenant, term, lease) => {
       const [rent, charges, adjustments] = [eur(lease.rent), eur(lease.charges), eur(lease.adjustments ?? '0.00')];
