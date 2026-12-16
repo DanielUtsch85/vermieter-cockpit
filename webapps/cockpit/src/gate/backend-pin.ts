@@ -5,9 +5,13 @@
  * route the cockpit calls is missing, so a new backend state is checked (routes and DTOs, ui-guide.md §2) before the pin
  * moves. Moving the pin is a change of this file with that check, never a side effect.
  *
- * The pin is the backend commit of the three informative hints, §58Y (VC-X-99): no new route (183), but the payments read
- * the cockpit calls (`GET /loans/{loanId}/payments`) gained `instalments` (§58Y Part C), shown under „Zahlungen {Jahr}“.
- * Commit of this pull request; it reaches `main` with the merge. Before it the pin was 22b1803, the backend commit of
+ * The pin is 290f5c7, the backend commit of „Mietverträge bearbeiten“, §37.13 code PR (2) (VC-X-103; api-design.md
+ * §37.13 rules 4 and 7): two routes more, `GET /mre-tenants/{mreTenantId}/lease` and
+ * `POST /mre-tenants/{mreTenantId}/lease/amend` (183 → 185), which the cockpit calls from code PR (3) on. Commit of this
+ * pull request; it reaches `main` with the merge. Before it the pin was 2704760, the backend commit of the three
+ * informative hints, §58Y (VC-X-99): no new route (183), but the payments read the cockpit calls
+ * (`GET /loans/{loanId}/payments`) gained `instalments` (§58Y Part C), shown under „Zahlungen {Jahr}“. Before that the
+ * pin was 22b1803, the backend commit of
  * „Senden …“, §37.12 code PR (4) (VC-X-100; api-design.md §37.12 rule 4 and question
  * 7): two routes more, `GET /mre-rent-notices/sending` and `POST /mre-rent-notices/send` (181 → 183), both called by the
  * send dialog, with their DTOs `RentNoticeSendingDto`, `SendRentNoticeInputDto` and `RentNoticeSendDto`. Before it the pin
@@ -20,11 +24,11 @@
  * route more, `GET /rent-reconciliations/tenants/{mreTenantId}/history`, with its DTO `TenantHistoryDto`, 179 routes).
  */
 export const BACKEND_PIN = {
-  commit: '2704760319f630ec6e92d7e869e1f8b6b3abeb99',
-  /** `Routes: 183.` in the inventory. */
-  routes: 183,
+  commit: '290f5c7863212600edd569b0053037b9f8b46107',
+  /** `Routes: 185.` in the inventory. */
+  routes: 185,
   /** SHA-256 of `docs/development/api-inventory.md` at the pinned commit. */
-  inventorySha256: 'bdf641e0bf619b62fe2bf4e40b3d72a7a4f57b9ef3db73a54f7e1dbf928c8828',
+  inventorySha256: 'e2c5a073ae8899dfff4f424d3f3a195535925f4733d71ee16530510bf3f49874',
 } as const;
 
 /** Every DE route the cockpit calls, as the inventory names it (method, path with `:parameter`). */
