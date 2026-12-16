@@ -1,15 +1,26 @@
 import express, { type Response, type Router } from 'express';
 import { z } from 'zod';
-import { LEASE_CHANGES, MRE_OBJECT_ID, type AmendMreTenantLease, type GetMreTenantLease, type LeaseChange } from '../application/index.js';
+import {
+  LEASE_CHANGES,
+  MRE_OBJECT_ID,
+  type AmendMreTenantLease,
+  type CheckMreLeaseDrift,
+  type GetMreTenantLease,
+  type LeaseChange,
+  type ListMreLeaseDrifts,
+} from '../application/index.js';
 import { zod3 } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
 import { sendError } from './errors.js';
+import { toMreLeaseDriftDto } from './mre-lease-drift-dto.js';
 import { toMreTenantLeaseDto } from './mre-tenant-lease-dto.js';
 import { businessDate } from './transaction-dto.js';
 import {
   ifMatchTags,
   jsonBody,
   NO_QUERY,
+  PAGING,
+  RESOURCE_ID,
   pathParam,
   readBody,
   readQuery,
@@ -69,7 +80,15 @@ export const amendMreTenantLeaseBody = z
 export interface MreTenantLeaseCommands {
   readonly get: GetMreTenantLease;
   readonly amend: AmendMreTenantLease;
+  /** The open task „Mietplan in MRE prüfen“ (§37.13, decided 2026-12-16): the open drifts and „geprüft“. */
+  readonly listDrifts: ListMreLeaseDrifts;
+  readonly checkDrift: CheckMreLeaseDrift;
 }
+
+/** `GET /mre-lease-drifts`: §11's paging and one Tenant, strict (§58W). */
+const driftListQuery = z.object({ ...PAGING, mreTenantId: z.string().regex(MRE_OBJECT_ID).optional() }).strict();
+/** `POST …/lease/drift-checked`: the drift record the user checked, as the list named it. */
+export const checkMreLeaseDriftBody = z.object({ auditRecordId: zod3.transform(z.string().regex(RESOURCE_ID), (id) => id.toLowerCase()) }).strict();
 
 /** An MRE Tenant's lease, read and changed through the DE backend (api-design.md §37.13, VC-X-103). */
 export function mreTenantLeaseRoutes(commands: MreTenantLeaseCommands): Router {
@@ -130,6 +149,43 @@ export function mreTenantLeaseRoutes(commands: MreTenantLeaseCommands): Router {
         change: withoutUndefined(parsed.data) as LeaseChange,
       })
       .then((result) => sendAmended(res, result))
+      .catch(next);
+  });
+
+  router.get('/mre-lease-drifts', (req, res, next) => {
+    const parsed = readQuery(driftListQuery, req);
+    if (refuseQuery(res, parsed)) return;
+    const { page, pageSize, mreTenantId } = parsed.data;
+    commands
+      .listDrifts({ principal: principalOf(res), ...(mreTenantId === undefined ? {} : { mreTenantId }), page, pageSize })
+      .then((result) => res.json({ items: result.items.map(toMreLeaseDriftDto), page, pageSize, total: result.total }))
+      .catch(next);
+  });
+
+  router.post('/mre-tenants/:mreTenantId/lease/drift-checked', jsonBody('1kb'), (req, res, next) => {
+    const query = readQuery(NO_QUERY, req);
+    const mreTenantId = pathParam(req, 'mreTenantId') ?? '';
+    if (!MRE_OBJECT_ID.test(mreTenantId)) {
+      sendValidationError(res, [{ field: 'mreTenantId', code: 'INVALID_FORMAT' }]);
+      return;
+    }
+    if (refuseQuery(res, query)) return;
+    const parsed = readBody(checkMreLeaseDriftBody, req);
+    if (!parsed.ok) {
+      sendValidationError(res, parsed.errors);
+      return;
+    }
+    const key = requiredIdempotencyKey(req.headers['idempotency-key']);
+    if (key.kind !== 'KEY') {
+      sendValidationError(res, [{ field: 'Idempotency-Key', code: key.kind === 'ABSENT' ? 'REQUIRED' : 'INVALID_FORMAT' }]);
+      return;
+    }
+    commands
+      .checkDrift({ principal: principalOf(res), mreTenantId, auditRecordId: parsed.data.auditRecordId, idempotencyKey: key.key })
+      .then(({ result, replayed }) => {
+        if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+        res.status(200).json(result);
+      })
       .catch(next);
   });
 

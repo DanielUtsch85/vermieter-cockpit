@@ -497,8 +497,8 @@ describe('only validation.ts reads a request query (§58W test 8) or body (§58X
       expect(source, f).not.toMatch(/express\.(json|urlencoded|raw|text)\b|bodyParser|body-parser/);
       routes += [...source.matchAll(/jsonBody\('\d+kb'\)/g)].length;
     }
-    // Counter-check: the 89 parsers of the 94 JSON commands all use jsonBody (a few factories register several routes);
+    // Counter-check: the 90 parsers of the 95 JSON commands all use jsonBody (a few factories register several routes);
     // §37.11's amend (VC-X-98) is the 92nd, §37.12's send (VC-X-100) the 93rd, §37.13's lease amend (VC-X-103) the 94th.
-    expect(routes).toBe(89);
+    expect(routes).toBe(90);
   });
 });

@@ -9,6 +9,7 @@ export { createPool, isDatabaseReachable } from './pool.js';
 export { PostgresPropertyReferenceRepository } from './property-reference-repository.js';
 export { MRE_PROPERTY_AMEND_SCOPE, PostgresMrePropertyAmendStore } from './mre-property-amend-store.js';
 export { MRE_LEASE_AMEND_SCOPE, MRE_TENANT_LEASE_ENTITY, PostgresMreLeaseAmendStore, tenantTermRecords } from './mre-tenant-lease-amend-store.js';
+export { MRE_LEASE_AMEND_DRIFT, MRE_LEASE_DRIFT_CHECKED, MRE_LEASE_DRIFT_CHECK_SCOPE, PostgresMreLeaseDriftStore } from './mre-lease-drift-store.js';
 export { PostgresRentNoticeSendStore } from './rent-notice-send-store.js';
 export type { Database } from './schema.js';
 export { PostgresFinancialAccountRepository } from './financial-account-repository.js';

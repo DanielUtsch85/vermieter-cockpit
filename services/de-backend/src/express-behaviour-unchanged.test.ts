@@ -42,12 +42,14 @@ afterAll(stop);
  */
 const ADDED_SINCE_RECORD = [
   '/api/v1/imports',
+  '/api/v1/mre-lease-drifts',
   '/api/v1/mre-properties/:mrePropertyId',
   '/api/v1/mre-properties/:mrePropertyId/amend',
   '/api/v1/mre-rent-notices/send',
   '/api/v1/mre-rent-notices/sending',
   '/api/v1/mre-tenants/:mreTenantId/lease',
   '/api/v1/mre-tenants/:mreTenantId/lease/amend',
+  '/api/v1/mre-tenants/:mreTenantId/lease/drift-checked',
   '/api/v1/rent-reconciliations/months/:month',
   '/api/v1/rent-reconciliations/tenants',
   '/api/v1/rent-reconciliations/tenants/:mreTenantId/history',

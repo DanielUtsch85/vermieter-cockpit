@@ -1,4 +1,12 @@
-import { LeaseChangeRefusedError, MreLeaseChangedError, MreLeaseRefusedError, editabilityOf } from '../../application/index.js';
+import {
+  LeaseChangeRefusedError,
+  MreLeaseChangedError,
+  MreLeaseDriftNotFoundError,
+  MreLeaseDriftSupersededError,
+  MreLeaseRefusedError,
+  editabilityOf,
+} from '../../application/index.js';
+import { toMreLeaseDriftDto } from '../mre-lease-drift-dto.js';
 import { toMreTenantLeaseDto } from '../mre-tenant-lease-dto.js';
 import { answer, on } from './answer.js';
 
@@ -26,6 +34,15 @@ export const MRE_TENANT_LEASE_ANSWERS = [
       reason: error.change === 'TERMINATE' && error.mreStatus === 409 ? 'TERMS_AFTER_END' : 'MRE_REFUSED',
       source: 'MRE',
       mreStatus: error.mreStatus,
+    }),
+  ),
+  // The drift task: the record named is no drift of this Tenant in the Realm.
+  on(MreLeaseDriftNotFoundError, (error) => answer(404, 'NOT_FOUND', 'No drift record of this Tenant has this id.', { auditRecordId: error.auditRecordId })),
+  // A newer drift of the Tenant is open: the client shows it, and the user checks that one.
+  on(MreLeaseDriftSupersededError, (error) =>
+    answer(409, 'CONFLICT', 'A newer drift of this Tenant is open; nothing was written.', {
+      reason: 'NEWER_DRIFT',
+      current: toMreLeaseDriftDto(error.current),
     }),
   ),
 ];

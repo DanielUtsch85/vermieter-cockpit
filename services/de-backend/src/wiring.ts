@@ -3,8 +3,10 @@ import {
   MreUnavailableError,
   amendMreProperty,
   amendMreTenantLease,
+  checkMreLeaseDrift,
   getMreProperty,
   getMreTenantLease,
+  listMreLeaseDrifts,
   readRentNoticeSending,
   sendRentNotice,
   type Fingerprinter,
@@ -32,6 +34,7 @@ import { createHash } from 'node:crypto';
 import type { Kysely } from 'kysely';
 import {
   PostgresMreLeaseAmendStore,
+  PostgresMreLeaseDriftStore,
   PostgresMrePropertyAmendStore,
   PostgresRentNoticeSendStore,
   tenantTermRecords,
@@ -326,6 +329,7 @@ export function mreLeaseWriter(client: MreClient): MreLeaseWriter {
  */
 export function mreTenantLeaseCommands(client: MreClient, db: Kysely<Database>, fingerprinter: Fingerprinter) {
   const readLease = mreLeaseReader(client);
+  const drifts = new PostgresMreLeaseDriftStore(db);
   const termRecords: TenantTermRecords = (realm, tenant) => tenantTermRecords(db, realm, tenant);
   return {
     get: getMreTenantLease({ readLease, fingerprinter }),
@@ -337,6 +341,8 @@ export function mreTenantLeaseCommands(client: MreClient, db: Kysely<Database>, 
       termRecords,
       fingerprinter,
     }),
+    listDrifts: listMreLeaseDrifts(drifts),
+    checkDrift: checkMreLeaseDrift(drifts, fingerprinter),
   };
 }
 
