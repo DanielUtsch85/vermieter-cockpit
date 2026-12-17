@@ -49,6 +49,7 @@ Workflow [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), on every 
 | [x] | MRE Realm isolation | `compose-mre-security-gate.sh` | the hardening of issue 398 and the PDF route input checks (VC-X-93) hold; every case red on the plain images |
 | [x] | Cockpit gate | `compose-cockpit-gate.sh` | UI, sign-in, refresh cookie attributes, sign-up closed through Caddy |
 | [x] | Automatic restart | `compose-restart-check.sh` | every service comes back after a Docker daemon restart (`betrieb.md` §9.9) |
+| [ ] | Status as the installation checks it | `scripts/ops/update.sh --status`, after the restart check, with both Compose files, the cockpit hostname on loopback and Caddy's local CA trusted by the runner | the eight checks the Mac mini runs (`betrieb.md` §9.6.2) pass through Caddy unchanged, and the data count is read as the owner `de`; red on any failure (VC-X-107, Entscheidung des Projektinhabers, 2026-12-17); waiting for its first run |
 
 ### Job `browser-e2e`
 

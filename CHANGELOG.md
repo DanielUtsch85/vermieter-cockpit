@@ -25,7 +25,7 @@ Planned (proposal, not yet decided by the owner; [`docs/development/release.md`]
 - Cockpit: „Offene Aufgaben“ on the overview counts, for the chosen Bestand, imports with open review items, bookings still to review and confirmed rent matches not transferred to MRE, each linking its list with that filter, labelled with the time of the reads; reads only (Issue #439). The API's rent reconciliation list takes the filter `mreWriteBackState` (a comma list; api-design §37.1, VC-X-87).
 - Cockpit: „Offene Aufgaben“ on the overview has a fourth count, „Zahlung aus MRE zu entfernen“: released rent matches whose payment is still in MRE (removal required or failed), linking the rent list with that filter.
 - Cockpit: „Kassenbuch herunterladen“ and „Kassenbuch herunterladen für Excel“ over the transaction list download the Kassenbuch as CSV (both dialects of api-design §58S) with the list's current filters, and say how many bookings the file holds (Issue #441).
-- Betrieb: `scripts/ops/update.sh` bringt eine Installation auf den neuesten Stand von `main`: Prüfung, Backup vorher, `git merge --ff-only`, Neubau und Start, danach die Prüfungen aus `betrieb.md` §9.6 und ein Vergleich der Datenmengen; `--pruefen` zeigt nur, was käme, `--status` prüft nur den laufenden Zustand (`betrieb.md` §9.6.2).
+- Betrieb: `scripts/ops/update.sh` bringt eine Installation auf den neuesten Stand von `main`: Prüfung, Backup vorher, `git merge --ff-only`, Neubau und Start, danach die Prüfungen aus `betrieb.md` §9.6 und ein Vergleich der Datenmengen; `--pruefen` zeigt nur, was käme, `--status` prüft nur den laufenden Zustand, auch außerhalb von `main`; die CI ruft `--status` am Ende von `compose-smoke` auf (`betrieb.md` §9.6.2, VC-X-107).
 
 ### Changed
 

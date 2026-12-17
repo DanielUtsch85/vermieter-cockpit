@@ -481,14 +481,14 @@ Der frühere CI-Platzhalter `.github/compose/cockpit-gate.yml` (#332) ist entfer
 
 Auf den neuesten Stand von `main` bringt eine Installation `scripts/ops/update.sh` (übernommen vom Betriebsskript des Mac mini, Stand 2026-12-17; Entscheidung des Projektinhabers, 2026-12-17: „Ja“). Es arbeitet im Checkout auf dem Zweig `main`, ohne lokale Änderungen, und hält beim ersten Fehler an:
 
-1. **Prüfen:** Docker läuft, Zweig `main`, keine lokalen Änderungen, `.env` vorhanden.
+1. **Prüfen:** Docker läuft, Zweig `main`, keine lokalen Änderungen, `.env` vorhanden. Zweig und lokale Änderungen prüft `--status` nicht: Sie gehören zum Update, nicht zum Lesen des Zustands (Entscheidung des Projektinhabers, 2026-12-17).
 2. **Neuen Stand suchen:** `git fetch`; zeigt die Commits, die betroffenen Bereiche, eine Warnung bei Datenbank-Migrationen und die Änderungen an `.env.example`. Ist der installierte Stand kein Vorgänger von `main`, bricht es ab.
 3. **Backup:** vorher `scripts/ops/backup.sh` (oder `UPDATE_BACKUP_CMD`); scheitert es, beginnt kein Update. Davor zählt es Konten und Bestände in MRE und Buchungen in DE.
 4. **Übernehmen:** `git merge --ff-only`.
 5. **Bauen und starten:** `docker compose -f docker-compose.yml -f docker-compose.proxy.yml up -d --build --wait`, bei einem Fehler ein zweiter Versuch (gegen Netzabbrüche beim Bau). Die Ausgabe des ersten Versuchs bleibt als `update-start.log.1`.
 6. **Prüfen:** die Aufrufe aus Abschnitt 9.6 über `https://<COCKPIT_HOSTNAME>`, dazu Registrierung geschlossen (`404`), `/tenantapi` gesperrt (`404`), `/health/ready` des DE-Backends auf `127.0.0.1:8090`, alle Dienste `running` (mit Healthcheck `healthy`) und `de-migrate` `exited` mit Exit-Code 0; die Log-Zeilen von `de-migrate` (Migrationen, Rolle, Rechte) und `de-backend` (Pseudonymisierung, AfA-Erfassung); die Zählung aus Schritt 3 muss gleich bleiben.
 
-Aufrufe: ohne Option fragt es vor Schritt 3 nach; `--pruefen` zeigt nur Schritt 1 und 2; `--ja` ohne Rückfrage; `--status` nur die Prüfungen aus Schritt 6 und die Zählung, ohne etwas zu ändern. Protokoll: `update.log` im Ordner `UPDATE_LOG_DIR` (Standard `~/cockpit-betrieb`). Einstellungen stehen im Kopf des Skripts; die Adresse kommt aus `COCKPIT_HOSTNAME` der `.env`.
+Aufrufe: ohne Option fragt es vor Schritt 3 nach; `--pruefen` zeigt nur Schritt 1 und 2; `--ja` ohne Rückfrage; `--status` nur die Prüfungen aus Schritt 6 und die Zählung, ohne etwas zu ändern. Dieselben acht Prüfungen laufen in der CI am Ende des Jobs `compose-smoke` gegen den Stack mit beiden Compose-Dateien; schlägt eine fehl, ist der Pull Request rot (VC-X-107, `ci-checks.md`). Protokoll: `update.log` im Ordner `UPDATE_LOG_DIR` (Standard `~/cockpit-betrieb`). Einstellungen stehen im Kopf des Skripts; die Adresse kommt aus `COCKPIT_HOSTNAME` der `.env`.
 
 **Wenn Schritt 5 oder 6 scheitert,** steht der Checkout schon auf dem neuen Stand (Schritt 4 ist gelaufen). Das Skript nennt dann diesen Zustand, ob das Update Datenbank-Migrationen enthielt (aus Schritt 2), und den passenden Weg zurück:
 
