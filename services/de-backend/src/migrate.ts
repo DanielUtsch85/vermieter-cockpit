@@ -19,6 +19,8 @@ const owner = decodeURIComponent(url.username);
 const database = decodeURIComponent(url.pathname.replace(/^\//, ''));
 try {
   validateServiceRoleName(role, owner);
+  // Before any migration: an empty password would otherwise surface only after the migrations ran.
+  if (password.length === 0) throw new Error('DE_DB_APP_PASSWORD is empty');
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(1);

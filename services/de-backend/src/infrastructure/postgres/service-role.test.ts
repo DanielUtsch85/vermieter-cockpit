@@ -72,13 +72,16 @@ describe.skipIf(databaseUrl === undefined)('the service role against the migrate
   };
   /** The step on its own connection, every statement and parameter recorded (test 8). */
   const sent: string[] = [];
-  const step = async (pw = password) => {
+  // `inside` runs on the step's connection right after its `BEGIN`: what it creates goes with the step's ROLLBACK and never
+  // outlives the test (test 6), even when the test is aborted while the step waits for the lock.
+  const step = async (pw = password, inside?: string) => {
     // A connection of its own, outside the pool: its `query` is wrapped, which the pool's callback calls would not survive.
     const client = new pg.Client({ connectionString: databaseUrl, options: `-c search_path=${schema}` });
     await client.connect();
     const original = client.query.bind(client) as (text: string, values?: unknown[]) => Promise<pg.QueryResult>;
     (client as unknown as { query: unknown }).query = (text: string, values?: unknown[]) => {
       sent.push(text, ...(values ?? []).map(String));
+      if (text === 'BEGIN' && inside !== undefined) return original(text).then(async (r) => (await original(inside), r));
       return original(text, values);
     };
     try {
@@ -114,6 +117,9 @@ describe.skipIf(databaseUrl === undefined)('the service role against the migrate
     }
   };
 
+  /** coding-guidelines §12: the step takes MIGRATION_ADVISORY_LOCK and waits behind the other workers' migrations. */
+  const UNDER_LOCK = { timeout: 30_000 };
+
   beforeAll(async () => {
     // PostgreSQL's default, which an earlier run against this database revoked: the step must revoke it itself.
     await ctx.pool.query(`GRANT TEMPORARY ON DATABASE "${database}" TO PUBLIC`);
@@ -125,7 +131,7 @@ describe.skipIf(databaseUrl === undefined)('the service role against the migrate
     await ctx.pool.query(`DROP ROLE IF EXISTS ${role}`);
   });
 
-  it('test 1: the role has rule 1 attributes, logs in, and a second run changes nothing and passes', async () => {
+  it('test 1: the role has rule 1 attributes, logs in, and a second run changes nothing and passes', UNDER_LOCK, async () => {
     const r = (
       await ctx.pool.query(
         'SELECT rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls, rolinherit FROM pg_roles WHERE rolname = $1',
@@ -148,7 +154,7 @@ describe.skipIf(databaseUrl === undefined)('the service role against the migrate
     expect((await asRole().query('SELECT current_user AS u')).rows[0].u).toBe(role);
   });
 
-  it('test 1: another password replaces the old one; only the new one logs in', async () => {
+  it('test 1: another password replaces the old one; only the new one logs in', UNDER_LOCK, async () => {
     const other = 'feedface' + '0123456789abcdef'.repeat(3);
     await step(other);
     expect((await asRole(other).query('SELECT 1 AS one')).rows[0].one).toBe(1);
@@ -156,7 +162,7 @@ describe.skipIf(databaseUrl === undefined)('the service role against the migrate
     await step();
   });
 
-  it('test 2: rights granted by hand beyond rule 3 are gone after the next run', async () => {
+  it('test 2: rights granted by hand beyond rule 3 are gone after the next run', UNDER_LOCK, async () => {
     await ctx.pool.query(`GRANT TRUNCATE ON transaction_split TO ${role}`);
     await ctx.pool.query(`GRANT UPDATE, DELETE ON audit_record TO ${role}`);
     await ctx.pool.query(`GRANT CREATE ON SCHEMA "${schema}" TO ${role}`);
@@ -201,7 +207,7 @@ describe.skipIf(databaseUrl === undefined)('the service role against the migrate
     expect(await pseudonymiseDueAuditRecords(createDatabase(asRole()), NOW_2037)).toBe(1);
   });
 
-  it('test 4: a schema restored without privileges has no rights for the role until the step runs', async () => {
+  it('test 4: a schema restored without privileges has no rights for the role until the step runs', UNDER_LOCK, async () => {
     const restored = testSchemaName('service_role_restore_test');
     await ctx.pool.query(`CREATE SCHEMA "${restored}"`);
     const owner = new pg.Pool({ connectionString: databaseUrl, options: `-c search_path=${restored}`, max: 4 });
@@ -279,7 +285,7 @@ describe.skipIf(databaseUrl === undefined)('the service role against the migrate
     expect(await run(asRole())).toEqual({ lines: [], exits: [], ended: false });
   });
 
-  it('test 6: the self-check fails on a SECURITY DEFINER function, an owned table, CREATE or TEMPORARY through PUBLIC', async () => {
+  it('test 6: the self-check fails on a SECURITY DEFINER function, an owned table, CREATE or TEMPORARY through PUBLIC', UNDER_LOCK, async () => {
     expect(await findingsAfter([])).toEqual([]);
     expect(await findingsAfter(['CREATE FUNCTION f() RETURNS int LANGUAGE sql SECURITY DEFINER AS $$ SELECT 1 $$'])).toEqual(['SECURITY DEFINER function f']);
     expect(await findingsAfter([`ALTER TABLE transaction_split OWNER TO ${role}`])).toContain('role owns an object');
@@ -287,13 +293,11 @@ describe.skipIf(databaseUrl === undefined)('the service role against the migrate
     expect(await findingsAfter([`GRANT TEMPORARY ON DATABASE "${database}" TO PUBLIC`])).toEqual([`TEMPORARY on database ${database}`]);
     expect(await findingsAfter([`ALTER ROLE ${role} INHERIT`])).toEqual(['role has INHERIT']);
     expect(await findingsAfter([`GRANT pg_read_all_data TO ${role}`])).toEqual(['role is a member of another role']);
-    // A failing self-check fails the whole step: nothing of it is committed.
-    await ctx.pool.query('CREATE FUNCTION definer_probe() RETURNS int LANGUAGE sql SECURITY DEFINER AS $$ SELECT 1 $$');
-    try {
-      await expect(step()).rejects.toThrow('failed the self-check (api-design §58Z rule 4): SECURITY DEFINER function definer_probe');
-    } finally {
-      await ctx.pool.query('DROP FUNCTION definer_probe()');
-    }
+    // A failing self-check fails the whole step: nothing of it is committed, the probe function included.
+    await expect(step(password, 'CREATE FUNCTION definer_probe() RETURNS int LANGUAGE sql SECURITY DEFINER AS $$ SELECT 1 $$')).rejects.toThrow(
+      'failed the self-check (api-design §58Z rule 4): SECURITY DEFINER function definer_probe',
+    );
+    expect((await ctx.pool.query(`SELECT 1 FROM pg_proc WHERE proname = 'definer_probe'`)).rowCount).toBe(0);
   });
 
   it('test 8: no statement and no parameter of the step carried the password; the role holds a SCRAM verifier', async () => {
