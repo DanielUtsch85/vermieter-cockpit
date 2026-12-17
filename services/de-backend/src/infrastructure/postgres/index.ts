@@ -4,6 +4,7 @@
  */
 export { createDatabase } from './database.js';
 export { migrateToLatest } from './migrate.js';
+export { exitUnlessFitToStart } from './start-checks.js';
 export { fromNumericAmount, toNumericAmount } from './money-column.js';
 export { createPool, isDatabaseReachable } from './pool.js';
 export { PostgresPropertyReferenceRepository } from './property-reference-repository.js';

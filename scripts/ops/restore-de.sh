@@ -4,8 +4,10 @@
 #   scripts/ops/restore-de.sh /path/to/daily/<date>/de-<stamp>.dump
 #
 # Checks the dump against the SHA256SUMS next to it, refuses a DE database that already holds tables (a restore goes into
-# an empty database only), copies the dump into the database container and restores it in one transaction. de-backend
-# must be stopped; start it afterwards, it then applies no migration ("none pending") if the code matches the dump.
+# an empty database only), copies the dump into the database container and restores it in one transaction. de-migrate
+# and de-backend must be stopped. The dump has no roles and no grants (--no-privileges): the service role de_app has no
+# rights in the restored database until de-migrate runs, so start the stack afterwards (`docker compose up -d --wait`);
+# de-migrate then applies no migration ("none pending") if the code matches the dump and sets the rights (api-design §58Z).
 #
 # Configuration (environment variables, all optional): COMPOSE_DIR, COMPOSE_CMD, DE_PG_SERVICE, DE_DB_USER, DE_DB_NAME as
 # in backup.sh. No secret is needed: pg_restore runs inside the container over its local socket.
@@ -79,4 +81,4 @@ compose exec -T "$DE_PG_SERVICE" rm -f "$inside" || true
 # 4. Short report: migration state and row counts per table (betrieb.md §7 compares them with the source).
 log "kysely_migration: $(psql_de -c "SELECT count(*) || ' Migrationen, letzte ' || max(name) FROM public.kysely_migration")"
 psql_de -F ' ' -c "$ROW_COUNTS_SQL" >&2
-log "fertig in $(($(date +%s) - started)) s; jetzt de-backend starten und betrieb.md §7 prüfen"
+log "fertig in $(($(date +%s) - started)) s; Rechte der Dienstrolle fehlen noch: docker compose up -d --wait (de-migrate setzt sie), dann betrieb.md §7 prüfen"

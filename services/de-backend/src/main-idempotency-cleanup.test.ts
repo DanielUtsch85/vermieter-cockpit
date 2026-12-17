@@ -16,7 +16,7 @@ const MAIN = join(dirname(fileURLToPath(import.meta.url)), 'main.ts');
 export function cleanupWiringProblems(source: string): string[] {
   const problems: string[] = [];
   const at = (needle: string) => source.indexOf(needle);
-  const migrate = at('await migrateToLatest(pool)');
+  const migrate = at('await exitUnlessFitToStart(pool);');
   const start = at('const idempotencyCleanup = startIdempotencyKeyCleanup({');
   const first = at('await idempotencyCleanup.firstRun;');
   const listen = at('app.listen(');
@@ -59,7 +59,7 @@ describe('main.ts wires the idempotency key cleanup', () => {
 
   it('counter-check: a start before the migrations is found', () => {
     const block = source.slice(source.indexOf('// VC-X-12 (api-design.md §15'), source.indexOf('await idempotencyCleanup.firstRun;'));
-    const moved = source.replace(block, '').replace('// Migrate before accepting requests', `${block}// Migrate before accepting requests`);
+    const moved = source.replace(block, '').replace('// VC-X-63 (api-design.md §58Z rule 5)', `${block}// VC-X-63 (api-design.md §58Z rule 5)`);
     expect(cleanupWiringProblems(moved)).toEqual(['started before the migrations']);
   });
 });

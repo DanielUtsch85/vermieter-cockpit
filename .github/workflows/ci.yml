@@ -81,11 +81,13 @@ jobs:
           # Every migration file in the repository is applied, no more and no fewer: the list never needs updating.
           expected=$(cd services/de-backend/src/infrastructure/postgres/migrations && printf '%s\n' [0-9][0-9][0-9][0-9]_*.ts | sed 's/\.ts$//' | sort)
           diff <(echo "$expected") <(echo "$applied" | sort)
+      - name: Service role of the DE backend (api-design §58Z, VC-X-63; gate cases 1 and 2 — the owner as de-backend's user does not start; de_app cannot delete the audit or change its triggers)
+        run: .github/scripts/compose-db-role-gate.sh
       - name: MRE gateway health
         run: curl -fsS http://localhost:8080/health
       - name: DE against real MRE (signup → signin → realm → /api/v1/health → property link → refresh → financial account → transaction → splits → confirm → correct → reverse → bank import → review)
         run: .github/scripts/compose-auth-smoke.sh
-      - name: Backup and restore (issue 281 item 1; betrieb.md) — backup.sh, restore-de.sh and mongorestore into side databases, counts compared
+      - name: Backup and restore (issue 281 item 1; betrieb.md) — backup.sh, restore-de.sh and mongorestore into side databases, counts compared; gate case 3 of §58Z (no rights after the restore until de-migrate runs)
         run: .github/scripts/compose-backup-smoke.sh
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

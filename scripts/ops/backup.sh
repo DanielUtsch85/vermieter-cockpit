@@ -16,7 +16,7 @@
 #   BACKUP_DIR         target directory, OUTSIDE the Docker volumes  (default: /var/backups/vermieter-cockpit)
 #   BACKUP_TARGETS     any of "de", "mre", "mre-files"               (default: "de mre mre-files")
 #   DE_PG_SERVICE      compose service of the DE database            (default: de-postgres)
-#   DE_DB_USER         DE database user                              (default: from .env, else "de")
+#   DE_DB_USER         DE database owner (not the service role)      (default: from .env, else "de")
 #   DE_DB_NAME         DE database name                              (default: from .env, else "de")
 #   MRE_MONGO_SERVICE  compose service of the MRE database           (default: mongo)
 #   MRE_MONGO_DB       MRE database name                             (default: mredb)

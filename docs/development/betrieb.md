@@ -134,7 +134,7 @@ Voraussetzungen: Docker mit Compose v2, Git, Zugriff auf den zweiten Ort und auf
    ```
 
    Den privaten Schlüssel nur für diesen Schritt auf den Rechner holen und danach löschen. Mit restic entsprechend `restic restore latest --target /srv/restore`.
-4. **Nur die Datenbanken starten:** `docker compose up -d --wait de-postgres mongo`. `de-postgres` legt dabei die leere Datenbank `${DE_DB_NAME:-de}` an. `de-backend` und die MRE-Dienste laufen noch **nicht**, damit niemand schreibt und `de-backend` nicht vorab migriert.
+4. **Nur die Datenbanken starten:** `docker compose up -d --wait de-postgres mongo`. `de-postgres` legt dabei die leere Datenbank `${DE_DB_NAME:-de}` an. `de-migrate`, `de-backend` und die MRE-Dienste laufen noch **nicht**, damit niemand schreibt und `de-migrate` nicht vorab migriert.
 5. **DE wiederherstellen:** `scripts/ops/restore-de.sh /srv/restore/<datum>/de-<stempel>.dump`. Das Skript prüft die Prüfsumme, verweigert eine Datenbank, die schon Tabellen enthält, kopiert den Dump in den Container und spielt ihn mit `pg_restore --exit-on-error --single-transaction --no-owner --no-privileges` ein; bei einem Fehler wird alles zurückgerollt. Zum Schluss nennt es die Zahl der Migrationen und die Zeilenzahl jeder Tabelle. Von Hand entspricht das:
 
    ```sh
@@ -158,7 +158,7 @@ Voraussetzungen: Docker mit Compose v2, Git, Zugriff auf den zweiten Ort und auf
    ```
 
    Das `tar` läuft im Container als UID 1000, also mit dem Eigentümer, unter dem der Dienst die Dateien liest.
-8. **Alles starten:** `docker compose up -d --build --wait`. `de-backend` meldet im Log `database migrations applied: none pending` (gleicher Commit) oder die Namen der nachgezogenen Migrationen (neuerer Commit).
+8. **Alles starten:** `docker compose up -d --build --wait`. Zuerst läuft der Schritt `de-migrate` als Eigentümer und endet (api-design §58Z): Er meldet `database migrations applied: none pending` (gleicher Commit) oder die Namen der nachgezogenen Migrationen (neuerer Commit), dann `service role de_app: created` oder `updated` und `grants applied: …`. Der Dump enthält keine Rollen und keine Rechte; erst dieser Schritt gibt der Dienstrolle ihre Rechte. Danach startet `de-backend` als `de_app`.
 9. **Prüfen** (Abschnitt 7), dann Sicherung und Überwachung (Abschnitte 2 und 2a) auf dem neuen Rechner einrichten und den Eintrag in Abschnitt 8 ergänzen.
 
 ## 7. Prüfung nach dem Restore
@@ -169,6 +169,7 @@ Voraussetzungen: Docker mit Compose v2, Git, Zugriff auf den zweiten Ort und auf
 - **Gesundheit:** `curl -fsS http://localhost:8090/health/live`, `curl -fsS http://localhost:8090/health/ready` (beide `{"status":"ok"}`), `curl -fsS http://localhost:8080/health` (MRE-Gateway).
 - **Ein Lesezugriff je Bereich**, angemeldet als ein Nutzer der Installation (über die Oberfläche oder mit Token und `organizationid`): Kassenbuch (`GET /api/v1/transactions`), Objekte (`GET /api/v1/property-references`), Darlehen, Kaution, WEG, Steuerjahr-Ansicht eines Objekts, Mietabgleich eines Monats; in MRE die Mieterliste. Jede Antwort `200` mit den erwarteten Einträgen, keine `500`.
 - **Unveränderlichkeit greift:** eine bestätigte Buchung lässt sich weiterhin nicht ändern (die Trigger aus ADR-037 sind Teil des Dumps).
+- **Rechte der Dienstrolle (api-design §58Z):** `docker compose exec -T de-postgres psql -U de -d de -tAc "SELECT has_table_privilege('de_app','audit_record','DELETE')"` antwortet `f`; `docker compose ps -a de-migrate` zeigt `exited (0)`.
 - **Pseudonymisierung gelaufen (VC-X-24):** im Log des ersten Starts nach dem Restore steht vor `de-backend listening` die Zeile `audit pseudonymisation: <n> record(s) pseudonymised (retention 10 years, created before <Datum>)`; bei `audit pseudonymisation failed` den Fehler beheben und neu starten. Danach jede Löschung auf Antrag aus den Unterlagen des Betreibers wiederholen, die jünger ist als die Kopie (Abschnitt 12). Die Wächter auf `audit_record` (Migration 0076) sind Teil des Dumps und entstehen erst nach den Daten (Abschnitt „post-data“), daher weist der Restore pseudonymisierte Datensätze nicht ab.
 - `DEPRECIATION_RECORDING_ENABLED` ist nach dem Restore so gesetzt wie vorher (für den Go-live: ungesetzt, also aus).
 
@@ -181,7 +182,7 @@ Voraussetzungen: Docker mit Compose v2, Git, Zugriff auf den zweiten Ort und auf
 | 2026-12-15 | **Produktivrechner** (Mac mini, Colima mit Rosetta), kein frischer Rechner: Sicherung mit Verschlüsselung und Kopie an einen **lokalen Ersatzordner** statt eines zweiten Orts, Restore aus der zurückgeholten Kopie in ein zweites, leeres Compose-Projekt `restore-probe` | DE, MRE und MRE-Dateien (Datei-Archiv leer); echte, fast leere Daten | Rückholen bis Restore 52 s, Start des Stacks 14 s | Prüfsummen OK, Zeilenzahlen aller 56 DE-Tabellen gleich (111 Zeilen, `kysely_migration` 79), Dokumentzahlen aller 8 MRE-Sammlungen gleich, Start ohne ausstehende Migration, DE `/health/ready` und Gateway-`/health` `200`; einen zweiten Ort zeigt die Probe nicht (unten) | Claude Code im Auftrag des Projektinhabers |
 | entfällt | **Frischer Rechner** (der Produktivrechner, bevor er Daten trägt), Docker Compose | DE, MRE und MRE-Dateien | | Nicht durchgeführt. Die Probe vom 2026-12-09 gilt als Abnahme des Rechners (Entscheidung des Projektinhabers, 2026-12-09, unten) | Projektinhaber |
 
-**Restore auf dem frischen Rechner:** Den führt der Projektinhaber selbst auf dem Produktivrechner durch, bevor dieser Daten trägt, in derselben Reihenfolge wie Abschnitt 6: VPN einrichten (Abschnitt 9.2), `.env` anlegen (Abschnitt 9.5), **nur die Datenbanken starten** (Abschnitt 6 Schritt 4: `docker compose up -d --wait de-postgres mongo`), die Probe-Dumps einspielen (Abschnitt 6 Schritte 5 bis 7), **dann alles starten** (Abschnitt 6 Schritt 8, auf dem Produktivrechner mit beiden Compose-Dateien wie in Abschnitt 9.6), DE und MRE prüfen (Abschnitt 7), Eintrag in die leere Zeile oben. Wer den ganzen Stack zuerst startet, bekommt von `restore-de.sh` „Datenbank de enthält schon … Tabellen; Restore nur in eine leere Datenbank“, denn `de-backend` migriert beim Start (#388; Generalprobe 2026-11-17). Damit ist die Probe zugleich die Abnahme des Rechners (Entscheidung des Projektinhabers, 2026-11-06). Aus der Entwicklungsumgebung geht das nicht: dort gibt es keinen Docker-Daemon.
+**Restore auf dem frischen Rechner:** Den führt der Projektinhaber selbst auf dem Produktivrechner durch, bevor dieser Daten trägt, in derselben Reihenfolge wie Abschnitt 6: VPN einrichten (Abschnitt 9.2), `.env` anlegen (Abschnitt 9.5), **nur die Datenbanken starten** (Abschnitt 6 Schritt 4: `docker compose up -d --wait de-postgres mongo`), die Probe-Dumps einspielen (Abschnitt 6 Schritte 5 bis 7), **dann alles starten** (Abschnitt 6 Schritt 8, auf dem Produktivrechner mit beiden Compose-Dateien wie in Abschnitt 9.6), DE und MRE prüfen (Abschnitt 7), Eintrag in die leere Zeile oben. Wer den ganzen Stack zuerst startet, bekommt von `restore-de.sh` „Datenbank de enthält schon … Tabellen; Restore nur in eine leere Datenbank“, denn der Start legt die Tabellen an (#388; Generalprobe 2026-11-17; seit VC-X-63 der Schritt `de-migrate` vor `de-backend`). Damit ist die Probe zugleich die Abnahme des Rechners (Entscheidung des Projektinhabers, 2026-11-06). Aus der Entwicklungsumgebung geht das nicht: dort gibt es keinen Docker-Daemon.
 
 **Woher die Probe-Dumps kommen:** aus einem Lauf von `scripts/ops/backup.sh` auf einer Testinstallation mit erfundenen Daten; er legt unter `BACKUP_DIR/daily/<datum>/` die drei Dateien `de-<stempel>.dump`, `mre-<stempel>.archive.gz` und `mre-files-<stempel>.tar.gz` mit `MANIFEST` und `SHA256SUMS` ab. Fertige Dateien aus #286 gibt es nicht: Die Probedatenbanken jener Probe wurden danach gelöscht (unten). So hat es auch die Generalprobe vom 2026-11-17 gemacht (#388).
 
@@ -226,6 +227,8 @@ docker compose -f docker-compose.yml -f docker-compose.proxy.yml up -d --build -
 - **Danach:** `migrateToLatest` auf `de_backup_dst` wendet nichts an; `de-backend` startet auf der wiederhergestellten Datenbank mit `database migrations applied: none pending`, `/health/live` und `/health/ready` antworten `200`; eine Änderung einer bestätigten Buchung wird vom Trigger abgewiesen („is immutable (ADR-037)“). Wiederherstellungsreihenfolge: Daten vor Triggern und Fremdschlüsseln (Abschnitt „post-data“ von `pg_dump`), daher feuern die Einfüge-Trigger beim Restore nicht.
 - **Nicht geübt:** MongoDB läuft in diesem Container nicht; der MRE-Teil (`mongodump`, `mongorestore`) ist hier nicht ausgeführt worden. Er läuft in CI gegen den Compose-Stack (Abschnitt 5) und beim Restore auf dem frischen Rechner (zweite Zeile). Ebenso nicht geübt: `docker compose exec` und `docker compose cp` selbst.
 - Die Probedatenbanken wurden danach gelöscht.
+
+**Nach jedem Restore (api-design §58Z, Entscheidung des Projektinhabers, 2026-12-17):** Backup und Restore laufen als Eigentümer (`DE_DB_USER`); die Sicherung enthält keine Rollen und keine Rechte. Nach dem Restore reicht `docker compose up -d --wait` (auf dem Produktivrechner mit beiden Compose-Dateien wie in Abschnitt 9.6): Der Schritt `de-migrate` legt die Dienstrolle `de_app` aus der `.env` an, falls sie fehlt, und stellt ihre Rechte wieder her. Ohne ihn hat `de_app` auf der wiederhergestellten Datenbank keine Rechte, und `de-backend` startet nicht. Für die Restore-Probe im eigenen Compose-Projekt `restore-probe` gilt dasselbe: `de-migrate` läuft dort aus der `.env` der Probe.
 
 ## 9. Reverse-Proxy, VPN und Secrets
 
@@ -390,14 +393,30 @@ cp .env.example .env && chmod 600 .env
 openssl rand -hex 32
 ```
 
-Überschrieben werden müssen in der produktiven Installation ausnahmslos: `DE_DB_PASSWORD`, `REDIS_PASSWORD`, `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `RESET_TOKEN_SECRET`, `APPCREDZ_TOKEN_SECRET`, `CIPHER_KEY`, `CIPHER_IV_KEY`. `.env.example` erklärt jede Variable. `.env` steht in `.gitignore` und wird nie committet.
+Überschrieben werden müssen in der produktiven Installation ausnahmslos: `DE_DB_PASSWORD`, `DE_DB_APP_PASSWORD`, `REDIS_PASSWORD`, `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `RESET_TOKEN_SECRET`, `APPCREDZ_TOKEN_SECRET`, `CIPHER_KEY`, `CIPHER_IV_KEY`. `.env.example` erklärt jede Variable. `.env` steht in `.gitignore` und wird nie committet.
 
 Regeln:
 
 - **Vor dem ersten Start setzen.** Postgres übernimmt `DE_DB_PASSWORD` nur beim ersten Initialisieren des Volumes. `CIPHER_KEY` und `CIPHER_IV_KEY` dürfen sich nicht mehr ändern, sobald MRE Daten verschlüsselt hat; sie gehören zum Backup (Abschnitt 1). Eine Änderung von `ACCESS_TOKEN_SECRET` oder `REFRESH_TOKEN_SECRET` beendet alle Sitzungen.
-- **Hex-Werte verwenden.** `DE_DB_PASSWORD` steht ungeschützt in `DATABASE_URL`; Zeichen wie `@`, `:` oder `/` brechen die URL.
-- **Kontrolle:** `docker compose -f docker-compose.yml -f docker-compose.proxy.yml config | grep -E '_secret|_password|cipher_'` darf keinen der Entwicklungs-Defaults mehr zeigen.
+- **Hex-Werte verwenden.** `DE_DB_PASSWORD` und `DE_DB_APP_PASSWORD` stehen ungeschützt in einer Datenbank-URL; Zeichen wie `@`, `:` oder `/` brechen sie. `DE_DB_APP_PASSWORD` wie die anderen acht mit `openssl rand -hex 32` erzeugen.
+- **Kontrolle:** `docker compose -f docker-compose.yml -f docker-compose.proxy.yml config | grep -E '_secret|_password|cipher_'` darf keinen der Entwicklungs-Defaults mehr zeigen; sie prüft damit die neun Werte oben (mit `de_app_dev_password` seit VC-X-63).
+- **Zwei Datenbankrollen (api-design §58Z, VC-X-63).** `DE_DB_USER`/`DE_DB_PASSWORD` sind der **Eigentümer** der DE-Datenbank: Er führt die Migrationen im Schritt `de-migrate` aus und wird von `backup.sh`, `restore-de.sh` und für `psql` von Hand benutzt; er steht nicht in der Umgebung von `de-backend`. `DE_DB_APP_USER` (Standard `de_app`) und `DE_DB_APP_PASSWORD` sind die **Dienstrolle**, mit der sich `de-backend` verbindet: kein Superuser, kein Eigentümer, kein `DELETE` und nur das Spaltenrecht der Pseudonymisierung als `UPDATE` auf `audit_record`, keine Trigger, keine temporären Tabellen. `de-migrate` legt sie bei jedem Start an und setzt Passwort und Rechte neu; eine Änderung von `DE_DB_APP_PASSWORD` wirkt also beim nächsten `docker compose up`. Startet `de-backend` als Superuser oder Eigentümer, verweigert es den Start mit `database role … must not be a superuser or own the schema (api-design §58Z); start refused` und der Abhilfe `DE_DB_APP_USER setzen, siehe betrieb.md §9.5`: Dann fehlen die zwei Zeilen in `.env`, oder `DATABASE_URL` wurde von Hand überschrieben.
 - `MONGO_URL` enthält keine Zugangsdaten, denn MongoDB läuft im gepinnten Stack ohne Authentifizierung. Erreichbar ist es nur im internen Docker-Netz `net`, ohne veröffentlichten Port. Als VC-X-59 im Backlog; keine Go-live-Voraussetzung, solange das Netz intern und nur per VPN erreichbar ist (Entscheidung des Projektinhabers, 2026-11-06).
+
+#### Umstellung einer laufenden Installation auf die Dienstrolle (einmalig, VC-X-63)
+
+Für eine Installation, die vor VC-X-63 lief und deren `de-backend` sich noch als Eigentümer verbindet (api-design §58Z, Entscheidung des Projektinhabers, 2026-12-17: „mit Backup zuerst“). An einem Tag ohne Importe, in dieser Reihenfolge:
+
+1. **Backup zuerst:** `scripts/ops/backup.sh` von Hand, dann die Prüfung aus Abschnitt 5 auf dem neuen Lauf.
+2. **`.env`:** `DE_DB_APP_USER=de_app` und `DE_DB_APP_PASSWORD=` mit dem Ergebnis von `openssl rand -hex 32` ergänzen; `chmod 600` bleibt. Die Kopie der `.env` am zweiten Ort erneuert die nächste Sicherung.
+3. **Code:** `git pull` auf den Commit mit VC-X-63.
+4. **Start:** `docker compose -f docker-compose.yml -f docker-compose.proxy.yml up -d --build --wait`. Im Log von `de-migrate`: `database migrations applied: none pending`, `service role de_app: created`, `grants applied: …`; danach startet `de-backend` als `de_app`.
+5. **Prüfen, in dieser Reihenfolge:** (a) Abschnitt 9.6; (b) `scripts/ops/backup-check.sh` (still bei der Sicherung aus Schritt 1); (c) einmal eine Buchung im Cockpit bestätigen („Buchung bestätigen“), damit der Schreibpfad unter der neuen Rolle belegt ist. Zusätzlich: `docker compose exec -T de-postgres psql -U de -d de -tAc "SELECT DISTINCT usename FROM pg_stat_activity WHERE datname = 'de' AND backend_type = 'client backend' AND pid <> pg_backend_pid()"` zeigt nur `de_app`; die Prüfung der Rechte aus Abschnitt 7 antwortet `f`; am nächsten Tag steht `audit pseudonymisation: …` ohne `failed` im Log.
+6. **Eintragen:** die Umstellung mit Datum unten in diese Liste.
+
+**Weg zurück** (wenn Schritt 4 oder 5 scheitert): den vorigen Commit auschecken und `docker compose -f docker-compose.yml -f docker-compose.proxy.yml up -d --build --wait`; dessen `de-backend` verbindet sich wieder als Eigentümer und migriert beim Start wie vorher. Die Rolle `de_app` bleibt und schadet nicht. Die Umstellung selbst ändert keine Daten: keine Migration, nur Rolle und Rechte.
+
+Umstellungen: noch keine.
 
 ### 9.6 Start und Prüfung
 
@@ -414,7 +433,7 @@ curl -sS -D - -o /dev/null https://cockpit.internal/cockpit/ | grep -iE '^HTTP|^
 curl -s -o /dev/null -w '%{http_code} %{content_type}\n' https://cockpit.internal/landlord   # Vermieteroberfläche von MRE: 200 text/html
 ```
 
-`docker compose -f docker-compose.yml -f docker-compose.proxy.yml ps` zeigt `landlord-frontend` wie `gateway` als `healthy`. Im Browser führt `https://cockpit.internal/landlord` zur Anmeldung von MRE (ein deutscher Browser über `/landlord/de-DE`).
+`docker compose -f docker-compose.yml -f docker-compose.proxy.yml ps` zeigt `landlord-frontend` wie `gateway` als `healthy`; `ps -a` zeigt den einmaligen Schritt `de-migrate` als `exited (0)` (api-design §58Z). Im Browser führt `https://cockpit.internal/landlord` zur Anmeldung von MRE (ein deutscher Browser über `/landlord/de-DE`).
 
 Von außerhalb des VPN darf weder `443` noch ein anderer Port der Installation antworten.
 

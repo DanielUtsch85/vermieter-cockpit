@@ -41,6 +41,23 @@ echo "$source_counts"
 diff <(echo "$source_counts") <(echo "$restored_counts")
 test "$(echo "$source_counts" | awk '$1 == "kysely_migration" { print $2 }')" -gt 0
 test "$(echo "$source_counts" | awk '$1 == "ledger_transaction" { print $2 }')" -gt 0
+# Gate case 3 of api-design §58Z rule 9: the dump has no grants (--no-privileges), so the service role de_app cannot read
+# the restored database; one run of de-migrate against it (the role exists already, only the grants are set) gives the
+# rights of rule 3 back, and the audit stays append-only for the role.
+as_app() { docker compose exec -T -e PGPASSWORD="${DE_DB_APP_PASSWORD:-de_app_dev_password}" de-postgres \
+  psql -h 127.0.0.1 -U "${DE_DB_APP_USER:-de_app}" -d "$check_db" -v ON_ERROR_STOP=1 -tA "$@"; }
+if out=$(as_app -c "SELECT count(*) FROM party" 2>&1); then
+  echo "de_app can read the restored database before de-migrate: $out" >&2
+  exit 1
+fi
+echo "$out" | grep -F 'permission denied for table party'
+docker compose run --rm --no-deps -e "DATABASE_OWNER_URL=postgres://de:${DE_DB_PASSWORD:-de_dev_password}@de-postgres:5432/$check_db" de-migrate
+as_app -c "SELECT count(*) FROM party" >/dev/null
+if out=$(as_app -c "DELETE FROM audit_record" 2>&1); then
+  echo "de_app can delete from audit_record in the restored database" >&2
+  exit 1
+fi
+echo "$out" | grep -F 'permission denied for table audit_record'
 # A second restore into the now filled database is refused.
 if DE_DB_NAME=$check_db "$root/scripts/ops/restore-de.sh" "$day_dir"/de-*.dump 2>/dev/null; then
   echo "restore into a non-empty database was not refused" >&2
