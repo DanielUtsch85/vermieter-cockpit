@@ -249,3 +249,23 @@ that `docker compose up` restores the rights after a restore; the changeover on 
 three checks in this order (§9.6, `backup-check.sh`, one booking confirmed), the way back the previous commit; the refusal
 to start as a superuser or owner names the remedy in one sentence. `DELETE` on other tables is not restricted now
 (backlog VC-X-106, after version 1). One code PR, with three gate cases in `compose-smoke`.
+
+**Four questions after #518 and #514.** Entscheidung des Projektinhabers, 2026-12-17, in the chat: „Alle vier entschieden.“
+
+- **`update.sh --status` in `compose-smoke`:** „Ja, als eigener kleiner PR mit Backlog-Eintrag.“ With four conditions:
+  „Für `--status` entfallen die Prüfungen „Zweig `main`“ und „keine lokalen Änderungen“; sie gehören zum Update, nicht
+  zum Lesen des Zustands. Für die anderen Modi bleiben sie.“ The step sets `COMPOSE_CMD`, `COCKPIT_BASE_URL`,
+  `DE_BACKEND_URL` and `UPDATE_LOG_DIR` to the CI stack and a runner folder; „Läuft der Stack in `compose-smoke` ohne
+  `docker-compose.proxy.yml`, wird der Job um den Proxy erweitert, statt die Prüfungen auf `/landlord/signin` oder
+  `/cockpit/` abzuschwächen. Die acht Prüfungen müssen in CI genau die sein, die der Mac mini ausführt, sonst bringt der
+  Schritt nichts.“ „Der Datenvergleich (`zaehle`) läuft in CI als Eigentümer `de`, wie auf dem Mac mini.“ „Schlägt der
+  Schritt fehl, ist der PR rot. Kein `continue-on-error`.“
+- **The date of §58Z:** „17.12. bleibt. Ein Datum je Entscheidung, überall gleich: api-design §58Z, betrieb.md §9.5 und
+  owner-decisions.md nennen den 17.12. Das Datum ist das, das ich der Entscheidung gegeben habe, nicht die Uhr eines
+  Rechners.“
+- **„Mitglied“ in the copy sentence of §6.6a:** „„Mitglied“ = registriertes Mitglied (`registered: true`). So wie in
+  #514 umgesetzt, bleibt es. MRE setzt nur registrierte Mitglieder in Blindkopie, und der Satz darf keine Kopie
+  versprechen, die niemand bekommt. Die Alternative „alle Mitglieder zählen“ ist abgelehnt.“
+- **ui-guide §6.6a:** „Go.“ The copy sentence under „Empfänger“, and the line „Idempotency-Key“ brought in line with #514:
+  „ein Schlüssel je Dialog und Art, in einer Map gehalten; Wechsel der Art und zurück nutzt den ersten Schlüssel
+  wieder.“

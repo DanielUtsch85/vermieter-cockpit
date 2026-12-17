@@ -4483,7 +4483,7 @@ The question left open after code PR (4) (#493): the recipients as MRE builds th
 2. **One key per template, kept** (`SendNotice.tsx`): the dialog holds a map from template to `Idempotency-Key`; a template's key is made the first time the template is chosen and is the same whenever the template is chosen again in the same dialog, so a retry after a failure without an answer, through another template and back, sends under the first key (rule 4 answers it once). A new dialog starts an empty map.
 3. **Tests** (`send-notice.test.tsx`, `session.test.ts`): Zahlungsaufforderung → Mahnung → Zahlungsaufforderung → Mahnung → Zahlungsaufforderung sends under the first key, with two keys made; the sentence with two registered members, not with one and not with an unknown count; the Realm list counts only `registered: true`, and a `members` that is not a list counts 0.
 4. **Mutations** (each applied alone, each turned a test red): a new key on every change of the template; the sentence from one member on; the sentence while the count is unknown; every member counted, registered or not.
-5. **Documents:** `betrieb.md` §9.10, `owner-decisions.md` §7. ui-guide §6.6a does not name the sentence yet; it is not edited without the owner's go.
+5. **Documents:** `betrieb.md` §9.10, `owner-decisions.md` §7; ui-guide §6.6a names the sentence and the map of keys since the owner's go of 2026-12-17 (`owner-decisions.md` §8).
 
 ## 37.13 Editing a Tenant's lease in the Cockpit: step 5 of way C (VC-X-103, implemented: no migration)
 
