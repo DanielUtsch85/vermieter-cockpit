@@ -414,9 +414,19 @@ Für eine Installation, die vor VC-X-63 lief und deren `de-backend` sich noch al
 5. **Prüfen, in dieser Reihenfolge:** (a) Abschnitt 9.6; (b) `scripts/ops/backup-check.sh` (still bei der Sicherung aus Schritt 1); (c) einmal eine Buchung im Cockpit bestätigen („Buchung bestätigen“), damit der Schreibpfad unter der neuen Rolle belegt ist. Zusätzlich: `docker compose exec -T de-postgres psql -U de -d de -tAc "SELECT DISTINCT usename FROM pg_stat_activity WHERE datname = 'de' AND backend_type = 'client backend' AND pid <> pg_backend_pid()"` zeigt nur `de_app`; die Prüfung der Rechte aus Abschnitt 7 antwortet `f`; am nächsten Tag steht `audit pseudonymisation: …` ohne `failed` im Log.
 6. **Eintragen:** die Umstellung mit Datum unten in diese Liste.
 
-**Weg zurück** (wenn Schritt 4 oder 5 scheitert): den vorigen Commit auschecken und `docker compose -f docker-compose.yml -f docker-compose.proxy.yml up -d --build --wait`; dessen `de-backend` verbindet sich wieder als Eigentümer und migriert beim Start wie vorher. Die Rolle `de_app` bleibt und schadet nicht. Die Umstellung selbst ändert keine Daten: keine Migration, nur Rolle und Rechte.
+**Weg zurück** (wenn Schritt 4 oder 5 scheitert): den vorigen Commit auschecken und `docker compose -f docker-compose.yml -f docker-compose.proxy.yml up -d --build --wait`; dessen `de-backend` verbindet sich wieder als Eigentümer und migriert beim Start wie vorher. Die Rolle `de_app` bleibt und schadet nicht. Die Umstellung selbst ändert keine Daten: keine Migration, nur Rolle und Rechte. **Das gilt nur, wenn `de-migrate` in Schritt 4 `none pending` meldet.** Kam die Installation von einem älteren Stand und hat `de-migrate` Migrationen angewendet (ihre Namen statt `none pending` im Log), kennt der vorige Commit diese nicht, und sein Migrator bricht ab. Der Weg zurück ist dann die Sicherung aus Schritt 1, nach dem Verfahren aus Abschnitt 6, Schritte 4 bis 8, in dieser Reihenfolge:
 
-Umstellungen: noch keine.
+1. den Commit der Sicherung auschecken (`git_commit=` in ihrem `MANIFEST`);
+2. den Stack anhalten: `docker compose -f docker-compose.yml -f docker-compose.proxy.yml down` (die Volumes bleiben);
+3. nur die DE-Datenbank starten: `docker compose up -d --wait de-postgres`;
+4. die DE-Datenbank leeren, als Eigentümer: `docker compose exec -T de-postgres psql -U de -d postgres -c 'DROP DATABASE de' -c 'CREATE DATABASE de'`. **Alles, was seit der Sicherung aus Schritt 1 in DE geschrieben wurde (Buchungen, Importe, Protokolleinträge), geht dabei verloren.** MongoDB bleibt unberührt; die Migrationen betreffen nur DE;
+5. einspielen: `scripts/ops/restore-de.sh` mit dem DE-Dump der Sicherung aus Schritt 1 (Abschnitt 6, Schritt 5); ohne das Leeren davor verweigert das Skript eine Datenbank mit Tabellen;
+6. den ganzen Stack starten: `docker compose -f docker-compose.yml -f docker-compose.proxy.yml up -d --build --wait`;
+7. Abschnitt 7 prüfen.
+
+Umstellungen:
+
+- **2026-12-17, Mac mini** (Stand `b7e3323`, #516; vom Projektinhaber gemeldet): Sicherung vorher um 06:29 UTC, Prüfsummen bestätigt. `de-migrate` wendete zusätzlich `0080_shorter_life_first_open_year` an, weil die Installation von einem älteren Stand kam; danach `service role de_app: created`, `grants applied: 56 tables, 0 sequences`, Exit 0. Der erste Startversuch scheiterte, die Ursache ist nicht festgehalten; der zweite lief durch. Geprüft: Abschnitt 9.6 bestanden; `backup-check.sh` still; an der Datenbank `de` nur `de_app` verbunden; `de_app` kein Superuser, Eigentümer keiner Tabelle, kein `DELETE` auf `audit_record`; keine Entwicklungs-Defaults in der gerenderten Konfiguration; `de-migrate` `exited (0)`; eine Sicherung nach der Umstellung lief als Eigentümer durch. Weg zurück wegen der angewendeten Migration nur über die Sicherung von 06:29 UTC. **Offen:** (c) eine Buchung bestätigen (es gibt noch keine Buchung); die Zeile `audit pseudonymisation: …` ohne `failed` am Folgetag.
 
 ### 9.6 Start und Prüfung
 
