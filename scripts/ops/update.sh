@@ -8,7 +8,7 @@
 #   scripts/ops/update.sh --ja       # ohne Rueckfrage
 #   scripts/ops/update.sh --status   # prueft nur den laufenden Zustand; aendert nichts
 #
-# Ablauf: pruefen -> Backup -> neuen Stand holen -> neu bauen und starten -> pruefen.
+# Ablauf: pruefen -> neuen Stand anzeigen -> Backup -> neuen Stand uebernehmen -> neu bauen und starten -> pruefen.
 # Haelt beim ersten Fehler an. Ein Zurueck auf den alten Stand geht nach einem Update mit
 # Datenbank-Migrationen nur ueber das Backup (betrieb.md, Abschnitt 6).
 #
@@ -73,6 +73,21 @@ zaehle() {
   de=$(compose exec -T de-postgres psql -U "$DE_DB_USER" -d "$DE_DB_NAME" -tA -c 'select count(*) from ledger_transaction' 2>/dev/null | tail -1)
   echo "${mre:-? ?} ${de:-?}"
 }
+# Nach einem Fehler in Schritt 5 oder 6: Zustand und Weg zurueck (betrieb.md §9.6.2).
+weg_zurueck() {
+  echo
+  echo "Zustand: Der Checkout steht schon auf dem neuen Stand $(git rev-parse --short HEAD) (vorher $(git rev-parse --short "$ALT"))."
+  if [ "$MIGRATIONEN" = ja ]; then
+    echo "Das Update enthaelt Datenbank-Migrationen; de-migrate kann sie schon angewendet haben."
+    echo "Weg zurueck NUR ueber das Backup von vor dem Update: $(ls -td "$BACKUP_DIR"/daily/*/ 2>/dev/null | head -1)"
+    echo "Ablauf: betrieb.md Abschnitt 9.5, \"Weg zurueck\" (Abschnitt 6, Schritte 4 bis 8). Nicht einfach den alten Commit"
+    echo "auschecken: der kennt die neuen Migrationen nicht, sein Migrator bricht ab."
+  else
+    echo "Das Update enthaelt keine Datenbank-Migrationen. Weg zurueck, auf dem Zweig main bleibend:"
+    echo "  cd $COMPOSE_DIR && git reset --hard $ALT && $COMPOSE_CMD up -d --build --wait"
+    echo "Ein spaeterer Lauf von update.sh bietet den neuen Stand dann wieder an."
+  fi
+}
 dauer() { printf '%d min %02d s' $(($1 / 60)) $(($1 % 60)); }
 
 fehler=0
@@ -133,7 +148,9 @@ git log --format='  %h %cs %s' --no-merges "$ALT..$NEU" | cut -c1-150
 echo
 echo "Betroffene Bereiche:"
 git diff --name-only "$ALT" "$NEU" | awk -F/ '{print ($1 == "docs" ? "  docs (nur Dokumentation)" : (NF == 1 ? "  " $1 : "  " $1 "/" $2))}' | sort | uniq -c
+MIGRATIONEN=nein
 if git diff --name-only "$ALT" "$NEU" | grep -q 'migrations/'; then
+  MIGRATIONEN=ja
   echo
   echo "ACHTUNG: Das Update enthaelt Datenbank-Migrationen. Ein Zurueck geht danach nur ueber das Backup."
 fi
@@ -177,11 +194,9 @@ if ! compose up -d --build --wait >"$START_LOG" 2>&1; then
   mv "$START_LOG" "$START_LOG.1"
   echo "Erster Versuch fehlgeschlagen (oft ein Netzwerkabbruch beim Herunterladen; Ausgabe in $START_LOG.1); zweiter Versuch ..."
   if ! compose up -d --build --wait >"$START_LOG" 2>&1; then
-    grep -v 'YN0013' "$START_LOG" | cut -c1-200 | tail -25
-    echo
-    echo "Vorheriger Stand war: $ALT"
-    echo "Backup von vor dem Update: $(ls -td "$BACKUP_DIR"/daily/*/ 2>/dev/null | head -1)"
-    fail "Start nach dem Update fehlgeschlagen. Nichts weiter veraendert; Ausgabe in $START_LOG"
+    grep -v 'YN0013' "$START_LOG" | cut -c1-200 | tail -25 || true
+    weg_zurueck
+    fail "Start nach dem Update fehlgeschlagen; Ausgabe in $START_LOG"
   fi
 fi
 T_OBEN=$(date +%s)
@@ -205,6 +220,6 @@ if [ "$fehler" = 0 ]; then
   echo "UPDATE ERFOLGREICH: $(git log -1 --format='%h %cs %s')"
   echo "Bitte einmal im Browser anmelden: $BASE/cockpit/"
 else
-  echo "Vorheriger Stand war: $ALT"
+  weg_zurueck
   fail "Update eingespielt, aber eine Pruefung ist fehlgeschlagen (oben)."
 fi

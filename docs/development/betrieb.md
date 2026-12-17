@@ -490,7 +490,12 @@ Auf den neuesten Stand von `main` bringt eine Installation `scripts/ops/update.s
 
 Aufrufe: ohne Option fragt es vor Schritt 3 nach; `--pruefen` zeigt nur Schritt 1 und 2; `--ja` ohne Rückfrage; `--status` nur die Prüfungen aus Schritt 6 und die Zählung, ohne etwas zu ändern. Protokoll: `update.log` im Ordner `UPDATE_LOG_DIR` (Standard `~/cockpit-betrieb`). Einstellungen stehen im Kopf des Skripts; die Adresse kommt aus `COCKPIT_HOSTNAME` der `.env`.
 
-Nach einem Update mit Datenbank-Migrationen geht ein Zurück auf den vorigen Stand nur über das Backup aus Schritt 3 (Abschnitt 6, Schritte 4 bis 8; Ablauf wie im „Weg zurück“ in Abschnitt 9.5). Die Prüfung aus Abschnitt 9.6.1 (Chromium im `pdfgenerator`) macht das Skript nicht.
+**Wenn Schritt 5 oder 6 scheitert,** steht der Checkout schon auf dem neuen Stand (Schritt 4 ist gelaufen). Das Skript nennt dann diesen Zustand, ob das Update Datenbank-Migrationen enthielt (aus Schritt 2), und den passenden Weg zurück:
+
+- **Mit Migrationen:** nur über das Backup aus Schritt 3, das Skript nennt seinen Ordner; Ablauf wie im „Weg zurück“ in Abschnitt 9.5 (Abschnitt 6, Schritte 4 bis 8). `de-migrate` kann die Migrationen schon angewendet haben, und der vorige Commit kennt sie nicht: Ihn einfach auszuchecken und zu starten, bricht im Migrator ab.
+- **Ohne Migrationen:** `git reset --hard <voriger Stand>` und `docker compose -f docker-compose.yml -f docker-compose.proxy.yml up -d --build --wait`; das Skript gibt den Befehl mit dem Commit aus. Der Checkout bleibt so auf dem Zweig `main` (ein `git checkout <Commit>` verlässt ihn, und `update.sh` verweigert danach jeden Lauf); ein späterer Lauf bietet den neuen Stand wieder an.
+
+Die Prüfung aus Abschnitt 9.6.1 (Chromium im `pdfgenerator`) macht das Skript nicht.
 
 ### 9.7 AfA-Erfassung: `DEPRECIATION_RECORDING_ENABLED` bleibt ungesetzt
 
