@@ -1,7 +1,7 @@
 name: ShellCheck
 
 # VC-X-84 part 5 (docs/development/ci-checks.md): static analysis of every shell script in the repository
-# (`git ls-files '*.sh'`: the CI gates in .github/scripts/ and the backup, restore and erasure scripts in scripts/ops/).
+# (`git ls-files '*.sh'`: the CI gates in .github/scripts/ and the backup, restore, erasure and update scripts in scripts/ops/).
 # Fails on findings of severity "warning" and above; ShellCheck's style notes are shown in the log but do not fail.
 # A false positive is suppressed in the script itself, for one rule, with the reason (see compose-mre-security-gate.sh).
 #
