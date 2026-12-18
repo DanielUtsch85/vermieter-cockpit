@@ -7,6 +7,8 @@
 **Ablage:** im Repository, auf Entscheidung des Projektinhabers vom 15.12.2026 (Abschnitt 3); der Wortlaut steht im Anhang. Die Datei enthält keine personenbezogenen Daten, nur erfundene Beispielzahlen.
 **Bezug:** [`beratungsfragen.md`](beratungsfragen.md), [`recherche-2026-12-13.md`](recherche-2026-12-13.md), [`verification-checklist.md`](verification-checklist.md), [`pruefbericht-2026-11-01.md`](pruefbericht-2026-11-01.md), [`../development/freigabe-afa-erfassung.md`](../development/freigabe-afa-erfassung.md)
 
+**Nachtrag 18.12.2026:** Die Steuerrecherche vom 18.12.2026 hat der Steuerberater am 18.12.2026 mündlich zum Dokument mit Prüfsumme `60add355…` bestätigt (laut Projektinhaber): [`steuerrecherche-2026-12-18.md`](steuerrecherche-2026-12-18.md). Damit gilt: BMF 20.10.2017 ist **ersetzt durch BMF 26.01.2026**, BStBl I S. 272 (Abschnitt III, Rn. 54–68; Frist Rn. 62–65, Grenze Rn. 66–68); BMF-Arbeitshilfe Stand März 2026. Die VERIFY-Vermerke zu diesen Fundstellen sind durch die Notiz vom 18.12.2026 aufgelöst; welche Aussagen bestätigt sind, steht dort je Frage und in der Prüfliste.
+
 > **Einordnung: Recherche, keine Steuerberatung, kein Live-Abgleich der amtlichen Texte.** So hat der Projektinhaber sie am 15.12.2026 eingeordnet (Abschnitt 3). Die Antworten sind als **Antworten auf die Steuerfragen** festgehalten, wie er es verlangt hat; sie bestätigen die Linie von DE an vielen Stellen, sind aber **keine Fachbestätigung**. Das Dokument nennt keine Fachperson, unterscheidet selbst „gut belegt“ von „plausiblen Auslegungen“, hat die amtlichen Texte nicht abgeglichen und zitiert bei B1 noch das BMF-Schreiben vom 20.10.2017, das nach der Recherche vom 13.12.2026 durch das Schreiben vom 26.01.2026 ersetzt ist; das neue Schreiben kennt es nicht. Deshalb ändert diese Notiz **keine** Zeile der Prüfliste auf `Fachperson`, **keine** Regelversion, **keinen** gepinnten Hash, **keinen** Schalter, und das Freigabeprotokoll stützt **keinen** Haken auf sie. Alle Zahlen sind die erfundenen Beispielwerte der Recherche.
 
 Die Recherche beantwortet dieselben elf Fragen A1 bis D1 wie die Rechercheauswertung vom 13.12.2026. Wie dort heißen sie hier **R-A1** bis **R-D1**, weil A1 usw. in der Prüfliste andere Zeilen sind. Der vollständige Wortlaut steht im Anhang.
@@ -129,6 +131,8 @@ Was daraus folgt (die Recherche bleibt Recherche):
 - **Prüfliste:** keine Zeile ändert ihr „Bestätigt durch“.
 
 ## 4. Vor Verwendung am Originaltext zu prüfen
+
+> **Stand 18.12.2026:** BMF 20.10.2017, BStBl I S. 1447, ist **ersetzt durch BMF 26.01.2026**, BStBl I S. 272; in offenen Fällen gilt das neue Schreiben (Abschnitt III, Rn. 54–68). Der VERIFY-Vermerk dazu ist durch [`steuerrecherche-2026-12-18.md`](steuerrecherche-2026-12-18.md) (S-B1c) aufgelöst.
 
 Die Recherche hat die amtlichen Texte nach eigener Angabe nicht live abgeglichen. Daher **VERIFY** für alle Fundstellen, insbesondere:
 
