@@ -1,7 +1,7 @@
 # Fragenkatalog an die Steuerberatung vom 18.12.2026
 
 **Projekt:** Vermieter Cockpit DE
-**Stand:** 18.12.2026, Wortlaut des Projektinhabers, unverändert unter der Linie unten, die Überschriften eine Ebene tiefer gesetzt
+**Stand:** 18.12.2026, Wortlaut des Projektinhabers, unverändert unter der Linie unten bis auf einen Bearbeitungsvermerk in B5, den der Projektinhaber durch seine Bestätigung ersetzt hat (Entscheidung des Projektinhabers, 2026-12-18: „Der Vermerk war eine Arbeitsanweisung an den Projektinhaber, und sie ist erledigt.“); die Überschriften eine Ebene tiefer gesetzt
 **Antwort:** die Steuerrecherche vom 18.12.2026, vom Steuerberater am 18.12.2026 mündlich zum Dokument mit der Prüfsumme `60add355…65fc5` bestätigt, laut Projektinhaber: [`steuerrecherche-2026-12-18.md`](steuerrecherche-2026-12-18.md)
 
 > **Einordnung.** Dieser Katalog bittet um eine **schriftliche** Antwort. Am 18.12.2026 hat der Projektinhaber entschieden, dass für das Freigabeprotokoll stattdessen die mündliche Bestätigung zum Dokument mit Prüfsumme genügt: „wir brauchen keine Mail, ich bin das Dokument persönlich mit ihm durchgegangen und zwar heute“ ([`../development/owner-decisions.md`](../development/owner-decisions.md) §9). Die Zahlen im Katalog sind erfunden.
@@ -64,7 +64,7 @@ Ihre Antworten vom 01.11.2026 habe ich mündlich. Bitte bestätigen Sie die folg
 
 **B4 (Frage 17), Aufteilung Grund und Boden / Gebäude.** Die vertragliche Aufteilung wird übernommen, soweit sie wirtschaftlich haltbar ist; sonst nach Verkehrswerten. Die BMF-Arbeitshilfe dient der Plausibilisierung, ist aber nicht zwingend. Die Nebenkosten des Erwerbs werden im selben Verhältnis aufgeteilt. Zusatzfrage: Die Software warnt, wenn der vertragliche Gebäudeanteil um mehr als zehn Prozentpunkte von der Arbeitshilfe abweicht. Halten Sie zehn Prozentpunkte als Anlass für eine Prüfung für angemessen, oder nennen Sie einen anderen Wert?
 
-**B5 (Frage 23), Darlehenszinsen in der AfA-Basis.** Hier brauche ich keine allgemeine Aussage, sondern eine zu meinem Bestand. Mein Verständnis: Es gibt kein Wahlrecht, abziehbare Schuldzinsen in die AfA zu verschieben. Eine Aktivierung kommt nur für Fremdkapital in Betracht, das nachweislich während eines Herstellungszeitraums für die Herstellung eingesetzt wurde (§ 255 Abs. 3 Satz 2 HGB, BFH IX R 2/12). Frage: Mein Bestand besteht aus erworbenen Bestandsobjekten ohne eigene Herstellung [*Daniel: bitte prüfen und gegebenenfalls ergänzen*]. Sind damit alle Darlehenszinsen Werbungskosten, und kann die Software die Aktivierung von Zinsen für meinen Bestand ausschließen? Wenn nein: in welchem Fall meines Bestands wäre sie zu prüfen?
+**B5 (Frage 23), Darlehenszinsen in der AfA-Basis.** Hier brauche ich keine allgemeine Aussage, sondern eine zu meinem Bestand. Mein Verständnis: Es gibt kein Wahlrecht, abziehbare Schuldzinsen in die AfA zu verschieben. Eine Aktivierung kommt nur für Fremdkapital in Betracht, das nachweislich während eines Herstellungszeitraums für die Herstellung eingesetzt wurde (§ 255 Abs. 3 Satz 2 HGB, BFH IX R 2/12). Frage: Mein Bestand besteht aus erworbenen Bestandsobjekten ohne eigene Herstellung [*Vom Projektinhaber am 18.12.2026 bestätigt: Alle Darlehen des Bestands finanzieren erworbene Bestandsobjekte ohne eigene Herstellung.*]. Sind damit alle Darlehenszinsen Werbungskosten, und kann die Software die Aktivierung von Zinsen für meinen Bestand ausschließen? Wenn nein: in welchem Fall meines Bestands wäre sie zu prüfen?
 
 ---
 

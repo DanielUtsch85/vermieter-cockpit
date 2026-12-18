@@ -12767,7 +12767,7 @@ The tax research of 2026-12-18 (`docs/germany/steuerrecherche-2026-12-18.md`, S-
 
 - **The rule:** `DE_LAND_BUILDING_PLAUSIBILITY@1` warns **from ten percentage points inclusive** (`landShareDeviation: "0.10"`, comparison `≥`, rule 2; the edge case of the example stays conspicuous). Warning one point earlier than the research's „mehr als zehn“ is stricter and allowed. The value is no longer provisional: it is the owner's decision, backed by the confirmed research. It is still not a legal threshold.
 - **The question to the tax advisor** (open question 2's recommended path) is answered; no further question.
-- **Unchanged:** the code, `@1`'s parameters and its pinned hash, including `landShareDeviationVerified: false`. Setting it to `true` changes the hash and is a code change of its own, not part of this documents PR (decided only with the owner's go; `docs/germany/steuerrecherche-2026-12-18.md` Abschnitt 5).
+- **Unchanged:** the code, `@1`'s parameters and its pinned hash, including `landShareDeviationVerified: false`. Setting it to `true` changes the hash and is a code change of its own, not part of this documents PR: decided 2026-12-18 as a separate small code PR together with the new `legalBasis` of `DE_ANSCHAFFUNGSNAHE@1` (`owner-decisions.md` §9). There `verified` means „confirmed as a reason to review“ (B4), never a legal tolerance.
 
 # 58U. Retention and Pseudonymisation of Personal Data in AuditRecords (VC-X-24, implemented: migration 0076)
 

@@ -332,3 +332,21 @@ record, the document verbatim and the comparison with DE per question: `docs/ger
 - **The merge rule for these six pull requests:** „Das „Gut zum Merge“ der Review-Session bleibt Voraussetzung, mein Go
   im Chat ist der Auslöser. Beides, nicht eines von beiden.“
 - **The section:** „Die Entscheidungen vom 18.12. gehören in §9.“ (The decision file named §8.)
+- **The open points of #524** (Entscheidung des Projektinhabers, 2026-12-18, in the chat):
+  - **Fundstelle im Code:** „Ja, eigener kleiner Code-PR. `legalBasis` von `DE_ANSCHAFFUNGSNAHE@1` auf „BMF 26.01.2026,
+    BStBl I S. 272, Rn. 54–68 (ersetzt BMF 20.10.2017)“. Die Änderung ändert den `ruleVersionHash`; das ist vor dem
+    dokumentierten Go-live-Eintrag in derselben Version erlaubt (§58F „Freeze point“, §60 Frage 11). Der Pin in
+    `frozen-rules.test.ts` wird im selben Commit ausdrücklich angepasst, ebenso der Hash in der Go-live-Vorlage des
+    Freigabeprotokolls, in `invariant-suite.md` und in der Backlog-Zeile VC-X-39, mit Vermerk „geändert am …, Grund:
+    Fundstelle“. Der Go-live-Eintrag am Starttag prüft die Hashes ohnehin neu.“
+  - **Schwelle:** „Ja, im selben PR. `landShareDeviationVerified: true` in `DE_LAND_BUILDING_PLAUSIBILITY@1`, Hash
+    ausdrücklich aktualisiert. Der Kommentar muss sagen, was bestätigt ist: zehn Punkte als interner Prüfanlass,
+    vertretbar laut Bestätigung vom 18.12.2026 (B4), **keine** gesetzliche Toleranz. „Verified“ heißt hier „als
+    Prüfanlass bestätigt“, nicht „Rechtsgrenze“.“
+  - **Notiz im Fragenkatalog:** „Nicht so lassen. Der Vermerk war eine Arbeitsanweisung an den Projektinhaber, und sie
+    ist erledigt. Ersetzen durch: „Vom Projektinhaber am 18.12.2026 bestätigt: Alle Darlehen des Bestands finanzieren
+    erworbene Bestandsobjekte ohne eigene Herstellung.“ Kein Vorname in öffentlichen Dokumenten, dort heißt es
+    „Projektinhaber“.“
+  - **Go for #524:** „Ja, bedingt. Gemergt wird, sobald die Review-Session „Gut zum Merge“ auf dem Stand mit Punkt 3
+    gibt und CI grün ist. Ein weiteres Go von mir braucht es dafür nicht. Punkte 1 und 2 kommen danach als eigener
+    Code-PR, vor PR 2 (§59H-Spec) oder parallel dazu; beides ist mir recht, solange der Hash-PR allein steht.“
