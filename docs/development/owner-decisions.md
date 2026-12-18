@@ -292,3 +292,43 @@ Entscheidung des Projektinhabers, 2026-12-18, in the chat.
   Änderung am Dialog, kein Overlay, kein Backlog-Eintrag.“ And one sentence in `betrieb.md` §9.10: „Die Absenderadresse
   des Sendekontos in MRE in derselben Schreibweise eintragen wie die Mitgliedsadresse, sonst bekommt der Absender seine
   eigene Mail als Blindkopie.“
+
+### The tax research of 2026-12-18
+
+Entscheidung des Projektinhabers, 2026-12-18, handed over in the chat as the file „Entscheidungen des Projektinhabers,
+2026-12-18: Steuerrecherche vom 18.12.2026“ together with the document it decides on (SHA-256 `60add355…65fc5`). The
+record, the document verbatim and the comparison with DE per question: `docs/germany/steuerrecherche-2026-12-18.md`.
+
+- **The confirmation and its form:** „Der Projektinhaber ist das Dokument am 18.12.2026 persönlich mit dem
+  Steuerberater durchgegangen; der Steuerberater hat alle Bewertungen A1–E7 bestätigt. Form: **mündlich zu einem durch
+  Prüfsumme eindeutig bezeichneten Dokument.** Keine E-Mail, keine schriftliche Stellungnahme.“ And: „wir brauchen keine
+  Mail, ich bin das Dokument persönlich mit ihm durchgegangen und zwar heute“. The release protocol accepts this form in
+  place of the written statement of 2026-11-02 (`freigabe-afa-erfassung.md`).
+- **Superseded the same day:** the chat message of the evening („Alle fünf bleiben bei der Steuerberatung. Nichts davon
+  wird auf Grundlage der Recherche vom 15.12. gebaut oder freigegeben; …“), which kept every open point until a written
+  answer, is superseded by the confirmation above.
+- **Question 23 (B5):** „Alle Darlehen des Bestands finanzieren erworbene Bestandsobjekte ohne eigene Herstellung (keine
+  Anbauten, Dachausbauten, größeren Umbauten). Frage 23 gilt für diesen Bestand als beantwortet: Aktivierung von
+  Darlehenszinsen ausgeschlossen, Zinsen sind Werbungskosten, soweit die Valuta der Vermietung dient.“ VC-X-36 shrinks
+  to a lock: `422 VALIDATION_ERROR`, reason `LOAN_INTEREST_CAPITALIZATION_EXCLUDED`.
+- **Stage 2:** „Die Bedingung „Fragen 14 bis 17 und 23“ ist erfüllt […]. Das Kästchen bleibt leer bis zum
+  Freigabeeintrag des Projektinhabers“. **„Stufe 3 bleibt gesperrt.“** Recording (`DEPRECIATION_RECORDING_ENABLED`)
+  stays off: „Erfassung (`DEPRECIATION_RECORDING_ENABLED`) bleibt aus; keine Stufe wird freigegeben.“
+- **The land/building threshold (B4):** „B4 habe ich schon am Code geprüft: `allocation-plausibility.ts:143` gibt eine
+  leere Liste zurück, wenn `magnitude * t.d < t.n * total * cSum`, sonst die Warnung. Gewarnt wird also ab zehn Punkten
+  einschließlich. Das ist der Stand, den §58T festschreiben soll; dort braucht es keine Rückfrage mehr.“ (api-design
+  §58T.)
+- **C5 and E6:** „C5 und E6 bleiben wie gesagt zu prüfen, Abweichungen bitte fragen statt anpassen.“ Checked: DE has no
+  Sammelposten option (C5) and counts a Sonderumlage with its use, in the tax year of the use (E6, §58B); neither
+  deviates, so nothing was adapted.
+- **The per-question decisions** (A1–E7) are recorded with their consequence in the note's section 1; the backlog rows
+  VC-X-36, VC-X-56, VC-X-99, VC-X-101 and VC-X-108 to VC-X-113 follow them.
+- **The order of the pull requests:** „1. Doku-PR (heute) […] 2. Spec-PR §59H (ganzes Jahr ab Jahresbeginn), dann
+  Code-PR §59H (Migration `role`). 3. Spec-PR §59F (E1 Leistungsstand zum 31.12.; E2 `verified: true`), dann Code-PR mit
+  Hash-Aktualisierung. 4. Spec-PR VC-X-56 (D1–D4, Testfall), dann Code-PR. 5. Spec-PR §59I-Freigabetext (drei Werte),
+  dann Code-PR. 6. Code-PR Sperre VC-X-36 (422) und die drei Hinweise (A6, E4; B1a nur Backlog).“ And: „Jeder PR nennt
+  „Entscheidung des Projektinhabers, 2026-12-18“ mit dem jeweiligen Zitat; der Projektinhaber liest jeden PR vor dem
+  Merge.“
+- **The merge rule for these six pull requests:** „Das „Gut zum Merge“ der Review-Session bleibt Voraussetzung, mein Go
+  im Chat ist der Auslöser. Beides, nicht eines von beiden.“
+- **The section:** „Die Entscheidungen vom 18.12. gehören in §9.“ (The decision file named §8.)

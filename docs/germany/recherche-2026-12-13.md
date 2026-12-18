@@ -7,6 +7,8 @@
 **Bezug:** [`beratungsfragen.md`](beratungsfragen.md), [`verification-checklist.md`](verification-checklist.md), [`pruefbericht-2026-11-01.md`](pruefbericht-2026-11-01.md)
 **Nachtrag 15.12.2026:** Eine zweite Recherche beantwortet dieselben elf Fragen: [`steuerrecherche-2026-12-15.md`](steuerrecherche-2026-12-15.md) (Recherche, keine Steuerberatung, kein Live-Abgleich der amtlichen Texte). Sie kennt das BMF-Schreiben vom 26.01.2026 nicht und zitiert bei B1 noch das Schreiben vom 20.10.2017; nach der Entscheidung des Projektinhabers vom 15.12.2026 ist das ein weiterer Grund, P2 (`legalBasis` von `DE_ANSCHAFFUNGSNAHE@1`) erst nach Prüfung der Randnummern am Original anzufassen. P1 (Umstellung der Kennzahl entfällt), P5 (nicht bauen), P6, P7, P8 (Spec ja, Code gesperrt) sind dort am 15.12.2026 entschieden.
 
+**Nachtrag 18.12.2026:** Die Steuerrecherche vom 18.12.2026 hat der Steuerberater am 18.12.2026 mündlich zum Dokument mit Prüfsumme `60add355…` bestätigt (laut Projektinhaber): [`steuerrecherche-2026-12-18.md`](steuerrecherche-2026-12-18.md). Damit gilt: BMF 20.10.2017 ist **ersetzt durch BMF 26.01.2026**, BStBl I S. 272 (Abschnitt III, Rn. 54–68; Frist Rn. 62–65, Grenze Rn. 66–68); BMF-Arbeitshilfe Stand März 2026. Die VERIFY-Vermerke zu diesen Fundstellen sind durch die Notiz vom 18.12.2026 aufgelöst; welche Aussagen bestätigt sind, steht dort je Frage und in der Prüfliste.
+
 > **Einordnung:** Die Auswertung ist **Recherche**, keine Bestätigung einer Fachperson. Sie sagt selbst: „Dieser Bericht ist eine Rechercheauswertung und ersetzt keine Steuerberatung.“ Deshalb ändert diese Notiz **keine** Zeile der Prüfliste auf `Fachperson`, **keine** Regelversion und **keinen** Schalter. Sie hält fest, was die Recherche ergibt, wo DE dazu steht und was daraus als Frage an die Steuerberatung und als Entscheidung des Projektinhabers folgt. Alle Zahlen unten sind die erfundenen Beispielwerte der Auswertung; personenbezogene Daten enthält die Notiz nicht.
 
 Die Auswertung nummeriert ihre Fragen A1 bis D1. Diese Kennungen sind **nicht** die Zeilen der Prüfliste (dort ist A1 der Schuldzinsabzug). In dieser Notiz heißen sie deshalb **R-A1** bis **R-D1**.
@@ -176,6 +178,8 @@ Was daraus folgt (keine Fachperson hat bestätigt; Recherche bleibt Recherche):
 - Nicht geändert: Regelmodule, gepinnte Hashes, Schalter, Freigabestufen. Noch mit dem Schreiben vom 20.10.2017 (folgen mit P2): `api-design.md` §58B und die Regeltabelle, Prüfliste A2a, `legalBasis` von `DE_ANSCHAFFUNGSNAHE@1`. *(Nachtrag 13.12.2026, nach der Entscheidung in Abschnitt 3a: §58B und Prüfliste A2a zitieren jetzt das Schreiben vom 26.01.2026; `legalBasis` und die Regeltabelle folgen nach der Prüfung der Randnummern.)*
 
 ## 5. Vor Verwendung am Originaltext zu prüfen (aus der Auswertung)
+
+> **Stand 18.12.2026:** Die Fundstellen zum BMF-Schreiben vom 26.01.2026 (BStBl I S. 272, Rn. 54–68) und zur Arbeitshilfe (Stand März 2026) sind bestätigt; siehe [`steuerrecherche-2026-12-18.md`](steuerrecherche-2026-12-18.md) Abschnitt 4. Die übrigen Punkte bleiben, wie sie sind.
 
 - BMF 26.01.2026: alle Randnummern (52, 54–68, 77); BStBl-Fundstelle.
 - BMF 01.12.2025 (Aufhebung des Schreibens vom 22.02.2023): nicht im Original gelesen; DATEV nennt abweichende Daten.
