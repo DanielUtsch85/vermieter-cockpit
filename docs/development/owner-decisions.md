@@ -287,3 +287,8 @@ Entscheidung des Projektinhabers, 2026-12-18, in the chat.
   gets a copy although the dialog does not show the sentence. The sentence belongs to „As implemented“, with a reference
   to `emailparts/recipients/invoice/index.js` at `479d0ad`; „Kein zweiter Satz in ui-guide; der Fall betrifft den
   Absender selbst, nicht eine fremde Adresse.“
+- **The two further findings on the blind copy:** „Ja, beide Feststellungen in §37.12 Punkt 6 ergänzen.“ One sentence each,
+  with the place in `emailparts/recipients/invoice/index.js` at `479d0ad`; „Beide Punkte bleiben Feststellungen: keine
+  Änderung am Dialog, kein Overlay, kein Backlog-Eintrag.“ And one sentence in `betrieb.md` §9.10: „Die Absenderadresse
+  des Sendekontos in MRE in derselben Schreibweise eintragen wie die Mitgliedsadresse, sonst bekommt der Absender seine
+  eigene Mail als Blindkopie.“
