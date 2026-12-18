@@ -147,7 +147,7 @@ export const DE_ANSCHAFFUNGSNAHE_V1: RuleVersion<AnschaffungsnaheParameters> = {
         source:
           'Entscheidung des Projektinhabers, 2026-11-02 (239-2); Prüfbericht 2026-11-01, Frage 14: die bis Fristende erbrachten Leistungen (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01)',
       },
-      legalBasis: '§ 6 Abs. 1 Nr. 1a EStG; BMF 20.10.2017, Rn. 1 ff. (Durchführung der Maßnahme)',
+      legalBasis: '§ 6 Abs. 1 Nr. 1a EStG (Durchführung der Maßnahme); BMF 26.01.2026, BStBl I S. 272, Rn. 54–68 (ersetzt BMF 20.10.2017)',
       source: 'Prüfbericht 2026-11-01, Fragen 14 und 16 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01)',
     },
     hausgeldMaintenance: {

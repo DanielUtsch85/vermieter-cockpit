@@ -75,7 +75,12 @@ const PINNED: readonly (readonly [string, number, string])[] = [
   // Projektinhaber am 2026-11-01; Entscheidung des Projektinhabers, 2026-11-04, M8: in `@1` with a parameter): the
   // parameter `hausgeldMaintenance` and the change note in its `source`. Recording is still disabled. Before:
   // d4e797c4…9f45 (the counter-check below recomputes it).
-  ['DE_ANSCHAFFUNGSNAHE', 1, '7cbb166d2593d3af818f039a68048bba8948cf672fd8b01bfa61dee8e78c5eae'],
+  // Again on 2026-12-18 (Entscheidung des Projektinhabers, 2026-12-18; Steuerrecherche 2026-12-18, S-B1c, mündlich
+  // bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18): `performance.legalBasis` cites BMF 26.01.2026,
+  // BStBl I S. 272, Rn. 54–68 (ersetzt BMF 20.10.2017) instead of „BMF 20.10.2017, Rn. 1 ff.“; the Fundstelle only, no
+  // parameter changes. Before the documented go-live, so in place. Before: 7cbb166d…5eae (the counter-check below
+  // recomputes it).
+  ['DE_ANSCHAFFUNGSNAHE', 1, 'cc6c149486bfe810ab8a4b65ccb489ee542f6c67356acf2643198a6f7df2fec2'],
   // New with §59E (VC-X-36, decided by the owner on 2026-11-01; Prüfbericht 2026-11-01, Frage 23, mündlich bestätigt
   // durch den Steuerberater, laut Projektinhaber am 2026-11-01): a classification's `treatmentRule`, so pinned from its
   // first commit on; a change is `@2` (§59E "Frozen rules"). The AfA rules and DE_CATEGORY_DEFAULTS@1 are unchanged.
@@ -91,7 +96,12 @@ const PINNED: readonly (readonly [string, number, string])[] = [
   // pin changes. It decides no figure (never in §59A's `ruleVersions`). Its threshold is provisional (question 2): an
   // advisor's answer before the first enablement of stage 1 is taken into @1 and updates this literal explicitly, in the
   // same commit (as §60 open question 11 allows); after it, the answer is @2.
-  ['DE_LAND_BUILDING_PLAUSIBILITY', 1, '7d8049fd4c45562bf0f1d1919094f5733ee6a03417c3adab32aa247764b6cef5'],
+  // Changed in place on 2026-12-18, before the first enablement of stage 1 (Entscheidung des Projektinhabers,
+  // 2026-12-18; Steuerrecherche 2026-12-18, S-B4, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am
+  // 2026-12-18): `landShareDeviationVerified: true`, i.e. ten points confirmed as an internal reason to review, not a
+  // legal tolerance; the change note in its `source`. The threshold itself is unchanged. Before: 7d8049fd…cef5 (the
+  // counter-check below recomputes it).
+  ['DE_LAND_BUILDING_PLAUSIBILITY', 1, 'eec408d299f26f190f9bd98904b426e438468fbc1d777188b77a47d7f4e23a2c'],
 ];
 
 /** The change note VC-X-38 Part 2 added to `DE_ANSCHAFFUNGSNAHE@1`'s `source`. */
@@ -99,11 +109,22 @@ const PART_2_NOTE = '; VC-X-38 Part 2 in place: performance.partialTreatment, En
 /** The change note VC-X-27 (§58M) added to `DE_ANSCHAFFUNGSNAHE@1`'s `source`. */
 const HAUSGELD_NOTE =
   '; VC-X-27 in place: hausgeldMaintenance, Prüfbericht 2026-11-01, Frage 16 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); Entscheidung des Projektinhabers 2026-11-04, api-design §58M';
-/** `DE_ANSCHAFFUNGSNAHE@1` as it was before VC-X-27: without `hausgeldMaintenance` and its change note. */
+/** `performance.legalBasis` of `DE_ANSCHAFFUNGSNAHE@1` before 2026-12-18 (the Fundstelle BMF 20.10.2017). */
+const LEGAL_BASIS_BEFORE_FUNDSTELLE = '§ 6 Abs. 1 Nr. 1a EStG; BMF 20.10.2017, Rn. 1 ff. (Durchführung der Maßnahme)';
+/** `DE_ANSCHAFFUNGSNAHE@1` as it was before 2026-12-18: the old Fundstelle in `performance.legalBasis`. */
+const beforeFundstelle = (v: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNGSNAHE_V1 => ({
+  ...v,
+  parameters: { ...v.parameters, performance: { ...v.parameters.performance, legalBasis: LEGAL_BASIS_BEFORE_FUNDSTELLE } },
+});
+/** `DE_ANSCHAFFUNGSNAHE@1` as it was before VC-X-27: without `hausgeldMaintenance` and its change note (and with the old Fundstelle). */
 const beforeHausgeld = (v: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNGSNAHE_V1 => {
-  const { hausgeldMaintenance: _withdrawn, ...parameters } = v.parameters;
-  return { ...v, parameters, source: v.source.replace(HAUSGELD_NOTE, '') };
+  const old = beforeFundstelle(v);
+  const { hausgeldMaintenance: _withdrawn, ...parameters } = old.parameters;
+  return { ...old, parameters, source: old.source.replace(HAUSGELD_NOTE, '') };
 };
+/** The change note of 2026-12-18 in `DE_LAND_BUILDING_PLAUSIBILITY@1`'s `source`. */
+const VERIFIED_NOTE =
+  '; in place 2026-12-18: landShareDeviationVerified true, als Prüfanlass bestätigt, keine gesetzliche Toleranz (Steuerrecherche 2026-12-18, B4, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-18)';
 
 describe('the frozen rule versions (§60)', () => {
   it.each(PINNED)('%s@%i keeps its pinned hash', (ruleCode, version, hash) => {
@@ -115,10 +136,10 @@ describe('the frozen rule versions (§60)', () => {
   it('counter-checks on a copy of the plausibility rule (§58T): the threshold, a direction, a method and the closing states each move the hash; effectiveTo does not', () => {
     const v = DE_LAND_BUILDING_PLAUSIBILITY_V1;
     const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
-    expect(hash(v)).toBe('7d8049fd4c45562bf0f1d1919094f5733ee6a03417c3adab32aa247764b6cef5');
+    expect(hash(v)).toBe('eec408d299f26f190f9bd98904b426e438468fbc1d777188b77a47d7f4e23a2c');
     for (const parameters of [
       { ...v.parameters, landShareDeviation: '0.15' },
-      { ...v.parameters, landShareDeviationVerified: true },
+      { ...v.parameters, landShareDeviationVerified: false },
       { ...v.parameters, directions: ['LAND_SHARE_LOWER' as const] },
       { ...v.parameters, notCheckedMethods: ['PURCHASE_CONTRACT' as const] },
       { ...v.parameters, closingReviewStates: [] },
@@ -338,5 +359,25 @@ describe('the frozen rule versions (§60)', () => {
     }
     expect(hash(beforeHausgeld(v))).toBe('d4e797c45dc1c24b7c2d389bdfaccd9a73756ec7e0b65c7413639fba712a9f45');
     expect(hash({ ...v, effectiveTo: '2040-01-01' as BusinessDate })).toBe(hash(v));
+  });
+
+  it('counter-checks on a copy of the check rule (2026-12-18): the Fundstelle in performance.legalBasis changes the hash; with the old one the former pinned 7cbb166d…5eae', () => {
+    const v = DE_ANSCHAFFUNGSNAHE_V1;
+    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
+    expect(v.parameters.performance.legalBasis).toBe(
+      '§ 6 Abs. 1 Nr. 1a EStG (Durchführung der Maßnahme); BMF 26.01.2026, BStBl I S. 272, Rn. 54–68 (ersetzt BMF 20.10.2017)',
+    );
+    expect(hash(beforeFundstelle(v))).not.toBe(hash(v));
+    expect(hash(beforeFundstelle(v))).toBe('7cbb166d2593d3af818f039a68048bba8948cf672fd8b01bfa61dee8e78c5eae');
+  });
+
+  it('counter-checks on a copy of the plausibility rule (2026-12-18): with verified false and without the change note the former pinned 7d8049fd…cef5', () => {
+    const v = DE_LAND_BUILDING_PLAUSIBILITY_V1;
+    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
+    expect(v.parameters.landShareDeviationVerified).toBe(true);
+    expect(v.parameters.landShareDeviation).toBe('0.10');
+    expect(v.source).toContain(VERIFIED_NOTE);
+    const before = { ...v, parameters: { ...v.parameters, landShareDeviationVerified: false }, source: v.source.replace(VERIFIED_NOTE, '') };
+    expect(hash(before)).toBe('7d8049fd4c45562bf0f1d1919094f5733ee6a03417c3adab32aa247764b6cef5');
   });
 });
