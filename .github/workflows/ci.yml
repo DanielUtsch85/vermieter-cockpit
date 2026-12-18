@@ -160,9 +160,8 @@ jobs:
             | sudo tee /usr/local/share/ca-certificates/cockpit-ci-caddy-local.crt >/dev/null
           sudo update-ca-certificates
           echo '127.0.0.1 cockpit.internal' | sudo tee -a /etc/hosts
+          # --status itself fails when a count cannot be read (owner decision 2026-12-18); no second check here.
           UPDATE_LOG_DIR="$RUNNER_TEMP/update-status" scripts/ops/update.sh --status
-          # --status prints the count without comparing it; here it must have been read, not "?" (owner `de`, mongosh).
-          grep -E '^Daten: [0-9]+ Konten, [0-9]+ Bestaende, [0-9]+ Buchungen$' "$RUNNER_TEMP/update-status/update.log"
       # Only the base stack (docker-compose.yml). The cockpit gate prints the logs of caddy, cockpit-ui and the
       # authenticator itself when it fails (trap in .github/scripts/compose-cockpit-gate.sh).
       - name: Logs on failure

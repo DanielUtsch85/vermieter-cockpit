@@ -240,7 +240,8 @@ more than one registered member; and each template's `Idempotency-Key` is made o
 
 ## 8. Decisions of 2026-12-17
 
-Entscheidung des Projektinhabers, 2026-12-17, in the chat; quoted in full in api-design §58Z, "Decided".
+Entscheidung des Projektinhabers, 2026-12-17, in the chat. The decision on VC-X-63 is quoted in full in api-design §58Z,
+"Decided".
 
 **A database role of its own for the DE backend (VC-X-63), the eight questions of #515.** „alle wie vorgeschlagen, mit
 vier Zusätzen“: `de-migrate` with `restart: "no"` and the owner's password only in its environment; `DE_DB_APP_PASSWORD`
@@ -269,3 +270,20 @@ to start as a superuser or owner names the remedy in one sentence. `DELETE` on o
 - **ui-guide §6.6a:** „Go.“ The copy sentence under „Empfänger“, and the line „Idempotency-Key“ brought in line with #514:
   „ein Schlüssel je Dialog und Art, in einer Map gehalten; Wechsel der Art und zurück nutzt den ersten Schlüssel
   wieder.“
+
+## 9. Decisions of 2026-12-18
+
+Entscheidung des Projektinhabers, 2026-12-18, in the chat.
+
+- **#519 and #520:** „Beide PRs: Go zum Merge.“ #519 on `611e2f6`, #520 on `bc46cab`. Non-blocking for the next docs
+  change: the row of `ci-checks.md` to `[x]` together with „done“ for VC-X-107.
+- **`--status` fails on „?“:** „Ja. Das Skript ist die Prüfung, nicht die CI. Auf dem Mac mini darf „ZUSTAND IN
+  ORDNUNG“ nicht erscheinen, wenn Mongo oder Postgres nicht antworten; genau das ist der Fall, in dem der Zustand nicht
+  in Ordnung ist.“ In the `--status` branch the same check as before the update, with `fehler=1` and the message which
+  count is missing; the `grep` in `ci.yml` goes in the same PR, „die Prüfung steht an einer Stelle“. A small PR of its
+  own, ShellCheck as usual.
+- **A sentence on the blind copy in api-design §37.12:** „Ja. Als Feststellung, keine Änderung am Dialog: MRE nimmt nur
+  `fromEmail` aus der Blindkopie heraus.“ If the only registered member has another address than the sending account, it
+  gets a copy although the dialog does not show the sentence. The sentence belongs to „As implemented“, with a reference
+  to `emailparts/recipients/invoice/index.js` at `479d0ad`; „Kein zweiter Satz in ui-guide; der Fall betrifft den
+  Absender selbst, nicht eine fremde Adresse.“

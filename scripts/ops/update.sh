@@ -131,6 +131,16 @@ if [ "$MODE" = "--status" ]; then
   zustand_pruefen
   read -r konten bestaende buchungen <<<"$(zaehle)"
   echo "Daten: $konten Konten, $bestaende Bestaende, $buchungen Buchungen"
+  # Eine Zaehlung, die nicht gelesen werden kann ("?"), heisst: die Datenbank antwortet nicht. Dann ist der Zustand
+  # nicht in Ordnung (Entscheidung des Projektinhabers, 2026-12-18; vor dem Update bricht dieselbe Lage ab).
+  if ! [[ $konten =~ ^[0-9]+$ && $bestaende =~ ^[0-9]+$ ]]; then
+    echo "FALSCH  Zaehlung Konten und Bestaende (Mongo) nicht lesbar"
+    fehler=1
+  fi
+  if ! [[ $buchungen =~ ^[0-9]+$ ]]; then
+    echo "FALSCH  Zaehlung Buchungen (Postgres, als $DE_DB_USER) nicht lesbar"
+    fehler=1
+  fi
   [ "$fehler" = 0 ] && echo "ZUSTAND IN ORDNUNG" && exit 0
   fail "Mindestens eine Pruefung ist fehlgeschlagen (oben)."
 fi
