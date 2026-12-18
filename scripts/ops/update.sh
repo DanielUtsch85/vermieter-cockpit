@@ -6,7 +6,7 @@
 #   scripts/ops/update.sh            # fragt vor dem Update nach
 #   scripts/ops/update.sh --pruefen  # zeigt nur, was kaeme; aendert nichts
 #   scripts/ops/update.sh --ja       # ohne Rueckfrage
-#   scripts/ops/update.sh --status   # prueft nur den laufenden Zustand; aendert nichts
+#   scripts/ops/update.sh --status   # prueft nur den laufenden Zustand; aendert nichts (auch ausserhalb von main)
 #
 # Ablauf: pruefen -> neuen Stand anzeigen -> Backup -> neuen Stand uebernehmen -> neu bauen und starten -> pruefen.
 # Haelt beim ersten Fehler an. Ein Zurueck auf den alten Stand geht nach einem Update mit
@@ -116,8 +116,12 @@ cd "$COMPOSE_DIR" || fail "Ordner $COMPOSE_DIR fehlt"
 
 say "1. Voraussetzungen"
 docker info >/dev/null 2>&1 || fail "Docker laeuft nicht (Mac mini mit Colima: brew services start colima; betrieb.md §9.9)"
-[ "$(git rev-parse --abbrev-ref HEAD)" = "main" ] || fail "Der Ordner steht nicht auf dem Zweig main"
-[ -z "$(git status --porcelain)" ] || { git status --short; fail "Im Ordner gibt es lokale Aenderungen (oben); erst klaeren"; }
+# Zweig und saubere Arbeitskopie gehoeren zum Update, nicht zum Lesen des Zustands (Entscheidung des Projektinhabers,
+# 2026-12-17): --status prueft sie nicht, damit es auch in der CI laeuft (compose-smoke, VC-X-107).
+if [ "$MODE" != "--status" ]; then
+  [ "$(git rev-parse --abbrev-ref HEAD)" = "main" ] || fail "Der Ordner steht nicht auf dem Zweig main"
+  [ -z "$(git status --porcelain)" ] || { git status --short; fail "Im Ordner gibt es lokale Aenderungen (oben); erst klaeren"; }
+fi
 [ -f .env ] || fail ".env fehlt"
 echo "ok"
 

@@ -141,6 +141,28 @@ jobs:
       # and runs no `docker compose up` afterwards, so every service must come back through its restart policy.
       - name: Automatic restart (Docker daemon restarted; every service back in its own container, healthy; DE, MRE, gateway, cockpit UI and landlord UI work, a Realm of before the restart is still there; issue 398)
         run: .github/scripts/compose-restart-check.sh
+      # VC-X-107 (Entscheidung des Projektinhabers, 2026-12-17): the eight checks of `scripts/ops/update.sh --status`,
+      # the same the Mac mini runs (betrieb.md §9.6.2), against the full stack the restart check leaves (docker-compose.yml
+      # plus docker-compose.proxy.yml). The runner resolves the cockpit hostname to loopback and trusts the root of Caddy's
+      # local CA, so the script's own curl calls go through Caddy unchanged; the data count runs as the owner `de`. The
+      # .env holds only the hostname, the default of docker-compose.proxy.yml, because the script requires the file.
+      # A failure turns the job red (no continue-on-error), and so does a data count that could not be read.
+      - name: Status of the installation as `update.sh --status` checks it on the Mac mini (eight checks through Caddy, the DE backend ready, every service running and de-migrate exited 0, the data count as the owner; VC-X-107)
+        env:
+          COMPOSE_CMD: docker compose -f docker-compose.yml -f docker-compose.proxy.yml
+          COCKPIT_BASE_URL: https://cockpit.internal
+          DE_BACKEND_URL: http://127.0.0.1:8090
+          DE_DB_USER: de
+        run: |
+          test ! -e .env
+          printf 'COCKPIT_HOSTNAME=cockpit.internal\n' >.env
+          docker compose -f docker-compose.yml -f docker-compose.proxy.yml exec -T caddy cat /data/caddy/pki/authorities/local/root.crt \
+            | sudo tee /usr/local/share/ca-certificates/cockpit-ci-caddy-local.crt >/dev/null
+          sudo update-ca-certificates
+          echo '127.0.0.1 cockpit.internal' | sudo tee -a /etc/hosts
+          UPDATE_LOG_DIR="$RUNNER_TEMP/update-status" scripts/ops/update.sh --status
+          # --status prints the count without comparing it; here it must have been read, not "?" (owner `de`, mongosh).
+          grep -E '^Daten: [0-9]+ Konten, [0-9]+ Bestaende, [0-9]+ Buchungen$' "$RUNNER_TEMP/update-status/update.log"
       # Only the base stack (docker-compose.yml). The cockpit gate prints the logs of caddy, cockpit-ui and the
       # authenticator itself when it fails (trap in .github/scripts/compose-cockpit-gate.sh).
       - name: Logs on failure
