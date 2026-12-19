@@ -20,7 +20,8 @@ import { databaseUrl, REALM_A, REALM_B, usePhase2App } from './phase-2-acceptanc
  * that branch and differs from the one before only by `,"rentAllocation":null` after each list item's last field (11
  * items in 5 answers; the fixture has no rent split). With that field removed every answer is the earlier record, byte
  * for byte; the CSV exports and every other answer are unchanged. §58Y (VC-X-99 P9) added `instalments` to the payments
- * reads; it is removed before the comparison (and must be there).
+ * reads; it is removed before the comparison (and must be there). VC-X-101 (§59H) changed `DE_AFA_MOVABLE_LINEAR@1` in
+ * place: the record's `/tax-rules` answer carries its `basis.laterItems.addition` and the note in its `source`.
  */
 const golden = join(dirname(fileURLToPath(import.meta.url)), 'query-parameters-golden', 'before-vc-x-61.json');
 const RECORD = process.env['VC_X61_RECORD_BEFORE'] === '1';

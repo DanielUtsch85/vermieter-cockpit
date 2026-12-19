@@ -201,8 +201,11 @@ interface Counted {
 /** Every component of the property-level schedule with its criteria and its years; no item the building excludes (236-1). */
 function counted(schedule: DepreciationSchedule, read: ScheduleRead): Counted[] {
   const purchases = schedule.components.filter((c): c is ScheduleComponent => c.kind === 'ACQUISITION');
+  // §59H: a link marked ADDITION counts too, whatever its date (an invoice in acquiredOn's year for a later performance).
   const laterAddition =
-    read.asset.assetType === 'SEPARATE_ASSET' && schedule.components.some((c) => c.kind === 'CAPITALIZED_ITEM' && isLater(c, read.asset.acquiredOn));
+    read.asset.assetType === 'SEPARATE_ASSET' &&
+    (read.asset.items.some((i) => i.role === 'ADDITION') ||
+      schedule.components.some((c) => c.kind === 'CAPITALIZED_ITEM' && isLater(c, read.asset.acquiredOn)));
   return schedule.components.map((c) => {
     const criteria = c.kind === 'ACQUISITION' ? purchaseCriteria(c, read, purchases) : always(itemCriteria(c, read, laterAddition));
     // A component without a start (`TRANSFER_DATE_MISSING`, or an item without a usable start) counts in every year.

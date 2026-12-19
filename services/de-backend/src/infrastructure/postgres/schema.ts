@@ -918,6 +918,8 @@ export interface DepreciationAssetItemTable {
   source_type: string;
   source_id: string;
   source_position: number | null;
+  /** 0081 (VC-X-101, api-design §59H): `ACQUISITION_COST` or `ADDITION`. */
+  role: Generated<string>;
   created_at: Generated<Date>;
   created_by: string;
 }

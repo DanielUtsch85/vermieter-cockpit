@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BusinessDate } from '../../shared/index.js';
 import {
   addedItems,
+  additionYearRefusal,
   advisorsOf,
   amendFieldsNotAllowed,
   assetFingerprint,
@@ -10,6 +11,7 @@ import {
   planAssetAmend,
   planAssetConfirm,
   valuationDateAfterEvidence,
+  writtenAdditions,
   writtenEntries,
   type DepreciationAsset,
   type DepreciationAssetId,
@@ -18,7 +20,7 @@ import {
   type NewDepreciationAsset,
   type ShorterUsefulLife,
 } from './asset.js';
-import type { ItemRef } from './capitalized-item.js';
+import type { ItemLink, ItemRef } from './capitalized-item.js';
 
 /**
  * VC-8-01 domain (api-design.md §59): the amend as a difference by `acquisitionId` with its review-state resets, the
@@ -283,7 +285,7 @@ describe('a separate asset (VC-8-03, §59B)', () => {
   const SPLIT_1 = '0000eeee-0000-4000-8000-000000000061';
   const SPLIT_2 = '0000eeee-0000-4000-8000-000000000062';
   const USE = '0000eeee-0000-4000-8000-000000000091';
-  const split = (sourceId: string): ItemRef => ({ sourceType: 'TRANSACTION_SPLIT', sourceId, sourcePosition: null });
+  const split = (sourceId: string): ItemLink => ({ sourceType: 'TRANSACTION_SPLIT', sourceId, sourcePosition: null, role: 'ACQUISITION_COST' });
   const kitchen = (overrides: Partial<DepreciationAsset> = {}) =>
     asset({
       assetType: 'SEPARATE_ASSET',
@@ -302,11 +304,13 @@ describe('a separate asset (VC-8-03, §59B)', () => {
     });
 
   it('amend: the items as a difference (changedItems), a changed useful life, date or list resets the review state', () => {
-    const plan = planAssetAmend(kitchen(), { items: [split(SPLIT_2), { sourceType: 'WEG_ASSESSMENT_USE', sourceId: USE, sourcePosition: 2 }] });
+    const plan = planAssetAmend(kitchen(), {
+      items: [split(SPLIT_2), { sourceType: 'WEG_ASSESSMENT_USE', sourceId: USE, sourcePosition: 2, role: 'ACQUISITION_COST' }],
+    });
     expect(plan.changedItems).toEqual([
       { item: split(SPLIT_1), change: 'REMOVED' },
       { item: split(SPLIT_2), change: 'ADDED' },
-      { item: { sourceType: 'WEG_ASSESSMENT_USE', sourceId: USE, sourcePosition: 2 }, change: 'ADDED' },
+      { item: { sourceType: 'WEG_ASSESSMENT_USE', sourceId: USE, sourcePosition: 2, role: 'ACQUISITION_COST' }, change: 'ADDED' },
     ]);
     expect(addedItems(plan).map((i) => i.sourceId)).toEqual([SPLIT_2, USE]);
     expect(plan.reviewStateReset).toEqual({ from: 'CONFIRMED', to: 'UNREVIEWED' });
@@ -394,5 +398,44 @@ describe('a separate asset (VC-8-03, §59B)', () => {
         none,
       ),
     ).toBeUndefined();
+  });
+
+  it('§59H: a role change is a difference (ROLE_CHANGED with fromRole) and resets the review; writtenAdditions names only written ADDITIONs', () => {
+    const addition = (sourceId: string): ItemLink => ({ ...split(sourceId), role: 'ADDITION' });
+    const plan = planAssetAmend(kitchen({ items: [split(SPLIT_1), split(SPLIT_2)] }), { items: [split(SPLIT_1), addition(SPLIT_2), addition(USE)] });
+    expect(plan.changedItems).toEqual([
+      { item: addition(SPLIT_2), change: 'ROLE_CHANGED', fromRole: 'ACQUISITION_COST' },
+      { item: addition(USE), change: 'ADDED' },
+    ]);
+    expect([plan.changed, plan.reviewStateReset]).toEqual([true, { from: 'CONFIRMED', to: 'UNREVIEWED' }]);
+    expect(writtenAdditions(plan).map((i) => i.sourceId)).toEqual([SPLIT_2, USE]);
+    expect(addedItems(plan).map((i) => i.sourceId)).toEqual([USE]);
+    // Back to acquisition cost: a change, but no written ADDITION; an unchanged ADDITION is not written again.
+    const back = planAssetAmend(kitchen({ items: [split(SPLIT_1), addition(SPLIT_2)] }), { items: [split(SPLIT_1), split(SPLIT_2)] });
+    expect([back.changedItems, writtenAdditions(back)]).toEqual([[{ item: split(SPLIT_2), change: 'ROLE_CHANGED', fromRole: 'ADDITION' }], []]);
+    const same = planAssetAmend(kitchen({ items: [addition(SPLIT_2)] }), { items: [addition(SPLIT_2)], acquiredOn: day('2028-01-01') });
+    expect([same.changedItems, writtenAdditions(same)]).toEqual([[], []]);
+    // The role is part of the create fingerprint.
+    const { id: _id, status: _s, voidedAt: _v, voidReason: _r, createdAt: _c, version: _n, ...facts } = kitchen();
+    expect(assetFingerprint({ ...facts, items: [addition(SPLIT_1)] })).not.toBe(assetFingerprint({ ...facts, items: [split(SPLIT_1)] }));
+  });
+
+  it('§59H additionYearRefusal: the decisive date (performance.until, else the date) in or before acquiredOn’s year is refused', () => {
+    const addition: ItemLink = { ...split(SPLIT_2), role: 'ADDITION' };
+    const at = (date: string, until?: string) => () => ({ date: day(date), performance: until === undefined ? null : { until: day(until) } });
+    expect(additionYearRefusal([addition], at('2027-12-31'), day('2027-04-20'))).toEqual({
+      kind: 'ADDITION_IN_ACQUISITION_YEAR',
+      item: addition,
+      decisiveDate: day('2027-12-31'),
+      acquiredOn: day('2027-04-20'),
+    });
+    expect(additionYearRefusal([addition], at('2026-05-01'), day('2027-04-20'))?.kind).toBe('ADDITION_IN_ACQUISITION_YEAR');
+    expect(additionYearRefusal([addition], at('2028-01-01'), day('2027-04-20'))).toBeUndefined();
+    // Performance decides both ways: invoiced later but performed in the year of acquisition, and the reverse.
+    expect(additionYearRefusal([addition], at('2028-02-10', '2027-12-20'), day('2027-04-20'))?.decisiveDate).toBe('2027-12-20');
+    expect(additionYearRefusal([addition], at('2027-12-20', '2028-01-05'), day('2027-04-20'))).toBeUndefined();
+    // Without acquiredOn, or without a found item, nothing is judged here.
+    expect(additionYearRefusal([addition], at('2027-05-01'), null)).toBeUndefined();
+    expect(additionYearRefusal([addition], () => undefined, day('2027-04-20'))).toBeUndefined();
   });
 });

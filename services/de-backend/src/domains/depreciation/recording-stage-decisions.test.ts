@@ -31,7 +31,7 @@ const source = (taxYear: number, treatment: string | null) => ({ taxYear, treatm
 const above = (...summedSources: PurchaseCheckFacts['summedSources']): PurchaseCheckFacts => ({ ...conclusive, status: 'ABOVE_THRESHOLD', summedSources });
 
 describe('236-1: an item held by an ACTIVE separate asset carries its stage on that asset only', () => {
-  const ref = { sourceType: 'TRANSACTION_SPLIT' as const, sourceId: KITCHEN_SPLIT, sourcePosition: null };
+  const ref = { sourceType: 'TRANSACTION_SPLIT' as const, sourceId: KITCHEN_SPLIT, sourcePosition: null, role: 'ACQUISITION_COST' as const };
   const link = { ...ref, assetId: kitchen().id };
   const item = capitalized(KITCHEN_SPLIT, '2027-04-20', '12000.00');
 

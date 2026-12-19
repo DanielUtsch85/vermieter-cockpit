@@ -5,6 +5,7 @@ import {
   deriveSchedule,
   type DepreciationSchedule,
   type ItemComponent,
+  type ItemLink,
   type ItemRef,
   type NewDepreciationAsset,
   type ScheduleRead,
@@ -346,10 +347,20 @@ export function useSeparateAssetDatabase(name: `${string}_test`) {
     if (replaced.kind !== 'AMENDED') throw new Error(replaced.kind);
     return { statementId: st.statement.id, assessmentId: a.assessment.id };
   }
-  const split = (sourceId: string): ItemRef => ({ sourceType: 'TRANSACTION_SPLIT', sourceId, sourcePosition: null });
-  const withdrawal = (sourceId: string, position = 1): ItemRef => ({ sourceType: 'WEG_RESERVE_WITHDRAWAL', sourceId, sourcePosition: position });
-  const use = (sourceId: string, position = 1): ItemRef => ({ sourceType: 'WEG_ASSESSMENT_USE', sourceId, sourcePosition: position });
-  const kitchen = (pr: string, items: readonly ItemRef[], overrides: Partial<NewDepreciationAsset> = {}): NewDepreciationAsset => ({
+  const split = (sourceId: string): ItemLink => ({ sourceType: 'TRANSACTION_SPLIT', sourceId, sourcePosition: null, role: 'ACQUISITION_COST' });
+  const withdrawal = (sourceId: string, position = 1): ItemLink => ({
+    sourceType: 'WEG_RESERVE_WITHDRAWAL',
+    sourceId,
+    sourcePosition: position,
+    role: 'ACQUISITION_COST',
+  });
+  const use = (sourceId: string, position = 1): ItemLink => ({
+    sourceType: 'WEG_ASSESSMENT_USE',
+    sourceId,
+    sourcePosition: position,
+    role: 'ACQUISITION_COST',
+  });
+  const kitchen = (pr: string, refs: readonly (ItemRef | ItemLink)[], overrides: Partial<NewDepreciationAsset> = {}): NewDepreciationAsset => ({
     mreRealmId: REALM,
     propertyReferenceId: pr,
     assetType: 'SEPARATE_ASSET',
@@ -359,7 +370,8 @@ export function useSeparateAssetDatabase(name: `${string}_test`) {
     usefulLifeYears: 10,
     usefulLifeBasis: 'BFH IX R 14/15: Einbauküche als einheitliches Wirtschaftsgut, 10 Jahre (verification-checklist B8)',
     acquiredOn: day('2027-04-20'),
-    items,
+    // §59H: a link without a role is acquisition cost, as every link before 0081.
+    items: refs.map((i): ItemLink => ({ role: 'ACQUISITION_COST', ...i })),
     sourceReferences: ['Lieferschein 2027-04-20 (synthetisch)'],
     reviewState: 'UNREVIEWED',
     advisorPartyId: null,

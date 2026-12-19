@@ -1,5 +1,6 @@
 import {
   AcquisitionNotOfPropertyError,
+  AdditionInAcquisitionYearError,
   AssetAdvisorConfirmedError,
   AssetFieldNotAllowedError,
   BuildingAssetExistsError,
@@ -133,6 +134,16 @@ export const DEPRECIATION_ANSWERS = [
       reason: 'ITEM_IN_OTHER_ASSET',
       item: itemOf(error.item),
       assetId: error.assetId,
+    }),
+  ),
+  // §59H (VC-X-101): `role: ADDITION` on an item that is acquisition cost (its decisive date not after `acquiredOn`'s year).
+  on(AdditionInAcquisitionYearError, (error) =>
+    answer(400, 'VALIDATION_ERROR', 'Validation failed.', {
+      reason: 'ADDITION_IN_ACQUISITION_YEAR',
+      fields: [{ field: 'items', code: 'ADDITION_IN_ACQUISITION_YEAR' }],
+      item: itemOf(error.item),
+      decisiveDate: error.decisiveDate,
+      acquiredOn: error.acquiredOn,
     }),
   ),
   // Recorded schedule versions (api-design §60 "Error answers", VC-8-04).

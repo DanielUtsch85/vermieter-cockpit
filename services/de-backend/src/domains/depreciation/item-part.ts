@@ -95,6 +95,23 @@ export interface ItemPart {
   perItem: Reading;
   /** `SUBSEQUENT_COST_END_TO_VERIFY`: the years in which the readings differ, with the flag's details. */
   endToVerify: { readonly from: number; readonly to: number; readonly details: Record<string, unknown> } | null;
+  /**
+   * §59H rule 2a (VC-X-101): the open `ADDITION_OWNER_START_TO_VERIFY` of an addition's part whose owner's tenure begins
+   * within the addition's year, raised on that part's years from then on (absent on every other part).
+   */
+  ownerStartToVerify?: Flag;
+}
+
+/**
+ * §59H (VC-X-101): an addition in scope (`role: ADDITION`, its decisive date in a later year `Y` than `acquiredOn`, the
+ * asset not exhausted on 1 January of `Y`). Its parts run from January of `Y` (an owner whose tenure begins later, from
+ * that month) to the asset's unchanged last month `lastMonth`, each month `1/(lastMonth − m + 1)` of what is left.
+ */
+export interface AdditionScope {
+  readonly year: number;
+  readonly lastMonth: number;
+  /** `M`: the asset's months from January of `Y` through `lastMonth`. */
+  readonly remainingMonths: number;
 }
 
 export interface ItemWork {
@@ -113,6 +130,8 @@ export interface ItemWork {
   readonly selected: 'POOLED_BASIS' | 'PER_ITEM_SERIES';
   readonly parameters: { readonly disposalVerified: boolean; readonly rateVerified: (year: number, shorter: boolean) => boolean };
   computable: boolean;
+  /** §59H: the addition in scope, `null` for every other item. */
+  readonly addition: AdditionScope | null;
 }
 
 export const twelfth = (annual: Frac) => div(annual, frac(12n, 1n));
@@ -436,6 +455,20 @@ export function spreadRate(
       if (m > c.lastMonth) return ZERO;
       return div(sub(ONE, used), frac(BigInt(c.lastMonth - m + 1), 1n));
     },
+  };
+}
+
+/**
+ * §59H rule 2 (VC-X-101): an addition's part over the asset's remaining months. Each month from its first takes
+ * `1/(lastMonth − m + 1)` of what is left, so the part ends in the asset's unchanged last month to the cent: `Z / M` from
+ * January of `Y`, `Z / (M − m)` from a later tenure's month (rule 2a). Beside the other items' own series to the same end,
+ * this is `(R + Z) / M` per owner (rule 2's equivalence). `annualOf` is the asset's `1/n` (display and the rule's presence).
+ */
+export function additionRate(registry: RuleRegistry, asset: DepreciationAsset, lastMonth: number): PartRate {
+  const base = usefulLifeRate(registry, asset);
+  return {
+    ...base,
+    stepOf: (m, used) => (m > lastMonth ? ZERO : div(sub(ONE, used), frac(BigInt(lastMonth - m + 1), 1n))),
   };
 }
 

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { DE_AFA_BUILDING_LINEAR_V1, DE_AFA_BUILDING_LINEAR_V2, DE_LAND_BUILDING_PLAUSIBILITY_V1, ruleVersionHash } from '../../domains/depreciation/index.js';
+import {
+  DE_AFA_BUILDING_LINEAR_V1,
+  DE_AFA_BUILDING_LINEAR_V2,
+  DE_AFA_MOVABLE_LINEAR_V1,
+  DE_LAND_BUILDING_PLAUSIBILITY_V1,
+  ruleVersionHash,
+} from '../../domains/depreciation/index.js';
 import { DE_ANSCHAFFUNGSNAHE_V1, DE_CASH_TIMING_V1 } from '../../domains/taxation/index.js';
 import { TAX_RULES } from '../../domains/tax-rules/index.js';
 import type { BusinessDate } from '../../shared/index.js';
@@ -55,7 +61,12 @@ const PINNED: readonly (readonly [string, number, string])[] = [
   // Before: @1 faf89a3f…5d87, @2 cae4d35f…36f8 (the counter-check below recomputes both).
   ['DE_AFA_BUILDING_LINEAR', 1, '291529458ebb2875aab8de2ae90e496bf56ef9dbfb27d1cfd3848abba48e9ceb'],
   ['DE_AFA_BUILDING_LINEAR', 2, '1e2d671ef5ef335766ad000eefa85456c40c4e9382f99dff21c69a1b14d719e1'],
-  ['DE_AFA_MOVABLE_LINEAR', 1, '85d929633060b63636187e42a65e5856bdc58c65f86bd1ae22284a8278b1f06a'],
+  // Changed in place for §59H (VC-X-101; Steuerrecherche 2026-12-18, S-C1 und S-C2, mündlich bestätigt durch den
+  // Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-15 question 5 and
+  // 2026-12-18, the code go), before the first enablement: the new `basis.laterItems.addition` (method, from the start of
+  // the addition's year, legalBasis) and the change note in its `source`. Recording is still disabled.
+  // Before: @1 85d92963…f06a (the counter-check below recomputes it).
+  ['DE_AFA_MOVABLE_LINEAR', 1, 'c7f30cb8463559389339891ef678c28a534803160a00d0e4c00b86b0ff43b1cc'],
   // A Phase-7 rule, pinned from §59D on (VC-X-42; §59D open question 3, decided by the owner on 2026-11-01): changed in
   // place by the parameter `costClassification` (Prüfbericht 2026-11-01, Fragen 10 und 24, mündlich bestätigt durch den
   // Steuerberater, laut Projektinhaber am 2026-11-01), with a change note in its `source`. Its freeze point is the
@@ -122,6 +133,9 @@ const beforeHausgeld = (v: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNG
   const { hausgeldMaintenance: _withdrawn, ...parameters } = old.parameters;
   return { ...old, parameters, source: old.source.replace(HAUSGELD_NOTE, '') };
 };
+/** The change note of §59H (VC-X-101) in `DE_AFA_MOVABLE_LINEAR@1`'s `source`. */
+const ADDITION_NOTE =
+  '; in place 2026-12-19: basis.laterItems.addition (api-design §59H, VC-X-101), Steuerrecherche 2026-12-18, S-C1 und S-C2, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-18';
 /** The change note of 2026-12-18 in `DE_LAND_BUILDING_PLAUSIBILITY@1`'s `source`. */
 const VERIFIED_NOTE =
   '; in place 2026-12-18: landShareDeviationVerified true, als Prüfanlass bestätigt, keine gesetzliche Toleranz (Steuerrecherche 2026-12-18, B4, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-18)';
@@ -379,5 +393,30 @@ describe('the frozen rule versions (§60)', () => {
     expect(v.source).toContain(VERIFIED_NOTE);
     const before = { ...v, parameters: { ...v.parameters, landShareDeviationVerified: false }, source: v.source.replace(VERIFIED_NOTE, '') };
     expect(hash(before)).toBe('7d8049fd4c45562bf0f1d1919094f5733ee6a03417c3adab32aa247764b6cef5');
+  });
+
+  it('counter-checks on a copy of the movable rule (§59H): without the addition and its change note the former pinned 85d92963…f06a; each addition value moves the hash', () => {
+    const v = DE_AFA_MOVABLE_LINEAR_V1;
+    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
+    const addition = v.parameters.basis.laterItems.addition;
+    // Mutation 11 of §59H: the legalBasis of LATER_ADDITION_RESIDUAL_METHOD is the rule's, pinned here.
+    expect(addition).toEqual({
+      method: 'RESIDUAL_PLUS_ADDITION_OVER_REMAINING_LIFE',
+      from: 'START_OF_ADDITION_YEAR',
+      legalBasis: 'R 7.4 Abs. 9 S. 1, 3 EStR; Bestätigung 18.12.2026',
+    });
+    expect(v.parameters.basis.laterItems.verified).toBe(false);
+    expect(v.source).toContain(ADDITION_NOTE);
+    const { addition: _added, ...laterItems } = v.parameters.basis.laterItems;
+    const before = { ...v, parameters: { ...v.parameters, basis: { ...v.parameters.basis, laterItems } }, source: v.source.replace(ADDITION_NOTE, '') };
+    expect(hash(before as unknown as typeof v)).toBe('85d929633060b63636187e42a65e5856bdc58c65f86bd1ae22284a8278b1f06a');
+    const changed = (a: Partial<typeof addition>) => ({
+      ...v,
+      parameters: { ...v.parameters, basis: { ...v.parameters.basis, laterItems: { ...v.parameters.basis.laterItems, addition: { ...addition, ...a } } } },
+    });
+    for (const a of [{ from: 'START_OF_ADDITION_MONTH' }, { legalBasis: 'R 7.4 Abs. 9 EStR' }, { method: 'OWN_SERIES' }]) {
+      expect(hash(changed(a as Partial<typeof addition>))).not.toBe(hash(v));
+    }
+    expect(hash({ ...v, effectiveTo: '2099-12-31' as BusinessDate })).toBe(hash(v));
   });
 });

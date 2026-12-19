@@ -1,6 +1,6 @@
 import type { BusinessDate } from '../../shared/index.js';
 import type { DepreciationAssetId } from './asset.js';
-import type { CapitalizedItem, ItemRef } from './capitalized-item.js';
+import type { CapitalizedItem, ItemLink } from './capitalized-item.js';
 import type { ScheduleAcquisition, ScheduleCost, ScheduleInput, ScheduleOwnership } from './schedule-model.js';
 import { asset, capitalized, eur, kitchen, life, standard } from './schedule.test-support.js';
 
@@ -158,7 +158,7 @@ export function randomSchedule(random: () => number, ids: RandomIds, run: number
           propertyReferenceId: ids.propertyReferenceId,
           acquiredOn,
           usefulLifeYears,
-          items: own.map((c): ItemRef => ({ sourceType: c.sourceType, sourceId: c.sourceId, sourcePosition: c.sourcePosition })),
+          items: own.map((c): ItemLink => ({ sourceType: c.sourceType, sourceId: c.sourceId, sourcePosition: c.sourcePosition, role: 'ACQUISITION_COST' })),
         }),
         acquisitions,
         ownerships,

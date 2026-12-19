@@ -12,7 +12,10 @@ describe('a separate asset (§59B "Separate assets", P8-D7)', () => {
   const kitchenItem = (overrides: Partial<CapitalizedItem> = {}, date = '2027-04-28', amountText = '6000.00') =>
     capitalized(KITCHEN_SPLIT, date, amountText, undefined, { taxCategory: 'OTHER_EXPENSE', ...overrides });
   const separate = (assetOverrides = {}, list: CapitalizedItem[] = [kitchenItem()], extra: Partial<ScheduleInput> = {}) => {
-    const k = kitchen({ items: list.map((i) => ({ sourceType: i.sourceType, sourceId: i.sourceId, sourcePosition: i.sourcePosition })), ...assetOverrides });
+    const k = kitchen({
+      items: list.map((i) => ({ sourceType: i.sourceType, sourceId: i.sourceId, sourcePosition: i.sourcePosition, role: 'ACQUISITION_COST' as const })),
+      ...assetOverrides,
+    });
     return derive(acc8({ asset: k, from: 2027, to: 2037, capitalizedItems: list, ...extra }));
   };
 
@@ -95,7 +98,13 @@ describe('a separate asset (§59B "Separate assets", P8-D7)', () => {
 });
 
 describe('the building and the separate asset never share an item (§59B "Never twice")', () => {
-  const kitchenLink = { assetId: kitchen().id, sourceType: 'TRANSACTION_SPLIT' as const, sourceId: KITCHEN_SPLIT, sourcePosition: null };
+  const kitchenLink = {
+    assetId: kitchen().id,
+    sourceType: 'TRANSACTION_SPLIT' as const,
+    sourceId: KITCHEN_SPLIT,
+    sourcePosition: null,
+    role: 'ACQUISITION_COST' as const,
+  };
   const all = [repair(), capitalized(KITCHEN_SPLIT, '2027-04-28', '6000.00')];
 
   it('a linked item leaves the building’s basis and is listed in excludedItems; after a void (no ACTIVE link) it is back', () => {

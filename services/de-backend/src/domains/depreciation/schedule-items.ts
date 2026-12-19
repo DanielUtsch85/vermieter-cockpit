@@ -1,11 +1,11 @@
 import { centsOf, moneyOfCents, type BusinessDate, type RuleVersion } from '../../shared/index.js';
-import { NOT_OWNED_PART, componentIdOf, type CapitalizedItem, type ItemRef } from './capitalized-item.js';
-import { byText, monthLabel, monthOf, yearOfDate, yearOfMonth } from './exact.js';
+import { NOT_OWNED_PART, componentIdOf, type CapitalizedItem, type ItemRef, type ItemRole } from './capitalized-item.js';
+import { ZERO, add, byText, monthLabel, monthOf, yearOfDate, yearOfMonth, type Frac } from './exact.js';
 import { buildingRuleOn, isRateVerified, movableRuleOn } from './rate.js';
 import { AFA_BUILDING_LINEAR, type BuildingLinearParameters } from './rules/de-afa-building-linear.js';
 import { AFA_MOVABLE_LINEAR, type MovableLinearParameters } from './rules/de-afa-movable-linear.js';
 import type { Flag, ItemComponent } from './schedule-model.js';
-import { partOf, type ItemContext, type ItemPart, type ItemWork } from './item-part.js';
+import { additionRate, partOf, roundCents, type AdditionScope, type ItemContext, type ItemPart, type ItemWork } from './item-part.js';
 import { walkPools } from './item-pools.js';
 
 /**
@@ -34,7 +34,10 @@ export { itemComponentOf, itemParticipants, itemYears } from './item-component.j
  * `ACTIVE` separate asset; for a separate asset, its linked items (`null` for a link whose source the read did not
  * find). The order is the start month, then `componentId`.
  */
-export function deriveItemWorks(ctx: ItemContext, items: readonly { readonly ref: ItemRef; readonly item: CapitalizedItem | null }[]): ItemWork[] {
+export function deriveItemWorks(
+  ctx: ItemContext,
+  items: readonly { readonly ref: ItemRef & { readonly role?: ItemRole }; readonly item: CapitalizedItem | null }[],
+): ItemWork[] {
   const { asset, registry } = ctx;
   const separate = asset.assetType === 'SEPARATE_ASSET';
   const buildingVersions = registry.versions(AFA_BUILDING_LINEAR) as readonly RuleVersion<BuildingLinearParameters>[];
@@ -59,6 +62,7 @@ export function deriveItemWorks(ctx: ItemContext, items: readonly { readonly ref
     let notBeforeOwnerStart = true;
     let startDate: BusinessDate | null = date;
     let startDateSource: ItemWork['startDateSource'] = 'ITEM_DATE';
+    let addition: AdditionScope | null = null;
     if (separate) {
       const acquiredOn = asset.acquiredOn as BusinessDate;
       startDate = acquiredOn;
@@ -70,7 +74,24 @@ export function deriveItemWorks(ctx: ItemContext, items: readonly { readonly ref
       disposal = rule?.parameters.end.disposal;
       const supportedFrom = movableVersions[0]?.effectiveFrom ?? null;
       if (supportedFrom === null || acquiredOn < supportedFrom) reasons.push({ code: 'NO_APPLICABLE_RULE', details: { acquiredOn, supportedFrom } });
-      if (yearOfDate(date) > yearOfDate(acquiredOn)) flags.push({ code: 'LATER_ITEM_TO_VERIFY', details: { date, acquiredOn } });
+      // §59H (VC-X-101): an addition in scope runs from January of its year `Y` to the asset's unchanged last month; it
+      // replaces LATER_ITEM_TO_VERIFY. Judged on every read (rule 1): a later change of acquiredOn or of the item moves it.
+      const scope = ref.role === 'ADDITION' ? additionScopeOf(item, acquiredOn, startMonth, ctx.asset.usefulLifeYears) : undefined;
+      if (scope !== undefined && scope.remainingMonths > 0) {
+        addition = scope;
+        startMonth = scope.year * 12;
+        method = 'START_OF_YEAR';
+        startDate = item.performance?.until ?? date;
+        startDateSource = item.performance === undefined || item.performance === null ? 'ITEM_DATE' : 'PERFORMANCE_UNTIL';
+        if (startDateSource === 'ITEM_DATE') flags.push({ code: 'ADDITION_PERFORMANCE_DATE_MISSING', details: { itemId: componentId, date } });
+      } else if (scope !== undefined) {
+        // Rule 3, S-C4: after exhaustion the addition is computed as before and stays open; whether it starts a new asset
+        // is the advisor's question.
+        flags.push({ code: 'LATER_ITEM_TO_VERIFY', details: { date, acquiredOn } });
+        flags.push({ code: 'ADDITION_AFTER_EXHAUSTION', details: { year: scope.year, lastMonth: monthLabel(scope.lastMonth) } });
+      } else if (yearOfDate(date) > yearOfDate(acquiredOn)) {
+        flags.push({ code: 'LATER_ITEM_TO_VERIFY', details: { date, acquiredOn } });
+      }
     } else {
       // §59F (VC-X-38): the start is the completion of the work (`performance.until`), never the booking date; interest
       // (`exemptTaxCategories`) keeps its booking date. Without a performance, or with one across a year end, the item is
@@ -135,7 +156,28 @@ export function deriveItemWorks(ctx: ItemContext, items: readonly { readonly ref
     const partStart = startMonth ?? yearOfDate(date) * 12;
     const parts: ItemPart[] = item.parts.map((part) => {
       const basisCents = centsOf(part.amount);
-      return partOf(ctx, { date, separate, startMonth: partStart, notBeforeOwnerStart, disposal, part: { ...part, basisCents } });
+      const p = partOf(ctx, { date, separate, startMonth: partStart, notBeforeOwnerStart, disposal, part: { ...part, basisCents } });
+      if (addition === null || p.participant === NOT_OWNED_PART)
+        return addition === null ? p : { ...p, rate: additionRate(ctx.registry, ctx.asset, addition.lastMonth) };
+      // §59H rule 2a (Entscheidung des Projektinhabers, 2026-12-19): an owner whose tenure begins after 1 January of `Y`
+      // runs from that month (`partOf` never starts before the tenure), with the open flag on that part only.
+      const late = p.tenureFrom !== null && p.tenureFrom > `${addition.year}-01-01`;
+      return {
+        ...p,
+        rate: additionRate(ctx.registry, ctx.asset, addition.lastMonth),
+        ...(late
+          ? {
+              ownerStartToVerify: {
+                code: 'ADDITION_OWNER_START_TO_VERIFY',
+                details: {
+                  year: addition.year,
+                  ownerStart: p.tenureFrom,
+                  ownerPartyId: p.participant,
+                },
+              },
+            }
+          : {}),
+      };
     });
     // §59F (open question 11): `notBeforeOwnerStart` is this spec's reading, not confirmed: flagged where it moves a start.
     if (!separate && startMonth !== null && notBeforeOwnerStart) {
@@ -174,12 +216,58 @@ export function deriveItemWorks(ctx: ItemContext, items: readonly { readonly ref
         },
       },
       computable: ctx.assetReasons.length === 0 && reasons.length === 0,
+      addition,
     };
     works.push(work);
   }
 
+  // §59H rule 3: an owner whose residual value `R` is not computable before `Y` is not computed from `Y` on, and the
+  // addition stays open.
+  for (const w of works) {
+    if (w.addition === null) continue;
+    const year = w.addition.year;
+    const before = works.filter((o) => o !== w && o.startMonth !== null && o.startMonth < year * 12);
+    let open = false;
+    for (const p of w.parts) {
+      const blocked = before.some(
+        (o) =>
+          (!o.computable && o.parts.length === 0) ||
+          o.parts.some(
+            (q) =>
+              q.participant === p.participant &&
+              (!o.computable ||
+                q.partReasons.length > 0 ||
+                (q.missingFrom !== null && q.missingFrom.year < year) ||
+                (q.stopFrom !== null && q.stopFrom.year < year)),
+          ),
+      );
+      if (!blocked) continue;
+      p.stopFrom = { year, reason: { code: 'ADDITION_RESIDUAL_NOT_CALCULABLE', details: { year, ownerPartyId: p.participant } } };
+      open = true;
+    }
+    if (open && w.item !== null) w.flags.push({ code: 'LATER_ITEM_TO_VERIFY', details: { date: w.item.date, acquiredOn: ctx.asset.acquiredOn } });
+  }
+
   // The months: every pool of the building (one per tenure, heirs' and NOT_OWNED's of their own), both readings.
   walkPools(ctx, works);
+
+  // §59H rule 5: the informative flag of an addition in scope, unless rule 3 left it open, with `R` (the other items'
+  // residual value on 1 January of `Y`, `null` where not computable), `Z` and `M`.
+  for (const w of works) {
+    if (w.addition === null || w.item === null || w.flags.some((f) => f.code === 'LATER_ITEM_TO_VERIFY')) continue;
+    const { year, remainingMonths } = w.addition;
+    const legalBasis = movableRuleOn(registry, year)?.parameters.basis.laterItems.addition.legalBasis ?? null;
+    w.flags.push({
+      code: 'LATER_ADDITION_RESIDUAL_METHOD',
+      details: {
+        year,
+        residual: residualOn(works, w, year),
+        addition: w.item.lineAmount.toJSON(),
+        remainingMonths,
+        legalBasis,
+      },
+    });
+  }
 
   // §59F (VC-X-38): SUBSEQUENT_COST_START_TO_VERIFY is withdrawn; the confirmed rule (`verified`) and the open reading
   // (`notBeforeOwnerStart`, SUBSEQUENT_COST_OWNER_START_TO_VERIFY above) are kept apart.
@@ -201,6 +289,34 @@ export function deriveItemWorks(ctx: ItemContext, items: readonly { readonly ref
     }
   }
   return works.sort((a, b) => (a.startMonth ?? 0) - (b.startMonth ?? 0) || byText(a.componentId, b.componentId));
+}
+
+/**
+ * §59H rule 1 (VC-X-101): the year `Y` of a link marked `ADDITION`, on its decisive date (`performance.until`, else the
+ * item's date), when `Y` lies after `acquiredOn`'s year; `undefined` otherwise (the item is acquisition cost, as any item
+ * of that year). Only a counting, capitalised, positive item is an addition; a refund runs as its own series (§59B).
+ */
+function additionScopeOf(item: CapitalizedItem, acquiredOn: BusinessDate, startMonth: number, usefulLifeYears: number | null): AdditionScope | undefined {
+  if (!item.counts || item.treatment !== 'CAPITALIZED' || item.lineAmount.isNegative() || usefulLifeYears === null) return undefined;
+  const year = yearOfDate(item.performance?.until ?? item.date);
+  if (year <= yearOfDate(acquiredOn)) return undefined;
+  const lastMonth = startMonth + 12 * usefulLifeYears - 1;
+  return { year, lastMonth, remainingMonths: lastMonth - year * 12 + 1 };
+}
+
+/** §59H: `R`, the residual value on 1 January of `year` of the asset's items computed before it, all owners; `null` if one is not. */
+function residualOn(works: readonly ItemWork[], addition: ItemWork, year: number) {
+  let total: Frac = ZERO;
+  let basis = 0n;
+  for (const o of works) {
+    if (o === addition || o.startMonth === null || o.startMonth >= year * 12 || o.item === null) continue;
+    if (!o.computable || o.parts.some((p) => p.partReasons.length > 0 || (p.stopFrom !== null && p.stopFrom.year < year))) return null;
+    for (const p of o.parts) {
+      basis += p.basisCents;
+      for (const [m, amount] of p.perItem.monthly) if (m < year * 12) total = add(total, amount);
+    }
+  }
+  return moneyOfCents(basis - roundCents(total), addition.item?.lineAmount.currency ?? 'EUR').toJSON();
 }
 
 /** The order of the item reasons in §59B's table. */
@@ -233,5 +349,6 @@ function emptyWork(ref: ItemRef, componentId: string, separate: boolean, reasons
     selected: 'PER_ITEM_SERIES',
     parameters: { disposalVerified: false, rateVerified: () => true },
     computable: false,
+    addition: null,
   };
 }

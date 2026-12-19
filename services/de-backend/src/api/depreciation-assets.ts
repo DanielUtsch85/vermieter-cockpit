@@ -232,7 +232,10 @@ function assetDto(a: DepreciationAsset, rate: AssetRate | null, methods: readonl
     usefulLifeYears: a.usefulLifeYears,
     usefulLifeBasis: a.usefulLifeBasis,
     acquiredOn: a.acquiredOn,
-    items: a.assetType === 'SEPARATE_ASSET' ? a.items.map((i) => ({ sourceType: i.sourceType, sourceId: i.sourceId, sourcePosition: i.sourcePosition })) : null,
+    items:
+      a.assetType === 'SEPARATE_ASSET'
+        ? a.items.map((i) => ({ sourceType: i.sourceType, sourceId: i.sourceId, sourcePosition: i.sourcePosition, role: i.role }))
+        : null,
     sourceReferences: a.sourceReferences,
     depreciationMethod: a.depreciationMethod,
     reviewState: a.reviewState,

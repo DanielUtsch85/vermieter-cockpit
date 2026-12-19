@@ -1,6 +1,7 @@
 import { sql, type Kysely, type Transaction } from 'kysely';
 import {
   addedItems,
+  writtenAdditions,
   advisorsOf,
   declaredAfaRefusal,
   firstOpenYearRefusal,
@@ -91,6 +92,18 @@ export async function create(
         if (refusal !== undefined) throw new Rejected(refusal);
         const itemRefusal = await separateAssets.itemRefusal(trx, capitalizedSources, now, asset.items, asset.mreRealmId, asset.propertyReferenceId, null);
         if (itemRefusal !== undefined) throw new Rejected(itemRefusal);
+        // §59H: a link written as ADDITION is checked against acquiredOn's year after the item checks.
+        const additions = asset.items.filter((i) => i.role === 'ADDITION');
+        const additionRefusal = await separateAssets.additionRefusal(
+          trx,
+          capitalizedSources,
+          now,
+          additions,
+          asset.mreRealmId,
+          asset.propertyReferenceId,
+          asset.acquiredOn,
+        );
+        if (additionRefusal !== undefined) throw new Rejected(additionRefusal);
         // Several separate assets per PropertyReference are allowed (§59B): only a building is unique.
         const existing = asset.assetType === 'BUILDING' ? await activeBuilding(trx, asset.propertyReferenceId) : undefined;
         if (existing !== undefined) throw new Rejected({ kind: 'BUILDING_ASSET_EXISTS', assetId: existing });
@@ -190,6 +203,19 @@ export async function amend(
           id,
         );
         if (itemRefusal !== undefined) return itemRefusal;
+        // §59H: only a link written as ADDITION (added so or changed to it) is checked against the year; a later change of
+        // acquiredOn or of the item is judged on read and never refused (rule 1).
+        const amendPlan = planAssetAmend(before, amendment);
+        const additionRefusal = await separateAssets.additionRefusal(
+          trx,
+          capitalizedSources,
+          now,
+          writtenAdditions(amendPlan),
+          mreRealmId,
+          before.propertyReferenceId,
+          amendPlan.next.acquiredOn,
+        );
+        if (additionRefusal !== undefined) return additionRefusal;
 
         const current = await lockAsset(trx, id);
         const plan = planAssetAmend(current, amendment);
@@ -256,6 +282,7 @@ export async function amend(
         // The links as a difference too (§59B): an unchanged link's row is not touched.
         for (const { item, change } of plan.changedItems) {
           if (change === 'ADDED') await separateAssets.insertItem(trx, id, current, item, actor);
+          else if (change === 'ROLE_CHANGED') await separateAssets.setItemRole(trx, id, item);
           else {
             const link = trx
               .deleteFrom('depreciation_asset_item')

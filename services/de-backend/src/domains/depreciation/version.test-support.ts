@@ -61,7 +61,7 @@ export const scenarios = (): Record<string, ScheduleInput> => ({
   }),
   'the Einbauküche (a separate asset)': {
     ...acc8(),
-    asset: kitchen({ items: [{ sourceType: 'TRANSACTION_SPLIT', sourceId: USE.replace('91', '61'), sourcePosition: null }] }),
+    asset: kitchen({ items: [{ sourceType: 'TRANSACTION_SPLIT', sourceId: USE.replace('91', '61'), sourcePosition: null, role: 'ACQUISITION_COST' }] }),
     capitalizedItems: [capitalized(USE.replace('91', '61'), '2027-04-20', '12000.00')],
   },
 });

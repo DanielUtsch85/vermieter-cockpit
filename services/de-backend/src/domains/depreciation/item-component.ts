@@ -74,6 +74,8 @@ export function itemComponentOf(
     const disposal = p.disposals.get(year);
     if (disposal !== undefined && !w.parameters.disposalVerified)
       flags.push({ code: 'DISPOSAL_YEAR_TO_VERIFY', details: { ...disposal, months: counted?.months ?? 0 } });
+    // §59H rule 2a: open on this part only, from the addition's year (the other owners' parts stay untouched).
+    if (p.ownerStartToVerify !== undefined && w.addition !== null && year >= w.addition.year) flags.push(p.ownerStartToVerify);
     for (const c of p.changes.filter((c) => yearOfDate(c.date) === year)) {
       flags.push({ code: 'OWNER_SHARE_CHANGED', details: { date: c.date, from: show(c.from), to: show(c.to) } });
     }

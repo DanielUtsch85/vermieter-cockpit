@@ -20,6 +20,10 @@ export const INFORMATIVE_CODES: readonly string[] = [
   'CAPITALIZED_REFUND',
   'WITHDRAWAL_DATE_ASSUMED',
   'GWG_THRESHOLD_MAY_APPLY',
+  // §59H (VC-X-101): the confirmed method of an addition (S-C1, S-C2), and an addition after exhaustion (also open by
+  // LATER_ITEM_TO_VERIFY beside it).
+  'LATER_ADDITION_RESIDUAL_METHOD',
+  'ADDITION_AFTER_EXHAUSTION',
   // §58N: the buyers' figures are right; the decided level (`details.level`) is held, and closed, in the tax-year view.
   'OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER',
   // §58T (Entscheidung des Projektinhabers, 2026-11-06, question 7): the contract split without a comparison, a hint.

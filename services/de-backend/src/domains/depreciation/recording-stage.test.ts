@@ -200,7 +200,7 @@ describe('the stage of a component and of a year (§60A)', () => {
 
   it('a separate asset is 2; a later addition makes every one of its years 3', () => {
     const id = REPAIR.replace('71', '61');
-    const ref = { sourceType: 'TRANSACTION_SPLIT' as const, sourceId: id, sourcePosition: null };
+    const ref = { sourceType: 'TRANSACTION_SPLIT' as const, sourceId: id, sourcePosition: null, role: 'ACQUISITION_COST' as const };
     const own = { ...acc8(), asset: kitchen({ items: [ref] }), capitalizedItems: [capitalized(id, '2027-04-20', '12000.00')] };
     expect(summary(own, [2027, 2028])).toEqual([
       [2027, 2, [[`TRANSACTION_SPLIT:${id}`, 2, ['MOVABLE_ASSET']]]],
@@ -219,6 +219,16 @@ describe('the stage of a component and of a year (§60A)', () => {
       ['MOVABLE_ASSET', 'MOVABLE_ASSET_LATER_ADDITION'],
       ['MOVABLE_ASSET', 'MOVABLE_ASSET_LATER_ADDITION'],
     ]);
+    // §59H: an ADDITION invoiced in acquiredOn's year for a performance in the next stays at stage 3 too.
+    const advance = {
+      ...own,
+      asset: kitchen({ items: [ref, { ...ref, sourceId: laterId, role: 'ADDITION' as const }] }),
+      capitalizedItems: [
+        ...own.capitalizedItems,
+        { ...capitalized(laterId, '2027-12-15', '800.00'), performance: { from: day('2028-01-10'), until: day('2028-01-20') } },
+      ],
+    };
+    expect(stagesOf(advance, [2027, 2028]).map((y) => y.stage)).toEqual([3, 3]);
   });
 
   it('an item the building excludes (an ACTIVE separate asset holds it) raises nothing on the building (236-1)', () => {

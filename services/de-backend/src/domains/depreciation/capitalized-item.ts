@@ -16,6 +16,19 @@ export interface ItemRef {
   readonly sourcePosition: number | null;
 }
 
+/**
+ * §59H (VC-X-101): what a linked item is for its separate asset. `ACQUISITION_COST` (the default) as every link before;
+ * `ADDITION`, set by the user, means „wird Teil der Küche“: a later addition computed from January of its year with the
+ * residual value over the remaining life (Entscheidung des Projektinhabers, 2026-12-15, question 1; 2026-12-18).
+ */
+export const ITEM_ROLES = ['ACQUISITION_COST', 'ADDITION'] as const;
+export type ItemRole = (typeof ITEM_ROLES)[number];
+
+/** A separate asset's link (§59B, §59H): the source and its role. */
+export interface ItemLink extends ItemRef {
+  readonly role: ItemRole;
+}
+
 /** §58C's per-item part: a Party (or `NOT_OWNED`) on the item's share date with its exact share and its cents. */
 export interface CapitalizedItemPart {
   /** The Party, or `NOT_OWNED`. */
