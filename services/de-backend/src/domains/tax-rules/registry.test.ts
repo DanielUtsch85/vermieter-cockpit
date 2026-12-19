@@ -309,14 +309,23 @@ describe('TAX_RULES (§58, §59)', () => {
       effectiveTo: null,
     });
     expect(rule.source).toBe(
-      'docs/germany/depreciation.md §5, §6 v0.2 (verified 29.10.2026); verification-checklist B6, B8, B9; phase-8-plan P8-D7; api-design §59B; Prüfbericht 01.11.2026, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01: Fragen 4, 10',
+      'docs/germany/depreciation.md §5, §6 v0.2 (verified 29.10.2026); verification-checklist B6, B8, B9; phase-8-plan P8-D7; api-design §59B; Prüfbericht 01.11.2026, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01: Fragen 4, 10' +
+        '; in place 2026-12-19: basis.laterItems.addition (api-design §59H, VC-X-101), Steuerrecherche 2026-12-18, S-C1 und S-C2, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-18',
     );
     expect(rule.parameters.usefulLife).toEqual({ from: 'ASSET', minYears: 1, maxYears: 99, rate: 'RECIPROCAL_OF_YEARS' });
     expect(rule.parameters.firstYear).toEqual({ startMonthCounts: true, from: 'ACQUIRED_ON', legalBasis: '§ 7 Abs. 1 S. 4 EStG' });
     expect(rule.parameters.basis).toEqual({
       itemReviewStates: ['USER_CONFIRMED', 'ADVISOR_CONFIRMED'],
       amount: 'GROSS_LINE_AMOUNT',
-      laterItems: { verified: false },
+      laterItems: {
+        verified: false,
+        // §59H (VC-X-101): a later addition marked ADDITION, from January of its year with the residual value.
+        addition: {
+          method: 'RESIDUAL_PLUS_ADDITION_OVER_REMAINING_LIFE',
+          from: 'START_OF_ADDITION_YEAR',
+          legalBasis: 'R 7.4 Abs. 9 S. 1, 3 EStR; Bestätigung 18.12.2026',
+        },
+      },
     });
     expect(rule.parameters.gwgHint).toEqual({
       netThreshold: '800.00',

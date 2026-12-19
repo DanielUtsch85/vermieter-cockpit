@@ -7,11 +7,22 @@ export interface MovableLinearParameters {
   readonly usefulLife: { readonly from: 'ASSET'; readonly minYears: number; readonly maxYears: number; readonly rate: 'RECIPROCAL_OF_YEARS' };
   /** § 7 Abs. 1 S. 4 EStG (B6): the month of `acquiredOn` counts in full. */
   readonly firstYear: { readonly startMonthCounts: boolean; readonly from: 'ACQUIRED_ON'; readonly legalBasis: string };
-  /** The items: the same review states and amount as the building's (§59B); a later item is open (`LATER_ITEM_TO_VERIFY`). */
+  /**
+   * The items: the same review states and amount as the building's (§59B). A later item is open (`LATER_ITEM_TO_VERIFY`,
+   * `verified: false`), except an addition in scope of §59H (`role: ADDITION`): the residual value of the other items plus
+   * the addition over the remaining months from January of the addition's year, the last month unchanged.
+   */
   readonly basis: {
     readonly itemReviewStates: readonly string[];
     readonly amount: 'GROSS_LINE_AMOUNT';
-    readonly laterItems: { readonly verified: boolean };
+    readonly laterItems: {
+      readonly verified: boolean;
+      readonly addition: {
+        readonly method: 'RESIDUAL_PLUS_ADDITION_OVER_REMAINING_LIFE';
+        readonly from: 'START_OF_ADDITION_YEAR';
+        readonly legalBasis: string;
+      };
+    };
   };
   /** The same end as the building rule's (§59A): one end and one rounding for both. */
   readonly end: BuildingLinearParameters['end'];
@@ -37,11 +48,24 @@ export const DE_AFA_MOVABLE_LINEAR_V1: RuleVersion<MovableLinearParameters> = {
   parameters: {
     usefulLife: { from: 'ASSET', minYears: 1, maxYears: 99, rate: 'RECIPROCAL_OF_YEARS' },
     firstYear: { startMonthCounts: true, from: 'ACQUIRED_ON', legalBasis: '§ 7 Abs. 1 S. 4 EStG' },
-    basis: { itemReviewStates: ['USER_CONFIRMED', 'ADVISOR_CONFIRMED'], amount: 'GROSS_LINE_AMOUNT', laterItems: { verified: false } },
+    basis: {
+      itemReviewStates: ['USER_CONFIRMED', 'ADVISOR_CONFIRMED'],
+      amount: 'GROSS_LINE_AMOUNT',
+      laterItems: {
+        verified: false,
+        // §59H (VC-X-101; Entscheidung des Projektinhabers, 2026-12-18 on S-C1 and S-C2 of the research of 2026-12-18).
+        addition: {
+          method: 'RESIDUAL_PLUS_ADDITION_OVER_REMAINING_LIFE',
+          from: 'START_OF_ADDITION_YEAR',
+          legalBasis: 'R 7.4 Abs. 9 S. 1, 3 EStR; Bestätigung 18.12.2026',
+        },
+      },
+    },
     end: DE_AFA_BUILDING_LINEAR_V2.parameters.end,
     rounding: DE_AFA_BUILDING_LINEAR_V2.parameters.rounding,
     gwgHint: { netThreshold: '800.00', legalBasis: '§ 9 Abs. 1 S. 3 Nr. 7 S. 2 i. V. m. § 6 Abs. 2 S. 1–3 EStG', sammelposten: false },
   },
   source:
-    'docs/germany/depreciation.md §5, §6 v0.2 (verified 29.10.2026); verification-checklist B6, B8, B9; phase-8-plan P8-D7; api-design §59B; Prüfbericht 01.11.2026, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01: Fragen 4, 10',
+    'docs/germany/depreciation.md §5, §6 v0.2 (verified 29.10.2026); verification-checklist B6, B8, B9; phase-8-plan P8-D7; api-design §59B; Prüfbericht 01.11.2026, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01: Fragen 4, 10' +
+    '; in place 2026-12-19: basis.laterItems.addition (api-design §59H, VC-X-101), Steuerrecherche 2026-12-18, S-C1 und S-C2, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-18',
 };

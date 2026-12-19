@@ -9,7 +9,10 @@ import {
 } from './shorter-life-entry.js';
 // The shorter-life entry's own checks and types (§59G Part 2, §59I) live in `shorter-life-entry.ts`.
 export * from './shorter-life-entry.js';
-import { componentIdOf, sameItem, type ItemRef } from './capitalized-item.js';
+// The checks of a separate asset's links (§59B, §59H) live in `asset-items.ts`.
+export * from './asset-items.js';
+import type { AdditionYearRefusal, ItemRefusal } from './asset-items.js';
+import { componentIdOf, sameItem, type ItemLink, type ItemRef, type ItemRole } from './capitalized-item.js';
 import {
   changedPurchaseMethods,
   nextPurchaseMethod,
@@ -113,8 +116,8 @@ export interface DepreciationAssetFacts {
   readonly usefulLifeYears: number | null;
   readonly usefulLifeBasis: string | null;
   readonly acquiredOn: BusinessDate | null;
-  /** The capitalised items of a separate asset, in `componentId` order; `[]` on a building. */
-  readonly items: readonly ItemRef[];
+  /** The capitalised items of a separate asset with their role (§59H), in `componentId` order; `[]` on a building. */
+  readonly items: readonly ItemLink[];
   readonly sourceReferences: readonly string[];
   readonly reviewState: AssetReviewState;
   readonly advisorPartyId: string | null;
@@ -167,7 +170,8 @@ export function assetFingerprint(asset: NewDepreciationAsset): string {
     asset.usefulLifeYears,
     asset.usefulLifeBasis,
     asset.acquiredOn,
-    sortedItems(asset.items).map(componentIdOf),
+    // §59H: an ADDITION is named with its role; acquisition cost as before 0081, so a stored fingerprint keeps matching.
+    sortedItems(asset.items).map((i) => (i.role === 'ADDITION' ? [componentIdOf(i), i.role] : componentIdOf(i))),
     asset.sourceReferences,
     asset.depreciationMethod,
     asset.reviewState,
@@ -228,8 +232,12 @@ export interface AssetAmendment {
   readonly usefulLifeYears?: number;
   readonly usefulLifeBasis?: string;
   readonly acquiredOn?: BusinessDate;
-  readonly items?: readonly ItemRef[];
+  /** The whole list; an item without `role` keeps its stored role (Entscheidung des Projektinhabers, 2026-12-19, #527 point 1). */
+  readonly items?: readonly AmendedItem[];
 }
+
+/** §59H: an amend's item; `role` left out keeps the stored role, or is acquisition cost for a newly linked item. */
+export type AmendedItem = ItemRef & { readonly role?: ItemRole };
 
 export type EntryChange = 'ADDED' | 'CHANGED' | 'REMOVED';
 
@@ -252,10 +260,14 @@ export type AmendedField =
   | 'reviewState'
   | 'advisorPartyId';
 
-/** An item an amend links or unlinks (the AuditRecord's `changedItems`, §59B). */
+/**
+ * An item an amend links, unlinks or gives another role (the AuditRecord's `changedItems`, §59B, §59H): `item` with the
+ * role it has after the amend (before it for `REMOVED`); `fromRole` only on `ROLE_CHANGED`.
+ */
 export interface ChangedItem {
-  readonly item: ItemRef;
-  readonly change: 'ADDED' | 'REMOVED';
+  readonly item: ItemLink;
+  readonly change: 'ADDED' | 'REMOVED' | 'ROLE_CHANGED';
+  readonly fromRole?: ItemRole;
 }
 
 /** What an amend changes; no field and no entry is a `200` no-op. */
@@ -326,10 +338,18 @@ export function planAssetAmend(current: DepreciationAsset, amendment: AssetAmend
   const usefulLifeYears = amendment.usefulLifeYears ?? current.usefulLifeYears;
   const usefulLifeBasis = amendment.usefulLifeBasis ?? current.usefulLifeBasis;
   const acquiredOn = amendment.acquiredOn ?? current.acquiredOn;
-  const items = amendment.items === undefined ? current.items : sortedItems(amendment.items);
+  // §59H (owner 2026-12-19): leaving `role` out never changes it; only an explicit role does.
+  const items =
+    amendment.items === undefined
+      ? current.items
+      : sortedItems(amendment.items.map((i): ItemLink => ({ ...i, role: i.role ?? current.items.find((c) => sameItem(c, i))?.role ?? 'ACQUISITION_COST' })));
   const changedItems: ChangedItem[] = [
     ...items.filter((i) => !current.items.some((c) => sameItem(c, i))).map((item): ChangedItem => ({ item, change: 'ADDED' })),
     ...current.items.filter((c) => !items.some((i) => sameItem(c, i))).map((item): ChangedItem => ({ item, change: 'REMOVED' })),
+    ...items.flatMap((item): ChangedItem[] => {
+      const before = current.items.find((c) => sameItem(c, item));
+      return before === undefined || before.role === item.role ? [] : [{ item, change: 'ROLE_CHANGED', fromRole: before.role }];
+    }),
   ].sort((a, b) => byText(componentIdOf(a.item), componentIdOf(b.item)));
   const yearChanged =
     year !== current.buildingCompletionYear || usefulLifeYears !== current.usefulLifeYears || acquiredOn !== current.acquiredOn || changedItems.length > 0;
@@ -426,7 +446,14 @@ export function amendFieldsNotAllowed(assetType: AssetType, amendment: AssetAmen
 }
 
 /** The items an amend links: only they are checked (§59B, steps 4–5); an unchanged link is never checked again. */
-export const addedItems = (plan: AssetAmendPlan): ItemRef[] => plan.changedItems.filter((c) => c.change === 'ADDED').map((c) => c.item);
+export const addedItems = (plan: AssetAmendPlan): ItemLink[] => plan.changedItems.filter((c) => c.change === 'ADDED').map((c) => c.item);
+
+/**
+ * §59H: the links an amend writes as `ADDITION` (added so, or changed to it). Only they are checked for the year
+ * (`ADDITION_IN_ACQUISITION_YEAR`); an unchanged link and a later change of `acquiredOn` or of the item are judged on read.
+ */
+export const writtenAdditions = (plan: AssetAmendPlan): ItemLink[] =>
+  plan.changedItems.filter((c) => c.change !== 'REMOVED' && c.item.role === 'ADDITION').map((c) => c.item);
 
 export type ConfirmAssetPlan =
   | { readonly kind: 'CONFIRM'; readonly changed: boolean }
@@ -455,69 +482,8 @@ export type CreateAssetRefusal =
   | ValuationDateRefusal
   | DeclaredAfaRefusal
   | FirstOpenYearRefusal
-  | ItemRefusal;
-
-/** Steps 4–5 of a separate asset's create and amend (§59B), each check over all items, in this order. */
-export type ItemRefusal =
-  | { readonly kind: 'ITEM_NOT_FOUND'; readonly item: ItemRef }
-  | { readonly kind: 'ITEM_NOT_OF_PROPERTY'; readonly item: ItemRef; readonly propertyReferenceId: string | null }
-  | {
-      readonly kind: 'ITEM_NOT_CAPITALIZED';
-      readonly item: ItemRef;
-      readonly counts: boolean;
-      readonly treatment: string | null;
-      readonly reviewState: string;
-    }
-  | { readonly kind: 'ITEM_ANSCHAFFUNGSNAHE'; readonly item: ItemRef; readonly acquisitionId: string }
-  | { readonly kind: 'ITEM_IN_OTHER_ASSET'; readonly item: ItemRef; readonly assetId: string };
-
-/** An item a link names, as the repository found it in the Realm, with its tax meaning now (Taxation's derivation). */
-export interface FoundItem {
-  /** `null` for a split without a PropertyReference. */
-  readonly propertyReferenceId: string | null;
-  /** `undefined` when the meaning was not derived (an item of another PropertyReference is refused before). */
-  readonly meaning?: {
-    readonly counts: boolean;
-    readonly treatment: string | null;
-    readonly reviewState: string;
-    readonly anschaffungsnaheAcquisitionId: string | null;
-  };
-}
-
-/**
- * The order of checks of §59B for the items written: unknown or foreign (`404`), of another PropertyReference (`422`),
- * not counting or not `CAPITALIZED` now (`409 ITEM_NOT_CAPITALIZED`), anschaffungsnahe (`409 ITEM_ANSCHAFFUNGSNAHE`),
- * linked to another `ACTIVE` asset (`409 ITEM_IN_OTHER_ASSET`); each check over all items before the next. A link is
- * never a way to capitalise: classifying is Taxation's (§56).
- */
-export function itemLinkRefusal(
-  items: readonly ItemRef[],
-  found: (item: ItemRef) => FoundItem | undefined,
-  propertyReferenceId: string,
-  linkedTo: (item: ItemRef) => string | undefined,
-): ItemRefusal | undefined {
-  const missing = items.find((i) => found(i) === undefined);
-  if (missing !== undefined) return { kind: 'ITEM_NOT_FOUND', item: missing };
-  for (const item of items) {
-    const f = found(item) as FoundItem;
-    if (f.propertyReferenceId !== propertyReferenceId) return { kind: 'ITEM_NOT_OF_PROPERTY', item, propertyReferenceId: f.propertyReferenceId };
-  }
-  for (const item of items) {
-    const m = (found(item) as FoundItem).meaning;
-    if (m === undefined || !m.counts || m.treatment !== 'CAPITALIZED') {
-      return { kind: 'ITEM_NOT_CAPITALIZED', item, counts: m?.counts ?? false, treatment: m?.treatment ?? null, reviewState: m?.reviewState ?? 'NEEDS_REVIEW' };
-    }
-  }
-  for (const item of items) {
-    const acquisitionId = (found(item) as FoundItem).meaning?.anschaffungsnaheAcquisitionId ?? null;
-    if (acquisitionId !== null) return { kind: 'ITEM_ANSCHAFFUNGSNAHE', item, acquisitionId };
-  }
-  for (const item of items) {
-    const assetId = linkedTo(item);
-    if (assetId !== undefined) return { kind: 'ITEM_IN_OTHER_ASSET', item, assetId };
-  }
-  return undefined;
-}
+  | ItemRefusal
+  | AdditionYearRefusal;
 
 /** An Acquisition an entry names, as the repository read it in the Realm. */
 export interface EntryAcquisition {

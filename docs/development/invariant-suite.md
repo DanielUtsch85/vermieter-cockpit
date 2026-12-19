@@ -1210,6 +1210,21 @@ Entscheidung des Projektinhabers, 2026-12-18 (`docs/development/owner-decisions.
 | **`DE_LAND_BUILDING_PLAUSIBILITY@1` pinned at `eec408d2…3a2c`** (geändert am 18.12.2026, Grund: Schwelle als Prüfanlass bestätigt): `landShareDeviationVerified: true`, the threshold `0.10` and `≥` unchanged, the change note in `source`; with `false` and without the note the copy rebuilds to the former pin `7d8049fd…cef5`; `false` on a copy moves the hash. „Verified“ means confirmed as a reason to review, never a legal tolerance | FRZ "counter-checks on a copy of the plausibility rule (2026-12-18) …", "counter-checks on a copy of the plausibility rule (§58T) …"; TCR (the rules read shows `true`) |
 | **The rules read answers the new content, nothing else changes:** the record of VC-X-61 differs only in `/tax-rules` by the two strings and the note (edited explicitly); every other answer byte for byte as before | QPU |
 
+## 53C. A later addition to an Einbauküche (VC-X-101, api-design §59H)
+
+The owner's decisions of 2026-12-15, 2026-12-18 and 2026-12-19 on §59H (Entscheidung des Projektinhabers). `SAD` = `domains/depreciation/schedule-addition.test.ts`, `AST` = `domains/depreciation/asset.test.ts`, `ROL` = `infrastructure/postgres/depreciation-asset-item-role.test.ts`, `RST` = `domains/depreciation/recording-stage.test.ts`, `DSA` = `api/depreciation-separate-asset.test.ts`, `FRZ` = `infrastructure/hashing/frozen-rules.test.ts`.
+
+| Invariant | Tests |
+|---|---|
+| **From January of `Y`:** an addition in scope (`role: ADDITION`, its decisive date `performance.until`, else its date with the open `ADDITION_PERFORMANCE_DATE_MISSING`, in a later year than `acquiredOn`) counts from January of `Y` whatever its month; per owner the months from `Y` sum to `R + Z`, and the asset's last month does not move; the other items' series are unchanged | SAD (the examples, the property test) |
+| **Rule 1 on every read:** a later change of `acquiredOn` or of the performance moves the item in or out of scope; it is never refused | SAD; ROL |
+| **Owners:** the parts are the owners at the decisive date, not at the invoice date; an owner whose tenure begins exactly on 1 January of `Y` counts from January without a flag; an owner whose tenure begins later within `Y` before the addition has `R` 0 and `Z` from the tenure's month to the same last month, with the open `ADDITION_OWNER_START_TO_VERIFY` on that part only; the other parts are untouched | SAD; `domains/depreciation/item-shares.test.ts` |
+| **Not computable:** `M ≤ 0` (exactly `M = 0` included) keeps the old series with `LATER_ITEM_TO_VERIFY` and `ADDITION_AFTER_EXHAUSTION`; an owner's `R` not computable makes that owner's years from `Y` `NOT_CALCULABLE` | SAD |
+| **The link's role (0081):** `ACQUISITION_COST` or `ADDITION`; only the role of an `ACTIVE` link of an `ACTIVE` separate asset changes, and nothing else with it; the void keeps it; `down` refused while a link is an `ADDITION` | ROL |
+| **The refusal:** `400 ADDITION_IN_ACQUISITION_YEAR` for a link written as `ADDITION` whose decisive date is not after `acquiredOn`'s year, on create and amend; a role change is an audited difference (`ROLE_CHANGED`, `fromRole`) and resets the review state; the create fingerprint names an `ADDITION` | AST; ROL; DSA |
+| **Stage 3:** an asset with a link marked `ADDITION` raises `MOVABLE_ASSET_LATER_ADDITION` whatever the link's date | RST |
+| **The rule in place:** `DE_AFA_MOVABLE_LINEAR@1` with `basis.laterItems.addition`; the pin moved explicitly, the counter-check rebuilds the old hash | FRZ |
+
 ## Keeping this current
 
 A new invariant gets a schema-level test when the schema can express it, a

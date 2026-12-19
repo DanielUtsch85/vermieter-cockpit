@@ -19,6 +19,7 @@ import {
   createBody,
   entriesOf,
   getQuery,
+  amendedItemsOf,
   itemsOf,
   listQuery,
   purchaseMethodsOf,
@@ -148,7 +149,7 @@ export function depreciationAssetRoutes(commands: DepreciationAssetCommandsWithV
         ...(body.usefulLifeYears === undefined ? {} : { usefulLifeYears: body.usefulLifeYears }),
         ...(body.usefulLifeBasis === undefined ? {} : { usefulLifeBasis: body.usefulLifeBasis }),
         ...(body.acquiredOn === undefined ? {} : { acquiredOn: body.acquiredOn }),
-        ...(body.items === undefined ? {} : { items: itemsOf(body.items) }),
+        ...(body.items === undefined ? {} : { items: amendedItemsOf(body.items) }),
         ...(body.sourceReferences === undefined ? {} : { sourceReferences: references(body.sourceReferences) }),
         ...(body.notes === undefined ? {} : { notes: body.notes }),
         ...(body.shorterUsefulLives === undefined ? {} : { shorterUsefulLives: entriesOf(body.shorterUsefulLives) }),
@@ -232,7 +233,10 @@ function assetDto(a: DepreciationAsset, rate: AssetRate | null, methods: readonl
     usefulLifeYears: a.usefulLifeYears,
     usefulLifeBasis: a.usefulLifeBasis,
     acquiredOn: a.acquiredOn,
-    items: a.assetType === 'SEPARATE_ASSET' ? a.items.map((i) => ({ sourceType: i.sourceType, sourceId: i.sourceId, sourcePosition: i.sourcePosition })) : null,
+    items:
+      a.assetType === 'SEPARATE_ASSET'
+        ? a.items.map((i) => ({ sourceType: i.sourceType, sourceId: i.sourceId, sourcePosition: i.sourcePosition, role: i.role }))
+        : null,
     sourceReferences: a.sourceReferences,
     depreciationMethod: a.depreciationMethod,
     reviewState: a.reviewState,

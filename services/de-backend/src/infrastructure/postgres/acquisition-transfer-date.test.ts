@@ -517,6 +517,8 @@ describe.skipIf(databaseUrl === undefined)('recording the economic transfer date
               // 0075 (VC-X-44, land_building_allocation only) sorts after 0074: its own down first, not applied again.
               // 0076 (VC-X-24, audit_record only) sorts after 0075: its own down first, not applied again.
               // 0078 (VC-X-74, an index on import_batch only) sorts after 0077: its own down first, not applied again.
+              // 0081 (VC-X-101, a column on depreciation_asset_item and its guard) sorts after 0080: its own down first, not applied again.
+              await (migrations['0081_depreciation_asset_item_role'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never);
               // 0080 (VC-X-102, a column on depreciation_asset_useful_life and two on the version component) sorts after 0079: its own down first, not applied again.
               await (migrations['0080_shorter_life_first_open_year'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never);
               // 0079 (VC-X-77, a column on import_batch only) sorts after 0078: its own down first, not applied again.
@@ -541,7 +543,7 @@ describe.skipIf(databaseUrl === undefined)('recording the economic transfer date
               await migration.down(createDatabase(down) as never);
             });
             await down.query(
-              `DELETE FROM kysely_migration WHERE name IN ('0067_acquisition_transfer_date_record', '0068_hausgeld_cost_line_classification', '0069_loan_interest_period', '0070_loan_terms_payment_interval', '0071_tax_year_loan_schedule_part_kinds', '0072_ownership_extend_to_economic_transfer', '0073_ownership_start_on_confirm', '0074_idempotency_key_retention', '0075_land_building_allocation_plausibility', '0076_audit_record_pseudonymisation', '0077_loan_allocation_outside_letting', '0078_import_batch_list_index', '0079_import_batch_continuity_missing', '0080_shorter_life_first_open_year')`,
+              `DELETE FROM kysely_migration WHERE name IN ('0067_acquisition_transfer_date_record', '0068_hausgeld_cost_line_classification', '0069_loan_interest_period', '0070_loan_terms_payment_interval', '0071_tax_year_loan_schedule_part_kinds', '0072_ownership_extend_to_economic_transfer', '0073_ownership_start_on_confirm', '0074_idempotency_key_retention', '0075_land_building_allocation_plausibility', '0076_audit_record_pseudonymisation', '0077_loan_allocation_outside_letting', '0078_import_batch_list_index', '0079_import_batch_continuity_missing', '0080_shorter_life_first_open_year', '0081_depreciation_asset_item_role')`,
             );
           }
           expect(await defs()).toEqual(original);

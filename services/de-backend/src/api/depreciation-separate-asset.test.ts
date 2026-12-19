@@ -2,6 +2,7 @@ import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  AdditionInAcquisitionYearError,
   AssetFieldNotAllowedError,
   CapitalizedItemNotFoundError,
   ItemAnschaffungsnaheError,
@@ -41,7 +42,7 @@ const asset: DepreciationAsset = {
   usefulLifeYears: 10,
   usefulLifeBasis: 'BFH IX R 14/15: Einbauküche als einheitliches Wirtschaftsgut, 10 Jahre (verification-checklist B8)',
   acquiredOn: '2027-04-20' as BusinessDate,
-  items: [{ sourceType: 'TRANSACTION_SPLIT', sourceId: SPLIT, sourcePosition: null }],
+  items: [{ sourceType: 'TRANSACTION_SPLIT', sourceId: SPLIT, sourcePosition: null, role: 'ACQUISITION_COST' }],
   sourceReferences: ['Lieferschein 2027-04-20 (synthetisch)'],
   depreciationMethod: 'LINEAR_7_1',
   reviewState: 'CONFIRMED',
@@ -77,7 +78,7 @@ const dto = {
   usefulLifeYears: 10,
   usefulLifeBasis: 'BFH IX R 14/15: Einbauküche als einheitliches Wirtschaftsgut, 10 Jahre (verification-checklist B8)',
   acquiredOn: '2027-04-20',
-  items: [{ sourceType: 'TRANSACTION_SPLIT', sourceId: SPLIT, sourcePosition: null }],
+  items: [{ sourceType: 'TRANSACTION_SPLIT', sourceId: SPLIT, sourcePosition: null, role: 'ACQUISITION_COST' }],
   sourceReferences: ['Lieferschein 2027-04-20 (synthetisch)'],
   depreciationMethod: 'LINEAR_7_1',
   reviewState: 'CONFIRMED',
@@ -130,7 +131,7 @@ const body = {
   usefulLifeYears: 10,
   usefulLifeBasis: 'BFH IX R 14/15 (B8)',
   acquiredOn: '2027-04-20',
-  items: [{ sourceType: 'TRANSACTION_SPLIT', sourceId: SPLIT, sourcePosition: null }],
+  items: [{ sourceType: 'TRANSACTION_SPLIT', sourceId: SPLIT, sourcePosition: null, role: 'ACQUISITION_COST' }],
 };
 
 describe('POST /depreciation-assets with a separate asset (§59B)', () => {
@@ -217,6 +218,43 @@ describe('POST /depreciation-assets with a separate asset (§59B)', () => {
     expect(await send({ items: [item({ cost: '100.00' })] })).toMatchObject([{ field: 'items.0.cost' }]);
   });
 
+  it('§59H: each item’s role passed, ACQUISITION_COST when left out; another value is INVALID_FORMAT', async () => {
+    const seen: CreateDepreciationAssetInput[] = [];
+    const amended: Parameters<AmendDepreciationAsset>[0][] = [];
+    const base = await start({
+      depreciationAssets: {
+        create: async (input) => {
+          seen.push(input);
+          return { asset, replayed: false, methods: [] };
+        },
+        amend: async (input) => {
+          amended.push(input);
+          return { asset, changed: true, methods: [] };
+        },
+      },
+    });
+    const items = [
+      { sourceType: 'TRANSACTION_SPLIT', sourceId: SPLIT, sourcePosition: null },
+      { sourceType: 'WEG_ASSESSMENT_USE', sourceId: USE, sourcePosition: 1, role: 'ADDITION' },
+    ];
+    expect((await post(base, '/depreciation-assets', { ...body, items })).status).toBe(201);
+    expect(seen[0]?.items).toEqual([
+      { sourceType: 'TRANSACTION_SPLIT', sourceId: SPLIT, sourcePosition: null, role: 'ACQUISITION_COST' },
+      { sourceType: 'WEG_ASSESSMENT_USE', sourceId: USE, sourcePosition: 1, role: 'ADDITION' },
+    ]);
+    // An amend passes a role left out as left out: the stored role stays (owner 2026-12-19, #527 point 1).
+    expect((await post(base, `/depreciation-assets/${ASSET}/amend`, { items }, { 'if-match': '"2"' })).status).toBe(200);
+    expect(amended[0]?.items).toEqual([
+      { sourceType: 'TRANSACTION_SPLIT', sourceId: SPLIT, sourcePosition: null },
+      { sourceType: 'WEG_ASSESSMENT_USE', sourceId: USE, sourcePosition: 1, role: 'ADDITION' },
+    ]);
+    for (const role of ['addition', 'REPAIR', null, 1]) {
+      expect(await fields(await post(base, '/depreciation-assets', { ...body, items: [{ ...items[0], role }] }))).toEqual([
+        { field: 'items.0.role', code: 'INVALID_FORMAT' },
+      ]);
+    }
+  });
+
   it('amend: the separate fields and the whole item list passed; never null', async () => {
     const seen: Parameters<AmendDepreciationAsset>[0][] = [];
     const base = await start({
@@ -293,6 +331,18 @@ describe('the error answers (§59B)', () => {
       code: 'CONFLICT',
       message: 'The item belongs to another active depreciation asset.',
       details: { reason: 'ITEM_IN_OTHER_ASSET', item, assetId: ASSET },
+    });
+    expect(await answer(new AdditionInAcquisitionYearError(item, '2027-09-10', '2027-04-20'))).toEqual({
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      message: 'Validation failed.',
+      details: {
+        reason: 'ADDITION_IN_ACQUISITION_YEAR',
+        fields: [{ field: 'items', code: 'ADDITION_IN_ACQUISITION_YEAR' }],
+        item,
+        decisiveDate: '2027-09-10',
+        acquiredOn: '2027-04-20',
+      },
     });
     expect(
       await answer(new AssetFieldNotAllowedError(['buildingCompletionYear']), `/depreciation-assets/${ASSET}/amend`, { buildingCompletionYear: 1995 }),

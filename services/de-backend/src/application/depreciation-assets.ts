@@ -19,6 +19,7 @@ import {
   type StagedSchedule,
   type ItemRef,
   type ItemRefusal,
+  type AdditionYearRefusal,
   type NewDepreciationAsset,
   type PurchaseMethodStatus,
   type ValuationDateRefusal,
@@ -215,6 +216,22 @@ export class ItemInOtherAssetError extends Error {
   }
 }
 
+/**
+ * §59H (VC-X-101): a link written as `ADDITION` whose item's decisive date lies in or before `acquiredOn`'s year
+ * (→ 400 VALIDATION_ERROR, reason ADDITION_IN_ACQUISITION_YEAR). Such an item is acquisition cost.
+ */
+export class AdditionInAcquisitionYearError extends Error {
+  override readonly name = 'AdditionInAcquisitionYearError';
+
+  constructor(
+    readonly item: ItemRef,
+    readonly decisiveDate: string,
+    readonly acquiredOn: string,
+  ) {
+    super(`The item ${item.sourceType} ${item.sourceId} is no later addition: its decisive date ${decisiveDate} is not after the year of ${acquiredOn}`);
+  }
+}
+
 /** An amend names a field of the other asset type (→ 400 NOT_ALLOWED, §59B). */
 export class AssetFieldNotAllowedError extends Error {
   override readonly name = 'AssetFieldNotAllowedError';
@@ -269,6 +286,7 @@ type ReadDeps = Deps & Clock & { readonly registry?: RuleRegistry };
 function refuseEntry(
   outcome:
     | ItemRefusal
+    | AdditionYearRefusal
     | ValuationDateRefusal
     | DeclaredAfaRefusal
     | FirstOpenYearRefusal
@@ -280,6 +298,7 @@ function refuseEntry(
       },
 ): never {
   if (ITEM_REFUSALS.includes(outcome.kind)) return refuseItem(outcome as ItemRefusal);
+  if (outcome.kind === 'ADDITION_IN_ACQUISITION_YEAR') throw new AdditionInAcquisitionYearError(outcome.item, outcome.decisiveDate, outcome.acquiredOn);
   if (outcome.kind === 'VALUATION_DATE_AFTER_EVIDENCE_DATE') {
     throw new ValuationDateAfterEvidenceDateError(outcome.index, outcome.acquisitionId, outcome.valuationDate, outcome.evidenceDate);
   }

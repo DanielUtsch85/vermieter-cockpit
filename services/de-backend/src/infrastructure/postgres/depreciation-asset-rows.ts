@@ -6,7 +6,7 @@ import type {
   DepreciationAsset,
   DepreciationAssetId,
   DepreciationMethod,
-  ItemRef,
+  ItemLink,
   PurchaseMethod,
   SupportedAssetType,
 } from '../../domains/depreciation/index.js';
@@ -126,7 +126,7 @@ export const methodOf = (m: MethodRow): PurchaseMethod => ({
   notes: m.notes,
 });
 
-export function toDomain(row: AssetRow, entries: readonly EntryRow[], items: readonly ItemRef[], methods: readonly MethodRow[] = []): DepreciationAsset {
+export function toDomain(row: AssetRow, entries: readonly EntryRow[], items: readonly ItemLink[], methods: readonly MethodRow[] = []): DepreciationAsset {
   return {
     id: row.id as DepreciationAssetId,
     mreRealmId: row.mre_realm_id,

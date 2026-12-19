@@ -137,7 +137,7 @@ describe.skipIf(databaseUrl === undefined)('random schedules round trip through 
         usefulLifeYears: 10,
         usefulLifeBasis: 'BFH IX R 14/15 (verification-checklist B8)',
         acquiredOn: '2027-04-20' as BusinessDate,
-        items: [{ sourceType: 'TRANSACTION_SPLIT', sourceId: kitchenSplit.splitId, sourcePosition: null }],
+        items: [{ sourceType: 'TRANSACTION_SPLIT', sourceId: kitchenSplit.splitId, sourcePosition: null, role: 'ACQUISITION_COST' }],
         sourceReferences: [],
         reviewState: 'CONFIRMED',
         advisorPartyId: null,

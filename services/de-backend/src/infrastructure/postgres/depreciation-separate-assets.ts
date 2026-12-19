@@ -1,7 +1,15 @@
 import { sql, type Kysely, type Transaction } from 'kysely';
-import { componentIdOf, itemLinkRefusal, type FoundItem, type ItemRef, type ItemSourceType } from '../../domains/depreciation/index.js';
+import {
+  additionYearRefusal,
+  componentIdOf,
+  itemLinkRefusal,
+  type FoundItem,
+  type ItemLink,
+  type ItemRef,
+  type ItemSourceType,
+} from '../../domains/depreciation/index.js';
 import { businessDayOf } from '../../domains/ledger/index.js';
-import type { AuditActor } from '../../shared/index.js';
+import type { AuditActor, BusinessDate } from '../../shared/index.js';
 import { capitalizedItemsIn, type CapitalizedSourcesReader } from './capitalized-items.js';
 import { UUID, isUniqueViolation } from './depreciation-asset-rows.js';
 import type { Database } from './schema.js';
@@ -42,6 +50,36 @@ export async function itemRefusal(
   );
 }
 
+/**
+ * §59H (VC-X-101): the links written as `ADDITION` against `acquiredOn`'s year, on the item's decisive date as Taxation's
+ * derivation gives it now (`400 ADDITION_IN_ACQUISITION_YEAR`). Run after the checks of `itemRefusal`.
+ */
+export async function additionRefusal(
+  trx: Transaction<Database>,
+  capitalizedSources: CapitalizedSourcesReader | undefined,
+  now: () => Date,
+  additions: readonly ItemLink[],
+  mreRealmId: string,
+  propertyReferenceId: string,
+  acquiredOn: BusinessDate | null,
+) {
+  if (additions.length === 0 || acquiredOn === null) return undefined;
+  if (capitalizedSources === undefined) throw new Error('PostgresDepreciationAssetRepository: no capitalizedSources reader wired (api-design §59H)');
+  const meanings = await capitalizedItemsIn(trx, mreRealmId, propertyReferenceId, businessDayOf(now()), capitalizedSources, additions);
+  return additionYearRefusal(additions, (i) => meanings.find((m) => componentIdOf(m) === componentIdOf(i)), acquiredOn);
+}
+
+/** §59H: an amend's new role of a link (the guard of 0081 lets an ACTIVE link change its role and nothing else). */
+export async function setItemRole(trx: Transaction<Database>, assetId: string, item: ItemLink): Promise<void> {
+  const link = trx
+    .updateTable('depreciation_asset_item')
+    .set({ role: item.role })
+    .where('asset_id', '=', assetId)
+    .where('source_type', '=', item.sourceType)
+    .where('source_id', '=', item.sourceId);
+  await (item.sourcePosition === null ? link.where('source_position', 'is', null) : link.where('source_position', '=', item.sourcePosition)).execute();
+}
+
 /** The partial unique index of 0051 is the guarantee for any other writer: its violation is `ITEM_IN_OTHER_ASSET`. */
 export async function takenItem(db: Kysely<Database>, error: unknown, items: readonly ItemRef[], mreRealmId: string, assetId: string | null) {
   if (!isUniqueViolation(error, 'depreciation_asset_item_active')) return undefined;
@@ -54,7 +92,7 @@ export async function insertItem(
   trx: Transaction<Database>,
   assetId: string,
   asset: { readonly mreRealmId: string; readonly propertyReferenceId: string },
-  item: ItemRef,
+  item: ItemLink,
   actor: AuditActor,
 ): Promise<void> {
   await trx
@@ -67,6 +105,7 @@ export async function insertItem(
       source_type: item.sourceType,
       source_id: item.sourceId,
       source_position: item.sourcePosition,
+      role: item.role,
       created_by: actor.actorId,
     })
     .execute();

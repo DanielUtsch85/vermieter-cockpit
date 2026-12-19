@@ -1,5 +1,13 @@
 import { sql, type Kysely, type Transaction } from 'kysely';
-import { sortedItems, type AssetRead, type AssetStatus, type DepreciationAsset, type ItemRef, type ItemSourceType } from '../../domains/depreciation/index.js';
+import {
+  sortedItems,
+  type AssetRead,
+  type AssetStatus,
+  type DepreciationAsset,
+  type ItemLink,
+  type ItemRole,
+  type ItemSourceType,
+} from '../../domains/depreciation/index.js';
 import { ASSET_COLUMNS, UUID, toDomain, type AssetRow } from './depreciation-asset-rows.js';
 import type { Database } from './schema.js';
 
@@ -64,7 +72,7 @@ async function withEntries(trx: Transaction<Database>, rows: readonly AssetRow[]
   // §59B: a separate asset's links (every status: a void asset still lists the items it consisted of).
   const items = await trx
     .selectFrom('depreciation_asset_item')
-    .select(['asset_id', 'source_type', 'source_id', 'source_position'])
+    .select(['asset_id', 'source_type', 'source_id', 'source_position', 'role'])
     .where(
       'asset_id',
       'in',
@@ -131,7 +139,12 @@ async function withEntries(trx: Transaction<Database>, rows: readonly AssetRow[]
       sortedItems(
         items
           .filter((i) => i.asset_id === row.id)
-          .map((i): ItemRef => ({ sourceType: i.source_type as ItemSourceType, sourceId: i.source_id, sourcePosition: i.source_position })),
+          .map((i): ItemLink => ({
+            sourceType: i.source_type as ItemSourceType,
+            sourceId: i.source_id,
+            sourcePosition: i.source_position,
+            role: i.role as ItemRole,
+          })),
       ),
       methods.filter((m) => m.asset_id === row.id),
     ),

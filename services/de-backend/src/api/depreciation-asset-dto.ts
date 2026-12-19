@@ -9,6 +9,7 @@ import {
   CONFIRM_REVIEW_STATES,
   CONSIDERATIONS,
   DEPRECIATION_METHODS,
+  ITEM_ROLES,
   ITEM_SOURCE_TYPES,
   MAX_ASSET_ITEMS,
   MAX_ASSET_SOURCE_REFERENCES,
@@ -21,6 +22,8 @@ import {
   SPECIAL_DEPRECIATIONS,
   USEFUL_LIFE_MAX_YEARS,
   USEFUL_LIFE_MIN_YEARS,
+  type AmendedItem,
+  type ItemLink,
   type ItemRef,
   type PurchaseMethodAmendment,
   type UsefulLifeAmendment,
@@ -194,8 +197,14 @@ const itemSourceType = zod3.transform(z.string(), (value, ctx) => {
   ctx.addIssue({ code: 'custom', params: { code: value === 'DEPOSIT_CLOSING' ? 'NOT_ALLOWED' : 'INVALID_FORMAT' } });
   return z.NEVER;
 });
+/** §59H (VC-X-101): the link's role; on create `ACQUISITION_COST` when left out, on amend the stored role. */
+const itemRole = zod3.transform(z.string(), (value, ctx) => {
+  if ((ITEM_ROLES as readonly string[]).includes(value)) return value as ItemLink['role'];
+  ctx.addIssue({ code: 'custom', params: { code: 'INVALID_FORMAT' } });
+  return z.NEVER;
+});
 const item = z
-  .object({ sourceType: itemSourceType, sourceId: uuid, sourcePosition: zod3.integer().nullish() })
+  .object({ sourceType: itemSourceType, sourceId: uuid, sourcePosition: zod3.integer().nullish(), role: itemRole.optional() })
   .strict()
   .superRefine((value, ctx) => {
     // Refinements run even after the source type failed to parse: the position is judged only against a valid one.
@@ -220,8 +229,16 @@ const items = zod3.array(item).superRefine((list, ctx) => {
     seen.add(key);
   });
 });
-export const itemsOf = (list: readonly z.infer<typeof item>[]): ItemRef[] =>
-  list.map((i) => ({ sourceType: i.sourceType, sourceId: i.sourceId, sourcePosition: i.sourcePosition ?? null }));
+export const itemsOf = (list: readonly z.infer<typeof item>[]): ItemLink[] =>
+  list.map((i) => ({ sourceType: i.sourceType, sourceId: i.sourceId, sourcePosition: i.sourcePosition ?? null, role: i.role ?? 'ACQUISITION_COST' }));
+/** §59H: an amend's items; a role left out is passed as left out, so the stored role stays (owner 2026-12-19, #527 point 1). */
+export const amendedItemsOf = (list: readonly z.infer<typeof item>[]): AmendedItem[] =>
+  list.map((i) => ({
+    sourceType: i.sourceType,
+    sourceId: i.sourceId,
+    sourcePosition: i.sourcePosition ?? null,
+    ...(i.role === undefined ? {} : { role: i.role }),
+  }));
 
 /** The fields of each type (§59B): named on the other, they are `NOT_ALLOWED`. */
 const BUILDING_FIELDS = ['buildingCompletionYear', 'shorterUsefulLives', 'purchaseMethods'] as const;

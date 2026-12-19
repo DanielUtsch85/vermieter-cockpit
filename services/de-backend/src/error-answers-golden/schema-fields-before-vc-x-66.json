@@ -149,8 +149,8 @@
       "paths": []
     },
     "POST /api/v1/depreciation-assets": {
-      "requests": 3712,
-      "sha256": "d7a77b1d696a944f2ede3fb0d289d5ba870486604091cdeb381a827932976823",
+      "requests": 3782,
+      "sha256": "1c221d8938e95c93962b096a2158b3830954b1bc9ccfcddca477e63bcfed4086",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "paths": [
@@ -164,6 +164,7 @@
         "items.0.sourceType",
         "items.0.sourceId",
         "items.0.sourcePosition",
+        "items.0.role",
         "sourceReferences",
         "depreciationMethod",
         "reviewState",
@@ -210,8 +211,8 @@
       ]
     },
     "POST /api/v1/depreciation-assets/:assetId/amend": {
-      "requests": 3572,
-      "sha256": "af8d33caf2f108116e5c8d1dc2fcb30a6eecab310164ddd4db24fc0d915cdd1f",
+      "requests": 3642,
+      "sha256": "d82f4e82411bbfd250e2cf2fcf4d6cf31ab6437d54d5e582ae6c48bb5f8e8fcc",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "paths": [
@@ -223,6 +224,7 @@
         "items.0.sourceType",
         "items.0.sourceId",
         "items.0.sourcePosition",
+        "items.0.role",
         "sourceReferences",
         "notes",
         "shorterUsefulLives",

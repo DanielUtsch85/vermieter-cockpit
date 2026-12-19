@@ -241,6 +241,8 @@ function itemWork(c: VersionComponent, ctx: ItemContext, separate: boolean, pool
     selected: separate ? 'PER_ITEM_SERIES' : (rule?.parameters.subsequentCostEnd.method ?? 'POOLED_BASIS'),
     parameters: { disposalVerified: true, rateVerified: () => true },
     computable: true,
+    // §59H: an addition is a later item (stage 3, §60A), so no recorded version holds one while stage 3 is locked.
+    addition: null,
   };
 }
 
