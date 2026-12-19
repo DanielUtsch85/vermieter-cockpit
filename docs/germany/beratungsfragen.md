@@ -248,6 +248,6 @@
 
 **Stand der Spezifikation** (`api-design.md` §59H Regel 2a; Entscheidung des Projektinhabers, 2026-12-19): Der Anteil dieses Eigentümers an der Ergänzung läuft ab dem Monat seines Erwerbs bis zum unveränderten letzten Monat der Küche; sein Restbuchwert der älteren Teile ist null, weil dieser Anteil in seinem eigenen Erwerb steckt. Eigentümer seit dem 1. Januar rechnen ab Januar (R 7.4 Abs. 9 S. 1, 3 EStR; S-C2 vom 18.12.2026).
 
-**Was die Software tut:** Sie rechnet so und setzt beim Anteil dieses Eigentümers den offenen Hinweis „Beginn mit dem Eigentumserwerb im Ergänzungsjahr; für bewegliche Wirtschaftsgüter nicht bestätigt (vgl. E2 vom 18.12.2026 für Gebäude).“; nur dieser Anteil ist vorläufig. Die Anteile der übrigen Eigentümer bleiben unberührt.
+**Was die Software tut:** Heute: noch nicht umgesetzt; ein solcher Posten wird wie jeder spätere Posten gerechnet und trägt `LATER_ITEM_TO_VERIFY`. Nach dem Code-PR zu §59H (VC-X-101): Sie rechnet wie oben und setzt beim Anteil dieses Eigentümers den offenen Hinweis „Beginn mit dem Eigentumserwerb im Ergänzungsjahr; für bewegliche Wirtschaftsgüter nicht bestätigt (vgl. E2 vom 18.12.2026 für Gebäude).“; nur dieser Anteil ist vorläufig. Die Anteile der übrigen Eigentümer bleiben unberührt.
 
 **Offen.**
