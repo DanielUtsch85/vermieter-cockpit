@@ -128,6 +128,12 @@ export function scheduleVersionRoutes(commands: ScheduleVersionCommands): Router
 }
 
 const money = (cents: bigint | null, currency: string) => (cents === null ? null : { amount: centsText(cents), currency });
+/** An item's stored inputs; §59F amendment (VC-X-110, item 11): with its year parts and the amount used as money. */
+const itemInputs = ({ amountUsed, ...item }: NonNullable<ScheduleVersion['inputs']['components'][number]['item']>, basis: bigint, currency: string) => ({
+  ...item,
+  ...(amountUsed === undefined ? {} : { amountUsed: money(amountUsed, currency) }),
+  lineAmount: money(basis, currency),
+});
 
 /** The header, the rule versions and the year rows (the list's item, §60 "Reads"). */
 function headerDto(v: ScheduleVersion) {
@@ -199,7 +205,7 @@ function sendVersion(
             }
           : c.item === null
             ? null
-            : { ...c.item, lineAmount: money(c.basis, currency) },
+            : itemInputs(c.item, c.basis, currency),
       basis: money(c.basis, currency),
       start: { date: c.start.date, dateSource: c.start.dateSource, method: c.start.method, month: c.start.month },
       rate: c.rate,

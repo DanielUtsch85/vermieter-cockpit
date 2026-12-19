@@ -61,6 +61,16 @@ export interface CapitalizedSource {
   readonly constructionPeriodInterestId: string | null;
   /** §59F (VC-X-38): the period of the work, which decides a building item's start; `null` without one. */
   readonly performance: { readonly from: BusinessDate; readonly until: BusinessDate } | null;
+  /**
+   * §59F (VC-X-110): the points of the performance on the amount used, whether estimated, and whether the source is
+   * partially treated; `null` without points. Read by Depreciation only (a building's item across a year end).
+   */
+  readonly performanceProgress: {
+    readonly points: readonly { readonly through: BusinessDate; readonly amount: Money }[];
+    readonly estimated: boolean;
+    readonly amountUsed: Money;
+    readonly partial: boolean;
+  } | null;
   /** §58C's per-item parts: the participants on the date (`NOT_OWNED` for the rest), by largest remainder. */
   readonly parts: readonly {
     readonly participant: string;
@@ -174,6 +184,7 @@ export function capitalizedSourcesOf(
               },
         constructionPeriodInterestId: interest?.constructionPeriodInterestId ?? null,
         performance: meaning.performance === null ? null : { from: meaning.performance.from, until: meaning.performance.until },
+        performanceProgress: performanceProgressOf(meaning),
         parts: participants.map((p) => ({
           participant: p.key,
           ownershipIds: p.ownershipIds,
@@ -185,4 +196,19 @@ export function capitalizedSourcesOf(
     ];
   });
   return { items, notSources };
+}
+
+/**
+ * §59F (VC-X-110): a source's points as Depreciation reads them: on the amount used (`netAmount`, else the source's
+ * amount, as the check records them, §58B), `null` without points.
+ */
+export function performanceProgressOf(meaning: CapitalizedSourceInput['meaning']): CapitalizedSource['performanceProgress'] {
+  const p = meaning.performance;
+  if (p === null || p.progress.length === 0) return null;
+  return {
+    points: p.progress.map((x) => ({ through: x.through, amount: x.amount })),
+    estimated: p.progressEstimated === true,
+    amountUsed: meaning.netAmount ?? meaning.amount,
+    partial: partAmountOf(meaning.treatmentParts, 'CAPITALIZED') !== undefined,
+  };
 }

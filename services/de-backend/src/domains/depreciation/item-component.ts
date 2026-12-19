@@ -104,11 +104,36 @@ export function itemComponentOf(
     if (!w.computable || p.partReasons.length > 0) return true;
     return year >= yearOfMonth(p.firstMonth) && year <= partLastYear(p);
   };
+  // §59F amendment (VC-X-110): an owner's parts of an item across a year end (one per year of origin) are shown as one
+  // owner, their years summed; every other item has one part per owner, shown as before.
+  const groups = groupByParticipant(shownParts);
+  const groupYearOf = (g: readonly ItemPart[], year: number): OwnerYear => {
+    const listed = g.filter((p) => listedIn(p, year)).map((p) => ownerYearOf(p, year));
+    if (g.length === 1) return listed[0] as OwnerYear;
+    const notCalculable = listed.find((y) => y.calculationStatus === 'NOT_CALCULABLE');
+    if (notCalculable !== undefined) return notCalculable;
+    const widest = listed.reduce((a, b) => ((b.months ?? 0) > (a.months ?? 0) ? b : a));
+    const flags = new Map<string, Flag>();
+    for (const f of listed.flatMap((y) => y.flags)) flags.set(`${f.code}|${JSON.stringify(f.details)}`, f);
+    return {
+      ...widest,
+      amount: moneyOfCents(
+        listed.reduce((s, y) => s + centsOf(y.amount as Money), 0n),
+        currency,
+      ),
+      residualValue: moneyOfCents(
+        g.reduce((s, p) => s + p.basisCents - roundCents(cumulativeCents(readingOf(p), year)), 0n),
+        currency,
+      ),
+      calculationStatus: listed.some((y) => y.calculationStatus === 'PROVISIONAL') ? 'PROVISIONAL' : 'CALCULATED',
+      flags: sortFlags([...flags.values()]),
+    };
+  };
   const firstYear = w.startMonth === null ? range.from : yearOfMonth(w.startMonth);
   const yearsTo = w.computable && lastYear !== null ? Math.min(range.to, Math.max(lastYear, ...w.parts.map(partLastYear))) : range.to;
   const years: ComponentYear[] = [];
   for (let year = Math.max(range.from, firstYear); year <= yearsTo; year++) {
-    const listed = shownParts.filter((p) => listedIn(p, year)).map((p) => ({ p, y: ownerYearOf(p, year) }));
+    const listed = groups.filter((g) => g.some((p) => listedIn(p, year))).map((g) => ({ p: g[0] as ItemPart, y: groupYearOf(g, year) }));
     const owners = listed.filter(({ p }) => p.participant !== NOT_OWNED_PART).map(({ y }) => y);
     const notOwnedYear = listed.find(({ p }) => p.participant === NOT_OWNED_PART)?.y;
     const all = listed.map(({ y }) => y);
@@ -152,7 +177,8 @@ export function itemComponentOf(
         }),
       )
     : null;
-  const notOwned = w.parts.find((p) => p.participant === NOT_OWNED_PART);
+  const notOwnedParts = w.parts.filter((p) => p.participant === NOT_OWNED_PART);
+  const notOwned = notOwnedParts[0];
   const item = w.item;
   const rateYear = Math.max(firstYear, Math.min(range.to, lastYear ?? range.to));
   const componentRate: ItemComponentRate | null = w.separate
@@ -194,6 +220,7 @@ export function itemComponentOf(
     status: w.computable ? 'COMPUTABLE' : 'NOT_COMPUTABLE',
     reasons: w.reasons,
     basis: { amount: item?.lineAmount ?? null, netAmount: item?.netAmount ?? null, amountUsed: 'GROSS_LINE_AMOUNT' },
+    ...(w.yearShares === null || w.yearShares === undefined ? {} : { yearParts: yearPartsOf(w, currency) }),
     start: {
       date: w.startDate,
       dateSource: w.startDateSource,
@@ -203,19 +230,35 @@ export function itemComponentOf(
     },
     rate: componentRate,
     end: lastYear === null || lastMonth === null || !Number.isFinite(lastMonth) ? null : { lastYear: yearOfMonth(lastMonth), lastMonth: monthLabel(lastMonth) },
-    owners: shownParts
-      .filter((p) => p.participant !== NOT_OWNED_PART)
-      .sort((a, b) => byText(a.participant, b.participant))
-      .map((p) => ({
-        ownerPartyId: p.participant,
-        ownershipIds: p.ownershipIds,
-        share: show(p.share),
-        basis: moneyOfCents(p.basisCents, currency),
-        firstMonth: p.partReasons.some((r) => r.code === 'TRANSFER_DATE_MISSING') ? null : monthLabel(p.firstMonth),
-        rate: p.rate === null ? null : rateLabel(p.rate, firstYear),
-        tenure: { from: p.tenureFrom, lastDay: p.lastDay, lastDaySource: p.lastDaySource },
-      })),
-    notOwned: notOwned === undefined || ownerPartyId !== null ? null : { share: show(notOwned.share), basis: moneyOfCents(notOwned.basisCents, currency) },
+    owners: groups
+      .filter((g) => (g[0] as ItemPart).participant !== NOT_OWNED_PART)
+      .sort((a, b) => byText((a[0] as ItemPart).participant, (b[0] as ItemPart).participant))
+      .map((g) => {
+        // The first part (the earliest year of origin) gives the first month and the rate; the basis is the owner's.
+        const p = g.reduce((a, b) => (b.firstMonth < a.firstMonth ? b : a));
+        return {
+          ownerPartyId: p.participant,
+          ownershipIds: p.ownershipIds,
+          share: show(p.share),
+          basis: moneyOfCents(
+            g.reduce((s, q) => s + q.basisCents, 0n),
+            currency,
+          ),
+          firstMonth: g.some((q) => q.partReasons.some((r) => r.code === 'TRANSFER_DATE_MISSING')) ? null : monthLabel(p.firstMonth),
+          rate: p.rate === null ? null : rateLabel(p.rate, firstYear),
+          tenure: { from: p.tenureFrom, lastDay: p.lastDay, lastDaySource: p.lastDaySource },
+        };
+      }),
+    notOwned:
+      notOwned === undefined || ownerPartyId !== null
+        ? null
+        : {
+            share: show(notOwned.share),
+            basis: moneyOfCents(
+              notOwnedParts.reduce((s, q) => s + q.basisCents, 0n),
+              currency,
+            ),
+          },
     years: years.map((y) => ({ ...y, owners: [...y.owners].sort((a, b) => byText(a.ownerPartyId, b.ownerPartyId)) })),
     flags: sortFlags(w.flags),
   };
@@ -238,6 +281,23 @@ export function itemYears(w: ItemWork): { readonly first: number | null; readonl
 export const itemParticipants = (w: ItemWork) => w.parts.map((p) => p.participant);
 
 const sortFlags = (flags: readonly Flag[]) => [...flags].sort((a, b) => byText(a.code, b.code));
+
+/** The parts of one item by participant, in the order of their first part (§59F amendment: several per owner). */
+function groupByParticipant(parts: readonly ItemPart[]): ItemPart[][] {
+  const groups = new Map<string, ItemPart[]>();
+  for (const p of parts) groups.set(p.participant, [...(groups.get(p.participant) ?? []), p]);
+  return [...groups.values()];
+}
+
+/** §59F amendment (VC-X-110, item 6): one entry per year with a part, its share `cₖ − cₖ₋₁` and the item's amount of it. */
+function yearPartsOf(w: ItemWork, currency: string): NonNullable<ItemComponent['yearParts']> {
+  return (w.yearShares ?? []).flatMap((y) => {
+    const parts = w.parts.filter((p) => p.year === y.year);
+    if (parts.length === 0) return [];
+    const amount = parts.reduce((s, p) => s + p.basisCents, 0n);
+    return [{ year: y.year, through: y.through, share: show(y.share), amount: moneyOfCents(amount, currency) }];
+  });
+}
 
 function mergeOwnerFlags(entries: readonly { ownerPartyId: string; flags: readonly Flag[] }[]): Flag[] {
   const byCode = new Map<string, Set<string>>();

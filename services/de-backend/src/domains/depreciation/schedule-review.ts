@@ -34,10 +34,11 @@ export const isOpen = (code: string) => !INFORMATIVE_CODES.includes(code);
 /**
  * §59F (the owner's decision 239-7, 2026-11-02): a level by state, as §58C's `ANSCHAFFUNGSNAHE_HERSTELLUNGSKOSTEN` and
  * §59E's `CONSTRUCTION_PERIOD_TREATMENT_MIXED`. `CAPITALIZED_YEAR_DIFFERS` is informative where the item's start comes
- * from its performance (`dateSource` `PERFORMANCE_UNTIL`), open otherwise. Every other code keeps its level by code.
+ * from its performance (`dateSource` `PERFORMANCE_UNTIL` or `PERFORMANCE_YEAR_END_PROGRESS`), open otherwise. Every other code keeps its level by code.
  */
 const LEVEL_BY_DETAILS: Readonly<Record<string, (details: Readonly<Record<string, unknown>>) => boolean>> = {
-  CAPITALIZED_YEAR_DIFFERS: (details) => details['dateSource'] !== 'PERFORMANCE_UNTIL',
+  // VC-X-110 (rule item 7): informative for a start from the first point at 31 December too.
+  CAPITALIZED_YEAR_DIFFERS: (details) => details['dateSource'] !== 'PERFORMANCE_UNTIL' && details['dateSource'] !== 'PERFORMANCE_YEAR_END_PROGRESS',
   // §58T (Entscheidung des Projektinhabers, 2026-11-06, questions 4 and 5): open until a reason or the advisor closes it.
   [ALLOCATION_DEVIATES_FROM_COMPARISON]: deviationIsOpen,
 };

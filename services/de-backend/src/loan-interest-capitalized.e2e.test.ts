@@ -115,14 +115,14 @@ describe.skipIf(databaseUrl === undefined)('capitalised Loan interest in the AfA
     }
     expect(componentOf(await schedule(building1, 'from=2026&to=2026'), i0 as string)).toBeUndefined();
     // R confirmed: the source enters P1's building with P1's part (60.00 of 100.00); the flag is gone, and 2026 is held
-    // open only by the component's own flags: SUBSEQUENT_COST_OWNER_START_TO_VERIFY (§59F: the interest keeps its booking
-    // date, and the owner's later start moves it, an open reading) and the recorded year changed.
+    // open only by the recorded year changed (§59F: the interest keeps its booking date, and the owner's later start moves
+    // it; VC-X-110 confirmed that start, E2, so SUBSEQUENT_COST_OWNER_START_TO_VERIFY is no longer raised).
     const cashBefore = await api.cashRows();
     await cpi(`${R}/confirm`, { reviewState: 'CONFIRMED' }, 1);
     expect(await api.cashRows()).toEqual(cashBefore);
     const confirmed2026 = await view(p1, 2026);
     expect(notInBasis(confirmed2026, i0 as string)).toBeUndefined();
-    expect(confirmed2026.review.open.map((o: Json) => o.code).sort()).toEqual(['DEPRECIATION_CHANGED_SINCE_RECORDED', 'SUBSEQUENT_COST_OWNER_START_TO_VERIFY']);
+    expect(confirmed2026.review.open.map((o: Json) => o.code).sort()).toEqual(['DEPRECIATION_CHANGED_SINCE_RECORDED']);
     const c0 = componentOf(await schedule(building1, 'from=2026&to=2026'), i0 as string);
     expect([c0.basis.amount, c0.start.method, c0.source.loan, c0.source.constructionPeriodInterestId]).toEqual([
       eur('60.00'),

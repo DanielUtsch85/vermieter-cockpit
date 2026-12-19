@@ -1,6 +1,6 @@
 import { centsOf, moneyOfCents, type BusinessDate, type RuleVersion } from '../../shared/index.js';
 import { NOT_OWNED_PART, componentIdOf, type CapitalizedItem, type ItemRef, type ItemRole } from './capitalized-item.js';
-import { ZERO, add, byText, monthLabel, monthOf, yearOfDate, yearOfMonth, type Frac } from './exact.js';
+import { ZERO, add, byText, monthLabel, monthOf, yearOfDate, type Frac } from './exact.js';
 import { buildingRuleOn, isRateVerified, movableRuleOn } from './rate.js';
 import { AFA_BUILDING_LINEAR, type BuildingLinearParameters } from './rules/de-afa-building-linear.js';
 import { AFA_MOVABLE_LINEAR, type MovableLinearParameters } from './rules/de-afa-movable-linear.js';
@@ -8,6 +8,7 @@ import type { Flag, ItemComponent } from './schedule-model.js';
 import { additionRate, partOf, roundCents, type AdditionScope, type ItemContext, type ItemPart, type ItemWork } from './item-part.js';
 import { walkPools } from './item-pools.js';
 import { itemPartsOn } from './item-shares.js';
+import { splitBasis, yearPlanOf, type YearShare } from './year-parts.js';
 
 /**
  * The capitalised items of the schedule (api-design.md §59B, backlog VC-8-03; P8-D2 (2), P8-D6, P8-D7, P8-D8, B11):
@@ -64,6 +65,8 @@ export function deriveItemWorks(
     let startDate: BusinessDate | null = date;
     let startDateSource: ItemWork['startDateSource'] = 'ITEM_DATE';
     let addition: AdditionScope | null = null;
+    // §59F amendment (VC-X-110): the years of origin of work across a year end, `null` for every other item.
+    let yearShares: readonly YearShare[] | null = null;
     if (separate) {
       const acquiredOn = asset.acquiredOn as BusinessDate;
       startDate = acquiredOn;
@@ -95,8 +98,10 @@ export function deriveItemWorks(
       }
     } else {
       // §59F (VC-X-38): the start is the completion of the work (`performance.until`), never the booking date; interest
-      // (`exemptTaxCategories`) keeps its booking date. Without a performance, or with one across a year end, the item is
-      // not computed in any year (the owner's decisions of 2026-11-02, §59F open questions 9 and 10).
+      // (`exemptTaxCategories`) keeps its booking date. Without a performance the item is not computed in any year (the
+      // owner's decisions of 2026-11-02, §59F open questions 9 and 10). VC-X-110 (E1): work across a year end runs per
+      // year of origin from the evidenced state at each 31 December, and is not computed without it (rule items 1–5);
+      // a partially treated item across a year end stays as before (item 13, open question 8).
       const latest = buildingVersions[buildingVersions.length - 1];
       const start0 = (buildingRuleOn(registry, yearOfDate(item.performance?.until ?? date)) ?? latest)?.parameters.subsequentCostStart;
       const exempt = start0 === undefined || start0.exemptTaxCategories.includes(item.taxCategory);
@@ -105,11 +110,17 @@ export function deriveItemWorks(
         reasons.push({ code: 'PERFORMANCE_DATE_MISSING', details: { date, dateSource: item.dateSource, classificationId: item.classificationId } });
         startDate = null;
       } else if (!exempt && performance !== null && yearOfDate(performance.from) !== yearOfDate(performance.until)) {
-        reasons.push({
-          code: 'PERFORMANCE_SPANS_YEAR_END',
-          details: { from: performance.from, until: performance.until, classificationId: item.classificationId },
-        });
-        startDate = null;
+        const plan = yearPlanOf(performance, item.performanceProgress, start0.spansYearEnd);
+        if (plan.kind === 'PARTS') {
+          yearShares = plan.years;
+          startDate = (plan.years[0] as YearShare).through;
+          startDateSource = 'PERFORMANCE_YEAR_END_PROGRESS';
+        } else {
+          const base = { from: performance.from, until: performance.until, classificationId: item.classificationId };
+          const details = plan.kind === 'MISSING' ? { ...base, missingYearEnds: plan.missingYearEnds, estimatedYearEnds: plan.estimatedYearEnds } : base;
+          reasons.push({ code: 'PERFORMANCE_SPANS_YEAR_END', details });
+          startDate = null;
+        }
       } else if (!exempt && performance !== null) {
         startDate = performance.until;
         startDateSource = 'PERFORMANCE_UNTIL';
@@ -146,7 +157,7 @@ export function deriveItemWorks(
     reasons.sort((a, b) => order(a.code) - order(b.code));
     // §59F: the tax year against the start's year (the performance's on the building; else the item's date, as before);
     // open in every case (VC-X-38 as implemented: the level is per code, never informative by its details).
-    const startYear = startDateSource === 'PERFORMANCE_UNTIL' && startDate !== null ? yearOfDate(startDate) : yearOfDate(date);
+    const startYear = PERFORMANCE_SOURCES.includes(startDateSource) && startDate !== null ? yearOfDate(startDate) : yearOfDate(date);
     if (startDate !== null && item.taxYear !== startYear) {
       flags.push({ code: 'CAPITALIZED_YEAR_DIFFERS', details: { date, taxYear: item.taxYear, startDate, dateSource: startDateSource } });
     }
@@ -160,9 +171,25 @@ export function deriveItemWorks(
     // participants and rounding (`item-shares.ts`), so the parts still sum to the item's amount.
     const shareDate = addition === null ? date : (startDate ?? date);
     const shareParts = shareDate === date ? item.parts : itemPartsOn(ctx.ownerships, item, shareDate);
-    const parts: ItemPart[] = shareParts.map((part) => {
-      const basisCents = centsOf(part.amount);
-      const p = partOf(ctx, { date: shareDate, separate, startMonth: partStart, notBeforeOwnerStart, disposal, part: { ...part, basisCents } });
+    // §59F amendment (VC-X-110, items 3 and 4): one part per owner and year of origin, each from January of its year
+    // (never before the owner's start, E2), a 0.00 part dropped; every other item one part per owner, as before.
+    const yearParts = yearShares;
+    const parts: ItemPart[] = (
+      yearParts === null
+        ? shareParts.map((part) => ({ part, year: null as number | null, basisCents: centsOf(part.amount), month: partStart }))
+        : shareParts.flatMap((part) => {
+            const amounts = splitBasis(centsOf(part.amount), yearParts);
+            return yearParts.flatMap((y, k) => {
+              const basisCents = amounts[k] as bigint;
+              return basisCents === 0n ? [] : [{ part, year: y.year, basisCents, month: y.year * 12 }];
+            });
+          })
+    ).map(({ part, year: partYear, basisCents, month }) => {
+      if (partYear !== null) {
+        const p = partOf(ctx, { date: shareDate, separate, startMonth: month, notBeforeOwnerStart, disposal, part: { ...part, basisCents } });
+        return { ...p, year: partYear };
+      }
+      const p = partOf(ctx, { date: shareDate, separate, startMonth: month, notBeforeOwnerStart, disposal, part: { ...part, basisCents } });
       if (addition === null || p.participant === NOT_OWNED_PART)
         return addition === null ? p : { ...p, rate: additionRate(ctx.registry, ctx.asset, addition.lastMonth) };
       // §59H rule 2a (Entscheidung des Projektinhabers, 2026-12-19): an owner whose tenure begins after 1 January of `Y`
@@ -185,13 +212,8 @@ export function deriveItemWorks(
           : {}),
       };
     });
-    // §59F (open question 11): `notBeforeOwnerStart` is this spec's reading, not confirmed: flagged where it moves a start.
-    if (!separate && startMonth !== null && notBeforeOwnerStart) {
-      const owners = [...new Set(parts.filter((p) => p.tenureFrom !== null && monthOf(p.tenureFrom) > startMonth).map((p) => p.tenureFrom as BusinessDate))];
-      for (const ownerStart of owners.sort(byText)) {
-        flags.push({ code: 'SUBSEQUENT_COST_OWNER_START_TO_VERIFY', details: { startYear: yearOfMonth(startMonth), ownerStart } });
-      }
-    }
+    // §59F amendment (VC-X-110, items 8 and 9): `notBeforeOwnerStart` is confirmed (E2); SUBSEQUENT_COST_OWNER_START_TO_VERIFY
+    // is withdrawn, so a part whose start the owner's tenure moves carries no flag.
     const notOwned = parts.find((p) => p.participant === NOT_OWNED_PART);
     if (notOwned !== undefined && notOwned.basisCents !== 0n) {
       flags.push({
@@ -223,6 +245,8 @@ export function deriveItemWorks(
       },
       computable: ctx.assetReasons.length === 0 && reasons.length === 0,
       addition,
+      yearShares,
+      amountUsed: yearShares === null ? null : (item.performanceProgress?.amountUsed ?? null),
     };
     works.push(work);
   }
@@ -275,8 +299,7 @@ export function deriveItemWorks(
     });
   }
 
-  // §59F (VC-X-38): SUBSEQUENT_COST_START_TO_VERIFY is withdrawn; the confirmed rule (`verified`) and the open reading
-  // (`notBeforeOwnerStart`, SUBSEQUENT_COST_OWNER_START_TO_VERIFY above) are kept apart.
+  // §59F (VC-X-38): SUBSEQUENT_COST_START_TO_VERIFY is withdrawn; VC-X-110: SUBSEQUENT_COST_OWNER_START_TO_VERIFY too (E2).
 
   // REFUND_EXCEEDS_CAPITALIZED: an owner's item bases up to a refund's date sum to less than zero (§59B "A refund").
   for (const w of works) {
@@ -336,6 +359,9 @@ const REASON_ORDER = [
 ];
 const order = (code: string) => (REASON_ORDER.includes(code) ? REASON_ORDER.indexOf(code) : REASON_ORDER.length);
 
+/** The start date sources taken from the performance (§59F): the completion, or the first point at 31 December (VC-X-110). */
+const PERFORMANCE_SOURCES: readonly ItemWork['startDateSource'][] = ['PERFORMANCE_UNTIL', 'PERFORMANCE_YEAR_END_PROGRESS'];
+
 /** The item's own flags carried onto its component (§59B "The date", §58C). */
 const CARRIED_FLAGS = ['WITHDRAWAL_DATE_ASSUMED', 'ANSCHAFFUNGSNAHE_NO_LONGER_ABOVE'];
 
@@ -356,5 +382,7 @@ function emptyWork(ref: ItemRef, componentId: string, separate: boolean, reasons
     parameters: { disposalVerified: false, rateVerified: () => true },
     computable: false,
     addition: null,
+    yearShares: null,
+    amountUsed: null,
   };
 }

@@ -78,6 +78,8 @@ function scheduleDto(s: StagedSchedule) {
     status: c.status,
     reasons: c.reasons.map(flagDto),
     basis: { amount: money(c.basis.amount), netAmount: money(c.basis.netAmount), amountUsed: c.basis.amountUsed },
+    // §59F amendment (VC-X-110, item 6): the years of origin of work across a year end; absent on every other item.
+    ...(c.yearParts === undefined ? {} : { yearParts: c.yearParts.map((y) => ({ ...y, amount: money(y.amount) })) }),
     start: c.start,
     rate: c.rate,
     end: c.end,

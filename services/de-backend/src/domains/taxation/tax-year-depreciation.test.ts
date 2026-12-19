@@ -130,7 +130,7 @@ const acc8of2027 = (purchaseReasons: ReturnType<typeof flag>[] = []) =>
       component(`TRANSACTION_SPLIT:${REPAIR.sourceId}`, [part(A, '428.40'), part(B, '285.60')], {
         kind: 'CAPITALIZED_ITEM',
         source: REPAIR,
-        flags: [flag('SUBSEQUENT_COST_OWNER_START_TO_VERIFY'), flag('ANSCHAFFUNGSNAHE_CAPITALIZED', 'INFORMATIVE')],
+        flags: [flag('SUBSEQUENT_COST_END_TO_VERIFY'), flag('ANSCHAFFUNGSNAHE_CAPITALIZED', 'INFORMATIVE')],
       }),
     ]),
     asset(
@@ -550,7 +550,7 @@ describe('VC-8-05: capitalized.component, the review, final, ruleVersions and th
       'DISPOSAL_YEAR_TO_VERIFY',
       'HISTORICAL_RULE_TO_VERIFY',
       'SHARE_REDUCTION_SPLIT_TO_VERIFY',
-      'SUBSEQUENT_COST_OWNER_START_TO_VERIFY',
+      // VC-X-110 (E2): SUBSEQUENT_COST_OWNER_START_TO_VERIFY withdrawn.
       'SUBSEQUENT_COST_END_TO_VERIFY',
       'SUBSEQUENT_COST_SHORTER_LIFE_NOT_SUPPORTED',
       'REMAINING_USEFUL_LIFE_ENDED',
@@ -641,7 +641,7 @@ describe('VC-8-05: capitalized.component, the review, final, ruleVersions and th
     expect(v.review.open).toEqual([
       { code: 'DEPRECIATION_CHANGED_SINCE_RECORDED', count: 1 },
       { code: 'DEPRECIATION_SCHEDULE_NOT_RECORDED', count: 1 },
-      { code: 'SUBSEQUENT_COST_OWNER_START_TO_VERIFY', count: 1 },
+      { code: 'SUBSEQUENT_COST_END_TO_VERIFY', count: 1 },
     ]);
     expect(v.review.info).toEqual([{ code: 'ANSCHAFFUNGSNAHE_CAPITALIZED', count: 1 }]);
     expect(v.depreciation.assets.map((a) => [a.assetId, a.status, amount(a.amount), a.itemCount, a.recording?.state])).toEqual([

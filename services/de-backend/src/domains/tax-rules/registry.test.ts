@@ -272,16 +272,32 @@ describe('TAX_RULES (§58, §59)', () => {
         capitalizedItemReviewStates: ['USER_CONFIRMED', 'ADVISOR_CONFIRMED'],
         capitalizedItemAmount: 'GROSS_LINE_AMOUNT',
       });
-      // §59F (VC-X-38): the year follows the performance; the confirmed rule apart from the open reading.
+      // §59F (VC-X-38): the year follows the performance. VC-X-110 (E1, E2): work across a year end per year of origin
+      // from the evidenced state at 31 December; never before the owner's start, confirmed.
       expect(parameters.subsequentCostStart).toEqual({
         method: 'START_OF_YEAR',
         date: 'PERFORMANCE_UNTIL',
         performanceRequired: true,
-        spansYearEnd: 'NOT_COMPUTABLE',
+        spansYearEnd: {
+          method: 'YEAR_END_PROGRESS',
+          pointDay: '12-31',
+          estimatedPoints: 'NOT_EVIDENCED',
+          rounding: 'CUMULATIVE_HALF_UP_PER_OWNER_PART',
+          missing: 'NOT_COMPUTABLE',
+          legalBasis: 'R 7.4 Abs. 9 Satz 1 und 3 EStR; § 255 Abs. 2 HGB',
+          source:
+            'Steuerrecherche 2026-12-18, E1 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18); Entscheidung des Projektinhabers, 2026-12-18',
+        },
         exemptTaxCategories: ['LOAN_INTEREST', 'FINANCING_COSTS'],
         verified: true,
         legalBasis: 'R 7.4 Abs. 9 S. 3 EStR; Prüfbericht 2026-11-01, Frage 5 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01)',
-        notBeforeOwnerStart: { value: true, verified: false, source: 'api-design §59F (reading of this spec, not confirmed)' },
+        notBeforeOwnerStart: {
+          value: true,
+          verified: true,
+          source:
+            'Steuerrecherche 2026-12-18, E2 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18); Entscheidung des Projektinhabers, 2026-12-18',
+          legalBasis: '§ 7 Abs. 1 Satz 4, Abs. 4 EStG; R 7.4 Abs. 1–2, Abs. 9 Satz 3 EStR; § 11c Abs. 1 EStDV',
+        },
       });
       expect(parameters.subsequentCostRate).toMatchObject({ rate: 'OWNER_PURCHASE_RATE' });
       expect(parameters.subsequentCostEnd).toEqual({

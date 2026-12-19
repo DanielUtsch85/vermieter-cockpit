@@ -130,8 +130,8 @@ describe.skipIf(databaseUrl === undefined)('the AfA in the tax-year view: the ad
       'HISTORICAL_RULE_TO_VERIFY',
       'SHARE_REDUCTION_SPLIT_TO_VERIFY',
       'OWNER_WITHOUT_ACQUISITION',
-      // §59F (VC-X-38): SUBSEQUENT_COST_START_TO_VERIFY withdrawn; the open reading and the missing performance added.
-      'SUBSEQUENT_COST_OWNER_START_TO_VERIFY',
+      // §59F (VC-X-38): SUBSEQUENT_COST_START_TO_VERIFY withdrawn; the missing performance added. VC-X-110 (E2):
+      // SUBSEQUENT_COST_OWNER_START_TO_VERIFY withdrawn too.
       'PERFORMANCE_DATE_MISSING',
       'PERFORMANCE_SPANS_YEAR_END',
       'SUBSEQUENT_COST_END_TO_VERIFY',
