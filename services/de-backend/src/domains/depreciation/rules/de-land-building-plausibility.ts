@@ -9,11 +9,13 @@ import type { BusinessDate, RuleVersion } from '../../../shared/index.js';
  * `ruleVersions` and not in a recorded version's inputs; the flag names it in `details.rule`. Pinned on its own in
  * `frozen-rules.test.ts`.
  *
- * The threshold of 10 percentage points is the **provisional default** of question 2, explicitly **not a legal
- * threshold** (the tax review names none; `landShareDeviationVerified: false`). The tax advisor is asked for a number
- * (`docs/germany/beratungsfragen.md` §2). An answer that arrives before the first enablement of stage 1 is worked into
- * this version in place, as §60 open question 11 allows for the AfA rules (the pin updated explicitly); after it, the
- * answer is `@2`.
+ * The threshold of 10 percentage points (warning from ten points inclusive) is an **internal reason to review**, never a
+ * legal threshold or tolerance. `landShareDeviationVerified: true` (in place, 2026-12-18, before the first enablement of
+ * stage 1, as §60 open question 11 allows; the pin updated explicitly) means **confirmed as a reason to review**: the tax
+ * research of 2026-12-18, S-B4 (Frage 17), confirmed orally by the tax advisor on 2026-12-18 to the document with
+ * checksum 60add355… (laut Projektinhaber), calls a deviation of more than ten points defensible as a reason to review;
+ * DE warns from ten inclusive (Entscheidung des Projektinhabers, 2026-12-18; api-design §58T). It does **not** mean
+ * „Rechtsgrenze“: the law names no threshold. Before (provisional, question 2): `false`.
  */
 export const DE_LAND_BUILDING_PLAUSIBILITY_V1: RuleVersion<LandBuildingPlausibilityParameters> = {
   ruleCode: LAND_BUILDING_PLAUSIBILITY,
@@ -24,11 +26,12 @@ export const DE_LAND_BUILDING_PLAUSIBILITY_V1: RuleVersion<LandBuildingPlausibil
   effectiveTo: null,
   parameters: {
     landShareDeviation: '0.10',
-    landShareDeviationVerified: false,
+    // Confirmed as a reason to review (B4, 2026-12-18), not a legal tolerance; see the comment above.
+    landShareDeviationVerified: true,
     directions: ['LAND_SHARE_LOWER', 'LAND_SHARE_HIGHER'],
     notCheckedMethods: ['PURCHASE_CONTRACT', 'OTHER'],
     closingReviewStates: ['ADVISOR_CONFIRMED'],
   },
   source:
-    'api-design §58T; Prüfbericht 2026-11-01, Frage 17 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); Entscheidung des Projektinhabers, 2026-11-06 (Fragen 1 bis 10; Schwelle vorläufig, beratungsfragen.md §2)',
+    'api-design §58T; Prüfbericht 2026-11-01, Frage 17 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); Entscheidung des Projektinhabers, 2026-11-06 (Fragen 1 bis 10; Schwelle vorläufig, beratungsfragen.md §2); in place 2026-12-18: landShareDeviationVerified true, als Prüfanlass bestätigt, keine gesetzliche Toleranz (Steuerrecherche 2026-12-18, B4, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-18)',
 };

@@ -251,10 +251,10 @@ describe('GET /tax-rules (§58)', () => {
     ]);
     expect(list.items[3]?.versions[0]).toMatchObject({ effectiveFrom: '2004-01-01', parameters: { thresholdPercent: 15, windowYears: 3 } });
     expect(list.items[8]?.versions[0]).toMatchObject({ effectiveFrom: '2000-01-01', legalBasis: '§ 9 Abs. 1, § 11 Abs. 2 EStG; BFH IX R 19/24' });
-    // VC-X-44 (§58T): the plausibility threshold, provisional.
+    // VC-X-44 (§58T): the plausibility threshold, confirmed as a reason to review on 2026-12-18 (not a legal tolerance).
     expect(list.items[7]?.versions[0]).toMatchObject({
       effectiveFrom: '2006-01-01',
-      parameters: { landShareDeviation: '0.10', landShareDeviationVerified: false },
+      parameters: { landShareDeviation: '0.10', landShareDeviationVerified: true },
     });
     // VC-X-36 (§59E): Bauzeitzinsen.
     expect(list.items[6]?.versions[0]).toMatchObject({ effectiveFrom: '2000-01-01', parameters: { capitalizedRequiresRecord: true } });

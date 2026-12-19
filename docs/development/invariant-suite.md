@@ -1200,6 +1200,16 @@ The owner's decisions of 2026-12-15 on §59I (Entscheidung des Projektinhabers, 
 | **The field at the boundary and in the database (0080):** 1900–2999; `422 FIRST_OPEN_YEAR_OUT_OF_RANGE` outside the contract year … current year + 1, nothing written; a change resets the review state; `up` / `down` refused as stated; no backfill | FOY; SLE |
 | **Recorded versions:** `firstOpenYear` and a late document's date in the stored inputs and the fingerprint from the first year; read back, they recompute the entries | SOY; SVR; FRZ (the pinned hashes, explicitly updated) |
 
+## 53B. Two rule pins changed in place on 2026-12-18 (Fundstelle and threshold; owner-decisions §9)
+
+Entscheidung des Projektinhabers, 2026-12-18 (`docs/development/owner-decisions.md` §9, „The open points of #524“); the tax research of 2026-12-18, S-B1c and S-B4, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18 (`docs/germany/steuerrecherche-2026-12-18.md`). Both before their freeze point, so in place; no figure changes. `FRZ` = `infrastructure/hashing/frozen-rules.test.ts`, `TCR` = `api/tax-classification-reads.test.ts`, `QPU` = `query-parameters-unchanged.e2e.test.ts`.
+
+| Invariant | Tests |
+|---|---|
+| **`DE_ANSCHAFFUNGSNAHE@1` pinned at `cc6c1494…f2c2`** (geändert am 18.12.2026, Grund: Fundstelle): `performance.legalBasis` „§ 6 Abs. 1 Nr. 1a EStG (Durchführung der Maßnahme); BMF 26.01.2026, BStBl I S. 272, Rn. 54–68 (ersetzt BMF 20.10.2017)“; with the old Fundstelle the copy rebuilds to the former pin `7cbb166d…5eae`; every earlier counter-check rebuilds its pin with the old Fundstelle | FRZ "counter-checks on a copy of the check rule (2026-12-18) …" and the four earlier counter-checks of the rule |
+| **`DE_LAND_BUILDING_PLAUSIBILITY@1` pinned at `eec408d2…3a2c`** (geändert am 18.12.2026, Grund: Schwelle als Prüfanlass bestätigt): `landShareDeviationVerified: true`, the threshold `0.10` and `≥` unchanged, the change note in `source`; with `false` and without the note the copy rebuilds to the former pin `7d8049fd…cef5`; `false` on a copy moves the hash. „Verified“ means confirmed as a reason to review, never a legal tolerance | FRZ "counter-checks on a copy of the plausibility rule (2026-12-18) …", "counter-checks on a copy of the plausibility rule (§58T) …"; TCR (the rules read shows `true`) |
+| **The rules read answers the new content, nothing else changes:** the record of VC-X-61 differs only in `/tax-rules` by the two strings and the note (edited explicitly); every other answer byte for byte as before | QPU |
+
 ## Keeping this current
 
 A new invariant gets a schema-level test when the schema can express it, a
