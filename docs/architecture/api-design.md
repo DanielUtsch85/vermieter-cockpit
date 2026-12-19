@@ -16430,7 +16430,7 @@ Implemented with migration **0062: merge after #251 (VC-X-41 Part 2, 0061)**; Ky
 
 ### Amendment: work across a year end, and the owner's start (VC-X-110, specified and decided)
 
-**Status:** specified on 2026-12-19; **decided on 2026-12-19**, all seven questions as proposed ("Decided" at the end of this subsection). Not implemented. It is pull request 3 of the order the owner decided on 2026-12-18 (`docs/development/owner-decisions.md` §9; [`germany/steuerrecherche-2026-12-18.md`](../germany/steuerrecherche-2026-12-18.md), S-E1 and S-E2). Productive recording stays disabled and no stage is released; nothing here enables either.
+**Status:** specified on 2026-12-19; **decided on 2026-12-19**, all seven questions as proposed ("Decided" at the end of this subsection). **Open question 8** (a partially treated item, added after the decision on the review of 2026-12-19) is not decided; until it is, such an item stays not computable as today (item 13). Not implemented. It is pull request 3 of the order the owner decided on 2026-12-18 (`docs/development/owner-decisions.md` §9; [`germany/steuerrecherche-2026-12-18.md`](../germany/steuerrecherche-2026-12-18.md), S-E1 and S-E2). Productive recording stays disabled and no stage is released; nothing here enables either.
 
 **What it amends:** in this section, "Capitalised items start in the year of completion" (the bullets "A period across a year end" and "The confirmed rule and the open reading"), "The rules, in place" (`subsequentCostStart` of `DE_AFA_BUILDING_LINEAR@1`/`@2`), "Recorded versions and the fingerprint" (the stored inputs), and the decisions 239-3 and 239-5 of "Still open (owner)". The two questions 239-3 and 239-5 of `docs/germany/beratungsfragen.md` §4 are answered by E1 and E2 and marked answered there (open question 7, decided as proposed).
 
@@ -16442,6 +16442,7 @@ Implemented with migration **0062: merge after #251 (VC-X-41 Part 2, 0061)**; Ky
 - The items of a separate asset (§59B, §59H) and interest (`exemptTaxCategories`) are not affected. §59H's `ADDITION_OWNER_START_TO_VERIFY` (beratungsfragen.md §11) stays open; it is not this section's flag.
 - Money: an item's yearly parts sum to its amount exactly, per owner part and in total; no figure is estimated by DE.
 - The record command keeps refusing a run whose item is not computable (`409 SCHEDULE_NOT_COMPLETE`).
+- An item of a partially treated classification (`partialTreatment`, VC-X-38 Part 2) across a year end stays not computable exactly as today (item 13, open question 8).
 
 #### The decided basis (verbatim)
 
@@ -16490,6 +16491,10 @@ Entscheidung des Projektinhabers, 2026-12-18 (the owner's decision file on the t
 11. **Stored inputs:** a component of `PERFORMANCE_YEAR_END_PROGRESS` stores its year parts (`year`, `through`, the share as numerator and denominator) and the amount used, so `computeSchedule(storedInputs)` re-derives the same parts; the input fingerprint covers them from the first part's year. A superseding classification with another point at 31 December changes the fingerprint from the earlier of the two first years (`INPUTS_CHANGED`). 0058's CHECK is widened to the new `start_date_source`, with `start_date` the first point's day.
 12. **Stage:** such an item raises `CAPITALIZED_ITEM` (stage 2) as any building item; no new criterion (open question 5).
 
+**A partially treated item (added after the decision; open question 8)**
+
+13. **Not computed by items 1–7.** An item whose classification has `partialTreatment` (VC-X-38 Part 2) enters with only its `CAPITALIZED` part, the work up to the window's end `W` (`domains/taxation/capitalized-items.ts`: `partAmountOf(meaning.treatmentParts, 'CAPITALIZED')`), while its performance is the whole classification's, beyond `W`. Item 2's share on the whole amount used would put a wrong amount into each year (the example in "Edge cases"), and item 1 would ask for year ends after `W` that mean nothing for the capitalised part. Until open question 8 is decided, such an item across a year end stays **not computable exactly as today**: `PERFORMANCE_SPANS_YEAR_END` with `details: { from, until, classificationId }` only (no `missingYearEnds`, no `estimatedYearEnds`), in every year, amounts `null`. Within one calendar year it is computed as today.
+
 #### Edge cases (proposal)
 
 - A period from 2027-10-01 to 2028-03-31 with a point at 2027-12-31: two parts, 2027 and 2028, both from January of their year.
@@ -16499,6 +16504,7 @@ Entscheidung des Projektinhabers, 2026-12-18 (the owner's decision file on the t
 - An owner who acquires on 2027-07-01 for work 2027-10-01 to 2028-03-31: the 2027 part from July 2027 (6/12), the 2028 part from January 2028; no flag.
 - An owner who sells on 2028-06-30: both parts belong to the owners on the share date (§58C, unchanged), each ending with that owner's pool.
 - A period over more than five year ends cannot have the points (0–5): not computable, listed (open question 6).
+- A partially treated item (item 13): work 2028-11-01 to 2029-04-30, amount used 9,000.00, evidenced points 3,000.00 at 2028-12-31 and 6,000.00 at the window's end `W` in March 2029; the capitalised part is 6,000.00. It stays not computable (`PERFORMANCE_SPANS_YEAR_END`, `details: { from, until, classificationId }`), although it has the point at 31 December. Item 2 on the whole amount would give 2,000.00 for 2028 and 4,000.00 for 2029, against the evidenced 3,000.00 and 3,000.00; open question 8's proposal gives the evidenced figures.
 
 #### Effect on existing data, clients and tests
 
@@ -16513,6 +16519,7 @@ Entscheidung des Projektinhabers, 2026-12-18 (the owner's decision file on the t
 - `frozen-rules.test.ts`: the new pins and the counter-checks of item 10; `registry.test.ts`; the `/tax-rules` golden entry.
 - Recorded versions (DB, with the switch on in test-only construction): a version of such an item stores and re-derives the parts; a superseding classification with another point at 31 December shows `INPUTS_CHANGED` from the right year; the widened CHECK refuses a mismatching start date and accepts the right one (counter-check); `down` of the migration refuses while a version stores a year part.
 - The record command still refuses `PERFORMANCE_SPANS_YEAR_END` (`409 SCHEDULE_NOT_COMPLETE`).
+- A partially treated item (item 13): the edge case above stays not computable with today's details, although it has its point at 31 December; within one year it is computed as today.
 - The owner's two checks ("Decided"): an owner from 2027-07-01 with work 2027-10 to 2028-03 gets exactly 6/12 for the 2027 part; a superseding classification with another point at 31 December changes the fingerprint from the earlier of the two first years.
 
 #### Mutations (each alone must turn a test red)
@@ -16528,6 +16535,7 @@ Entscheidung des Projektinhabers, 2026-12-18 (the owner's decision file on the t
 9. `notBeforeOwnerStart.verified` left `false` (the frozen-rule pin).
 10. `missingYearEnds` without the estimated year end, or `estimatedYearEnds` empty when one is estimated.
 11. The year parts left out of the stored inputs or the fingerprint.
+12. A partially treated item across a year end computed (item 13): the share taken on the whole performance instead of the capitalised part.
 
 #### Migration
 
@@ -16546,6 +16554,7 @@ With the code pull request (CHANGELOG, Changed): building items whose work spans
 5. **The stage.** **Proposal:** no new criterion; such an item is a building's capitalised item, stage 2, under the confirmed rule (E1). **Alternative:** a new criterion `CAPITALIZED_ITEM_YEAR_PARTS` at stage 3 until a real case has been walked through.
 6. **More than five year ends.** **Proposal:** keep 0–5 points; a measure over more than five year ends stays not computable and is listed. **Alternative:** raise the limit (the check's points and the items' points are the same field, so the API and the check change too).
 7. **beratungsfragen.md §4, 239-3 and 239-5.** **Proposal:** marked answered in this pull request („beantwortet durch die Steuerrecherche vom 18.12.2026, E1 und E2; mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18“), with what the software will do and „umgesetzt mit VC-X-110“ added by the code pull request. **Alternative:** leave them as they are until the code is merged.
+8. **A partially treated item across a year end** (added after the decision of 2026-12-19, on the review of 2026-12-19; item 13). Its capitalised part is the work up to the window's end `W`; its performance runs beyond `W`. **Proposal:** normalise to the capitalised part: `cₖ = min(amount(Dₖ), amount(W)) / amount(W)`, where `amount(W)` is the evidenced amount at `W` that VC-X-38 Part 2 already derives the part from; only the year ends before `W` are required (`Yₙ` is the year of `W`); everything else as items 2–7. In the example it gives 3,000.00 for 2028 and 3,000.00 for 2029, the evidenced figures. It is a pull request of its own after the code of VC-X-110 (spec amendment and code), so the code of items 1–12 is not held up. **Alternative:** keep such items not computable for good and list them; the person then splits the classification by hand. Until decided: item 13.
 
 #### Decided (Entscheidung des Projektinhabers, 2026-12-19)
 
@@ -16563,7 +16572,7 @@ All seven questions **as proposed**. The owner's words (verbatim):
 >
 > Zwei Prüfpunkte für den Code-PR, keine Spec-Änderung: Der Randfall „Erwerb 01.07.2027, Arbeiten 10/2027 bis 03/2028“ muss für den Anteil 2027 genau 6/12 ergeben, das ist das E2-Beispiel. Und der Fingerprint muss sich ab dem früheren der beiden ersten Jahre ändern, wenn eine ersetzende Klassifikation einen anderen 31.12.-Punkt trägt (Punkt 11), mit Test.
 
-So the rule items 1–12 stand as written. Question 7 is done in this pull request (`docs/germany/beratungsfragen.md` §4, 239-3 and 239-5); the code pull request adds „umgesetzt mit VC-X-110“ there.
+So the rule items 1–12 stand as written. Question 8 came up after this decision (the review of 2026-12-19) and is open; until it is decided, item 13 keeps a partially treated item as today. Question 7 is done in this pull request (`docs/germany/beratungsfragen.md` §4, 239-3 and 239-5); the code pull request adds „umgesetzt mit VC-X-110“ there.
 
 **Two checks for the code pull request** (the owner's, no change of this specification), added to "Tests the implementation needs":
 - the edge case "an owner who acquires on 2027-07-01 for work 2027-10 to 2028-03": the 2027 part gives exactly 6/12 of its year's AfA (E2's example);
