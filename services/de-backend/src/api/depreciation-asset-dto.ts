@@ -22,6 +22,7 @@ import {
   SPECIAL_DEPRECIATIONS,
   USEFUL_LIFE_MAX_YEARS,
   USEFUL_LIFE_MIN_YEARS,
+  type AmendedItem,
   type ItemLink,
   type ItemRef,
   type PurchaseMethodAmendment,
@@ -196,7 +197,7 @@ const itemSourceType = zod3.transform(z.string(), (value, ctx) => {
   ctx.addIssue({ code: 'custom', params: { code: value === 'DEPOSIT_CLOSING' ? 'NOT_ALLOWED' : 'INVALID_FORMAT' } });
   return z.NEVER;
 });
-/** §59H (VC-X-101): the link's role, `ACQUISITION_COST` when left out. */
+/** §59H (VC-X-101): the link's role; on create `ACQUISITION_COST` when left out, on amend the stored role. */
 const itemRole = zod3.transform(z.string(), (value, ctx) => {
   if ((ITEM_ROLES as readonly string[]).includes(value)) return value as ItemLink['role'];
   ctx.addIssue({ code: 'custom', params: { code: 'INVALID_FORMAT' } });
@@ -230,6 +231,14 @@ const items = zod3.array(item).superRefine((list, ctx) => {
 });
 export const itemsOf = (list: readonly z.infer<typeof item>[]): ItemLink[] =>
   list.map((i) => ({ sourceType: i.sourceType, sourceId: i.sourceId, sourcePosition: i.sourcePosition ?? null, role: i.role ?? 'ACQUISITION_COST' }));
+/** §59H: an amend's items; a role left out is passed as left out, so the stored role stays (owner 2026-12-19, #527 point 1). */
+export const amendedItemsOf = (list: readonly z.infer<typeof item>[]): AmendedItem[] =>
+  list.map((i) => ({
+    sourceType: i.sourceType,
+    sourceId: i.sourceId,
+    sourcePosition: i.sourcePosition ?? null,
+    ...(i.role === undefined ? {} : { role: i.role }),
+  }));
 
 /** The fields of each type (§59B): named on the other, they are `NOT_ALLOWED`. */
 const BUILDING_FIELDS = ['buildingCompletionYear', 'shorterUsefulLives', 'purchaseMethods'] as const;

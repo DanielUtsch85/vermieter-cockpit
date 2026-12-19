@@ -242,9 +242,12 @@ describe('POST /depreciation-assets with a separate asset (§59B)', () => {
       { sourceType: 'TRANSACTION_SPLIT', sourceId: SPLIT, sourcePosition: null, role: 'ACQUISITION_COST' },
       { sourceType: 'WEG_ASSESSMENT_USE', sourceId: USE, sourcePosition: 1, role: 'ADDITION' },
     ]);
-    // An amend's list is the whole list: a role left out is acquisition cost again.
-    expect((await post(base, `/depreciation-assets/${ASSET}/amend`, { items: [items[0]] }, { 'if-match': '"2"' })).status).toBe(200);
-    expect(amended[0]?.items).toEqual([{ sourceType: 'TRANSACTION_SPLIT', sourceId: SPLIT, sourcePosition: null, role: 'ACQUISITION_COST' }]);
+    // An amend passes a role left out as left out: the stored role stays (owner 2026-12-19, #527 point 1).
+    expect((await post(base, `/depreciation-assets/${ASSET}/amend`, { items }, { 'if-match': '"2"' })).status).toBe(200);
+    expect(amended[0]?.items).toEqual([
+      { sourceType: 'TRANSACTION_SPLIT', sourceId: SPLIT, sourcePosition: null },
+      { sourceType: 'WEG_ASSESSMENT_USE', sourceId: USE, sourcePosition: 1, role: 'ADDITION' },
+    ]);
     for (const role of ['addition', 'REPAIR', null, 1]) {
       expect(await fields(await post(base, '/depreciation-assets', { ...body, items: [{ ...items[0], role }] }))).toEqual([
         { field: 'items.0.role', code: 'INVALID_FORMAT' },

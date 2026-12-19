@@ -82,6 +82,7 @@ export type {
   AmendReviewState,
   AmendedField,
   AssetAmendPlan,
+  AmendedItem,
   AssetAmendment,
   AssetRead,
   AssetReviewState,

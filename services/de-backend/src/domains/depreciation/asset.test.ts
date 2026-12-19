@@ -413,6 +413,13 @@ describe('a separate asset (VC-8-03, §59B)', () => {
     // Back to acquisition cost: a change, but no written ADDITION; an unchanged ADDITION is not written again.
     const back = planAssetAmend(kitchen({ items: [split(SPLIT_1), addition(SPLIT_2)] }), { items: [split(SPLIT_1), split(SPLIT_2)] });
     expect([back.changedItems, writtenAdditions(back)]).toEqual([[{ item: split(SPLIT_2), change: 'ROLE_CHANGED', fromRole: 'ADDITION' }], []]);
+    // Owner 2026-12-19 (#527 point 1): a role left out keeps the stored one; a new item without role is acquisition cost.
+    const { role: _r1, ...bare2 } = addition(SPLIT_2);
+    const { role: _r2, ...bareUse } = addition(USE);
+    const kept = planAssetAmend(kitchen({ items: [split(SPLIT_1), addition(SPLIT_2)] }), { items: [split(SPLIT_1), bare2, bareUse] });
+    expect(kept.changedItems).toEqual([{ item: split(USE), change: 'ADDED' }]);
+    expect(kept.next.items.find((i) => i.sourceId === SPLIT_2)?.role).toBe('ADDITION');
+    expect(planAssetAmend(kitchen({ items: [addition(SPLIT_2)] }), { items: [bare2] }).changed).toBe(false);
     const same = planAssetAmend(kitchen({ items: [addition(SPLIT_2)] }), { items: [addition(SPLIT_2)], acquiredOn: day('2028-01-01') });
     expect([same.changedItems, writtenAdditions(same)]).toEqual([[], []]);
     // The role is part of the create fingerprint.

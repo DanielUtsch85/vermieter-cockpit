@@ -933,6 +933,7 @@ export type {
   StagedScheduleYear,
   VersionComponent,
   VersionEntry,
+  AmendedItem,
   ItemLink,
   ItemRef,
   OwnerYear,

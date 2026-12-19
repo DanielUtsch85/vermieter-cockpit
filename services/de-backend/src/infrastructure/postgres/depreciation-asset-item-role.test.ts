@@ -73,6 +73,14 @@ describe.skipIf(databaseUrl === undefined)('a link’s role (§59H, migration 00
       expect((await ctx.pool.query(`SELECT xmin::text AS x FROM depreciation_asset_item WHERE source_id = $1`, [base])).rows[0].x).toBe(xminBefore);
       const amendedAudit = (await audits(id)).filter((a) => a.action === 'AMENDED').at(-1);
       expect(amendedAudit?.metadata['changedItems']).toEqual([{ item: addition(split(sameYear)), change: 'ROLE_CHANGED', fromRole: 'ACQUISITION_COST' }]);
+      // A role left out keeps the stored ADDITION (owner 2026-12-19, #527 point 1): no ROLE_CHANGED, no write.
+      const { role: _r, ...bare } = addition(split(sameYear));
+      expect(await ctx.assets.amend(id, REALM, { items: [split(base), bare], description: 'Küche (synthetisch)' }, actor)).toMatchObject({
+        kind: 'AMENDED',
+        changed: true,
+      });
+      expect((await roles(id)).find((r) => r.source_id === sameYear)?.role).toBe('ADDITION');
+      expect((await audits(id)).filter((a) => a.action === 'AMENDED').at(-1)?.metadata['changedItems']).toBeUndefined();
       // A later change of acquiredOn is judged on read (rule 1), never refused here.
       expect(await ctx.assets.amend(id, REALM, { acquiredOn: day('2027-05-01') }, actor)).toMatchObject({ kind: 'AMENDED', changed: true });
       // And back: ADDITION → ACQUISITION_COST is never refused.

@@ -232,8 +232,12 @@ export interface AssetAmendment {
   readonly usefulLifeYears?: number;
   readonly usefulLifeBasis?: string;
   readonly acquiredOn?: BusinessDate;
-  readonly items?: readonly ItemLink[];
+  /** The whole list; an item without `role` keeps its stored role (Entscheidung des Projektinhabers, 2026-12-19, #527 point 1). */
+  readonly items?: readonly AmendedItem[];
 }
+
+/** §59H: an amend's item; `role` left out keeps the stored role, or is acquisition cost for a newly linked item. */
+export type AmendedItem = ItemRef & { readonly role?: ItemRole };
 
 export type EntryChange = 'ADDED' | 'CHANGED' | 'REMOVED';
 
@@ -334,7 +338,11 @@ export function planAssetAmend(current: DepreciationAsset, amendment: AssetAmend
   const usefulLifeYears = amendment.usefulLifeYears ?? current.usefulLifeYears;
   const usefulLifeBasis = amendment.usefulLifeBasis ?? current.usefulLifeBasis;
   const acquiredOn = amendment.acquiredOn ?? current.acquiredOn;
-  const items = amendment.items === undefined ? current.items : sortedItems(amendment.items);
+  // §59H (owner 2026-12-19): leaving `role` out never changes it; only an explicit role does.
+  const items =
+    amendment.items === undefined
+      ? current.items
+      : sortedItems(amendment.items.map((i): ItemLink => ({ ...i, role: i.role ?? current.items.find((c) => sameItem(c, i))?.role ?? 'ACQUISITION_COST' })));
   const changedItems: ChangedItem[] = [
     ...items.filter((i) => !current.items.some((c) => sameItem(c, i))).map((item): ChangedItem => ({ item, change: 'ADDED' })),
     ...current.items.filter((c) => !items.some((i) => sameItem(c, i))).map((item): ChangedItem => ({ item, change: 'REMOVED' })),
