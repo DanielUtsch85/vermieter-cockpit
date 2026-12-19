@@ -16783,9 +16783,9 @@ Part 2 as specified above, with the owner's decisions of 2026-11-02 on open ques
 
 ---
 
-# 59H. A Later Addition to an Einbauküche: Residual Value plus Addition over the Remaining Life (VC-X-101, specified: implementation blocked; migration at implementation)
+# 59H. A Later Addition to an Einbauküche: Residual Value plus Addition over the Remaining Life (VC-X-101, specified and decided, amended 2026-12-18: implementation released; migration at implementation)
 
-**Status:** **specified and decided (Entscheidung des Projektinhabers, 2026-12-15: open questions 1, 2 and 4–7 as proposed, 3 differs; "Decided" at the end of this section); implementation blocked.** The owner allowed the specification and blocked the code until a professional confirms the calculation in writing and the owner gives the go in chat (open question 6). This section is spec only. It changes no rule module, no pinned hash, no switch and no release stage. Until the confirmation and the owner's go, every later item of a separate asset stays as §59B computes it, flagged `LATER_ITEM_TO_VERIFY`.
+**Status:** **specified and decided (Entscheidung des Projektinhabers, 2026-12-15: open questions 1, 2 and 4–7 as proposed, 3 differs); amended on 2026-12-18 (Entscheidung des Projektinhabers, 2026-12-18: rule 1 (c) „Januar“ dropped, the code released; "Amended" at the end of this section); open question 8 decided (Entscheidung des Projektinhabers, 2026-12-19: as proposed, the flag open; "Decided … question 8" at the end of this section); not implemented.** The tax advisor confirmed the calculation orally on 2026-12-18, to the research document with checksum `60add355…65fc5` (S-C1 „Trifft zu“; S-C2 „Trifft nicht zu“, corrected: an addition counts from the start of its year in whatever month it comes), as the owner reports (`docs/germany/steuerrecherche-2026-12-18.md`). The owner gave the code go on the same day: this spec pull request first, then the code pull request with the migration for `role`. This section is still spec only. It changes no rule module, no pinned hash, no switch and no release stage. Until the code pull request is merged, every later item of a separate asset stays as §59B computes it, flagged `LATER_ITEM_TO_VERIFY`.
 
 **What it amends:** §59B ("Its schedule", "An item dated in a later calendar year than `acquiredOn`", and open question 5 as decided on 2026-10-31), for one case only. **Unchanged guarantees:**
 - an item in `acquiredOn`'s year, and every later item outside the case of rule 1, is computed exactly as §59B computes it today;
@@ -16803,7 +16803,13 @@ The owner on 2026-12-15, on P8 of the tax research of 2026-12-15 (`docs/germany/
 
 The research behind it is not a professional confirmation (the owner on 2026-12-15: „Recherche, keine Fachbestätigung“). Its R-C4 reads: if an addition must be capitalised, becomes part of the existing kitchen and leaves the remaining useful life unchanged, „ist die Verteilung von Restbuchwert und Zugang über die Restnutzungsdauer ein plausibler Ansatz“, with the example 4,000 € + 2,000 € over four remaining years = 1,500 € a year for an addition at the start of a year. Its own limit: „Bei einem unterjährigen Zugang ist die zeitliche Behandlung zusätzlich zu prüfen.“ The confirmed basis (Prüfbericht 2026-11-01, questions 12 and 13, `verification-checklist.md` B8) only covers the kitchen as one movable asset over ten years from the month of acquisition, and the rule that an essential addition is a subsequent acquisition cost. It does not cover how that cost is depreciated.
 
-### As the code stands (main 6c87753; paths relative to `services/de-backend/src/`)
+The owner's decision of 2026-12-18 on block C of the research document of 2026-12-18 (`docs/germany/steuerrecherche-2026-12-18.md` S-C1, S-C2; recorded in `docs/development/owner-decisions.md` §9):
+
+> - **C1 „Trifft zu“:** Rechenweg (R + Z) / M ab Januar bestätigt, Ende unverändert.
+> - **C2 „Trifft nicht zu“ (Zugang erst ab Zugangsmonat):** Nachträgliche AK/HK desselben Wirtschaftsguts zählen bei der Jahres-AfA ab Jahresbeginn (R 7.4 Abs. 9 S. 1 und 3 EStR), auch bei Zugang im Oktober: (4.000 + 2.000) / 48 = 125 €/Monat für das ganze Jahr. **Entscheidung:** §59H Regel 1 (c) („Januar“) entfällt. Im Geltungsbereich ist jeder Zugang mit `role: ADDITION`, dessen maßgebliches Datum in einem späteren Kalenderjahr `Y` als `acquiredOn` liegt, unabhängig vom Monat; Rechnung ab Januar `Y` wie Regel 2. Randfälle anpassen: „Installed 2031-02-01“ und „Invoiced in January, installed in February“ sind jetzt im Geltungsbereich. Mutation 3 wird zu „Zugang erst ab Zugangsmonat gerechnet“ (muss rot werden). `LATER_ITEM_TO_VERIFY` bleibt nur noch für Zugänge ohne `role: ADDITION`, nach Ablauf (C4) und bei nicht berechenbarem `R`. Flag `LATER_ADDITION_RESIDUAL_METHOD` mit `legalBasis` „R 7.4 Abs. 9 S. 1, 3 EStR; Bestätigung 18.12.2026“. **Umsetzung freigegeben:** Spec-PR zuerst, dann Code (Migration für `role`), Freigabe durch den Projektinhaber am 18.12.2026 („Code-Go“).
+> - **C4 „Einzelfall“** (Zugang bei Restwert null): bleibt `ADDITION_AFTER_EXHAUSTION` + `LATER_ITEM_TO_VERIFY`, nicht gerechnet.
+
+### As the code stands (main d0a0037; paths relative to `services/de-backend/src/`)
 
 - `domains/depreciation/schedule-items.ts`: every item of a `SEPARATE_ASSET` starts at the month of `acquiredOn` (`startDateSource: 'ACQUIRED_ON'`, `method: 'MONTH_OF_ACQUISITION'`) and runs as its own series over `12 · usefulLifeYears` months (§59B "As implemented" 13: "a separate asset is never pooled"). An item dated in a later calendar year than `acquiredOn` is flagged `LATER_ITEM_TO_VERIFY` with `details: { date, acquiredOn }`.
   - So a later addition today is depreciated as if bought with the kitchen: its months before its own date are part of its series.
@@ -16811,31 +16817,38 @@ The research behind it is not a professional confirmation (the owner on 2026-12-
 - `domains/depreciation/rules/de-afa-movable-linear.ts`: `DE_AFA_MOVABLE_LINEAR@1` has `basis.laterItems: { verified: false }` and no parameter for a method of later items.
 - `domains/depreciation/recording-stage.ts`: a later item (`isLater`: a later calendar year than `acquiredOn`, or an unknown date) raises every component of the asset by `MOVABLE_ASSET_LATER_ADDITION` (stage 3, §60A).
 - The link between an asset and an item (`depreciation_asset_item`, migration 0051) carries no attribute that says what the item is for the asset.
+- `domains/depreciation/item-part.ts`: an owner's part of an item starts no earlier than the owner's tenure (`notBeforeOwnerStart`, the month of `tenureFrom`); for a building's later cost the move is flagged `SUBSEQUENT_COST_OWNER_START_TO_VERIFY` (§59F open question 11). A separate asset's item starts at `acquiredOn`, before any later owner's tenure, so the case does not arise for it today.
 
 ### The rule (proposal)
 
 1. **The case.** An item of a `SEPARATE_ASSET` is an **addition in scope** when all of these hold:
    - (a) the user has marked its link `role: ADDITION`, meaning „becomes part of the asset“ (question 1);
    - (b) its **decisive date** lies in a later calendar year `Y` than `acquiredOn`. The decisive date is the end of the performance (`performance.until`: delivery and installation) when it is recorded, else the item's date with the open flag **`ADDITION_PERFORMANCE_DATE_MISSING`** („Leistungsdatum nicht erfasst“, `details: { itemId, date }`) (question 3, decided 2026-12-15);
-   - (c) its decisive date lies in **January** of `Y`. „Jahresbeginn“ means January of the year of the addition; every later month stays `LATER_ITEM_TO_VERIFY`, because the start-of-year fiction is not established for movable assets (question 2, decided 2026-12-15);
+   - (c) *dropped on 2026-12-18* (S-C2): the month of the decisive date within `Y` does not matter. (Until then: January of `Y` only, question 2 as decided on 2026-12-15.) The letters (d) and (e) keep their names;
    - (d) the asset's `usefulLifeYears` is unchanged. DE has no input for a re-estimated remaining life (P6 as decided on 2026-12-15), so (d) always holds;
    - (e) the asset is not exhausted on 1 January of `Y` (rule 3).
 
-   Any other later item, including one with `role: ADDITION` whose decisive date lies after January, stays as today: computed from `acquiredOn`, flagged `LATER_ITEM_TO_VERIFY`.
+   `LATER_ITEM_TO_VERIFY` stays only for a later item without `role: ADDITION`, for an addition after exhaustion (rule 3, S-C4) and for an owner part whose `R` is not computable (rule 3).
 
-   Rule 1 is judged **on every read**, not only when the link is set. If `acquiredOn`, the item's date or its performance change after the link was set, so that an `ADDITION` falls in `acquiredOn`'s year or outside January, rule 1 does not apply: in `acquiredOn`'s year the item counts as acquisition cost (as any item of that year), outside January it stays `LATER_ITEM_TO_VERIFY`. The amend of the asset or the item is not refused (review of #499).
+   Rule 1 is judged **on every read**, not only when the link is set. If `acquiredOn`, the item's date or its performance change after the link was set, so that an `ADDITION` falls in `acquiredOn`'s year, rule 1 does not apply: the item counts as acquisition cost (as any item of that year). If the decisive date moves to another later year, `Y` moves with it. The amend of the asset or the item is not refused (review of #499).
 2. **The calculation, per owner part** (§59B's parts; the addition's owners are those on its date, as for every item). The quantities:
    - `R` = the residual book value on 1 January of `Y` of the owner's part of the asset's other items. These are the items computed before `Y`: their basis less the AfA of every month before `Y`, as §59B computes it today;
    - `Z` = the owner's part of the addition;
    - `M` = the asset's remaining months on 1 January of `Y`: `12 · usefulLifeYears` less the months from `acquiredOn`'s month through December of `Y − 1`.
 
-   From January of `Y` on, the monthly amount of the owner's asset is `(R + Z) / M`, exact. Years are summed and rounded as §59A does, with the remainder in the last month. The asset ends in the same month as before, `M` months after December of `Y − 1`. Together the asset and the addition run as **one series from `Y` on**: the addition does not get a series of its own, and the other items' remaining months do not change. Since all items of a separate asset run linearly to the same last month, this one series equals the old items' remaining series plus a series `Z / M` for the addition from `Y` to the same end; the two readings differ at most by cents of rounding, and in neither example. What rule 2 rules out is a series of the addition over its own `12 · usefulLifeYears` months, whose end would move.
+   From January of `Y` on, **whatever the month of the decisive date**, the monthly amount of the owner's asset is `(R + Z) / M`, exact (R 7.4 Abs. 9 S. 1 und 3 EStR, S-C2: the subsequent cost counts in the year's AfA from the start of the year). An owner whose tenure begins within `Y` starts later (rule 2a). Years are summed and rounded as §59A does, with the remainder in the last month. The asset ends in the same month as before, `M` months after December of `Y − 1`. Together the asset and the addition run as **one series from `Y` on**: the addition does not get a series of its own, and the other items' remaining months do not change. Since all items of a separate asset run linearly to the same last month, this one series equals the old items' remaining series plus a series `Z / M` for the addition from `Y` to the same end; the two readings differ at most by cents of rounding, and in neither example. What rule 2 rules out is a series of the addition over its own `12 · usefulLifeYears` months, whose end would move.
+2a. **An owner whose tenure begins within `Y`** (open question 8, decided 2026-12-19). The parts of the addition are the owners' on its decisive date, as for every item. For an owner whose tenure begins after 1 January of `Y` and on or before the decisive date:
+   - `R` = 0: that owner's part of the older items lies in the owner's own purchase, not in this asset's series;
+   - the owner's `Z` runs from the month the tenure begins (never before), over the months left from there to the unchanged last month `L`: `Z / (M − m)`, where `m` is the number of months of `Y` before that month;
+   - that part carries the **open** flag **`ADDITION_OWNER_START_TO_VERIFY`** (`details: { year, ownerStart, ownerPartyId }`, text „Beginn mit dem Eigentumserwerb im Ergänzungsjahr; für bewegliche Wirtschaftsgüter nicht bestätigt (vgl. E2 vom 18.12.2026 für Gebäude).“), and only that owner's years from `Y` are `PROVISIONAL` for it. The parts of the other owners are untouched.
+
+   An owner whose tenure began on or before 1 January of `Y` computes from January (rule 2). An owner who left before the decisive date has no part of `Z`; an owner whose tenure begins after the decisive date has none either. Several owners compute side by side: two owners since January and one from July give two parts from January and one from July, all with the same `L`.
 3. **Not computable in scope:**
    - `M ≤ 0` (the asset was exhausted before `Y`): the addition is computed as today, with `LATER_ITEM_TO_VERIFY` and the new reason `ADDITION_AFTER_EXHAUSTION` (informative). Whether it starts a new asset is the advisor's question;
-   - an owner part with `R` not computable in a year before `Y` (`NOT_CALCULABLE` by §59A's reasons): that owner's years from `Y` are `NOT_CALCULABLE` with `ADDITION_RESIDUAL_NOT_CALCULABLE`.
-4. **Two additions** in January of the same year form one `Z`. An addition in a later year's January starts from that year's `R` (which then includes the earlier addition) and `M`.
-5. **Flags:** an addition in scope carries `LATER_ADDITION_RESIDUAL_METHOD` (informative), with `details: { year, residual, addition, remainingMonths, legalBasis }`, instead of `LATER_ITEM_TO_VERIFY`. Until the professional's confirmation is noted under `docs/germany/` (as in `freigabe-afa-erfassung.md` "How a stage is released" 3), this section is **not implemented** (question 6). The flag then needs no open state of its own.
-6. **The rule:** `DE_AFA_MOVABLE_LINEAR` gains `basis.laterItems.addition: { method: 'RESIDUAL_PLUS_ADDITION_OVER_REMAINING_LIFE', month: 'JANUARY', legalBasis }`, and `laterItems.verified` stays `false` for every other later item (question 5 decides the version).
+   - an owner part with `R` not computable in a year before `Y` (`NOT_CALCULABLE` by §59A's reasons): that owner's years from `Y` are `NOT_CALCULABLE` with `ADDITION_RESIDUAL_NOT_CALCULABLE`, and the addition keeps `LATER_ITEM_TO_VERIFY`.
+4. **Two additions** in the same calendar year `Y` form one `Z`, whatever their months. An addition in a later year starts from that year's `R` (which then includes the earlier addition) and `M`.
+5. **Flags:** an addition in scope carries `LATER_ADDITION_RESIDUAL_METHOD` (informative), with `details: { year, residual, addition, remainingMonths, legalBasis }` and `legalBasis` „R 7.4 Abs. 9 S. 1, 3 EStR; Bestätigung 18.12.2026“, instead of `LATER_ITEM_TO_VERIFY`. The confirmation is noted under `docs/germany/` (`steuerrecherche-2026-12-18.md` S-C1, S-C2: oral, to the document with checksum, as the owner reports), so the flag needs no open state of its own.
+6. **The rule:** `DE_AFA_MOVABLE_LINEAR` gains `basis.laterItems.addition: { method: 'RESIDUAL_PLUS_ADDITION_OVER_REMAINING_LIFE', from: 'START_OF_ADDITION_YEAR', legalBasis }`, and `laterItems.verified` stays `false` for every other later item. In place in `@1` (question 5 as decided): its `ruleVersionHash` changes, and the pin in `frozen-rules.test.ts` moves in the same commit with the hash before in its comment (`tax-rule-change`), as in #525.
 7. **The stage:** `MOVABLE_ASSET_LATER_ADDITION` (stage 3) applies to an addition in scope as to any later item (question 7).
 
 ### Edge cases (proposal)
@@ -16845,12 +16858,17 @@ The research behind it is not a professional confirmation (the owner on 2026-12-
   - 2031–2036: **840.00** a year;
   - 2037: 3 months, 210.00; the last month is 2037-03, unchanged;
   - total from 2031: 5,250.00 = `R` + `Z`.
-- **Installed 2031-02-01:** out of scope (rule 1 (c)): as today, `LATER_ITEM_TO_VERIFY`.
-- **Invoiced in January, installed in February** (item date 2031-01-20, `performance.until` 2031-02-03): out of scope, the decisive date is February. **Invoiced in February for a January installation:** in scope.
+- **Synthetic example 3** (S-C2, the research's numbers): example 1, but the addition of 2,000.00 is delivered and installed on **2033-10-15**. In scope: 2033–2036 (4,000.00 + 2,000.00) / 48 = 125.00 a month for **all of 2033**, 1,500.00 a year, the same figures as example 1. Counting only from October (mutation 3) would give 1,153.85 in 2033 instead: 750.00 for January to September, then (3,250.00 + 2,000.00) / 39 from October.
+- **Installed 2031-02-01** (example 2's kitchen): in scope since 2026-12-18; the same figures as example 2 (840.00 a year from 2031, the last month 2037-03).
+- **Invoiced in January, installed in February** (item date 2031-01-20, `performance.until` 2031-02-03): in scope, `Y` = 2031. **Invoiced in February for a January installation:** in scope as well.
+- **Performance across a year end** (`performance.from` 2031-12-15, `performance.until` 2032-01-10): the decisive date is the end, `Y` = 2032.
 - **No performance recorded, item dated 2031-01-08:** in scope on the item's date, with the open `ADDITION_PERFORMANCE_DATE_MISSING`.
-- **Changed after linking:** `acquiredOn` moved to 2031-01-02, or the performance moved to March: rule 1 no longer applies on the next read (rule 1, last paragraph).
+- **Changed after linking** (example 2's addition of 2031-01-08): `acquiredOn` moved to 2031-01-02, or the performance moved back into `acquiredOn`'s year: rule 1 no longer applies on the next read, the item counts as acquisition cost. The performance moved to March 2031: still in scope, the same figures. Moved into 2032: in scope with `Y` = 2032 (rule 1, last paragraph).
 - **`role: ADDITION` on an item in `acquiredOn`'s year:** refused on the link (`400 VALIDATION_ERROR`, `ADDITION_IN_ACQUISITION_YEAR`). That item is acquisition cost.
-- **Owners:** A `3/5`, B `2/5` on both dates: each part as in the examples, A 3/5 and B 2/5 of each figure. An owner who joined between `acquiredOn` and `Y` has `R` 0 for the asset and `Z` for the addition: `Z / M`.
+- **Owners:** A `3/5`, B `2/5` on both dates: each part as in the examples, A 3/5 and B 2/5 of each figure. An owner who joined between `acquiredOn` and 1 January of `Y` has `R` 0 for the asset and `Z` for the addition: `Z / M`.
+- **An owner who joins within `Y`, before the addition** (rule 2a; open question 8, decided 2026-12-19): example 2, B sells the 2/5 to C on 2031-07-01, the addition is installed on 2031-10-08. A: `R` 2,250.00, `Z` 900.00, 3,150.00 / 75 = 42.00 a month from 2031-01. B: no part of `Z`; B's part of the old items runs as today until B's exit. C: `R` 0, `Z` 600.00, from 2031-07 over the 69 months to 2037-03, 600.00 / 69 a month, with the open `ADDITION_OWNER_START_TO_VERIFY`; only C's part is `PROVISIONAL`, A's is untouched.
+- **An owner who joins after the addition:** as above, but C's tenure begins 2031-11-01: C has no part of `Z` (the parts are the owners' on the decisive date); A and B compute from January.
+- **Two owners since January, one from July:** A `2/5` and D `1/5` since before `Y`, C `2/5` from 2031-07-01, the addition installed 2031-10-08: A and D from 2031-01, C from 2031-07, all three to 2037-03; only C's part carries the open flag.
 - **A refund of an addition:** a series of its own, as §59B's refunds (not in scope).
 - **Voided or reclassified addition:** `LINKED_ITEM_NOT_CAPITALIZED` as today. `R` and `M` of the other items do not change.
 
@@ -16861,7 +16879,7 @@ The research behind it is not a professional confirmation (the owner on 2026-12-
 
 ### Tests the implementation needs
 
-- Both examples; February out of scope; the performance deciding over the item's date (both directions); a missing performance with `ADDITION_PERFORMANCE_DATE_MISSING`; a change of `acquiredOn` or of the performance after linking (rule 1 judged on read, the amend not refused); two additions in one January; additions in two Januaries; `M ≤ 0`; `R` not calculable; owners on both dates, and an owner who joined later; the role refused in `acquiredOn`'s year.
+- The three examples; February and October in scope with the full year `Y` (example 3); the performance deciding over the item's date (both directions); a performance across a year end; a missing performance with `ADDITION_PERFORMANCE_DATE_MISSING`; a change of `acquiredOn` or of the performance after linking (rule 1 judged on read, the amend not refused); two additions in one year in different months; additions in two years; `M ≤ 0`; `R` not calculable; owners on both dates, an owner who joined before `Y`, an owner who joins within `Y` before the addition (from the tenure's month, the open flag, only that part `PROVISIONAL`), one who joins after it (no part of `Z`), and two owners since January beside one from July; the role refused in `acquiredOn`'s year.
 - The flag swapped for an addition in scope and kept for every other later item.
 - The stage unchanged.
 - Property test: for random assets and additions in scope, the sum of every month from `Y` equals `R + Z` per owner part, and the last month is unchanged.
@@ -16871,14 +16889,17 @@ The research behind it is not a professional confirmation (the owner on 2026-12-
 
 1. `M` counted from January of `Y` instead of December of `Y − 1`.
 2. `R` taken at 31 December of `Y` instead of 1 January.
-3. February accepted as in scope.
+3. The addition computed only from the month of its decisive date instead of January of `Y` („Zugang erst ab Zugangsmonat gerechnet“, S-C2).
 4. The addition given a series of its own over `12 · usefulLifeYears` months from `Y` (its end moves).
 5. `LATER_ITEM_TO_VERIFY` kept on an addition in scope.
 6. The last month moved.
 7. `role: ADDITION` accepted in `acquiredOn`'s year.
 8. The item's date used although a performance is recorded.
 9. `ADDITION_PERFORMANCE_DATE_MISSING` left out when no performance is recorded.
-10. Rule 1 judged only when the link is set (a later change of `acquiredOn` keeps the addition in scope).
+10. Rule 1 judged only when the link is set (a later change of `acquiredOn` into the addition's year keeps the addition in scope).
+11. The `legalBasis` of `LATER_ADDITION_RESIDUAL_METHOD` left out or changed (the frozen rule's pin and the flag test).
+12. The part of an owner whose tenure begins within `Y` computed from January of `Y` (rule 2a; open question 8).
+13. `ADDITION_OWNER_START_TO_VERIFY` informative instead of open, or the other owners' parts made `PROVISIONAL` by it.
 
 ### Migration
 
@@ -16886,7 +16907,7 @@ The next free number at implementation: a column `role` on `depreciation_asset_i
 
 ### Release note
 
-Only when implemented: „Eine spätere Ergänzung einer Einbauküche, die Teil der Küche wird und im Januar hinzukommt, wird mit dem Restbuchwert über die verbleibende Nutzungsdauer verteilt.“ Nothing before.
+Only when implemented: „Eine spätere Ergänzung einer Einbauküche, die Teil der Küche wird, wird ab Januar ihres Jahres mit dem Restbuchwert über die verbleibende Nutzungsdauer verteilt.“ Nothing before.
 
 ### Open questions (for the owner)
 
@@ -16932,6 +16953,39 @@ Per question:
 7. **As proposed, confirmed:** stage 3.
 
 Also taken in from the review of #499: the equivalence of one series and a series `Z / M` to the same end (rule 2, mutation 4), and rule 1 judged on every read (rule 1, mutation 10).
+
+### Amended (Entscheidung des Projektinhabers, 2026-12-18)
+
+The owner's decision file of 2026-12-18 on the research document of 2026-12-18 (quoted under "The decided basis"; `docs/germany/steuerrecherche-2026-12-18.md` S-C1, S-C2, S-C4; `owner-decisions.md` §9). Taken into this section:
+
+- **Question 2 superseded:** rule 1 (c) („Januar“) is dropped. Every addition with `role: ADDITION` whose decisive date lies in a later calendar year `Y` than `acquiredOn` is in scope, whatever its month, and is computed from January of `Y` (rules 1, 2 and 4).
+- **Edge cases:** „Installed 2031-02-01“ and „Invoiced in January, installed in February“ are in scope; example 3 (October) added; a performance across a year end added.
+- **Mutation 3** is now „the addition computed only from the month of its decisive date“; mutation 11 added for the flag's `legalBasis`.
+- **`LATER_ITEM_TO_VERIFY`** stays only for later items without `role: ADDITION`, after exhaustion (S-C4: `ADDITION_AFTER_EXHAUSTION`, not computed) and where `R` is not computable.
+- **The flag's `legalBasis`:** „R 7.4 Abs. 9 S. 1, 3 EStR; Bestätigung 18.12.2026“ (rule 5); the rule parameter reads `from: 'START_OF_ADDITION_YEAR'` instead of `month: 'JANUARY'` (rule 6).
+- **Question 6 superseded:** the code is released (the owner's code go of 2026-12-18), on the tax advisor's oral confirmation of the calculation to the document with checksum `60add355…65fc5`, which the owner's decision of 2026-12-18 accepts in place of the confirmation in writing asked for on 2026-12-15. The code pull request follows this one and carries the migration for `role`.
+- **Unchanged:** questions 1, 3, 4, 5 and 7 as decided on 2026-12-15; the stage stays 3 and stays locked; recording stays disabled.
+
+### Open questions of 2026-12-18 (for the owner)
+
+Dropping January opens one case that January had all but excluded: a change of owners between 1 January of `Y` and the addition.
+
+8. **An owner whose tenure begins within `Y`, before the addition** (edge case "An owner who joins within `Y`"):
+   - *Proposal:* that owner's `Z` runs from the month the tenure begins (never before), over the months left to the unchanged end, flagged `ADDITION_OWNER_START_TO_VERIFY` (informative, `details: { year, ownerStart }`). This is how DE already treats a building's later cost (`notBeforeOwnerStart`, §59F open question 11). The owners before 1 January of `Y` (A in the example) are unaffected: their part runs from January.
+   - *Alternative 1:* from January of `Y` for every owner, as the plain reading of R 7.4 Abs. 9. That gives an owner AfA for months before the tenure began.
+   - *Alternative 2:* such an addition out of scope for that owner: computed as today, `LATER_ITEM_TO_VERIFY`. The other owners' parts stay in scope.
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-19, question 8)
+
+The owner in chat on 2026-12-19:
+
+> **1. Frage 8: wie vorgeschlagen,** mit einer Korrektur am Hinweis. Cs Anteil `Z_C` läuft ab seinem Eintrittsmonat über die verbleibenden Monate bis zum unveränderten `L` (im Beispiel 600,00 / 69 ab 2031-07); `R_C` = 0, weil Cs Anteil an den älteren Teilen in seinem eigenen Erwerb steckt. Eigentümer seit dem 1. Januar rechnen ab Januar. Alternative 1 ist falsch (keine AfA vor dem eigenen Erwerb, E2 vom 18.12.), Alternative 2 sperrt mehr als nötig.
+>
+> Die Korrektur: `ADDITION_OWNER_START_TO_VERIFY` ist **offen, nicht informativ**, und nur Cs Anteil wird `PROVISIONAL`; die Anteile der übrigen Eigentümer bleiben unberührt. Grund: E2 ist für Gebäude bestätigt, die Übertragung auf ein bewegliches Wirtschaftsgut zusammen mit der Jahresbeginn-Regel ist eine Rechenannahme. Text: „Beginn mit dem Eigentumserwerb im Ergänzungsjahr; für bewegliche Wirtschaftsgüter nicht bestätigt (vgl. E2 vom 18.12.2026 für Gebäude).“ Die Frage kommt in den Fragenkatalog für die nächste Runde mit der Kanzlei.
+>
+> Dazu ins „Decided“ von Frage 8: B (Verkauf im Juli) hat keinen Anteil an `Z`; tritt C erst nach der Ergänzung ein, hat C keinen Anteil an `Z`; zwei Eigentümer seit Januar und einer ab Juli ergeben zwei Anteile ab Januar und einen ab Juli mit demselben `L`. Neue Mutation: Cs Anteil ab Januar gerechnet muss rot werden.
+
+8. **As proposed, the flag open:** rule 2a. The joining owner's `Z` runs from the tenure's month to the unchanged `L`, with `R` 0. The flag `ADDITION_OWNER_START_TO_VERIFY` is **open**, with the owner's text, and only that owner's part is `PROVISIONAL`; the other owners' parts are untouched. The edge cases name B (no part of `Z`), C after the addition (no part of `Z`) and two owners since January beside one from July (same `L`); mutations 12 and 13 added. The question goes into the catalog for the next round with the advisor: `docs/germany/beratungsfragen.md` §11.
 
 ---
 

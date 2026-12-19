@@ -16,6 +16,8 @@
 
 **Stand 18.12.2026:** Der Projektinhaber hat einen neuen Fragenkatalog gestellt ([`beratungsfragen-2026-12-18.md`](beratungsfragen-2026-12-18.md)); die Antworten, eine Steuerrecherche zu 27 Fragen, ist er am 18.12.2026 persönlich mit dem Steuerberater durchgegangen, der alle Bewertungen mündlich zum Dokument mit Prüfsumme `60add355…` bestätigt hat. Abgleich mit DE, Wortlaut und Folgen: [`steuerrecherche-2026-12-18.md`](steuerrecherche-2026-12-18.md); die betroffenen Zeilen der Prüfliste tragen `Fachperson, 18.12.2026 (mündlich zum Dokument mit Prüfsumme 60add355…)`. Damit sind die Fragen 8, 9, 10, 12 und 14 bis 17 **des Prüfberichts vom 01.11.2026** beantwortet (Abschnitte 1, 2 und 4 dieser Seite), Abschnitt 5 teilweise (einheitlicher Verteilungszeitraum und Verkaufsfall, S-E4); Frage 23 des Prüfberichts hat der Projektinhaber für seinen Bestand entschieden (Abschnitt 10: Darlehenszinsen werden nicht aktiviert). Wo die Abschnitte 1, 2, 4 und 10 unten noch „offen“ oder „VERIFY“ sagen, gilt die Notiz vom 18.12.2026. **Die Abschnitte 8 und 9 (Darlehen, VC-X-43) bleiben offen**; die Recherche vom 18.12.2026 beantwortet sie nicht. Ebenso unberührt bleiben die Abschnitte 3, 6 und 7.
 
+**Stand 19.12.2026:** Abschnitt 11 neu (Einbauküche: Beginn der Ergänzung für einen Miteigentümer, der im Ergänzungsjahr erwirbt), Entscheidung des Projektinhabers, 2026-12-19, zu `api-design.md` §59H Frage 8.
+
 **Stand 15.12.2026:** Eine Steuerrecherche beantwortet dieselben elf Fragen (R-A1 bis R-D1); der Projektinhaber hat sie am 15.12.2026 übergeben („Bitte als Antworten auf die Steuerfragen einloggen!“). Die Notiz mit Wortlaut und Abgleich gegen DE ist [`steuerrecherche-2026-12-15.md`](steuerrecherche-2026-12-15.md). Je Abschnitt steht die Antwort unten als „Antwort (Recherche 15.12.2026)“. Der Projektinhaber hat sie am 15.12.2026 eingeordnet: „Recherche, keine Fachbestätigung“ (kein Live-Abgleich der amtlichen Texte; sie zitiert bei B1 noch BMF 20.10.2017 und kennt das Schreiben vom 26.01.2026 nicht). Sie bestätigt nichts im Sinne der Prüfliste oder des Freigabeprotokolls. Seine Entscheidungen vom 15.12.2026 zu P1, P5 bis P8 und §59G Frage 2 stehen in der Notiz, Abschnitt 3. Was sie offenlässt, bleibt als Frage an die Kanzlei stehen.
 
 ---
@@ -238,3 +240,14 @@
 
 **Offen.**
 
+---
+
+## 11. Einbauküche: Beginn einer Ergänzung für einen Miteigentümer, der im Ergänzungsjahr erwirbt (`api-design.md` §59H Frage 8, VC-X-101)
+
+**Frage:** Ein Miteigentümer erwirbt seinen Anteil an einer vermieteten Wohnung mit Einbauküche im Laufe eines Jahres (Beispiel, erfundene Werte: 01.07.); im selben Jahr wird die Küche um ein Teil ergänzt, das Teil der Küche wird (nachträgliche Anschaffungskosten, Einbau 08.10.). Beginnt die AfA seines Anteils an der Ergänzung mit seinem Eigentumserwerb (Juli) über die verbleibende Nutzungsdauer der Küche, wie es für Gebäude bestätigt ist (S-E2 vom 18.12.2026: keine AfA vor dem eigenen Erwerb), oder gilt für ein bewegliches Wirtschaftsgut etwas anderes?
+
+**Stand der Spezifikation** (`api-design.md` §59H Regel 2a; Entscheidung des Projektinhabers, 2026-12-19): Der Anteil dieses Eigentümers an der Ergänzung läuft ab dem Monat seines Erwerbs bis zum unveränderten letzten Monat der Küche; sein Restbuchwert der älteren Teile ist null, weil dieser Anteil in seinem eigenen Erwerb steckt. Eigentümer seit dem 1. Januar rechnen ab Januar (R 7.4 Abs. 9 S. 1, 3 EStR; S-C2 vom 18.12.2026).
+
+**Was die Software tut:** Heute: noch nicht umgesetzt; ein solcher Posten wird wie jeder spätere Posten gerechnet und trägt `LATER_ITEM_TO_VERIFY`. Nach dem Code-PR zu §59H (VC-X-101): Sie rechnet wie oben und setzt beim Anteil dieses Eigentümers den offenen Hinweis „Beginn mit dem Eigentumserwerb im Ergänzungsjahr; für bewegliche Wirtschaftsgüter nicht bestätigt (vgl. E2 vom 18.12.2026 für Gebäude).“; nur dieser Anteil ist vorläufig. Die Anteile der übrigen Eigentümer bleiben unberührt.
+
+**Offen.**
