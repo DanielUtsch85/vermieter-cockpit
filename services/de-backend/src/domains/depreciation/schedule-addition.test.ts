@@ -177,6 +177,16 @@ describe('§59H: a later addition to an Einbauküche (VC-X-101)', () => {
     ]);
   });
 
+  it('exactly M = 0 (Y right after the last month): LATER_ITEM_TO_VERIFY and ADDITION_AFTER_EXHAUSTION (review, mutation `> 0` → `>= 0`)', () => {
+    const s = schedule('2027-01-20', '6000.00', [piece(ADD_1, '2037-02-01', '500.00')]);
+    const c = componentOf(s, ADD_1);
+    expect(c.start).toMatchObject({ dateSource: 'ACQUIRED_ON', month: '2027-01' });
+    expect(c.flags).toEqual([
+      { code: 'ADDITION_AFTER_EXHAUSTION', details: { year: 2037, lastMonth: '2036-12' } },
+      { code: 'LATER_ITEM_TO_VERIFY', details: { date: '2037-02-01', acquiredOn: '2027-01-20' } },
+    ]);
+  });
+
   it('R not computable: the owner’s years from Y are NOT_CALCULABLE (ADDITION_RESIDUAL_NOT_CALCULABLE); LATER_ITEM_TO_VERIFY stays', () => {
     const own = capitalized(KITCHEN, '2027-04-20', '6000.00', undefined, { taxCategory: 'OTHER_EXPENSE', reviewState: 'NEEDS_REVIEW' });
     const add = piece(ADD_1, '2031-01-08', '1500.00');
@@ -215,6 +225,26 @@ describe('§59H: a later addition to an Einbauküche (VC-X-101)', () => {
     expect(owner(c, 2031, C)).toMatchObject({ months: 12, amount: { amount: '96.00' }, calculationStatus: 'CALCULATED', flags: [] });
   });
 
+  it('an owner whose tenure begins exactly on 1 January of Y: from January, no flag, CALCULATED (review, mutation `>` → `>=`)', () => {
+    const ownerships = [
+      ownership(A, '3/5', '2026-07-01', null, W),
+      ownership(B, '2/5', '2026-07-01', '2030-12-31', W),
+      ownership(C, '2/5', '2031-01-01', null, X),
+    ];
+    const acquisitions = [
+      acquisition({ acquiredShare: { numerator: 1, denominator: 1 } }),
+      acquisition({ id: X, contractDate: day('2030-11-01'), economicTransferDate: day('2031-01-01'), sellerPartyIds: [B] }),
+    ];
+    const add = piece(ADD_1, '2031-10-08', '1500.00', '2031-10-08', [
+      [A, '3/5'],
+      [C, '2/5'],
+    ]);
+    const s = schedule('2027-04-20', '6000.00', [add], { ownerships, acquisitions });
+    const c = componentOf(s, ADD_1);
+    expect(owner(c, 2031, C)).toMatchObject({ months: 12, amount: { amount: '96.00' }, calculationStatus: 'CALCULATED', flags: [] });
+    expect(owner(c, 2031, B)).toBeUndefined();
+  });
+
   describe('an owner whose tenure begins within Y (rule 2a; Entscheidung des Projektinhabers, 2026-12-19)', () => {
     const sale = (seller: string, buyer: string, on: string) =>
       acquisition({
@@ -248,6 +278,21 @@ describe('§59H: a later addition to an Einbauküche (VC-X-101)', () => {
       const cTotal = c.years.reduce((sum, y) => sum + Math.round(Number(y.owners.find((o) => o.ownerPartyId === C)?.amount?.amount ?? '0') * 100), 0);
       expect(cTotal).toBe(60000);
       expect(s.review.open.map((o) => o.code)).toContain('ADDITION_OWNER_START_TO_VERIFY');
+    });
+
+    it('invoiced before the sale (2031-06-20), performed after it (2031-10-08): parts on the owners at the decisive date, B none, C from July with the open flag (review)', () => {
+      const add = piece(ADD_1, '2031-06-20', '1500.00', '2031-10-08', [
+        [A, '3/5'],
+        [B, '2/5'],
+      ]);
+      const s = schedule('2027-04-20', '6000.00', [add], { ownerships: before('2031-07-01'), acquisitions: [acquisition(), sale(B, C, '2031-07-01')] });
+      const c = componentOf(s, ADD_1);
+      expect(c.owners.map((o) => o.ownerPartyId).sort()).toEqual([A, C].sort());
+      expect(owner(c, 2031, B)).toBeUndefined();
+      expect(owner(c, 2031, A)).toMatchObject({ months: 12, amount: { amount: '144.00' }, calculationStatus: 'CALCULATED', flags: [] });
+      expect(owner(c, 2031, C)).toMatchObject({ months: 6, amount: { amount: '52.17' }, calculationStatus: 'PROVISIONAL' });
+      expect(codes(owner(c, 2031, C)?.flags ?? [])).toEqual(['ADDITION_OWNER_START_TO_VERIFY']);
+      expect(codes(c.flags)).not.toContain('CAPITALIZED_ITEM_NOT_OWNED');
     });
 
     it('C joins only after the addition (2031-11-01): no part of Z; A and B from January', () => {

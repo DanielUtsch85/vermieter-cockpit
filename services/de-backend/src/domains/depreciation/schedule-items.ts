@@ -7,6 +7,7 @@ import { AFA_MOVABLE_LINEAR, type MovableLinearParameters } from './rules/de-afa
 import type { Flag, ItemComponent } from './schedule-model.js';
 import { additionRate, partOf, roundCents, type AdditionScope, type ItemContext, type ItemPart, type ItemWork } from './item-part.js';
 import { walkPools } from './item-pools.js';
+import { itemPartsOn } from './item-shares.js';
 
 /**
  * The capitalised items of the schedule (api-design.md §59B, backlog VC-8-03; P8-D2 (2), P8-D6, P8-D7, P8-D8, B11):
@@ -154,9 +155,14 @@ export function deriveItemWorks(
 
     // Without a start the parts still name the owners (on the share date); their months are never read (not computable).
     const partStart = startMonth ?? yearOfDate(date) * 12;
-    const parts: ItemPart[] = item.parts.map((part) => {
+    // §59H rule 2a: an addition in scope belongs to the owners on its decisive date, not on the share date of the item
+    // (an owner who left before it has no part of `Z`; one who joined before it has). Shared out by §58C's
+    // participants and rounding (`item-shares.ts`), so the parts still sum to the item's amount.
+    const shareDate = addition === null ? date : (startDate ?? date);
+    const shareParts = shareDate === date ? item.parts : itemPartsOn(ctx.ownerships, item, shareDate);
+    const parts: ItemPart[] = shareParts.map((part) => {
       const basisCents = centsOf(part.amount);
-      const p = partOf(ctx, { date, separate, startMonth: partStart, notBeforeOwnerStart, disposal, part: { ...part, basisCents } });
+      const p = partOf(ctx, { date: shareDate, separate, startMonth: partStart, notBeforeOwnerStart, disposal, part: { ...part, basisCents } });
       if (addition === null || p.participant === NOT_OWNED_PART)
         return addition === null ? p : { ...p, rate: additionRate(ctx.registry, ctx.asset, addition.lastMonth) };
       // §59H rule 2a (Entscheidung des Projektinhabers, 2026-12-19): an owner whose tenure begins after 1 January of `Y`
@@ -190,7 +196,7 @@ export function deriveItemWorks(
     if (notOwned !== undefined && notOwned.basisCents !== 0n) {
       flags.push({
         code: 'CAPITALIZED_ITEM_NOT_OWNED',
-        details: { notOwnedBasis: moneyOfCents(notOwned.basisCents, item.lineAmount.currency).toJSON(), date },
+        details: { notOwnedBasis: moneyOfCents(notOwned.basisCents, item.lineAmount.currency).toJSON(), date: shareDate },
       });
     }
     // §59G Part 1 (VC-X-41): SUBSEQUENT_COST_SHORTER_LIFE_TO_VERIFY is withdrawn; a later cost in a shorter-life pool is
