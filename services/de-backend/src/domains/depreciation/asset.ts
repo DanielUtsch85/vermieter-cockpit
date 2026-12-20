@@ -13,6 +13,9 @@ export * from './shorter-life-entry.js';
 export * from './asset-items.js';
 import type { AdditionYearRefusal, ItemRefusal } from './asset-items.js';
 import { componentIdOf, sameItem, type ItemLink, type ItemRef, type ItemRole } from './capitalized-item.js';
+import type { ReleaseCheck, ReleaseVerifier } from './release-check.js';
+import { releasedKey, releasedOf } from './released-key.js';
+import type { ConfirmedRelease, ReleasedValues } from './release-values.js';
 import {
   changedPurchaseMethods,
   nextPurchaseMethod,
@@ -103,6 +106,8 @@ export interface ShorterUsefulLife {
    * evidence or a late document, never checked by DE; `null` for none. A fact of the entry: a change resets the review state.
    */
   readonly firstOpenYear: number | null;
+  /** §59I amendment (VC-X-111, 0084): the values the release confirmed, on an `ADVISOR_CONFIRMED` late entry only. */
+  readonly releasedValues?: ReleasedValues | null;
 }
 
 /** §59G: 1–500 characters. */
@@ -215,6 +220,8 @@ export interface UsefulLifeAmendment {
   readonly declaredAfa?: readonly DeclaredAfa[];
   /** §59I: the whole entry is named, so an omitted first open year is none. */
   readonly firstOpenYear?: number | null;
+  /** §59I amendment (VC-X-111, rule 3): the values of the schedule's block the release confirms; compared, then stored. */
+  readonly confirmedRelease?: ConfirmedRelease;
 }
 
 /** The fields an amend names; an omitted one keeps its value. */
@@ -287,7 +294,8 @@ const sameEvidence = (a: UsefulLifeEvidence, b: UsefulLifeEvidence) =>
   a.source === b.source && a.date === b.date && a.documentReference === b.documentReference;
 /** §59G: the valuation date is a fact of its own; setting it on an entry from before 0056 is a change, never a reading. */
 const sameShorterEvidence = (a: ShorterLifeEvidence, b: ShorterLifeEvidence) => sameEvidence(a, b) && a.valuationDate === b.valuationDate;
-const sameEntry = (a: ShorterUsefulLife, b: ShorterUsefulLife) =>
+export const sameEntry = (a: ShorterUsefulLife, b: ShorterUsefulLife) =>
+  releasedKey(a.releasedValues) === releasedKey(b.releasedValues) &&
   a.usefulLifeYears === b.usefulLifeYears &&
   sameShorterEvidence(a.evidence, b.evidence) &&
   a.reviewState === b.reviewState &&
@@ -321,9 +329,13 @@ function nextEntry(current: ShorterUsefulLife | undefined, named: UsefulLifeAmen
     firstOpenYear,
   };
   if (factsChanged || named.reviewState !== undefined) {
-    return { ...facts, reviewState: named.reviewState ?? 'UNREVIEWED', advisorPartyId: named.advisorPartyId ?? null };
+    const reviewState = named.reviewState ?? 'UNREVIEWED';
+    // §59I amendment (VC-X-111, rule 3): an entry staying ADVISOR_CONFIRMED with unchanged facts keeps its values; any
+    // other result drops them (a new release brings its own once compared: `planAssetAmend`'s `released`).
+    const keep = !factsChanged && reviewState === 'ADVISOR_CONFIRMED' && current?.reviewState === 'ADVISOR_CONFIRMED';
+    return { ...facts, reviewState, advisorPartyId: named.advisorPartyId ?? null, ...releasedOf(keep ? current?.releasedValues : null) };
   }
-  return { ...facts, reviewState: current.reviewState, advisorPartyId: current.advisorPartyId };
+  return { ...facts, reviewState: current.reviewState, advisorPartyId: current.advisorPartyId, ...releasedOf(current.releasedValues) };
 }
 
 /**
@@ -331,8 +343,9 @@ function nextEntry(current: ShorterUsefulLife | undefined, named: UsefulLifeAmen
  * asset to `UNREVIEWED` (unless the body names a state) and clears the advisor, as lowering the state does. Entries are
  * matched by `acquisitionId`: added, changed or removed, an unchanged one untouched. On a separate asset (§59B) a changed
  * useful life, acquisition date or item list resets the same way; items are matched by source, added or removed.
+ * `released` (§59I amendment, VC-X-111): the values each compared `confirmedRelease` stores, by `acquisitionId`.
  */
-export function planAssetAmend(current: DepreciationAsset, amendment: AssetAmendment): AssetAmendPlan {
+export function planAssetAmend(current: DepreciationAsset, amendment: AssetAmendment, released?: ReadonlyMap<string, ReleasedValues>): AssetAmendPlan {
   const year = amendment.buildingCompletionYear === undefined ? current.buildingCompletionYear : amendment.buildingCompletionYear;
   const description = amendment.description ?? current.description;
   const usefulLifeYears = amendment.usefulLifeYears ?? current.usefulLifeYears;
@@ -371,7 +384,13 @@ export function planAssetAmend(current: DepreciationAsset, amendment: AssetAmend
   const entries =
     amendment.shorterUsefulLives === undefined
       ? current.shorterUsefulLives
-      : sortedEntries(amendment.shorterUsefulLives.map((named) => nextEntry(old.get(named.acquisitionId), named)));
+      : sortedEntries(
+          amendment.shorterUsefulLives.map((named) => {
+            const entry = nextEntry(old.get(named.acquisitionId), named);
+            const confirmed = released?.get(named.acquisitionId);
+            return confirmed === undefined ? entry : { ...entry, releasedValues: confirmed };
+          }),
+        );
   const next = new Map(entries.map((e) => [e.acquisitionId, e]));
   const changedEntries: ChangedUsefulLife[] = [...new Set([...old.keys(), ...next.keys()])].sort().flatMap((acquisitionId): ChangedUsefulLife[] => {
     const from = old.get(acquisitionId) ?? null;
@@ -528,6 +547,7 @@ export type AmendAssetOutcome =
   | { readonly kind: 'ASSET_NOT_ACTIVE'; readonly status: AssetStatus }
   | { readonly kind: 'FIELDS_NOT_ALLOWED'; readonly fields: readonly string[] }
   | Exclude<CreateAssetRefusal, { kind: 'PROPERTY_REFERENCE_NOT_FOUND' }>
+  | Exclude<ReleaseCheck, { kind: 'RELEASED' }>
   | VersionConflict;
 
 export type ConfirmAssetOutcome =
@@ -548,7 +568,15 @@ export interface DepreciationAssetRepository {
    */
   create(asset: NewDepreciationAsset, actor: AuditActor, idempotency?: { readonly key: string; readonly fingerprint: string }): Promise<CreateAssetOutcome>;
   /** The same order with the asset `FOR UPDATE`; the entries written as a difference; the same values are a no-op. */
-  amend(id: string, mreRealmId: string, amendment: AssetAmendment, actor: AuditActor, expectedVersions?: readonly number[]): Promise<AmendAssetOutcome>;
+  /** §59I amendment (VC-X-111): with a `confirmedRelease`, `releases` compares it in the same transaction (rule 3). */
+  amend(
+    id: string,
+    mreRealmId: string,
+    amendment: AssetAmendment,
+    actor: AuditActor,
+    expectedVersions?: readonly number[],
+    releases?: ReleaseVerifier,
+  ): Promise<AmendAssetOutcome>;
   confirm(
     id: string,
     mreRealmId: string,

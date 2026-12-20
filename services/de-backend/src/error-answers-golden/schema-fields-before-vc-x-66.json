@@ -149,8 +149,8 @@
       "paths": []
     },
     "POST /api/v1/depreciation-assets": {
-      "requests": 3782,
-      "sha256": "1c221d8938e95c93962b096a2158b3830954b1bc9ccfcddca477e63bcfed4086",
+      "requests": 4342,
+      "sha256": "914ef7f40363a089c0103fc9d773b7463ebbdb7d26926b1870b784cc1faa4157",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "paths": [
@@ -189,6 +189,14 @@
         "shorterUsefulLives.0.declaredAfa.0.amount.currency",
         "shorterUsefulLives.0.declaredAfa.0.evidenceReference",
         "shorterUsefulLives.0.firstOpenYear",
+        "shorterUsefulLives.0.confirmedRelease",
+        "shorterUsefulLives.0.confirmedRelease.switchMonth",
+        "shorterUsefulLives.0.confirmedRelease.lastMonth",
+        "shorterUsefulLives.0.confirmedRelease.residualValues",
+        "shorterUsefulLives.0.confirmedRelease.residualValues.0.partKey",
+        "shorterUsefulLives.0.confirmedRelease.residualValues.0.amount",
+        "shorterUsefulLives.0.confirmedRelease.residualValues.0.amount.amount",
+        "shorterUsefulLives.0.confirmedRelease.residualValues.0.amount.currency",
         "purchaseMethods",
         "purchaseMethods.0.acquisitionId",
         "purchaseMethods.0.consideration",
@@ -211,8 +219,8 @@
       ]
     },
     "POST /api/v1/depreciation-assets/:assetId/amend": {
-      "requests": 3642,
-      "sha256": "d82f4e82411bbfd250e2cf2fcf4d6cf31ab6437d54d5e582ae6c48bb5f8e8fcc",
+      "requests": 4202,
+      "sha256": "1a888a594f7bbdf0d7e4db9cf3826328cf0de2846d37342b812eb1ff33ee6390",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "paths": [
@@ -247,6 +255,14 @@
         "shorterUsefulLives.0.declaredAfa.0.amount.currency",
         "shorterUsefulLives.0.declaredAfa.0.evidenceReference",
         "shorterUsefulLives.0.firstOpenYear",
+        "shorterUsefulLives.0.confirmedRelease",
+        "shorterUsefulLives.0.confirmedRelease.switchMonth",
+        "shorterUsefulLives.0.confirmedRelease.lastMonth",
+        "shorterUsefulLives.0.confirmedRelease.residualValues",
+        "shorterUsefulLives.0.confirmedRelease.residualValues.0.partKey",
+        "shorterUsefulLives.0.confirmedRelease.residualValues.0.amount",
+        "shorterUsefulLives.0.confirmedRelease.residualValues.0.amount.amount",
+        "shorterUsefulLives.0.confirmedRelease.residualValues.0.amount.currency",
         "purchaseMethods",
         "purchaseMethods.0.acquisitionId",
         "purchaseMethods.0.consideration",

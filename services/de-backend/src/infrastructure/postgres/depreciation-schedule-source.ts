@@ -13,7 +13,7 @@ import type { BusinessDate } from '../../shared/index.js';
 import { currentClassificationByCost } from './acquisition-cost-classification-repository.js';
 import { COUNTING } from './acquisition-cost-repository.js';
 import { capitalizedItemsIn, type CapitalizedSourcesReader } from './capitalized-items.js';
-import { depreciationSnapshot, readAsset } from './depreciation-asset-repository.js';
+import { depreciationSnapshot, readAsset } from './depreciation-asset-reads.js';
 import { purchaseChecksIn } from './depreciation-purchase-checks.js';
 import { currentVersionOf } from './depreciation-schedule-version-reads.js';
 import { comparisonOf } from './land-building-allocation-repository.js';
@@ -246,7 +246,14 @@ export async function readScheduleIn(
     sourcePosition: r.source_position,
   }));
   const capitalizedItems = await capitalizedItemsIn(trx, mreRealmId, asset.propertyReferenceId, today, capitalizedSources, asset.items);
+  // §59I amendment (VC-X-111): the owners' display names for the release text, of the Realm only.
+  const ownerIds = [...new Set(ownerships.map((o) => o.owner_party_id))];
+  const names =
+    ownerIds.length === 0
+      ? []
+      : await trx.selectFrom('party').select(['id', 'display_name']).where('id', 'in', ownerIds).where('mre_realm_id', '=', mreRealmId).execute();
   return {
+    partyNames: new Map(names.map((n) => [n.id, n.display_name])),
     asset,
     acquisitions,
     capitalizedItems,

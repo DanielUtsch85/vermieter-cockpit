@@ -223,6 +223,11 @@ describe.skipIf(databaseUrl === undefined)('the schema of 0073 past the reposito
         // 0076 (VC-X-24, audit_record only) sorts after 0075: its own down first, not applied again.
         // 0078 (VC-X-74, an index on import_batch only) sorts after 0077: its own down first, not applied again.
         // 0079 (VC-X-77, a column on import_batch only) sorts after 0078: its own down first, not applied again.
+        // 0084 (VC-X-111, two guards and two keys on the shorter-life entries) sorts after 0083: its own down first, not
+        // applied again (defs lists the schema's functions and indexes).
+        await withMigrationLock(() =>
+          (migrations['0084_shorter_life_released_values'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never),
+        );
         await withMigrationLock(() =>
           (migrations['0079_import_batch_continuity_missing'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never),
         );

@@ -65,8 +65,13 @@ const PINNED: readonly (readonly [string, number, string])[] = [
   // point day, estimated points, rounding, missing, legal basis and source; `notBeforeOwnerStart` verified true with E2's
   // source and its legal basis. Recording is still disabled. Before: @1 29152945…9ceb, @2 1e2d671e…19e1 (the
   // counter-check below recomputes both).
-  ['DE_AFA_BUILDING_LINEAR', 1, '8415e76c6a113883afa4a545020991744e569e2c1a74405543a09a8f55ae3514'],
-  ['DE_AFA_BUILDING_LINEAR', 2, '982fab02c48b21120a672ba16ab3beb19dd4886b23adbdc5bbda44852b956728'],
+  // Again for @1 and @2 for §59I's amendment "the release confirms the three values" (VC-X-111; Entscheidung des
+  // Projektinhabers, 2026-12-20, open question 3, in place before the first enablement, §60 Frage 11):
+  // `lateEvidenceRelease.confirmedValues` SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH and the source naming the decision.
+  // The computation (S, L, R_i, every yearly figure) is unchanged. Recording is still disabled. Before: @1 8415e76c…3514,
+  // @2 982fab02…6728 (the counter-check below recomputes both).
+  ['DE_AFA_BUILDING_LINEAR', 1, 'b2bdf3322740edcdfa1357e2e9e3ab4b7382cf37dd1541098deec1f0beb22da9'],
+  ['DE_AFA_BUILDING_LINEAR', 2, '50f1f84859da77fa792ffa13df78296840329d4fc27eb699881904caf9cbaa5b'],
   // Changed in place for §59H (VC-X-101; Steuerrecherche 2026-12-18, S-C1 und S-C2, mündlich bestätigt durch den
   // Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-15 question 5 and
   // 2026-12-18, the code go), before the first enablement: the new `basis.laterItems.addition` (method, from the start of
@@ -215,9 +220,44 @@ describe('the frozen rule versions (§60)', () => {
     expect(hash({ ...v, effectiveTo: '2040-01-01' as BusinessDate })).toBe(hash(v));
   });
 
+  /** §59I's amendment (VC-X-111): the building rule as VC-X-110 left it: no `confirmedValues`, the source before. */
+  const before111Of = (rule: typeof DE_AFA_BUILDING_LINEAR_V2) => {
+    const { confirmedValues, ...release } = rule.parameters.shorterUsefulLife.lateEvidenceRelease;
+    void confirmedValues;
+    return {
+      ...rule,
+      parameters: {
+        ...rule.parameters,
+        shorterUsefulLife: {
+          ...rule.parameters.shorterUsefulLife,
+          lateEvidenceRelease: release,
+          source:
+            'Prüfbericht 2026-11-01, Frage 8 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); Entscheidungen des Projektinhabers vom 2026-11-02 (api-design §59G Teil 1 und Teil 2: Fragen 2, 3, 4, 5, 8, 11); Entscheidung des Projektinhabers vom 2026-12-15 (api-design §59I: Umstellung zum Stichtag, frühestens im ersten offenen Jahr)',
+        },
+      },
+    } as unknown as typeof rule;
+  };
+
+  it('counter-check of VC-X-111 (§59I amendment): the building rules without confirmedValues had the former pinned hashes, and the new value moves the hash', () => {
+    expect(ruleVersionHash(before111Of(DE_AFA_BUILDING_LINEAR_V1), sha256Fingerprinter)).toBe(
+      '8415e76c6a113883afa4a545020991744e569e2c1a74405543a09a8f55ae3514',
+    );
+    expect(ruleVersionHash(before111Of(DE_AFA_BUILDING_LINEAR_V2), sha256Fingerprinter)).toBe(
+      '982fab02c48b21120a672ba16ab3beb19dd4886b23adbdc5bbda44852b956728',
+    );
+    const v = DE_AFA_BUILDING_LINEAR_V2;
+    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
+    const shorter = v.parameters.shorterUsefulLife;
+    const release = { ...shorter.lateEvidenceRelease, confirmedValues: 'NOT_REQUIRED' as const };
+    expect(hash({ ...v, parameters: { ...v.parameters, shorterUsefulLife: { ...shorter, lateEvidenceRelease: release } } })).not.toBe(hash(v));
+    // Both versions carry the same release conditions; only the bands and `verified` differ (§59A).
+    expect(DE_AFA_BUILDING_LINEAR_V1.parameters.shorterUsefulLife).toEqual(shorter);
+  });
+
   /** §59F's amendment (VC-X-110): the building rule as §59I left it: the year end not computable, the reading unconfirmed. */
-  const before110Of = (rule: typeof DE_AFA_BUILDING_LINEAR_V2) =>
-    ({
+  const before110Of = (current: typeof DE_AFA_BUILDING_LINEAR_V2) => {
+    const rule = before111Of(current);
+    return {
       ...rule,
       parameters: {
         ...rule.parameters,
@@ -227,7 +267,8 @@ describe('the frozen rule versions (§60)', () => {
           notBeforeOwnerStart: { value: true, verified: false, source: 'api-design §59F (reading of this spec, not confirmed)' },
         },
       },
-    }) as unknown as typeof rule;
+    } as unknown as typeof rule;
+  };
 
   it('counter-check of VC-X-110 (§59F amendment): the building rules with §59I’s values had the former pinned hashes, and each new value moves the hash', () => {
     expect(ruleVersionHash(before110Of(DE_AFA_BUILDING_LINEAR_V1), sha256Fingerprinter)).toBe(

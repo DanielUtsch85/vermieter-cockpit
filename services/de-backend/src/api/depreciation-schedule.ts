@@ -1,5 +1,14 @@
 import express, { type Router } from 'express';
-import type { ComponentYear, Flag, ItemComponent, OwnerYear, ScheduleComponent, StagedSchedule, StagedScheduleYear } from '../application/index.js';
+import type {
+  ComponentYear,
+  Flag,
+  ItemComponent,
+  OwnerYear,
+  ReleaseBlockView,
+  ScheduleComponent,
+  StagedSchedule,
+  StagedScheduleYear,
+} from '../application/index.js';
 import type { Money } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
 import { scheduleQuery } from './depreciation-asset-dto.js';
@@ -42,6 +51,10 @@ export function depreciationScheduleRoutes(commands: DepreciationAssetCommands):
 
 const money = (m: Money | null) => (m === null ? null : m.toJSON());
 const flagDto = (f: Flag) => ({ code: f.code, details: f.details });
+const releaseDto = (r: ReleaseBlockView | null) =>
+  r === null
+    ? null
+    : { ...r, residualValues: r.residualValues?.map((v) => ({ partKey: v.partKey, ownerPartyId: v.ownerPartyId, amount: v.amount.toJSON() })) ?? null };
 
 /** §59A's response: Money as §86, fractions as `"n/d"`, months as `YYYY-MM`, flags as `{ code, details }`. */
 function scheduleDto(s: StagedSchedule) {
@@ -97,6 +110,8 @@ function scheduleDto(s: StagedSchedule) {
     reasons: c.reasons.map(flagDto),
     // §59C: the purchase's method entry (without the evidence) with its status, `null` without one.
     method: c.method,
+    // §59I Amendment (VC-X-111, rule 1): the three values a release confirms; `null` without a late entry.
+    shorterUsefulLifeRelease: releaseDto(c.shorterUsefulLifeRelease ?? null),
     basis: {
       amount: money(c.basis.amount),
       purchasePrice: money(c.basis.purchasePrice),

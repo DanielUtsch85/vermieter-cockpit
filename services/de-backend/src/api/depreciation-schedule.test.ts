@@ -315,6 +315,8 @@ describe('GET /depreciation-assets/{assetId}/schedule: 200 (§59A)', () => {
             methodStatus: 'STANDARD',
             causes: [],
           },
+          // §59I Amendment (VC-X-111): no late entry, no release block.
+          shorterUsefulLifeRelease: null,
           basis: {
             amount: { amount: '254400.00', currency: 'EUR' },
             purchasePrice: { amount: '300000.00', currency: 'EUR' },

@@ -10,6 +10,7 @@ import { deriveItemWorks, itemComponentOf, itemYears, type ItemComponent, type I
 import { componentOf } from './purchase-component.js';
 import { uncoveredIn, walkOwnerMonths, walkTenures, type CoverageStep } from './purchase-tenure.js';
 import { purchaseWorkOf, type Work } from './purchase-work.js';
+import { releaseView } from './release-values.js';
 import {
   RANGE_MAX_YEAR,
   RANGE_MIN_YEAR,
@@ -177,8 +178,10 @@ export function deriveSchedule(input: ScheduleInput, registry: RuleRegistry): De
   const shown = input.ownerPartyId === null ? works : works.filter((w) => w.parts.some((p) => p.ownerPartyId === input.ownerPartyId));
   const partsShown = (w: Work) => (input.ownerPartyId === null ? w.parts : w.parts.filter((p) => p.ownerPartyId === input.ownerPartyId));
 
+  const nameOf = (partyId: string) => input.partyNames?.get(partyId);
   const components: (ScheduleComponent | ItemComponent)[] = [
-    ...shown.map((w) => componentOf(w, partsShown(w), { from, to }, assetReasons)),
+    // §59I amendment (VC-X-111, rule 1): the release block of a late entry, with the text naming the owners.
+    ...shown.map((w) => ({ ...componentOf(w, partsShown(w), { from, to }, assetReasons), shorterUsefulLifeRelease: releaseView(w.release, nameOf) })),
     ...itemWorks
       .filter((w) => input.ownerPartyId === null || w.parts.some((p) => p.participant === input.ownerPartyId))
       .map((w) => itemComponentOf(w, itemContext, { from, to }, input.ownerPartyId)),

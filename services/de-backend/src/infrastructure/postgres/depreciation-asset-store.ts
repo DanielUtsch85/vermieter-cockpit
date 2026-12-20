@@ -14,6 +14,7 @@ import {
   writtenEntries,
   writtenPurchaseMethods,
   type AmendAssetOutcome,
+  type ReleaseVerifier,
   type AssetAmendment,
   type ConfirmAssetOutcome,
   type ConfirmReviewState,
@@ -31,6 +32,7 @@ import { writeAudit } from './audit.js';
 import type { CapitalizedSourcesReader } from './capitalized-items.js';
 import { UUID, declaredAfaJson, fromSnapshot, isUniqueViolation, storedFields, toSnapshot } from './depreciation-asset-rows.js';
 import { readAsset } from './depreciation-asset-reads.js';
+import { deleteReleasedValues, insertReleasedValues, releaseCheckOf, releasedColumns } from './depreciation-release-values.js';
 import * as separateAssets from './depreciation-separate-assets.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
 import type { Database } from './schema.js';
@@ -160,6 +162,7 @@ export async function amend(
   amendment: AssetAmendment,
   actor: AuditActor,
   expectedVersions?: readonly number[],
+  releases?: ReleaseVerifier,
 ): Promise<AmendAssetOutcome> {
   if (!UUID.test(id)) return { kind: 'NOT_FOUND' };
   try {
@@ -218,7 +221,11 @@ export async function amend(
         if (additionRefusal !== undefined) return additionRefusal;
 
         const current = await lockAsset(trx, id);
-        const plan = planAssetAmend(current, amendment);
+        // §59I amendment (VC-X-111, rule 3): a confirmed release is compared before anything is written, also when it
+        // would change nothing else; equal values are stored with the entry.
+        const check = await releaseCheckOf(trx, capitalizedSources, now, current, amendment, releases);
+        if (check !== undefined && check.kind !== 'RELEASED') return check;
+        const plan = planAssetAmend(current, amendment, check?.values);
         if (!plan.changed) return { kind: 'AMENDED', asset: current, changed: false };
         const conflict = checkVersion(current.version, expectedVersions);
         if (conflict !== undefined) return conflict;
@@ -241,11 +248,15 @@ export async function amend(
           .execute();
         // The difference, never the whole list: an unchanged entry's row is not touched (§59, the guard of 0049).
         for (const entry of plan.changedEntries) {
-          if (entry.change === 'ADDED') await insertEntry(trx, id, current, entry.to as ShorterUsefulLife);
-          else if (entry.change === 'REMOVED') {
+          if (entry.change === 'ADDED') {
+            await insertEntry(trx, id, current, entry.to as ShorterUsefulLife);
+            await insertReleasedValues(trx, id, current.mreRealmId, entry.to as ShorterUsefulLife);
+          } else if (entry.change === 'REMOVED') {
             await trx.deleteFrom('depreciation_asset_useful_life').where('asset_id', '=', id).where('acquisition_id', '=', entry.acquisitionId).execute();
           } else {
             const to = entry.to as ShorterUsefulLife;
+            // §59I amendment (VC-X-111): the values of the old release go first, the new ones after the months.
+            await deleteReleasedValues(trx, id, entry.acquisitionId);
             await trx
               .updateTable('depreciation_asset_useful_life')
               .set({
@@ -259,10 +270,12 @@ export async function amend(
                 release_note: to.releaseNote,
                 declared_afa: declaredAfaJson(to.declaredAfa),
                 first_open_year: to.firstOpenYear,
+                ...releasedColumns(to),
               })
               .where('asset_id', '=', id)
               .where('acquisition_id', '=', entry.acquisitionId)
               .execute();
+            await insertReleasedValues(trx, id, current.mreRealmId, to);
           }
         }
         // §59C: the method entries as a difference too, under the same guard pattern (0053).
@@ -486,6 +499,7 @@ async function insertEntry(
       release_note: entry.releaseNote,
       declared_afa: declaredAfaJson(entry.declaredAfa),
       first_open_year: entry.firstOpenYear,
+      ...releasedColumns(entry),
     })
     .execute();
 }

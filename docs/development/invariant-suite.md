@@ -1215,6 +1215,18 @@ The owner's decisions of 2026-12-15 on §59I (Entscheidung des Projektinhabers, 
 | **The field at the boundary and in the database (0080):** 1900–2999; `422 FIRST_OPEN_YEAR_OUT_OF_RANGE` outside the contract year … current year + 1, nothing written; a change resets the review state; `up` / `down` refused as stated; no backfill | FOY; SLE |
 | **Recorded versions:** `firstOpenYear` and a late document's date in the stored inputs and the fingerprint from the first year; read back, they recompute the entries | SOY; SVR; FRZ (the pinned hashes, explicitly updated) |
 
+## 53A1. The release confirms the three values (VC-X-111, api-design §59I Amendment)
+
+Entscheidung des Projektinhabers, 2026-12-20 (open questions 1–6 as proposed; the code go of 2026-12-20). `RV` = `domains/depreciation/release-values.test.ts`, `RVE` = `depreciation-release-values.e2e.test.ts`, `RVS` = `infrastructure/postgres/shorter-life-released-values-schema.test.ts`; `SLE`, `SVR`, `FRZ` as in §53.
+
+| Invariant | Tests |
+|---|---|
+| **The block shows what is confirmed:** each purchase component with a late entry shows `S`, `L`, `R_i` per part and the text, before and after the release; `S` unknown → `switchMonth` and `residualValues` `null`; `S > L` → no residual values; `FROM_START` → no block | RV; RVE |
+| **A release confirms exactly the computed values:** `confirmedRelease` compared per part, to the cent, with `S` and `L`, in the amend's transaction; any difference `422 RELEASE_VALUES_DIFFER`, on an entry not `ADVISOR_CONFIRMED` or without a block `400 FIELD_NOT_ALLOWED`, another Realm `404` first; nothing written on a refusal | RV; RVE |
+| **No value nobody confirmed:** values only from a compared release, kept only by an unchanged entry staying `ADVISOR_CONFIRMED`, dropped otherwise; no backfill; without values `CONFIRMED_VALUES` in `missing`; stored values that differ from the computed ones → `SHORTER_USEFUL_LIFE_RELEASE_VALUES_CHANGED` from `S`, the years before stand | RV; RVE; SLE; SVR |
+| **The database (0084):** months both or neither, `YYYY-MM`, `S <= L`, only on `ADVISOR_CONFIRMED`; one row per part by the composite key with the Realm, the owner a Party of the same Realm, two decimals, `EUR`; no value without released months or on an asset not `ACTIVE`; the months fixed while values are stored; `down` refused while anything released is stored | RVS |
+| **The rule pins moved explicitly:** `DE_AFA_BUILDING_LINEAR@1` and `@2` with `confirmedValues`; the hashes before VC-X-111 recomputed by the counter-check; the computation unchanged | FRZ |
+
 ## 53B. Two rule pins changed in place on 2026-12-18 (Fundstelle and threshold; owner-decisions §9)
 
 Entscheidung des Projektinhabers, 2026-12-18 (`docs/development/owner-decisions.md` §9, „The open points of #524“); the tax research of 2026-12-18, S-B1c and S-B4, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18 (`docs/germany/steuerrecherche-2026-12-18.md`). Both before their freeze point, so in place; no figure changes. `FRZ` = `infrastructure/hashing/frozen-rules.test.ts`, `TCR` = `api/tax-classification-reads.test.ts`, `QPU` = `query-parameters-unchanged.e2e.test.ts`.

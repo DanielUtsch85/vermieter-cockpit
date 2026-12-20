@@ -1,5 +1,6 @@
 import {
   assetFingerprint,
+  checkConfirmedReleases,
   deriveRate,
   deriveSchedule,
   isOwnerOf,
@@ -142,6 +143,32 @@ export class FirstOpenYearOutOfRangeError extends Error {
     readonly max: number,
   ) {
     super(`The first open year ${firstOpenYear} of the shorter useful life of Acquisition ${acquisitionId} lies outside ${min}..${max}`);
+  }
+}
+
+/**
+ * §59I amendment (VC-X-111, edge case 7): `confirmedRelease` on an entry without a release block (`FROM_START`, no late
+ * entry) or whose resulting review state is not `ADVISOR_CONFIRMED` (→ 400 FIELD_NOT_ALLOWED).
+ */
+export class ConfirmedReleaseNotAllowedError extends Error {
+  override readonly name = 'ConfirmedReleaseNotAllowedError';
+
+  constructor(readonly index: number) {
+    super(`The shorter useful life at index ${index} takes no confirmedRelease`);
+  }
+}
+
+/** §59I amendment (VC-X-111, rule 3): the sent values are not the ones DE computes (→ 422 RELEASE_VALUES_DIFFER). */
+export class ReleaseValuesDifferError extends Error {
+  override readonly name = 'ReleaseValuesDifferError';
+
+  constructor(
+    readonly index: number,
+    readonly acquisitionId: string,
+    readonly computed: unknown,
+    readonly sent: unknown,
+  ) {
+    super(`The confirmed release of Acquisition ${acquisitionId} differs from the values DE computes`);
   }
 }
 
@@ -370,7 +397,11 @@ export type AmendDepreciationAsset = (
 
 export function amendDepreciationAsset(deps: Deps): AmendDepreciationAsset {
   return async ({ principal, assetId, expectedVersions, ...amendment }) => {
-    const outcome = await deps.repository.amend(assetId, principal.mreRealmId, amendment, actorOf(principal), expectedVersions);
+    // §59I amendment (VC-X-111): a `confirmedRelease` is compared with the computed values in the amend's transaction.
+    const registry = deps.registry ?? TAX_RULES;
+    const outcome = await deps.repository.amend(assetId, principal.mreRealmId, amendment, actorOf(principal), expectedVersions, (input, named) =>
+      checkConfirmedReleases(input, named, registry),
+    );
     switch (outcome.kind) {
       case 'AMENDED':
         return { asset: outcome.asset, changed: outcome.changed, methods: statusesOf(deps, outcome.asset) };
@@ -380,6 +411,10 @@ export function amendDepreciationAsset(deps: Deps): AmendDepreciationAsset {
         throw new DepreciationAssetNotActiveError(assetId, outcome.status);
       case 'FIELDS_NOT_ALLOWED':
         throw new AssetFieldNotAllowedError(outcome.fields);
+      case 'CONFIRMED_RELEASE_NOT_ALLOWED':
+        throw new ConfirmedReleaseNotAllowedError(outcome.index);
+      case 'RELEASE_VALUES_DIFFER':
+        throw new ReleaseValuesDifferError(outcome.index, outcome.acquisitionId, outcome.computed, outcome.sent);
       case 'VERSION_CONFLICT':
         throw new VersionConflictError(outcome.expectedVersions, outcome.currentVersion);
       default:
@@ -528,6 +563,8 @@ export function getDepreciationSchedule(
       ownerships: read.ownerships,
       capitalizedItems: read.capitalizedItems,
       links: read.links,
+      // §59I amendment (VC-X-111): the owners' names for the release text.
+      ...(read.partyNames === undefined ? {} : { partyNames: read.partyNames }),
     };
     const schedule = deriveSchedule({ ...base, today, from, to, ownerPartyId }, registry);
     const recorded = withRecording(schedule, read, {

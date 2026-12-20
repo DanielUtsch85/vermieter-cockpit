@@ -234,7 +234,7 @@ describe('TAX_RULES (§58, §59)', () => {
     expect(parameters.shorterUsefulLife).toMatchObject({ legalBasis: '§ 7 Abs. 4 S. 2 EStG', rate: 'RECIPROCAL_OF_YEARS' });
   });
 
-  it('DE_AFA_BUILDING_LINEAR: §59G Parts 1 and 2 (VC-X-41) and §59I (VC-X-102) in both versions, identically: the switch at the Stichtag, not before the first open year', () => {
+  it('DE_AFA_BUILDING_LINEAR: §59G Parts 1 and 2 (VC-X-41) and §59I (VC-X-102, its amendment VC-X-111) in both versions, identically: the switch at the Stichtag, not before the first open year, the release confirming the three values', () => {
     const of = (version: number) => (TAX_RULES.find({ ruleCode: AFA_BUILDING_LINEAR, version }) as { parameters: BuildingLinearParameters }).parameters;
     for (const version of [1, 2]) {
       const { shorterUsefulLife, subsequentCostRate } = of(version);
@@ -260,10 +260,14 @@ describe('TAX_RULES (§58, §59)', () => {
           releaseNote: true,
           declaredAfa: 'PER_OWNER_THROUGH_YEAR_BEFORE',
           firstOpenYear: true,
+          // §59I amendment (VC-X-111; Entscheidung des Projektinhabers, 2026-12-20, open question 3): the release confirms
+          // the switch month, each owner's residual value and the last month, in place in both versions.
+          confirmedValues: 'SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH',
         },
         declaredAfaDiffers: 'NOT_COMPUTABLE',
         source: expect.stringContaining('Prüfbericht 2026-11-01, Frage 8 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01)'),
       });
+      expect(shorterUsefulLife.source).toContain('Entscheidung des Projektinhabers vom 2026-12-20 (api-design §59I Nachtrag');
       expect(subsequentCostRate).toEqual({
         rate: 'OWNER_PURCHASE_RATE',
         shorterLife: 'REMAINING_USEFUL_LIFE',

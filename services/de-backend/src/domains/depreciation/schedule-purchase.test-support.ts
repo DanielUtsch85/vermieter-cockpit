@@ -45,7 +45,7 @@ export const before59I = (p: BuildingLinearParameters): BuildingLinearParameters
     evidenceYearCounts: 'FROM_JANUARY',
     switchNotBefore: 'NONE',
     lateDocument: 'NONE',
-    lateEvidenceRelease: { ...p.shorterUsefulLife.lateEvidenceRelease, firstOpenYear: false },
+    lateEvidenceRelease: { ...p.shorterUsefulLife.lateEvidenceRelease, firstOpenYear: false, confirmedValues: 'NOT_REQUIRED' },
   },
 });
 export const registry59G = withParameters(before59I);
@@ -92,3 +92,22 @@ export function random(seed: number) {
     return state % max;
   };
 }
+/**
+ * §59I amendment (VC-X-111): the input with every `ADVISOR_CONFIRMED` late entry released with the values its block shows
+ * (the client copies them from the schedule, rule 3); an entry whose block has no `S` or `R_i` stays without values.
+ */
+export const releasedInput = (input: ScheduleInput, reg: RuleRegistry = registry): ScheduleInput => {
+  const blocks = deriveSchedule(input, reg).components.flatMap((c) => {
+    const b = (c as ScheduleComponent).shorterUsefulLifeRelease ?? null;
+    return b === null || b.switchMonth === null || b.residualValues === null
+      ? []
+      : [[b.acquisitionId, { switchMonth: b.switchMonth, lastMonth: b.lastMonth, residualValues: b.residualValues }] as const];
+  });
+  const values = new Map(blocks);
+  const entries = input.asset.shorterUsefulLives.map((e) =>
+    e.reviewState === 'ADVISOR_CONFIRMED' && values.has(e.acquisitionId) ? { ...e, releasedValues: values.get(e.acquisitionId) ?? null } : e,
+  );
+  return { ...input, asset: { ...input.asset, shorterUsefulLives: entries } };
+};
+/** Derives the input once its late entries are released with the shown values (`releasedInput`). */
+export const deriveReleased = (input: ScheduleInput, reg: RuleRegistry = registry) => deriveSchedule(releasedInput(input, reg), reg);

@@ -19,6 +19,13 @@ import type { Database } from './schema.js';
  */
 
 type Trx = Transaction<Database>;
+/** §59I amendment (migration 0084): the released values as stored (cents as text). */
+type ReleasedJson = { switchMonth: string; lastMonth: string; residualValues: { partKey: string; amount: string }[] };
+const releasedOf = (j: ReleasedJson, toCents: (t: string) => bigint) => ({
+  switchMonth: j.switchMonth,
+  lastMonth: j.lastMonth,
+  residualValues: j.residualValues.map((r) => ({ partKey: r.partKey, amount: toCents(r.amount) })),
+});
 const cents = (text: string): bigint => {
   const negative = text.startsWith('-');
   const [whole, fraction = ''] = text.replace('-', '').split('.') as [string, string?];
@@ -140,7 +147,7 @@ const COMPONENT_COLUMNS = [
   'method_special_depreciation', 'method_subsidies_received', 'method_new_building_by_conversion', 'method_other_special_case', 'method_review_state',
   'cost_classification_ids', 'loan_id', 'allocation_set_id', 'share_numerator', 'share_denominator', 'construction_period_interest_id',
   'shorter_life_valuation_date', 'item_performed_from', 'item_performed_until', 'shorter_life_declared_afa',
-  'shorter_life_first_open_year', 'shorter_life_evidence_date', 'item_year_parts', 'item_amount_used',
+  'shorter_life_first_open_year', 'shorter_life_evidence_date', 'item_year_parts', 'item_amount_used', 'shorter_life_released_values',
 ]; // prettier-ignore
 
 function componentValues(c: VersionComponent): RawBuilder<unknown>[] {
@@ -178,6 +185,8 @@ function componentValues(c: VersionComponent): RawBuilder<unknown>[] {
     // §59F amendment (migration 0082, VC-X-110): the years of origin of work across a year end and the amount used.
     v(i?.yearParts === undefined ? null : JSON.stringify(i.yearParts.map((y) => ({ year: y.year, through: y.through, shareNumerator: y.share.split('/')[0], shareDenominator: y.share.split('/')[1] ?? '1' }))), 'jsonb'),
     v(i?.amountUsed === undefined ? null : centsText(i.amountUsed), 'numeric'),
+    // §59I amendment (migration 0084, VC-X-111): the values the release confirmed (cents as text).
+    v(q?.shorterLifeReleasedValues === undefined ? null : JSON.stringify({ ...q.shorterLifeReleasedValues, residualValues: q.shorterLifeReleasedValues.residualValues.map((r) => ({ partKey: r.partKey, amount: centsText(r.amount) })) }), 'jsonb'),
   ]; // prettier-ignore
 }
 
@@ -356,6 +365,9 @@ function componentOf(c: Row, parts: readonly Row[], fractions: readonly Row[]): 
                   amount: cents(r.amount),
                 })),
               }),
+          ...(c['shorter_life_released_values'] === null || c['shorter_life_released_values'] === undefined
+            ? {}
+            : { shorterLifeReleasedValues: releasedOf(c['shorter_life_released_values'] as ReleasedJson, cents) }),
         }
       : null,
     method:

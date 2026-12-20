@@ -316,6 +316,8 @@ Examples may include:
 
 A Depreciation Asset is canonical input to a Depreciation Schedule.
 
+The **released values** of a shorter useful life (`confirmedRelease`, VC-X-111, api-design §59I Amendment) are the three values a release of a late entry confirms as DE computes them: the switch month `S`, the residual value per owner `R_i` and the last month `L`. DE shows them, the release sends them back, and DE stores them only if they equal its own computation; when they later differ, the entry is no longer released.
+
 ---
 
 # 21. Depreciation Schedule

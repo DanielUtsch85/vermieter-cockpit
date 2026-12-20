@@ -223,7 +223,14 @@ describe('the purchase under Part 1 (§59G "Example", the Part 1 column)', () =>
       shorterUsefulLife: {
         ...before59I(q).shorterUsefulLife,
         fromEvidenceYear: 'NOT_COMPUTABLE',
-        lateEvidenceRelease: { reviewState: 'CONFIRMED', evidence: 'NOT_REQUIRED', releaseNote: false, declaredAfa: 'NOT_REQUIRED', firstOpenYear: false },
+        lateEvidenceRelease: {
+          reviewState: 'CONFIRMED',
+          evidence: 'NOT_REQUIRED',
+          releaseNote: false,
+          declaredAfa: 'NOT_REQUIRED',
+          firstOpenYear: false,
+          confirmedValues: 'NOT_REQUIRED',
+        },
       },
     }));
     expect(codes(ownerIn(yearOf(component(derive(example([entry]), userRelease)), 2027), A)?.reasons ?? [])).toEqual([

@@ -191,6 +191,16 @@ function purchaseComponent(
               ? { shorterLifeEvidenceDate: w.entry.evidence.date }
               : {}),
             ...(shorter && w.entry !== undefined && w.entry.firstOpenYear !== null ? { shorterLifeFirstOpenYear: w.entry.firstOpenYear } : {}),
+            // §59I amendment (VC-X-111, rule 8): the released values of a late evidence whose residual value is spread.
+            ...(w.residual !== null && w.entry?.releasedValues !== undefined && w.entry.releasedValues !== null
+              ? {
+                  shorterLifeReleasedValues: {
+                    switchMonth: w.entry.releasedValues.switchMonth,
+                    lastMonth: w.entry.releasedValues.lastMonth,
+                    residualValues: w.entry.releasedValues.residualValues.map((r) => ({ partKey: r.partKey, amount: centsOf(r.amount) })),
+                  },
+                }
+              : {}),
           },
     method:
       w.method === null

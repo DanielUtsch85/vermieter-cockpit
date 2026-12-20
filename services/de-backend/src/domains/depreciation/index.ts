@@ -148,6 +148,17 @@ export type { ItemComponent, ItemComponentRate, ItemOwner, ItemSourceView } from
 export { DEPRECIATION_RULE_VERSIONS } from './rules/versions.js';
 // §58T (VC-X-44): pinned on its own, decides no figure.
 export { DE_LAND_BUILDING_PLAUSIBILITY_V1 } from './rules/de-land-building-plausibility.js';
+export { checkConfirmedReleases, namesConfirmedRelease, type ReleaseCheck, type ReleaseVerifier } from './release-check.js';
+export {
+  germanAmount,
+  germanMonth,
+  releaseText,
+  sameValues,
+  type ConfirmedRelease,
+  type ReleaseBlockView,
+  type ReleaseValue,
+  type ReleasedValues,
+} from './release-values.js';
 export { INFORMATIVE_CODES, RANGE_MAX_YEAR, flagIsOpen, RANGE_MIN_YEAR, SCHEDULE_CALCULATION_VERSION, deriveSchedule, isOwnerOf } from './schedule.js';
 export type {
   AssetLink,
