@@ -101,7 +101,7 @@ export function deriveItemWorks(
       // (`exemptTaxCategories`) keeps its booking date. Without a performance the item is not computed in any year (the
       // owner's decisions of 2026-11-02, §59F open questions 9 and 10). VC-X-110 (E1): work across a year end runs per
       // year of origin from the evidenced state at each 31 December, and is not computed without it (rule items 1–5);
-      // a partially treated item across a year end stays as before (item 13, open question 8).
+      // a partially treated item arrives normalised to its capitalised part (item 13, open question 8, decided 2026-12-20).
       const latest = buildingVersions[buildingVersions.length - 1];
       const start0 = (buildingRuleOn(registry, yearOfDate(item.performance?.until ?? date)) ?? latest)?.parameters.subsequentCostStart;
       const exempt = start0 === undefined || start0.exemptTaxCategories.includes(item.taxCategory);

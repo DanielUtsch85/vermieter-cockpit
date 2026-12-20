@@ -22,7 +22,10 @@ export type YearPlan =
   | { readonly kind: 'PARTS'; readonly years: readonly YearShare[]; readonly amountUsed: Money }
   /** Item 5: a year end without an evidenced point (an estimated one listed in `estimatedYearEnds` as well). */
   | { readonly kind: 'MISSING'; readonly missingYearEnds: readonly BusinessDate[]; readonly estimatedYearEnds: readonly BusinessDate[] }
-  /** Item 13: a partially treated item is not computed by items 1–7 until open question 8 is decided. */
+  /**
+   * Item 13: a partially treated item whose window's end `W` Taxation could not identify (it normalises every other one to
+   * its capitalised part, `capitalizedPerformanceOf`; open question 8, decided 2026-12-20): not computed.
+   */
   | { readonly kind: 'PARTIAL' };
 
 /** The 31 December of each year from `from`'s to the one before `until`'s (`D₀ … Dₙ₋₁`). */

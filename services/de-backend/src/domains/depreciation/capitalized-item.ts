@@ -101,6 +101,9 @@ export interface PerformanceProgress {
   readonly estimated: boolean;
   /** The amount the points are recorded on: the classification's `netAmount`, else the source's gross amount (§58B). */
   readonly amountUsed: Money;
-  /** `partialTreatment` (VC-X-38 Part 2): the item is the capitalised part up to the window's end only (item 13). */
+  /**
+   * `partialTreatment` (VC-X-38 Part 2) whose window's end `W` is not identified (item 13). Taxation hands every other
+   * partially treated item across a year end normalised to its capitalised part, with this `false`.
+   */
   readonly partial: boolean;
 }
