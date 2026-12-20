@@ -721,7 +721,7 @@ describe('a WEG statement cost line (§58M, VC-X-27): the 400s, the DTO, the his
       sourceType: 'WEG_STATEMENT_COST_LINE' as const,
       sourceId: OTHER,
       sourcePosition: 3,
-      costLine: { unitShare: Money.of('2000.00', 'EUR') },
+      costLine: { unitShare: Money.of('2000.00', 'EUR'), itemized: false },
     };
     const base = await start({
       taxation: {
@@ -733,7 +733,6 @@ describe('a WEG statement cost line (§58M, VC-X-27): the 400s, the DTO, the his
     });
     const send = (payload: unknown) => post(base, '/tax-classifications', payload);
     for (const [taxCategory, treatment] of [
-      ['MAINTENANCE', 'CAPITALIZED'],
       ['WEG_SPENDING', 'DEDUCTIBLE'],
       ['INSURANCE', 'DEDUCTIBLE'],
       ['MAINTENANCE', 'DISTRIBUTED_82B'],
@@ -751,6 +750,15 @@ describe('a WEG statement cost line (§58M, VC-X-27): the 400s, the DTO, the his
       expect(await fields(await send({ ...costLine, [field]: value }))).toEqual([{ field, code: 'NOT_ALLOWED_WITH_TREATMENT' }]);
     }
     expect(await fields(await send({ ...costLine, sourcePosition: undefined }))).toEqual([{ field: 'sourcePosition', code: 'REQUIRED' }]);
+    // VC-X-56 (§58M Amendment, item 3): MAINTENANCE/CAPITALIZED only with the Acquisition it names; `itemized` a
+    // maintenance cost line's fact only.
+    expect(await fields(await send({ ...costLine, treatment: 'CAPITALIZED' }))).toEqual([{ field: 'anschaffungsnaheAcquisitionId', code: 'REQUIRED' }]);
+    expect(await fields(await send({ ...costLine, taxCategory: 'NOT_RELEVANT', treatment: 'NOT_RELEVANT', itemized: true }))).toEqual([
+      { field: 'itemized', code: 'NOT_ALLOWED_WITH_TAX_CATEGORY' },
+    ]);
+    expect(
+      await fields(await send({ sourceType: 'TRANSACTION_SPLIT', sourceId: OTHER, taxCategory: 'MAINTENANCE', treatment: 'DEDUCTIBLE', itemized: true })),
+    ).toContainEqual({ field: 'itemized', code: 'NOT_ALLOWED' });
     expect(
       await fields(await send({ ...costLine, taxCategory: 'NOT_RELEVANT', treatment: 'NOT_RELEVANT', netAmount: { amount: '1.00', currency: 'EUR' } })),
     ).toEqual([{ field: 'netAmount', code: 'NOT_ALLOWED_WITH_TAX_CATEGORY' }]);
@@ -763,6 +771,11 @@ describe('a WEG statement cost line (§58M, VC-X-27): the 400s, the DTO, the his
       costLine: { unitShare: { amount: '2000.00', currency: 'EUR' } },
     });
     expect(seen[0]).toMatchObject({ sourceType: 'WEG_STATEMENT_COST_LINE', sourcePosition: 3, netAmount: Money.of('1680.67', 'EUR') });
+    expect(seen[0]).not.toHaveProperty('itemized', expect.anything());
+    const capitalised = await send({ ...costLine, treatment: 'CAPITALIZED', anschaffungsnaheAcquisitionId: PARTY, itemized: true, sourceReferences: [] });
+    expect(capitalised.status).toBe(201);
+    expect(seen[1]).toMatchObject({ treatment: 'CAPITALIZED', anschaffungsnaheAcquisitionId: PARTY, itemized: true });
+    expect(await capitalised.json()).toMatchObject({ costLine: { unitShare: { amount: '2000.00', currency: 'EUR' }, itemized: false } });
     // A split's DTO keeps its shape without the key: the first test's exact DTO above.
   });
 

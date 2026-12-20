@@ -666,7 +666,19 @@ describe.skipIf(databaseUrl === undefined)('the AfA in the tax-year view (VC-8-0
       ['6480.00', '3508.80', '2320.80', '180.00', '2971.20'],
     ]);
     expect(e2.owners.map((o: Json) => o.capitalized.total.amount)).toEqual(['25020.00', '16680.00']);
-    expect(codes(e2.flags)).toEqual(['DEPRECIATION_CHANGED_SINCE_RECORDED', 'DEPRECIATION_SCHEDULE_NOT_RECORDED', 'ANSCHAFFUNGSNAHE_CHECK_NOT_FINAL']);
+    // Updated explicitly with VC-X-56 (§58M Amendment, item 15): 2027 has ended on the read date and the check is above
+    // with the repair suggested CAPITALIZED, so the informative ASSESSMENT_CHANGE_175_AO; no figure and no `final` moves.
+    expect(codes(e2.flags)).toEqual([
+      'DEPRECIATION_CHANGED_SINCE_RECORDED',
+      'DEPRECIATION_SCHEDULE_NOT_RECORDED',
+      'ASSESSMENT_CHANGE_175_AO',
+      'ANSCHAFFUNGSNAHE_CHECK_NOT_FINAL',
+    ]);
+    expect(e2.flags[2].details).toEqual({
+      acquisitionId: expect.any(String),
+      direction: 'ABOVE',
+      sources: [{ sourceType: 'TRANSACTION_SPLIT', sourceId: repair, sourcePosition: null }],
+    });
     // The recorded figure only in the flag's details; the line shows the derived one.
     expect(e2.flags[0].details).toMatchObject({
       assetId: building,

@@ -142,7 +142,7 @@ export type {
 } from './rules/de-afa-building-linear.js';
 export { AFA_MOVABLE_LINEAR, DE_AFA_MOVABLE_LINEAR_V1 } from './rules/de-afa-movable-linear.js';
 export type { MovableLinearParameters } from './rules/de-afa-movable-linear.js';
-export { ITEM_ROLES, ITEM_SOURCE_TYPES, NOT_OWNED_PART, componentIdOf, isCapitalized, sameItem } from './capitalized-item.js';
+export { ITEM_ROLES, ITEM_SOURCE_TYPES, LINKABLE_SOURCE_TYPES, NOT_OWNED_PART, componentIdOf, isCapitalized, sameItem } from './capitalized-item.js';
 export type { CapitalizedItem, CapitalizedItemLoan, CapitalizedItemPart, ItemLink, ItemRef, ItemRole, ItemSourceType } from './capitalized-item.js';
 export type { ItemComponent, ItemComponentRate, ItemOwner, ItemSourceView } from './schedule-items.js';
 export { DEPRECIATION_RULE_VERSIONS } from './rules/versions.js';

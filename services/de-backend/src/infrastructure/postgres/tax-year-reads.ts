@@ -32,6 +32,7 @@ import { UUID, currentOfDeposits } from './tax-classification-rows.js';
 import { statementsOfYear } from './tax-statement-rows.js';
 import { COUNTED, factsQuery, meaningsOf, yearWindow, overriddenTo, countingSplits, toRead, depositFactsOf } from './tax-source-facts.js';
 import { type Effects, effectsOf, splitWithEffects, wegWithEffects } from './tax-treatment-effects.js';
+import { capitalizedCostLineSources, capitalizedCostLinesOf } from './tax-cost-line-capitalized.js';
 
 /**
  * The tax year (§58A–§58C): §55's items of a year as the list and the view read them, the view's other inputs, and the
@@ -39,7 +40,14 @@ import { type Effects, effectsOf, splitWithEffects, wegWithEffects } from './tax
  */
 
 /** On one date of the per-property list: splits, deposit closings, withdrawals, uses (§58B). */
-const RANK: Record<MeaningSourceType, number> = { TRANSACTION_SPLIT: 0, DEPOSIT_CLOSING: 1, WEG_RESERVE_WITHDRAWAL: 2, WEG_ASSESSMENT_USE: 3 };
+// VC-X-56: a capitalised cost line is never in §55's list (it reaches only the view's reversal and `capitalized`).
+const RANK: Record<MeaningSourceType | 'WEG_STATEMENT_COST_LINE', number> = {
+  TRANSACTION_SPLIT: 0,
+  DEPOSIT_CLOSING: 1,
+  WEG_RESERVE_WITHDRAWAL: 2,
+  WEG_ASSESSMENT_USE: 3,
+  WEG_STATEMENT_COST_LINE: 4,
+};
 const dateOf = (m: TaxListItem): string =>
   m.sourceType === 'TRANSACTION_SPLIT' ? m.bookingDate : m.sourceType === 'DEPOSIT_CLOSING' ? (m.closingDate as string) : m.date;
 
@@ -138,6 +146,8 @@ export async function readTaxYear(
     const ownershipStarts = await ownershipStartFactsOf(trx, mreRealmId, propertyReferenceId);
     // §58Q: the Acquisitions whose Ownerships were aligned to the transfer, in this snapshot.
     const ownershipAlignments = await ownershipAlignmentFactsOf(trx, mreRealmId, propertyReferenceId);
+    // VC-X-56: the cost lines capitalised on the check, in this snapshot (their reversal and item).
+    const capitalizedCostLines = await capitalizedCostLinesOf(trx, mreRealmId, propertyReferenceId);
     if (afterOwnReads !== undefined) await afterOwnReads();
     const depreciation = await taxYearDepreciationIn(trx, {
       mreRealmId,
@@ -170,6 +180,7 @@ export async function readTaxYear(
       ...statements,
       ownershipStarts,
       ownershipAlignments,
+      capitalizedCostLines,
     };
   });
 }
@@ -235,7 +246,9 @@ export async function capitalizedSources(
       meaning,
       anschaffungsnaheAcquisitionId: effects.weg.current.get(wegSourceKey(facts))?.anschaffungsnaheAcquisitionId ?? null,
     }));
-  return [...splits, ...loans, ...weg];
+  // VC-X-56 (§59B, item 11): the cost lines capitalised on the check, a fourth source type (never linked to an asset).
+  const costLines = await capitalizedCostLineSources(trx, mreRealmId, propertyReferenceId);
+  return [...splits, ...loans, ...weg, ...costLines];
 }
 
 /**

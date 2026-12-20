@@ -81,6 +81,7 @@ import * as m0079 from './0079_import_batch_continuity_missing.js';
 import * as m0080 from './0080_shorter_life_first_open_year.js';
 import * as m0081 from './0081_depreciation_asset_item_role.js';
 import * as m0082 from './0082_schedule_version_year_parts.js';
+import * as m0083 from './0083_hausgeld_cost_line_capitalized.js';
 
 /**
  * All DE migrations, in order. Listed statically (instead of scanning the
@@ -171,4 +172,5 @@ export const migrations: Record<string, Migration> = {
   '0080_shorter_life_first_open_year': m0080,
   '0081_depreciation_asset_item_role': m0081,
   '0082_schedule_version_year_parts': m0082,
+  '0083_hausgeld_cost_line_capitalized': m0083,
 };

@@ -38,9 +38,10 @@ export interface TaxClassification {
   readonly assessmentUse: { readonly date: BusinessDate; readonly unitShare: Money } | null;
   /**
    * VC-X-27 (§58M): a WEG statement cost line's printed unit share as classified (signed; a confirmed statement never
-   * changes it). Absent or `null` for every other source.
+   * changes it). Absent or `null` for every other source. VC-X-56: `itemized`, the person's statement that the line's
+   * measures are evidenced one by one (`false` before VC-X-56 and on `NOT_RELEVANT`).
    */
-  readonly costLine?: { readonly unitShare: Money } | null;
+  readonly costLine?: { readonly unitShare: Money; readonly itemized: boolean } | null;
   /** The amount without VAT, for the anschaffungsnahe check only (P7-D6). */
   readonly netAmount: Money | null;
   /** Annually recurring maintenance: left out of the anschaffungsnahe check (A2). */
@@ -105,6 +106,8 @@ export interface NewTaxClassification {
   readonly performance?: Performance | null;
   /** §59F (VC-X-38 Part 2): the partial treatment asked for; DE derives its parts from the evidenced points. */
   readonly partialTreatment?: boolean;
+  /** VC-X-56 (§58M Amendment): a `MAINTENANCE` cost line's fact `itemized`; omitted means `false`. */
+  readonly itemized?: boolean;
   /** §58L (VC-X-40): a Loan's `LOAN_INTEREST` split only; omitted means `null`. */
   readonly interestPeriod?: { readonly from: BusinessDate; readonly until: BusinessDate } | null;
 }
@@ -138,6 +141,8 @@ export function classificationFingerprint(c: NewTaxClassification): string {
   const performance = p === null ? [] : [{ vcx38: [p.from, p.until, p.progress.map((x) => [x.through, x.amount.amount]), p.progressEstimated] }];
   // VC-X-38 Part 2's partial treatment only when asked for, so a key stored before still replays.
   const partial = c.partialTreatment === true ? [{ vcx38p2: true }] : [];
+  // VC-X-56's itemised line only when stated, so a key stored before still replays.
+  const itemized = c.itemized === true ? [{ vcx56: true }] : [];
   // §58L's interest period only when given, so a key stored before VC-X-40 still replays.
   const period = (c.interestPeriod ?? null) === null ? [] : [{ vcx40: [c.interestPeriod?.from, c.interestPeriod?.until] }];
   // VC-7-01's fingerprint unchanged without the years, so a key stored before VC-7-02 still replays.
@@ -155,6 +160,7 @@ export function classificationFingerprint(c: NewTaxClassification): string {
     ...record,
     ...performance,
     ...partial,
+    ...itemized,
     ...period,
   ]);
 }

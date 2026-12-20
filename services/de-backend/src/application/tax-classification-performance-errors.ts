@@ -1,3 +1,4 @@
+import type { CreateRefusal } from '../domains/taxation/index.js';
 import type { BusinessDate, Money } from '../shared/index.js';
 
 /** The refusals of a classification's period of performance (api-design.md §59F "API", VC-X-38). */
@@ -32,6 +33,15 @@ export class PerformanceEvidenceRequiredError extends Error {
   }
 }
 
+/** VC-X-56 (§58M Amendment, D3): `itemized: true` without a source reference (→ 422 ITEMIZED_EVIDENCE_REQUIRED). */
+export class ItemizedEvidenceRequiredError extends Error {
+  override readonly name = 'ItemizedEvidenceRequiredError';
+
+  constructor() {
+    super('An itemised cost line needs at least one source reference as evidence');
+  }
+}
+
 /** A date outside the plausible years around the source's date (→ 422 PERFORMANCE_OUT_OF_RANGE). */
 export class PerformanceOutOfRangeError extends Error {
   override readonly name = 'PerformanceOutOfRangeError';
@@ -46,5 +56,33 @@ export class PerformanceOutOfRangeError extends Error {
     },
   ) {
     super(`The performance ${details.from}–${details.until} lies outside ${details.allowedFrom}–${details.allowedUntil}`);
+  }
+}
+
+type PerformanceRefusal = Extract<
+  CreateRefusal,
+  {
+    kind:
+      | 'PERFORMANCE_NOT_ALLOWED'
+      | 'PERFORMANCE_PROGRESS_EXCEEDS_AMOUNT'
+      | 'PERFORMANCE_EVIDENCE_REQUIRED'
+      | 'PERFORMANCE_OUT_OF_RANGE'
+      | 'ITEMIZED_EVIDENCE_REQUIRED';
+  }
+>;
+
+/** The error of a refusal of the performance (§59F) or of an itemised cost line's evidence (VC-X-56). */
+export function performanceRefusal(outcome: PerformanceRefusal): Error {
+  switch (outcome.kind) {
+    case 'PERFORMANCE_NOT_ALLOWED':
+      return new PerformanceNotAllowedError();
+    case 'PERFORMANCE_PROGRESS_EXCEEDS_AMOUNT':
+      return new PerformanceProgressExceedsAmountError(outcome.amountUsed, outcome.amount);
+    case 'PERFORMANCE_EVIDENCE_REQUIRED':
+      return new PerformanceEvidenceRequiredError();
+    case 'PERFORMANCE_OUT_OF_RANGE':
+      return new PerformanceOutOfRangeError(outcome);
+    case 'ITEMIZED_EVIDENCE_REQUIRED':
+      return new ItemizedEvidenceRequiredError();
   }
 }

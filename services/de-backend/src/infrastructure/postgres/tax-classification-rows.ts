@@ -34,6 +34,8 @@ export const COLUMNS = [
   // VC-X-27 (0068, §58M): a cost line by position, with its unit share as classified.
   'weg_cost_line_position',
   sql<string | null>`weg_cost_line_unit_share::text`.as('weg_cost_line_unit_share'),
+  // VC-X-56 (0083, §58M Amendment): whether a cost line's measures are evidenced one by one.
+  'cost_line_itemized',
   'tax_category',
   'treatment',
   'review_state',
@@ -100,6 +102,7 @@ interface ClassificationRow {
   weg_use_unit_share: string | null;
   weg_cost_line_position: number | null;
   weg_cost_line_unit_share: string | null;
+  cost_line_itemized: boolean;
   tax_category: string;
   treatment: string | null;
   review_state: string;
@@ -223,7 +226,9 @@ export function toDomain(row: ClassificationRow): TaxClassification {
         ? null
         : { date: row.weg_use_date as BusinessDate, unitShare: fromNumericAmount(row.weg_use_unit_share, 'EUR') },
     // VC-X-27: present only on a cost line's classification, so every other classification keeps its shape.
-    ...(row.weg_cost_line_unit_share === null ? {} : { costLine: { unitShare: fromNumericAmount(row.weg_cost_line_unit_share, 'EUR') } }),
+    ...(row.weg_cost_line_unit_share === null
+      ? {}
+      : { costLine: { unitShare: fromNumericAmount(row.weg_cost_line_unit_share, 'EUR'), itemized: row.cost_line_itemized } }),
     netAmount: eurOrNull(row.net_amount),
     annuallyRecurring: row.annually_recurring,
     distributionYears: row.distribution_years,
@@ -290,7 +295,8 @@ type LaterColumns =
   | 'weg_cost_line_position'
   | 'weg_cost_line_unit_share'
   | 'interest_period_from'
-  | 'interest_period_until';
+  | 'interest_period_until'
+  | 'cost_line_itemized';
 
 /** The created row as JSON for the idempotency store. Snapshots of VC-7-01/-02 lack the later fields (read as null). */
 interface ClassificationSnapshot {
@@ -346,7 +352,14 @@ export function toSnapshot(c: TaxClassification): ClassificationSnapshot {
             performance_progress: c.performance.progress.map((p) => ({ through: p.through, amount: p.amount.amount })),
           }),
       // VC-X-27: only when set.
-      ...((c.costLine ?? null) === null ? {} : { weg_cost_line_position: c.sourcePosition, weg_cost_line_unit_share: c.costLine?.unitShare.amount ?? null }),
+      ...((c.costLine ?? null) === null
+        ? {}
+        : {
+            weg_cost_line_position: c.sourcePosition,
+            weg_cost_line_unit_share: c.costLine?.unitShare.amount ?? null,
+            // VC-X-56: only when itemised, so a snapshot of an earlier classification keeps its shape.
+            ...(c.costLine?.itemized === true ? { cost_line_itemized: true } : {}),
+          }),
       // VC-X-38 Part 2: only when set.
       ...((c.treatmentParts ?? null) === null
         ? {}
@@ -398,6 +411,7 @@ export function fromSnapshot(result: unknown): TaxClassification {
     weg_cost_line_unit_share: row.weg_cost_line_unit_share ?? null,
     interest_period_from: row.interest_period_from ?? null,
     interest_period_until: row.interest_period_until ?? null,
+    cost_line_itemized: row.cost_line_itemized ?? false,
     created_at: new Date(row.created_at),
     superseded_at: null,
   });

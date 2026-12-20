@@ -6,10 +6,18 @@ import type { BusinessDate, Money } from '../../shared/index.js';
  * never imports Taxation. Only a classification moves the basis; Depreciation never changes one.
  */
 
-export const ITEM_SOURCE_TYPES = ['TRANSACTION_SPLIT', 'WEG_RESERVE_WITHDRAWAL', 'WEG_ASSESSMENT_USE'] as const;
+/**
+ * VC-X-56 (§59B "Which items count", a fourth source type): `WEG_STATEMENT_COST_LINE`, a cost line capitalised on the
+ * anschaffungsnahe check, `componentId` `WEG_STATEMENT_COST_LINE:{statementId}:{position}`; a building's item only, never
+ * a separate asset's link (`LINKABLE_SOURCE_TYPES`; 0051's CHECK).
+ */
+export const ITEM_SOURCE_TYPES = ['TRANSACTION_SPLIT', 'WEG_RESERVE_WITHDRAWAL', 'WEG_ASSESSMENT_USE', 'WEG_STATEMENT_COST_LINE'] as const;
 export type ItemSourceType = (typeof ITEM_SOURCE_TYPES)[number];
 
-/** A source as a link names it: `sourcePosition` for the two WEG sources, `null` for a split (§58B). */
+/** The sources a separate asset's link may name (§59B): the common property's cost line never (VC-X-56, item 11). */
+export const LINKABLE_SOURCE_TYPES = ['TRANSACTION_SPLIT', 'WEG_RESERVE_WITHDRAWAL', 'WEG_ASSESSMENT_USE'] as const satisfies readonly ItemSourceType[];
+
+/** A source as a link names it: `sourcePosition` for the WEG sources, `null` for a split (§58B). */
 export interface ItemRef {
   readonly sourceType: ItemSourceType;
   readonly sourceId: string;

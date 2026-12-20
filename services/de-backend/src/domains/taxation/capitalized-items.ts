@@ -39,7 +39,8 @@ export interface CapitalizedSourceLoan {
 }
 
 export interface CapitalizedSource {
-  readonly sourceType: 'TRANSACTION_SPLIT' | 'WEG_RESERVE_WITHDRAWAL' | 'WEG_ASSESSMENT_USE';
+  /** VC-X-56: `WEG_STATEMENT_COST_LINE`, a cost line capitalised on the anschaffungsnahe check (a building's item only). */
+  readonly sourceType: 'TRANSACTION_SPLIT' | 'WEG_RESERVE_WITHDRAWAL' | 'WEG_ASSESSMENT_USE' | 'WEG_STATEMENT_COST_LINE';
   readonly sourceId: string;
   readonly sourcePosition: number | null;
   readonly propertyReferenceId: string | null;

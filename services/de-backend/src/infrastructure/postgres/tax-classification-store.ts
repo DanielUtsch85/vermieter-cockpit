@@ -49,8 +49,8 @@ interface Target {
   readonly depositClosing: { readonly closingDate: BusinessDate; readonly retainedAmount: Money } | undefined;
   readonly reserveWithdrawal: { readonly unitShare: Money } | null;
   readonly assessmentUse: { readonly date: BusinessDate; readonly unitShare: Money } | null;
-  /** §58M: a cost line's printed unit share as classified. */
-  readonly costLine?: { readonly unitShare: Money };
+  /** §58M: a cost line's printed unit share as classified; VC-X-56: whether it is itemised. */
+  readonly costLine?: { readonly unitShare: Money; readonly itemized: boolean };
 }
 
 /** The source table of each source type, its column on the classification and (for a WEG source) the position column. */
@@ -137,6 +137,7 @@ export async function createClassification(
             weg_use_unit_share: target.assessmentUse === null ? null : toNumericAmount(target.assessmentUse.unitShare),
             weg_cost_line_position: type === 'WEG_STATEMENT_COST_LINE' ? position : null,
             weg_cost_line_unit_share: target.costLine === undefined ? null : toNumericAmount(target.costLine.unitShare),
+            cost_line_itemized: target.costLine?.itemized ?? false,
             tax_category: classification.taxCategory,
             treatment: classification.treatment,
             review_state: classification.reviewState,
@@ -200,6 +201,8 @@ export async function createClassification(
             ...(created.sourcePosition === null ? {} : { sourcePosition: created.sourcePosition }),
             // §58M: a cost line's unit share as classified.
             ...((created.costLine ?? null) === null ? {} : { costLineUnitShare: created.costLine?.unitShare.toJSON() }),
+            // VC-X-56: only when itemised, so a cost line's AuditRecord of VC-X-27 keeps its shape.
+            ...(created.costLine?.itemized === true ? { costLineItemized: true } : {}),
             ...(created.netAmount === null ? {} : { netAmount: created.netAmount.toJSON() }),
             ...(created.annuallyRecurring ? { annuallyRecurring: true } : {}),
             ...(created.distributionYears === null ? {} : { distributionYears: created.distributionYears }),
@@ -369,7 +372,8 @@ async function planCostLineTarget(trx: Transaction<Database>, registry: RuleRegi
   return {
     current: plan.current,
     rule: plan.rule,
-    treatmentRule: null,
+    treatmentRule: plan.treatmentRule,
+    ...(plan.treatmentParts === undefined ? {} : { treatmentParts: plan.treatmentParts }),
     depositClosing: undefined,
     reserveWithdrawal: null,
     assessmentUse: null,

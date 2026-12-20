@@ -748,6 +748,7 @@ export {
 } from './tax-classifications.js';
 export {
   PerformanceEvidenceRequiredError,
+  ItemizedEvidenceRequiredError,
   PerformanceNotAllowedError,
   PerformanceOutOfRangeError,
   PerformanceProgressExceedsAmountError,
@@ -897,6 +898,7 @@ export {
   FINGERPRINT,
   ITEM_ROLES,
   ITEM_SOURCE_TYPES,
+  LINKABLE_SOURCE_TYPES,
   MAX_ASSET_ITEMS,
   SCHEDULE_VERSION_STATUSES,
   centsText,

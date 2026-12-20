@@ -163,6 +163,21 @@ function lineShare(cents: bigint, share: bigint, total: bigint): bigint {
 const sum = (amounts: readonly Money[]): bigint => amounts.reduce((total, m) => total + centsOf(m), 0n);
 const abs = (value: bigint) => (value < 0n ? -value : value);
 
+/**
+ * §50's `LINE_SHARE_DIFFERS` of one line: the share by the key (`totalAmount × allocationShare / allocationTotal`) more
+ * than one cent from the printed `unitShare`; `null` when they agree or the key is not printed. Also read by Taxation's
+ * repository for a cost line capitalised on the anschaffungsnahe check (VC-X-56, open question 6).
+ */
+export function lineShareDiffers(
+  line: Pick<StatementCostLine, 'allocationTotal' | 'allocationShare' | 'totalAmount' | 'unitShare'>,
+): { readonly derived: Money; readonly printed: Money } | null {
+  if (line.allocationTotal === null || line.allocationShare === null) return null;
+  const total = thousandths(line.allocationTotal);
+  if (total === 0n) return null;
+  const derived = lineShare(centsOf(line.totalAmount), thousandths(line.allocationShare), total);
+  return abs(derived - centsOf(line.unitShare)) > 1n ? { derived: eur(derived), printed: line.unitShare } : null;
+}
+
 /** The statement's own check (§50) and the sums per classification. Exact in cents; derived on read, never stored. */
 export function deriveStatement(statement: StatementContent<StatementCostLine>): Pick<StatementView, 'byClassification' | 'flags'> {
   const flags: StatementFlag[] = [];
@@ -186,13 +201,8 @@ export function deriveStatement(statement: StatementContent<StatementCostLine>):
     }
   }
   for (const line of statement.costLines) {
-    if (line.allocationTotal === null || line.allocationShare === null) continue;
-    const total = thousandths(line.allocationTotal);
-    if (total === 0n) continue;
-    const derived = lineShare(centsOf(line.totalAmount), thousandths(line.allocationShare), total);
-    if (abs(derived - centsOf(line.unitShare)) > 1n) {
-      flags.push({ code: 'LINE_SHARE_DIFFERS', details: { position: line.position, derived: eur(derived), printed: line.unitShare } });
-    }
+    const differs = lineShareDiffers(line);
+    if (differs !== null) flags.push({ code: 'LINE_SHARE_DIFFERS', details: { position: line.position, ...differs } });
   }
   for (const line of statement.reserve?.lines ?? []) {
     // Nothing is estimated: without a printed opening and closing there is nothing to compare.

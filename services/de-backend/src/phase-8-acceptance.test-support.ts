@@ -10,7 +10,9 @@ import {
   cancelAcquisition,
   changeOwnership,
   confirmAcquisition,
+  confirmAnnualStatement,
   confirmTransaction,
+  createAnnualStatement,
   createAcquisition,
   createAcquisitionCost,
   createCostClassification,
@@ -63,6 +65,7 @@ import {
   PostgresTaxClassificationRepository,
   PostgresTransactionRepository,
   PostgresTransactionSplitRepository,
+  PostgresWegAnnualStatementRepository,
   PostgresWegRepository,
   PostgresWegSpecialAssessmentRepository,
   createDatabase,
@@ -187,6 +190,11 @@ export function useAcc8(name: `${string}_e2e`) {
           },
           exports: { property: exportProperty({ snapshots: new PostgresPropertyExportSnapshots(db) }) },
           wegs: { createWeg: createWeg({ repository: wegs }), createMembership: createMembership({ repository: wegs }) },
+          // VC-X-56 (open question 9): a statement superseded over HTTP after a line of it was capitalised.
+          wegAnnualStatements: {
+            create: createAnnualStatement({ repository: new PostgresWegAnnualStatementRepository(db) }),
+            confirm: confirmAnnualStatement({ repository: new PostgresWegAnnualStatementRepository(db) }),
+          },
           wegSpecialAssessments: {
             create: createSpecialAssessment({ repository: assessments, now }),
             replaceUses: replaceAssessmentUses({ repository: assessments, now }),

@@ -67,7 +67,9 @@ export type AnschaffungsnaheNotApplicableReason =
    */
   | 'PERFORMANCE_REQUIRED'
   /** VC-X-38 Part 2: a partial treatment of a source performed wholly in the window (`NOT_STRADDLING`). */
-  | 'PARTIAL_TREATMENT_NOT_APPLICABLE';
+  | 'PARTIAL_TREATMENT_NOT_APPLICABLE'
+  /** VC-X-56 (§58M Amendment, D3): a cost line capitalised on the check without `itemized: true`. */
+  | 'HAUSGELD_LINE_NOT_ITEMIZED';
 
 /** §59F, VC-X-38 Part 2: the `cause` of `PERFORMANCE_REQUIRED` and `PARTIAL_TREATMENT_NOT_APPLICABLE`. */
 export type AnschaffungsnaheCause = 'MISSING' | 'STRADDLES_WINDOW' | 'STRADDLES_START' | 'SPLIT_NOT_EVIDENCED' | 'NOT_STRADDLING';
@@ -110,7 +112,9 @@ export type CreateRefusal =
   /** §59E: Bauzeitzinsen. */
   | ConstructionPeriodRefusal
   /** §59F: the period of performance. */
-  | PerformanceRefusal;
+  | PerformanceRefusal
+  /** VC-X-56 (§58M Amendment): `itemized: true` without a source reference. */
+  | { readonly kind: 'ITEMIZED_EVIDENCE_REQUIRED' };
 
 /** The fields of an election or a capitalisation following the check (§58B), as a create carries them. */
 export type TreatmentRequest = Pick<

@@ -61,7 +61,9 @@ const RECORD = process.env['VC_X65_RECORD_BEFORE'] === '1';
  * request count and hash; every other route and every body is the earlier record. VC-X-87 (§37.1, Issue #439) wrote it
  * again the same way: it differs only in `GET /rent-reconciliations`, which gained the query key `mreWriteBackState`.
  * VC-X-101 (§59H) wrote it again the same way: it differs only in the create and the amend of a depreciation asset, which
- * gained the item field `role` (`items.0.role` among `paths`, and those routes' request count and hash).
+ * gained the item field `role` (`items.0.role` among `paths`, and those routes' request count and hash). VC-X-56 (§58M
+ * Amendment) wrote it again the same way: it differs only in `POST /tax-classifications`, which gained the body field
+ * `itemized` (among `paths`, and the route's request count and hash).
  */
 const schemaGolden = join(dirname(fileURLToPath(import.meta.url)), 'error-answers-golden', 'schema-fields-before-vc-x-66.json');
 const RECORD_SCHEMA = process.env['VC_X66_RECORD_BEFORE'] === '1';

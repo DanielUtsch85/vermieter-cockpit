@@ -97,7 +97,12 @@ const PINNED: readonly (readonly [string, number, string])[] = [
   // BStBl I S. 272, Rn. 54–68 (ersetzt BMF 20.10.2017) instead of „BMF 20.10.2017, Rn. 1 ff.“; the Fundstelle only, no
   // parameter changes. Before the documented go-live, so in place. Before: 7cbb166d…5eae (the counter-check below
   // recomputes it).
-  ['DE_ANSCHAFFUNGSNAHE', 1, 'cc6c149486bfe810ab8a4b65ccb489ee542f6c67356acf2643198a6f7df2fec2'],
+  // Again for VC-X-56 (§58M Amendment; Steuerrecherche 2026-12-18, D1–D4, mündlich bestätigt durch den Steuerberater,
+  // laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-18 and 2026-12-20, open question 11):
+  // `hausgeldMaintenance.lines` gains MAINTENANCE/CAPITALIZED, `aboveThreshold` becomes the capitalisation of an
+  // itemised line, and the change note in its `source`. Before the documented go-live, so in place. Hash davor:
+  // cc6c1494…f2c2 (the counter-check below recomputes it).
+  ['DE_ANSCHAFFUNGSNAHE', 1, '0152f9a90222a3d2eede5c5b7e733707360f1c60b73b0d85d6dc9462531a5c47'],
   // New with §59E (VC-X-36, decided by the owner on 2026-11-01; Prüfbericht 2026-11-01, Frage 23, mündlich bestätigt
   // durch den Steuerberater, laut Projektinhaber am 2026-11-01): a classification's `treatmentRule`, so pinned from its
   // first commit on; a change is `@2` (§59E "Frozen rules"). The AfA rules and DE_CATEGORY_DEFAULTS@1 are unchanged.
@@ -128,11 +133,28 @@ const HAUSGELD_NOTE =
   '; VC-X-27 in place: hausgeldMaintenance, Prüfbericht 2026-11-01, Frage 16 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); Entscheidung des Projektinhabers 2026-11-04, api-design §58M';
 /** `performance.legalBasis` of `DE_ANSCHAFFUNGSNAHE@1` before 2026-12-18 (the Fundstelle BMF 20.10.2017). */
 const LEGAL_BASIS_BEFORE_FUNDSTELLE = '§ 6 Abs. 1 Nr. 1a EStG; BMF 20.10.2017, Rn. 1 ff. (Durchführung der Maßnahme)';
-/** `DE_ANSCHAFFUNGSNAHE@1` as it was before 2026-12-18: the old Fundstelle in `performance.legalBasis`. */
-const beforeFundstelle = (v: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNGSNAHE_V1 => ({
-  ...v,
-  parameters: { ...v.parameters, performance: { ...v.parameters.performance, legalBasis: LEGAL_BASIS_BEFORE_FUNDSTELLE } },
-});
+/** The change note VC-X-56 (§58M Amendment) added to `DE_ANSCHAFFUNGSNAHE@1`'s `source`. */
+const VC_X_56_NOTE =
+  '; VC-X-56 in place: hausgeldMaintenance.lines MAINTENANCE/CAPITALIZED and aboveThreshold, Steuerrecherche 2026-12-18, D1–D4 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18); Entscheidung des Projektinhabers 2026-12-18 und 2026-12-20, api-design §58M Amendment VC-X-56';
+/** `DE_ANSCHAFFUNGSNAHE@1` as it was before VC-X-56: no capitalised line, manual review above 15 %, no change note. */
+const beforeVcx56 = (v: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNGSNAHE_V1 => {
+  const q = v.parameters.hausgeldMaintenance;
+  if (q === undefined) return v;
+  const lines = q.lines.filter((line) => !(line.taxCategory === 'MAINTENANCE' && line.treatment === 'CAPITALIZED'));
+  return {
+    ...v,
+    parameters: { ...v.parameters, hausgeldMaintenance: { ...q, lines, aboveThreshold: 'NO_SUGGESTION_MANUAL_REVIEW' } },
+    source: v.source.replace(VC_X_56_NOTE, ''),
+  };
+};
+/** `DE_ANSCHAFFUNGSNAHE@1` as it was before 2026-12-18: the old Fundstelle in `performance.legalBasis` (and before VC-X-56). */
+const beforeFundstelle = (v: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNGSNAHE_V1 => {
+  const old = beforeVcx56(v);
+  return {
+    ...old,
+    parameters: { ...old.parameters, performance: { ...old.parameters.performance, legalBasis: LEGAL_BASIS_BEFORE_FUNDSTELLE } },
+  };
+};
 /** `DE_ANSCHAFFUNGSNAHE@1` as it was before VC-X-27: without `hausgeldMaintenance` and its change note (and with the old Fundstelle). */
 const beforeHausgeld = (v: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNGSNAHE_V1 => {
   const old = beforeFundstelle(v);
@@ -436,6 +458,31 @@ describe('the frozen rule versions (§60)', () => {
     );
     expect(hash(beforeFundstelle(v))).not.toBe(hash(v));
     expect(hash(beforeFundstelle(v))).toBe('7cbb166d2593d3af818f039a68048bba8948cf672fd8b01bfa61dee8e78c5eae');
+  });
+
+  it('counter-checks on a copy of the check rule (VC-X-56, §58M Amendment): each aboveThreshold value and the new line change the hash; without them the former pinned cc6c1494…f2c2', () => {
+    const v = DE_ANSCHAFFUNGSNAHE_V1;
+    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
+    const q = v.parameters.hausgeldMaintenance;
+    const above = q?.aboveThreshold;
+    expect(typeof above).toBe('object');
+    expect(q?.lines).toContainEqual({ taxCategory: 'MAINTENANCE', treatment: 'CAPITALIZED' });
+    expect(v.source).toContain(VC_X_56_NOTE);
+    for (const changed of [
+      { suggestion: 'CAPITALIZED_ALL' },
+      { notItemized: 'FINAL' },
+      { reversal: 'STATEMENT_PERIOD_UNTIL_YEAR' },
+      { basis: 'UNIT_SHARE_NET' },
+      { legalBasis: '§ 6 Abs. 1 Nr. 1a EStG' },
+      { source: 'Recherche' },
+    ]) {
+      const hausgeldMaintenance = { ...q, aboveThreshold: { ...(above as object), ...changed } };
+      expect(hash({ ...v, parameters: { ...v.parameters, hausgeldMaintenance } } as typeof v)).not.toBe(hash(v));
+    }
+    const oneLess = { ...q, lines: q?.lines.slice(0, 2) };
+    expect(hash({ ...v, parameters: { ...v.parameters, hausgeldMaintenance: oneLess } } as typeof v)).not.toBe(hash(v));
+    expect(hash(beforeVcx56(v))).toBe('cc6c149486bfe810ab8a4b65ccb489ee542f6c67356acf2643198a6f7df2fec2');
+    expect(hash({ ...v, effectiveTo: '2040-01-01' as BusinessDate })).toBe(hash(v));
   });
 
   it('counter-checks on a copy of the plausibility rule (2026-12-18): with verified false and without the change note the former pinned 7d8049fd…cef5', () => {

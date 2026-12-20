@@ -47,9 +47,35 @@ export interface HausgeldMaintenanceParameters {
   readonly statementsUntil: 'WINDOW_END' | 'SEARCH_RANGE_END' | 'OUTER_BOUND_END';
   readonly laterStatementLinesInWindow: 'OUTSIDE_SEARCH_RANGE';
   readonly dateMeasured: 'PERFORMANCE';
-  readonly aboveThreshold: 'NO_SUGGESTION_MANUAL_REVIEW';
+  /**
+   * Above 15 % with a summed cost line. `"NO_SUGGESTION_MANUAL_REVIEW"` (VC-X-27, M6): no suggestion on a line, the
+   * advisor reviews. The object (VC-X-56, §58M Amendment): an itemised line wholly in the window is suggested
+   * `CAPITALIZED`; a line not itemised holds the check `NOT_FINAL`; a capitalised line's gross share leaves the Hausgeld in
+   * the year of its statement's `periodFrom` and enters the building's AfA.
+   */
+  readonly aboveThreshold: 'NO_SUGGESTION_MANUAL_REVIEW' | HausgeldAboveThresholdParameters;
   readonly source: string;
 }
+
+/** VC-X-56 (§58M Amendment, D1–D4 of the tax research of 2026-12-18): the capitalisation of a cost line on the check. */
+export interface HausgeldAboveThresholdParameters {
+  /** Only an itemised line (`itemized: true`) is suggested and may be classified `CAPITALIZED` (D3). */
+  readonly suggestion: 'CAPITALIZED_ITEMIZED_ONLY';
+  /** A summed line not itemised holds the check open (`HAUSGELD_LINE_NOT_ITEMIZED`). */
+  readonly notItemized: 'NOT_FINAL';
+  /** The reversal in the tax year of the statement's `periodFrom` (D2, § 11 Abs. 2 EStG). */
+  readonly reversal: 'STATEMENT_PERIOD_FROM_YEAR';
+  /** The basis is the gross `unitShare` as printed (D3, § 9b Abs. 1 EStG, § 16 Abs. 2 WEG). */
+  readonly basis: 'UNIT_SHARE_GROSS_AS_PRINTED';
+  readonly legalBasis: string;
+  readonly source: string;
+}
+
+/** Whether a rule's `hausgeldMaintenance` lets a cost line be capitalised on the check (VC-X-56). */
+export const capitalisesCostLines = (
+  q: HausgeldMaintenanceParameters | undefined,
+): q is HausgeldMaintenanceParameters & { readonly aboveThreshold: HausgeldAboveThresholdParameters } =>
+  q !== undefined && typeof q.aboveThreshold === 'object';
 
 export interface PerformanceParameters {
   readonly dateMeasured: 'PERFORMANCE';
@@ -107,6 +133,11 @@ export const ANSCHAFFUNGSNAHE = 'DE_ANSCHAFFUNGSNAHE';
  *
  * Changed in place again for VC-X-27 (§58M; Entscheidung des Projektinhabers, 2026-11-04, M8): the parameter
  * `hausgeldMaintenance` (tax review of 2026-11-01, question 16). The pinned hash is updated explicitly.
+ *
+ * Changed in place again for VC-X-56 (§58M Amendment; Entscheidung des Projektinhabers, 2026-12-18 and 2026-12-20, open
+ * question 11): `hausgeldMaintenance.lines` gains `MAINTENANCE`/`CAPITALIZED` and `aboveThreshold` becomes the
+ * capitalisation of an itemised line (Steuerrecherche 2026-12-18, D1–D4, mündlich bestätigt durch den Steuerberater, laut
+ * Projektinhaber am 2026-12-18). The Phase-7 freeze point is not reached. The pinned hash is updated explicitly.
  */
 export const DE_ANSCHAFFUNGSNAHE_V1: RuleVersion<AnschaffungsnaheParameters> = {
   ruleCode: ANSCHAFFUNGSNAHE,
@@ -156,16 +187,26 @@ export const DE_ANSCHAFFUNGSNAHE_V1: RuleVersion<AnschaffungsnaheParameters> = {
       lines: [
         { taxCategory: 'MAINTENANCE', treatment: 'DEDUCTIBLE' },
         { taxCategory: 'NOT_RELEVANT', treatment: 'NOT_RELEVANT' },
+        { taxCategory: 'MAINTENANCE', treatment: 'CAPITALIZED' },
       ],
       amount: 'UNIT_SHARE_AS_PRINTED',
       statementsFrom: 'WINDOW_START',
       statementsUntil: 'SEARCH_RANGE_END',
       laterStatementLinesInWindow: 'OUTSIDE_SEARCH_RANGE',
       dateMeasured: 'PERFORMANCE',
-      aboveThreshold: 'NO_SUGGESTION_MANUAL_REVIEW',
+      aboveThreshold: {
+        suggestion: 'CAPITALIZED_ITEMIZED_ONLY',
+        notItemized: 'NOT_FINAL',
+        reversal: 'STATEMENT_PERIOD_FROM_YEAR',
+        basis: 'UNIT_SHARE_GROSS_AS_PRINTED',
+        legalBasis:
+          '§ 6 Abs. 1 Nr. 1a EStG; § 9b Abs. 1 EStG; § 11 Abs. 2 EStG; § 16 Abs. 2 WEG; R 7.4 Abs. 9 Satz 3 EStR; BMF 26.01.2026, BStBl I S. 272, Rn. 66–68; § 175 Abs. 1 Satz 1 Nr. 2 AO',
+        source:
+          'Steuerrecherche 2026-12-18, D1–D4 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18); Entscheidung des Projektinhabers, 2026-12-18; api-design §58M Amendment VC-X-56',
+      },
       source: 'Prüfbericht 2026-11-01, Frage 16 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); api-design §58M',
     },
   },
   source:
-    'docs/germany/taxation.md §6; phase-7-plan P7-D6; api-design §58B (review on #167); verification-checklist A2, A6; changed in place 2026-11-01 by api-design §59D (VC-X-42): costClassification, Prüfbericht 2026-11-01, Fragen 10 und 24 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); VC-X-38 in place: Prüfbericht 2026-11-01, Fragen 14, 16 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); owner decision 2026-11-01, api-design §59F; VC-X-38 Part 2 in place: performance.partialTreatment, Entscheidung des Projektinhabers 2026-11-02 (239-2), api-design §59F; VC-X-27 in place: hausgeldMaintenance, Prüfbericht 2026-11-01, Frage 16 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); Entscheidung des Projektinhabers 2026-11-04, api-design §58M',
+    'docs/germany/taxation.md §6; phase-7-plan P7-D6; api-design §58B (review on #167); verification-checklist A2, A6; changed in place 2026-11-01 by api-design §59D (VC-X-42): costClassification, Prüfbericht 2026-11-01, Fragen 10 und 24 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); VC-X-38 in place: Prüfbericht 2026-11-01, Fragen 14, 16 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); owner decision 2026-11-01, api-design §59F; VC-X-38 Part 2 in place: performance.partialTreatment, Entscheidung des Projektinhabers 2026-11-02 (239-2), api-design §59F; VC-X-27 in place: hausgeldMaintenance, Prüfbericht 2026-11-01, Frage 16 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); Entscheidung des Projektinhabers 2026-11-04, api-design §58M; VC-X-56 in place: hausgeldMaintenance.lines MAINTENANCE/CAPITALIZED and aboveThreshold, Steuerrecherche 2026-12-18, D1–D4 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18); Entscheidung des Projektinhabers 2026-12-18 und 2026-12-20, api-design §58M Amendment VC-X-56',
 };
