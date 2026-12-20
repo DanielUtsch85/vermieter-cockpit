@@ -321,6 +321,7 @@ record, the document verbatim and the comparison with DE per question: `docs/ger
 - **C5 and E6:** „C5 und E6 bleiben wie gesagt zu prüfen, Abweichungen bitte fragen statt anpassen.“ Checked: DE has no
   Sammelposten option (C5) and counts a Sonderumlage with its use, in the tax year of the use (E6, §58B); neither
   deviates, so nothing was adapted.
+- **A1, the release note (changed on 2026-12-20):** „Notiz wird nicht geparst, die gespeicherten Werte sind der Nachweis. Das ersetzt den Satz „die Notiz muss sie enthalten“ aus meiner Datei vom 18.12.“ The check of a release is done by the three values DE showed and stores with it (api-design §59I "Amendment: the release confirms the three values", VC-X-111); the release note only has to be non-empty.
 - **The per-question decisions** (A1–E7) are recorded with their consequence in the note's section 1; the backlog rows
   VC-X-36, VC-X-56, VC-X-99, VC-X-101 and VC-X-108 to VC-X-113 follow them.
 - **The order of the pull requests:** „1. Doku-PR (heute) […] 2. Spec-PR §59H (ganzes Jahr ab Jahresbeginn), dann
