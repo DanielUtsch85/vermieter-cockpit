@@ -238,6 +238,83 @@ describe('the stored inputs and the fingerprint (rule item 11, mutation 11)', ()
     ]);
   });
 
+  it('the owner’s check recorded (review of #530, criterion 1): an owner from 2027-07-01 keeps 6/12 for the 2027 part in the stored inputs', () => {
+    const input = acc8({
+      from: 2027,
+      acquisitions: [
+        acquisition({ acquiredShare: { numerator: 1, denominator: 1 }, contractDate: day('2027-05-15'), economicTransferDate: day('2027-07-01') }),
+      ],
+      ownerships: [ownership(A, '3/5', '2027-07-01', null, W), ownership(B, '2/5', '2027-07-01', null, W)],
+      capitalizedItems: [acrossYearEnd()],
+    });
+    const derived = live(input, registry, 2030);
+    const stored = derived.inputs.components.find((c) => c.kind === 'CAPITALIZED_ITEM');
+    // The stored first month is the owner's (July 2027); the 2027 part re-derived from it, never from January.
+    expect(stored?.parts.map((p) => [p.partKey, p.basis, p.firstMonth])).toEqual([
+      [`OWNER:${A}`, 2142000n, '2027-07'],
+      [`OWNER:${B}`, 1428000n, '2027-07'],
+    ]);
+    const recomputed = computeVersionEntries(truncateInputs(derived.inputs, 2030), registry, 2027, 2030);
+    expect(recomputed).toEqual(derived.entries.filter((e) => e.year >= 2027 && e.year <= 2030));
+    // 2027: 14,280.00 × 2 % × 6/12 = 142.80 (A 85.68, B 57.12); 2028: 714.00 (A 428.40, B 285.60).
+    const of = (year: number) => recomputed.filter((e) => e.year === year && e.componentId === stored?.componentId).map((e) => [e.partKey, e.amount]);
+    expect(of(2027)).toEqual([
+      [`OWNER:${A}`, 8568n],
+      [`OWNER:${B}`, 5712n],
+    ]);
+    expect(of(2028)).toEqual([
+      [`OWNER:${A}`, 42840n],
+      [`OWNER:${B}`, 28560n],
+    ]);
+  });
+
+  it('two year ends (review of #530, criterion 2): three parts 1/5, 1/2 and 3/10, stored and re-derived; a not-owned half split as well', () => {
+    // 35,700.00 gross, 30,000.00 net; 6,000.00 at 2027-12-31 (1/5) and 21,000.00 at 2028-12-31 (7/10); A holds 1/2 on the
+    // share date, the other half is not owned (§58C).
+    const three = capitalized(REPAIR, '2029-03-10', '35700.00', [[A, '1/2']], {
+      netAmount: eur('30000.00'),
+      anschaffungsnaheAcquisitionId: W,
+      taxYear: 2029,
+      performance: period('2027-11-01', '2029-02-28'),
+      performanceProgress: progress([
+        ['2027-12-31', '6000.00'],
+        ['2028-12-31', '21000.00'],
+      ]),
+    });
+    const input = acc8({ from: 2026, to: 2030, ownerships, capitalizedItems: [three] });
+    const c = item(derive(input, registry));
+    expect(c.yearParts).toEqual([
+      { year: 2027, through: '2027-12-31', share: '1/5', amount: eur('7140.00') },
+      { year: 2028, through: '2028-12-31', share: '1/2', amount: eur('17850.00') },
+      { year: 2029, through: '2029-02-28', share: '3/10', amount: eur('10710.00') },
+    ]);
+    // Each half: 3,570.00 + 8,925.00 + 5,355.00 = 17,850.00; the not-owned basis is the sum of its three parts.
+    expect([c.owners.map((o) => [o.ownerPartyId, o.basis.amount]), c.notOwned]).toEqual([[[A, '17850.00']], { share: '1/2', basis: eur('17850.00') }]);
+    // 2027: 7,140.00 × 2 % = 142.80; 2028: 24,990.00 × 2 % = 499.80; 2029: 35,700.00 × 2 % = 714.00.
+    // A half of each; B has no part (null); the not-owned half the other half.
+    expect([2027, 2028, 2029].map((y) => [amount(yearOf(c, y).amount), ...ownerAmounts(yearOf(c, y)), amount(yearOf(c, y).notOwned)])).toEqual([
+      ['142.80', '71.40', null, '71.40'],
+      ['499.80', '249.90', null, '249.90'],
+      ['714.00', '357.00', null, '357.00'],
+    ]);
+    const derived = live(input, registry, 2030);
+    const stored = derived.inputs.components.find((x) => x.kind === 'CAPITALIZED_ITEM');
+    expect(stored?.item?.yearParts).toEqual([
+      { year: 2027, through: '2027-12-31', share: '1/5' },
+      { year: 2028, through: '2028-12-31', share: '1/2' },
+      { year: 2029, through: '2029-02-28', share: '3/10' },
+    ]);
+    expect(computeVersionEntries(truncateInputs(derived.inputs, 2030), registry, 2026, 2030)).toEqual(
+      derived.entries.filter((e) => e.year >= 2026 && e.year <= 2030),
+    );
+    expect(derived.entries.filter((e) => e.componentId === stored?.componentId && e.partKey === `OWNER:${A}`).map((e) => [e.year, e.amount])).toEqual([
+      [2027, 7140n],
+      [2028, 24990n],
+      [2029, 35700n],
+      [2030, 35700n],
+    ]);
+  });
+
   it('the owner’s check: a superseding classification with another point at 31 December changes the fingerprint from the earlier of the two first years', () => {
     const fp = (input: ScheduleInput, year: number) => inputFingerprint(live(input, registry, 2030).inputs, year, identity);
     // Same period, another point: from the first year (2027) on; 2026 unchanged. The owners' bases and first months are
