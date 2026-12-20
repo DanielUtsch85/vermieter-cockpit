@@ -288,4 +288,99 @@ describe.skipIf(databaseUrl === undefined)('a Hausgeld maintenance share capital
       expect(v29.review.open).toContainEqual({ code: 'HAUSGELD_REVERSAL_EXCEEDS_DEDUCTED', count: 1 });
     },
   );
+
+  it(
+    'a statement superseded over HTTP after a line of it was capitalised (open question 9): the reversal, the item and the AfA item drop out; the successor’s line unjudged with PREDECESSOR_CLASSIFIED',
+    { timeout: 180_000 },
+    async () => {
+      at('2026-12-01');
+      const pr = await api.link(PROPERTIES[2] as string);
+      const owner = await api.party('Eigentümerin C (synthetisch)');
+      const { acquisitionId: q } = await api.purchase({
+        pr,
+        buyers: [owner],
+        share: '1/1',
+        price: '250000.00',
+        contract: '2026-12-01',
+        transfer: '2027-01-01',
+        allocation: { total: '250000.00', land: '50000.00', building: '200000.00' },
+      });
+      await api.own(pr, owner, '1/1', '2027-01-01', q);
+      await api.confirm(q);
+      await api.building(pr, [q]);
+      const { wegId } = await api.post('/wegs', { displayName: 'WEG Beispielgasse (synthetisch)' });
+      const { membershipId: m } = await api.post(`/wegs/${wegId}/memberships`, {
+        propertyReferenceId: pr,
+        miteigentumsanteil: '50/1000',
+        validFrom: '2027-01-01',
+      });
+      at('2029-03-01');
+      const body = (supersedes: string | null) => ({
+        financialYear: 2028,
+        periodFrom: '2028-01-01',
+        periodUntil: '2028-12-31',
+        supersedes,
+        costLines: [
+          { position: 1, account: 'Hausmeister', group: 'RECOVERABLE', allocationKey: 'MEA', totalAmount: eur('36000.00'), unitShare: eur('1800.00') },
+          {
+            position: 3,
+            account: 'Instandsetzung Treppenhaus',
+            group: 'NON_RECOVERABLE',
+            allocationKey: 'MEA',
+            totalAmount: eur('59500.00'),
+            unitShare: eur('2975.00'),
+          },
+        ],
+        recoverableSubtotal: eur('1800.00'),
+        nonRecoverableSubtotal: eur('2975.00'),
+        totalCosts: eur('4775.00'),
+        hausgeldRequested: eur('4775.00'),
+        hausgeldPaid: eur('4775.00'),
+        settlementPeak: eur('0.00'),
+      });
+      const confirmed = async (supersedes: string | null) => {
+        const { statementId } = await json(await call('POST', `/weg-memberships/${m}/annual-statements`, body(supersedes)), 201);
+        await json(await call('POST', `/weg-annual-statements/${statementId}/confirm`), 200);
+        return statementId as string;
+      };
+      const old = await confirmed(null);
+      await classify({
+        sourceType: 'WEG_STATEMENT_COST_LINE',
+        sourceId: old,
+        sourcePosition: 3,
+        taxCategory: 'MAINTENANCE',
+        treatment: 'CAPITALIZED',
+        netAmount: eur('2500.00'),
+        performance: { from: '2028-09-04', until: '2028-09-22' },
+        itemized: true,
+        sourceReferences: ['Rechnung Treppenhaus der Verwaltung (synthetisch)'],
+        anschaffungsnaheAcquisitionId: q,
+      });
+      const capitalisedItems = (v: Json) => afaItems(v).filter((i: Json[]) => i[0] === 'CAPITALIZED_ITEM');
+      const before = await api.view(pr, 2028);
+      expect([total(before, 'WEG_HAUSGELD'), before.capitalized.total.amount]).toEqual(['-2975.00', '2975.00']);
+      expect(capitalisedItems(before)).toEqual([['CAPITALIZED_ITEM', '2975.00', '2028-01', '59.50']]);
+
+      // The statement is superseded over HTTP; the old line's classification stays current (superseded_at null), but its
+      // statement is SUPERSEDED: on the next read the reversal, the item and the AfA item are gone (counter-check above).
+      const successor = await confirmed(old);
+      const after = await api.view(pr, 2028);
+      expect([total(after, 'WEG_HAUSGELD'), after.capitalized.total.amount, after.capitalized.items]).toEqual(['0.00', '0.00', []]);
+      expect(lineOf(after, 'WEG_HAUSGELD')?.items ?? []).toEqual([]);
+      expect(capitalisedItems(after)).toEqual([]);
+      expect(afaItems(after)).toEqual([['ACQUISITION', '200000.00', '2027-01', '4000.00']]);
+      const stillCurrent = await api.ctx.pool.query(
+        `SELECT count(*)::int AS n FROM tax_classification WHERE weg_annual_statement_id = $1 AND weg_cost_line_position = 3 AND superseded_at IS NULL AND treatment = 'CAPITALIZED'`,
+        [old],
+      );
+      expect(stillCurrent.rows[0].n).toBe(1);
+      // The check: only the successor's line, unjudged, with PREDECESSOR_CLASSIFIED naming the old classification.
+      const check = await api.check(q);
+      const notCounted = check.flags.find((f: Json) => f.code === 'WEG_HAUSGELD_MAINTENANCE_NOT_COUNTED');
+      expect(notCounted.details.statementIds).toEqual([successor]);
+      expect(notCounted.details.lines).toMatchObject([
+        { statementId: successor, position: 3, flags: [{ code: 'PREDECESSOR_CLASSIFIED', details: { statementId: old } }] },
+      ]);
+    },
+  );
 });
