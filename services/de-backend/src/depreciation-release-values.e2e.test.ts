@@ -139,6 +139,11 @@ describe.skipIf(databaseUrl === undefined)('the release confirms the three value
         400,
         { code: 'FIELD_NOT_ALLOWED', details: { field: 'confirmedRelease', index: 0 } },
       ]);
+      // A part sent twice (A's amount for B's part key left out) is 400 DUPLICATE at the boundary (review of #538).
+      const [first] = confirmed().residualValues;
+      const twice = await amendRaw({ shorterUsefulLives: [entry({ confirmedRelease: { ...confirmed(), residualValues: [first, first] } })] });
+      expect(twice.status).toBe(400);
+      expect(JSON.stringify(await twice.json())).toContain('DUPLICATE');
       // Rule 3: one value a cent off (or the old January rule's month) is 422 RELEASE_VALUES_DIFFER, nothing written.
       const differs = await amendRaw({ shorterUsefulLives: [entry({ confirmedRelease: confirmed('147552.01') })] });
       expect([differs.status, ((await differs.json()) as Json).error]).toMatchObject([

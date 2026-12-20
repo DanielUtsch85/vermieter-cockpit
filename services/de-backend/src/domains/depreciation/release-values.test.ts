@@ -201,11 +201,20 @@ describe('rule 3: the comparison (edge cases 4 and 7)', () => {
       ]),
     ).toBe('RELEASE_VALUES_DIFFER');
     expect(sent([[PART_A, '273000.00']])).toBe('RELEASE_VALUES_DIFFER');
+    // One part missing, the other with its right amount (review of #538: kills dropping the length check).
+    expect(sent([[PART_A, '182000.00']])).toBe('RELEASE_VALUES_DIFFER');
     expect(
       sent([
         [PART_A, '182000.00'],
         [PART_B, '91000.00'],
         [`OWNER:${W}`, '0.00'],
+      ]),
+    ).toBe('RELEASE_VALUES_DIFFER');
+    // A part sent twice never stands for another part (review of #538); counter-check: A and B once each, above.
+    expect(
+      sent([
+        [PART_A, '182000.00'],
+        [PART_A, '182000.00'],
       ]),
     ).toBe('RELEASE_VALUES_DIFFER');
   });

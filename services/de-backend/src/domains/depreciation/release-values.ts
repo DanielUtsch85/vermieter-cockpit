@@ -126,6 +126,8 @@ export function sameValues(a: Values, b: Values): boolean {
   const x = a.residualValues;
   const y = b.residualValues;
   if (x === null || y === null || x.length !== y.length) return false;
+  // Each part once on both sides: with a part sent twice, another part would never be confirmed (review of #538).
+  if (new Set(x.map((v) => v.partKey)).size !== x.length || new Set(y.map((v) => v.partKey)).size !== y.length) return false;
   return x.every((v) => {
     const other = y.filter((w) => w.partKey === v.partKey);
     return other.length === 1 && (other[0] as { amount: Money }).amount.equals(v.amount);

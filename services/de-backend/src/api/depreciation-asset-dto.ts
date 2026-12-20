@@ -125,7 +125,16 @@ const confirmedRelease = z
           }),
       )
       .min(1)
-      .max(MAX_DECLARED_AFA),
+      .max(MAX_DECLARED_AFA)
+      // Each part once (`DUPLICATE`): a part sent twice would stand for a part never confirmed (review of #538).
+      .superRefine((list, ctx) => {
+        const seen = new Set<string>();
+        for (const [index, r] of list.entries()) {
+          const key = r.partKey.toLowerCase();
+          if (seen.has(key)) issue(ctx, [index, 'partKey'], 'DUPLICATE');
+          seen.add(key);
+        }
+      }),
   })
   .strict();
 
