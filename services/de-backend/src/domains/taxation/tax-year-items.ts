@@ -53,7 +53,7 @@ const directionOf = (m: TaxListItem): Direction | null => (m.sourceType === 'TRA
 const refundOfItem = (m: TaxListItem): RefundInfo | null => (m.sourceType === 'TRANSACTION_SPLIT' ? m.refund : null);
 const distributionOfItem = (m: TaxListItem): Distribution | null => (m.sourceType === 'DEPOSIT_CLOSING' ? null : m.distribution);
 const positionOf = (m: TaxListItem): number | null =>
-  m.sourceType === 'WEG_RESERVE_WITHDRAWAL' || m.sourceType === 'WEG_ASSESSMENT_USE' ? m.sourcePosition : null;
+  m.sourceType === 'WEG_RESERVE_WITHDRAWAL' || m.sourceType === 'WEG_ASSESSMENT_USE' || m.sourceType === 'WEG_STATEMENT_COST_LINE' ? m.sourcePosition : null;
 const keyOfSource = (m: { readonly sourceType: string; readonly sourceId: string; readonly sourcePosition?: number | null }) =>
   `${m.sourceType}/${m.sourceId}/${m.sourcePosition ?? ''}`;
 

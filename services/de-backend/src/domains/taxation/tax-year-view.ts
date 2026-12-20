@@ -6,6 +6,7 @@ import { PROPERTY_PART_CHANGED, partChangeEntry, partChanges, partItemFlags, typ
 import type { TaxListItem } from './classification.js';
 import type { DepositTaxMeaning } from './deposit-closing.js';
 import { deriveItems, notAttributedItem, type Derived } from './tax-year-items.js';
+import { assessmentChangeFlags, costLineItems, reversalExceedsFlags, type CapitalizedCostLine } from './hausgeld-capitalized.js';
 import {
   deriveLoanItem,
   inListOrder,
@@ -139,6 +140,11 @@ export interface TaxYearRead {
   readonly ownershipAlignments?: readonly OwnershipAlignmentFact[];
   /** §58E: the `ACTIVE` tax confirmations of the sets of `loanAllocationSets`, by set id, from the same snapshot. */
   readonly taxConfirmations?: ReadonlyMap<string, LoanAllocationTaxConfirmation>;
+  /**
+   * VC-X-56 (§58M Amendment): the cost lines of the PropertyReference's `CONFIRMED` statements classified `CAPITALIZED` on
+   * the check, from the same snapshot; each reverses its share on `WEG_HAUSGELD` and enters `capitalized` in its year.
+   */
+  readonly capitalizedCostLines?: readonly CapitalizedCostLine[];
 }
 
 export type TaxYearOutcome =
@@ -203,7 +209,8 @@ export function buildTaxYearView(
     // §58G: the item flag on an attributed item a part change moved.
     .map((d) => ({ ...d, flags: [...d.flags, ...partItemFlags(d.source.sourceId, parts)] }));
   const unattributedLoans = loanCases.filter((c): c is Extract<LoanInterestCase, { kind: 'NOT_ATTRIBUTED' }> => c.kind === 'NOT_ATTRIBUTED');
-  const derived = inListOrder(listed, attributedLoans);
+  // VC-X-56: a cost line capitalised on the check, its reversal on WEG_HAUSGELD and its item, after the list's items.
+  const derived = [...inListOrder(listed, attributedLoans), ...costLineItems(read.capitalizedCostLines ?? [], year, read.ownerships)];
 
   // The deposits not attributed (§58C): NO_RECONCILED_RENT in every view, SEVERAL_PROPERTY_REFERENCES in each candidate's.
   // §58J (VC-X-51): also one whose classification names an earlier closing (counts: false, NOT_COUNTED CLOSING_CHANGED,
@@ -233,6 +240,9 @@ export function buildTaxYearView(
 
   // The flags of the year.
   const flags: ViewFlag[] = [...afa.yearFlags];
+  // VC-X-56 items 10 and 15: a reversal above the Hausgeld deducted (open); a year already assessed to change (informative).
+  flags.push(...reversalExceedsFlags(derived, participant, currency));
+  flags.push(...assessmentChangeFlags(read.checks, year, today));
   if (attribution.changes.length > 0) flags.push({ code: 'ATTRIBUTION_INPUT_CHANGED', details: attribution.changes.map(changeEntry) });
   if (parts.length > 0) flags.push({ code: PROPERTY_PART_CHANGED, details: parts.map(partChangeEntry) });
   if (starts.length > 0) flags.push({ code: OWNERSHIP_START_FLAG, details: starts.map(ownershipStartEntry) });

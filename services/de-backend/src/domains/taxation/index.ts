@@ -250,6 +250,17 @@ export type {
 } from './tax-statements.js';
 export { SEVERAL_ALLOCATION_SETS, capitalizedItemsOf, capitalizedSourcesOf, performanceProgressOf } from './capitalized-items.js';
 export type { CapitalizedSource, CapitalizedSourceInput, CapitalizedSourceLoan, NotASource } from './capitalized-items.js';
+// VC-X-56 (§58M Amendment): a cost line capitalised on the check, in the view and the AfA.
+export {
+  ASSESSMENT_CHANGE_175_AO,
+  HAUSGELD_REVERSAL_EXCEEDS_DEDUCTED,
+  HAUSGELD_SHARE_CAPITALIZED,
+  assessmentChangeFlags,
+  costLineItems,
+  costLineMeaning,
+  reversalExceedsFlags,
+} from './hausgeld-capitalized.js';
+export type { CapitalizedCostLine } from './hausgeld-capitalized.js';
 export { CONSTRUCTION_PERIOD_INTEREST, DE_CONSTRUCTION_PERIOD_INTEREST_V1 } from './rules/de-construction-period-interest.js';
 export type { ConstructionPeriodInterestParameters } from './rules/de-construction-period-interest.js';
 export {

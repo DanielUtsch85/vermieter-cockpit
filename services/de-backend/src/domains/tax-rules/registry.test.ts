@@ -181,6 +181,18 @@ describe('TAX_RULES (§58, §59)', () => {
     expect((TAX_RULES.find({ ruleCode: ANSCHAFFUNGSNAHE, version: 1 }) as { source: string }).source).toContain(
       'changed in place 2026-11-01 by api-design §59D (VC-X-42): costClassification, Prüfbericht 2026-11-01, Fragen 10 und 24 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01)',
     );
+    // VC-X-56 (§58M Amendment): changed in place; a capitalised cost line and the treatment above 15 %.
+    const hausgeld = check.parameters.hausgeldMaintenance;
+    expect(hausgeld?.lines).toContainEqual({ taxCategory: 'MAINTENANCE', treatment: 'CAPITALIZED' });
+    expect(hausgeld?.aboveThreshold).toMatchObject({
+      suggestion: 'CAPITALIZED_ITEMIZED_ONLY',
+      notItemized: 'NOT_FINAL',
+      reversal: 'STATEMENT_PERIOD_FROM_YEAR',
+      basis: 'UNIT_SHARE_GROSS_AS_PRINTED',
+    });
+    expect((TAX_RULES.find({ ruleCode: ANSCHAFFUNGSNAHE, version: 1 }) as { source: string }).source).toContain(
+      'VC-X-56 in place: hausgeldMaintenance.lines MAINTENANCE/CAPITALIZED and aboveThreshold',
+    );
     // Prüfbericht 01.11.2026, Fragen 4 and 11; mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01.
     expect(v2.end.disposal).toMatchObject({ endMonthCounts: true, verified: true, cutOff: 'BUYER_ECONOMIC_TRANSFER_DATE' });
     expect(v2.end.disposal.legalBasis).toBe(

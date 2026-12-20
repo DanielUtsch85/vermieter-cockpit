@@ -22,6 +22,7 @@ import {
   type MissingStatement,
   type UnjudgedLine,
 } from './anschaffungsnahe-hausgeld.js';
+import { costLineSuggested, hausgeldAboveLines, type HausgeldAboveLine } from './anschaffungsnahe-hausgeld-above.js';
 import { withPreWarning, type PreWarningDetails } from './anschaffungsnahe-pre-warning.js';
 import { partInWindow, performedOutside, type Performance } from './performance.js';
 import { ANSCHAFFUNGSNAHE, type AnschaffungsnaheParameters } from './rules/de-anschaffungsnahe.js';
@@ -63,8 +64,8 @@ export interface CheckSource {
   readonly treatmentParts?: readonly TreatmentPart[] | null;
   /** The source's own flags carried into the check (an assumed withdrawal date). */
   readonly sourceFlags: readonly { readonly code: string; readonly details: object }[];
-  /** §58M (VC-X-27): a cost line's statement period and account; `later` for a statement beyond the read range. */
-  readonly costLine?: { readonly statementPeriod: Range; readonly account: string; readonly later: boolean };
+  /** §58M (VC-X-27): a cost line's statement period and account; `later` for a statement beyond the read range; VC-X-56: `itemized`. */
+  readonly costLine?: { readonly statementPeriod: Range; readonly account: string; readonly later: boolean; readonly itemized: boolean };
 }
 
 export interface CheckAcquisition {
@@ -115,8 +116,10 @@ export type NotFinalReason =
   | 'WEG_HAUSGELD_MAINTENANCE_NOT_COUNTED'
   /** §58M (M7): a financial year of the read range without its `CONFIRMED` statement, or not ended. */
   | 'WEG_STATEMENT_MISSING'
-  /** §58M (M6): above, with a cost line among the summed: the Hausgeld deducted needs the advisor's review. */
+  /** §58M (M6; VC-X-56 item 5): above, with a summed cost line not capitalised on this check. */
   | 'HAUSGELD_MAINTENANCE_ABOVE_THRESHOLD'
+  /** VC-X-56 (item 6, D3): one of those lines is not itemised, so it is never capitalised. */
+  | 'HAUSGELD_LINE_NOT_ITEMIZED'
   /** §59F: above, but whether each undated source is anschaffungsnah depends on its dates. */
   | 'PERFORMANCE_IN_WINDOW_UNKNOWN'
   /** §59F: an undated source outside the search range: the sources are not complete. */
@@ -176,16 +179,7 @@ export type CheckFlag =
       readonly details: { readonly statementIds: readonly string[]; readonly lines?: readonly UnjudgedLine[] };
     }
   | { readonly code: 'WEG_STATEMENT_MISSING'; readonly details: { readonly missing: readonly MissingStatement[] } }
-  | {
-      readonly code: 'HAUSGELD_MAINTENANCE_ANSCHAFFUNGSNAH';
-      readonly details: {
-        readonly lines: readonly {
-          readonly statementId: string;
-          readonly position: number;
-          readonly inWindow: { readonly lower: Money; readonly upper: Money };
-        }[];
-      };
-    }
+  | { readonly code: 'HAUSGELD_MAINTENANCE_ANSCHAFFUNGSNAH'; readonly details: { readonly lines: readonly HausgeldAboveLine[] } }
   | { readonly code: 'PARTIAL_ACQUISITION'; readonly details: { readonly acquiredShare: string } }
   /** §58K (VC-X-34): open; the same code and details as §59A's component reason. */
   | { readonly code: 'TRANSFER_DATE_MISSING'; readonly details: { readonly contractDate: BusinessDate } }
@@ -348,6 +342,8 @@ export function checkAnschaffungsnahe(
     const overlaps = s.performance !== null && !performedOutside(s.performance, w);
     const undatedNear = s.performance === null && within(searchRange, s.date);
     if (s.costLine !== undefined) {
+      // VC-X-56: a line capitalised on another Acquisition's check is that check's ("only once", §58B).
+      if (s.treatment === 'CAPITALIZED' && s.anschaffungsnaheAcquisitionId !== acquisition.id) continue;
       // §58M: a statement read overlaps the search range, so its undated line is undetermined, never outside; a later
       // statement's line (performed in the window) is listed, never summed (M3).
       if (s.costLine.later) outside.push(s);
@@ -439,8 +435,8 @@ export function checkAnschaffungsnahe(
             .map((s) => s.id)
             .sort();
   const missing = hausgeld?.missing ?? [];
-  // §58M (M6): above with a cost line summed: the outcome stands, no suggestion on the line, the advisor reviews.
-  const hausgeldAbove = status === 'ABOVE_THRESHOLD' ? summed.filter((x) => x.s.costLine !== undefined) : [];
+  // §58M (M6), VC-X-56 item 5: above, the summed cost lines not capitalised on this check hold it open.
+  const hausgeldAbove = status === 'ABOVE_THRESHOLD' && window !== null ? hausgeldAboveLines(summed, acquisition.id, window, q) : [];
   const reasons: NotFinalReason[] = transfer === null ? ['TRANSFER_DATE_MISSING'] : [];
   if (placed.some((x) => x.s.netAmount === null)) reasons.push('GROSS_AMOUNTS');
   if (unclassified.length > 0) reasons.push('UNCLASSIFIED_SOURCES');
@@ -448,6 +444,7 @@ export function checkAnschaffungsnahe(
   if (statementIds.length > 0) reasons.push('WEG_HAUSGELD_MAINTENANCE_NOT_COUNTED');
   if (missing.length > 0) reasons.push('WEG_STATEMENT_MISSING');
   if (hausgeldAbove.length > 0) reasons.push('HAUSGELD_MAINTENANCE_ABOVE_THRESHOLD');
+  if (hausgeldAbove.some((l) => l.cause === 'NOT_ITEMIZED')) reasons.push('HAUSGELD_LINE_NOT_ITEMIZED');
   // §59F (the owner's decision of 2026-11-02, open question 7): undated sources in the search range hold open an outcome
   // above (or one not decided), never one not above by the upper bound; sources outside it hold open every outcome.
   if (datesOpen && status !== 'NOT_ABOVE_THRESHOLD') reasons.push('PERFORMANCE_IN_WINDOW_UNKNOWN');
@@ -482,7 +479,7 @@ export function checkAnschaffungsnahe(
       // §59F (the owner's decision of 2026-11-02, open question 8): a straddling source is never suggested as a whole.
       // VC-X-38 Part 2 (239-2): a partial treatment on this check is the evidenced split, so none is required any more.
       const details = { acquisitionId: acquisition.id, final, rule: ruleRef };
-      // §58M (M6): a cost line is in the Hausgeld the view deducts; no classification takes it out, so no suggestion.
+      // §58M (M6): a cost line keeps `paidFromHausgeld`; VC-X-56: suggested only when itemised and wholly in the window.
       const split = (s.treatmentParts ?? null) !== null && s.treatment === 'CAPITALIZED' && s.anschaffungsnaheAcquisitionId === acquisition.id;
       if (s.costLine !== undefined) flags.push({ code: 'ANSCHAFFUNGSNAHE_HERSTELLUNGSKOSTEN', details: { ...details, paidFromHausgeld: true } });
       else
@@ -513,7 +510,8 @@ export function checkAnschaffungsnahe(
       amountUsed: moneyOfCents(used(s)),
       performance: s.performance,
       inWindow,
-      suggestedTreatment: list === 'SUMMED' && !straddles && status === 'ABOVE_THRESHOLD' && s.costLine === undefined ? 'CAPITALIZED' : null,
+      suggestedTreatment:
+        list === 'SUMMED' && !straddles && status === 'ABOVE_THRESHOLD' && (s.costLine === undefined || costLineSuggested(s, w, q)) ? 'CAPITALIZED' : null,
       reason,
       ...(s.costLine === undefined ? {} : { costLine: { statementPeriod: s.costLine.statementPeriod, account: s.costLine.account } }),
       flags,
@@ -526,14 +524,7 @@ export function checkAnschaffungsnahe(
     flags.push({ code: 'WEG_HAUSGELD_MAINTENANCE_NOT_COUNTED', details: hausgeld === null ? { statementIds } : { statementIds, lines: hausgeld.unjudged } });
   }
   if (missing.length > 0) flags.push({ code: 'WEG_STATEMENT_MISSING', details: { missing } });
-  if (hausgeldAbove.length > 0) {
-    const lines = hausgeldAbove.map((x) => ({
-      statementId: x.s.sourceId,
-      position: x.s.sourcePosition as number,
-      inWindow: { lower: moneyOfCents(x.lower), upper: moneyOfCents(x.upper) },
-    }));
-    flags.push({ code: 'HAUSGELD_MAINTENANCE_ANSCHAFFUNGSNAH', details: { lines } });
-  }
+  if (hausgeldAbove.length > 0) flags.push({ code: 'HAUSGELD_MAINTENANCE_ANSCHAFFUNGSNAH', details: { lines: hausgeldAbove } });
   if (transfer === null) flags.push({ code: 'TRANSFER_DATE_MISSING', details: { contractDate: acquisition.contractDate } });
   if (n < d) flags.push({ code: 'PARTIAL_ACQUISITION', details: { acquiredShare: `${share.numerator}/${share.denominator}` } });
   const computable = status !== 'NOT_COMPUTABLE';

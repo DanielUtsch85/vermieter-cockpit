@@ -1,10 +1,5 @@
 import { businessDayOf } from '../domains/ledger/index.js';
-import {
-  PerformanceEvidenceRequiredError,
-  PerformanceNotAllowedError,
-  PerformanceOutOfRangeError,
-  PerformanceProgressExceedsAmountError,
-} from './tax-classification-performance-errors.js';
+import { performanceRefusal } from './tax-classification-performance-errors.js';
 import { TAX_RULES } from '../domains/tax-rules/index.js';
 import {
   buildTaxYearView,
@@ -350,15 +345,13 @@ export function createTaxClassification(deps: Deps): CreateTaxClassification {
         throw new ConstructionPeriodInterestDeductibleError(outcome.constructionPeriodInterestId);
       case 'CONSTRUCTION_PERIOD_INTEREST_NOT_ALLOWED':
         throw new ConstructionPeriodInterestNotAllowedError(outcome.reason);
-      // §59F: the period of performance.
+      // §59F: the period of performance; VC-X-56 (§58M Amendment): the evidence of an itemised cost line.
       case 'PERFORMANCE_NOT_ALLOWED':
-        throw new PerformanceNotAllowedError();
       case 'PERFORMANCE_PROGRESS_EXCEEDS_AMOUNT':
-        throw new PerformanceProgressExceedsAmountError(outcome.amountUsed, outcome.amount);
       case 'PERFORMANCE_EVIDENCE_REQUIRED':
-        throw new PerformanceEvidenceRequiredError();
       case 'PERFORMANCE_OUT_OF_RANGE':
-        throw new PerformanceOutOfRangeError(outcome);
+      case 'ITEMIZED_EVIDENCE_REQUIRED':
+        throw performanceRefusal(outcome);
     }
   };
 }

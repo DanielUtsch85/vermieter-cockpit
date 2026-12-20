@@ -42,7 +42,8 @@ export type WegNotCounted =
       };
     };
 
-export type DateSource = 'WITHDRAWAL' | 'PERIOD_END' | 'USE';
+/** VC-X-56: `STATEMENT_PERIOD_END` for a cost line capitalised on the check (its statement's `periodUntil`). */
+export type DateSource = 'WITHDRAWAL' | 'PERIOD_END' | 'USE' | 'STATEMENT_PERIOD_END';
 
 /** The other source of a `WEG_SPENDING_POSSIBLY_TWICE` pair. */
 export interface OtherWegSource {
@@ -68,6 +69,11 @@ export type WegTaxMeaningFlag =
   | { readonly code: 'NOT_COUNTED'; readonly details: { readonly notCountedReason: WegNotCounted['reason'] } & Record<string, unknown> }
   | WegSourceFlag
   | { readonly code: 'PREDECESSOR_CLASSIFIED'; readonly details: { readonly statementId: string; readonly classificationIds: readonly string[] } }
+  /** VC-X-56 (open question 6): a capitalised cost line whose printed share and the key disagree (§50); open. */
+  | {
+      readonly code: 'LINE_SHARE_DIFFERS';
+      readonly details: { readonly statementId: string; readonly position: number; readonly derived: Money; readonly printed: Money };
+    }
   | { readonly code: 'WEG_SPENDING_POSSIBLY_TWICE'; readonly details: { readonly otherSource: OtherWegSource } }
   | { readonly code: 'RULE_SUPERSEDED'; readonly details: { readonly ruleCode: string; readonly version: number; readonly applicableVersion: number } }
   | DistributionFlag
@@ -97,7 +103,8 @@ export interface WegSourceFacts {
 }
 
 export interface WegTaxMeaning {
-  readonly sourceType: WegSourceType;
+  /** VC-X-56: `WEG_STATEMENT_COST_LINE` only for a cost line capitalised on the check, in the tax-year view and the AfA. */
+  readonly sourceType: WegSourceType | 'WEG_STATEMENT_COST_LINE';
   readonly sourceId: string;
   readonly sourcePosition: number;
   readonly membershipId: string;

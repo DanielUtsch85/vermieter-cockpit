@@ -98,6 +98,7 @@ export {
   classificationsByAccount,
   compareQuantities,
   deriveStatement,
+  lineShareDiffers,
   normalizeQuantity,
   planConfirm,
   planVoid,
