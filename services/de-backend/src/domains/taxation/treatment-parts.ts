@@ -51,7 +51,7 @@ export function partialTreatmentParts(
     return { cause: 'SPLIT_NOT_EVIDENCED', lower: moneyOfCents(lower, amount.currency), upper: moneyOfCents(upper, amount.currency) };
   }
   const gross = centsOf(amount);
-  const capitalized = used === gross ? lower : divideHalfUp(gross * lower, used);
+  const capitalized = grossPartOf(gross, used, lower);
   return {
     parts: [
       { position: 1, treatment: 'CAPITALIZED', amount: moneyOfCents(capitalized, amount.currency) },
@@ -59,6 +59,13 @@ export function partialTreatmentParts(
     ],
   };
 }
+
+/**
+ * The gross part of `inUsedCents`, stated on the amount used (`grossWindowPart` `PRO_RATA_HALF_UP`): exact when the amount
+ * used is the gross amount, else `gross × inUsed / used` half-up to the cent.
+ */
+export const grossPartOf = (grossCents: bigint, usedCents: bigint, inUsedCents: bigint): bigint =>
+  usedCents === grossCents ? inUsedCents : divideHalfUp(grossCents * inUsedCents, usedCents);
 
 /** The parts as the API, the AuditRecord and the view show them. */
 export const treatmentPartsJson = (parts: readonly TreatmentPart[]) =>

@@ -81,11 +81,23 @@ describe('not computable without a reliable start (§59F, open questions 9 and 1
     expect(amount(s.components[0]?.years.find((y) => y.year === 2027)?.amount)).toBe('5088.00');
   });
 
-  it('PERFORMANCE_SPANS_YEAR_END: across 31 December not computed in any year, never put into the completion year', () => {
+  it('PERFORMANCE_SPANS_YEAR_END: across 31 December without its state not computed in any year, never put into the completion year', () => {
+    // VC-X-110 (rule item 5): without a point at 31 December the year end is listed as missing.
     const c = item(schedule([repair({ performance: period('2027-11-01', '2028-02-15') })]));
     expect([c.status, c.reasons]).toEqual([
       'NOT_COMPUTABLE',
-      [{ code: 'PERFORMANCE_SPANS_YEAR_END', details: { from: '2027-11-01', until: '2028-02-15', classificationId: c.source.classificationId } }],
+      [
+        {
+          code: 'PERFORMANCE_SPANS_YEAR_END',
+          details: {
+            from: '2027-11-01',
+            until: '2028-02-15',
+            classificationId: c.source.classificationId,
+            missingYearEnds: ['2027-12-31'],
+            estimatedYearEnds: [],
+          },
+        },
+      ],
     ]);
     expect(c.years.every((y) => y.amount === null)).toBe(true);
     // Counter-check: within one year it is computed.
@@ -110,17 +122,15 @@ describe('not computable without a reliable start (§59F, open questions 9 and 1
   });
 });
 
-describe('the confirmed rule and the open reading (§59F, open question 11)', () => {
-  it('SUBSEQUENT_COST_OWNER_START_TO_VERIFY exactly where notBeforeOwnerStart moves a start; never SUBSEQUENT_COST_START_TO_VERIFY', () => {
+describe('the confirmed rule (§59F, open question 11; VC-X-110, E2)', () => {
+  it('notBeforeOwnerStart moves a start to the owner’s start without a flag: SUBSEQUENT_COST_OWNER_START_TO_VERIFY is withdrawn (mutation 8)', () => {
     // Performed 2026-09-15 after the transfer on 2026-07-01: START_OF_YEAR 2026-01 moved to the owners' start 2026-07.
     const moved = item(schedule([repair({ date: day('2026-09-20'), taxYear: 2026, performance: period('2026-09-01', '2026-09-15') })]));
-    expect(moved.flags.filter((f) => f.code === 'SUBSEQUENT_COST_OWNER_START_TO_VERIFY')).toEqual([
-      { code: 'SUBSEQUENT_COST_OWNER_START_TO_VERIFY', details: { startYear: 2026, ownerStart: '2026-07-01' } },
-    ]);
     expect(moved.owners.map((o) => o.firstMonth)).toEqual(['2026-07', '2026-07']);
+    expect(codes(moved.flags)).not.toContain('SUBSEQUENT_COST_OWNER_START_TO_VERIFY');
     expect(codes(moved.flags)).not.toContain('SUBSEQUENT_COST_START_TO_VERIFY');
-    // Counter-check: a start in a later year is not moved, so no flag.
-    expect(codes(item(schedule([repair()])).flags)).not.toContain('SUBSEQUENT_COST_OWNER_START_TO_VERIFY');
+    // 6/12 of the year's AfA: 35,700.00 × 2 % × 6/12 = 357.00 in 2026.
+    expect(amount(yearOf(moved, 2026).amount)).toBe('357.00');
   });
 });
 

@@ -1,9 +1,10 @@
 import type { BusinessDate, RuleRegistry, RuleVersion } from '../../shared/index.js';
 import type { DepreciationAsset } from './asset.js';
 import { NOT_OWNED_PART } from './capitalized-item.js';
-import { ZERO, byText, frac, monthOf, yearOfDate, type Frac, type RateEntry } from './exact.js';
+import { ZERO, add, byText, frac, monthLabel, monthOf, yearOfDate, type Frac, type RateEntry } from './exact.js';
 import { bandRate, spreadRate, usefulLifeRate, type ItemContext, type ItemPart, type ItemWork, type PartRate, type Reading } from './item-part.js';
 import { walkPools } from './item-pools.js';
+import { splitBasis } from './year-parts.js';
 import { buildingRuleOn } from './rate.js';
 import { accumulateMonths } from './purchase-tenure.js';
 import { nominalMonths, type Part, type ResidualPlan, type Work } from './purchase-work.js';
@@ -195,33 +196,53 @@ function itemWork(c: VersionComponent, ctx: ItemContext, separate: boolean, pool
         return null;
     }
   };
-  const parts: ItemPart[] = c.parts.map((stored) => {
-    const fractionAt = fractionAtOf(stored.fractions) ?? (() => ZERO);
-    const purchases = stored.poolKey === null ? [] : [...(pools.get(stored.poolKey) ?? [])];
-    purchases.sort((x, y) => byText(x.w.ownedFrom, y.w.ownedFrom) || byText(x.w.componentId, y.w.componentId));
-    return {
-      participant: stored.ownerPartyId ?? NOT_OWNED_PART,
-      ownershipIds: stored.ownershipIds,
-      share: parseFrac(stored.share),
-      basisCents: stored.basis,
-      firstMonth: monthOf(`${stored.firstMonth}-01` as BusinessDate),
-      tenureFrom: stored.tenureFrom,
-      lastDay: stored.lastDay,
-      lastDaySource: stored.lastDaySource,
-      missingFrom: null,
-      disposals: new Map(),
-      changes: [],
-      fractionAt,
-      rate: rateOf(stored),
-      partReasons: [],
-      stopFrom: null,
-      poolKey: stored.poolKey ?? `${c.componentId}|${stored.partKey}`,
-      purchases,
-      pooled: emptyReading(),
-      perItem: emptyReading(),
-      endToVerify: null,
-    };
+  // §59F amendment (VC-X-110, item 11): an owner's stored part of an item across a year end is split again by the stored
+  // year parts, exactly as the derivation splits it (`splitBasis`, each part from January of its year, never before the
+  // owner's first month); every other item's stored part is one part, as before.
+  const yearParts = c.item?.yearParts;
+  let cumulative = ZERO;
+  const years = (yearParts ?? []).map((y) => {
+    cumulative = add(cumulative, parseFrac(y.share));
+    return { year: y.year, cumulative };
   });
+  const pieces = (stored: VersionPart) => {
+    const storedFirst = monthOf(`${stored.firstMonth}-01` as BusinessDate);
+    if (yearParts === undefined) return [{ basisCents: stored.basis, firstMonth: storedFirst, year: undefined }];
+    const amounts = splitBasis(stored.basis, years);
+    return years.flatMap((y, k) =>
+      amounts[k] === 0n ? [] : [{ basisCents: amounts[k] as bigint, firstMonth: Math.max(y.year * 12, storedFirst), year: y.year }],
+    );
+  };
+  const parts: ItemPart[] = c.parts
+    .flatMap((stored) => pieces(stored).map((piece) => ({ stored, ...piece })))
+    .map(({ stored, basisCents, firstMonth, year }) => {
+      const fractionAt = fractionAtOf(stored.fractions) ?? (() => ZERO);
+      const purchases = stored.poolKey === null ? [] : [...(pools.get(stored.poolKey) ?? [])];
+      purchases.sort((x, y) => byText(x.w.ownedFrom, y.w.ownedFrom) || byText(x.w.componentId, y.w.componentId));
+      return {
+        ...(year === undefined ? {} : { year }),
+        participant: stored.ownerPartyId ?? NOT_OWNED_PART,
+        ownershipIds: stored.ownershipIds,
+        share: parseFrac(stored.share),
+        basisCents,
+        firstMonth,
+        tenureFrom: stored.tenureFrom,
+        lastDay: stored.lastDay,
+        lastDaySource: stored.lastDaySource,
+        missingFrom: null,
+        disposals: new Map(),
+        changes: [],
+        fractionAt,
+        rate: rateOf({ ...stored, firstMonth: monthLabel(firstMonth) }),
+        partReasons: [],
+        stopFrom: null,
+        poolKey: stored.poolKey ?? `${c.componentId}|${stored.partKey}`,
+        purchases,
+        pooled: emptyReading(),
+        perItem: emptyReading(),
+        endToVerify: null,
+      };
+    });
   return {
     item: null,
     ref: {

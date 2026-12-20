@@ -382,9 +382,14 @@ export interface ItemComponent {
   readonly status: 'COMPUTABLE' | 'NOT_COMPUTABLE';
   readonly reasons: readonly Flag[];
   readonly basis: { readonly amount: Money | null; readonly netAmount: Money | null; readonly amountUsed: 'GROSS_LINE_AMOUNT' };
+  /**
+   * §59F amendment (VC-X-110, item 6): work across a year end, one entry per year of origin with a part (`through` the
+   * point's day, the last `performance.until`; `share` `cₖ − cₖ₋₁`; `amount` the item's part); absent on every other item.
+   */
+  readonly yearParts?: readonly { readonly year: number; readonly through: BusinessDate; readonly share: string; readonly amount: Money }[];
   readonly start: {
     readonly date: BusinessDate | null;
-    readonly dateSource: 'PERFORMANCE_UNTIL' | 'ITEM_DATE' | 'ACQUIRED_ON';
+    readonly dateSource: 'PERFORMANCE_UNTIL' | 'PERFORMANCE_YEAR_END_PROGRESS' | 'ITEM_DATE' | 'ACQUIRED_ON';
     readonly method: 'START_OF_YEAR' | 'MONTH_OF_DATE' | 'MONTH_OF_ACQUISITION';
     readonly month: string | null;
     readonly firstYearMonths: number | null;

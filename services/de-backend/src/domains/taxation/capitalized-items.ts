@@ -1,9 +1,9 @@
-import { moneyOfCents, type BusinessDate, type Money } from '../../shared/index.js';
+import { centsOf, moneyOfCents, type BusinessDate, type Money } from '../../shared/index.js';
 import type { LoanAllocationSetView } from '../financing/index.js';
 import type { TaxMeaning } from './classification.js';
 import { STRICT_INTEREST_POLICY, interestReasonOf, type InterestFacts, type InterestReason } from './construction-period-interest.js';
 import { participantsOn, placementOf, shareOut, signedCents, type ViewOwnership } from './tax-year-view.js';
-import { partAmountOf } from './treatment-parts.js';
+import { grossPartOf, partAmountOf } from './treatment-parts.js';
 import type { ReviewState, TaxCategory, Treatment } from './vocabulary.js';
 import type { WegTaxMeaning } from './weg-sources.js';
 
@@ -61,6 +61,16 @@ export interface CapitalizedSource {
   readonly constructionPeriodInterestId: string | null;
   /** §59F (VC-X-38): the period of the work, which decides a building item's start; `null` without one. */
   readonly performance: { readonly from: BusinessDate; readonly until: BusinessDate } | null;
+  /**
+   * §59F (VC-X-110): the points of the performance on the amount used, whether estimated, and whether the source is
+   * partially treated; `null` without points. Read by Depreciation only (a building's item across a year end).
+   */
+  readonly performanceProgress: {
+    readonly points: readonly { readonly through: BusinessDate; readonly amount: Money }[];
+    readonly estimated: boolean;
+    readonly amountUsed: Money;
+    readonly partial: boolean;
+  } | null;
   /** §58C's per-item parts: the participants on the date (`NOT_OWNED` for the rest), by largest remainder. */
   readonly parts: readonly {
     readonly participant: string;
@@ -173,7 +183,7 @@ export function capitalizedSourcesOf(
                 propertyPart: moneyOfCents(loan.propertyCents, meaning.amount.currency),
               },
         constructionPeriodInterestId: interest?.constructionPeriodInterestId ?? null,
-        performance: meaning.performance === null ? null : { from: meaning.performance.from, until: meaning.performance.until },
+        ...capitalizedPerformanceOf(meaning),
         parts: participants.map((p) => ({
           participant: p.key,
           ownershipIds: p.ownershipIds,
@@ -185,4 +195,46 @@ export function capitalizedSourcesOf(
     ];
   });
   return { items, notSources };
+}
+
+/**
+ * §59F (VC-X-110, open question 8, decided 2026-12-20): the period and points of the capitalised work. A partially
+ * treated source (VC-X-38 Part 2) across a year end is normalised to its capitalised part, the work up to the window's
+ * end `W`: the period `from … W`, the points up to `W`, and the amount used `amount(W)`, so `cₖ = amount(Dₖ) / amount(W)`
+ * and only the year ends before `W` are required. `W` is the evidenced point the capitalised part was derived from (the
+ * only point whose gross part is that part, `grossPartOf`; the points ascend strictly and the amount used is at most the
+ * gross amount). Without it the source keeps `partial` (not computable, item 13). A source within one calendar year, or
+ * without a partial treatment, keeps its whole period and points.
+ */
+export function capitalizedPerformanceOf(meaning: CapitalizedSourceInput['meaning']): Pick<CapitalizedSource, 'performance' | 'performanceProgress'> {
+  const p = meaning.performance;
+  if (p === null) return { performance: null, performanceProgress: null };
+  const whole = { performance: { from: p.from, until: p.until }, performanceProgress: performanceProgressOf(meaning) };
+  const capitalized = partAmountOf(meaning.treatmentParts, 'CAPITALIZED');
+  if (capitalized === undefined || p.from.slice(0, 4) === p.until.slice(0, 4) || p.progressEstimated === true) return whole;
+  const gross = centsOf(meaning.amount);
+  const used = centsOf(meaning.netAmount ?? meaning.amount);
+  const atW = p.progress.filter((x) => grossPartOf(gross, used, centsOf(x.amount)) === centsOf(capitalized));
+  const w = atW.length === 1 ? atW[0] : undefined;
+  if (w === undefined) return whole;
+  const points = p.progress.filter((x) => x.through <= w.through).map((x) => ({ through: x.through, amount: x.amount }));
+  return {
+    performance: { from: p.from, until: w.through },
+    performanceProgress: { points, estimated: false, amountUsed: w.amount, partial: false },
+  };
+}
+
+/**
+ * §59F (VC-X-110): a source's points as Depreciation reads them: on the amount used (`netAmount`, else the source's
+ * amount, as the check records them, §58B), `null` without points.
+ */
+export function performanceProgressOf(meaning: CapitalizedSourceInput['meaning']): CapitalizedSource['performanceProgress'] {
+  const p = meaning.performance;
+  if (p === null || p.progress.length === 0) return null;
+  return {
+    points: p.progress.map((x) => ({ through: x.through, amount: x.amount })),
+    estimated: p.progressEstimated === true,
+    amountUsed: meaning.netAmount ?? meaning.amount,
+    partial: partAmountOf(meaning.treatmentParts, 'CAPITALIZED') !== undefined,
+  };
 }

@@ -63,6 +63,12 @@ export interface CapitalizedItem extends ItemRef {
    * decides the start (`performance.until`); the share date `date` still decides the owners.
    */
   readonly performance?: { readonly from: BusinessDate; readonly until: BusinessDate } | null;
+  /**
+   * §59F (VC-X-110): the classification's points as recorded (cumulative amounts of `amountUsed`), whether they are
+   * estimated, and whether the classification is partially treated (VC-X-38 Part 2); absent or `null` without points.
+   * Only a building's item across a year end reads them (its parts per year, rule items 1–5 and 13).
+   */
+  readonly performanceProgress?: PerformanceProgress | null;
   readonly counts: boolean;
   readonly treatment: string | null;
   /** §58C's parts, summing to `lineAmount`; empty for a linked item that is no longer capitalised. */
@@ -88,3 +94,16 @@ export const sameItem = (a: ItemRef, b: ItemRef) => a.sourceType === b.sourceTyp
 
 /** Whether an item is in a basis at all (§59B): it counts and its current classification is `CAPITALIZED`. */
 export const isCapitalized = (item: Pick<CapitalizedItem, 'counts' | 'treatment'>) => item.counts && item.treatment === 'CAPITALIZED';
+
+/** §59F (VC-X-110): the evidence of a performance as the items read it (never the API's or an AuditRecord's shape). */
+export interface PerformanceProgress {
+  readonly points: readonly { readonly through: BusinessDate; readonly amount: Money }[];
+  readonly estimated: boolean;
+  /** The amount the points are recorded on: the classification's `netAmount`, else the source's gross amount (§58B). */
+  readonly amountUsed: Money;
+  /**
+   * `partialTreatment` (VC-X-38 Part 2) whose window's end `W` is not identified (item 13). Taxation hands every other
+   * partially treated item across a year end normalised to its capitalised part, with this `false`.
+   */
+  readonly partial: boolean;
+}

@@ -132,6 +132,12 @@ export interface VersionItemInputs {
   /** §59F (migration 0058): the period of the work whose completion is the start; absent where the start is the item's date. */
   readonly performedFrom?: BusinessDate;
   readonly performedUntil?: BusinessDate;
+  /**
+   * §59F amendment (VC-X-110, migration 0082): work across a year end (`PERFORMANCE_YEAR_END_PROGRESS`), each year of
+   * origin with the point's day and its share `cₖ − cₖ₋₁` ("n/d"), and the amount used in cents; absent elsewhere.
+   */
+  readonly yearParts?: readonly { readonly year: number; readonly through: BusinessDate; readonly share: string }[];
+  readonly amountUsed?: bigint;
 }
 
 export interface VersionComponent {
