@@ -140,7 +140,7 @@ const COMPONENT_COLUMNS = [
   'method_special_depreciation', 'method_subsidies_received', 'method_new_building_by_conversion', 'method_other_special_case', 'method_review_state',
   'cost_classification_ids', 'loan_id', 'allocation_set_id', 'share_numerator', 'share_denominator', 'construction_period_interest_id',
   'shorter_life_valuation_date', 'item_performed_from', 'item_performed_until', 'shorter_life_declared_afa',
-  'shorter_life_first_open_year', 'shorter_life_evidence_date',
+  'shorter_life_first_open_year', 'shorter_life_evidence_date', 'item_year_parts', 'item_amount_used',
 ]; // prettier-ignore
 
 function componentValues(c: VersionComponent): RawBuilder<unknown>[] {
@@ -175,6 +175,9 @@ function componentValues(c: VersionComponent): RawBuilder<unknown>[] {
     v(q?.shorterLifeDeclaredAfa === undefined ? null : JSON.stringify(q.shorterLifeDeclaredAfa.map((r) => ({ ...r, amount: centsText(r.amount) }))), 'jsonb'),
     // §59I (migration 0080): the first open year and the document's date that re-derive `S` and `L`.
     v(q?.shorterLifeFirstOpenYear ?? null, 'integer'), v(q?.shorterLifeEvidenceDate ?? null, 'date'),
+    // §59F amendment (migration 0082, VC-X-110): the years of origin of work across a year end and the amount used.
+    v(i?.yearParts === undefined ? null : JSON.stringify(i.yearParts.map((y) => ({ year: y.year, through: y.through, shareNumerator: y.share.split('/')[0], shareDenominator: y.share.split('/')[1] ?? '1' }))), 'jsonb'),
+    v(i?.amountUsed === undefined ? null : centsText(i.amountUsed), 'numeric'),
   ]; // prettier-ignore
 }
 
@@ -224,7 +227,7 @@ export async function readVersions(trx: Trx, headers: readonly Row[], full: bool
         to_char(shorter_life_valuation_date, 'YYYY-MM-DD') AS shorter_life_valuation_day,
         to_char(shorter_life_evidence_date, 'YYYY-MM-DD') AS shorter_life_evidence_day,
         to_char(item_performed_from, 'YYYY-MM-DD') AS item_performed_from_day, to_char(item_performed_until, 'YYYY-MM-DD') AS item_performed_until_day,
-        share_numerator::text AS share_n, share_denominator::text AS share_d
+        share_numerator::text AS share_n, share_denominator::text AS share_d, item_amount_used::text AS item_amount_used_text
         FROM depreciation_schedule_version_component WHERE ${where} ORDER BY position`)
     : [];
   const parts = full
@@ -383,6 +386,17 @@ function componentOf(c: Row, parts: readonly Row[], fractions: readonly Row[]): 
           ...(c['item_performed_until_day'] === null || c['item_performed_until_day'] === undefined
             ? {}
             : { performedFrom: day(c['item_performed_from_day']) as BusinessDate, performedUntil: day(c['item_performed_until_day']) as BusinessDate }),
+          // §59F amendment (migration 0082): the year parts and the amount used, only where stored.
+          ...(c['item_year_parts'] === null || c['item_year_parts'] === undefined
+            ? {}
+            : {
+                yearParts: (c['item_year_parts'] as { year: number; through: string; shareNumerator: string; shareDenominator: string }[]).map((y) => ({
+                  year: y.year,
+                  through: y.through as BusinessDate,
+                  share: `${y.shareNumerator}/${y.shareDenominator}`,
+                })),
+                amountUsed: cents(text(c['item_amount_used_text'])),
+              }),
           ...(c['loan_id'] === null || c['loan_id'] === undefined
             ? {}
             : {

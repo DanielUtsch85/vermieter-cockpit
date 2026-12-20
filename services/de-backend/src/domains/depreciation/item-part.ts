@@ -1,5 +1,5 @@
 import { ownershipStart } from '../acquisition/index.js';
-import { addDays, divideHalfUp, type BusinessDate, type RuleRegistry } from '../../shared/index.js';
+import { addDays, divideHalfUp, type BusinessDate, type Money, type RuleRegistry } from '../../shared/index.js';
 import { isConfirmed, type DepreciationAsset } from './asset.js';
 import { NOT_OWNED_PART, type CapitalizedItem, type ItemRef } from './capitalized-item.js';
 import {
@@ -29,6 +29,7 @@ import { buildingRuleOn, movableRuleOn } from './rate.js';
 import { AFA_BUILDING_LINEAR, type BuildingLinearParameters } from './rules/de-afa-building-linear.js';
 import type { Flag, ItemComponent, ScheduleAcquisition, ScheduleOwnership } from './schedule-model.js';
 import type { Part, Work } from './purchase-work.js';
+import type { YearShare } from './year-parts.js';
 
 /**
  * An owner's part of a capitalised item (api-design.md §59B "Per owner", §58C): the owner's tenure on the item's date
@@ -100,6 +101,8 @@ export interface ItemPart {
    * within the addition's year, raised on that part's years from then on (absent on every other part).
    */
   ownerStartToVerify?: Flag;
+  /** §59F amendment (VC-X-110): the year of origin of this part of an item across a year end; absent on every other part. */
+  readonly year?: number;
 }
 
 /**
@@ -121,7 +124,7 @@ export interface ItemWork {
   readonly separate: boolean;
   readonly startDate: BusinessDate | null;
   /** §59F: the completion of the work (a building's item), the item's date (interest) or `acquiredOn` (a separate asset). */
-  readonly startDateSource: 'PERFORMANCE_UNTIL' | 'ITEM_DATE' | 'ACQUIRED_ON';
+  readonly startDateSource: 'PERFORMANCE_UNTIL' | 'PERFORMANCE_YEAR_END_PROGRESS' | 'ITEM_DATE' | 'ACQUIRED_ON';
   readonly startMonth: number | null;
   readonly method: ItemComponent['start']['method'];
   readonly reasons: Flag[];
@@ -132,6 +135,12 @@ export interface ItemWork {
   computable: boolean;
   /** §59H: the addition in scope, `null` for every other item. */
   readonly addition: AdditionScope | null;
+  /**
+   * §59F amendment (VC-X-110): the years of origin of work across a year end (`PERFORMANCE_YEAR_END_PROGRESS`) and the
+   * amount the points are recorded on; `null` for every other item (absent on a work rebuilt before VC-X-110).
+   */
+  readonly yearShares?: readonly YearShare[] | null;
+  readonly amountUsed?: Money | null;
 }
 
 export const twelfth = (annual: Frac) => div(annual, frac(12n, 1n));

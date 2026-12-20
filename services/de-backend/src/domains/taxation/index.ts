@@ -248,7 +248,7 @@ export type {
   TaxYearAcknowledgement,
   WithdrawOutcome,
 } from './tax-statements.js';
-export { SEVERAL_ALLOCATION_SETS, capitalizedItemsOf, capitalizedSourcesOf } from './capitalized-items.js';
+export { SEVERAL_ALLOCATION_SETS, capitalizedItemsOf, capitalizedSourcesOf, performanceProgressOf } from './capitalized-items.js';
 export type { CapitalizedSource, CapitalizedSourceInput, CapitalizedSourceLoan, NotASource } from './capitalized-items.js';
 export { CONSTRUCTION_PERIOD_INTEREST, DE_CONSTRUCTION_PERIOD_INTEREST_V1 } from './rules/de-construction-period-interest.js';
 export type { ConstructionPeriodInterestParameters } from './rules/de-construction-period-interest.js';

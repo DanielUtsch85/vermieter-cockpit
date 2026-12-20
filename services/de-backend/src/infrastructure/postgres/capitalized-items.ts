@@ -1,6 +1,13 @@
 import { sql, type Transaction } from 'kysely';
 import { componentIdOf, type CapitalizedItem, type ItemRef } from '../../domains/depreciation/index.js';
-import { capitalizedItemsOf, partAmountOf, type CapitalizedSource, type CapitalizedSourceInput, type ViewOwnership } from '../../domains/taxation/index.js';
+import {
+  capitalizedItemsOf,
+  partAmountOf,
+  performanceProgressOf,
+  type CapitalizedSource,
+  type CapitalizedSourceInput,
+  type ViewOwnership,
+} from '../../domains/taxation/index.js';
 import { moneyOfCents, centsOf, type BusinessDate } from '../../shared/index.js';
 import type { Database } from './schema.js';
 
@@ -44,6 +51,7 @@ export function toCapitalizedItem(source: CapitalizedSource, propertyReferenceId
     loan: source.loan === null ? null : { loanId: source.loan.loanId, allocationSetId: source.loan.allocationSetId, share: source.loan.share },
     constructionPeriodInterestId: source.constructionPeriodInterestId,
     performance: source.performance,
+    performanceProgress: source.performanceProgress,
     counts: source.counts,
     treatment: source.treatment,
     parts: source.parts.map((p) => ({ participant: p.participant, ownershipIds: p.ownershipIds, share: p.share, amount: p.amount })),
@@ -72,6 +80,7 @@ function linkedOnly(input: CapitalizedSourceInput, propertyReferenceId: string):
     taxCategory: m.taxCategory,
     anschaffungsnaheAcquisitionId: input.anschaffungsnaheAcquisitionId,
     performance: m.performance === null ? null : { from: m.performance.from, until: m.performance.until },
+    performanceProgress: performanceProgressOf(m),
     counts: m.counts,
     treatment: m.treatment,
     parts: [],

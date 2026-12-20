@@ -212,15 +212,23 @@ function purchaseComponent(
 function itemComponent(w: ItemWork, position: number, horizon: number, pools: Map<ItemPart, string>): VersionComponent {
   const item = w.item;
   const rate = w.parts.find((p) => p.rate !== null)?.rate ?? null;
-  const parts: VersionPart[] = [...w.parts]
-    .sort((x, y) => byText(ownerKey(x.participant), ownerKey(y.participant)))
-    .map((p) => ({
+  // §59F amendment (VC-X-110): an owner's parts of an item across a year end are stored as one part (the basis summed,
+  // the first month the earliest); `computeSchedule(storedInputs)` splits it again by the stored year parts (item 11).
+  const owners = new Map<string, ItemPart[]>();
+  for (const p of w.parts) owners.set(p.participant, [...(owners.get(p.participant) ?? []), p]);
+  const merged = [...owners.values()].map((g) => ({
+    p: g.reduce((a, b) => (b.firstMonth < a.firstMonth ? b : a)),
+    basis: g.reduce((sum, q) => sum + q.basisCents, 0n),
+  }));
+  const parts: VersionPart[] = merged
+    .sort((x, y) => byText(ownerKey(x.p.participant), ownerKey(y.p.participant)))
+    .map(({ p, basis }) => ({
       partKey: ownerKey(p.participant),
       ownerPartyId: p.participant === NOT_OWNED_PART ? null : p.participant,
       ownershipIds: [...p.ownershipIds].sort(byText),
       share: show(p.share),
       weight: show(p.share),
-      basis: p.basisCents,
+      basis,
       firstMonth: monthLabel(p.firstMonth),
       rateKind: p.rate?.kind ?? null,
       usefulLifeYears: p.rate?.usefulLifeYears ?? null,
@@ -261,9 +269,18 @@ function itemComponent(w: ItemWork, position: number, horizon: number, pools: Ma
             anschaffungsnaheAcquisitionId: item.anschaffungsnaheAcquisitionId,
             // §59F (migration 0058): the period of the work that decided the start, only where it did, so every other
             // item's inputs keep their shape.
-            ...(w.startDateSource === 'PERFORMANCE_UNTIL' && item.performance !== undefined && item.performance !== null
+            ...((w.startDateSource === 'PERFORMANCE_UNTIL' || w.startDateSource === 'PERFORMANCE_YEAR_END_PROGRESS') &&
+            item.performance !== undefined &&
+            item.performance !== null
               ? { performedFrom: item.performance.from, performedUntil: item.performance.until }
               : {}),
+            // §59F amendment (VC-X-110, item 11): the years of origin and the amount used, only on such an item.
+            ...(w.startDateSource !== 'PERFORMANCE_YEAR_END_PROGRESS' || w.yearShares === null || w.yearShares === undefined
+              ? {}
+              : {
+                  yearParts: w.yearShares.map((y) => ({ year: y.year, through: y.through, share: show(y.share) })),
+                  amountUsed: centsOf(w.amountUsed as Money),
+                }),
             // §59E: only on a Loan interest source, so every other item's inputs keep their shape.
             ...(item.loan === undefined || item.loan === null
               ? {}
@@ -332,6 +349,12 @@ export function entriesOf(
       return Math.max(yearOfMonth(p.firstMonth), reading.lastMonth === null ? yearOfMonth(p.firstMonth) : yearOfMonth(reading.lastMonth));
     };
     const componentLast = Math.max(componentFirst, ...w.parts.map(lastOf));
+    // §59F amendment (VC-X-110): an owner's parts of an item across a year end (one per year of origin) give one entry
+    // per owner and year: the amounts summed, the cumulative and the residual over all of the owner's parts.
+    const owners = new Map<
+      string,
+      { cumulative: bigint; residual: bigint; amount: bigint; counted: { months: number; fraction: Frac } | null; listed: boolean }
+    >();
     for (const p of w.parts) {
       if (p.rate === null || p.partReasons.length > 0) continue;
       const reading = p.stopFrom !== null ? p.perItem : w.selected === 'POOLED_BASIS' ? p.pooled : p.perItem;
@@ -346,21 +369,33 @@ export function entriesOf(
       for (let year = Math.max(fromYear, componentFirst); year <= Math.min(toYear, componentLast); year++) {
         const now = cumulative(year);
         tally(year, 0n, p.basisCents - now);
+        const key = `${ownerKey(p.participant)}|${year}`;
+        const o = owners.get(key) ?? { cumulative: 0n, residual: 0n, amount: 0n, counted: null, listed: false };
+        o.cumulative += now;
+        o.residual += p.basisCents - now;
+        owners.set(key, o);
         if (year < first || year > end) continue;
         const amount = now - cumulative(year - 1);
         const counted = reading.counted.get(year);
         tally(year, amount, 0n);
-        entries.push({
-          year,
-          componentId: w.componentId,
-          partKey: ownerKey(p.participant),
-          months: counted?.months ?? 0,
-          fraction: counted === undefined ? null : show(counted.fraction),
-          amount,
-          cumulative: now,
-          residualValue: p.basisCents - now,
-        });
+        o.amount += amount;
+        o.listed = true;
+        if (counted !== undefined && (o.counted === null || counted.months > o.counted.months)) o.counted = counted;
       }
+    }
+    for (const [key, o] of owners) {
+      if (!o.listed) continue;
+      const cut = key.lastIndexOf('|');
+      entries.push({
+        year: Number(key.slice(cut + 1)),
+        componentId: w.componentId,
+        partKey: key.slice(0, cut),
+        months: o.counted?.months ?? 0,
+        fraction: o.counted === null ? null : show(o.counted.fraction),
+        amount: o.amount,
+        cumulative: o.cumulative,
+        residualValue: o.residual,
+      });
     }
   }
   entries.sort((a, b) => a.year - b.year || byText(a.componentId, b.componentId) || byText(a.partKey, b.partKey));

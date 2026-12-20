@@ -17,6 +17,21 @@ export interface BuildingRateBand {
   readonly shorterUsefulLife: { readonly shorterThanYears: number; readonly legalBasis: string };
 }
 
+/**
+ * §59F (VC-X-110): a building item whose work spans a year end. `YEAR_END_PROGRESS`: one part per year of origin from
+ * the evidenced cumulative state on each 31 December (`pointDay`), an estimated point not evidence, the parts rounded
+ * cumulatively half-up per owner part; without the state at a year end not computable.
+ */
+export interface SpansYearEndParameters {
+  readonly method: 'YEAR_END_PROGRESS';
+  readonly pointDay: '12-31';
+  readonly estimatedPoints: 'NOT_EVIDENCED';
+  readonly rounding: 'CUMULATIVE_HALF_UP_PER_OWNER_PART';
+  readonly missing: 'NOT_COMPUTABLE';
+  readonly legalBasis: string;
+  readonly source: string;
+}
+
 /** The parameters of the linear building AfA (api-design.md §59, P8-D4; §59A, P8-D2, P8-D5, P8-D8, P8-D9). */
 export interface BuildingLinearParameters {
   readonly bands: readonly BuildingRateBand[];
@@ -92,18 +107,18 @@ export interface BuildingLinearParameters {
     readonly method: SubsequentCostStartMethod;
     /**
      * §59F (VC-X-38): the start date is the completion of the work (`performance.until`), never the booking date; an
-     * item without it is not computed (`PERFORMANCE_DATE_MISSING`), one whose work spans a year end neither
-     * (`PERFORMANCE_SPANS_YEAR_END`). Interest (`exemptTaxCategories`) keeps its booking date.
+     * item without it is not computed (`PERFORMANCE_DATE_MISSING`). Interest (`exemptTaxCategories`) keeps its
+     * booking date. VC-X-110: work across a year end per `spansYearEnd`.
      */
     readonly date: 'PERFORMANCE_UNTIL';
     readonly performanceRequired: boolean;
-    readonly spansYearEnd: 'NOT_COMPUTABLE';
+    readonly spansYearEnd: SpansYearEndParameters;
     readonly exemptTaxCategories: readonly string[];
     /** The confirmed rule (start of the year in which the costs arise; Prüfbericht Frage 5). */
     readonly verified: boolean;
     readonly legalBasis: string;
-    /** This spec's reading, not confirmed: kept apart (`SUBSEQUENT_COST_OWNER_START_TO_VERIFY` where it moves a start). */
-    readonly notBeforeOwnerStart: { readonly value: boolean; readonly verified: boolean; readonly source: string };
+    /** Never before the owner's own start: confirmed by E2 of the tax research of 2026-12-18 (VC-X-110). */
+    readonly notBeforeOwnerStart: { readonly value: boolean; readonly verified: boolean; readonly source: string; readonly legalBasis: string };
   };
   /**
    * §59B (B11): a later cost runs at the owner's purchase rate. §59G (VC-X-41): in a pool whose governing purchase has
@@ -313,11 +328,28 @@ const COMMON = {
     method: 'START_OF_YEAR',
     date: 'PERFORMANCE_UNTIL',
     performanceRequired: true,
-    spansYearEnd: 'NOT_COMPUTABLE',
+    // §59F (VC-X-110), in place before the first productive enablement (§60 open question 11): work across a year end
+    // per year of origin from the evidenced state at 31 December (E1), never before the owner's start (E2).
+    spansYearEnd: {
+      method: 'YEAR_END_PROGRESS',
+      pointDay: '12-31',
+      estimatedPoints: 'NOT_EVIDENCED',
+      rounding: 'CUMULATIVE_HALF_UP_PER_OWNER_PART',
+      missing: 'NOT_COMPUTABLE',
+      legalBasis: 'R 7.4 Abs. 9 Satz 1 und 3 EStR; § 255 Abs. 2 HGB',
+      source:
+        'Steuerrecherche 2026-12-18, E1 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18); Entscheidung des Projektinhabers, 2026-12-18',
+    },
     exemptTaxCategories: ['LOAN_INTEREST', 'FINANCING_COSTS'],
     verified: true,
     legalBasis: 'R 7.4 Abs. 9 S. 3 EStR; Prüfbericht 2026-11-01, Frage 5 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01)',
-    notBeforeOwnerStart: { value: true, verified: false, source: 'api-design §59F (reading of this spec, not confirmed)' },
+    notBeforeOwnerStart: {
+      value: true,
+      verified: true,
+      source:
+        'Steuerrecherche 2026-12-18, E2 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18); Entscheidung des Projektinhabers, 2026-12-18',
+      legalBasis: '§ 7 Abs. 1 Satz 4, Abs. 4 EStG; R 7.4 Abs. 1–2, Abs. 9 Satz 3 EStR; § 11c Abs. 1 EStDV',
+    },
   },
   // §59G (VC-X-41): `shorterLifeVerified` withdrawn with SUBSEQUENT_COST_SHORTER_LIFE_TO_VERIFY (Part 1); the remaining
   // useful life for later costs (Part 2, Prüfbericht Frage 9; Entscheidung des Projektinhabers, 2026-11-02, Frage 8).

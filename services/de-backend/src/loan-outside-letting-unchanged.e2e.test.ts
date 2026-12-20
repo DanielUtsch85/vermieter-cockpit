@@ -316,8 +316,12 @@ describe.skipIf(databaseUrl === undefined)('existing allocation sets unchanged b
       sums[`${table_name}.${column_name}`] = (await pool.query(`SELECT coalesce(sum("${column_name}"), 0)::text AS s FROM "${table_name}"`)).rows[0]
         .s as string;
     }
-    // Integer columns added after the record by 0080 (VC-X-102, §59I; no value in this fixture): not part of the record.
-    for (const added of ['depreciation_asset_useful_life.first_open_year', 'depreciation_schedule_version_component.shorter_life_first_open_year']) {
+    // Columns added after the record by 0080 (VC-X-102, §59I) and 0082 (VC-X-110, §59F; no value in this fixture): not part of the record.
+    for (const added of [
+      'depreciation_asset_useful_life.first_open_year',
+      'depreciation_schedule_version_component.shorter_life_first_open_year',
+      'depreciation_schedule_version_component.item_amount_used',
+    ]) {
       expect(sums[added]).toBe('0');
       delete sums[added];
     }

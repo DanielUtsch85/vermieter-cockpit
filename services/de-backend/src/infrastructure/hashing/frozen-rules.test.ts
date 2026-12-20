@@ -59,8 +59,14 @@ const PINNED: readonly (readonly [string, number, string])[] = [
   // 2's January rule before the first enablement): `evidenceYearCounts` FROM_VALUATION_MONTH, the new `switchNotBefore`,
   // `lastMonthFrom` and `lateDocument`, `lateEvidenceRelease.firstOpenYear`, the source. Recording is still disabled.
   // Before: @1 faf89a3f…5d87, @2 cae4d35f…36f8 (the counter-check below recomputes both).
-  ['DE_AFA_BUILDING_LINEAR', 1, '291529458ebb2875aab8de2ae90e496bf56ef9dbfb27d1cfd3848abba48e9ceb'],
-  ['DE_AFA_BUILDING_LINEAR', 2, '1e2d671ef5ef335766ad000eefa85456c40c4e9382f99dff21c69a1b14d719e1'],
+  // Again for @1 and @2 for §59F's amendment (VC-X-110; Steuerrecherche 2026-12-18, E1 und E2, mündlich bestätigt durch
+  // den Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-18, in derselben
+  // Version vor der ersten Freischaltung, §60 Frage 11): `subsequentCostStart.spansYearEnd` YEAR_END_PROGRESS with its
+  // point day, estimated points, rounding, missing, legal basis and source; `notBeforeOwnerStart` verified true with E2's
+  // source and its legal basis. Recording is still disabled. Before: @1 29152945…9ceb, @2 1e2d671e…19e1 (the
+  // counter-check below recomputes both).
+  ['DE_AFA_BUILDING_LINEAR', 1, '8415e76c6a113883afa4a545020991744e569e2c1a74405543a09a8f55ae3514'],
+  ['DE_AFA_BUILDING_LINEAR', 2, '982fab02c48b21120a672ba16ab3beb19dd4886b23adbdc5bbda44852b956728'],
   // Changed in place for §59H (VC-X-101; Steuerrecherche 2026-12-18, S-C1 und S-C2, mündlich bestätigt durch den
   // Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-15 question 5 and
   // 2026-12-18, the code go), before the first enablement: the new `basis.laterItems.addition` (method, from the start of
@@ -179,16 +185,63 @@ describe('the frozen rule versions (§60)', () => {
     // §59D: the cost classification policy is a covered parameter too.
     const basis = { ...v.parameters.basis, costClassification: { ...v.parameters.basis.costClassification, requiredFor: ['OTHER'] } };
     expect(hash({ ...v, parameters: { ...v.parameters, basis } })).not.toBe(hash(v));
-    // §59F: the start's performance rule and its open reading are covered parameters too.
-    const start = { ...v.parameters.subsequentCostStart, notBeforeOwnerStart: { ...v.parameters.subsequentCostStart.notBeforeOwnerStart, verified: true } };
+    // §59F: the start's performance rule and its reading (confirmed with VC-X-110) are covered parameters too.
+    const start = { ...v.parameters.subsequentCostStart, notBeforeOwnerStart: { ...v.parameters.subsequentCostStart.notBeforeOwnerStart, verified: false } };
     expect(hash({ ...v, parameters: { ...v.parameters, subsequentCostStart: start } })).not.toBe(hash(v));
     const spans = { ...v.parameters.subsequentCostStart, exemptTaxCategories: ['LOAN_INTEREST'] };
     expect(hash({ ...v, parameters: { ...v.parameters, subsequentCostStart: spans } })).not.toBe(hash(v));
     expect(hash({ ...v, effectiveTo: '2040-01-01' as BusinessDate })).toBe(hash(v));
   });
 
+  /** §59F's amendment (VC-X-110): the building rule as §59I left it: the year end not computable, the reading unconfirmed. */
+  const before110Of = (rule: typeof DE_AFA_BUILDING_LINEAR_V2) =>
+    ({
+      ...rule,
+      parameters: {
+        ...rule.parameters,
+        subsequentCostStart: {
+          ...rule.parameters.subsequentCostStart,
+          spansYearEnd: 'NOT_COMPUTABLE',
+          notBeforeOwnerStart: { value: true, verified: false, source: 'api-design §59F (reading of this spec, not confirmed)' },
+        },
+      },
+    }) as unknown as typeof rule;
+
+  it('counter-check of VC-X-110 (§59F amendment): the building rules with §59I’s values had the former pinned hashes, and each new value moves the hash', () => {
+    expect(ruleVersionHash(before110Of(DE_AFA_BUILDING_LINEAR_V1), sha256Fingerprinter)).toBe(
+      '291529458ebb2875aab8de2ae90e496bf56ef9dbfb27d1cfd3848abba48e9ceb',
+    );
+    expect(ruleVersionHash(before110Of(DE_AFA_BUILDING_LINEAR_V2), sha256Fingerprinter)).toBe(
+      '1e2d671ef5ef335766ad000eefa85456c40c4e9382f99dff21c69a1b14d719e1',
+    );
+    const v = DE_AFA_BUILDING_LINEAR_V2;
+    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
+    const start = v.parameters.subsequentCostStart;
+    const spans = start.spansYearEnd;
+    const changed: unknown[] = [
+      { ...start, spansYearEnd: 'NOT_COMPUTABLE' },
+      { ...start, spansYearEnd: { ...spans, method: 'OTHER' } },
+      { ...start, spansYearEnd: { ...spans, pointDay: '12-30' } },
+      { ...start, spansYearEnd: { ...spans, estimatedPoints: 'EVIDENCED' } },
+      { ...start, spansYearEnd: { ...spans, rounding: 'PER_YEAR' } },
+      { ...start, spansYearEnd: { ...spans, missing: 'COMPLETION_YEAR' } },
+      { ...start, spansYearEnd: { ...spans, legalBasis: `${spans.legalBasis} ` } },
+      { ...start, spansYearEnd: { ...spans, source: `${spans.source} ` } },
+      { ...start, notBeforeOwnerStart: { ...start.notBeforeOwnerStart, verified: false } },
+      { ...start, notBeforeOwnerStart: { ...start.notBeforeOwnerStart, source: `${start.notBeforeOwnerStart.source} ` } },
+      { ...start, notBeforeOwnerStart: { ...start.notBeforeOwnerStart, legalBasis: `${start.notBeforeOwnerStart.legalBasis} ` } },
+    ];
+    for (const subsequentCostStart of changed) {
+      expect(hash({ ...v, parameters: { ...v.parameters, subsequentCostStart } } as unknown as typeof v)).not.toBe(hash(v));
+    }
+    expect(hash({ ...v, effectiveTo: '2040-01-01' as BusinessDate })).toBe(hash(v));
+    // E1 and E2 in both versions alike (the registry test asserts the whole parameters).
+    expect(DE_AFA_BUILDING_LINEAR_V1.parameters.subsequentCostStart).toEqual(start);
+  });
+
   /** §59I: the building rule as §59G Part 2 left it: §59I's parameters taken out, the January rule and the source back. */
-  const before59IOf = (rule: typeof DE_AFA_BUILDING_LINEAR_V2) => {
+  const before59IOf = (current: typeof DE_AFA_BUILDING_LINEAR_V2) => {
+    const rule = before110Of(current);
     const { switchNotBefore, lastMonthFrom, lateDocument, ...shorter } = rule.parameters.shorterUsefulLife;
     void [switchNotBefore, lastMonthFrom, lateDocument];
     const { firstOpenYear, ...release } = shorter.lateEvidenceRelease;
