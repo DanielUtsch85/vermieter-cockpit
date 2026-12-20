@@ -84,6 +84,8 @@ Ein Alarm ist eine Zeile auf stderr und Status 1; Cron verschickt sie per Mail a
 
 **Mac mini: monatlich statt täglich (Entscheidung des Projektinhabers, 2026-12-20):** „Außerdem möchte ich keine täglichen Back Ups, es reicht vollkommen, wenn wir das 1 mal im Monat machen, da es aktuell mit nur einem Objekt und ohne Mieter echt noch nichts zum sichern gibt.“ Auf dem Mac mini startet launchd `scripts/ops/backup.sh` seitdem am 1. jedes Monats um 03:17 Uhr; zusätzlich läuft die Sicherung vor jedem Update (`UPDATE_BACKUP_CMD`, Abschnitt 9.6.2). `backup-check.sh` läuft weiter täglich um 09:47 Uhr, dort mit `BACKUP_MAX_AGE_HOURS=768` (32 Tage). Folge: Zwischen zwei Läufen kann bis zu ein Monat an Eingaben verloren gehen. Die Verzeichnisse heißen weiter `daily/`; `KEEP_DAILY` zählt dort Läufe, nicht Tage. Der tägliche Cron oben bleibt der Standardweg dieser Anleitung; sobald regelmäßig gebucht wird, steht der Rhythmus wieder zur Entscheidung.
 
+**Zurück auf täglich am Go-live-Tag (Entscheidung des Projektinhabers, 2026-12-20, Ergänzung zu #534):** Die monatliche Sicherung gilt nur, solange keine echten Mieter- oder Bankdaten vorliegen. Mit dem ersten echten Import (Go-live-Tag, #281) wechselt der Mac mini zurück auf die tägliche Sicherung, und `BACKUP_MAX_AGE_HOURS` fällt auf den Standard (26 Stunden).
+
 ## 3. Kopie an einen zweiten Ort
 
 Eine Sicherung auf demselben Rechner schützt nicht gegen Plattenausfall, Diebstahl oder Verschlüsselungstrojaner. Den Anbieter des zweiten Orts wählt der Projektinhaber; diese Anleitung beschreibt nur den Weg dorthin (Entscheidung des Projektinhabers, 2026-11-06).
