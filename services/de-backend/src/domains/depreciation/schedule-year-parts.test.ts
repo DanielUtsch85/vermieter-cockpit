@@ -138,8 +138,9 @@ describe('without the state at 31 December (rule item 5) and a partially treated
     });
   });
 
-  it('a partially treated item stays as today: only from, until and the classification, although it has its point (item 13, mutation 12)', () => {
-    // Work 2028-11-01 to 2029-04-30; the capitalised part is the work to the window's end in March 2029.
+  it('a partially treated item whose W Taxation did not identify stays as before: only from, until and the classification (item 13)', () => {
+    // Work 2028-11-01 to 2029-04-30; Taxation normalises it to the capitalised part when it identifies `W`
+    // (`capitalized-items-partial.test.ts`); without, `partial` stays and the item is not computed.
     const partial = repair({
       date: day('2029-05-10'),
       taxYear: 2029,
