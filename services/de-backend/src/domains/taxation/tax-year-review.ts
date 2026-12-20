@@ -34,6 +34,8 @@ const OPEN_ITEM_FLAGS = new Set([
   'INTEREST_CAPITALIZED_CONDITIONS_MISSING',
   'CONSTRUCTION_PERIOD_DATE_OUTSIDE',
   'CONSTRUCTION_PERIOD_TREATMENT_MIXED',
+  // VC-X-56 (open question 6): a capitalised cost line whose printed share and the key disagree.
+  'LINE_SHARE_DIFFERS',
 ]);
 /** Every flag of the year is open (§58C's review table). */
 const OPEN_YEAR_FLAGS = new Set([
@@ -43,6 +45,8 @@ const OPEN_YEAR_FLAGS = new Set([
   'UNATTRIBUTED_ITEMS',
   'LOAN_INTEREST_NOT_ATTRIBUTED',
   'ANSCHAFFUNGSNAHE_CHECK_NOT_FINAL',
+  // VC-X-56 (open question 8): a reversal larger than the Hausgeld deducted in the year.
+  'HAUSGELD_REVERSAL_EXCEEDS_DEDUCTED',
   // VC-8-05: the AfA's year flags (the status's and §60's recording flags, one per asset); GWG_THRESHOLD_MAY_APPLY is informative.
   ...OPEN_AFA_YEAR_FLAGS,
 ]);

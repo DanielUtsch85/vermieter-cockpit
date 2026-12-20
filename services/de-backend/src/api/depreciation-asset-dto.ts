@@ -10,7 +10,7 @@ import {
   CONSIDERATIONS,
   DEPRECIATION_METHODS,
   ITEM_ROLES,
-  ITEM_SOURCE_TYPES,
+  LINKABLE_SOURCE_TYPES,
   MAX_ASSET_ITEMS,
   MAX_ASSET_SOURCE_REFERENCES,
   MAX_PURCHASE_METHODS,
@@ -191,10 +191,14 @@ const description = z.string().trim().min(1).max(200);
 const usefulLifeBasis = z.string().trim().min(1).max(500);
 const usefulLifeYears = integerIn(USEFUL_LIFE_MIN_YEARS, USEFUL_LIFE_MAX_YEARS);
 
-/** A source as §58B names it; a deposit closing is never a capitalised item (`NOT_ALLOWED`). */
+/**
+ * A source as §58B names it; a deposit closing is never a capitalised item, and a WEG cost line (VC-X-56) is a building's
+ * item only, never a separate asset's link (`NOT_ALLOWED`).
+ */
 const itemSourceType = zod3.transform(z.string(), (value, ctx) => {
-  if ((ITEM_SOURCE_TYPES as readonly string[]).includes(value)) return value as ItemRef['sourceType'];
-  ctx.addIssue({ code: 'custom', params: { code: value === 'DEPOSIT_CLOSING' ? 'NOT_ALLOWED' : 'INVALID_FORMAT' } });
+  if ((LINKABLE_SOURCE_TYPES as readonly string[]).includes(value)) return value as ItemRef['sourceType'];
+  const never = value === 'DEPOSIT_CLOSING' || value === 'WEG_STATEMENT_COST_LINE';
+  ctx.addIssue({ code: 'custom', params: { code: never ? 'NOT_ALLOWED' : 'INVALID_FORMAT' } });
   return z.NEVER;
 });
 /** §59H (VC-X-101): the link's role; on create `ACQUISITION_COST` when left out, on amend the stored role. */
@@ -208,7 +212,7 @@ const item = z
   .strict()
   .superRefine((value, ctx) => {
     // Refinements run even after the source type failed to parse: the position is judged only against a valid one.
-    if (!(ITEM_SOURCE_TYPES as readonly unknown[]).includes(value.sourceType)) return;
+    if (!(LINKABLE_SOURCE_TYPES as readonly unknown[]).includes(value.sourceType)) return;
     const split = value.sourceType === 'TRANSACTION_SPLIT';
     if (split && given(value.sourcePosition)) issue(ctx, ['sourcePosition'], 'NOT_ALLOWED');
     if (!split && !given(value.sourcePosition)) issue(ctx, ['sourcePosition'], 'REQUIRED');

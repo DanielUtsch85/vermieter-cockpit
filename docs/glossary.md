@@ -1417,6 +1417,8 @@ A WEG Cost Line may later receive separate:
 - tenant-recoverability classification
 - Tax Classification
 
+An **itemised** cost line (`itemized`, VC-X-56, api-design §58M Amendment) is one whose measures the person states are evidenced one by one (`einzeln belegt`, with a source reference); only such a line can be capitalised on the anschaffungsnahe check. A collective line (`Sammelposition`) is not itemised.
+
 ---
 
 # 99. WEG Economic Plan

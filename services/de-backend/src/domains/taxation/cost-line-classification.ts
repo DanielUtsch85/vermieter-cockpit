@@ -2,7 +2,8 @@ import type { BusinessDate, Money, RuleRef, RuleRegistry, RuleVersion } from '..
 import type { CostLineGroup } from './anschaffungsnahe-hausgeld.js';
 import { supersedesCheck, treatmentFieldsCheck, type CreateRefusal, type TreatmentRequest } from './classification-checks.js';
 import { ANSCHAFFUNGSNAHE, type AnschaffungsnaheParameters } from './rules/de-anschaffungsnahe.js';
-import type { NewTaxClassification } from './tax-classification.js';
+import type { TreatmentPart } from './treatment-parts.js';
+import type { AcquisitionFacts, NewTaxClassification } from './tax-classification.js';
 import type { Treatment, TaxCategory } from './vocabulary.js';
 import type { WegNotCounted } from './weg-sources.js';
 
@@ -12,6 +13,11 @@ import type { WegNotCounted } from './weg-sources.js';
  * maintenance (`MAINTENANCE`/`DEDUCTIBLE`, with `netAmount`, `annuallyRecurring` and `performance`) or as not maintenance
  * for the 15 % check (`NOT_RELEVANT`); the rule is `DE_ANSCHAFFUNGSNAHE` on the statement's `periodUntil`. It never
  * says anything about the deductibility of the Hausgeld, which `WEG_HAUSGELD` decides.
+ *
+ * VC-X-56 (§58M Amendment; Entscheidung des Projektinhabers, 2026-12-18 and 2026-12-20): with a rule whose `lines` hold
+ * `MAINTENANCE`/`CAPITALIZED`, a line is capitalised on the check of the Acquisition it names, as a split follows the
+ * suggestion (§58B), only when the person states it is itemised (`itemized: true`, D3); then its gross share leaves the
+ * Hausgeld deducted and enters the building's AfA (the tax-year view).
  */
 
 /** A cost line as a classification reads it, with its statement. */
@@ -59,15 +65,27 @@ export function costLineNotCounted(facts: CostLineFacts, judgedLines: readonly C
 export function planCostLineClassification(
   facts: CostLineFacts,
   currentId: string | null,
-  request: Pick<NewTaxClassification, 'taxCategory' | 'treatment' | 'supersedes'> & Partial<TreatmentRequest>,
+  request: Pick<NewTaxClassification, 'taxCategory' | 'treatment' | 'supersedes' | 'itemized'> & Partial<TreatmentRequest>,
   registry: RuleRegistry,
-): { readonly kind: 'CLASSIFY'; readonly rule: RuleRef; readonly costLine: { readonly unitShare: Money } } | CreateRefusal {
+  acquisition?: AcquisitionFacts | null,
+):
+  | {
+      readonly kind: 'CLASSIFY';
+      readonly rule: RuleRef;
+      readonly treatmentRule: RuleRef | null;
+      readonly treatmentParts?: readonly TreatmentPart[];
+      readonly costLine: { readonly unitShare: Money; readonly itemized: boolean };
+    }
+  | CreateRefusal {
   const rule = costLineRuleOn(registry, facts.periodUntil);
   const q = rule?.parameters.hausgeldMaintenance;
   const notCounted = costLineNotCounted(facts, q?.judgedLines);
   if (notCounted !== null) return { kind: 'WEG_SOURCE_NOT_COUNTED', sourceType: 'WEG_STATEMENT_COST_LINE', ...notCounted };
   if (rule === undefined || q === undefined) return { kind: 'NO_APPLICABLE_RULE', ruleCode: ANSCHAFFUNGSNAHE, date: facts.periodUntil };
-  if (!q.lines.some((l) => l.taxCategory === request.taxCategory && l.treatment === request.treatment)) {
+  // VC-X-56 (item 3): `CAPITALIZED` only on the check, with the Acquisition it names (the API's `REQUIRED`; here, past it,
+  // the line and treatment are not the rule's).
+  const unlinkedCapitalization = request.treatment === 'CAPITALIZED' && (request.anschaffungsnaheAcquisitionId ?? null) === null;
+  if (unlinkedCapitalization || !q.lines.some((l) => l.taxCategory === request.taxCategory && l.treatment === request.treatment)) {
     return {
       kind: 'TREATMENT_NOT_ALLOWED',
       categoryType: null,
@@ -76,6 +94,9 @@ export function planCostLineClassification(
       taxCategories: [...new Set(q.lines.map((l) => l.taxCategory))] as TaxCategory[],
     };
   }
+  const itemized = request.itemized === true;
+  // VC-X-56 (D3): the fact „itemised“ rests on evidence, as the points of a performance do (PERFORMANCE_EVIDENCE_REQUIRED).
+  if (itemized && (request.sourceReferences ?? []).length === 0) return { kind: 'ITEMIZED_EVIDENCE_REQUIRED' };
   const negative = facts.unitShare.isNegative();
   const source = {
     date: facts.periodUntil,
@@ -83,13 +104,26 @@ export function planCostLineClassification(
     grossAmount: negative ? facts.unitShare.negate() : facts.unitShare,
     propertyReferenceId: facts.propertyReferenceId,
   } as const;
-  const fields = treatmentFieldsCheck(source, { ...request, anschaffungsnaheAcquisitionId: null }, null, undefined, registry);
+  // §58B's checks after the treatment; the Acquisition only for a capitalisation on the check (VC-X-56, item 3).
+  const capitalized = request.treatment === 'CAPITALIZED';
+  const acquisitionId = capitalized ? (request.anschaffungsnaheAcquisitionId ?? null) : null;
+  const fields = treatmentFieldsCheck(
+    source,
+    { ...request, anschaffungsnaheAcquisitionId: acquisitionId },
+    null,
+    acquisitionId === null ? undefined : (acquisition ?? null),
+    registry,
+  );
   if ('kind' in fields) return fields;
+  // VC-X-56 (D3): a line not itemised is never capitalised; after every reason a split has (item 3).
+  if (acquisitionId !== null && !itemized) return { kind: 'ANSCHAFFUNGSNAHE_NOT_APPLICABLE', reason: 'HAUSGELD_LINE_NOT_ITEMIZED', acquisitionId };
   return (
     supersedesCheck(currentId, request.supersedes) ?? {
       kind: 'CLASSIFY',
       rule: { ruleCode: rule.ruleCode, version: rule.version },
-      costLine: { unitShare: facts.unitShare },
+      treatmentRule: fields.treatmentRule,
+      ...(fields.treatmentParts === undefined ? {} : { treatmentParts: fields.treatmentParts }),
+      costLine: { unitShare: facts.unitShare, itemized },
     }
   );
 }

@@ -5,6 +5,16 @@ import { fromNumericAmount } from './money-column.js';
 import type { Database } from './schema.js';
 import { currentOfCostLines } from './tax-classification-rows.js';
 
+/** The current classification of the predecessor's line at `position`, if any. */
+function predecessorOf(
+  ofPredecessors: ReadonlyMap<string, { readonly id: string }>,
+  supersedesId: string | null,
+  position: number,
+): { statementId: string; classificationId: string } | null {
+  const c = supersedesId === null ? undefined : ofPredecessors.get(`${supersedesId}/${position}`);
+  return c === undefined || supersedesId === null ? null : { statementId: supersedesId, classificationId: c.id };
+}
+
 /**
  * What the anschaffungsnahe check reads of the Hausgeld around one PropertyReference (api-design.md §58M, VC-X-27), in
  * the caller's snapshot: the `CONFIRMED` statements of its memberships with their cost lines and each line's current
@@ -35,6 +45,7 @@ export async function hausgeldContextOf(trx: Transaction<Database>, mreRealmId: 
       'financial_year',
       sql<string>`to_char(period_from, 'YYYY-MM-DD')`.as('period_from'),
       sql<string>`to_char(period_until, 'YYYY-MM-DD')`.as('period_until'),
+      'supersedes_id',
     ])
     .where('mre_realm_id', '=', mreRealmId)
     .where(
@@ -57,6 +68,9 @@ export async function hausgeldContextOf(trx: Transaction<Database>, mreRealmId: 
           .orderBy('position')
           .execute();
   const current = await currentOfCostLines(trx, ids);
+  // VC-X-56 (open question 9): the lines of the statements these supersede, for PREDECESSOR_CLASSIFIED.
+  const predecessorIds = statements.flatMap((s) => (s.supersedes_id === null ? [] : [s.supersedes_id]));
+  const ofPredecessors = await currentOfCostLines(trx, predecessorIds);
   return {
     statements: statements.map((s) => ({
       id: s.id,
@@ -72,6 +86,7 @@ export async function hausgeldContextOf(trx: Transaction<Database>, mreRealmId: 
           classification: l.classification as CostLineGroup,
           unitShare: fromNumericAmount(l.unit_share, l.currency),
           current: current.get(`${s.id}/${l.position}`) ?? null,
+          predecessor: predecessorOf(ofPredecessors, s.supersedes_id, l.position),
         })),
     })),
     memberships: members

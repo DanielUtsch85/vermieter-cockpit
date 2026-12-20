@@ -10,8 +10,9 @@ export const ANSCHAFFUNGSNAHE_PRE_WARNING_PERCENT = 12;
 
 export const ANSCHAFFUNGSNAHE_APPROACHING_THRESHOLD = 'ANSCHAFFUNGSNAHE_APPROACHING_THRESHOLD';
 
+/** VC-X-56 (§58M Amendment item 16; D4 „Text angleichen“, Entscheidung des Projektinhabers, 2026-12-20, question 12). */
 export const PRE_WARNING_NOTE =
-  'Above 15 % within the window, the maintenance costs of the years already assessed become acquisition-related production costs; those assessments are changed under § 175 Abs. 1 Satz 1 Nr. 2 AO (rückwirkendes Ereignis).';
+  'Above 15 % within the window, all maintenance costs of the window, including the share paid from the Hausgeld, become acquisition-related production costs: the deductions of the years already assessed are reversed under § 175 Abs. 1 Satz 1 Nr. 2 AO (rückwirkendes Ereignis), and the AfA of the following years is rebuilt.';
 
 export interface PreWarningDetails {
   readonly acquisitionId: string;

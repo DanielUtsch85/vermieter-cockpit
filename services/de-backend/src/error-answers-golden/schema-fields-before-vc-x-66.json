@@ -618,8 +618,8 @@
       "paths": []
     },
     "POST /api/v1/tax-classifications": {
-      "requests": 1962,
-      "sha256": "75b83f5a31799a628d94739b19e407040e6a17158d4415c424643d5c5406e2bb",
+      "requests": 2032,
+      "sha256": "50baa6a38d30bfe4a1580ab219c1f48630efa1fa2a0b1413fa9f256452d0fe1d",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "paths": [
@@ -648,6 +648,7 @@
         "performance.progress.0.amount.currency",
         "performance.progressEstimated",
         "partialTreatment",
+        "itemized",
         "interestPeriod",
         "interestPeriod.from",
         "interestPeriod.until"

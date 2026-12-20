@@ -38,15 +38,11 @@ const issue = (ctx: z.RefinementCtx, path: string, code: string) => ctx.addIssue
 const has = (list: readonly string[], value: unknown) => typeof value === 'string' && list.includes(value);
 /** The sources named with a `sourcePosition`: the WEG ones (§58B) and a statement's cost line (§58M). */
 const POSITIONED = [...WEG_SOURCE_TYPES, 'WEG_STATEMENT_COST_LINE'] as const;
-/** §58M: what a cost line's classification never takes (check-only; the Hausgeld is deducted when paid). */
-const NOT_FOR_COST_LINES = [
-  'anschaffungsnaheAcquisitionId',
-  'partialTreatment',
-  'distributionYears',
-  'mostlyResidentialConfirmed',
-  'taxYear',
-  'refundOfYear',
-] as const;
+/**
+ * §58M: what a cost line's classification never takes (the Hausgeld is deducted when paid); VC-X-56: the anschaffungsnahe
+ * link and a partial treatment only on its capitalisation on the check (the general rules below).
+ */
+const NOT_FOR_COST_LINES = ['distributionYears', 'mostlyResidentialConfirmed', 'taxYear', 'refundOfYear'] as const;
 
 const taxYear = integerIn(2000, 2100);
 /** A reserve line's or a use's `position` (§58B). */
@@ -80,6 +76,8 @@ const createBody = z
     performance: performanceBody.nullish(),
     // §59F, VC-X-38 Part 2: the partial treatment of a source straddling the window (its parts derived by DE).
     partialTreatment: z.boolean().optional(),
+    // VC-X-56 (§58M Amendment): a MAINTENANCE cost line's measures evidenced one by one.
+    itemized: z.boolean().optional(),
     // §58L (VC-X-40, L4): the interest period of a Loan's interest split, from the lender's statement.
     interestPeriod: interestPeriodBody.nullish(),
   })
@@ -100,13 +98,20 @@ const createBody = z
       if (positioned && !given(body.sourcePosition)) issue(ctx, 'sourcePosition', 'REQUIRED');
       if (!positioned && given(body.sourcePosition)) issue(ctx, 'sourcePosition', 'NOT_ALLOWED');
     }
-    // §58M: a cost line is MAINTENANCE/DEDUCTIBLE or NOT_RELEVANT, and takes none of a treatment's fields.
+    // VC-X-56: `itemized` is a cost line's fact, and a maintenance line's only.
+    if (body.itemized === true && body.sourceType !== undefined && body.sourceType !== 'WEG_STATEMENT_COST_LINE') issue(ctx, 'itemized', 'NOT_ALLOWED');
+    // §58M: a cost line is MAINTENANCE/DEDUCTIBLE or NOT_RELEVANT, and takes none of a treatment's fields; VC-X-56: or
+    // MAINTENANCE/CAPITALIZED on the check, with the Acquisition it names.
     if (body.sourceType === 'WEG_STATEMENT_COST_LINE') {
       const refused = NOT_FOR_COST_LINES.filter((field) => given(body[field]) && body[field] !== false);
       const fits =
-        (body.taxCategory === 'MAINTENANCE' && body.treatment === 'DEDUCTIBLE') || (body.taxCategory === 'NOT_RELEVANT' && body.treatment === 'NOT_RELEVANT');
+        (body.taxCategory === 'MAINTENANCE' && (body.treatment === 'DEDUCTIBLE' || body.treatment === 'CAPITALIZED')) ||
+        (body.taxCategory === 'NOT_RELEVANT' && body.treatment === 'NOT_RELEVANT');
       for (const field of refused) issue(ctx, field, 'NOT_ALLOWED_WITH_TREATMENT');
       if (body.taxCategory !== undefined && body.treatment !== undefined && !fits) issue(ctx, 'treatment', 'NOT_ALLOWED_WITH_TREATMENT');
+      if (body.itemized === true && body.taxCategory !== undefined && body.taxCategory !== 'MAINTENANCE')
+        issue(ctx, 'itemized', 'NOT_ALLOWED_WITH_TAX_CATEGORY');
+      if (fits && body.treatment === 'CAPITALIZED' && !given(body.anschaffungsnaheAcquisitionId)) issue(ctx, 'anschaffungsnaheAcquisitionId', 'REQUIRED');
       // The general field rules below would name the same fields again.
       if (refused.length > 0 || !fits) return;
     }
@@ -225,6 +230,8 @@ export function taxationRoutes(commands: TaxationCommands): Router {
           performance: body.performance ?? undefined,
           // Only when asked for, so a body without it keeps its request (and fingerprint).
           partialTreatment: body.partialTreatment === true ? true : undefined,
+          // VC-X-56: only when stated, so a body without it keeps its request (and fingerprint).
+          itemized: body.itemized === true ? true : undefined,
           interestPeriod: body.interestPeriod ?? undefined,
         }),
         ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
@@ -323,7 +330,7 @@ function classificationDto(c: TaxClassification) {
     reserveWithdrawal: c.reserveWithdrawal === null ? null : { unitShare: c.reserveWithdrawal.unitShare.toJSON() },
     assessmentUse: c.assessmentUse === null ? null : { date: c.assessmentUse.date, unitShare: c.assessmentUse.unitShare.toJSON() },
     // §58M: present only on a cost line's classification (the printed unit share as classified).
-    ...((c.costLine ?? null) === null ? {} : { costLine: { unitShare: c.costLine?.unitShare.toJSON() } }),
+    ...((c.costLine ?? null) === null ? {} : { costLine: { unitShare: c.costLine?.unitShare.toJSON(), itemized: c.costLine?.itemized ?? false } }),
     netAmount: c.netAmount?.toJSON() ?? null,
     annuallyRecurring: c.annuallyRecurring,
     distributionYears: c.distributionYears,

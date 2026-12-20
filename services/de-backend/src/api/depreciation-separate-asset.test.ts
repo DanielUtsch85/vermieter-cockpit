@@ -213,6 +213,10 @@ describe('POST /depreciation-assets with a separate asset (§59B)', () => {
       { field: 'items.0.sourcePosition', code: 'OUT_OF_RANGE' },
     ]);
     expect(await send({ items: [item({ sourceType: 'DEPOSIT_CLOSING' })] })).toEqual([{ field: 'items.0.sourceType', code: 'NOT_ALLOWED' }]);
+    // VC-X-56: a WEG cost line is a building's item only, never a separate asset's link.
+    expect(await send({ items: [item({ sourceType: 'WEG_STATEMENT_COST_LINE', sourcePosition: 3 })] })).toEqual([
+      { field: 'items.0.sourceType', code: 'NOT_ALLOWED' },
+    ]);
     expect(await send({ items: [item({ sourceType: 'CASH' })] })).toEqual([{ field: 'items.0.sourceType', code: 'INVALID_FORMAT' }]);
     expect(await send({ items: [item({ sourceId: 'x' })] })).toEqual([{ field: 'items.0.sourceId', code: 'INVALID_FORMAT' }]);
     expect(await send({ items: [item({ cost: '100.00' })] })).toMatchObject([{ field: 'items.0.cost' }]);

@@ -110,7 +110,7 @@ describe('maintenance paid from the Hausgeld in the check (§58M): the examples'
     expect(flagOf(c, 'WEG_HAUSGELD_MAINTENANCE_NOT_COUNTED')).toBeUndefined();
   });
 
-  it('(b) L4 inside: ABOVE_THRESHOLD 15.76; R1 suggested, the cost lines flagged paidFromHausgeld without a suggestion; HAUSGELD_MAINTENANCE_ABOVE_THRESHOLD', () => {
+  it('(b) L4 inside: ABOVE_THRESHOLD 15.76; R1 suggested, the cost lines (not itemised, VC-X-56) flagged paidFromHausgeld without a suggestion; HAUSGELD_MAINTENANCE_ABOVE_THRESHOLD, HAUSGELD_LINE_NOT_ITEMIZED', () => {
     const c = check(example(performed('2029-01-10', '2029-01-20')));
     expect([c.status, c.percentOfBasis, c.sum, c.sumUpper, c.affectedYears]).toEqual(['ABOVE_THRESHOLD', '15.76', eur('31197.48'), eur('31197.48'), [2027]]);
     expect(c.sources.map((e) => [keys([e])[0], e.suggestedTreatment])).toEqual([
@@ -125,17 +125,19 @@ describe('maintenance paid from the Hausgeld in the check (§58M): the examples'
         details: { acquisitionId: 'acq-q', final: false, rule: { ruleCode: 'DE_ANSCHAFFUNGSNAHE', version: 1 }, paidFromHausgeld: true },
       });
     }
-    expect(reasonsOf(c)).toEqual(['WEG_STATEMENT_MISSING', 'HAUSGELD_MAINTENANCE_ABOVE_THRESHOLD']);
+    // VC-X-56 (updated explicitly): the lines are not itemised, so HAUSGELD_LINE_NOT_ITEMIZED and the cause NOT_ITEMIZED.
+    expect(reasonsOf(c)).toEqual(['WEG_STATEMENT_MISSING', 'HAUSGELD_MAINTENANCE_ABOVE_THRESHOLD', 'HAUSGELD_LINE_NOT_ITEMIZED']);
     expect(flagOf(c, 'HAUSGELD_MAINTENANCE_ANSCHAFFUNGSNAH')).toEqual({
       lines: [
-        { statementId: 'st-2027', position: 3, inWindow: { lower: eur('1680.67'), upper: eur('1680.67') } },
-        { statementId: 'st-2029', position: 2, inWindow: { lower: eur('1500.00'), upper: eur('1500.00') } },
-        { statementId: 'st-2029', position: 3, inWindow: { lower: eur('2016.81'), upper: eur('2016.81') } },
+        { statementId: 'st-2027', position: 3, inWindow: { lower: eur('1680.67'), upper: eur('1680.67') }, cause: 'NOT_ITEMIZED' },
+        { statementId: 'st-2029', position: 2, inWindow: { lower: eur('1500.00'), upper: eur('1500.00') }, cause: 'NOT_ITEMIZED' },
+        { statementId: 'st-2029', position: 3, inWindow: { lower: eur('2016.81'), upper: eur('2016.81') }, cause: 'NOT_ITEMIZED' },
       ],
     });
-    // Not final even with the statement of 2030: the advisor reviews the Hausgeld deducted.
+    // Not final even with the statement of 2030: the lines are neither itemised nor capitalised.
     expect(reasonsOf(check([...example(performed('2029-01-10', '2029-01-20')), statement2030], { today: '2031-08-01' }))).toEqual([
       'HAUSGELD_MAINTENANCE_ABOVE_THRESHOLD',
+      'HAUSGELD_LINE_NOT_ITEMIZED',
     ]);
   });
 

@@ -28,6 +28,11 @@ export interface HausgeldLine {
   readonly unitShare: Money;
   /** The line's current classification (`WEG_STATEMENT_COST_LINE`); `null`: not judged. */
   readonly current: TaxClassification | null;
+  /**
+   * VC-X-56 (open question 9, as §58B for withdrawals): the current classification of the line at the same position of
+   * the statement this one supersedes; absent or `null` when there is none.
+   */
+  readonly predecessor?: { readonly statementId: string; readonly classificationId: string } | null;
 }
 
 /** A `CONFIRMED` statement of a membership of the PropertyReference, with its cost lines. */
@@ -60,6 +65,10 @@ export interface UnjudgedLine {
   readonly position: number;
   readonly account: string;
   readonly unitShare: Money;
+  /** VC-X-56 (open question 9): the superseded statement's line had a current classification; the line starts unjudged. */
+  readonly flags?: readonly [
+    { readonly code: 'PREDECESSOR_CLASSIFIED'; readonly details: { readonly statementId: string; readonly classificationIds: readonly string[] } },
+  ];
 }
 
 export interface MissingStatement {
@@ -94,7 +103,8 @@ function costLineSource(st: HausgeldStatement, line: HausgeldLine, c: TaxClassif
     sourcePosition: line.position,
     date: st.periodUntil,
     dateSource: 'STATEMENT_PERIOD_END',
-    // The year the Hausgeld holding it began to be paid: shown, and 236-4's "from" year; never `affectedYears`.
+    // The year the Hausgeld holding it began to be paid: shown, and 236-4's "from" year; VC-X-56 (item 15): a suggested
+    // line's year among `affectedYears`, the year of its reversal (D2).
     taxYear: yearOf(st.periodFrom),
     taxCategory: c.taxCategory,
     treatment: c.treatment,
@@ -105,11 +115,17 @@ function costLineSource(st: HausgeldStatement, line: HausgeldLine, c: TaxClassif
     direction: negative ? 'INFLOW' : 'OUTFLOW',
     netAmount: c.netAmount,
     annuallyRecurring: c.annuallyRecurring,
-    anschaffungsnaheAcquisitionId: null,
+    // VC-X-56 (rule item 1, "The source carries the link"): a line capitalised on the check keeps counting on it.
+    anschaffungsnaheAcquisitionId: c.anschaffungsnaheAcquisitionId,
     performance: c.performance,
-    treatmentParts: null,
+    treatmentParts: c.treatmentParts ?? null,
     sourceFlags: [],
-    costLine: { statementPeriod: { from: st.periodFrom, until: st.periodUntil }, account: line.account, later },
+    costLine: {
+      statementPeriod: { from: st.periodFrom, until: st.periodUntil },
+      account: line.account,
+      later,
+      itemized: c.costLine?.itemized ?? false,
+    },
   };
 }
 
@@ -120,6 +136,14 @@ const financialYearOf = (date: BusinessDate, startMonth: number) => yearOf(date)
 function financialYearEnd(year: number, startMonth: number): BusinessDate {
   const next = startMonth === 1 ? `${year + 1}-01-01` : `${year + 1}-${String(startMonth).padStart(2, '0')}-01`;
   return addDays(next as BusinessDate, -1);
+}
+
+/** An unjudged line of a statement read; `PREDECESSOR_CLASSIFIED` only while its predecessor's line was judged. */
+function unjudgedLine(statementId: string, line: HausgeldLine): UnjudgedLine {
+  const base = { statementId, position: line.position, account: line.account, unitShare: line.unitShare };
+  const p = line.predecessor ?? null;
+  if (line.current !== null || p === null) return base;
+  return { ...base, flags: [{ code: 'PREDECESSOR_CLASSIFIED', details: { statementId: p.statementId, classificationIds: [p.classificationId] } }] };
 }
 
 /**
@@ -148,7 +172,7 @@ export function readHausgeld(
       if (!q.judgedLines.includes(line.classification) || line.unitShare.isZero()) continue;
       const c = line.current;
       if (isRead) {
-        if (c === null || !judged(q, c)) unjudged.push({ statementId: st.id, position: line.position, account: line.account, unitShare: line.unitShare });
+        if (c === null || !judged(q, c)) unjudged.push(unjudgedLine(st.id, line));
         else if (c.taxCategory === 'MAINTENANCE') sources.push(costLineSource(st, line, c, false));
       } else if (
         c !== null &&

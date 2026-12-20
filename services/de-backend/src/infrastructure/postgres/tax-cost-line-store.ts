@@ -10,10 +10,12 @@ import {
   type RuleRef,
   type RuleRegistry,
   type TaxClassification,
+  type TreatmentPart,
   type WegNotCounted,
 } from '../../domains/taxation/index.js';
 import type { BusinessDate, Money } from '../../shared/index.js';
 import { fromNumericAmount } from './money-column.js';
+import { acquisitionFactsOf } from './tax-source-facts.js';
 import type { Database } from './schema.js';
 
 /**
@@ -65,7 +67,9 @@ export type CostLinePlan =
       readonly kind: 'PLANNED';
       readonly current: { readonly id: string; readonly version: number } | undefined;
       readonly rule: RuleRef;
-      readonly costLine: { readonly unitShare: Money };
+      readonly treatmentRule: RuleRef | null;
+      readonly treatmentParts?: readonly TreatmentPart[];
+      readonly costLine: { readonly unitShare: Money; readonly itemized: boolean };
     }
   | Exclude<CreateClassificationOutcome, { readonly kind: 'CREATED' | 'REPLAYED' }>;
 
@@ -92,9 +96,18 @@ export async function planCostLine(trx: Transaction<Database>, registry: RuleReg
     .where('superseded_at', 'is', null)
     .forUpdate()
     .executeTakeFirst();
-  const plan = planCostLineClassification(facts, current?.id ?? null, classification, registry);
+  // VC-X-56: the Acquisition a capitalisation on the check names, read without a lock (as for a split, §58B).
+  const acquisition = await acquisitionFactsOf(trx, realm, classification.anschaffungsnaheAcquisitionId ?? null);
+  const plan = planCostLineClassification(facts, current?.id ?? null, classification, registry, acquisition);
   if (plan.kind !== 'CLASSIFY') return plan;
-  return { kind: 'PLANNED', current, rule: plan.rule, costLine: plan.costLine };
+  return {
+    kind: 'PLANNED',
+    current,
+    rule: plan.rule,
+    treatmentRule: plan.treatmentRule,
+    ...(plan.treatmentParts === undefined ? {} : { treatmentParts: plan.treatmentParts }),
+    costLine: plan.costLine,
+  };
 }
 
 /** §57's source state of a cost line's classification: whether its line and statement still count (read without a lock). */

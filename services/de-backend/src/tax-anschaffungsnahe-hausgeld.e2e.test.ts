@@ -121,7 +121,8 @@ describe.skipIf(databaseUrl === undefined)('maintenance paid from the Hausgeld i
       // The refusals (400 before the source, then 404, then 409), nothing written.
       const before = await writes();
       const fields = async (body: Record<string, unknown>) => (await json(await call('POST', '/tax-classifications', body), 400)).error.details.fields;
-      expect(await fields(line(s27, 3, { treatment: 'CAPITALIZED' }))).toEqual([{ field: 'treatment', code: 'NOT_ALLOWED_WITH_TREATMENT' }]);
+      // Updated explicitly with VC-X-56 (item 3): MAINTENANCE/CAPITALIZED fits a cost line, with the Acquisition it names.
+      expect(await fields(line(s27, 3, { treatment: 'CAPITALIZED' }))).toEqual([{ field: 'anschaffungsnaheAcquisitionId', code: 'REQUIRED' }]);
       expect(await fields(line(s27, 3, { taxYear: 2027 }))).toEqual([{ field: 'taxYear', code: 'NOT_ALLOWED_WITH_TREATMENT' }]);
       expect(await fields(line(s27, 3, { anschaffungsnaheAcquisitionId: q }))).toEqual([
         { field: 'anschaffungsnaheAcquisitionId', code: 'NOT_ALLOWED_WITH_TREATMENT' },

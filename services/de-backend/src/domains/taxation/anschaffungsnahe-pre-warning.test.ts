@@ -68,6 +68,10 @@ describe('the pre-warning in the check (§58Y Part B)', () => {
       windowUntil: '2029-03-15',
       note: PRE_WARNING_NOTE,
     });
+    // Updated explicitly with VC-X-56 (§58M Amendment, item 16): the note names the Hausgeld share and the rebuilt AfA.
+    expect(PRE_WARNING_NOTE).toBe(
+      'Above 15 % within the window, all maintenance costs of the window, including the share paid from the Hausgeld, become acquisition-related production costs: the deductions of the years already assessed are reversed under § 175 Abs. 1 Satz 1 Nr. 2 AO (rückwirkendes Ereignis), and the AfA of the following years is rebuilt.',
+    );
   });
 
   it('exactly 15 % is not above and warns with 0.00 left; one cent more is ABOVE_THRESHOLD without a pre-warning', () => {
