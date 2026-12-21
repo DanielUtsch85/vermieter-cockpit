@@ -310,7 +310,11 @@ record, the document verbatim and the comparison with DE per question: `docs/ger
 - **Question 23 (B5):** „Alle Darlehen des Bestands finanzieren erworbene Bestandsobjekte ohne eigene Herstellung (keine
   Anbauten, Dachausbauten, größeren Umbauten). Frage 23 gilt für diesen Bestand als beantwortet: Aktivierung von
   Darlehenszinsen ausgeschlossen, Zinsen sind Werbungskosten, soweit die Valuta der Vermietung dient.“ VC-X-36 shrinks
-  to a lock: `422 VALIDATION_ERROR`, reason `LOAN_INTEREST_CAPITALIZATION_EXCLUDED`.
+  to a lock: `422 VALIDATION_ERROR`, reason `LOAN_INTEREST_CAPITALIZATION_EXCLUDED`. **Antwortform korrigiert am
+  21.12.2026** (Entscheidung des Projektinhabers): `422 TREATMENT_NOT_ALLOWED` with `details: { reason:
+  'LOAN_INTEREST_CAPITALIZATION_EXCLUDED', categoryType, allowed }` (without `CAPITALIZED`) and the German `message`,
+  instead of `422 VALIDATION_ERROR`: „Eine neue Form desselben Codes will ich nicht.“ (api-design §59E, "Amendment:
+  capitalisation excluded for this portfolio", "Decided".)
 - **Stage 2:** „Die Bedingung „Fragen 14 bis 17 und 23“ ist erfüllt […]. Das Kästchen bleibt leer bis zum
   Freigabeeintrag des Projektinhabers“. **„Stufe 3 bleibt gesperrt.“** Recording (`DEPRECIATION_RECORDING_ENABLED`)
   stays off: „Erfassung (`DEPRECIATION_RECORDING_ENABLED`) bleibt aus; keine Stufe wird freigegeben.“

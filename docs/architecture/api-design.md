@@ -7600,9 +7600,9 @@ A derived read per Acquisition, never stored; one `REPEATABLE READ READ ONLY` sn
 11. **`NOT_FINAL` beyond gross amounts.** The plan names the gross amounts only. **Proposal:** also `UNCLASSIFIED_SOURCES`, `WINDOW_OPEN`, `WEG_HAUSGELD_MAINTENANCE_NOT_COUNTED` and `DATES_NEAR_WINDOW_EDGE`, since each can change the result just as well.
 12. **Maintenance paid from the Hausgeld** — **answered by the tax review (question 16) and specified in §58M; dated by the performance, not the period; implemented by VC-X-27 (migration 0068).** (Review on #167; checklist [A2b](../germany/verification-checklist.md#a-besteuerung-der-vermietung-taxationmd), open for the tax advisor in [`beratungsfragen.md`](../germany/beratungsfragen.md) 1). VC-7-03 excludes it and says so (`WEG_HAUSGELD_MAINTENANCE_NOT_COUNTED`). **Proposal for later** (VC-7-04 or a follow-up): read the maintenance cost lines (§50's category) of each `CONFIRMED`, current statement whose period overlaps the window, times the unit's share, as a fifth source of the check only, dated at the end of the statement's period (or pro rata by days in the window). The view still never adds them (the Hausgeld paid already holds them), so this cannot count anything twice.
 
-### Amendment: one § 82b period per object and payment year (VC-X-113, specified: no migration)
+### Amendment: one § 82b period per object and payment year (VC-X-113, specified and decided: no migration)
 
-**Status:** specified, open questions pending (spec PR, pull request 6 of the order in `owner-decisions.md` §9). No calculation changes, and no rule version is affected.
+**Status:** specified and **decided** (Entscheidung des Projektinhabers, 2026-12-21: the open question as proposed; "Decided" at the end of this amendment); code PR next (pull request 6 of the order in `owner-decisions.md` §9). No calculation changes, and no rule version is affected.
 
 **The decided basis (verbatim; Entscheidung des Projektinhabers, 2026-12-18, decision file on the tax research, S-E4):** „**E4 „Trifft nicht zu“ (freie Wahl je Maßnahme):** ein Verteilungszeitraum je Objekt und Zahlungsjahr; Miteigentümer einheitlich; Wahl fortführen; bei Verkauf des gesamten Anteils dessen Rest im Verkaufsjahr. DE erlaubt `distributionYears` je Klassifikation. **Entscheidung:** kein Verbot; neuer informativer Hinweis `DISTRIBUTION_82B_PERIOD_DIFFERS` in der Steuerjahresansicht, wenn zwei § 82b-Wahlen desselben Objekts und Zahlungsjahrs verschiedene Zeiträume haben („Je Objekt und Zahlungsjahr ein Zeitraum; Wahl prüfen“). Backlog-Zeile, Spec §58B/§55, dann Code.“
 
@@ -7612,7 +7612,7 @@ A derived read per Acquisition, never stored; one `REPEATABLE READ READ ONLY` sn
 
 1. **The hint.** The view of PropertyReference P for year Y carries the year flag `DISTRIBUTION_82B_PERIOD_DIFFERS` when the § 82b sources of P whose first year is the same year F have **more than one** `distributionYears` among their current classifications. F is any year whose parts reach Y (F ≤ Y < F + the longest period). `details: { firstYear: F, periods: [{ distributionYears, splitIds }] }` (sorted by `distributionYears`, the `splitIds` sorted). One flag per first year; a view with two such years carries two entries of the code.
 2. **Informative.** The level is informative (`flagIsOpen` gives `false`, §58C): the year can still be `final`. The election stays the user's, and nothing is refused or recomputed (decided: „kein Verbot“).
-3. **Text:** „Je Objekt und Zahlungsjahr ein Zeitraum; Wahl prüfen.“
+3. **Text:** „Je Objekt und Zahlungsjahr ein Zeitraum; Wahl prüfen.“ The text keeps „Zahlungsjahr“ although the code compares the first year (decided, below): it addresses the user, and the first year is the year of outflow in the tax sense.
 4. **Which sources count:** the counting sources of P (§55 `countingSplits`) whose current classification is a § 82b distribution, including the earlier years' sources the view reads (`listed: false`).
 
 **Edge cases (proposal):** a single source never raises it; two sources with the same period do not raise it; the same period on two objects is two views and never compared; a superseded classification does not count, its current successor does.
@@ -7621,9 +7621,15 @@ A derived read per Acquisition, never stored; one `REPEATABLE READ READ ONLY` sn
 
 **Migration:** none.
 
-**Open question (proposal):**
+**Open question (decided as proposed, below):**
 
 1. **"Payment year".** **Proposal:** the source's first year as the view uses it (its tax year, `meaning.taxYear`, §58A: the booking year, the 10-day rule or the classification's `taxYear`), so the hint compares exactly the periods that start together in the view. **Alternative:** the calendar year of the booking date; with the 10-day rule two payments of one year could then start in different view years and still be compared.
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-21)
+
+**The decision (verbatim; Entscheidung des Projektinhabers, 2026-12-21, on #547):** „Alle fünf wie vorgeschlagen, mit einer Korrektur an meiner eigenen Vorgabe zur Antwortform.“ On this question: „**5. „Zahlungsjahr“:** das erste Jahr der Buchung, wie die Steuerjahresansicht es nach §58A bestimmt, also mit 10-Tage-Regel. Das ist das Abflussjahr im steuerlichen Sinn.“ And, without a further question: „bei VC-X-113 in Regel 1 den Satz „Je Objekt und Zahlungsjahr“ im Hinweistext beibehalten, auch wenn der Code das erste Jahr vergleicht (der Text richtet sich an den Nutzer)“.
+
+- **Question 1: as proposed.** The payment year is the source's first year (`meaning.taxYear`, §58A, with the 10-day rule). The hint's text stays as in rule 3.
 
 ---
 
@@ -15221,9 +15227,9 @@ Open question 6, decided by the owner on 2026-10-31: the start without `economic
 5. **A `DRAFT` Acquisition with Ownerships** is listed as an open reason; one without is not listed. The alternative is to list every `DRAFT`. **Reviewer agreed (review on #178); owner to confirm.**
 6. **The start without `economicTransferDate`** (new, 2026-10-31): it stays the assumption from the contract date with the open flag `TRANSFER_DATE_ASSUMED` (P8-D5), so the figure is provisional. Applying the disposal year's decision to the start would make the component not computable instead (`TRANSFER_DATE_MISSING`) until the date is entered. The owner's principle ("lieber bewusst nicht rechnen") points there; P8-D5 decided the assumption. **Proposal:** not computable, as the disposal year. Owner to decide. **Decided by the owner on 2026-10-31 (second set):** **not computable**, reason **`TRANSFER_DATE_MISSING`** (open): no substitute from the contract date, the amounts `null`, never 0.00. `TRANSFER_DATE_ASSUMED` is withdrawn; implemented by VC-X-33 ("As implemented (VC-X-33)" below).
 
-### Amendment: a share reduction over several purchases (VC-X-108, specified: no migration)
+### Amendment: a share reduction over several purchases (VC-X-108, specified and decided: no migration)
 
-**Status:** specified, open questions pending (spec PR, pull request 6 of the order in `owner-decisions.md` §9). No calculation changes, and no rule version is affected. §28.1A's "Effect on §59A" points here.
+**Status:** specified and **decided** (Entscheidung des Projektinhabers, 2026-12-21: the open question as proposed; "Decided" at the end of this amendment); code PR next (pull request 6 of the order in `owner-decisions.md` §9). No calculation changes, and no rule version is affected. §28.1A's "Effect on §59A" points here.
 
 **The decided basis (verbatim; Entscheidung des Projektinhabers, 2026-12-18, decision file on the tax research, S-A6):** „**A6 „Einzelfall“ (Frage 11, Teilverkauf nach mehreren Erwerben):** Die anteilige Kürzung gilt nur bei belegtem anteiligem Abgang aus allen Erwerben; Vertrag und Grundbuch können anders zuordnen; für § 23 EStG gelten die Erwerbe getrennt. **Entscheidung:** DE rechnet weiter anteilig (keine Rechenänderung). Neuer informativer Hinweis `SHARE_REDUCTION_SPLIT_BY_CONTRACT` an jedem betroffenen Erwerb im Jahr der Minderung, wenn der Eigentümer am Tag der Minderung mehr als einen Erwerb hält: „Anteilig über alle Erwerbe gerechnet. Zuordnung laut Kaufvertrag und Grundbuch prüfen.“ Backlog-Zeile, Spec in §28.1A/§59A, dann Code. Der frühere `SHARE_REDUCTION_SPLIT_TO_VERIFY` kommt nicht zurück; der neue Hinweis ist informativ, kein offener Zustand.“
 
@@ -15233,6 +15239,7 @@ Open question 6, decided by the owner on 2026-10-31: the start without `economic
 
 1. **The hint.** On a reduction with `split` (the owner held more than one purchase component that day), each affected component carries `SHARE_REDUCTION_SPLIT_BY_CONTRACT` on the owner's year of the reduction, next to `OWNER_SHARE_CHANGED`: `details: { date, from, to, componentIds }`, the same details as `OWNER_SHARE_CHANGED`'s change, `componentIds` naming all of the owner's components reduced that day.
 2. **Informative.** The code joins `INFORMATIVE_CODES` (`domains/depreciation/schedule-review.ts`); the year stays as computed and is not `PROVISIONAL` because of it. The year's `flags` and `review.info` list it once with its components, as every flag (table above).
+   **Where it sits (decided):** the hint is on the acquisition, that is on each affected purchase component, not on the owner's entry; so its place in `review.info` follows the components and is unambiguous.
 3. **Text:** „Anteilig über alle Erwerbe gerechnet. Zuordnung laut Kaufvertrag und Grundbuch prüfen.“
 4. **Raised regardless of the rule parameter.** The hint does not read `shareReduction.verified`; it is raised whenever `split` is true. The parameter and the dormant `SHARE_REDUCTION_SPLIT_TO_VERIFY` branch stay as they are (open question 1).
 
@@ -15242,9 +15249,16 @@ Open question 6, decided by the owner on 2026-10-31: the start without `economic
 
 **Migration:** none.
 
-**Open question (proposal):**
+**Open question (decided as proposed, below):**
 
 1. **The dormant `SHARE_REDUCTION_SPLIT_TO_VERIFY`.** **Proposal:** leave the branch and the rule parameter `shareReduction.verified` as they are: the flag is never raised (`verified: true`), and removing the parameter would move the pins of `DE_AFA_BUILDING_LINEAR@1` and `@2`. **Alternative:** remove only the code branch (no pin moves); the parameter stays.
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-21)
+
+**The decision (verbatim; Entscheidung des Projektinhabers, 2026-12-21, on #547):** „Alle fünf wie vorgeschlagen, mit einer Korrektur an meiner eigenen Vorgabe zur Antwortform.“ On this question: „**4. `SHARE_REDUCTION_SPLIT_TO_VERIFY`:** bleibt unverändert, Parameter und Zweig. Keine Pin-Bewegung für einen ruhenden Zweig.“ And, without a further question: „bei VC-X-108 festhalten, dass der Hinweis am Erwerb steht und nicht am Eigentümer, damit die Reihenfolge in `review.info` eindeutig ist.“
+
+- **Question 1: as proposed.** The parameter `shareReduction.verified` and the dormant branch stay; no pin moves.
+- **The hint's place:** on the acquisition (each affected purchase component), not on the owner (rule 2).
 
 ---
 
@@ -16194,7 +16208,7 @@ Implemented as specified above, with these deviations and readings (the conserva
 
 ---
 
-# 59E. Capitalised Loan interest in the AfA basis (VC-X-36, implemented: migration 0055; excluded for this portfolio, lock specified: no migration)
+# 59E. Capitalised Loan interest in the AfA basis (VC-X-36, implemented: migration 0055; excluded for this portfolio, lock specified and decided: no migration)
 
 **Status:** **excluded for this portfolio** („ausgeschlossen für diesen Bestand“, Entscheidung des Projektinhabers, 2026-12-18, zu Frage 23): a new capitalisation of interest is refused, specified in "Amendment: capitalisation excluded for this portfolio" at the end of this section (open questions pending). Before that: implemented (migration 0055; VC-X-36; open questions 1–9 decided by the owner on 2026-11-01: each as proposed, below; deviations in "As implemented (VC-X-36)" at the end of this section). **Migration 0055** (planned as 0056 after §58E's 0055; 0053 is §59C's, 0054 §59D's): the next free number at implementation, as §59C says; Kysely's Migrator refuses a name sorting before an applied one, so §58E moves to 0056; §59F's 0057 stays. It amends §58D (the flag `LOAN_INTEREST_CAPITALIZED_NOT_IN_BASIS`: when it is raised and when it is dropped), §59B ("Which items count", the adapter `capitalizedSources`, the component's `source`), §56 (one new check on create) and §60 (the stored item component and its fingerprint). §58D's attribution, §58C's placement, signs and per-owner arithmetic, §59B's start, rate, pools and refunds, and the rule for `final` are unchanged.
 
@@ -16430,7 +16444,7 @@ Implemented as specified above, with these deviations and readings (the conserva
 
 ### Amendment: capitalisation excluded for this portfolio (VC-X-36 follow-up, specified: no migration)
 
-**Status:** specified, open questions pending (spec PR, pull request 6 of the order in `owner-decisions.md` §9). **Excluded for this portfolio:** what this section built stays in the code and readable, but a new capitalisation of interest is refused. No calculation changes and no rule version moves.
+**Status:** specified and **decided** (Entscheidung des Projektinhabers, 2026-12-21: open questions 1–3 as proposed, and the answer form corrected to `422 TREATMENT_NOT_ALLOWED`; "Decided" at the end of this amendment); code PR next (pull request 6 of the order in `owner-decisions.md` §9). **Excluded for this portfolio:** what this section built stays in the code and readable, but a new capitalisation of interest is refused. No calculation changes and no rule version moves.
 
 **The decided basis (verbatim; Entscheidung des Projektinhabers, 2026-12-18, decision file on the tax research, B5 and S-B5):** „**B5 (Frage 23):** Der Projektinhaber bestätigt am 18.12.2026: Alle Darlehen des Bestands finanzieren erworbene Bestandsobjekte ohne eigene Herstellung (keine Anbauten, Dachausbauten, größeren Umbauten). Frage 23 gilt für diesen Bestand als beantwortet: Aktivierung von Darlehenszinsen ausgeschlossen, Zinsen sind Werbungskosten, soweit die Valuta der Vermietung dient.“ and „**Entscheidung:** `CAPITALIZED` an `LOAN_INTEREST` wird in DE abgelehnt: `422 VALIDATION_ERROR`, Grund `LOAN_INTEREST_CAPITALIZATION_EXCLUDED`, deutsch „Darlehenszinsen werden in diesem Bestand nicht aktiviert (Entscheidung des Projektinhabers, 2026-12-18, zu Frage 23).“ Bestehende Klassifikationen `CAPITALIZED` an Zinsen (falls vorhanden; produktiv gibt es keine) bleiben lesbar und behalten `LOAN_INTEREST_CAPITALIZED_NOT_IN_BASIS`. VC-X-36 schrumpft auf diese Sperre; Backlog-Zeile anpassen, §59E Status „ausgeschlossen für diesen Bestand“. Spec zuerst, dann Code.“
 
@@ -16439,11 +16453,11 @@ Implemented as specified above, with these deviations and readings (the conserva
 - `planClassification` (`domains/taxation/classification-checks.ts`) computes `isInterestSplit` (`domains/taxation/construction-period-interest.ts`; interest is a split whose financial category code is in `interestCategoryCodes` `['LOAN_INTEREST']` or whose `taxCategory` is in `interestTaxCategories` `['LOAN_INTEREST', 'FINANCING_COSTS']`, the parameters of `DE_CONSTRUCTION_PERIOD_INTEREST@1`).
 - After `TREATMENT_NOT_ALLOWED`, `constructionPeriodCheck` (`construction-period-checks.ts`) refuses `CAPITALIZED` interest without a record with `422 TREATMENT_NOT_ALLOWED`, reason `CONSTRUCTION_PERIOD_INTEREST_REQUIRED`, and then checks the record (checks 2–5 above). With a `VALID` record the classification is accepted.
 - The records have their own routes (`/construction-period-interest`: create, list, read, amend, confirm, void; `api/construction-period-interest.ts`).
-- No existing answer is `422 VALIDATION_ERROR` with a `reason`; `VALIDATION_ERROR` is `400` with `fields` (`api/error-answers/answer.ts`). The closest form is the `422 TREATMENT_NOT_ALLOWED` above: `{ code, message, details: { categoryType, allowed, reason } }`.
+- No existing answer is `422 VALIDATION_ERROR` with a `reason`; `VALIDATION_ERROR` is `400` with `fields` (`api/error-answers/answer.ts`). The closest form is the `422 TREATMENT_NOT_ALLOWED` above: `{ code, message, details: { categoryType, allowed, reason } }`. **Decided on 2026-12-21:** the lock uses that form (below).
 
 **The rule (proposal):**
 
-1. **The lock.** A create of a classification with `treatment` `CAPITALIZED` on an interest split (`isInterestSplit`, the list above, with or without a `loanId`) is refused with **`422 VALIDATION_ERROR`**, `details: { reason: 'LOAN_INTEREST_CAPITALIZATION_EXCLUDED', categoryType, allowed }` (`allowed` without `CAPITALIZED`), `message` „Darlehenszinsen werden in diesem Bestand nicht aktiviert (Entscheidung des Projektinhabers, 2026-12-18, zu Frage 23).“ Nothing is written.
+1. **The lock.** A create of a classification with `treatment` `CAPITALIZED` on an interest split (`isInterestSplit`, the list above, with or without a `loanId`) is refused with **`422 TREATMENT_NOT_ALLOWED`** (decided 2026-12-21, correcting the `422 VALIDATION_ERROR` of 2026-12-18; the existing form of `CONSTRUCTION_PERIOD_INTEREST_REQUIRED`), `details: { reason: 'LOAN_INTEREST_CAPITALIZATION_EXCLUDED', categoryType, allowed }` (`allowed` without `CAPITALIZED`), `message` „Darlehenszinsen werden in diesem Bestand nicht aktiviert (Entscheidung des Projektinhabers, 2026-12-18, zu Frage 23).“ Nothing is written.
 2. **Its place in the order.** Directly after `TREATMENT_NOT_ALLOWED` and before `constructionPeriodCheck`: so a named record, valid or not, does not change the answer, and `CONSTRUCTION_PERIOD_INTEREST_REQUIRED` is no longer reached for interest.
 3. **Records.** A create of a construction-period interest record is refused with the same answer. Existing records stay readable and can be amended and voided; `/confirm` is refused with the same answer, so no record becomes a source's condition anew (open question 2).
 4. **Existing classifications** stay readable and are read as today, with `LOAN_INTEREST_CAPITALIZED_NOT_IN_BASIS` and §59E's flags as this section defines them. A new classification superseding one may be `DEDUCTIBLE`, never `CAPITALIZED`. In production there are none (the owner's statement above).
@@ -16451,17 +16465,34 @@ Implemented as specified above, with these deviations and readings (the conserva
 
 **Edge cases (proposal):** `DEDUCTIBLE`, `NOT_DEDUCTIBLE` and the other treatments on interest are unchanged; `CAPITALIZED` on a split that is not interest is unchanged (§59B); another Realm's split stays `404` first.
 
-**Effect on clients and tests:** a client that sent `CAPITALIZED` on interest with a valid record now gets `422`; no other answer changes. `loan-interest-capitalized.e2e.test.ts` and the tests that create records or `CAPITALIZED` interest classifications through the API change to the refusal; the domain and read tests of existing classifications stay (they build the state past the API or in the database). Tests: `CAPITALIZED` on a Loan's interest split, on a PropertyReference's split with code `LOAN_INTEREST`, and on a split classified `FINANCING_COSTS` → each `422` with the reason and text, nothing written; with a `VALID` record → the same; `DEDUCTIBLE` on the same splits → accepted; a record create and confirm → `422`; amend and void of an existing record → as before; an existing `CAPITALIZED` classification still reads with its flags. **Mutations:** drop the lock; put it after `constructionPeriodCheck` (a valid record passes); test only `taxCategory`; let record confirm pass. Each must turn a test red.
+**Effect on clients and tests:** a client that sent `CAPITALIZED` on interest with a valid record now gets `422`; no other answer changes. `loan-interest-capitalized.e2e.test.ts` and the tests that create records or `CAPITALIZED` interest classifications through the API change to the refusal; the domain and read tests of existing classifications stay (they build the state past the API or in the database). Tests: `CAPITALIZED` on a Loan's interest split, on a PropertyReference's split with code `LOAN_INTEREST`, and on a split classified `FINANCING_COSTS` → each `422 TREATMENT_NOT_ALLOWED` with the reason and text, nothing written; with a `VALID` record → the same; `DEDUCTIBLE` on the same splits → accepted; a record create and confirm → `422`; amend and void of an existing record → as before; an existing `CAPITALIZED` classification still reads with its flags. **Mutations:** drop the lock; put it after `constructionPeriodCheck` (a valid record passes); test only `taxCategory`; let record confirm pass. Each must turn a test red.
 
 **Migration:** none (0055's guards stay; the lock is in the application, open question 3).
 
 **Release note:** „Darlehenszinsen können in diesem Bestand nicht mehr als aktiviert (Herstellungskosten) eingeordnet werden (Entscheidung des Projektinhabers zu Frage 23).“
 
-**Open questions (proposals):**
+**Open questions (decided as proposed, below):**
 
 1. **Which splits the lock covers.** **Proposal:** every interest split by §59E's list (`isInterestSplit`), so the lock cannot be avoided by the line (`FINANCING_COSTS`) or by booking the interest on a PropertyReference. **Alternative:** only `taxCategory` `LOAN_INTEREST`, as the decision's wording reads; then interest classified `FINANCING_COSTS` could still be capitalised with a record.
 2. **The records.** **Proposal:** create and `/confirm` refused, amend, void and the reads unchanged. **Alternatives:** (a) records untouched (the classification lock alone already keeps every new interest out of the basis; a record would be a fact without use); (b) every write but void refused.
 3. **The database.** **Proposal:** the lock in the application only, no migration; 0055's guard (a `CAPITALIZED` interest classification needs a record) stays. **Alternative:** a migration whose trigger refuses a new `CAPITALIZED` interest classification past the repository too; more code and a `down` for a decision that may be lifted for another portfolio.
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-21)
+
+**The decision (verbatim; Entscheidung des Projektinhabers, 2026-12-21, on #547):** „Alle fünf wie vorgeschlagen, mit einer Korrektur an meiner eigenen Vorgabe zur Antwortform.“
+
+„**Korrektur Antwortform (§59E, Regel 1):** Mein Text vom 18.12. sagte `422 VALIDATION_ERROR` mit Grund. Der Spec-PR stellt richtig fest, dass `VALIDATION_ERROR` in DE eine 400-Antwort mit `fields` ist und keine 422-Antwort mit `reason` existiert. Eine neue Form desselben Codes will ich nicht. Entscheidung: **`422 TREATMENT_NOT_ALLOWED`** mit `details: { reason: 'LOAN_INTEREST_CAPITALIZATION_EXCLUDED', categoryType, allowed }` (ohne `CAPITALIZED`) und der festgelegten deutschen `message`. Das ist die bestehende Form, in der auch `CONSTRUCTION_PERIOD_INTEREST_REQUIRED` steht, und der Grund bleibt der entscheidende Code für Clients.“
+
+„**1. Umfang der Sperre:** alle Zinsbuchungen nach `isInterestSplit` (Kategorie-Code `LOAN_INTEREST` oder Steuerkategorie `LOAN_INTEREST`/`FINANCING_COSTS`, mit oder ohne Darlehen). Keine Umgehung über die Zeile.“
+
+„**2. Bauzeitzins-Nachweise:** Anlegen und `/confirm` abgelehnt mit derselben Antwort, Ändern, Stornieren und Lesen bleiben.“
+
+„**3. Datenbank:** nur in der Anwendung, keine Migration. Der Guard aus 0055 bleibt. Die Entscheidung ist bestandsbezogen und kann für einen anderen Bestand aufgehoben werden, dafür gehört sie nicht in einen Trigger.“
+
+- **The answer form:** `422 TREATMENT_NOT_ALLOWED` with `details: { reason: 'LOAN_INTEREST_CAPITALIZATION_EXCLUDED', categoryType, allowed }` (`allowed` without `CAPITALIZED`) and the German `message` of rule 1; it replaces the `422 VALIDATION_ERROR` of 2026-12-18 („Antwortform korrigiert am 21.12.2026“, `owner-decisions.md` §9). Rule 1 and the tests above say so.
+- **Question 1: as proposed.** Every interest split by `isInterestSplit`, with or without a Loan.
+- **Question 2: as proposed.** Record create and `/confirm` refused with the same answer; amend, void and the reads stay.
+- **Question 3: as proposed.** The application only, no migration; 0055's guard stays.
 
 ---
 
