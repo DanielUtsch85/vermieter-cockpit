@@ -41,7 +41,7 @@ Je Bereich: der Ordner unter `services/de-backend/src/domains/`, die Abschnitte 
 | Objekte (Verweis auf MRE) | `property-reference` | §21–§23 ([`api/property-reference.md`](../architecture/api/property-reference.md)) | [`mre-integration.md`](../architecture/mre-integration.md) |
 | Mietverträge (Verweis auf MRE) | `rental-contract-reference` | §24 ([`api/rental-contract-reference.md`](../architecture/api/rental-contract-reference.md)) | [`mre-integration.md`](../architecture/mre-integration.md) |
 | Eigentum | `ownership` | §25–§26, §58Q–§58R ([`api/ownership.md`](../architecture/api/ownership.md)) | [`phase-2-plan.md`](phase-2-plan.md) |
-| Erwerb | `acquisition` | §27–§28, §58N, §58T | [`phase-2-plan.md`](phase-2-plan.md) |
+| Erwerb | `acquisition` | §27–§28, §58N, §58T ([`api/acquisition.md`](../architecture/api/acquisition.md)) | [`phase-2-plan.md`](phase-2-plan.md) |
 | Konten, Kassenbuch, Bankimport | `ledger` | §29–§36 | [`business-rules.md`](../product/business-rules.md) |
 | Mietabgleich und Rückschreiben an MRE | `rent-reconciliation` | §37–§40 | [`phase-4-plan.md`](phase-4-plan.md), [`rent-and-operating-costs.md`](../germany/rent-and-operating-costs.md) |
 | Finanzierung | `financing` | §41–§46, §58O–§58P, §58V | [`phase-3-plan.md`](phase-3-plan.md) |
