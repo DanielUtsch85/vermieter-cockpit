@@ -34,7 +34,7 @@ Where to start: [`development/landkarte.md`](development/landkarte.md), the proj
 | [`architecture/architecture-decisions.md`](architecture/architecture-decisions.md) | Accepted and open architecture decisions |
 | [`architecture/domain-model.md`](architecture/domain-model.md) | Canonical domain concepts and invariants |
 | [`architecture/data-model.md`](architecture/data-model.md) | Logical persistence-oriented data model |
-| [`architecture/api-design.md`](architecture/api-design.md) | Business API design and contracts |
+| [`architecture/api-design.md`](architecture/api-design.md) | Business API design and contracts; the sections move domain by domain into [`architecture/api/`](architecture/api/), each old section number keeps its anchor here |
 | [`architecture/mre-integration.md`](architecture/mre-integration.md) | MRE integration boundary and verified upstream semantics |
 | [`architecture/data-flow.md`](architecture/data-flow.md) | Cross-domain and integration data flows |
 | [`architecture/technology.md`](architecture/technology.md) | Technology choices and technical constraints |
