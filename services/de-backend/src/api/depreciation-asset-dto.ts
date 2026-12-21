@@ -106,6 +106,38 @@ const declaredAfaList = zod3.array(declaredAfaRow).superRefine((list, ctx) => {
   });
 });
 
+/**
+ * §59I amendment (VC-X-111, rule 3): the values of the schedule's release block the release confirms, copied from the
+ * response (months `YYYY-MM`, one amount per part in EUR); compared with the computed values by the command.
+ */
+const releaseMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+const confirmedRelease = z
+  .object({
+    switchMonth: releaseMonth,
+    lastMonth: releaseMonth,
+    residualValues: zod3
+      .array(
+        z
+          .object({ partKey: z.string().regex(/^(NOT_OWNED|OWNER:[0-9a-fA-F-]{36})$/), amount: money })
+          .strict()
+          .superRefine((value, ctx) => {
+            if (value.amount !== undefined && value.amount.currency !== 'EUR') issue(ctx, ['amount', 'currency'], 'NOT_ALLOWED');
+          }),
+      )
+      .min(1)
+      .max(MAX_DECLARED_AFA)
+      // Each part once (`DUPLICATE`): a part sent twice would stand for a part never confirmed (review of #538).
+      .superRefine((list, ctx) => {
+        const seen = new Set<string>();
+        for (const [index, r] of list.entries()) {
+          const key = r.partKey.toLowerCase();
+          if (seen.has(key)) issue(ctx, [index, 'partKey'], 'DUPLICATE');
+          seen.add(key);
+        }
+      }),
+  })
+  .strict();
+
 const entry = z
   .object({
     acquisitionId: uuid,
@@ -120,6 +152,8 @@ const entry = z
     // §59I (VC-X-102): the first open year (a year); omitted or null is none (the whole entry is named). Its bounds
     // against the contract year and today are a fact check of the command (`422 FIRST_OPEN_YEAR_OUT_OF_RANGE`).
     firstOpenYear: integerIn(1900, 2999).nullish(),
+    // §59I amendment (VC-X-111): an amend's release sends the shown values back; a create takes none (`NOT_ALLOWED`).
+    confirmedRelease: confirmedRelease.optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -276,6 +310,9 @@ export const createBody = z
   .superRefine((body, ctx) => {
     if (body.documentIds !== undefined) issue(ctx, ['documentIds'], 'NOT_SUPPORTED');
     if (given(body.advisorPartyId) && body.reviewState !== 'ADVISOR_CONFIRMED') issue(ctx, ['advisorPartyId'], 'NOT_ALLOWED');
+    (body.shorterUsefulLives ?? []).forEach((e, index) => {
+      if (e?.confirmedRelease !== undefined) issue(ctx, ['shorterUsefulLives', index, 'confirmedRelease'], 'NOT_ALLOWED');
+    });
     const separate = body.assetType === 'SEPARATE_ASSET';
     for (const field of separate ? BUILDING_FIELDS : SEPARATE_FIELDS) if (given(body[field])) issue(ctx, [field], 'NOT_ALLOWED');
     if (body.depreciationMethod !== undefined && body.depreciationMethod !== (separate ? 'LINEAR_7_1' : 'LINEAR_7_4')) {
@@ -368,6 +405,18 @@ export const entriesOf = (list: readonly z.infer<typeof entry>[] | null | undefi
       evidenceReference: r.evidenceReference,
     })),
     firstOpenYear: e.firstOpenYear ?? null,
+    ...(e.confirmedRelease === undefined
+      ? {}
+      : {
+          confirmedRelease: {
+            switchMonth: e.confirmedRelease.switchMonth,
+            lastMonth: e.confirmedRelease.lastMonth,
+            residualValues: e.confirmedRelease.residualValues.map((r) => ({
+              partKey: r.partKey.startsWith('OWNER:') ? `OWNER:${r.partKey.slice(6).toLowerCase()}` : r.partKey,
+              amount: r.amount,
+            })),
+          },
+        }),
   }));
 
 /** §59C: the method entries of a body; `null` (an amend's "remove every entry") is `[]`. */

@@ -172,7 +172,14 @@ export function shorterLifeCaseOf(c: {
     shorterThanYears,
     yearsFromFirstYear,
     // §59I rule 2: the first open year after the release note, before the per-owner `DECLARED_AFA`.
-    releaseMissing: plan.firstOpenYearMissing ? [...missing, 'FIRST_OPEN_YEAR'] : missing,
+    // §59I amendment (VC-X-111, rule 4): the confirmed values after the first open year (none stored: not released).
+    releaseMissing: [
+      ...missing,
+      ...(plan.firstOpenYearMissing ? ['FIRST_OPEN_YEAR'] : []),
+      ...(parameters.lateEvidenceRelease.confirmedValues === 'SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH' && (entry.releasedValues ?? null) === null
+        ? ['CONFIRMED_VALUES']
+        : []),
+    ],
     fromEvidenceYear: parameters.fromEvidenceYear,
   };
 }

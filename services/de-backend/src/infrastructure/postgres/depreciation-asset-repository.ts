@@ -1,6 +1,7 @@
 import type { Kysely } from 'kysely';
 import type {
   AmendAssetOutcome,
+  ReleaseVerifier,
   AssetAmendment,
   AssetRead,
   AssetStatus,
@@ -52,8 +53,15 @@ export class PostgresDepreciationAssetRepository implements DepreciationAssetRep
     return store.create(this.db, this.capitalizedSources, this.now, asset, actor, idempotency);
   }
 
-  amend(id: string, mreRealmId: string, amendment: AssetAmendment, actor: AuditActor, expectedVersions?: readonly number[]): Promise<AmendAssetOutcome> {
-    return store.amend(this.db, this.capitalizedSources, this.now, id, mreRealmId, amendment, actor, expectedVersions);
+  amend(
+    id: string,
+    mreRealmId: string,
+    amendment: AssetAmendment,
+    actor: AuditActor,
+    expectedVersions?: readonly number[],
+    releases?: ReleaseVerifier,
+  ): Promise<AmendAssetOutcome> {
+    return store.amend(this.db, this.capitalizedSources, this.now, id, mreRealmId, amendment, actor, expectedVersions, releases);
   }
 
   confirm(

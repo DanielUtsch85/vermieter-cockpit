@@ -3,6 +3,7 @@ import { ONE, ZERO, cmp, type Frac } from './exact.js';
 import type { BuildingLinearParameters } from './rules/de-afa-building-linear.js';
 import type { Flag } from './schedule-model.js';
 import type { Part, Work } from './purchase-work.js';
+import { valuesChangedReason } from './release-values.js';
 import { declaredAfaOf } from './shorter-life.js';
 
 /**
@@ -68,6 +69,9 @@ export function residualStopOf(w: Work, p: Part, parameters: BuildingLinearParam
   const declaredMissing = switchKnown ? declared === undefined : !(entry.declaredAfa ?? []).some((r) => r.partyId === p.ownerPartyId);
   const missing = [...c.releaseMissing, ...(declaredRequired && declaredMissing ? ['DECLARED_AFA'] : [])];
   if (missing.length > 0) reasons.push({ code: 'SHORTER_USEFUL_LIFE_RELEASE_MISSING', details: { acquisitionId, missing } });
+  // §59I amendment (VC-X-111, rule 4): stored values that differ from the computed ones end the release, directly after.
+  const changed = valuesChangedReason(w.release, entry.releasedValues);
+  if (changed !== null) reasons.push(changed);
   if (declared !== undefined && switchKnown) {
     const computed = shownCumulativeCents(p, fromYear - 1);
     // Equal to the cent, never within a tolerance: DE corrects neither amount and picks neither (open question 11).

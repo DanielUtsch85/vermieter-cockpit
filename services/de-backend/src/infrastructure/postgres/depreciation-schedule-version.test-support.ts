@@ -1,6 +1,8 @@
 import pg from 'pg';
 import { afterAll, beforeAll, expect } from 'vitest';
 import {
+  checkConfirmedReleases,
+  deriveSchedule,
   inputFingerprint,
   liveSchedule,
   planRecord,
@@ -8,6 +10,7 @@ import {
   type NewScheduleVersion,
   type RecordOutcome,
   type RecordRequest,
+  type ScheduleComponent,
   type ScheduleVersion,
 } from '../../domains/depreciation/index.js';
 import { TAX_RULES } from '../../domains/tax-rules/index.js';
@@ -246,6 +249,35 @@ export function useScheduleVersionDatabase(name: `${string}_test`) {
     return inputFingerprint(liveSchedule(read, TAX_RULES, sha256Fingerprinter, TODAY, throughYear).inputs, throughYear, sha256Fingerprinter);
   }
 
+  /**
+   * §59I amendment (VC-X-111): every late entry released with the values the schedule shows (the client copies them,
+   * rule 3), through the repository's amend with the application's comparison.
+   */
+  async function releaseShown(assetId: string, realm = REALM): Promise<void> {
+    const read = await ctx.source.read(assetId, realm, null);
+    if (read === undefined) throw new Error('no read');
+    const schedule = deriveSchedule({ ...read, today: TODAY, ownerPartyId: null }, TAX_RULES);
+    const shorterUsefulLives = read.asset.shorterUsefulLives.map((e) => {
+      const found = schedule.components.find((c) => c.kind === 'ACQUISITION' && c.acquisitionId === e.acquisitionId) as ScheduleComponent | undefined;
+      const block = found?.shorterUsefulLifeRelease ?? null;
+      const values = block?.residualValues ?? null;
+      return block === null || block.switchMonth === null || values === null
+        ? e
+        : {
+            ...e,
+            confirmedRelease: {
+              switchMonth: block.switchMonth,
+              lastMonth: block.lastMonth,
+              residualValues: values.map((r) => ({ partKey: r.partKey, amount: r.amount })),
+            },
+          };
+    });
+    const outcome = await ctx.assets.amend(assetId, realm, { shorterUsefulLives }, actor, undefined, (input, named) =>
+      checkConfirmedReleases(input, named, TAX_RULES),
+    );
+    if (outcome.kind !== 'AMENDED') throw new Error(outcome.kind);
+  }
+
   /** A record through the repository with the domain's decision (the record path of §60, switch on). */
   async function record(
     assetId: string,
@@ -278,5 +310,5 @@ export function useScheduleVersionDatabase(name: `${string}_test`) {
     return result;
   }
 
-  return { ctx, schema, party, acc8, allocate, fingerprintOf, record, counts };
+  return { ctx, schema, party, acc8, allocate, fingerprintOf, record, counts, releaseShown };
 }

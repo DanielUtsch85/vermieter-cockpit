@@ -27,10 +27,17 @@ export function truncateInputs(inputs: VersionInputs, year: number): VersionInpu
   };
   // §59G Part 2: the declared AfA reaches the years from `YE` only (it is stated through `YE − 1`).
   const acquisition = (c: VersionComponent): VersionComponent['acquisition'] => {
-    const a = c.acquisition;
+    const a = released(c.acquisition);
     if (a === null || a.shorterLifeDeclaredAfa === undefined) return a;
     const { shorterLifeDeclaredAfa, ...rest } = a;
     return shorterLifeDeclaredAfa.every((r) => r.throughYear + 1 <= year) ? a : { ...rest, shorterLifeDeclaredAfa: [] };
+  };
+  // §59I amendment (VC-X-111): the released values reach the years from `S` only (the years before stand).
+  const released = (a: VersionComponent['acquisition']): VersionComponent['acquisition'] => {
+    if (a === null || a.shorterLifeReleasedValues === undefined || Number(a.shorterLifeReleasedValues.switchMonth.slice(0, 4)) <= year) return a;
+    const { shorterLifeReleasedValues, ...rest } = a;
+    void shorterLifeReleasedValues;
+    return rest;
   };
   return {
     ...inputs,
@@ -75,6 +82,15 @@ export function countedComponent(c: VersionComponent): Record<string, unknown> {
             ...(c.acquisition.shorterLifeDeclaredAfa === undefined
               ? {}
               : { shorterLifeDeclaredAfa: c.acquisition.shorterLifeDeclaredAfa.map((r) => ({ ...r, amount: centsText(r.amount) })) }),
+            // §59I amendment (VC-X-111): the released values, from the year of `S` (truncated before it); no key elsewhere.
+            ...(c.acquisition.shorterLifeReleasedValues === undefined
+              ? {}
+              : {
+                  shorterLifeReleasedValues: {
+                    ...c.acquisition.shorterLifeReleasedValues,
+                    residualValues: c.acquisition.shorterLifeReleasedValues.residualValues.map((r) => ({ partKey: r.partKey, amount: centsText(r.amount) })),
+                  },
+                }),
           },
     // §59C: the method entry gates the whole component, so its facts and review state count from its first year.
     method: c.method,

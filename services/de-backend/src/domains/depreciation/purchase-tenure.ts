@@ -5,6 +5,7 @@ import { ONE, ZERO, add, byText, cmp, div, firstDay, frac, lastDayOf, maxDate, m
 import type { BuildingLinearParameters } from './rules/de-afa-building-linear.js';
 import type { ScheduleAcquisition, ScheduleInput, ScheduleOwnership } from './schedule-model.js';
 import { heldOn, type Part, type Work } from './purchase-work.js';
+import { releaseBlockOf } from './release-values.js';
 import { heldAtSwitch, residualStopOf } from './residual-value.js';
 
 /**
@@ -126,7 +127,6 @@ export function walkOwnerMonths(
           ? { switchMonth: w.residual.switchMonth, basisCents: p.basisCents }
           : undefined;
       accumulateMonths(w, p, fractionAt, spread);
-      p.residualStop = residualStopOf(w, p, parameters);
       const legalBasis = disposal?.legalBasis ?? null;
       const noteDisposal = (lastDay: BusinessDate) => {
         const year = yearOfDate(lastDay);
@@ -135,6 +135,9 @@ export function walkOwnerMonths(
       if (p.lastDaySource === 'BUYER_ECONOMIC_TRANSFER_DATE' && p.lastDay !== null) noteDisposal(p.lastDay);
       for (const c of reducedWithCutOff) noteDisposal(addDays(c.date, -1));
     }
+    // §59I amendment (VC-X-111): the release block needs every part's months, and each owner's reasons need the block.
+    w.release = releaseBlockOf(w, parameters?.shorterUsefulLife);
+    for (const p of w.parts) if (p.hasTenure) p.residualStop = residualStopOf(w, p, parameters);
   }
 }
 

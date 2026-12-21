@@ -77,7 +77,25 @@ export interface EntryRow {
   declared_afa: DeclaredAfaRow[];
   /** §59I (VC-X-102): the first open year of the release, `NULL` for none (no backfill). */
   first_open_year: number | null;
+  /** §59I amendment (VC-X-111, 0084): the released months, both or neither; the values per part read beside. */
+  released_switch_month?: string | null;
+  released_last_month?: string | null;
+  release_values?: readonly { part_key: string; owner_party_id: string | null; amount: string; currency: string }[];
 }
+
+/** §59I amendment (VC-X-111): the released values of an entry row, or `{}` for none. */
+export const releasedValuesOf = (e: EntryRow) =>
+  e.released_switch_month === null || e.released_switch_month === undefined || e.released_last_month === null || e.released_last_month === undefined
+    ? {}
+    : {
+        releasedValues: {
+          switchMonth: e.released_switch_month,
+          lastMonth: e.released_last_month,
+          residualValues: [...(e.release_values ?? [])]
+            .sort((x, y) => (x.part_key < y.part_key ? -1 : x.part_key > y.part_key ? 1 : 0))
+            .map((r) => ({ partKey: r.part_key, ownerPartyId: r.owner_party_id, amount: Money.of(r.amount, r.currency) })),
+        },
+      };
 
 /** §59G Part 2: a declared AfA as the domain holds it (the amount in EUR, as the guard of 0061 checked it). */
 export const declaredAfaOf = (rows: readonly DeclaredAfaRow[]): DeclaredAfa[] =>
@@ -158,6 +176,7 @@ export function toDomain(row: AssetRow, entries: readonly EntryRow[], items: rea
       releaseNote: e.release_note,
       declaredAfa: declaredAfaOf(e.declared_afa),
       firstOpenYear: e.first_open_year,
+      ...releasedValuesOf(e),
     })),
     purchaseMethods: methods.map(methodOf),
     notes: row.notes,

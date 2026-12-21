@@ -34,6 +34,7 @@ import { methodReasonOf, methodStatusOf, type MethodStatus, type PurchaseMethod 
 import { bandOf, buildingRuleOn } from './rate.js';
 import type { BuildingLinearParameters } from './rules/de-afa-building-linear.js';
 import { RANGE_MAX_YEAR, type Flag, type ScheduleAcquisition, type ScheduleOwnership } from './schedule-model.js';
+import type { ReleaseBlock } from './release-values.js';
 import { shorterLifeCaseOf, shorterLifeFlag, type ShorterLifeCase } from './shorter-life.js';
 
 /**
@@ -118,6 +119,8 @@ export interface Work {
   readonly method: { readonly entry: PurchaseMethod; readonly methodStatus: MethodStatus | null; readonly causes: readonly string[] | null } | null;
   readonly parts: Part[];
   computable: boolean;
+  /** §59I amendment (VC-X-111): the release block of a late entry, set once the parts' months are walked; `null` otherwise. */
+  release: ReleaseBlock | null;
   /** month index → the nominal share of the basis depreciated in it (capped), from the first month to the last. */
   readonly monthly: Map<number, Frac>;
   lastMonth: number | null;
@@ -375,6 +378,7 @@ export function purchaseWorkOf(ctx: PurchaseContext, a: ScheduleAcquisition, own
     residual,
     method: methodEntry === undefined ? null : { entry: methodEntry, methodStatus: methodView?.methodStatus ?? null, causes: methodView?.causes ?? null },
     parts,
+    release: null,
     computable: assetReasons.length === 0 && reasons.length === 0 && lastMonth !== null && parts.length > 0 && parts.every((p) => p.basisCents !== null),
     monthly,
     lastMonth,

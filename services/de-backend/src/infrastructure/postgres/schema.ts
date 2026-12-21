@@ -880,6 +880,26 @@ export interface DepreciationAssetUsefulLifeTable {
    * would be a statement nobody made). Checked against the contract year and today by the command, a plain year here.
    */
   first_open_year: ColumnType<number | null, number | null | undefined, number | null>;
+  /**
+   * VC-X-111 (0084, api-design §59I "Amendment: the release confirms the three values"): the switch month `S` and the
+   * last month `L` the release confirmed (`YYYY-MM`, both or neither), only on an `ADVISOR_CONFIRMED` entry; the owners'
+   * residual values in `depreciation_asset_useful_life_release_value`. No backfill.
+   */
+  released_switch_month: ColumnType<string | null, string | null | undefined, string | null>;
+  released_last_month: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+/** VC-X-111 (0084): one owner part's residual value `R_i` the release confirmed; removed with its entry. */
+export interface DepreciationAssetUsefulLifeReleaseValueTable {
+  asset_id: string;
+  acquisition_id: string;
+  mre_realm_id: string;
+  /** `OWNER:{partyId}` or `NOT_OWNED`. */
+  part_key: string;
+  owner_party_id: string | null;
+  /** NUMERIC: written and read as a decimal string. */
+  amount: string;
+  currency: string;
 }
 
 export interface DeclaredAfaRow {
@@ -1028,6 +1048,7 @@ export interface Database {
   rental_contract_reference: RentalContractReferenceTable;
   depreciation_asset: DepreciationAssetTable;
   depreciation_asset_useful_life: DepreciationAssetUsefulLifeTable;
+  depreciation_asset_useful_life_release_value: DepreciationAssetUsefulLifeReleaseValueTable;
   depreciation_asset_purchase_method: DepreciationAssetPurchaseMethodTable;
   depreciation_asset_item: DepreciationAssetItemTable;
   tax_year_acknowledgement: TaxYearAcknowledgementTable;

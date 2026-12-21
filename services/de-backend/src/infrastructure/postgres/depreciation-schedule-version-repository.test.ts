@@ -14,7 +14,7 @@ import { OTHER_REALM, REALM, TODAY, databaseUrl, useScheduleVersionDatabase } fr
  * their hashes. The schema's guards past the repository are `depreciation-schedule-version-schema.test.ts`'s.
  */
 describe.skipIf(databaseUrl === undefined)('recorded schedule versions (§60, migration 0052)', () => {
-  const { ctx, acc8, allocate, record, counts } = useScheduleVersionDatabase('schedule_version_repository_test');
+  const { ctx, acc8, allocate, record, counts, releaseShown } = useScheduleVersionDatabase('schedule_version_repository_test');
   const recorded = (outcome: Awaited<ReturnType<typeof record>>): ScheduleVersion => {
     if (outcome.kind !== 'RECORDED' && outcome.kind !== 'UNCHANGED') throw new Error(`${outcome.kind} ${JSON.stringify(outcome)}`);
     return outcome.version;
@@ -81,9 +81,17 @@ describe.skipIf(databaseUrl === undefined)('recorded schedule versions (§60, mi
         },
       ],
     });
+    // §59I amendment (VC-X-111): the release confirms the shown values; without them the years from S are not computed.
+    expect((await record(assetId, { throughYear: 2027 })).kind).toBe('REFUSED');
+    await releaseShown(assetId);
     const version = recorded(await record(assetId, { throughYear: 2027 }));
     const component = version.inputs.components.find((c) => c.kind === 'ACQUISITION');
     expect(component?.rate).toEqual({ kind: 'SHORTER_USEFUL_LIFE', usefulLifeYears: 30 });
+    // Rule 8: the stored inputs carry the released values (S March 2027, L February 2057, R_i per owner in cents).
+    const released = component?.acquisition?.shorterLifeReleasedValues;
+    expect([released?.switchMonth, released?.lastMonth]).toEqual(['2027-03', '2057-02']);
+    // A 152,640.00 − 1,526.40 − 508.80 = 150,604.80; B 101,760.00 − 1,017.60 − 339.20 = 100,403.20.
+    expect(released?.residualValues.map((r) => r.amount).sort()).toEqual([10040320n, 15060480n]);
     expect(component?.acquisition?.shorterLifeValuationDate).toBe('2027-03-01');
     expect(component?.acquisition?.shorterLifeDeclaredAfa).toEqual(
       [

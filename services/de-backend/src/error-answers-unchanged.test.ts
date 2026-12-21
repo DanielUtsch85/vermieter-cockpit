@@ -63,7 +63,9 @@ const RECORD = process.env['VC_X65_RECORD_BEFORE'] === '1';
  * VC-X-101 (§59H) wrote it again the same way: it differs only in the create and the amend of a depreciation asset, which
  * gained the item field `role` (`items.0.role` among `paths`, and those routes' request count and hash). VC-X-56 (§58M
  * Amendment) wrote it again the same way: it differs only in `POST /tax-classifications`, which gained the body field
- * `itemized` (among `paths`, and the route's request count and hash).
+ * `itemized` (among `paths`, and the route's request count and hash). VC-X-111 (§59I amendment) wrote it again the same
+ * way: it differs only in the create and the amend of a depreciation asset, which gained the entry field
+ * `confirmedRelease` (its eight paths among `paths`, and those routes' request count and hash).
  */
 const schemaGolden = join(dirname(fileURLToPath(import.meta.url)), 'error-answers-golden', 'schema-fields-before-vc-x-66.json');
 const RECORD_SCHEMA = process.env['VC_X66_RECORD_BEFORE'] === '1';

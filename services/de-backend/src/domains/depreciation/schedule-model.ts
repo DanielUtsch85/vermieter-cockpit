@@ -2,6 +2,7 @@ import type { BusinessDate, Money, RuleStatus } from '../../shared/index.js';
 import type { AllocationComparison, BasisCostClassification, UnclassifiedCost } from '../acquisition/index.js';
 import type { DepreciationAsset } from './asset.js';
 import type { CapitalizedItem, ItemRef } from './capitalized-item.js';
+import type { ReleaseBlockView } from './release-values.js';
 import type { BuildingBand } from './rules/de-afa-building-linear.js';
 import type { ScheduleVersion } from './version-model.js';
 
@@ -87,6 +88,8 @@ export interface ScheduleInput {
   readonly capitalizedItems?: readonly CapitalizedItem[];
   /** §59B: the links of the PropertyReference's `ACTIVE` separate assets (the building excludes their items). */
   readonly links?: readonly AssetLink[];
+  /** §59I amendment (VC-X-111): the owners' display names for the release text, Realm-scoped; absent: none known. */
+  readonly partyNames?: ReadonlyMap<string, string>;
 }
 
 /** An item linked to an `ACTIVE` separate asset (§59B, migration 0051). */
@@ -103,6 +106,8 @@ export interface ScheduleRead {
   readonly links: readonly AssetLink[];
   /** Whether `ownerPartyId` names a Party of the caller's Realm; `null` without one. */
   readonly ownerPartyFound: boolean | null;
+  /** §59I amendment (VC-X-111): the display names of the owners' Parties, for the release text. */
+  readonly partyNames?: ReadonlyMap<string, string>;
   /** §60: the asset's `CURRENT` recorded version, read in the same snapshot; `null` without one. */
   readonly currentVersion?: ScheduleVersion | null;
   /**
@@ -278,6 +283,8 @@ export interface ScheduleComponent {
   readonly owners: readonly ComponentOwner[];
   readonly years: readonly ComponentYear[];
   readonly flags: readonly Flag[];
+  /** §59I amendment (VC-X-111, rule 1): the three values of a late entry's release with its text; `null` for none. */
+  readonly shorterUsefulLifeRelease?: ReleaseBlockView | null;
 }
 
 export interface ScheduleYear {

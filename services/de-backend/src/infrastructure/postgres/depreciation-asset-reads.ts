@@ -97,6 +97,9 @@ async function withEntries(trx: Transaction<Database>, rows: readonly AssetRow[]
       'declared_afa',
       // §59I (VC-X-102): the first open year of the release.
       'first_open_year',
+      // §59I amendment (VC-X-111, 0084): the released months; the values per part below.
+      'released_switch_month',
+      'released_last_month',
     ])
     .where(
       'asset_id',
@@ -132,10 +135,21 @@ async function withEntries(trx: Transaction<Database>, rows: readonly AssetRow[]
     )
     .orderBy('acquisition_id')
     .execute();
+  const values = await trx
+    .selectFrom('depreciation_asset_useful_life_release_value')
+    .select(['asset_id', 'acquisition_id', 'part_key', 'owner_party_id', sql<string>`amount::text`.as('amount'), 'currency'])
+    .where(
+      'asset_id',
+      'in',
+      rows.map((r) => r.id),
+    )
+    .execute();
   return rows.map((row) =>
     toDomain(
       row,
-      entries.filter((e) => e.asset_id === row.id),
+      entries
+        .filter((e) => e.asset_id === row.id)
+        .map((e) => ({ ...e, release_values: values.filter((v) => v.asset_id === e.asset_id && v.acquisition_id === e.acquisition_id) })),
       sortedItems(
         items
           .filter((i) => i.asset_id === row.id)

@@ -96,6 +96,15 @@ export interface VersionAcquisitionInputs {
    */
   readonly shorterLifeFirstOpenYear?: number;
   readonly shorterLifeEvidenceDate?: BusinessDate;
+  /**
+   * §59I amendment (VC-X-111, rule 8; migration 0084): the values the release confirmed (`S`, `L` as `YYYY-MM`, each
+   * part's `R_i` in cents) of a late evidence whose residual value is spread. Absent on every other component.
+   */
+  readonly shorterLifeReleasedValues?: {
+    readonly switchMonth: string;
+    readonly lastMonth: string;
+    readonly residualValues: readonly { readonly partKey: string; readonly amount: bigint }[];
+  };
 }
 
 /**

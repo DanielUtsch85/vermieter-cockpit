@@ -21,6 +21,8 @@ import {
   ValuationDateAfterEvidenceDateError,
   DeclaredAfaNotApplicableError,
   FirstOpenYearOutOfRangeError,
+  ConfirmedReleaseNotAllowedError,
+  ReleaseValuesDifferError,
   centsText,
 } from '../../application/index.js';
 import { answer, on, validation } from './answer.js';
@@ -99,6 +101,21 @@ export const DEPRECIATION_ANSWERS = [
     }),
   ),
   // A separate asset's fields and capitalised items (api-design §59B, VC-8-03); `item` is `{ sourceType, sourceId, sourcePosition }`.
+  // §59I amendment (VC-X-111): the release confirms the values DE computes (rule 3, edge cases 4, 7, 8).
+  on(ConfirmedReleaseNotAllowedError, (error) =>
+    answer(400, 'FIELD_NOT_ALLOWED', 'confirmedRelease belongs only to a late shorter useful life released as ADVISOR_CONFIRMED.', {
+      field: 'confirmedRelease',
+      index: error.index,
+    }),
+  ),
+  on(ReleaseValuesDifferError, (error) =>
+    answer(422, 'RELEASE_VALUES_DIFFER', 'The confirmed values are not the switch month, residual values and last month DE computes.', {
+      index: error.index,
+      acquisitionId: error.acquisitionId,
+      computed: error.computed,
+      sent: error.sent,
+    }),
+  ),
   on(AssetFieldNotAllowedError, (error) => validation(error.fields.map((field) => ({ field, code: 'NOT_ALLOWED' })))),
   on(CapitalizedItemNotFoundError, (error) =>
     answer(404, 'NOT_FOUND', "The capitalised item's source does not exist.", {
