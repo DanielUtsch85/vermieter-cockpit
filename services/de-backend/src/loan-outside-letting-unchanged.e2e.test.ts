@@ -346,7 +346,7 @@ describe.skipIf(databaseUrl === undefined)('existing allocation sets unchanged b
       ]),
     );
     const before = JSON.parse(readFileSync(golden, 'utf8')) as Record<string, unknown>;
-    expect(Object.keys(after as object)).toEqual(Object.keys(before));
+    expect(Object.keys(after)).toEqual(Object.keys(before));
     for (const key of Object.keys(before)) expect((after as Record<string, unknown>)[key], key).toEqual(before[key]);
     // The new fields are answered (as null) on the sets, the items, the segments, Financing and the export.
     expect(seen.count).toBeGreaterThan(50);
