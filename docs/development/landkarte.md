@@ -45,7 +45,7 @@ Je Bereich: der Ordner unter `services/de-backend/src/domains/`, die Abschnitte 
 | Konten, Kassenbuch, Bankimport | `ledger` | §29–§36 ([`api/ledger.md`](../architecture/api/ledger.md)) | [`business-rules.md`](../product/business-rules.md) |
 | Mietabgleich und Rückschreiben an MRE | `rent-reconciliation` | §37–§40 ([`api/rent-reconciliation.md`](../architecture/api/rent-reconciliation.md)) | [`phase-4-plan.md`](phase-4-plan.md), [`rent-and-operating-costs.md`](../germany/rent-and-operating-costs.md) |
 | Finanzierung | `financing` | §41–§46, §58O–§58P, §58V ([`api/financing.md`](../architecture/api/financing.md)) | [`phase-3-plan.md`](phase-3-plan.md) |
-| Kautionen | `security-deposit` | §47 | [`phase-5-plan.md`](phase-5-plan.md) |
+| Kautionen | `security-deposit` | §47 ([`api/security-deposit.md`](../architecture/api/security-deposit.md)) | [`phase-5-plan.md`](phase-5-plan.md) |
 | WEG | `weg` | §49–§51A | [`weg.md`](../germany/weg.md), [`phase-6-plan.md`](phase-6-plan.md) |
 | Steuern (Anlage V) | `taxation`, `tax-rules` | §55–§58M, §58Y | [`taxation.md`](../germany/taxation.md), [`phase-7-plan.md`](phase-7-plan.md) |
 | AfA | `depreciation` | §59–§60A | [`depreciation.md`](../germany/depreciation.md), [`phase-8-plan.md`](phase-8-plan.md), [`freigabe-afa-erfassung.md`](freigabe-afa-erfassung.md) |
