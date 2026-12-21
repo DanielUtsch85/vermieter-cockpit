@@ -610,7 +610,7 @@ Jedes Container-Image steht als `tag@sha256:…`, jede GitHub Action als `owner/
 | --- | --- |
 | `docker-compose.yml` | `postgres:16`, `redis:7.4-bookworm`, `mongo:7`, drei MRE-Images (`gateway`, `authenticator`, seit VC-X-80 `landlord-frontend`) |
 | `deploy/mre-emailer/Dockerfile` | MRE-Image `emailer` als Basis seines Overlays (Abschnitt 11.10, VC-X-100): derselbe Commit `479d0ad`, Digest `sha256:00df04b1…` |
-| `docker-compose.mail-test.yml` (nur CI) | `axllent/mailpit:v1.34.0` als SMTP-Fänger der Vertragstests (Abschnitt 11.10) |
+| `docker-compose.mail-test.yml` (nur CI) | `axllent/mailpit:v1.35.1` als SMTP-Fänger der Vertragstests (Abschnitt 11.10) |
 | `deploy/mre-pdfgenerator/Dockerfile` | MRE-Image `pdfgenerator` als Basis des Overlays mit dem Realm-Fix (Abschnitte 11.7 und 11.8, VC-X-82, VC-X-83): derselbe Commit `479d0ad`, Digest `sha256:05e614a8…` |
 | `deploy/mre-api/Dockerfile`, `deploy/mre-tenantapi/Dockerfile` | MRE-Images `api` und `tenantapi` als Basis ihrer Overlays (Abschnitt 11.8, VC-X-83): derselbe Commit `479d0ad`, Digests `sha256:e764969e…` und `sha256:cb41ee6f…` |
 | `docker-compose.proxy.yml` | `caddy:2.11.9` |
