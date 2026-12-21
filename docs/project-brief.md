@@ -18,7 +18,7 @@ For anything beyond orientation, follow the canonical authority hierarchy (ident
 3. `docs/architecture/domain-model.md` — Domain Model
 4. `docs/architecture/data-model.md` — Data Model
 5. `docs/glossary.md` — Glossary
-6. `docs/architecture/api-design.md` — API Design
+6. `docs/architecture/api-design.md` — API Design (with the domains split out into `docs/architecture/api/`)
 7. relevant domain- and product-specific specifications — including `docs/architecture/architecture-overview.md` and `docs/product/product-specification.md`
 8. implementation documentation
 9. existing code

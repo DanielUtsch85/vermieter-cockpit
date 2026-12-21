@@ -37,7 +37,7 @@ Je Bereich: der Ordner unter `services/de-backend/src/domains/`, die Abschnitte 
 
 | Bereich | Ordner | api-design | Fachdokument |
 |---|---|---|---|
-| Personen und externe Verweise | `party` | §19–§20 | [`domain-model.md`](../architecture/domain-model.md) |
+| Personen und externe Verweise | `party` | §19–§20 ([`api/party.md`](../architecture/api/party.md)) | [`domain-model.md`](../architecture/domain-model.md) |
 | Objekte (Verweis auf MRE) | `property-reference` | §21–§23 | [`mre-integration.md`](../architecture/mre-integration.md) |
 | Mietverträge (Verweis auf MRE) | `rental-contract-reference` | §24 | [`mre-integration.md`](../architecture/mre-integration.md) |
 | Eigentum | `ownership` | §25–§26, §58Q–§58R | [`phase-2-plan.md`](phase-2-plan.md) |
