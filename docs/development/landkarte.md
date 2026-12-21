@@ -50,10 +50,14 @@ Je Bereich: der Ordner unter `services/de-backend/src/domains/`, die Abschnitte 
 | Steuern (Anlage V) | `taxation`, `tax-rules` | §55–§58M, §58Y | [`taxation.md`](../germany/taxation.md), [`phase-7-plan.md`](phase-7-plan.md) |
 | AfA | `depreciation` | §59–§60A | [`depreciation.md`](../germany/depreciation.md), [`phase-8-plan.md`](phase-8-plan.md), [`freigabe-afa-erfassung.md`](freigabe-afa-erfassung.md) |
 | Prüfspur | `audit` | §17, §58U | [`invariant-suite.md`](invariant-suite.md) |
-| Querschnitt (Fehler, Idempotenz, Versionen, Export, Abfragen) | `shared`, `api/` | §11–§18, §58S, §58W–§58X | [`coding-guidelines.md`](coding-guidelines.md) |
+| Querschnitt (Grundsätze, Anmeldung §8, Realm §9, Rechte §10, Fehler, Idempotenz, Versionen, Export, Abfragen) | `shared`, `api/` | §1–§16, §18, §58S, §58W–§58X, §75–§108 | [`coding-guidelines.md`](coding-guidelines.md) |
+| Eigene Datenbankrolle | `infrastructure/postgres/service-role.ts` | §58Z | [`betrieb.md`](betrieb.md) |
 
-Abschnitte von api-design ab §61 (Bewertung, Kennzahlen, Berichte, Suche, Automatisierung) beschreiben spätere Bereiche;
-sie sind nicht gebaut. Welche Routen es wirklich gibt, steht in [`api-inventory.md`](api-inventory.md).
+Nicht gebaut sind §52–§54 (Instandhaltungsprojekt, Dokumente, MRE-Dokumentverweis) und §61–§74 (Bewertung,
+Kennzahlen, Berichte, Suche, Automatisierung, KI-Vorschläge): spätere Bereiche ohne Ordner und ohne Route. §75–§108 sind
+dagegen übergreifende Regeln (MRE-Adapter, Paginierung, Sortierung, Filter, Geld, Datum, Prüfhinweise, Validierung,
+Health, Teststrategie, Benennung), teils gebaut, etwa die Health-Routen (§93). Welche Routen es wirklich gibt, steht in
+[`api-inventory.md`](api-inventory.md).
 
 ## 4. Zusammenspiel mit MRE
 
