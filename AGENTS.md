@@ -42,7 +42,7 @@ The canonical authority hierarchy (identical across `docs/project-brief.md` and 
 3. `docs/architecture/domain-model.md` — Domain Model
 4. `docs/architecture/data-model.md` — Data Model
 5. `docs/glossary.md` — Glossary
-6. `docs/architecture/api-design.md` — API Design
+6. `docs/architecture/api-design.md` — API Design (with the domains split out into `docs/architecture/api/`)
 7. relevant domain- and product-specific specifications — including `docs/architecture/architecture-overview.md` and `docs/product/product-specification.md`
 8. implementation documentation
 9. existing code
@@ -76,7 +76,7 @@ Read:
 - `docs/architecture/mre-integration.md`
 - `docs/architecture/architecture-overview.md`
 - `docs/architecture/architecture-decisions.md`
-- `docs/architecture/api-design.md`
+- `docs/architecture/api-design.md` and the domain files in `docs/architecture/api/`
 - relevant MRE source code
 
 Never infer MRE semantics from generic real-estate terminology.
@@ -87,7 +87,7 @@ Read:
 
 - `docs/architecture/domain-model.md`
 - `docs/architecture/data-model.md`
-- `docs/architecture/api-design.md`
+- `docs/architecture/api-design.md` and the domain files in `docs/architecture/api/`
 - relevant financial ADRs
 
 ## Any German tax, depreciation, WEG, rent, or operating-cost change
@@ -106,7 +106,7 @@ For every change of a rule, follow `.claude/skills/tax-rule-change/SKILL.md` (ve
 
 Read:
 
-- `docs/architecture/api-design.md`
+- `docs/architecture/api-design.md` and the domain files in `docs/architecture/api/`
 - `docs/architecture/domain-model.md`
 - `docs/architecture/data-model.md`
 - relevant ADRs

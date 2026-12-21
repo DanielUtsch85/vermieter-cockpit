@@ -467,14 +467,18 @@ must not automatically confirm or classify a Transaction.
 ---
 
 <a id="19-party-api"></a>
+<a id="191-contract-vc-2-01-implemented-migration-0016"></a>
 
 **§19. Party API** – moved to [`api/party.md`](api/party.md#19-party-api).
+Also: [§19.1](api/party.md#191-contract-vc-2-01-implemented-migration-0016).
 
 ---
 
 <a id="20-party-external-references-vc-2-02"></a>
+<a id="201-contract-vc-2-02-implemented-migration-0017"></a>
 
 **§20. Party External References (VC-2-02)** – moved to [`api/party.md`](api/party.md#20-party-external-references-vc-2-02).
+Also: [§20.1](api/party.md#201-contract-vc-2-02-implemented-migration-0017).
 
 ---
 

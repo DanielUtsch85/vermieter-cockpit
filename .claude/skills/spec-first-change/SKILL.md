@@ -34,12 +34,16 @@ choose.
 
 ## 2. The spec pull request (documents only, no production code)
 
-Where the section goes: `docs/architecture/api-design.md` for API behaviour, `data-model.md` / `domain-model.md` for the
-model, `docs/product/business-rules.md` for rules, `docs/germany/*` for German law, the phase plan for phase decisions.
-A new section of api-design takes the **next free number or letter**, verified on `main` and on every open branch
-(e.g. "§58W: the next free letter after §58V"). Write it in English; quotes of the owner stay verbatim in German.
+Where the section goes: for API behaviour `docs/architecture/api-design.md`, or, for a domain already split out of it,
+that domain's file `docs/architecture/api/<domain>.md` (the table under the title of `api-design.md` lists them; a
+section moved there is changed there, and its "As implemented" goes there too); `data-model.md` / `domain-model.md` for
+the model, `docs/product/business-rules.md` for rules, `docs/germany/*` for German law, the phase plan for phase
+decisions. A new section of the API design takes the **next free number or letter** across `api-design.md` and
+`api/*.md` together (`grep -h '^# ' docs/architecture/api-design.md docs/architecture/api/*.md`), verified on `main` and
+on every open branch (e.g. "§58W: the next free letter after §58V"). When a domain is split out, every numbered heading
+moved (`§19`, `§19.1`, …) keeps its old anchor in `api-design.md` as an `<a id>`, so every old link and citation resolves. Write it in English; quotes of the owner stay verbatim in German.
 
-Use the structure of the recent sections (§58W, §30.1A of `api-design.md` are good models):
+Use the structure of the recent sections (§58W, §30.1A of the API design are good models):
 
 1. **Title** with the backlog id and the migration state: `# 58W. <What> (VC-X-61, specified: no migration)`.
 2. **Status:** one paragraph, kept current through the life of the section (specified → decided → implemented).
