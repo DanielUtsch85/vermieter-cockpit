@@ -93,5 +93,5 @@ Die Felder, die das Dokument im Abschnitt „Dokumentation der späteren Bestät
 ## 4. Was diese Notiz nicht erledigt
 
 - **Spec-PR §58V** (S-F3 Punkte 1–5 und der Satz aus S-F2), dann **Code-PR §58V** mit Migration und offenem Hinweis, mit eigenem Go nach dem Spec-Merge.
-- **Code-PR zum Hinweistext von §59H.** Der Code führt den Hinweis heute als Code mit `details`, ohne deutschen Text; der Wortlaut steht in §59H. Was der Code-PR genau ändert, steht in seinem PR-Text.
+- **Kein Code-PR zum Hinweistext von §59H nötig.** Der Code führt den Hinweis nur als Code mit `details`, ohne deutschen Text, und kein Client gibt ihn als Text aus. Der neue Wortlaut steht in §59H Regel 2a (mit dieser Notiz geändert); damit ist Punkt 4 der Reihenfolge erledigt.
 - **Spec-PR VC-X-114** (Kaufpreisanteil für vorhandene bewegliche Wirtschaftsgüter), nach dem Release-PR v0.1.0, mit eigenem Go.
