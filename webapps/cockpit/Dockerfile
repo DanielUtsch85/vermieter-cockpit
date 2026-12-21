@@ -22,7 +22,7 @@ COPY docs/development/design-tokens.css docs/development/
 COPY webapps/cockpit webapps/cockpit
 RUN node .yarn/releases/yarn-3.3.0.cjs workspace @vermieter-cockpit/cockpit build
 
-FROM caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+FROM caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
 COPY webapps/cockpit/Caddyfile /etc/caddy/Caddyfile
 RUN caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 COPY --from=build /app/webapps/cockpit/dist /srv/cockpit
