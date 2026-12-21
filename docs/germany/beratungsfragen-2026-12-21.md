@@ -1,8 +1,9 @@
 # Fragenkatalog an die Steuerberatung, Vorbereitung vom 21.12.2026
 
 **Projekt:** Vermieter Cockpit DE
-**Stand:** 21.12.2026, vom Projektinhaber am 21.12.2026 zur Ablage gegeben; unter der Linie unten unverändert, nur die Überschriften eine Ebene tiefer gesetzt. Das Datum der Runde trägt der Projektinhaber ein.
-**Bezug:** die offenen Fragen §§ 8, 9 und 11 von [`beratungsfragen.md`](beratungsfragen.md) und der offene Hinweis `ADDITION_OWNER_START_TO_VERIFY` (`api-design.md` §59H); § 10 als Vorschlag (F4). Bis zur Antwort bleiben §§ 8, 9, 10 und 11 in `beratungsfragen.md` so, wie sie stehen; dieses Dokument ändert keine Regel und keinen Status.
+**Stand:** 21.12.2026, vom Projektinhaber am 21.12.2026 zur Ablage gegeben; unter der Linie unten unverändert, nur die Überschriften eine Ebene tiefer gesetzt.
+**Bezug:** die offenen Fragen §§ 8, 9 und 11 von [`beratungsfragen.md`](beratungsfragen.md) und der offene Hinweis `ADDITION_OWNER_START_TO_VERIFY` (`api-design.md` §59H); § 10 als Vorschlag (F4). Dieses Dokument ändert keine Regel und keinen Status.
+**Antwort:** die Steuerrecherche vom 22.12.2026, vom Steuerberater geprüft und freigegeben, mündlich zum Dokument mit der Prüfsumme `36ed073f…05f4`, laut Projektinhaber am 22.12.2026: [`steuerrecherche-2026-12-22-abgleich.md`](steuerrecherche-2026-12-22-abgleich.md). Das Datum der Runde unten ist offen geblieben; der Wortlaut des Katalogs ist unverändert.
 
 ---
 

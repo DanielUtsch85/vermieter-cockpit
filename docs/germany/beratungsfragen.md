@@ -18,6 +18,8 @@
 
 **Stand 19.12.2026:** Abschnitt 11 neu (Einbauküche: Beginn der Ergänzung für einen Miteigentümer, der im Ergänzungsjahr erwirbt), Entscheidung des Projektinhabers, 2026-12-19, zu `api-design.md` §59H Frage 8.
 
+**Stand 22.12.2026:** Die Fragen §§ 8, 9 und 11 und ein Vorschlag zu § 10 gingen als Fragenkatalog vom 21.12.2026 ([`beratungsfragen-2026-12-21.md`](beratungsfragen-2026-12-21.md)) an die Beratung. Die Antworten, eine Steuerrecherche zu F1–F4, hat der Steuerberater geprüft und freigegeben, mündlich zum Dokument mit Prüfsumme `36ed073f…05f4`, laut Projektinhaber am 22.12.2026; Dokument und Abgleich: [`steuerrecherche-2026-12-22-abgleich.md`](steuerrecherche-2026-12-22-abgleich.md). § 8 und § 10 sind geschlossen, § 9 ist Einzelfall mit bestätigtem Rechenrahmen, § 11 ist für den Startmonat bestätigt (je Abschnitt unten).
+
 **Stand 15.12.2026:** Eine Steuerrecherche beantwortet dieselben elf Fragen (R-A1 bis R-D1); der Projektinhaber hat sie am 15.12.2026 übergeben („Bitte als Antworten auf die Steuerfragen einloggen!“). Die Notiz mit Wortlaut und Abgleich gegen DE ist [`steuerrecherche-2026-12-15.md`](steuerrecherche-2026-12-15.md). Je Abschnitt steht die Antwort unten als „Antwort (Recherche 15.12.2026)“. Der Projektinhaber hat sie am 15.12.2026 eingeordnet: „Recherche, keine Fachbestätigung“ (kein Live-Abgleich der amtlichen Texte; sie zitiert bei B1 noch BMF 20.10.2017 und kennt das Schreiben vom 26.01.2026 nicht). Sie bestätigt nichts im Sinne der Prüfliste oder des Freigabeprotokolls. Seine Entscheidungen vom 15.12.2026 zu P1, P5 bis P8 und §59G Frage 2 stehen in der Notiz, Abschnitt 3. Was sie offenlässt, bleibt als Frage an die Kanzlei stehen.
 
 ---
@@ -212,7 +214,9 @@
 
 **Warum es zählt:** Hängt der Anteil an der Tilgungsreihenfolge, wären Sätze nach jeder Tilgung neu zu erfassen, und die abziehbaren Zinsen der Objekte änderten sich über die Jahre. **VERIFY**, auch: ob Zinsen auf Mittel für eine andere Einkunftsart dort Werbungskosten sind (außerhalb von DE), und ob nach dem Ende der Vermietung weiterlaufende Zinsen noch abziehbar sein können (nachträgliche Schuldzinsen; §58V, offene Frage 4).
 
-**Offen.**
+**Antwort (Steuerrecherche 22.12.2026, S-F2; mündlich bestätigt durch den Steuerberater zum Dokument mit Prüfsumme `36ed073f…05f4`, laut Projektinhaber am 22.12.2026; [`steuerrecherche-2026-12-22-abgleich.md`](steuerrecherche-2026-12-22-abgleich.md)):** F2a trifft zu: Beim einheitlichen Festkredit mindert eine Tilgung beide Anteile proportional, keine vorrangige Privattilgung (BFH IX R 21/91). F2b: Der Verkauf des privat Angeschafften ändert die Quote nicht, solange der Erlös nicht belegt für eine neue Einkunftsquelle verwendet wird. F2c Einzelfall: Nachweis vom Kredit bis zum Empfänger; „Immobiliendarlehen“ allein genügt nicht. Die Software bleibt, wie sie ist; einen Hinweis auf eine vorrangige Privattilgung gibt es nicht (Entscheidung des Projektinhabers, 2026-12-22). §58V bekommt mit dem nächsten Spec-PR den Satz, wann ein neuer Satz zu erfassen ist, und die drei Nachweisstufen.
+
+**Geschlossen (22.12.2026).**
 
 ## 9. Nachträgliche Schuldzinsen: Zinsen eines Darlehens, dessen Vermietung endet (Prüfbericht Frage 21; VC-X-43)
 
@@ -224,7 +228,9 @@
 
 **Warum es zählt:** Sind nachträgliche Schuldzinsen abziehbar, gehören sie weiter zum Objekt; sind sie es nicht, wären sie außerhalb der Vermietung, und die Software bräuchte dafür einen Weg, den der Projektinhaber bewusst nicht ohne diese Antwort öffnet.
 
-**Offen.**
+**Antwort (Steuerrecherche 22.12.2026, S-F3; mündlich bestätigt durch den Steuerberater zum Dokument mit Prüfsumme `36ed073f…05f4`, laut Projektinhaber am 22.12.2026; [`steuerrecherche-2026-12-22-abgleich.md`](steuerrecherche-2026-12-22-abgleich.md)):** Abziehbar bleibt der Teil der Zinsen auf die Schuld, die der verfügbare Erlös nicht ablösen konnte; ein Erlös, der die Schuld gedeckt hätte, beendet den Abzug beim bisherigen Objekt; bei endgültiger Selbstnutzung kein weiterer Abzug (BFH IX R 45/13, IX R 40/14, IX R 4/17; BMF 27.07.2015, BStBl I S. 581, Abschnitt 1.1). Die Quote ist Einzelfall. Der Projektinhaber hat am 22.12.2026 entschieden, dass DE 0 %, Teilabzug und 100 % darstellen können muss; die Entscheidung vom 07.11.2026 (§58V Frage 4) ist aufgehoben. Umgesetzt wird das mit einem Spec-PR zu §58V und danach einem Code-PR mit Migration.
+
+**Einzelfall, Rechenrahmen bestätigt (22.12.2026); Umsetzung Spec §58V**
 
 ## 10. Bauzeitzinsen: liegt im Bestand ein Ausnahmefall vor? (Recherche 13.12.2026, R-B5)
 
@@ -238,7 +244,9 @@
 
 **Was die Software tut:** wie oben; sie ändert nichts.
 
-**Offen.**
+**Antwort (Steuerrecherche 22.12.2026, S-F4; mündlich bestätigt durch den Steuerberater zum Dokument mit Prüfsumme `36ed073f…05f4`, laut Projektinhaber am 22.12.2026; [`steuerrecherche-2026-12-22-abgleich.md`](steuerrecherche-2026-12-22-abgleich.md)):** Trifft zu für den beschriebenen Bestand. Die Sperre aus #548 bleibt.
+
+**Erledigt:** „§ 10 für den vom Projektinhaber am 18.12.2026 beschriebenen Bestand erledigt. Keine Finanzierung eigener Herstellungsmaßnahmen angegeben. Bei veränderter Mittelverwendung erneut prüfen.“
 
 ---
 
@@ -250,4 +258,6 @@
 
 **Was die Software tut** (seit dem Code-PR zu §59H, VC-X-101, Migration 0081): Sie rechnet wie oben und setzt beim Anteil dieses Eigentümers den offenen Hinweis „Beginn mit dem Eigentumserwerb im Ergänzungsjahr; für bewegliche Wirtschaftsgüter nicht bestätigt (vgl. E2 vom 18.12.2026 für Gebäude).“; nur dieser Anteil ist vorläufig. Die Anteile der übrigen Eigentümer bleiben unberührt.
 
-**Offen.**
+**Antwort (Steuerrecherche 22.12.2026, S-F1; mündlich bestätigt durch den Steuerberater zum Dokument mit Prüfsumme `36ed073f…05f4`, laut Projektinhaber am 22.12.2026; [`steuerrecherche-2026-12-22-abgleich.md`](steuerrecherche-2026-12-22-abgleich.md)):** Trifft zu für den Erwerbsmonat als Startmonat (§ 7 Abs. 1 S. 4 EStG; R 7.4 Abs. 9 S. 3 EStR). „Restbuchwert null“ gilt nur im Datensatz der Ergänzung: Der eintretende Eigentümer hat eigene Anschaffungskosten für den miterworbenen Küchenanteil, die genau einmal in einer eigenen Küchen-AfA mit Restnutzungsdauer stehen müssen und nicht in der Gebäude-Basis. Regel 2a bleibt; `DE_AFA_MOVABLE_LINEAR@1` unverändert. Der Hinweis bleibt offen, mit neuem Text (§59H).
+
+**Bestätigt (Startmonat); offen bleibt die Erfassung der eigenen Anschaffungskosten des eintretenden Eigentümers (Backlog VC-X-114)**
