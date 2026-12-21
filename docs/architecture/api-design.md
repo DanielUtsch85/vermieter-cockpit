@@ -16,6 +16,7 @@ it leaves an entry with its old anchor and a link, so `api-design §19` and ever
 |---|---|---|
 | Parties | [`api/party.md`](api/party.md) | §19–§20 |
 | Property references (and MRE discovery) | [`api/property-reference.md`](api/property-reference.md) | §21–§23 |
+| Rental contract references | [`api/rental-contract-reference.md`](api/rental-contract-reference.md) | §24 |
 
 ---
 
@@ -503,23 +504,9 @@ Also: [§20.1](api/party.md#201-contract-vc-2-02-implemented-migration-0017).
 **§23. Link Property Command** – moved to [`api/property-reference.md`](api/property-reference.md#23-link-property-command).
 Also: [§23.1](api/property-reference.md#231-contract), [§23.2](api/property-reference.md#232-refresh-property-reference-vc-1-02), [§23.3](api/property-reference.md#233-read-and-list-propertyreferences-vc-x-25-implemented-issue-160).
 
-# 24. Rental Contract Reference API
+<a id="24-rental-contract-reference-api"></a>
 
-Concrete rental relationship references MRE Tenant + Lease Definition.
-
-### Queries
-
-```text
-GET /api/v1/rental-contract-references
-GET /api/v1/rental-contract-references/{id}
-```
-
-### Commands
-
-```text
-POST /api/v1/rental-contract-references/link
-POST /api/v1/rental-contract-references/{id}/refresh
-```
+**§24. Rental Contract Reference API** – moved to [`api/rental-contract-reference.md`](api/rental-contract-reference.md#24-rental-contract-reference-api).
 
 ---
 

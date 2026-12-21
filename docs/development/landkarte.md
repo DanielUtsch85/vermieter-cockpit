@@ -39,7 +39,7 @@ Je Bereich: der Ordner unter `services/de-backend/src/domains/`, die Abschnitte 
 |---|---|---|---|
 | Personen und externe Verweise | `party` | §19–§20 ([`api/party.md`](../architecture/api/party.md)) | [`domain-model.md`](../architecture/domain-model.md) |
 | Objekte (Verweis auf MRE) | `property-reference` | §21–§23 ([`api/property-reference.md`](../architecture/api/property-reference.md)) | [`mre-integration.md`](../architecture/mre-integration.md) |
-| Mietverträge (Verweis auf MRE) | `rental-contract-reference` | §24 | [`mre-integration.md`](../architecture/mre-integration.md) |
+| Mietverträge (Verweis auf MRE) | `rental-contract-reference` | §24 ([`api/rental-contract-reference.md`](../architecture/api/rental-contract-reference.md)) | [`mre-integration.md`](../architecture/mre-integration.md) |
 | Eigentum | `ownership` | §25–§26, §58Q–§58R | [`phase-2-plan.md`](phase-2-plan.md) |
 | Erwerb | `acquisition` | §27–§28, §58N, §58T | [`phase-2-plan.md`](phase-2-plan.md) |
 | Konten, Kassenbuch, Bankimport | `ledger` | §29–§36 | [`business-rules.md`](../product/business-rules.md) |
