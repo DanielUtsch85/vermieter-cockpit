@@ -241,7 +241,7 @@ export class PostgresCorrectionRepository implements CorrectionRepository {
   }
 
   private async check(trx: Trx<Database>, mreRealmId: string, original: Transaction, replacement: PlannedReplacement): Promise<void> {
-    const ids = [...new Set([original.financialAccountId as string, replacement.financialAccountId])].filter((id) => UUID.test(id)).sort();
+    const ids = [...new Set([original.financialAccountId, replacement.financialAccountId])].filter((id) => UUID.test(id)).sort();
     const accounts = new Map<string, ReturnType<typeof toFinancialAccount>>();
     for (const id of ids) {
       const account = await trx
