@@ -1,0 +1,622 @@
+# WEG: owners' associations, annual statements, special assessments
+
+Part of the API design, split out of [`api-design.md`](../api-design.md) (Etappe 1, VC-X-89; Entscheidung des Projektinhabers, 2026-12-10, `weiterfuehrung.md` §6.1 E3). The section numbers stay as they were; `api-design.md` keeps an entry with the old anchor for each of them.
+
+| Section | Title |
+|---|---|
+| [§49](#49-weg-api) | WEG API |
+| [§50](#50-weg-annual-statement-jahresabrechnung-vc-6-03-implemented-migration-0042) | WEG Annual Statement (Jahresabrechnung) (VC-6-03, implemented: migration 0042) |
+| [§51](#51-weg-statement-ledger-effects-vc-6-04-implemented-migration-0043) | WEG Statement Ledger Effects (VC-6-04, implemented: migration 0043) |
+| [§51A](#51a-weg-special-assessment-sonderumlage-vc-6-05-implemented-migration-0044) | WEG Special Assessment (Sonderumlage) (VC-6-05, implemented: migration 0044) |
+
+---
+
+# 49. WEG API
+
+Decisions P6-D1…D9 of `docs/development/phase-6-plan.md` (ADR-017, ADR-018, BR-WEG-001…010, `docs/germany/weg.md` v0.2). A `Weg` is the landlord-side record of one Wohnungseigentümergemeinschaft (GdWE). A `WegMembership` places one unit (a PropertyReference) in a WEG for a period, with its Miteigentumsanteil. DE records what the owner receives from the Verwalter; it never runs a WEG's books (§0 of the plan). There is no MRE counterpart and no MRE call anywhere in §49 (BR-WEG-001, P6-D9).
+
+### Routes (Phase 6)
+
+```text
+POST /api/v1/wegs                                                  (VC-6-01, §49.1)
+GET  /api/v1/wegs                                                  (VC-6-01, §49.1)
+GET  /api/v1/wegs/{wegId}                                          (VC-6-01, §49.1)
+POST /api/v1/wegs/{wegId}/amend                                    (VC-6-01, §49.1)
+POST /api/v1/wegs/{wegId}/void                                     (VC-6-01, §49.1)
+POST /api/v1/wegs/{wegId}/memberships                              (VC-6-01, §49.2)
+GET  /api/v1/wegs/{wegId}/memberships                              (VC-6-01, §49.2)
+GET  /api/v1/weg-memberships/{membershipId}                        (VC-6-01, §49.2)
+POST /api/v1/weg-memberships/{membershipId}/amend                  (VC-6-01, §49.2)
+POST /api/v1/weg-memberships/{membershipId}/end                    (VC-6-01, §49.2; MEMBERSHIP_HAS_SPLITS VC-6-02)
+POST /api/v1/weg-memberships/{membershipId}/void                   (VC-6-01, §49.2; MEMBERSHIP_HAS_SPLITS VC-6-02)
+GET  /api/v1/property-references/{propertyReferenceId}/weg-memberships   (VC-6-01, §49.2)
+PUT  /api/v1/transactions/{id}/splits                              (WEG split rule: VC-6-02, §49.3; also correct)
+POST /api/v1/weg-memberships/{membershipId}/economic-plans         (VC-6-02, §49.5)
+GET  /api/v1/weg-memberships/{membershipId}/economic-plans         (VC-6-02, §49.5)
+GET  /api/v1/weg-economic-plans/{planId}                           (VC-6-02, §49.5)
+POST /api/v1/weg-economic-plans/{planId}/void                      (VC-6-02, §49.5)
+GET  /api/v1/transactions/{transactionId}/hausgeld-proposal        (VC-6-02, §49.6)
+```
+
+The Jahresabrechnung gets its routes with VC-6-03 (§50), its ledger effects with VC-6-04 (§51), the Sonderumlage with VC-6-05 (§51A). The earlier route list (`/weg-associations`, `GET /property-references/{id}/weg`) is superseded: the resource is `wegs`, as backlog §3e names it, and a unit's WEG is read through its memberships, because it can change over time.
+
+## 49.1 WEG: create, read, list, amend, void (VC-6-01, implemented: migration 0040)
+
+- **Domain owner:** WEG. **Authorization:** as §19.1. The WEG and its administrator Party belong to the caller's Realm. Unknown, foreign or malformed ids are answered as §30.1 (`404` / `400`).
+- **Status (P6-D1):** `ACTIVE` → `VOID` (final).
+- **Response:**
+  - `wegId`, `mreRealmId`, `status`;
+  - `displayName`;
+  - `administratorPartyId` (the Verwalter as a Party of Phase 2, or `null`);
+  - `financialYearStartMonth` (1–12);
+  - `notes`;
+  - `voidedAt`, `voidReason` (`null` unless `VOID`);
+  - `createdAt`, `version`.
+  - Single-WEG responses carry `ETag: "<version>"` (§16.1).
+
+### `POST /api/v1/wegs`
+
+- **Body** (strict; unknown keys `400`):
+  - `displayName` (required, trimmed, 1–200), e.g. the WEG's street address as the Verwalter names it;
+  - `administratorPartyId` (UUID, optional);
+  - `financialYearStartMonth` (integer 1–12, optional, default `1`). The real statements of #93's owner run on the calendar year; a different Wirtschaftsjahr is allowed (data-model §27);
+  - `notes` (optional, trimmed, ≤ 2000).
+  - Data-model §27's `address`, `administratorContractDocumentId` and `externalReferences` are not accepted. The unit's address lives in MRE behind the PropertyReference; documents do not exist yet (`documentId`-like keys are `400 NOT_SUPPORTED`, as §33.2); a WEG has no external system id.
+- **Order of checks:**
+  1. `400`;
+  2. the administrator: unknown or foreign → `404` (`details.partyId`); `INACTIVE` → `409 CONFLICT` with `reason = "PARTY_INACTIVE"` (as §20.1: no new reference to an inactive Party, P2-D1). The Party is read `FOR SHARE`, so a concurrent `deactivate` comes first or waits.
+- **Success:** `201` with the WEG (`status = ACTIVE`, `version = 1`); AuditRecord `CREATED` with the fields.
+- **No uniqueness on `displayName`:** two WEGs may share a name (two owners' records of buildings with the same name are rare, but a uniqueness rule on free text would refuse a legitimate record). The idempotency key prevents a retried duplicate.
+- **Idempotency (§15):** `Idempotency-Key` with scope `weg.create`, fingerprint of the normalized body. A replay answers `201` with the recorded body and `Idempotent-Replayed: true`; the same key with another payload is `409`. Clients should always send one: without a key a retry creates a second WEG.
+
+### `POST /api/v1/wegs/{wegId}/amend`
+
+- **Body:** the fields to change, at least one; `null` clears an optional field. Amendable: `displayName` (not `null`), `administratorPartyId`, `financialYearStartMonth` (not `null`), `notes`.
+- **`financialYearStartMonth`** is amendable only while the WEG has no Wirtschaftsplan or Jahresabrechnung (they are filed by financial year). Those come with VC-6-02 and VC-6-03, which add the refusal `409 CONFLICT` with `reason = "WEG_HAS_YEARS"`; in VC-6-01 it is always amendable. A Sonderumlage is filed by its resolution date and does not hold it (§51A, refined with VC-6-05's spec).
+- **Order of checks:**
+  1. `400`;
+  2. unknown or foreign → `404`;
+  3. `VOID` → `409 CONFLICT` with `reason = "WEG_NOT_ACTIVE"` and `details.status`;
+  4. a newly named administrator: as on create (`404`, `PARTY_INACTIVE`). Keeping an administrator who became inactive later is allowed (as Ownerships keep an inactive owner);
+  5. values equal to the current ones → `200` no-op without a new version or AuditRecord, answered regardless of `If-Match`;
+  6. `If-Match` → `412`.
+- **Success:** `200` with the WEG (`version` + 1); AuditRecord `AMENDED` with each changed field's old and new value.
+
+### `POST /api/v1/wegs/{wegId}/void`
+
+- **Body:** `{ "reason": "..." }` (required, trimmed, 1–500): a recording error.
+- **Order of checks:** `400` → `404` → `VOID` → `200` no-op keeping the first reason and time, answered regardless of `If-Match` → a membership that is not `VOID` → `409 CONFLICT` with `reason = "WEG_HAS_MEMBERSHIPS"` and `details.membershipIds` (P6-D1; VC-6-02, VC-6-03 and VC-6-05 add plans, statements and assessments to the same rule, which all hang off a membership) → `If-Match` → `412`.
+- **Success:** `200` with the WEG (`status = VOID`, `voidedAt`, `voidReason`, `version` + 1); AuditRecord `VOIDED` with the reason. An ended WEG relationship (the unit was sold) is an ended membership, not a void.
+
+### Reads
+
+- `GET /wegs/{wegId}`: one WEG with `ETag`.
+- `GET /wegs`: `{ items, page, pageSize, total }` (§11), ordered by `displayName`, then `wegId`; count and page in one snapshot.
+  - Filters, optional and combined with AND: `status` (a comma-separated list), `administratorPartyId`, `propertyReferenceId` (WEGs with a membership of that unit, any status and period).
+  - `page` from 1, `pageSize` 1–200 (default 50); unknown parameters are `400`. An unknown or foreign filter id is an empty page, not `404` (§30.1).
+
+## 49.2 WEG membership (VC-6-01, implemented: migration 0040)
+
+- **Domain owner:** WEG. **Authorization:** as §49.1; the membership, its WEG and its PropertyReference belong to the caller's Realm (composite foreign keys).
+- **A membership is a period** (as an Ownership, §26.1): `validFrom` and an optional `validUntil`, both **inclusive** business dates (`YYYY-MM-DD`). `wegId`, `propertyReferenceId`, `miteigentumsanteil` and `validFrom` never change. A wrongly recorded membership is voided and recorded again.
+- **Status:** `ACTIVE` | `VOID` (final). Only `ACTIVE` memberships count anywhere (the overlap rule, `asOf`, and from VC-6-02 the split rule of P6-D2).
+- **Miteigentumsanteil (P6-D1):** a string `"n/d"`, numerator and denominator each a decimal with up to **3 decimal places** and at most 9 integer digits (`^\d{1,9}(\.\d{1,3})?$`), with `0 < n ≤ d`.
+  - The real statements of #93's owner print the MEA with three decimals over a base of `10.000,000`, so an integer fraction (as Ownership's `"n/d"` with `d ≤ 10000`, P2-D3) cannot hold it. Input uses a decimal point, never a thousands separator (`"125.5/10000"`, not `"125,500/10.000,000"`).
+  - It is stored and returned as printed, **not reduced**: the statements compute each unit's share from the printed MEA and base, so they stay comparable line by line. Trailing zeros are dropped (`"125.500/10000.000"` → `"125.5/10000"`); fingerprints compare that form. Where a share is computed (VC-6-03), it is the exact rational `n/d`, never a rounded percentage.
+  - It is distinct from the Ownership share (data-model §28): the MEA divides the WEG's costs among units; the Ownership share divides one unit among owners.
+  - There is no Σ rule: DE knows only the owner's own units, never the whole WEG.
+- **One WEG per unit at a time (P6-D1):** a PropertyReference has at most one `ACTIVE` membership valid on any day, in any WEG of the Realm. Otherwise `409 CONFLICT` with `reason = "OVERLAPPING_WEG_MEMBERSHIP"` and `details.membershipId` (the membership it overlaps) and `details.wegId`.
+- **Response:** `membershipId`, `mreRealmId`, `wegId`, `propertyReferenceId`, `miteigentumsanteil`, `validFrom`, `validUntil` (or `null`), `status`, `voidedAt`, `voidReason`, `sourceReferences`, `notes`, `createdAt`, `version`. Single-membership responses carry `ETag: "<version>"`.
+
+### `POST /api/v1/wegs/{wegId}/memberships`
+
+- **Body** (strict; unknown keys `400`):
+  - `propertyReferenceId` (UUID, required);
+  - `miteigentumsanteil` (required; not of the form → `INVALID_FORMAT`, `n = 0` → `NOT_POSITIVE`, `n > d` → `OUT_OF_RANGE`);
+  - `validFrom` (required), `validUntil` (optional, `≥ validFrom`, else `400` `field = validUntil`, `BEFORE_VALID_FROM`);
+  - `sourceReferences` (optional; up to 10 strings of 1–500, e.g. "Teilungserklärung, Einheit Nr. 4"), `notes` (optional, ≤ 2000). Both trimmed, empty → absent.
+  - Data-model §28's `allocationUnit` and `sourceDocumentId` are not accepted: the allocation key is printed per cost line and stored there (P6-D5); documents do not exist yet (`400 NOT_SUPPORTED`).
+- **Order of checks:**
+  1. `400`;
+  2. the WEG: unknown or foreign → `404`; `VOID` → `409 CONFLICT` with `reason = "WEG_NOT_ACTIVE"`;
+  3. the PropertyReference: unknown or foreign → `404` (`details.propertyReferenceId`);
+  4. the overlap → `409 OVERLAPPING_WEG_MEMBERSHIP`.
+- **Success:** `201` with the membership (`status = ACTIVE`, `version = 1`); AuditRecord `CREATED` on the membership with the MEA and dates, and `MEMBERSHIP_ADDED` on the WEG with the membership id.
+- **Idempotency (§15):** `Idempotency-Key` with scope `weg-membership.create`, fingerprint of the normalized body including `wegId`. Replay `201` with `Idempotent-Replayed: true`; the same key with another payload is `409`. Without a key a repeated create is refused as `OVERLAPPING_WEG_MEMBERSHIP`, never a duplicate.
+
+### `POST /api/v1/weg-memberships/{membershipId}/amend`
+
+- **Body:** at least one of `sourceReferences`, `notes`; `null` clears. Any other field is `400` with code `NOT_AMENDABLE`: the MEA, the unit, the WEG and `validFrom` are fixed; `validUntil` changes only through `end`.
+- **Order of checks:** `400` → `404` → `VOID` → `409 CONFLICT` with `reason = "MEMBERSHIP_NOT_ACTIVE"` → no-op (`200`, regardless of `If-Match`) → `If-Match` → `412`.
+- **Success:** `200` (`version` + 1); AuditRecord `AMENDED`.
+
+### `POST /api/v1/weg-memberships/{membershipId}/end`
+
+- **Body:** `{ "validUntil": "YYYY-MM-DD" }`: the unit leaves the WEG (sale, a change of the Teilungserklärung). History before it stays as it was.
+- **Refusals**, as §26.1's close: `VOID` → `409 MEMBERSHIP_NOT_ACTIVE`; `validUntil < validFrom` → `422 INVALID_MEMBERSHIP` with `details.reason = "STARTS_AFTER_END"`; the membership already ends **before** the given day → `422 INVALID_MEMBERSHIP` with `details.reason = "ALREADY_ENDED"` (an end never extends a period).
+- A planned later end is shortened; the same `validUntil` again is a `200` no-op. Shortening never creates an overlap.
+- From VC-6-02, an end that would leave a WEG split of the unit after the new `validUntil` is `409 CONFLICT` with `reason = "MEMBERSHIP_HAS_SPLITS"` and `details.transactionIds` (P6-D2).
+- **Success:** `200` (`version` + 1); AuditRecord `ENDED` with the old and new `validUntil`. `If-Match` as §16.1; a no-op answers regardless of the version.
+
+### `POST /api/v1/weg-memberships/{membershipId}/void`
+
+- **Body:** `{ "reason": "..." }` (required, trimmed, 1–500).
+- Voiding a `VOID` membership is a `200` no-op keeping the first reason and time. From VC-6-02, a membership covering a WEG split is `409 MEMBERSHIP_HAS_SPLITS`; VC-6-02, VC-6-03 and VC-6-05 add its plans, statements and assessments to that rule.
+- **Success:** `200` (`status = VOID`, `voidedAt`, `voidReason`, `version` + 1); AuditRecord `VOIDED`. The correct membership is then created with the original dates.
+
+### Reads
+
+- `GET /weg-memberships/{membershipId}`: one membership with `ETag`.
+- `GET /wegs/{wegId}/memberships`: the WEG's memberships, `VOID` included (marked by `status`), `{ items, page, pageSize, total }`, ordered by `validFrom`, then `createdAt`, then `membershipId`. Filters: `status`, `propertyReferenceId`. An unknown or foreign WEG is `404`.
+- `GET /property-references/{propertyReferenceId}/weg-memberships`:
+  - with `?asOf=YYYY-MM-DD`: `{ propertyReferenceId, asOf, membership }`, the one `ACTIVE` membership valid that day, or `membership: null`. Not paged; this is the lookup VC-6-02 uses for a split's booking date;
+  - without `asOf`: the unit's history across WEGs, paged and ordered as above.
+  - An unknown or foreign PropertyReference is `404`; unknown parameters and a malformed `asOf` are `400`.
+
+### In the database (VC-6-01, migration 0040)
+
+- **`weg`:**
+  - `id uuid`, `mre_realm_id text`, `status text` in (`ACTIVE`, `VOID`);
+  - `display_name text` (1–200), `administrator_party_id uuid` with a composite foreign key `(administrator_party_id, mre_realm_id)` to `party`;
+  - `financial_year_start_month smallint` (1–12), `notes text` (≤ 2000);
+  - `voided_at`, `voided_by`, `void_reason` (1–500): set exactly with `VOID` (CHECK);
+  - `created_at`, `created_by`, `version`.
+- **`weg_membership`:**
+  - `id uuid`, `mre_realm_id text`, `weg_id uuid` and `property_reference_id uuid`, each with a composite foreign key with `mre_realm_id`;
+  - `mea_numerator numeric(12,3)` and `mea_denominator numeric(12,3)` with `0 < mea_numerator ≤ mea_denominator` and `mea_denominator < 1e9` (CHECK);
+  - `valid_from date`, `valid_until date` (`≥ valid_from`);
+  - `status text` in (`ACTIVE`, `VOID`); `voided_at`, `voided_by`, `void_reason` exactly with `VOID`;
+  - `source_references text[]` (≤ 10, each 1–500), `notes`, `created_at`, `created_by`, `version`.
+- **`weg_membership_invariants`** (after insert or update, as `ownership_invariants` of 0019; no exclusion constraint, which would need the `btree_gist` extension the schema does not have):
+  - it first writes the PropertyReference row (`UPDATE property_reference SET version = version`). Under READ COMMITTED a second writer of the same unit waits there and then sees the first writer's row; under REPEATABLE READ it fails to serialise (`40001`);
+  - an `ACTIVE` row overlapping another `ACTIVE` row of the same `property_reference_id` (`daterange(valid_from, valid_until, '[]') && …`, any WEG) raises `OVERLAPPING_WEG_MEMBERSHIP`;
+  - a new or changed `ACTIVE` row writes its WEG (a no-op, `UPDATE weg SET version = version`), which must be `ACTIVE` (`WEG_NOT_ACTIVE`). A write, not `FOR SHARE`: a row that a committed transaction only locked lets a REPEATABLE READ void through, whose guard would then read its old snapshot and miss the membership.
+- **`weg_membership_frozen`** (before update): Realm, WEG, unit, MEA, `valid_from` and the creation fields are fixed; `valid_until` is only set or moved **earlier**; `VOID` is final; a change of a `VOID` row other than P3-D8's no-op is refused; every change sets `version` + 1. Only inserted `ACTIVE` with `version = 1`; never deleted.
+- **`weg_frozen`** (before update): Realm and creation fields are fixed; P3-D8's no-op write (`NEW IS NOT DISTINCT FROM OLD`, the membership writers' `UPDATE weg SET version = version`) passes on any row, before the status check, as in 0037's `security_deposit_frozen`, so a membership create on a `VOID` WEG answers `WEG_NOT_ACTIVE`, not the frozen guard's error; every other change only while `ACTIVE`, each with `version` + 1; `ACTIVE` → `VOID` with an `ACTIVE` membership left → `WEG_HAS_MEMBERSHIPS`. Never deleted. Schema test: the no-op on a `VOID` WEG passes, and a raw membership insert into it fails with `WEG_NOT_ACTIVE`.
+- **Lock order (P6-D9):** a membership write locks the PropertyReference (the no-op write), then the WEG (the no-op write), then its own row. A WEG void locks the WEG `FOR UPDATE` and then reads its memberships. A void and a membership create of one WEG therefore serialise on the WEG row: under RC the create that waited sees `VOID` and the void that waited sees the new membership; under RR the later one fails to serialise (`40001`).
+- Not in the database: the order of checks, the no-ops, the reads.
+
+### Concurrency (RC and RR, each with a counter-check)
+
+- **Two memberships of one unit in two WEGs, overlapping:** they serialise on the PropertyReference; the second answers `OVERLAPPING_WEG_MEMBERSHIP` under RC and fails with `40001` under RR. Counter-check: the PropertyReference write removed from the trigger lets both commit.
+- **WEG void against a membership create:** in both orders, either the create sees `WEG_NOT_ACTIVE` or the void sees `WEG_HAS_MEMBERSHIPS` (RC), or the later one fails to serialise (RR); never a `VOID` WEG with an `ACTIVE` membership. Counter-check: the WEG write replaced by `FOR SHARE` lets an RR void through.
+- **End against void of one membership:** they serialise on the membership row; the one that waited sees the other's result (`412` with `If-Match`, or `MEMBERSHIP_NOT_ACTIVE`).
+
+### Tests (VC-6-01)
+
+- **Domain:** the MEA format (three decimals, trailing zeros dropped, `0`, `n > d`, more than three decimals, a comma); the period rules; the amend, end and void no-ops.
+- **Repository:** Realm isolation (a foreign WEG, unit or administrator is `404`); `PARTY_INACTIVE`; `WEG_NOT_ACTIVE`; the overlap within one WEG and across two, and a new membership the day after an end; `WEG_HAS_MEMBERSHIPS`, and void after the membership is voided; `412`; every AuditRecord.
+- **Schema past the repository**, each with a counter-check: every CHECK; the frozen fields; `valid_until` moved later or cleared; `VOID` final; `DELETE`; the overlap trigger; the WEG void guard; `down`.
+- **Concurrency** as above, under RC and RR.
+- **API:** every `400` code above; the error mapping; idempotent replays; the no-ops; the list filters and order; the `asOf` lookup with and without a membership; Realm isolation end to end on every §49 route.
+
+
+## 49.3 WEG splits name their unit (VC-6-02, implemented: migration 0041)
+
+Decision P6-D2. A Hausgeld or Rücklage debit is split as any Transaction (§33.2); a WEG split additionally names its unit, and the unit's membership on the booking date names the WEG. There is no `wegId` on a split (§33.2 keeps its `NOT_SUPPORTED` for good).
+
+- **The WEG categories:** `WEG_RECOVERABLE`, `WEG_NON_RECOVERABLE`, `WEG_RESERVE_CONTRIBUTION` (0008), and `WEG_SPECIAL_ASSESSMENT` from VC-6-05.
+- **Rule for a split in a WEG category** (`PUT …/splits` and `correct`'s replacement, §35.2):
+  - it needs a `propertyReferenceId`, else `422 NO_WEG_MEMBERSHIP` with `details.position` and `details.reason = "NO_UNIT"`;
+  - the unit has an `ACTIVE` membership valid on the Transaction's `bookingDate`, else `422 NO_WEG_MEMBERSHIP` with `details.position`, `details.propertyReferenceId`, `details.bookingDate` and `details.reason = "NO_MEMBERSHIP"`;
+  - the first such split in position order answers.
+  - A WEG split with `securityDepositId` is already `400 NOT_ALLOWED_WITH_SECURITY_DEPOSIT` (§47.2); with `loanId` it is refused by §41.5's category rule. Nothing changes there.
+- **Order of checks:** after §47.2's, as step 5: `NO_UNIT`, then `NO_MEMBERSHIP`, each for the first split in position order.
+- **A reversal is exempt** (§35.3): it mirrors its original's splits, which may predate Phase 6 and name no unit, and it never counts. A **replacement** follows the rule, whether its splits are copied from the original or given in the request: a copied pre-Phase-6 split without a unit is refused, and the client sends the replacement's splits.
+- **Splits written before VC-6-02** stay as they are (confirmed splits are frozen, ADR-037). The migration does not touch them. The PR of VC-6-02 gives the query that counts them (WEG categories, `property_reference_id IS NULL`, not a reversal), so the user can see how many of their own there are; they count for no membership.
+- **Membership end and void (lifting §49.2's note):**
+  - an end whose new `validUntil` leaves a WEG split of the unit with a later booking date inside the old period → `409 CONFLICT` with `reason = "MEMBERSHIP_HAS_SPLITS"` and `details.transactionIds`;
+  - a void of a membership whose period holds a WEG split of the unit → the same;
+  - every split counts here, on a Transaction of any status, a reversal included: each one was written under this membership.
+- **Lock order (P6-D9, revised):** Transaction → PropertyReference. A split write with a WEG category writes the unit's PropertyReference row after the Transaction's lock (a no-op, as the membership writers do, §49.2), then reads the memberships. Membership end and void already write it first. So a split write and an end or void of the unit's membership serialise on the unit: under RC the later one sees the other (`NO_WEG_MEMBERSHIP` or `MEMBERSHIP_HAS_SPLITS`), under RR it fails to serialise. Plan P6-D2 named `FOR SHARE` on the membership rows; a share lock lets a REPEATABLE READ end through once the split's transaction committed (the lesson of §49.2), so the write replaces it. No path locks a PropertyReference before a Transaction.
+- **In the database (migration 0041):**
+  - `transaction_split_weg` (before insert on `transaction_split`, after the existing split guards): for a WEG category on a Transaction that is not a reversal, the unit is set, the PropertyReference row is written (no-op), and an `ACTIVE` membership covers the booking date (`(NO_WEG_MEMBERSHIP)`);
+  - `ledger_transaction_weg_booking_date` (before update of `booking_date` on `ledger_transaction`, as 0029's Loan guard): the WEG splits a Transaction keeps (an `amend` of an unconfirmed Transaction keeps them unless its amount changes) need their unit's `ACTIVE` membership on the new date (`(NO_WEG_MEMBERSHIP)`); each unit is written first, in id order. The repository's `amend` answers the same `422 NO_WEG_MEMBERSHIP` (review on #147);
+  - `weg_membership_splits` (before update of `valid_until` or `status` on `weg_membership`): **first** writes the unit's PropertyReference row (a no-op, `UPDATE property_reference SET version = version WHERE id = NEW.property_reference_id`), **then** checks that the end or void leaves no WEG split of the unit outside the remaining period (`(MEMBERSHIP_HAS_SPLITS)`). The write must come first: 0040's PropertyReference write runs in the AFTER trigger, so a BEFORE check without it would read before waiting on a concurrent split writer and, under READ COMMITTED, miss its split (review on #146). Schema test under RC with raw SQL (a split in flight, then the end), counter-check: this write removed;
+  - the same write also precedes `transaction_split_weg`'s membership check (above), so both sides serialise on the unit before they read.
+
+## 49.4 The category type `WEG_FUNDS` (VC-6-02, implemented: migration 0041)
+
+Decision P6-D3 (BFH IX R 19/24, `docs/germany/weg.md` §5.2–§5.3).
+
+- **Migration 0041:**
+  - `WEG_FUNDS` joins the `category_type` CHECK of `financial_category` (0008) and `CATEGORY_TYPES` (`domains/ledger/financial-category.ts`);
+  - `WEG_RESERVE_CONTRIBUTION` moves from `OPERATING_EXPENSE` to `WEG_FUNDS`. VC-6-05 seeds `WEG_SPECIAL_ASSESSMENT` with the same type;
+  - `down` moves it back and restores the CHECK.
+- **Retroactive on purpose:** the type belongs to the category, so every split of `WEG_RESERVE_CONTRIBUTION`, confirmed ones included, reads as `WEG_FUNDS` from the migration on. Today only `GET /financial-categories` (§36) returns `categoryType`, and no read filters by it, so no figure changes. The count of affected splits is part of the query above.
+- `GET /financial-categories` lists the new type like any other.
+
+## 49.5 The Wirtschaftsplan (VC-6-02, implemented: migration 0041)
+
+Decision P6-D4, shaped by the real Einzelwirtschaftsplan of #93's owner (structure only):
+- the plan's cost lines come in two groups as the Verwalter prints them, "Betriebskosten (auf Mieter umlegbar nach BetrKV)" and "Sonstige Kosten (nicht auf Mieter umlegbar)", each line with an allocation key as printed (`Miteigentumsanteile`, `Einheit`, a consumption key such as cold water), the WEG total and the unit's share;
+- an income line ("Einnahmen Voranschlag") and a separate section for the reserve advance;
+- the resolution sets the **monthly** Hausgeld and Rücklage **from a date within the year** ("ab 1.3."), with the previous amounts until then.
+
+So a plan is filed per membership and financial year, carries the monthly amounts and the date they apply from, and derives the recoverable part of the Hausgeld from the two groups.
+
+- **Domain owner:** WEG. **Authorization:** as §49.2.
+- **Status:** `ACTIVE` → `VOID` (final). A wrong plan is voided and entered again; a later resolution with new amounts is a new plan with a later `effectiveFrom`. There is no amend.
+- **Fields:**
+  - `membershipId`; `financialYear` (integer, the Wirtschaftsjahr that starts in that calendar year at the WEG's `financialYearStartMonth`);
+  - `effectiveFrom` (business date): the first day the monthly amounts apply; inside the financial year and inside the membership's period;
+  - `resolutionDate` (business date, optional): the date of the Vorschussbeschluss, which makes the advances owed (§ 28 Abs. 1 WEG);
+  - `monthlyHausgeld` and `monthlyReserveContribution` (Money ≥ 0, EUR, at least one > 0): the amounts of the resolution;
+  - `recoverableCosts` and `nonRecoverableCosts` (Money ≥ 0): the unit's annual share of each group's subtotal, as printed; `income` (Money ≥ 0, optional): the unit's share of the income line; `annualReserveContribution` (Money ≥ 0, optional): the unit's share of the reserve section;
+  - `costLines` (optional, up to 100): `{ position, description (1–200), allocationKey (1–100, as printed), totalAmount, unitShare (Money ≥ 0), group: RECOVERABLE | NON_RECOVERABLE }`, kept as the source structure (BR-WEG-006);
+  - `sourceReferences`, `notes` as §49.2.
+- **Derived monthly components** (in every response):
+  - `recoverable` = `monthlyHausgeld` × `recoverableCosts` / (`recoverableCosts` + `nonRecoverableCosts`), rounded half-up to the cent; `nonRecoverable` = `monthlyHausgeld` − `recoverable`; `reserve` = `monthlyReserveContribution`;
+  - both group totals 0 with a Hausgeld > 0: everything is `nonRecoverable` and the flag `NO_COST_GROUPS` is set (nothing is claimed recoverable that the plan does not show);
+  - the income line does not enter the ratio: the Verwalter's statements net it against the total, not against a group.
+- **Flags** (a list, never a refusal; the printed plan wins, BR-WEG-006):
+  - `LINES_DIFFER_FROM_GROUPS` with `details.group`, `details.lines` and `details.printed`: the cost lines of a group do not sum to its subtotal;
+  - `HAUSGELD_DIFFERS_FROM_PLAN` with `details.annual` and `details.planned`: 12 × `monthlyHausgeld` differs from `recoverableCosts` + `nonRecoverableCosts` − `income` by more than 12 cents (the Verwalter rounds the monthly amount);
+  - `RESERVE_DIFFERS_FROM_PLAN`: the same for the reserve, when `annualReserveContribution` is given;
+  - `NO_COST_GROUPS` (above).
+
+### Routes
+
+```text
+POST /api/v1/weg-memberships/{membershipId}/economic-plans
+GET  /api/v1/weg-memberships/{membershipId}/economic-plans
+GET  /api/v1/weg-economic-plans/{planId}
+POST /api/v1/weg-economic-plans/{planId}/void
+GET  /api/v1/transactions/{transactionId}/hausgeld-proposal        (§49.6)
+```
+
+### `POST /api/v1/weg-memberships/{membershipId}/economic-plans`
+
+- **Body** (strict): the fields above; Money as §31 with at most two decimals; `costLines[].position` unique (`400 DUPLICATE`).
+- **Order of checks:**
+  1. `400`, `effectiveFrom` outside the financial year among them (`OUT_OF_RANGE` at `effectiveFrom`);
+  2. the membership: unknown or foreign → `404`; `VOID` → `409 MEMBERSHIP_NOT_ACTIVE`;
+  3. `effectiveFrom` outside the membership's period → `422 PLAN_OUTSIDE_MEMBERSHIP` with `details.validFrom`, `details.validUntil`;
+  4. an `ACTIVE` plan of the membership with the same `effectiveFrom` → `409 CONFLICT` with `reason = "PLAN_EXISTS"` and `details.economicPlanId`.
+- **Success:** `201` with the plan (`version = 1`) and its derived components and flags; AuditRecord `CREATED`, and `ECONOMIC_PLAN_ADDED` on the membership.
+- **Idempotency:** scope `weg-economic-plan.create`, as §49.2.
+- **Locks:** the PropertyReference (no-op write), then the WEG (no-op write, reading the start month under that lock), then the membership `FOR UPDATE`, then the insert. The WEG write serialises a plan create with an amend of `financialYearStartMonth` (`WEG_HAS_YEARS`): under RC the later one sees the other (`OUT_OF_RANGE` at `effectiveFrom`, or `WEG_HAS_YEARS`), under RR it fails to serialise (review on #147). A membership end or void writes the same rows first, so it either sees the plan (`MEMBERSHIP_HAS_PLANS`, below) or the create sees the end (`PLAN_OUTSIDE_MEMBERSHIP`) or the void (`MEMBERSHIP_NOT_ACTIVE`).
+
+### Void and reads
+
+- `POST /weg-economic-plans/{planId}/void` with `{ "reason" }`: as §49.2's void; a no-op once `VOID`. A plan is never referenced by a write (the proposal is a read), so there is no further guard.
+- `GET /weg-economic-plans/{planId}` with `ETag`; `GET /weg-memberships/{id}/economic-plans` (paged, `VOID` included, ordered by `effectiveFrom`, then `createdAt`, then id; filter `status`, `financialYear`).
+
+### Rules this adds elsewhere
+
+- **Membership end and void (§49.2):** an end before an `ACTIVE` plan's `effectiveFrom`, or a void with an `ACTIVE` plan → `409 CONFLICT` with `reason = "MEMBERSHIP_HAS_PLANS"` and `details.economicPlanIds`. Checked after `MEMBERSHIP_HAS_SPLITS`.
+- **WEG amend (§49.1):** `financialYearStartMonth` while a membership of the WEG has an `ACTIVE` plan → `409 CONFLICT` with `reason = "WEG_HAS_YEARS"`.
+
+### In the database (migration 0041)
+
+- `weg_economic_plan`: the fields above (Money as `numeric` with scale ≤ 2 and `currency = 'EUR'`), the membership by composite foreign key, `status`, the void fields, `version`; `cost_lines jsonb` (an array; its shape is the API's, checked there); CHECKs for amounts ≥ 0 and at least one monthly amount > 0; a partial unique index `(membership_id, effective_from) WHERE status = 'ACTIVE'`.
+- `weg_economic_plan_frozen`: nothing changes but `ACTIVE` → `VOID` with its fields and `version` + 1; no delete; only inserted `ACTIVE` with `version` 1.
+- `weg_membership_plans` (one function with `weg_membership_splits`, after the same first PropertyReference write): an end or void leaves no `ACTIVE` plan outside the remaining period. A plan insert writes the PropertyReference first too (its own BEFORE trigger, `weg_economic_plan_membership`, which then checks the membership's status and period), so a raw plan insert and a raw end serialise under RC as well; RC schema test and counter-check as above.
+- `weg_frozen` gains `WEG_HAS_YEARS`.
+
+## 49.6 The Hausgeld split proposal (VC-6-02, implemented: migration 0041)
+
+### `GET /api/v1/transactions/{transactionId}/hausgeld-proposal?propertyReferenceId=`
+
+A read, never a write (as §41.5's payment proposal). The client applies it through `PUT …/splits`.
+
+- **Query** (strict): `propertyReferenceId` (optional): the unit; without it, the Transaction's own `propertyReferenceId`.
+- **Refusals**, in this order:
+  1. `400`;
+  2. Transaction unknown or foreign → `404`; a given PropertyReference unknown or foreign → `404`;
+  3. the Transaction is not an unconfirmed `OUTFLOW` (`IMPORTED`, `UNREVIEWED`, `CLASSIFIED`) → `409 CONFLICT` with `reason = "NOT_PROPOSABLE"`, `details.direction`, `details.status`;
+  4. no unit (neither given nor on the Transaction) → `422 NO_WEG_MEMBERSHIP` with `details.reason = "NO_UNIT"`;
+  5. no `ACTIVE` membership on the booking date → `422 NO_WEG_MEMBERSHIP` with `details.reason = "NO_MEMBERSHIP"`;
+  6. no `ACTIVE` plan of that membership with `effectiveFrom` ≤ the booking date → `422 NO_ECONOMIC_PLAN`.
+- **The plan:** of the unit's membership on the booking date, the `ACTIVE` plan with the latest `effectiveFrom` ≤ the booking date. If its financial year does not contain the booking date, the flag `PLAN_OF_EARLIER_YEAR` with `details.financialYear` is set (`docs/germany/weg.md` v0.2 does not decide whether a resolution keeps the advances owed; DE shows which plan it used).
+- **The proposal**, with H = `monthlyHausgeld`, R = `monthlyReserveContribution`, A = the Transaction's amount:
+  - **A = H + R** (`FULL`): `WEG_RECOVERABLE` (the derived `recoverable`), `WEG_NON_RECOVERABLE` (`nonRecoverable`), `WEG_RESERVE_CONTRIBUTION` (R);
+  - **A = R** (`RESERVE_ONLY`, the second debit of F5): `WEG_RESERVE_CONTRIBUTION` (A);
+  - **A = H** (`HAUSGELD_ONLY`): `WEG_RECOVERABLE` and `WEG_NON_RECOVERABLE` as derived;
+  - **several of these at once:** if they give the **same splits** (a split of 0 is left out), the first in the order `FULL`, `HAUSGELD_ONLY`, `RESERVE_ONLY` is the case. With R = 0, A = H matches `FULL` and `HAUSGELD_ONLY` with the same two splits: `FULL`. With H = 0, A = R matches `FULL` and `RESERVE_ONLY` with the same one split: `FULL`. Only if they give **different splits** (H = R > 0 and A = H: `HAUSGELD_ONLY` or `RESERVE_ONLY`) is it `AMBIGUOUS`: no splits, the flag `AMBIGUOUS_AMOUNT` with `details.cases`; the user decides (review on #146);
+  - **otherwise** (`PROPORTIONAL`): A divided in the proportions recoverable : nonRecoverable : reserve, each rounded half-up to the cent, the rest on the largest part; the flag `AMOUNT_DIFFERS_FROM_PLAN` with `details.difference` (A − (H + R), signed).
+  - Every split carries the unit's `propertyReferenceId`; a split of 0 is left out. `ALREADY_SPLIT` is set when the Transaction has splits already.
+- **Response `200`:** `transactionId`, `bookingDate`, `amount`, `propertyReferenceId`, `membershipId`, `economicPlanId`, `case`, `splits: [{ financialCategoryCode, propertyReferenceId, amount }]`, `flags`. One `REPEATABLE READ READ ONLY` snapshot.
+- **Not proposed:** a suggestion from the WEG's IBAN history (out of scope, plan §2).
+
+### Concurrency (RC and RR, each with a counter-check)
+
+- **Split write against membership end or void:** serialise on the PropertyReference (§49.3).
+- **Plan create against membership end or void:** serialise on the PropertyReference and the membership row.
+- **Plan create against plan create with the same `effectiveFrom`:** the partial unique index; the loser answers `PLAN_EXISTS`.
+
+### Tests (VC-6-02)
+
+- **Domain:** the derived components and their rounding; each flag; every proposal case, ambiguous ones included, and a plan with R = 0 (A = H is `FULL`) and one with H = 0 (A = R is `FULL`); the plan chosen for a date and `PLAN_OF_EARLIER_YEAR`.
+- **Repository and schema:** the split rule with and without unit, membership and reversal; the replacement; `MEMBERSHIP_HAS_SPLITS` and `MEMBERSHIP_HAS_PLANS` on end and void; `WEG_HAS_YEARS`; the type change and its `down`; every CHECK and guard of `weg_economic_plan` past the repository; concurrency as above.
+- **API:** every `400`; the error mapping; the proposal's response for each case.
+- **End to end:** a plan with a change of the amounts within the year (two plans, the second from a later month), the two debits of F5 imported and split by proposal, the Hausgeld debit after the change, Realm isolation on every new route.
+
+---
+
+# 50. WEG Annual Statement (Jahresabrechnung) (VC-6-03, implemented: migration 0042)
+
+Decision P6-D5, shaped by the real Einzelabrechnungen of #93's owner (three years; structure only, no amounts):
+- **Cost lines** in the two groups the Verwalter prints, "Betriebskosten (auf Mieter umlegbar nach BetrKV)" and "Sonstige Kosten (nicht auf Mieter umlegbar)", each line with its account name, the allocation key as printed (`Miteigentumsanteile`, `Einheit`, a consumption key), the **allocation quantities** (total and the unit's share, e.g. the MEA base and the unit's MEA), and the **amounts** (WEG total and the unit's share); a subtotal per group and a total of the unit's costs;
+- **the advances** in two blocks, Hausgeld and Erhaltungsrücklage, each with *requested*, *paid* and *balance*;
+- **the result**: the unit's costs minus the Hausgeld requested is the **Abrechnungsspitze** (back-payment or credit); the **Abrechnungsergebnis** also takes in what was requested but not paid; the reserve's balance is printed apart;
+- **the development of the reserve**: lines such as the opening balance, contributions, interest and withdrawals, each with *opening*, *addition*, *withdrawal*, *closing* for the WEG, and the unit's share computed by MEA;
+- printed apart and **not** stored here: the WEG's bank accounts (the WEG's books, out of scope, plan §0) and the annex on household-related services (§ 35a EStG; Phase 7/9 with the tenant's statement).
+
+The statement never creates cash and never re-splits a confirmed split (BR-WEG-007, ADR-037); its ledger effects are VC-6-04's (§51).
+
+### Routes
+
+```text
+POST /api/v1/weg-memberships/{membershipId}/annual-statements      (VC-6-03, §50)
+GET  /api/v1/weg-memberships/{membershipId}/annual-statements      (VC-6-03, §50)
+GET  /api/v1/weg-annual-statements/{statementId}                   (VC-6-03, §50)
+PUT  /api/v1/weg-annual-statements/{statementId}                   (VC-6-03, §50; DRAFT only)
+POST /api/v1/weg-annual-statements/{statementId}/confirm           (VC-6-03, §50)
+POST /api/v1/weg-annual-statements/{statementId}/void              (VC-6-03, §50; DRAFT only)
+```
+
+The earlier stubs (`POST /weg-associations/{id}/annual-statements`, `POST /weg-cost-lines/{id}/classify`) are superseded: a statement hangs off a membership (P6-D5), and a line's classification is part of the statement's content while `DRAFT`. A CSV import and OCR stay out of scope (WF-OPEN-005).
+
+### The statement
+
+- **Domain owner:** WEG. **Authorization:** as §49.2.
+- **Lifecycle (P6-D5, BR-WEG-008):**
+  - `DRAFT`: entered and editable (`PUT` replaces the content as a whole);
+  - `CONFIRMED`: frozen; at most one per membership and financial year;
+  - `SUPERSEDED`: a corrected statement confirmed with `supersedes` naming it; it stays readable;
+  - `VOID`: from `DRAFT` only (a wrong draft). A `CONFIRMED` statement is never voided; a correction supersedes it.
+- **Header fields:** `membershipId`; `financialYear` (the Wirtschaftsjahr, as §49.5); `periodFrom` and `periodUntil` (the "Nutzungszeitraum": inside the financial year and the membership's period, e.g. part of the year after a purchase); `documentDate` (optional); `resolutionDate` and `dueDate` (optional, § 28 Abs. 2–3 WEG); `supersedes` (optional, a `CONFIRMED` statement of the same membership and year); `sourceReferences`, `notes` as §49.2.
+- **Cost lines** (1–200; data-model §31), each:
+  - `position` (unique), `account` (1–200, as printed), `group`: `RECOVERABLE` | `NON_RECOVERABLE` (the printed group);
+  - `allocationKey` (1–100, as printed); `allocationTotal` and `allocationShare` (optional decimals with up to 3 places, `0 ≤ share ≤ total`, as the MEA, §49.2);
+  - `totalAmount` and `unitShare` (Money, signed: a credit line such as an income is negative);
+  - `classification`: `RECOVERABLE` | `NON_RECOVERABLE` | `RESERVE` (P6-D5), optional on input. Without it, DE takes the classification of the line with the same `account` in the membership's last `CONFIRMED` statement of an earlier year (P6-D8), else the printed `group`. The default is **resolved on create and replace and stored with its source** (`classificationSource`: `USER`, `PREVIOUS_STATEMENT` or `PRINTED_GROUP`), and frozen with the statement: a statement of an earlier year confirmed later never changes it, so §51's `byClassification` stays what was confirmed (review on #148).
+- **Totals as printed** (Money): `recoverableSubtotal`, `nonRecoverableSubtotal`, `totalCosts` (the unit's); `hausgeldRequested`, `hausgeldPaid`; `reserveRequested`, `reservePaid` (optional: some statements print no reserve block); `settlementPeak` (the Abrechnungsspitze, signed: > 0 a back-payment, < 0 a credit); `settlementResult` (the Abrechnungsergebnis, signed, optional).
+- **Reserve section** (optional, BR-WEG-009, ADR-018): `source`: `ANNUAL_STATEMENT` | `ASSET_REPORT` (§ 28 Abs. 4 WEG); `lines` (up to 20), each `{ position, description (1–200), kind: OPENING | CONTRIBUTION | INTEREST | WITHDRAWAL | OTHER, opening, addition, withdrawal, closing }` for the WEG (Money, any of them `null` where not printed); `unitShareOpening`, `unitShareClosing` (Money or `null`). Nothing is estimated: what is not printed stays `null`. From VC-7-03 a line of kind `WITHDRAWAL` takes an optional `date` inside the period (§58B), the date of the withdrawal for its tax year.
+
+### The statement's own check (flags, never refusals; the printed statement wins, BR-WEG-006)
+
+- `LINES_DIFFER_FROM_SUBTOTAL` with `details.group`, `details.lines`, `details.printed`: the `unitShare` of a group's lines does not sum to its subtotal;
+- `SUBTOTALS_DIFFER_FROM_TOTAL` with `details.subtotals`, `details.printed`: `recoverableSubtotal` + `nonRecoverableSubtotal` ≠ `totalCosts`;
+- `SETTLEMENT_DIFFERS` with `details.derived`, `details.printed`: `totalCosts` − `hausgeldRequested` ≠ `settlementPeak`;
+- `RESULT_DIFFERS` with `details.derived`, `details.printed`: `totalCosts` − `hausgeldPaid` ≠ `settlementResult` (when printed);
+- `LINE_SHARE_DIFFERS` with `details.position`, `details.derived`, `details.printed`: with both quantities given and `allocationTotal` > 0, `totalAmount` × `allocationShare` / `allocationTotal`, rounded half-up (for a negative line half away from zero), differs from `unitShare` by more than one cent;
+- `RESERVE_DIFFERS` with `details.position`, `details.derived`, `details.printed`: a reserve line's `opening` + `addition` − `withdrawal` ≠ `closing`; only where `opening` and `closing` are printed (an unprinted `addition` or `withdrawal` counts as 0, nothing else is estimated);
+- `CLASSIFIED_AGAINST_GROUP` with `details.positions`: lines whose `classification` is not their printed `group` (e.g. a reserve contribution printed among the costs); informative.
+- All amounts compare exactly in cents; the flags are derived on read, never stored.
+
+### Commands
+
+- **Create** (`POST …/annual-statements`, `201`, `Idempotency-Key` scope `weg-annual-statement.create`): a `DRAFT` with the content above.
+  - **Order of checks:** `400` (the body; positions unique, `DUPLICATE`; `periodUntil` before `periodFrom`, `INVALID_RANGE`; quantities as decimals with at most 12 integer digits and 3 places, `allocationShare` above `allocationTotal` `OUT_OF_RANGE`) → membership `404` → `400 OUT_OF_RANGE` at `periodFrom`/`periodUntil` outside the financial year (it needs the WEG's start month) → `409 MEMBERSHIP_NOT_ACTIVE` → `422 STATEMENT_OUTSIDE_MEMBERSHIP` (the period not inside the membership's) → `supersedes` unknown, of another membership or year, or not `CONFIRMED` → `422 INVALID_SUPERSEDES` with `details.reason` (`NOT_FOUND`, `OTHER_MEMBERSHIP`, `OTHER_YEAR`, `NOT_CONFIRMED`) and `details.supersedes`.
+  - Several `DRAFT`s of one year are allowed (e.g. a draft and its correction).
+- **Replace** (`PUT /weg-annual-statements/{id}`, `If-Match`): the whole content again, as on create; only while `DRAFT`, else `409 CONFLICT` with `reason = "STATEMENT_NOT_DRAFT"`; the same content is a `200` no-op.
+- **Confirm** (`POST …/confirm`, `If-Match`, empty body):
+  - `DRAFT` → `CONFIRMED`; a `CONFIRMED` statement is a `200` no-op; `SUPERSEDED` or `VOID` → `409 STATEMENT_NOT_DRAFT`;
+  - with `supersedes`: the named statement becomes `SUPERSEDED` in the same transaction (it must still be `CONFIRMED`, else `422 INVALID_SUPERSEDES`);
+  - without it, another `CONFIRMED` statement of the membership and year → `409 CONFLICT` with `reason = "STATEMENT_EXISTS"` and `details.statementId` (supersede it instead);
+  - the flags do not block a confirm.
+- **Void** (`POST …/void`, `{ reason }`): `DRAFT` → `VOID`; a no-op once `VOID`; `CONFIRMED` or `SUPERSEDED` → `409 STATEMENT_NOT_DRAFT`.
+- **AuditRecords:** `CREATED`, `REPLACED` (with the changed header fields and the line count), `CONFIRMED` (with `supersedes`), `SUPERSEDED` (on the old one, with the new id), `VOIDED`; on the membership `ANNUAL_STATEMENT_ADDED`.
+
+### Reads
+
+- `GET /weg-annual-statements/{id}` with `ETag`: the statement, its lines, its reserve section, `flags`, and the derived sums per classification (`byClassification: { RECOVERABLE, NON_RECOVERABLE, RESERVE }`, the lines' `unitShare` summed), which §51 builds on.
+- `GET /weg-memberships/{id}/annual-statements`: paged, ordered by `financialYear`, then `createdAt`, then id; filters `status`, `financialYear`; lines left out of the list (the single read carries them).
+
+### Rules this adds elsewhere
+
+- **Membership end and void (§49.2):** a statement that is not `VOID` whose period lies outside what would remain → `409 CONFLICT` with `reason = "MEMBERSHIP_HAS_STATEMENTS"` and `details.statementIds`, after `MEMBERSHIP_HAS_PLANS`; `weg_membership_guard` (0041) gains the check.
+- **WEG amend (§49.1):** `WEG_HAS_YEARS` also for a statement that is not `VOID`.
+
+### In the database (migration 0042)
+
+- `weg_annual_statement`: the header and totals (Money `numeric`, scale ≤ 2, `EUR`), the membership by composite foreign key, `status`, `supersedes_id` (self-reference, same membership), `superseded_by_id`, the void fields, `reserve` (`jsonb`, nullable, shape checked by the API), `version`; a partial unique index `(membership_id, financial_year) WHERE status = 'CONFIRMED'`.
+- `weg_statement_cost_line`: one row per line (`statement_id`, `position` unique per statement, the fields above, quantities `numeric(15,3)`), so §51's per-class sums are SQL; Realm by composite foreign key.
+- **Guards:**
+  - `weg_annual_statement_membership` (before insert): writes the PropertyReference first, then the WEG (a no-op, reading `financial_year_start_month` under that lock; as §49.5's plan, review on #147/#148), then needs the membership `ACTIVE` and the period inside it and inside the financial year. The repository's create takes the same locks in the same order (unit → WEG → membership `FOR UPDATE`);
+  - `weg_annual_statement_frozen`: content changes only while `DRAFT`; the steps `DRAFT` → `CONFIRMED` | `VOID`, `CONFIRMED` → `SUPERSEDED` (only with `superseded_by_id` set); `version` + 1; P3-D8's no-op passes; no delete;
+  - `weg_annual_statement_successor` (a constraint trigger, deferred to commit; review on #150): a `SUPERSEDED` statement's successor is `CONFIRMED` (or superseded itself since), so neither a void of the successor nor a commit without its confirm leaves the year without a valid statement;
+  - `weg_statement_cost_line_frozen`: lines are inserted, changed or deleted only while their statement is `DRAFT`;
+  - the confirm writes the superseded statement first, then the new one (id order is not used: the old one is always locked first), so a second confirm superseding the same statement waits and is refused.
+
+### Concurrency (RC and RR, each with a counter-check)
+
+- **Two confirms for one membership and year:** the partial unique index; the loser answers `STATEMENT_EXISTS` (RC, the repository maps the index's violation) or fails on the index (RR: `23505`, a unique violation rather than a serialisation failure; never two `CONFIRMED`).
+- **Two confirms superseding the same statement:** they serialise on it; the second sees `SUPERSEDED` (`INVALID_SUPERSEDES`).
+- **Statement create against membership end or void:** serialise on the unit, as §49.5.
+- **Statement create against a WEG amend of `financialYearStartMonth`:** serialise on the WEG row; under RC the later one sees the other (`OUT_OF_RANGE` at `periodFrom`, or `WEG_HAS_YEARS`), under RR it fails to serialise. Counter-check: the WEG read instead of written lets an amend and a create commit side by side (review on #148).
+- **Replace against confirm:** they serialise on the statement row; the one that waited sees the other (`412` or `STATEMENT_NOT_DRAFT`).
+
+### Tests (VC-6-03)
+
+- **Domain:** every flag with its details, exact in cents and with signed lines; the classification fallback (user, previous statement, printed group); the lifecycle steps.
+- **Repository and schema:** the order of checks; replace, confirm, supersede, void, with their AuditRecords; every guard past the repository; `down` (under `MIGRATION_ADVISORY_LOCK`); concurrency as above.
+- **API:** every `400`; the error mapping; the DTOs with Money and flags.
+- **End to end:** a statement entered from the structure of the real Einzelabrechnung (two groups, MEA and unit keys, Hausgeld and reserve blocks, a credit as Abrechnungsspitze, the reserve development), confirmed; a corrected one superseding it; the classification proposed from the previous year; Realm isolation on every §50 route.
+
+---
+
+# 51. WEG Statement Ledger Effects (VC-6-04, implemented: migration 0043)
+
+Decision P6-D6 (DF-013). A statement never creates cash and never re-splits a confirmed split (BR-WEG-007, ADR-037). Its ledger effects are three reads and one link:
+1. **the comparison** of the year's counted advances with the statement's actual costs, per class (a read);
+2. **the settlement payment**: its split names the statement (`wegAnnualStatementId`), and a proposal computes those splits (a link and a read);
+3. **the reserve withdrawals** with the unit's share, for Phase 7 (part of the comparison read; nothing is booked, as the owner paid no cash for them).
+
+### Routes
+
+```text
+GET /api/v1/weg-annual-statements/{statementId}/comparison                     (VC-6-04, §51)
+GET /api/v1/transactions/{transactionId}/settlement-proposal?statementId=…      (VC-6-04, §51)
+PUT /api/v1/transactions/{id}/splits                     (wegAnnualStatementId: VC-6-04, §51; also correct and reverse)
+```
+
+### The classes and their signs
+
+- **The three classes** are §50's: `RECOVERABLE`, `NON_RECOVERABLE`, `RESERVE`. The split categories map to them one to one: `WEG_RECOVERABLE` → `RECOVERABLE`, `WEG_NON_RECOVERABLE` → `NON_RECOVERABLE`, `WEG_RESERVE_CONTRIBUTION` → `RESERVE`.
+- **Signs:** a split on an `OUTFLOW` counts positive (the owner paid), on an `INFLOW` negative (the owner got money back). Every derived amount is signed Money and exact in cents.
+
+### The comparison (`GET /weg-annual-statements/{id}/comparison`)
+
+- **Which statements:** a `CONFIRMED` or `SUPERSEDED` one. A `DRAFT` or `VOID` one → `409 CONFLICT` with `reason = "STATEMENT_NOT_CONFIRMED"` and `details.status`. Unknown or of another Realm → `404`.
+- **paid, per class:** the counted WEG splits of the statement's unit (the membership's PropertyReference). They count as cash counts everywhere (§47.2): splits on **current** Transactions (`CONFIRMED` or `RECONCILED`, not a reversal), with a booking date inside the statement's period (`periodFrom`–`periodUntil`), **not** naming a statement (a settlement is not an advance) and, from VC-6-05, not naming a Sonderumlage. A correction of a counted split moves them on read.
+- **actual, per class:** the statement's `byClassification` (§50, the lines' `unitShare` by stored classification). For `RESERVE`, plus the printed `reserveRequested` (`0.00` when not printed): the reserve advance owed for the year is the owner's reserve cost of the year (P6-D3). **But only when no line is classified `RESERVE`** (review on #151): a reserve contribution printed among the costs and in the reserve block would count twice; then the lines are the reserve's actual, and the flag `RESERVE_COUNTED_TWICE` with `details.lines` and `details.printed` shows the choice.
+- **difference, per class:** `actual − paid`.
+- **The advances:**
+  - `requested`: `hausgeldRequested` + the reserve advance added to `RESERVE`'s actual above (`reserveRequested`, or `0.00` when not printed or when lines are classified `RESERVE`);
+  - `counted`: the sum of paid over the three classes;
+  - `unpaidAdvances`: `requested − counted` (signed: < 0 when more was counted than requested).
+- **The identity (P6-D6):** `Σ difference = settlementPeak + unpaidAdvances`, exactly, whenever the lines sum to `totalCosts` (§50's `LINES_DIFFER_FROM_SUBTOTAL` and `SUBTOTALS_DIFFER_FROM_TOTAL` absent). Derivation: Σ actual = totalCosts + the reserve advance added, Σ paid = counted, settlementPeak = totalCosts − hausgeldRequested. When it does not hold, the flag `PEAK_IDENTITY_DIFFERS` with `details.derived` (Σ difference − unpaidAdvances) and `details.printed` (settlementPeak). The printed statement wins (BR-WEG-006): nothing is refused.
+- **The settlement:**
+  - `settledBy`: the current splits naming this statement **or a statement it supersedes, transitively** (a superseding statement takes over, P6-D6), one entry per Transaction and statement `{ transactionId, statementId, bookingDate, amount }` (its splits summed, signed as above), by booking date, then transaction id;
+  - `settled`: their sum; `open`: `settlementPeak − settled`;
+  - flag `SETTLED_AGAINST_SUPERSEDED` with `details.transactionIds` when one of them names an older statement of the chain.
+  - On a `SUPERSEDED` statement the comparison shows its own figures and only the splits naming it or its predecessors, with the flag `SUPERSEDED` and `details.supersededBy`.
+- **The reserve withdrawals:** the reserve section's lines of kind `WITHDRAWAL` with a printed `withdrawal`, each `{ position, description, withdrawal, unitShare }`. `unitShare` is the WEG's withdrawal × the membership's MEA (`numerator / denominator`), rounded half-up to the cent. They are not booked: Phase 7 classifies each one (Erhaltungsaufwand or Herstellungskosten, BFH IX R 19/24), as the source `WEG_RESERVE_WITHDRAWAL` named by the statement and the line's `position` (VC-7-03, §58B); from VC-7-03 each item also carries the line's `date` (or `null`). A section of source `ASSET_REPORT` gives them too.
+- **More flags** (informative, never refusals):
+  - `PAID_DIFFERS_FROM_PRINTED` with `details.block` (`HAUSGELD`: paid of `RECOVERABLE` + `NON_RECOVERABLE` against `hausgeldPaid`; `RESERVE`: paid of `RESERVE` against `reservePaid`, when printed), `details.counted` and `details.printed`: a missing import or a split in the wrong year shows here;
+  - `UNCOUNTED_WEG_SPLITS` with `details.transactionIds`: WEG splits of the unit in the period on Transactions that are not counted yet (`IMPORTED`, `UNREVIEWED`, `CLASSIFIED`), so the user sees what confirming would add.
+- **Response:** `{ statementId, membershipId, propertyReferenceId, financialYear, periodFrom, periodUntil, status, classes: { RECOVERABLE | NON_RECOVERABLE | RESERVE: { paid, actual, difference } }, advances: { requested, counted, unpaidAdvances }, settlementPeak, settlement: { settledBy, settled, open }, reserveWithdrawals, flags }`. One `REPEATABLE READ READ ONLY` snapshot; no `ETag` (a derived read, as §47.3).
+
+### `wegAnnualStatementId` on a split
+
+`PUT /api/v1/transactions/{id}/splits` (§33.2) accepts `wegAnnualStatementId`, `correct` accepts it in `replacement.splits` (§35.2), and a reversal mirrors it. Every split in a response carries it (`null` without one), as do the Transaction reads (§30).
+
+- **Rules for a split with `wegAnnualStatementId`:**
+  - **Not with a Loan or a deposit:** with `loanId` or `securityDepositId` it is `400`, code `NOT_ALLOWED_WITH_WEG_STATEMENT` at `splits.<i>.loanId` or `splits.<i>.securityDepositId`.
+  - **The unit:** it needs a `propertyReferenceId` (else §49.3's `422 NO_WEG_MEMBERSHIP` with `reason = "NO_UNIT"`, unchanged).
+  - **The statement:** of the caller's Realm, else `404 NOT_FOUND` with `details.wegAnnualStatementId`, for the first such split in position order.
+  - **Category and unit:** the category is one of the three WEG categories above, else `422 INVALID_WEG_STATEMENT_SPLIT` with `details.position` and `details.reason = "CATEGORY"`; the `propertyReferenceId` is the statement's membership's unit, else the same with `details.reason = "UNIT"`.
+  - **Current:** the statement is `CONFIRMED`, else `409 CONFLICT` with `reason = "STATEMENT_NOT_CURRENT"`, `details.wegAnnualStatementId`, `details.status` and, for a `SUPERSEDED` one, `details.supersededBy`. A settlement is booked against the statement in force; one booked earlier keeps naming its statement (P6-D6, and the comparison's flag above).
+  - **Either direction:** a back-payment is an `OUTFLOW`, a refund an `INFLOW`, in the same categories (P6-D6 (2)); its tax effect is Phase 7's (checklist A10).
+  - **No date rule of its own, and an exemption from §49.3's:** a statement arrives after its year, often after a sale. A split naming a statement is checked against the statement's membership (above), **not** against a membership on the booking date. §49.3's `NO_MEMBERSHIP` therefore does not apply to it, and neither does 0041's booking-date guard on amend (`ledger_transaction_weg_booking_date`). On the other side, such a split does not hold the membership either (review on #152): an end or void of the membership leaves settlement splits out of `MEMBERSHIP_HAS_SPLITS` (repository and `weg_membership_guard`); the statement holds its period through `MEMBERSHIP_HAS_STATEMENTS`, and the settlement hangs off it.
+- **Order of checks** (§49.3's, extended): steps 1–4 unchanged (with `NOT_ALLOWED_WITH_WEG_STATEMENT` among the `400`s); step 5: `NO_UNIT` for any WEG split, then `NO_MEMBERSHIP` for a WEG split **without** a statement; step 6: statement `404` → `INVALID_WEG_STATEMENT_SPLIT` (`CATEGORY`, then `UNIT`) → `STATEMENT_NOT_CURRENT`, each for the first split in position order.
+- **A reversal is exempt** from step 6's `STATEMENT_NOT_CURRENT` (it mirrors its original's splits, whose statement may have been superseded since); 0014's mirror compares `weg_annual_statement_id` too, so a reversal cannot drop or change it. A **replacement** follows the rules: a copied split naming a since superseded statement is refused, and the client names the current one.
+- **Same set again** (§33.2's no-op): `wegAnnualStatementId` is part of the comparison; changing it is a change (`SPLITS_REPLACED`), refused once the Transaction is frozen. A confirmed settlement is corrected with `correct`.
+- **The statement's lifecycle:** a statement that splits name is `CONFIRMED` or `SUPERSEDED`; neither is ever voided (§50), so no new refusal is needed there. Superseding it is allowed; the splits keep naming it.
+
+### The settlement proposal (`GET /transactions/{id}/settlement-proposal?statementId=`)
+
+A read, never a write; the client applies it through `PUT …/splits`, as §49.6.
+
+- **Order of checks:** `400` (`statementId` missing or malformed) → Transaction `404` → statement `404` → the Transaction is an unconfirmed one (`IMPORTED`, `UNREVIEWED`, `CLASSIFIED`), else `409 CONFLICT` with `reason = "NOT_PROPOSABLE"` (as §49.6) → the statement is `CONFIRMED`, else `409 STATEMENT_NOT_CURRENT` (as above) → `settlementPeak` ≠ 0, else `409 CONFLICT` with `reason = "NOTHING_TO_SETTLE"` → the direction fits the sign (`OUTFLOW` for a back-payment, `INFLOW` for a refund), else `422 SETTLEMENT_DIRECTION_MISMATCH` with `details.expected`.
+- **The splits:** the amount A of the Transaction is split over the two Hausgeld classes, `RECOVERABLE` and `NON_RECOVERABLE` (the Abrechnungsspitze settles the Hausgeld; the reserve is printed apart, §50), by the comparison's differences:
+  - the classes whose difference has the payment's sign (> 0 for an `OUTFLOW`, < 0 for an `INFLOW`) take A in proportion to their differences' magnitudes, each rounded half-up, the rest on the larger part (the first of equals); a share of 0 is left out;
+  - when neither has the payment's sign, A goes to `NON_RECOVERABLE` with the flag `NO_MATCHING_DIFFERENCE` (never claimed recoverable without a reason, as §49.5's `NO_COST_GROUPS`);
+  - each split names the statement and the statement's unit.
+- **Flags:** `AMOUNT_DIFFERS_FROM_PEAK` with `details.difference` (A − |settlementPeak|) when A is not the Abrechnungsspitze; `MIXED_DIFFERENCES` when the two Hausgeld classes' differences have opposite signs (the proposal then puts A on the classes of the payment's sign only); `ALREADY_SPLIT` (the Transaction has splits); `ALREADY_SETTLED` with `details.transactionIds` (current splits already name this statement or a predecessor).
+- **Response:** `{ transactionId, statementId, amount, direction, settlementPeak, splits: [{ financialCategoryCode, propertyReferenceId, wegAnnualStatementId, amount }], flags }`. One `REPEATABLE READ READ ONLY` snapshot.
+
+### Concurrency and locks (P6-D9)
+
+- **Lock order Transaction → PropertyReference → statement.** A split write with a statement locks the Transaction (§34.2), writes the unit (§49.3's no-op), then **writes** the statement row (P3-D8's no-op, `RETURNING status`), statements in id order, and checks. A REPEATABLE READ writer that read a stale `CONFIRMED` therefore fails to serialise instead of passing a share lock.
+- **Statement writers:** create and replace lock unit → WEG → membership → statement (§50); confirm locks the superseded statement, then its successor, and never a unit or a Transaction. No path locks a statement before a Transaction or a unit, so no cycle arises.
+- **A settlement write against the confirm that supersedes its statement:** they serialise on the old statement row. Under RC the later one sees the other (`STATEMENT_NOT_CURRENT`, or the successor confirmed after the split, which then counts in its `settledBy` with `SETTLED_AGAINST_SUPERSEDED`); under RR the later writer fails to serialise.
+- **The reads** are one RR read-only snapshot each.
+
+### In the database (migration 0043)
+
+- **`transaction_split.weg_annual_statement_id`:** `uuid`, composite foreign key `(weg_annual_statement_id, mre_realm_id)` to `weg_annual_statement (id, mre_realm_id)` (0042's realm key), an index, and `CHECK (weg_annual_statement_id IS NULL OR (property_reference_id IS NOT NULL AND loan_id IS NULL AND security_deposit_id IS NULL))`.
+- **`transaction_split_weg`** (0041) is replaced: a split naming a statement skips the booking-date membership check (it still writes the unit first). `down` restores 0041's body. **`ledger_transaction_weg_booking_date`** and **`weg_membership_guard`** (0041) likewise skip splits naming a statement (the latter: review on #152).
+- **`transaction_split_weg_statement`** (before insert or update, only with `weg_annual_statement_id`; fires after `transaction_split_weg` by name): writes the unit (no-op), then the statement (no-op `RETURNING status, membership_id`); refuses a category outside the three, a unit other than the membership's (`(INVALID_WEG_STATEMENT_SPLIT)`), and a statement that is not `CONFIRMED` unless the Transaction is a reversal (`(STATEMENT_NOT_CURRENT)`). 0042's `weg_annual_statement_frozen` lets the no-op pass (P3-D8). A test checks the trigger order in `pg_trigger`.
+- **0014's mirror** compares `(category, PropertyReference, loan_id, security_deposit_id, weg_annual_statement_id, amount, currency)`.
+- Not in the database: the order of checks (the API), the comparison and the proposal (reads).
+
+### Tests (VC-6-04)
+
+- **Domain:** the comparison's classes, signs and identity (exact, with a refund, with reserve not printed, with more counted than requested); `PEAK_IDENTITY_DIFFERS`; the withdrawals' unit share and its rounding; every proposal case (both classes of the sign, one, none, mixed, an amount off the peak).
+- **Repository and schema:** what counts (status, reversal, period, settlement and other units excluded); the chain of superseded statements in `settledBy`; every split rule and its order; the exemption from §49.3's date rules; the reversal's mirror and exemption; every guard past the repository and its trigger order; `down` (under `MIGRATION_ADVISORY_LOCK`).
+- **Concurrency**, RC and RR, each with a counter-check: a settlement write against the confirm superseding its statement, both orders; RR with the statement read instead of written.
+- **API:** every `400`; the error mapping; the comparison and proposal DTOs.
+- **End to end:** a year of the two debits of F5 split by proposal and confirmed (§49.6), a confirmed statement with a credit as Abrechnungsspitze, the comparison whose differences sum to it plus the unpaid advances, the refund split by proposal and confirmed, naming the statement; a corrected statement superseding it, whose comparison counts the refund with `SETTLED_AGAINST_SUPERSEDED`; Realm isolation on both reads and on the split.
+
+---
+
+# 51A. WEG Special Assessment (Sonderumlage) (VC-6-05, implemented: migration 0044)
+
+Decision P6-D7 (data-model §32, `docs/germany/weg.md` §5.3, checklist C6). A Sonderumlage is a resolution of the WEG that the owner pays on top of the Hausgeld, in one sum or in instalments. Like the reserve contribution it is money given to the WEG, not yet the owner's expense: what counts for tax is when and for what the WEG uses it (BFH IX R 19/24). So DE records the resolution, the payments (counted cash, never stored amounts) and, later, the use.
+
+### Routes
+
+```text
+POST /api/v1/weg-memberships/{membershipId}/special-assessments          (VC-6-05, §51A)
+GET  /api/v1/weg-memberships/{membershipId}/special-assessments          (VC-6-05, §51A)
+GET  /api/v1/weg-special-assessments/{assessmentId}?asOf=                (VC-6-05, §51A)
+POST /api/v1/weg-special-assessments/{assessmentId}/amend                (VC-6-05, §51A)
+PUT  /api/v1/weg-special-assessments/{assessmentId}/uses                 (VC-6-05, §51A)
+POST /api/v1/weg-special-assessments/{assessmentId}/void                 (VC-6-05, §51A; unreferenced only)
+PUT  /api/v1/transactions/{id}/splits                     (wegSpecialAssessmentId: VC-6-05, §51A; also correct and reverse)
+```
+
+### The assessment
+
+- **Domain owner:** WEG. **Authorization:** as §49.2. One membership (the unit's), Realm by composite foreign key.
+- **Fields:** `description` (1–200, as resolved); `resolutionDate` (inside the membership's period); `purpose`: `MAINTENANCE` | `MODERNISATION` | `LIQUIDITY` | `OTHER` (as resolved; not the tax meaning); `totalAmount` (the WEG's total, Money ≥ 0, optional); `unitShare` (the unit's share, Money > 0); `instalments` (1–24, each `{ position, dueDate, amount }`, amounts > 0, due dates strictly increasing, the amounts summing to `unitShare` exactly, else `400` with `INSTALMENTS_DO_NOT_SUM` at `instalments`); `sourceReferences`, `notes` as §49.2.
+- **Lifecycle:** stored `ACTIVE` → `VOID`. `SETTLED` is derived on read (below), never stored, so a correction of a payment moves it at once (as P5-D2).
+- **Uses** (P6-D7: what the WEG actually spent the money on; optional, added later): up to 50, each `{ position, date, description (1–200), unitShare (Money > 0) }`, replaced as a whole by `PUT …/uses` while not `VOID`. They are Phase 7's input and never booked. From VC-7-03 each use is a source of a classification, named by the assessment and its `position` (§58B); a replace that changes a classified use's date or unit share makes that classification stop counting.
+
+### Commands
+
+- **Create** (`POST …/special-assessments`, `201`, `Idempotency-Key` scope `weg-special-assessment.create`). **Order of checks:** `400` → membership `404` → `409 MEMBERSHIP_NOT_ACTIVE` → `422 ASSESSMENT_OUTSIDE_MEMBERSHIP` (`resolutionDate` outside the membership's period, with `details.validFrom`, `details.validUntil`). The locks of every membership writer (unit, then the membership `FOR UPDATE`, §50).
+- **Amend** (`POST …/amend`, `If-Match`): `description`, `purpose`, `totalAmount`, `unitShare`, `instalments`, `notes`, `sourceReferences`; the same `400`s as create, judged on the result; `VOID` → `409 CONFLICT` with `reason = "ASSESSMENT_NOT_ACTIVE"`; the same values → `200` no-op. `resolutionDate` and the membership never change (void and create anew). A new `unitShare` below what was already paid is allowed: the read shows the overpayment (`outstanding` < 0, flag below).
+- **Uses** (`PUT …/uses`, `If-Match`): the whole list again; `VOID` → `409 ASSESSMENT_NOT_ACTIVE`; the same list → `200` no-op.
+- **Void** (`POST …/void`, `{ reason }`): a no-op once `VOID`; refused while any split names the assessment, a reversal's included and on a Transaction of any status → `409 CONFLICT` with `reason = "ASSESSMENT_HAS_SPLITS"` and `details.transactionIds` (as §47.2's `DEPOSIT_HAS_SPLITS`).
+- **AuditRecords:** `CREATED`, `AMENDED` (changed fields), `USES_REPLACED` (count), `VOIDED`; on the membership `SPECIAL_ASSESSMENT_ADDED`.
+
+### `wegSpecialAssessmentId` on a split
+
+`PUT …/splits` accepts `wegSpecialAssessmentId`, `correct` accepts it in `replacement.splits`, a reversal mirrors it (0014), and every split in a response carries it (`null` without one).
+
+- **The category `WEG_SPECIAL_ASSESSMENT`** (seeded by the migration, `category_type = WEG_FUNDS`, P6-D3) joins the WEG categories of §49.3: its splits name their unit (`NO_UNIT`) and, without an assessment, need a membership on the booking date (`NO_MEMBERSHIP`). It maps to none of §51's classes: a Sonderumlage is neither an advance nor a cost of the statement.
+- **Rules for a split with `wegSpecialAssessmentId`:**
+  - **Alone:** with `loanId`, `securityDepositId` or `wegAnnualStatementId` it is `400`, code `NOT_ALLOWED_WITH_WEG_ASSESSMENT` at that field.
+  - **The assessment:** of the caller's Realm, else `404 NOT_FOUND` with `details.wegSpecialAssessmentId`.
+  - **Category and unit:** the category is `WEG_SPECIAL_ASSESSMENT`, else `422 INVALID_WEG_ASSESSMENT_SPLIT` with `details.position` and `details.reason = "CATEGORY"`; the `propertyReferenceId` is the assessment's unit, else the same with `details.reason = "UNIT"`.
+  - **Not `VOID`:** else `409 CONFLICT` with `reason = "ASSESSMENT_NOT_ACTIVE"` (a reversal is exempt).
+  - **Either direction:** a payment is an `OUTFLOW`, a refund by the WEG an `INFLOW`.
+  - **No date rule of its own:** as §51's settlements, a split naming an assessment is checked against the assessment's membership, not against a membership on the booking date (an instalment can fall due after a sale).
+  - A `WEG_SPECIAL_ASSESSMENT` split **without** an assessment stays allowed; it counts for none.
+- **Order of checks:** §51's, then step 7: assessment `404` → `INVALID_WEG_ASSESSMENT_SPLIT` (`CATEGORY`, then `UNIT`) → `ASSESSMENT_NOT_ACTIVE`, each for the first split in position order. Reversal and replacement as §51.
+- **Same set again:** `wegSpecialAssessmentId` is part of the comparison.
+
+### Reads (derived, as P5-D2)
+
+- **The cash that counts:** splits naming the assessment on current Transactions (`CONFIRMED` or `RECONCILED`, not a reversal), signed (`OUTFLOW` +, `INFLOW` −), by booking date.
+- `GET /weg-special-assessments/{id}?asOf=` (default: today, Europe/Berlin) with `ETag`: the assessment, its instalments and uses, and
+  - `paid` (the sum of the cash that counts), `outstanding` (`unitShare − paid`, signed), `payments` (`{ transactionId, bookingDate, amount }`);
+  - per instalment `covered` (Money): the paid amount allocated to the instalments in due order (first due, first covered), and `overdue` (true when `dueDate < asOf` and not fully covered);
+  - `status`: `VOID` as stored; otherwise `SETTLED` when `outstanding ≤ 0`, else `ACTIVE`;
+  - flags: `OVERPAID` with `details.amount` (`outstanding` < 0), `USES_EXCEED_PAID` with `details.uses`, `details.paid` (the uses' sum above `paid`), `UNCOUNTED_PAYMENTS` with `details.transactionIds` (splits naming it on Transactions not yet counted).
+- `GET /weg-memberships/{id}/special-assessments`: paged, by `resolutionDate`, then `createdAt`, then id; filter `status` (the derived one) and `purpose`; the same figures per item, uses and payments left out.
+
+### Rules this adds elsewhere
+
+- **Membership end and void (§49.2):** an assessment that is not `VOID` whose `resolutionDate` lies outside what would remain → `409 CONFLICT` with `reason = "MEMBERSHIP_HAS_ASSESSMENTS"` and `details.assessmentIds`, after `MEMBERSHIP_HAS_STATEMENTS`. Its splits are not checked by booking date (they follow the assessment), so they do not hold the membership on their own.
+- **WEG amend (§49.1), refined:** a Sonderumlage is filed by its resolution date, not by financial year, so it does **not** hold `financialYearStartMonth` (`WEG_HAS_YEARS` stays with plans and statements). §49.1's note is corrected accordingly.
+- **§51's comparison:** unchanged in effect; the Sonderumlage's category maps to no class, so its splits are never advances (the "not naming a Sonderumlage" of §51 holds by the category).
+
+### Concurrency and locks (P6-D9)
+
+- **Lock order Transaction → PropertyReference → assessment**, as §51's statement: a split write with an assessment writes the unit (no-op), then the assessment row (no-op `RETURNING status`), assessments in id order after statements.
+- **Assessment writers:** create locks unit → membership; amend, uses and void lock the assessment row only and read splits after the lock. No path locks an assessment before a Transaction or a unit.
+- **Void against a split write:** they serialise on the assessment row; under RC the later one sees the other (`ASSESSMENT_HAS_SPLITS` or `ASSESSMENT_NOT_ACTIVE`), under RR it fails to serialise. Counter-check: the split trigger reading the assessment instead of writing it.
+
+### In the database (migration 0044)
+
+- **The category** `WEG_SPECIAL_ASSESSMENT` (`Sonderumlage`, `WEG_FUNDS`); `down` removes it only while no split uses it.
+- **`weg_special_assessment`:** the fields above, Money `numeric` with scale ≤ 2, `instalments` and `uses` as `jsonb` arrays (shape checked by the API, lengths by CHECK), `status` `ACTIVE`/`VOID` with the void fields, `version`; the membership by composite foreign key; guards: `weg_special_assessment_membership` (before insert: unit, then membership `ACTIVE`, the resolution date inside), `weg_special_assessment_frozen` (membership, resolution date and creation never change; `VOID` final; `version` + 1; the no-op passes; no delete), `weg_special_assessment_void_unreferenced`.
+- **`transaction_split.weg_special_assessment_id`:** composite foreign key, an index, `CHECK (weg_special_assessment_id IS NULL OR (property_reference_id IS NOT NULL AND loan_id IS NULL AND security_deposit_id IS NULL AND weg_annual_statement_id IS NULL))`.
+- **The WEG category lists** of `transaction_split_weg`, `ledger_transaction_weg_booking_date` and `weg_membership_guard` gain `WEG_SPECIAL_ASSESSMENT`; splits naming an assessment take the exemption of §51's settlements. `down` restores 0043's and 0041's bodies.
+- **`transaction_split_weg_assessment`** (after `transaction_split_weg_statement` by name): unit, then the assessment (no-op), then category, unit and status as above (reversal exempt).
+- **`weg_membership_assessments`** (after `weg_membership_statements` by name): `MEMBERSHIP_HAS_ASSESSMENTS`.
+- **0014's mirror** compares `weg_special_assessment_id` too.
+
+### Tests (VC-6-05)
+
+- **Domain:** the instalments' sum and order; the allocation of paid to instalments (partial, exact, over), `overdue` at `asOf`; the derived status; every flag.
+- **Repository and schema:** create's order of checks; amend, uses, void with their AuditRecords and no-ops; `ASSESSMENT_HAS_SPLITS`; the split rules and the exemption from the booking-date membership; corrections (mirror, replacement); what counts; `MEMBERSHIP_HAS_ASSESSMENTS`; `WEG_HAS_YEARS` not raised by an assessment; every guard past the repository; `down` (under `MIGRATION_ADVISORY_LOCK`).
+- **Concurrency**, RC and RR, each with a counter-check: a split write against a void of the assessment, both orders.
+- **API:** every `400` (`INSTALMENTS_DO_NOT_SUM`, `NOT_ALLOWED_WITH_WEG_ASSESSMENT` …); the error mapping; the DTOs.
+- **End to end:** a Sonderumlage in three instalments, two paid by imported debits split with the assessment, the third overdue at `asOf`, then paid: `SETTLED`; a use added later; the §51 comparison of the year unchanged by the payments; Realm isolation on every route.
