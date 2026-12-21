@@ -15,6 +15,8 @@ export const INFORMATIVE_CODES: readonly string[] = [
   'SHORTER_LIFE_YEAR_CLOSED',
   'ACQUISITION_COST_UNPAID',
   'OWNER_SHARE_CHANGED',
+  // §59A amendment (VC-X-108): DE keeps the pro-rata reduction; the contract and the Grundbuch may assign it otherwise.
+  'SHARE_REDUCTION_SPLIT_BY_CONTRACT',
   // §59B
   'ANSCHAFFUNGSNAHE_CAPITALIZED',
   'CAPITALIZED_REFUND',

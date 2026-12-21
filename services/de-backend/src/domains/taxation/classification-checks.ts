@@ -5,6 +5,7 @@ import { ANSCHAFFUNGSNAHE, type AnschaffungsnaheParameters } from './rules/de-an
 import { CATEGORY_DEFAULTS, type CategoryDefaultsParameters } from './rules/de-category-defaults.js';
 import { DISTRIBUTION_82B } from './rules/de-82b-distribution.js';
 import { yearOf } from './cash-timing.js';
+import { capitalizationLock } from './capitalization-lock.js';
 import { constructionPeriodCheck, type ConstructionPeriodRecordFacts, type ConstructionPeriodRefusal } from './construction-period-checks.js';
 import { interestPolicyOn, isInterestSplit } from './construction-period-interest.js';
 import { performanceCheck, performedOutside, type PerformanceRefusal } from './performance.js';
@@ -89,7 +90,7 @@ export type CreateRefusal =
       readonly taxCategories?: readonly TaxCategory[];
       /** The source type where it decides (a deposit, a WEG source; §58B). */
       readonly sourceType?: SourceType;
-      /** `WEG_SPENDING_ONLY_FOR_WEG_SOURCES` (§58B). */
+      /** `WEG_SPENDING_ONLY_FOR_WEG_SOURCES` (§58B); `LOAN_INTEREST_CAPITALIZATION_EXCLUDED` (§59E amendment). */
       readonly reason?: string;
     }
   | { readonly kind: 'DISTRIBUTION_NOT_ALLOWED'; readonly reason: DistributionNotAllowedReason }
@@ -284,8 +285,16 @@ export function planClassification(
   if (spending !== undefined) return spending;
   const refusal = treatmentRefusal(rule, { code: facts.financialCategoryCode, categoryType: facts.categoryType }, request.treatment);
   if (refusal !== undefined) return { kind: 'TREATMENT_NOT_ALLOWED', ...refusal };
-  // §59E: Bauzeitzinsen, after TREATMENT_NOT_ALLOWED.
   const forbidden = rule.parameters.forbiddenTreatmentsByCode[facts.financialCategoryCode] ?? [];
+  // §59E amendment (VC-X-36 follow-up): capitalised interest is excluded for this portfolio, before the record checks.
+  const excluded = capitalizationLock(
+    source.interest === true,
+    request.treatment,
+    facts.categoryType,
+    rule.parameters.treatments.filter((t) => !forbidden.includes(t)),
+  );
+  if (excluded !== undefined) return excluded;
+  // §59E: Bauzeitzinsen, after TREATMENT_NOT_ALLOWED.
   const construction = constructionPeriodCheck(
     { ...facts, loanId: interest.loanId },
     {

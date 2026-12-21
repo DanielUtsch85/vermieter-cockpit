@@ -31,6 +31,9 @@ import {
   ConstructionPeriodInterestDeductibleError,
   ConstructionPeriodInterestMismatchError,
   ConstructionPeriodInterestNotAllowedError,
+  InterestCapitalizationExcludedError,
+  LOAN_INTEREST_CAPITALIZATION_EXCLUDED,
+  LOAN_INTEREST_CAPITALIZATION_EXCLUDED_MESSAGE,
   ConstructionPeriodInterestNotFoundError,
   ConstructionPeriodInterestVoidError,
 } from '../../application/index.js';
@@ -82,39 +85,51 @@ export const TAXATION_ANSWERS = [
   ),
   on(TaxSourceNotFoundError, (error) => answer(404, 'NOT_FOUND', 'Source not found.', { sourceType: error.sourceType, sourceId: error.sourceId })),
   on(TreatmentNotAllowedError, (error) =>
-    error.reason === 'CONSTRUCTION_PERIOD_INTEREST_REQUIRED'
-      ? answer(422, 'TREATMENT_NOT_ALLOWED', 'Interest is capitalised only as Bauzeitzinsen with a construction-period record (api-design §59E).', {
+    // §59E amendment (VC-X-36 follow-up, decided 2026-12-21): the existing form, the reason decides for clients.
+    error.reason === LOAN_INTEREST_CAPITALIZATION_EXCLUDED
+      ? answer(422, 'TREATMENT_NOT_ALLOWED', LOAN_INTEREST_CAPITALIZATION_EXCLUDED_MESSAGE, {
+          reason: error.reason,
           categoryType: error.categoryType,
           allowed: error.allowed,
-          reason: error.reason,
         })
-      : error.reason !== undefined
-        ? answer(422, 'TREATMENT_NOT_ALLOWED', 'WEG_SPENDING is the line of reserve withdrawals and Sonderumlage uses only.', {
-            sourceType: error.sourceType,
+      : error.reason === 'CONSTRUCTION_PERIOD_INTEREST_REQUIRED'
+        ? answer(422, 'TREATMENT_NOT_ALLOWED', 'Interest is capitalised only as Bauzeitzinsen with a construction-period record (api-design §59E).', {
+            categoryType: error.categoryType,
+            allowed: error.allowed,
             reason: error.reason,
           })
-        : error.sourceType === 'WEG_STATEMENT_COST_LINE'
-          ? answer(422, 'TREATMENT_NOT_ALLOWED', 'A cost line is maintenance (MAINTENANCE, DEDUCTIBLE) or not maintenance for the 15 % check (NOT_RELEVANT).', {
+        : error.reason !== undefined
+          ? answer(422, 'TREATMENT_NOT_ALLOWED', 'WEG_SPENDING is the line of reserve withdrawals and Sonderumlage uses only.', {
               sourceType: error.sourceType,
-              allowed: error.allowed,
-              allowedTaxCategories: error.taxCategories ?? [],
+              reason: error.reason,
             })
-          : error.categoryType === null && error.sourceType !== undefined && error.sourceType !== 'DEPOSIT_CLOSING'
-            ? answer(422, 'TREATMENT_NOT_ALLOWED', 'A WEG withdrawal or use is WEG_SPENDING (Erhaltungsaufwand or Herstellungskosten), or not relevant.', {
-                sourceType: error.sourceType,
-                allowed: error.allowed,
-                allowedTaxCategories: error.taxCategories ?? [],
-              })
-            : error.categoryType === null
-              ? answer(422, 'TREATMENT_NOT_ALLOWED', 'A retained deposit is rent or damage compensation, or not relevant.', {
-                  sourceType: 'DEPOSIT_CLOSING',
+          : error.sourceType === 'WEG_STATEMENT_COST_LINE'
+            ? answer(
+                422,
+                'TREATMENT_NOT_ALLOWED',
+                'A cost line is maintenance (MAINTENANCE, DEDUCTIBLE) or not maintenance for the 15 % check (NOT_RELEVANT).',
+                {
+                  sourceType: error.sourceType,
+                  allowed: error.allowed,
+                  allowedTaxCategories: error.taxCategories ?? [],
+                },
+              )
+            : error.categoryType === null && error.sourceType !== undefined && error.sourceType !== 'DEPOSIT_CLOSING'
+              ? answer(422, 'TREATMENT_NOT_ALLOWED', 'A WEG withdrawal or use is WEG_SPENDING (Erhaltungsaufwand or Herstellungskosten), or not relevant.', {
+                  sourceType: error.sourceType,
                   allowed: error.allowed,
                   allowedTaxCategories: error.taxCategories ?? [],
                 })
-              : answer(422, 'TREATMENT_NOT_ALLOWED', 'The category of the split does not allow this treatment.', {
-                  categoryType: error.categoryType,
-                  allowed: error.allowed,
-                }),
+              : error.categoryType === null
+                ? answer(422, 'TREATMENT_NOT_ALLOWED', 'A retained deposit is rent or damage compensation, or not relevant.', {
+                    sourceType: 'DEPOSIT_CLOSING',
+                    allowed: error.allowed,
+                    allowedTaxCategories: error.taxCategories ?? [],
+                  })
+                : answer(422, 'TREATMENT_NOT_ALLOWED', 'The category of the split does not allow this treatment.', {
+                    categoryType: error.categoryType,
+                    allowed: error.allowed,
+                  }),
   ),
   // Tax year and income (api-design §58A, VC-7-02).
   on(DepositNotCountedError, (error) =>
@@ -206,6 +221,10 @@ export const TAXATION_ANSWERS = [
     }),
   ),
   on(ConstructionPeriodInterestNotAllowedError, () => validation([{ field: 'constructionPeriodInterestId', code: 'NOT_ALLOWED' }])),
+  // §59E amendment rule 3: a record has no category, so the details carry the reason alone.
+  on(InterestCapitalizationExcludedError, () =>
+    answer(422, 'TREATMENT_NOT_ALLOWED', LOAN_INTEREST_CAPITALIZATION_EXCLUDED_MESSAGE, { reason: LOAN_INTEREST_CAPITALIZATION_EXCLUDED }),
+  ),
   // The tax-year view (api-design §58C, VC-7-04).
   on(OwnerPartyNotFoundError, (error) => answer(404, 'NOT_FOUND', 'Party not found.', { ownerPartyId: error.ownerPartyId })),
   on(NotAnOwnerInYearError, (error) =>

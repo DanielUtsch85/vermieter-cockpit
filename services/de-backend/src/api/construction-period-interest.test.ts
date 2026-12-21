@@ -9,6 +9,7 @@ import {
   ConstructionPeriodInterestVoidError,
   TreatmentNotAllowedError,
   VersionConflictError,
+  constructionPeriodInterestCommands,
   type ConstructionPeriodInterest,
   type PrincipalVerifier,
 } from '../application/index.js';
@@ -247,5 +248,43 @@ describe('a classification naming a record (§59E "Order of checks on create")',
     expect(await fieldsOf(await call(base, 'POST', '/tax-classifications', classify))).toEqual([
       { field: 'constructionPeriodInterestId', code: 'NOT_ALLOWED' },
     ]);
+  });
+
+  it('§59E amendment (VC-X-36 follow-up): the lock answers 422 TREATMENT_NOT_ALLOWED; a record create and /confirm with the reason alone, the repository never called', async () => {
+    const MESSAGE = 'Darlehenszinsen werden in diesem Bestand nicht aktiviert (Entscheidung des Projektinhabers, 2026-12-18, zu Frage 23).';
+    const touched: string[] = [];
+    const repository = new Proxy({} as Parameters<typeof constructionPeriodInterestCommands>[0], {
+      get: (_, name) => () => (touched.push(String(name)), Promise.reject(new Error('the repository must not be called'))),
+    });
+    const real = constructionPeriodInterestCommands(repository);
+    const base = await start({
+      constructionPeriodInterest: { create: real.create, confirm: real.confirm },
+      taxation: {
+        create: async () =>
+          Promise.reject(
+            new TreatmentNotAllowedError('FINANCING', ['DEDUCTIBLE', 'NOT_RELEVANT'], undefined, undefined, 'LOAN_INTEREST_CAPITALIZATION_EXCLUDED'),
+          ),
+      },
+    });
+    const classified = await call(base, 'POST', '/tax-classifications', classify);
+    expect([classified.status, await errorOf(classified)]).toEqual([
+      422,
+      {
+        code: 'TREATMENT_NOT_ALLOWED',
+        message: MESSAGE,
+        details: { reason: 'LOAN_INTEREST_CAPITALIZATION_EXCLUDED', categoryType: 'FINANCING', allowed: ['DEDUCTIBLE', 'NOT_RELEVANT'] },
+      },
+    ]);
+    const created = await call(base, 'POST', '/construction-period-interest', body, { 'idempotency-key': 'k1' });
+    const confirmed = await call(base, 'POST', `/construction-period-interest/${R}/confirm`, { reviewState: 'CONFIRMED' }, { 'if-match': '"1"' });
+    for (const res of [created, confirmed]) {
+      expect([res.status, await errorOf(res)]).toEqual([
+        422,
+        { code: 'TREATMENT_NOT_ALLOWED', message: MESSAGE, details: { reason: 'LOAN_INTEREST_CAPITALIZATION_EXCLUDED' } },
+      ]);
+    }
+    // A body error still comes first (400), and nothing reached the repository.
+    expect((await call(base, 'POST', `/construction-period-interest/${R}/confirm`, { reviewState: 'UNREVIEWED' })).status).toBe(400);
+    expect(touched).toEqual([]);
   });
 });

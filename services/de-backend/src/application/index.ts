@@ -283,6 +283,7 @@ export {
   ConstructionPeriodInterestDeductibleError,
   ConstructionPeriodInterestMismatchError,
   ConstructionPeriodInterestNotAllowedError,
+  InterestCapitalizationExcludedError,
   ConstructionPeriodInterestNotFoundError,
   ConstructionPeriodInterestVoidError,
   amendConstructionPeriodInterest,
@@ -303,6 +304,7 @@ export type {
   VoidConstructionPeriodInterest,
 } from './construction-period-interest.js';
 export { CONSTRUCTION_PERIOD_REVIEW_STATES, MAX_CONSTRUCTION_PERIOD_PROPERTIES, MAX_FUNDS_SHARE_DENOMINATOR } from '../domains/taxation/index.js';
+export { LOAN_INTEREST_CAPITALIZATION_EXCLUDED, LOAN_INTEREST_CAPITALIZATION_EXCLUDED_MESSAGE } from '../domains/taxation/index.js';
 export type { ConstructionPeriodInterest, NamingClassification } from '../domains/taxation/index.js';
 export {
   CurrentAllocationChangedError,

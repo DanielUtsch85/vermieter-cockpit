@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Kysely } from 'kysely';
 import pg from 'pg';
 import { afterAll, beforeAll, expect } from 'vitest';
@@ -72,6 +73,11 @@ export interface ConstructionContext {
   /** A record through the repository (UNREVIEWED), confirmed when asked. */
   record(input: ReturnType<typeof facts>, confirm?: boolean): Promise<ConstructionPeriodInterest>;
   classify(sourceId: string, overrides: Partial<NewTaxClassification>, realm?: string): ReturnType<PostgresTaxClassificationRepository['createClassification']>;
+  /**
+   * A `CAPITALIZED` interest classification naming a record, as stored before the lock (§59E amendment, VC-X-36
+   * follow-up): written past the repository, which now refuses it; superseding `supersedes` when given. Its id.
+   */
+  stored(sourceId: string, constructionPeriodInterestId: string, supersedes?: string, realm?: string): Promise<string>;
   inTransaction<T>(work: (c: pg.PoolClient) => Promise<T>): Promise<T>;
 }
 
@@ -242,6 +248,21 @@ export function useConstructionDatabase(name: `${string}_test`): ConstructionCon
         },
         actor,
       );
+    ctx.stored = (sourceId, constructionPeriodInterestId, supersedes, realm = REALM) =>
+      ctx.inTransaction(async (c) => {
+        const id = randomUUID();
+        if (supersedes !== undefined) {
+          await c.query(`UPDATE tax_classification SET superseded_at = now(), superseded_by = $1, version = version + 1 WHERE id = $2`, [id, supersedes]);
+        }
+        await c.query(
+          `INSERT INTO tax_classification (id, mre_realm_id, source_type, transaction_split_id, tax_category, treatment, review_state, rule_code, rule_version,
+             created_by, construction_period_interest_id, treatment_rule_code, treatment_rule_version, supersedes_id)
+           VALUES ($1, $2, 'TRANSACTION_SPLIT', $3, 'LOAN_INTEREST', 'CAPITALIZED', 'USER_CONFIRMED', 'DE_CATEGORY_DEFAULTS', 1, 'x', $4,
+             'DE_CONSTRUCTION_PERIOD_INTEREST', 1, $5)`,
+          [id, realm, sourceId, constructionPeriodInterestId, supersedes ?? null],
+        );
+        return id;
+      });
     ctx.inTransaction = async (work) => {
       const client = await pool.connect();
       try {

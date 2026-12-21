@@ -6,6 +6,7 @@ import { PROPERTY_PART_CHANGED, partChangeEntry, partChanges, partItemFlags, typ
 import type { TaxListItem } from './classification.js';
 import type { DepositTaxMeaning } from './deposit-closing.js';
 import { deriveItems, notAttributedItem, type Derived } from './tax-year-items.js';
+import { distributionPeriodFlags } from './distribution-period-flag.js';
 import { assessmentChangeFlags, costLineItems, reversalExceedsFlags, type CapitalizedCostLine } from './hausgeld-capitalized.js';
 import {
   deriveLoanItem,
@@ -243,6 +244,8 @@ export function buildTaxYearView(
   // VC-X-56 items 10 and 15: a reversal above the Hausgeld deducted (open); a year already assessed to change (informative).
   flags.push(...reversalExceedsFlags(derived, participant, currency));
   flags.push(...assessmentChangeFlags(read.checks, year, today));
+  // §58B amendment (VC-X-113): two § 82b elections of one first year with different periods, informative.
+  flags.push(...distributionPeriodFlags(read.sources, year, read.propertyReferenceId));
   if (attribution.changes.length > 0) flags.push({ code: 'ATTRIBUTION_INPUT_CHANGED', details: attribution.changes.map(changeEntry) });
   if (parts.length > 0) flags.push({ code: PROPERTY_PART_CHANGED, details: parts.map(partChangeEntry) });
   if (starts.length > 0) flags.push({ code: OWNERSHIP_START_FLAG, details: starts.map(ownershipStartEntry) });
