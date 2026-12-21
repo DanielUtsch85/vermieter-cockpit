@@ -48,7 +48,7 @@ Je Bereich: der Ordner unter `services/de-backend/src/domains/`, die Abschnitte 
 | Kautionen | `security-deposit` | §47 ([`api/security-deposit.md`](../architecture/api/security-deposit.md)) | [`phase-5-plan.md`](phase-5-plan.md) |
 | WEG | `weg` | §49–§51A ([`api/weg.md`](../architecture/api/weg.md)) | [`weg.md`](../germany/weg.md), [`phase-6-plan.md`](phase-6-plan.md) |
 | Steuern (Anlage V) | `taxation`, `tax-rules` | §55–§58M, §58Y ([`api/taxation.md`](../architecture/api/taxation.md)) | [`taxation.md`](../germany/taxation.md), [`phase-7-plan.md`](phase-7-plan.md) |
-| AfA | `depreciation` | §59–§60A | [`depreciation.md`](../germany/depreciation.md), [`phase-8-plan.md`](phase-8-plan.md), [`freigabe-afa-erfassung.md`](freigabe-afa-erfassung.md) |
+| AfA | `depreciation` | §59–§60A ([`api/depreciation.md`](../architecture/api/depreciation.md)) | [`depreciation.md`](../germany/depreciation.md), [`phase-8-plan.md`](phase-8-plan.md), [`freigabe-afa-erfassung.md`](freigabe-afa-erfassung.md) |
 | Prüfspur | `audit` | §17, §58U | [`invariant-suite.md`](invariant-suite.md) |
 | Querschnitt (Grundsätze, Anmeldung §8, Realm §9, Rechte §10, Fehler, Idempotenz, Versionen, Export, Abfragen) | `shared`, `api/` | §1–§16, §18, §58S, §58W–§58X, §75–§108 | [`coding-guidelines.md`](coding-guidelines.md) |
 | Eigene Datenbankrolle | `infrastructure/postgres/service-role.ts` | §58Z | [`betrieb.md`](betrieb.md) |
