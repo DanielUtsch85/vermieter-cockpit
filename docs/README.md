@@ -2,7 +2,7 @@
 
 The repository documentation is part of the product specification and architecture. Before implementing significant functionality, read the relevant documents rather than inferring domain behavior from names alone. When documents overlap, the canonical authority hierarchy in [`AGENTS.md`](../AGENTS.md) applies; for verified upstream MRE semantics, [`architecture/mre-integration.md`](architecture/mre-integration.md) is the authoritative reference.
 
-Where to start: [`project-brief.md`](project-brief.md) for orientation, [`STATUS.md`](STATUS.md) for the current state, [`CONTRIBUTING.md`](../CONTRIBUTING.md) for local development.
+Where to start: [`development/landkarte.md`](development/landkarte.md), the project on one page (German), and [`project-brief.md`](project-brief.md) for orientation, [`STATUS.md`](STATUS.md) for the current state, [`CONTRIBUTING.md`](../CONTRIBUTING.md) for local development.
 
 ## Foundation
 
@@ -64,7 +64,8 @@ Where to start: [`project-brief.md`](project-brief.md) for orientation, [`STATUS
 | [`development/backlog.md`](development/backlog.md) | Implementation backlog and item status |
 | [`development/release.md`](development/release.md) | Releases and version tags: version scheme, the planned stages `v0.1.0` and `v1.0.0`, the release pull request, tagging by the owner (proposal) |
 | [`development/owner-decisions.md`](development/owner-decisions.md) | Working list for the project owner: merge order of the open pull requests, open decisions with proposals, repository settings (temporary) |
-| [`development/weiterfuehrung.md`](development/weiterfuehrung.md) | Proposal for continuing the project (German, a contributor's proposal, not decided): try out, tidy up, one user interface, then extend; decisions E1–E7 for the owner |
+| [`development/landkarte.md`](development/landkarte.md) | The project on one page (German): the parts, the domains with their api-design sections and documents, how DE works with MRE, where to start, which document governs what (VC-X-89) |
+| [`development/weiterfuehrung.md`](development/weiterfuehrung.md) | Proposal for continuing the project (German): try out, tidy up, one user interface, then extend; decisions E1–E7 taken by the owner on 2026-12-10 (§6.1) |
 | [`development/phase-2-plan.md`](development/phase-2-plan.md) | Party, Ownership and Acquisition implementation plan |
 | [`development/phase-3-plan.md`](development/phase-3-plan.md) | Financing (Loans) implementation plan |
 | [`development/phase-4-plan.md`](development/phase-4-plan.md) | Rent reconciliation and MRE write-back implementation plan |
