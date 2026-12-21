@@ -61,7 +61,7 @@ Where to start: [`development/landkarte.md`](development/landkarte.md), the proj
 | Document | Purpose |
 |---|---|
 | [`development/coding-guidelines.md`](development/coding-guidelines.md) | Implementation conventions and coding rules |
-| [`development/backlog.md`](development/backlog.md) | Implementation backlog and item status |
+| [`development/backlog.md`](development/backlog.md) | Implementation backlog and item status, one row per item; the full history until 2026-12-21 is in [`archive/backlog-bis-2026-12-21.md`](archive/backlog-bis-2026-12-21.md) |
 | [`development/release.md`](development/release.md) | Releases and version tags: version scheme, the planned stages `v0.1.0` and `v1.0.0`, the release pull request, tagging by the owner (proposal) |
 | [`development/owner-decisions.md`](development/owner-decisions.md) | Working list for the project owner: merge order of the open pull requests, open decisions with proposals, repository settings (temporary) |
 | [`development/landkarte.md`](development/landkarte.md) | The project on one page (German): the parts, the domains with their api-design sections and documents, how DE works with MRE, where to start, which document governs what (VC-X-89) |
