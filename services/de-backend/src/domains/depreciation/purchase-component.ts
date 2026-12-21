@@ -127,6 +127,10 @@ export function componentOf(
       flags.push({ code: 'DISPOSAL_YEAR_TO_VERIFY', details: disposal });
     for (const c of p.changes.filter((c) => yearOfDate(c.date) === year && (p.tenureEnd === null || c.date <= p.tenureEnd))) {
       flags.push({ code: 'OWNER_SHARE_CHANGED', details: { date: c.date, from: show(c.from), to: show(c.to) } });
+      // §59A amendment (VC-X-108, decided 2026-12-21): a reduction over several purchases, on each purchase component
+      // (not on the owner), informative and regardless of `shareReduction.verified`; the dormant flag below stays.
+      if (c.split)
+        flags.push({ code: 'SHARE_REDUCTION_SPLIT_BY_CONTRACT', details: { date: c.date, from: show(c.from), to: show(c.to), componentIds: c.componentIds } });
       if (c.split && ruleOfYear !== undefined && !ruleOfYear.parameters.shareReduction.verified)
         flags.push({ code: 'SHARE_REDUCTION_SPLIT_TO_VERIFY', details: { date: c.date, from: show(c.from), to: show(c.to), componentIds: c.componentIds } });
     }

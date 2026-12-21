@@ -11,8 +11,8 @@ import { capitalizedSources, readTaxYear, taxYearSnapshot } from './tax-year-rea
 
 /**
  * VC-X-36 persistence (api-design.md §59E): the record's commands with their AuditRecords, idempotency, `If-Match` and
- * Realm isolation; a classification's five checks through the repository, each refusal leaving cash, classification and
- * record unchanged; the two disjoint reads of the capitalised sources (a PropertyReference's split and a Loan's split
+ * Realm isolation; the lock of the §59E amendment (VC-X-36 follow-up) before a classification's record checks, each
+ * refusal leaving cash, classification and record unchanged; the classifications stored before the lock (`stored`); the two disjoint reads of the capitalised sources (a PropertyReference's split and a Loan's split
  * each once, P's part per PropertyReference, a classification superseded twice one source); the adapter refusing a
  * source read twice; the view's one snapshot; the plans of the new queries (the pattern of `tax-year-depreciation.test.ts`).
  * Synthetic data.
@@ -79,50 +79,63 @@ describe.skipIf(databaseUrl === undefined)('construction-period records and capi
     expect((await audit(r.id)).map((a) => a.action)).toEqual(['CREATED', 'CONFIRMED', 'AMENDED', 'AMENDED', 'CONFIRMED', 'VOIDED']);
   });
 
-  it('a classification’s five checks in order through the repository; each refusal leaves cash, classification and record unchanged', async () => {
+  it('the lock before the record checks through the repository (§59E amendment): every capitalisation of interest refused, the record checks still reached on another split; nothing changed', async () => {
     const [pr, elsewhere] = [await ctx.propertyReference(), await ctx.propertyReference()];
     const { loanId } = await ctx.loan([[pr, 1n, 1n]]);
     const other = await ctx.loan([[pr, 1n, 1n]]);
     const {
-      splitIds: [interest, repair],
-    } = await ctx.booked([ctx.split('100.00', 'LOAN_INTEREST', { loanId }), ctx.split('70.00', 'MAINTENANCE', { propertyReferenceId: pr })], '2028-03-31');
+      splitIds: [interest, repair, onPr],
+    } = await ctx.booked(
+      [
+        ctx.split('100.00', 'LOAN_INTEREST', { loanId }),
+        ctx.split('70.00', 'MAINTENANCE', { propertyReferenceId: pr }),
+        ctx.split('30.00', 'LOAN_INTEREST', { propertyReferenceId: pr }),
+      ],
+      '2028-03-31',
+    );
     const record = await ctx.record(facts([pr], { loanId }), false);
+    const valid = await ctx.record(facts([pr], { loanId }));
     const deductible = await ctx.record(facts([pr], { loanId, advanceExpenseDeductible: true }));
     const ofOther = await ctx.record(facts([elsewhere], { loanId: other.loanId }));
     const voided = await ctx.record(facts([pr], { loanId }));
     await ctx.records.void(voided.id, REALM, 'falsch', actor);
+    const foreign = await ctx.record({ ...facts([await ctx.propertyReference(OTHER_REALM)]), mreRealmId: OTHER_REALM }, false);
     const state = async () => ({
-      cash: (await ctx.pool.query(`SELECT to_jsonb(s) AS r FROM transaction_split s WHERE id = $1`, [interest])).rows,
-      classifications: (await ctx.pool.query(`SELECT count(*)::int AS n FROM tax_classification WHERE transaction_split_id = $1`, [interest])).rows,
+      cash: (await ctx.pool.query(`SELECT to_jsonb(s) AS r FROM transaction_split s WHERE id = ANY($1)`, [[interest, onPr]])).rows,
+      classifications: (await ctx.pool.query(`SELECT count(*)::int AS n FROM tax_classification`)).rows,
       records: (await ctx.pool.query(`SELECT id, version FROM construction_period_interest ORDER BY id`)).rows,
     });
     const before = await state();
-    expect(await ctx.classify(interest as string, {})).toMatchObject({ kind: 'TREATMENT_NOT_ALLOWED', reason: 'CONSTRUCTION_PERIOD_INTEREST_REQUIRED' });
-    expect(await ctx.classify(interest as string, { taxCategory: 'MAINTENANCE' })).toMatchObject({ reason: 'CONSTRUCTION_PERIOD_INTEREST_REQUIRED' });
-    expect((await ctx.classify(interest as string, { constructionPeriodInterestId: '0000cccc-0000-4000-8000-00000000ffff' })).kind).toBe(
-      'CONSTRUCTION_PERIOD_INTEREST_NOT_FOUND',
-    );
-    expect((await ctx.classify(interest as string, { constructionPeriodInterestId: voided.id })).kind).toBe('CONSTRUCTION_PERIOD_INTEREST_VOID');
-    expect(await ctx.classify(interest as string, { constructionPeriodInterestId: ofOther.id })).toMatchObject({
-      kind: 'CONSTRUCTION_PERIOD_INTEREST_MISMATCH',
-      loanId,
-      recordLoanId: other.loanId,
+    // No record, a valid one, an unconfirmed, a deductible, another Loan's, a void, an unknown and another Realm's: the same answer.
+    for (const id of [null, valid.id, record.id, deductible.id, ofOther.id, voided.id, '0000cccc-0000-4000-8000-00000000ffff', foreign.id]) {
+      expect(await ctx.classify(interest as string, { constructionPeriodInterestId: id })).toMatchObject({
+        kind: 'TREATMENT_NOT_ALLOWED',
+        reason: 'LOAN_INTEREST_CAPITALIZATION_EXCLUDED',
+        categoryType: 'FINANCING',
+      });
+    }
+    // The line does not avoid it (FINANCING_COSTS, MAINTENANCE on a LOAN_INTEREST split), nor booking it on the PropertyReference.
+    expect(await ctx.classify(interest as string, { taxCategory: 'FINANCING_COSTS', constructionPeriodInterestId: valid.id })).toMatchObject({
+      kind: 'TREATMENT_NOT_ALLOWED',
+      reason: 'LOAN_INTEREST_CAPITALIZATION_EXCLUDED',
     });
-    expect((await ctx.classify(interest as string, { constructionPeriodInterestId: deductible.id })).kind).toBe('CONSTRUCTION_PERIOD_INTEREST_DEDUCTIBLE');
-    expect(await ctx.classify(repair as string, { taxCategory: 'MAINTENANCE', constructionPeriodInterestId: record.id })).toMatchObject({
+    expect(await ctx.classify(interest as string, { taxCategory: 'MAINTENANCE' })).toMatchObject({
+      kind: 'TREATMENT_NOT_ALLOWED',
+      reason: 'LOAN_INTEREST_CAPITALIZATION_EXCLUDED',
+    });
+    expect(await ctx.classify(onPr as string, {})).toMatchObject({ kind: 'TREATMENT_NOT_ALLOWED', reason: 'LOAN_INTEREST_CAPITALIZATION_EXCLUDED' });
+    // `allowed` is the category's treatments without CAPITALIZED.
+    const refused = await ctx.classify(interest as string, {});
+    expect('allowed' in refused && refused.allowed).not.toContain('CAPITALIZED');
+    // A split that is not interest still reaches the record checks (§59E check 3).
+    expect(await ctx.classify(repair as string, { taxCategory: 'MAINTENANCE', constructionPeriodInterestId: valid.id })).toMatchObject({
       kind: 'CONSTRUCTION_PERIOD_INTEREST_MISMATCH',
     });
     expect(await state()).toEqual(before);
-    // Another Realm's record is unknown here.
-    const foreign = await ctx.record({ ...facts([await ctx.propertyReference(OTHER_REALM)]), mreRealmId: OTHER_REALM }, false);
-    expect((await ctx.classify(interest as string, { constructionPeriodInterestId: foreign.id })).kind).toBe('CONSTRUCTION_PERIOD_INTEREST_NOT_FOUND');
-    // Counter-check: an UNREVIEWED record is enough to classify (not to be a source); the link and DE_CONSTRUCTION_PERIOD_INTEREST@1 stored.
-    const created = await ctx.classify(interest as string, { constructionPeriodInterestId: record.id });
-    expect(created).toMatchObject({
-      kind: 'CREATED',
-      classification: { constructionPeriodInterestId: record.id, treatmentRule: { ruleCode: 'DE_CONSTRUCTION_PERIOD_INTEREST', version: 1 } },
-    });
-    expect((await ctx.records.find(record.id, REALM))?.classifications).toMatchObject([{ splitId: interest, treatment: 'CAPITALIZED', current: true }]);
+    // Counter-check: DEDUCTIBLE on the same split is accepted, without a record link.
+    const created = await ctx.classify(interest as string, { treatment: 'DEDUCTIBLE' });
+    expect(created).toMatchObject({ kind: 'CREATED', classification: { treatment: 'DEDUCTIBLE', constructionPeriodInterestId: null } });
+    expect((await ctx.records.find(valid.id, REALM))?.classifications).toEqual([]);
   });
 
   it('the two reads are disjoint: a PropertyReference’s and a Loan’s split of one Transaction each once; P’s part per PropertyReference; superseded twice, one source', async () => {
@@ -144,14 +157,14 @@ describe.skipIf(databaseUrl === undefined)('construction-period records and capi
     const second = await ctx.booked([ctx.split('450.01', 'LOAN_INTEREST', { loanId })], '2028-06-30');
     const [loanSplit, prSplit] = first.splitIds as [string, string];
     const later = second.splitIds[0] as string;
-    await ctx.classify(loanSplit, { constructionPeriodInterestId: loanRecord.id });
-    await ctx.classify(prSplit, { constructionPeriodInterestId: prRecord.id });
+    await ctx.stored(loanSplit, loanRecord.id);
+    await ctx.stored(prSplit, prRecord.id);
     // Superseded twice: still one source.
     const deductible = await ctx.classify(later, { treatment: 'DEDUCTIBLE', constructionPeriodInterestId: loanRecord.id });
     if (deductible.kind !== 'CREATED') throw new Error(deductible.kind);
     const again = await ctx.classify(later, { treatment: 'DEDUCTIBLE', supersedes: deductible.classification.id });
     if (again.kind !== 'CREATED') throw new Error(again.kind);
-    await ctx.classify(later, { constructionPeriodInterestId: loanRecord.id, supersedes: again.classification.id });
+    await ctx.stored(later, loanRecord.id, again.classification.id);
 
     const ofP1 = await sourcesOf(p1);
     // The PropertyReference's own splits first, then the Loans' (two disjoint reads), each once.
@@ -208,7 +221,7 @@ describe.skipIf(databaseUrl === undefined)('construction-period records and capi
       await ctx.pool.query(`ALTER TABLE tax_classification ENABLE TRIGGER tax_classification_construction_period`);
     }
     const record = await ctx.record(facts([pr], { loanId }));
-    await ctx.classify(current as string, { constructionPeriodInterestId: record.id });
+    await ctx.stored(current as string, record.id);
     const v = await viewOf(pr, 2028);
     const reasons = Object.fromEntries(
       v.capitalized.items.map((i) => [
@@ -243,7 +256,8 @@ describe.skipIf(databaseUrl === undefined)('construction-period records and capi
       await holder.query(`UPDATE construction_period_interest SET status = 'VOID', voided_at = now(), void_reason = 'x', version = version + 1 WHERE id = $1`, [
         record.id,
       ]);
-      const create = ctx.classify(first as string, { constructionPeriodInterestId: record.id });
+      // DEDUCTIBLE naming a record still takes the record's checks (the lock refuses CAPITALIZED only).
+      const create = ctx.classify(first as string, { treatment: 'DEDUCTIBLE', constructionPeriodInterestId: record.id });
       await waiting('construction_period_interest');
       await holder.query('COMMIT');
       expect((await create).kind).toBe('CONSTRUCTION_PERIOD_INTEREST_VOID');
@@ -284,7 +298,7 @@ describe.skipIf(databaseUrl === undefined)('construction-period records and capi
       const {
         splitIds: [split],
       } = await ctx.booked([ctx.split('100.00', 'LOAN_INTEREST', { loanId })], '2028-03-31');
-      await ctx.classify(split as string, { constructionPeriodInterestId: record.id });
+      await ctx.stored(split as string, record.id);
       // Real statistics: 3,000 classifications of repairs on another PropertyReference, naming no record (as the §58D plans).
       const other = await ctx.propertyReference();
       const giro = (await ctx.pool.query(`SELECT id FROM financial_account WHERE mre_realm_id = $1 LIMIT 1`, [REALM])).rows[0].id as string;
@@ -356,7 +370,7 @@ describe.skipIf(databaseUrl === undefined)('construction-period records and capi
       splitIds: [split],
     } = await ctx.booked([ctx.split('100.00', 'LOAN_INTEREST', { loanId })], '2028-03-31');
     const record = await ctx.record(facts([pr], { loanId }), false);
-    await ctx.classify(split as string, { constructionPeriodInterestId: record.id });
+    await ctx.stored(split as string, record.id);
     const read = await readTaxYear(ctx.db, TAX_RULES, pr, REALM, 2028, null, today, undefined, async () => {
       expect((await ctx.records.confirm(record.id, REALM, { reviewState: 'CONFIRMED', advisorPartyId: null }, actor)).kind).toBe('CHANGED');
     });

@@ -349,11 +349,23 @@ describe('an existing owner buying a further share (§28.1A "Effect on §59A")',
     const s = derive(input);
     // Prüfbericht 01.11.2026, Fragen 4 and 11 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am
     // 2026-11-01): neither DISPOSAL_YEAR_TO_VERIFY nor SHARE_REDUCTION_SPLIT_TO_VERIFY appears any more.
+    // §59A amendment (VC-X-108, decided 2026-12-21): the informative SHARE_REDUCTION_SPLIT_BY_CONTRACT on each purchase
+    // (W and X), naming both; the year stays CALCULATED and the review lists it as informative, never open.
     for (const c of [component(s, 0), component(s, 1)]) {
       const a = ownerIn(yearOf(c, 2029), A);
       expect(a?.fraction).toBe('1/2');
-      expect([codes(a?.flags ?? []), a?.calculationStatus]).toEqual([['OWNER_SHARE_CHANGED'], 'CALCULATED']);
+      expect([codes(a?.flags ?? []), a?.calculationStatus]).toEqual([['OWNER_SHARE_CHANGED', 'SHARE_REDUCTION_SPLIT_BY_CONTRACT'], 'CALCULATED']);
+      expect(a?.flags.find((f) => f.code === 'SHARE_REDUCTION_SPLIT_BY_CONTRACT')?.details).toEqual({
+        date: '2029-07-01',
+        from: '1/1',
+        to: '1/2',
+        componentIds: [`ACQUISITION:${W}`, `ACQUISITION:${X}`],
+      });
     }
+    expect(s.review.info.find((o) => o.code === 'SHARE_REDUCTION_SPLIT_BY_CONTRACT')).toEqual({ code: 'SHARE_REDUCTION_SPLIT_BY_CONTRACT', count: 2 });
+    expect(s.review.open.map((o) => o.code)).not.toContain('SHARE_REDUCTION_SPLIT_BY_CONTRACT');
+    // The owner before the reduction (2028) and the buyer C carry no hint: it is the reduced owner's, on the purchases.
+    expect(codes(ownerIn(yearOf(component(s, 0), 2028), A)?.flags ?? [])).not.toContain('SHARE_REDUCTION_SPLIT_BY_CONTRACT');
     // With the split unverified again (a test registry), the flag is back on both components, naming them.
     const unverified = derive(
       input,
@@ -361,7 +373,8 @@ describe('an existing owner buying a further share (§28.1A "Effect on §59A")',
     );
     for (const c of [component(unverified, 0), component(unverified, 1)]) {
       const a = ownerIn(yearOf(c, 2029), A);
-      expect(codes(a?.flags ?? [])).toEqual(['OWNER_SHARE_CHANGED', 'SHARE_REDUCTION_SPLIT_TO_VERIFY']);
+      // The hint does not read the parameter (rule 4); the dormant flag comes beside it.
+      expect(codes(a?.flags ?? [])).toEqual(['OWNER_SHARE_CHANGED', 'SHARE_REDUCTION_SPLIT_BY_CONTRACT', 'SHARE_REDUCTION_SPLIT_TO_VERIFY']);
       expect(a?.flags.find((f) => f.code === 'SHARE_REDUCTION_SPLIT_TO_VERIFY')?.details).toEqual({
         date: '2029-07-01',
         from: '1/1',
@@ -430,8 +443,12 @@ describe('an existing owner buying a further share (§28.1A "Effect on §59A")',
     }, 0n);
     expect(remaining).toBe(13_000_000n);
     expect(a2030.reduce((sum, o) => sum + Number(amount(o?.amount)), 0)).toBe(2600);
-    // The confirmed split carries no SHARE_REDUCTION_SPLIT_TO_VERIFY; the reduction is informative only.
-    expect(a2030.map((o) => codes(o?.flags ?? []))).toEqual([['OWNER_SHARE_CHANGED'], ['OWNER_SHARE_CHANGED']]);
+    // The confirmed split carries no SHARE_REDUCTION_SPLIT_TO_VERIFY; the reduction is informative only, with the
+    // §59A amendment's hint on both purchases (VC-X-108), the figures unchanged.
+    expect(a2030.map((o) => codes(o?.flags ?? []))).toEqual([
+      ['OWNER_SHARE_CHANGED', 'SHARE_REDUCTION_SPLIT_BY_CONTRACT'],
+      ['OWNER_SHARE_CHANGED', 'SHARE_REDUCTION_SPLIT_BY_CONTRACT'],
+    ]);
     // One component only (A sells half of W alone, never having bought X): never split, never flagged, verified or not.
     const one = derive(
       {

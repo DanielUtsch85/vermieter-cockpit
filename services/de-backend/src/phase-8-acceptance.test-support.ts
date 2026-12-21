@@ -404,6 +404,8 @@ export function useAcc8(name: `${string}_e2e`) {
       post(`/depreciation-assets/${assetId}/schedule-versions`, await api.recordBody(assetId, throughYear, acceptChangedYears), 201, {
         headers: { 'idempotency-key': api.nextKey('record') },
       }),
+    /** The schema's pool, for state written past the API (the §59E amendment's classifications stored before the lock). */
+    pool: () => ctx.pool,
     /** Every row (with its `version`) of the cash tables: AfA is never cash (ACC8 counter-check). */
     cashRows: async () => {
       const rows: Record<string, unknown> = {};

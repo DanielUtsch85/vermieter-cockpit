@@ -303,6 +303,8 @@ export type {
   NamingClassification,
 } from './construction-period-repository.js';
 export { constructionPeriodCheck } from './construction-period-checks.js';
+export { LOAN_INTEREST_CAPITALIZATION_EXCLUDED, LOAN_INTEREST_CAPITALIZATION_EXCLUDED_MESSAGE, capitalizationLock } from './capitalization-lock.js';
+export type { CapitalizationExcluded } from './capitalization-lock.js';
 export type { ConstructionPeriodRecordFacts, ConstructionPeriodRefusal, InterestSplitFacts } from './construction-period-checks.js';
 export { inBuildingBasis, withInterestFlags, withLoanInterestFlags } from './tax-year-interest.js';
 export { daysIn, deviationOf, distributeOverPeriod, interestPeriodOf, schedulePeriodOf, setsOfSegments } from './loan-interest-periods.js';

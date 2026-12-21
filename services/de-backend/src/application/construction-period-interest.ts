@@ -7,9 +7,9 @@ import type {
   ConstructionPeriodInterestRepository,
   NamingClassification,
 } from '../domains/taxation/index.js';
+import { LOAN_INTEREST_CAPITALIZATION_EXCLUDED_MESSAGE } from '../domains/taxation/index.js';
 import type { RealmPrincipal } from './access.js';
-import { IdempotencyKeyConflictError, VersionConflictError } from './errors.js';
-import { LoanNotFoundError } from './loans.js';
+import { VersionConflictError } from './errors.js';
 import { PartyNotFoundError } from './parties.js';
 import { PropertyReferenceNotFoundError } from './refresh-property-reference.js';
 
@@ -17,6 +17,18 @@ import { PropertyReferenceNotFoundError } from './refresh-property-reference.js'
  * The construction-period records of Bauzeitzinsen (api-design.md §59E "Routes", backlog VC-X-36), in the caller's
  * verified Realm, and the errors of a classification naming one. Input arrives validated from the API boundary.
  */
+
+/**
+ * §59E amendment rule 3 (VC-X-36 follow-up): capitalisation of interest is excluded for this portfolio, so a record is
+ * neither created nor confirmed (→ 422 TREATMENT_NOT_ALLOWED, `details: { reason }`); amend, void and the reads stay.
+ */
+export class InterestCapitalizationExcludedError extends Error {
+  override readonly name = 'InterestCapitalizationExcludedError';
+
+  constructor() {
+    super(LOAN_INTEREST_CAPITALIZATION_EXCLUDED_MESSAGE);
+  }
+}
 
 /** Unknown or of another Realm (→ 404). */
 export class ConstructionPeriodInterestNotFoundError extends Error {
@@ -95,26 +107,9 @@ export type CreateConstructionPeriodInterest = (
   input: ConstructionPeriodFacts & { readonly principal: RealmPrincipal; readonly loanId: string | null; readonly idempotencyKey?: string },
 ) => Promise<{ readonly record: ConstructionPeriodInterest; readonly replayed: boolean }>;
 
-export function createConstructionPeriodInterest(deps: Deps): CreateConstructionPeriodInterest {
-  return async ({ principal, idempotencyKey, ...fields }) => {
-    const outcome = await deps.repository.create(
-      { mreRealmId: principal.mreRealmId, ...fields },
-      actorOf(principal),
-      idempotencyKey === undefined ? undefined : { key: idempotencyKey, fingerprint: recordFingerprint(fields) },
-    );
-    switch (outcome.kind) {
-      case 'CREATED':
-        return { record: outcome.record, replayed: false };
-      case 'REPLAYED':
-        return { record: outcome.record, replayed: true };
-      case 'IDEMPOTENCY_CONFLICT':
-        throw new IdempotencyKeyConflictError('Idempotency-Key was already used with a different payload');
-      case 'LOAN_NOT_FOUND':
-        throw new LoanNotFoundError(outcome.loanId);
-      case 'PROPERTY_REFERENCE_NOT_FOUND':
-        throw new PropertyReferenceNotFoundError(outcome.propertyReferenceId);
-    }
-  };
+export function createConstructionPeriodInterest(_deps: Deps): CreateConstructionPeriodInterest {
+  // §59E amendment rule 3: refused before anything is read or written; the repository's create stays (its own tests).
+  return () => Promise.reject(new InterestCapitalizationExcludedError());
 }
 
 function changed(id: string, outcome: ChangeRecordOutcome): { readonly record: ConstructionPeriodInterest; readonly changed: boolean } {
@@ -147,9 +142,9 @@ export function amendConstructionPeriodInterest(deps: Deps): AmendConstructionPe
     changed(id, await deps.repository.amend(id, principal.mreRealmId, changes, actorOf(principal), expectedVersions));
 }
 
-export function confirmConstructionPeriodInterest(deps: Deps): ConfirmConstructionPeriodInterest {
-  return async ({ principal, id, step, expectedVersions }) =>
-    changed(id, await deps.repository.confirm(id, principal.mreRealmId, step, actorOf(principal), expectedVersions));
+export function confirmConstructionPeriodInterest(_deps: Deps): ConfirmConstructionPeriodInterest {
+  // §59E amendment rule 3: no record becomes a source's condition anew; refused before the record is read or changed.
+  return () => Promise.reject(new InterestCapitalizationExcludedError());
 }
 
 export function voidConstructionPeriodInterest(deps: Deps): VoidConstructionPeriodInterest {
