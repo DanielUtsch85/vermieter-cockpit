@@ -1519,7 +1519,7 @@ So every proposal below is the decision and every alternative is not taken.
 
 # 58V. A Loan Partly Used Outside Letting (VC-X-43, implemented: migration 0077)
 
-**Status:** **implemented** (VC-X-43, PR #301; below, "As implemented (VC-X-43)"). All 13 open questions are **decided as proposed** (Entscheidung des Projektinhabers, 2026-11-07; verbatim below, "Open questions (decided)"), so every rule below that was a proposal is decided. Backlog VC-X-43 (report P1), created from the tax review of 2026-11-01, question 21 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01). **Migration:** one, **0077** (verified free at implementation on main 9284f29, which ends at 0076, and on every remote branch). **Routes:** none new; the bodies and responses of §41.3 and §41.6 and the item DTO of §58D gain fields, additively. Productive AfA recording stays **disabled**; nothing here touches it, and no unconfirmed tax assumption reads as released by it: a part outside letting is the user's statement of the Loan's use, not a confirmation by the tax advisor, and every tax reading below that the review does not give is marked **VERIFY**.
+**Status:** **implemented** (VC-X-43, PR #301; below, "As implemented (VC-X-43)"). **Amended 2026-12-22** (VC-X-115, specified, open questions pending): a Loan after the end of letting, a set wholly outside letting from then, and the sentence on when a new set is recorded (below, "Amendment of 2026-12-22"). All 13 open questions are **decided as proposed** (Entscheidung des Projektinhabers, 2026-11-07; verbatim below, "Open questions (decided)"), so every rule below that was a proposal is decided. Backlog VC-X-43 (report P1), created from the tax review of 2026-11-01, question 21 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01). **Migration:** one, **0077** (verified free at implementation on main 9284f29, which ends at 0076, and on every remote branch). **Routes:** none new; the bodies and responses of §41.3 and §41.6 and the item DTO of §58D gain fields, additively. Productive AfA recording stays **disabled**; nothing here touches it, and no unconfirmed tax assumption reads as released by it: a part outside letting is the user's statement of the Loan's use, not a confirmation by the tax advisor, and every tax reading below that the review does not give is marked **VERIFY**.
 
 **What it amends:** §41.3 (the set's body, response, checks and "In the database"; the sum of exactly `1/1` then runs over the PropertyReferences **and** the part outside letting), §41.6 (the per-property reads gain the part outside letting beside their items), §58D and §58L (the weights of a split include the part outside letting; its interest enters no figure and is listed on the item and in an informative year flag), §58G's `partOn` (unchanged in rule, fed by the same weights), §59E (P's part is already net of the part outside letting; no rule changes), §58S (the set's DTO in the JSON export gains the fields), ADR-038 and BR-FIN-008 (open question 10), data-model §23 with the implementation.
 
@@ -1729,3 +1729,126 @@ The questions as they were put (each answered by the proposal it names):
 11. **The export (§58S).** **Proposal:** `exportFormatVersion` stays `1`: the set's DTO gains two fields, additively, and the export is the single-read DTO field for field. **Alternative:** `2`, so a reader of version 1 notices the part outside letting.
 12. **Interest on funds used for another kind of income (VERIFY).** **Proposal:** out of DE's scope; the part is listed, never attributed to that income, and the release note says so. **Alternative:** two kinds (question 2 (b)) so a later export can hand the other income's interest over. Whether that interest is that income's expense (e.g. Kapitalvermögen with its own deduction limits) is the advisor's, not DE's.
 13. **Order and scope of the implementation.** **Proposal:** one PR after the owner's answers: migration 0077 (or the next free number), §41.3/§41.6/§58D/§58L changes, the before/after fixture, its own e2e test; ACC7 and ACC8 unchanged (no part outside letting in them); `docs/development/ui-guide.md` later, in its own change. **Alternative:** two PRs, Financing first (the set and §41.6), the tax-year view second (a window in which a set with the part is refused by the view as `ALLOCATION_SUM_NOT_ONE`, so nothing is silently attributed).
+
+---
+
+## Amendment of 2026-12-22: a Loan after the end of letting (VC-X-115, specified, open questions pending)
+
+**Status:** **specified, open questions pending** (VC-X-115). Documents only; nothing below is built. The rules of this amendment marked "decided" are the project owner's words of 2026-12-22; everything marked **Proposal** waits for the owner's answer to the open questions at the end of this amendment. Productive AfA recording stays **disabled**, stage 3 stays locked, no rule version, pin or switch moves: Loan interest is no rule of `domains/taxation/rules/` or `domains/depreciation/rules/`.
+
+**Why:** the tax research of 2026-12-22 (F2, F3), **mündlich bestätigt durch den Steuerberater zum Dokument mit Prüfsumme `36ed073f…05f4`, laut Projektinhaber am 22.12.2026** ([`steuerrecherche-2026-12-22-abgleich.md`](../../germany/steuerrecherche-2026-12-22-abgleich.md), S-F2 and S-F3). After a sale, interest on the part of the debt the proceeds could not repay can stay deductible (nachträgliche Schuldzinsen); a part the proceeds could have repaid ends the deduction at the former property; after the final move to self-use there is no further deduction (BFH IX R 45/13, IX R 40/14, IX R 4/17; BMF 27.07.2015, BStBl I S. 581, Abschnitt 1.1). The ratio is a single case. So DE must be able to show 0 %, a partial deduction and 100 % after the end of letting, and must not carry on silently with the set from before.
+
+**What it amends:** §58V rule 2 and open question 4 (a set wholly outside letting, decided 2026-11-07 as refused, is lifted), rule 4 (the evidence, three levels), rule 9 (when a new set is recorded), migration 0077's deferred check `loan_allocation_complete` (a new migration), §41.1's single read of a Loan (the review), §58D and §58L (an open year flag in the sold property's views; who receives the interest after the end of letting, open question 6). `beratungsfragen.md` § 9 points here.
+
+**Unchanged guarantees:** every figure of every existing set until the end of letting; DE never writes a set by itself (§58V rule 9, decided 2026-11-07); a set is appended, never edited; the part outside letting is no figure of any view (§58V rule 6); Realm isolation; `docs/development/ui-guide.md` is not touched by this spec.
+
+### The decided basis (verbatim)
+
+Entscheidung des Projektinhabers, 2026-12-22 (the whole text is in [`steuerrecherche-2026-12-22-abgleich.md`](../../germany/steuerrecherche-2026-12-22-abgleich.md), section 3):
+
+> **2. F2 (§ 8, VC-X-43): Trifft zu für die unveränderte Quote**
+>
+> - Entscheidung: keine Rechenänderung, **kein Hinweis** auf eine mögliche vorrangige Privattilgung. §58V bekommt einen Satz: Ein neuer Satz ist nur bei geänderter Kreditstruktur (getrennte Teilkredite, Kontokorrent, Umschuldung) oder bei belegter neuer Mittelverwendung zu erfassen, mit Wirksamkeitsdatum und Beleg. Die Belegliste zu §58V nennt die drei Nachweisstufen aus F2c.
+>
+> **3. F3 (§ 9, VC-X-43): Einzelfall, DE muss 0 %, Teilabzug und 100 % darstellen können**
+>
+> 1. **Satz ganz außerhalb der Vermietung zulassen.** Die Entscheidung vom 07.11.2026 (§58V Frage 4) wird aufgehoben: Ein Satz darf 0 % Vermietung und 1/1 außerhalb tragen, **nur** ab einem Wirksamkeitsdatum nicht vor dem Ende der Vermietung des bisher zugeordneten Objekts (Verkauf: wirtschaftlicher Übergang; Selbstnutzung: Datum der Aufgabe), mit Belegverweis. Der bisherige Satz bleibt als Geschichte. Migration für den CHECK aus 0077.
+> 2. **Vermietungsende als Prüfanlass.** Endet die Vermietung eines Objekts, dem ein Darlehenssatz Anteile zuordnet (Verkauf des gesamten Anteils nach §25/§26), setzt DE am Darlehen einen **offenen** Hinweis (Code-Name im Spec-PR vorschlagen, etwa `LOAN_LETTING_ENDED_REVIEW`): „Vermietung des finanzierten Objekts beendet; Satz ab dem Vermietungsende prüfen (Erlösverwendung, Ablösbarkeit).“ Offen, bis ein neuer Satz mit Wirksamkeitsdatum ab dem Vermietungsende erfasst ist. Kein stillschweigendes Weiterrechnen mit 100 %, kein Abbruch: die Jahre ab dem Vermietungsende am Darlehen `PROVISIONAL`, nicht `final`.
+> 3. **Ein Vorschlag, keine Entscheidung.** Kennt DE Restschuld zum Vermietungsende (Konditionen und Zahlungen, §41–§44) und einsetzbaren Erlös (Eingabe am Hinweis oder aus dem Veräußerungsdatensatz, wenn er einen Preis trägt), zeigt der Hinweis: nicht ablösbare Schuld = max(0, Restschuld − einsetzbarer Erlös); Zinsquote = nicht ablösbare Schuld / tatsächlich weiter verzinste Schuld, höchstens 100 %; bei vollständiger Ablösung keine Quote. Der Nutzer erfasst den Satz, DE schreibt ihn nicht selbst. Fehlt eine Größe, nur der Hinweis ohne Zahl.
+> 4. **Zinszeiträume** über das Vermietungsende hinweg: Tagesabgrenzung nach §58L, kein neuer Rechenweg.
+> 5. **Selbstnutzung** als Vermietungsende: im Spec-PR als offene Frage (eigene Angabe „Selbstnutzung ab“ oder nur über den 0 %-Satz). Mein Vorschlag: zunächst nur über den Satz, eigene Angabe erst bei echtem Fall.
+>
+> **5. Reihenfolge** […] 2. **Spec-PR §58V** (F3 Punkte 1–5, F2-Satz), Entwurf mit offenen Fragen. Go zum Start hiermit, Merge nach Entscheidung der Fragen und „Gut zum Merge“. 3. **Code-PR §58V** mit Migration und offenem Hinweis. Eigenes Go nach dem Spec-Merge.
+
+### As the code stands (main 3d087fb; paths relative to `services/de-backend/src/`)
+
+- **A set wholly outside letting is refused three times:** the API (`api/loan-allocations.ts:34-48`, `outsideShare`: `0/d` and `d/d` are `OUT_OF_RANGE`; `allocations` `.min(1)` at `:59`); the domain type (`domains/financing/allocation.ts:35`, `0 < share < 1`); the database (`infrastructure/postgres/migrations/0077_loan_allocation_outside_letting.ts:144-145`, `loan_allocation_complete` raises `OUTSIDE_LETTING_ONLY` when a set has no `LETTING` row).
+- **DE knows a sale, not "letting":** an owner's tenure of a PropertyReference ends by §26.2's ownership change (the Ownership closed on `effectiveDate − 1`), and the buyer's Acquisition (§27) carries the `economicTransferDate` and a price. DE has no fact "letting ended" and no fact "self-use from".
+- **The Loan's borrowers** are Parties (§41.1 `borrowerPartyIds`); a set names PropertyReferences, not owners. Nothing compares a set with the borrowers' tenure.
+- **After a sale, today:** the set before the sale still covers every later day (§41.3: a set holds until the next one). A split of interest after the sale is attributed to the sold PropertyReference P by that set (§58L) and goes to **P's owners on the booking date** (§58D decision 3), that is to the buyer or, where the buyer is not recorded, to `NOT_OWNED`; the seller who still pays the interest receives nothing of it in P's view. Nothing in the view says so, and the year can be final.
+
+### The rule
+
+1. **When a new set is recorded (rule 9, amended; decided 2026-12-22, F2).** A new set is recorded only on a changed credit structure (separate partial loans, a Kontokorrent, a refinancing) or a documented new use of the funds, with its effective date (`validFrom`) and its evidence (`useEvidence`). A repayment of a uniform fixed-rate loan reduces the parts in proportion (BFH IX R 21/91) and is no reason for a new set. DE shows **no** hint on a possible priority repayment of the part outside letting.
+2. **The evidence, three levels (rule 4, amended; decided 2026-12-22, F2c).** The UI's help text for `useEvidence` names them; the API does not check them (free text, documents not persons, unchanged):
+   - a direct payment by the bank: the contracts and the payout documents with amounts and recipients;
+   - a payout to an own account: also the outgoing payments, any intermediate accounts and the purchase documents (a credit to an own account alone does not document the later use);
+   - own funds on the same account: a forwarding on the same day and of the same amount is particularly good evidence (no general deadline); for a special repayment the Loan's account statement with its balance.
+   After the end of letting, the evidence of F3d (the sale, the Loan, the remaining proceeds) applies; the help text of a set wholly or partly outside letting from the end of letting names it.
+3. **A set wholly outside letting (rule 2 and open question 4 of 2026-11-07, amended; decided 2026-12-22, F3 point 1).** A `MANUAL` set may carry no PropertyReference and `outsideLetting: { share: "1/1" }`, **only** when:
+   - its `validFrom` is not before the **end of letting** (rule 5) of every PropertyReference named by the set it follows (the `VALID` set covering `validFrom − 1`): else `422 LETTING_NOT_ENDED` with `details: { propertyReferenceId, lettingEndedOn }` (`lettingEndedOn` `null` where DE knows no end; open question 4 for self-use);
+   - it carries `useEvidence` (rule 4; `400 REQUIRED` as today);
+   - a set wholly outside letting as the **first** set of a Loan is refused (`422 LETTING_NOT_ENDED`, `lettingEndedOn` `null`): a Loan never used for letting is not DE's (rule 1 of 2026-11-07).
+   The earlier sets stay as history (§41.3: appended, never edited). Its interest is in no figure of any view (rule 6); a split wholly under it is `ELSEWHERE` in each view that reads it.
+4. **A partial set from the end of letting** (F3 case B: e.g. P `"1/6"`, `outsideLetting` `"5/6"`) is today's rule 2, unchanged: it names P, the sold PropertyReference, so the letting-related part keeps being attributed to P (nachträgliche Schuldzinsen). Who receives that part in P's view after the sale is **open question 6**.
+5. **The end of letting (Proposal; open questions 3 and 4).** For a Loan L and a PropertyReference P: `lettingEndedOn(L, P)` is the first day `E` on which **no borrower of L** holds a `VALID` Ownership of P, following a day on which at least one did, and on which a `VALID` set of L covering `E − 1` names P. It is a fact derived from §26's Ownerships, never stored. A borrower who keeps any share of P keeps P let (a partial sale is no end of letting; open question 3). A Loan none of whose borrowers ever owned P has no end of letting for P (no review). Self-use is not derived (open question 4).
+6. **The review `LOAN_LETTING_ENDED_REVIEW` (decided 2026-12-22, F3 point 2; the name is a Proposal, open question 1).** For each pair (L, P) with an end of letting `E`, DE derives an **open** review with the text „Vermietung des finanzierten Objekts beendet; Satz ab dem Vermietungsende prüfen (Erlösverwendung, Ablösbarkeit).“:
+   - **resolved** when a `VALID` set of L has `validFrom = E` (Proposal; open question 2), whatever it carries (0 %, partial, unchanged 100 %): the user has looked at the day and recorded what applies. Voiding that set reopens the review;
+   - **on the Loan:** §41.1's single read `GET /loans/{loanId}` gains `reviews: [{ code, propertyReferenceId, lettingEndedOn, open, resolvedBySetId, proposal }]` (empty list without; `proposal` rule 7), ordered by `lettingEndedOn`, then `propertyReferenceId`;
+   - **in the tax-year view of P** (§58C/§58D, both levels): an **open** year flag `LOAN_LETTING_ENDED_REVIEW` with `details: { loanId, lettingEndedOn, splitIds }` in each year with at least one counting split of L whose interest period has a day on or after `E`, while the review is open. An open flag holds the year open (`final` false): the years from the end of letting are provisional, as decided. The figures are still shown as the sets give them (no break, no 0.00 by assumption);
+   - **not** in the views of the other PropertyReferences of the set (their part of the funds is unchanged by P's sale; Proposal, open question 2).
+   - Nothing is stored: no table, no AuditRecord; the review appears and disappears with the Ownerships and sets it is derived from.
+7. **The proposal of a ratio (decided 2026-12-22, F3 point 3; the inputs are a Proposal, open question 5).** On the review, read with the inputs: `GET /loans/{loanId}/reviews/letting-ended?propertyReferenceId=&usableProceeds=&asOf=` (new read, no write):
+   - `remainingDebtAtEnd` = §41.6's `actual` remaining debt of L on `E − 1` (from terms and payments; `null` where §41.6 answers none);
+   - `usableProceeds` = the user's input (Money ≥ 0); DE does not derive it from the buyer's price (net of costs, taxes, a prepayment fee and a direct payment by the buyer to the bank, which DE does not know; the price of the buyer's `CONFIRMED` Acquisition is shown beside it as `salePrice`, for information);
+   - `notRepayableDebt` = max(0, `remainingDebtAtEnd` − `usableProceeds`);
+   - `continuedDebt` = §41.6's `actual` remaining debt of L on `asOf` (`asOf` ≥ `E`, default: the last day before today on which L has a booked payment, else `E`);
+   - `ratio` = `notRepayableDebt` / `continuedDebt`, at most `1/1`, as an exact reduced fraction; `null` when `notRepayableDebt` = 0 (fully repayable: no ratio) or `continuedDebt` = 0;
+   - any input missing: `proposal: null` and the review without a number (decided).
+   The ratio is shown, never applied: the user records the set (rule 3 or 4), DE writes nothing. The single read of the Loan (rule 6) carries `proposal: null` (it has no inputs).
+8. **Interest periods across the end of letting (decided 2026-12-22, F3 point 4).** A set from `E` splits an interest period at `E` by §58L's day accrual (rule 5 of 2026-11-07): no new calculation.
+9. **The informative flag `LOAN_INTEREST_OUTSIDE_LETTING`** (rule 6 of 2026-11-07) is also raised in P's view for a split wholly outside letting under a set from `E` that follows a set naming P (Proposal): the interest is accounted for, and P's view says where it went.
+
+### Example (synthetic, F3 of the research)
+
+Loan L of borrower A, one PropertyReference P, set S1 `MANUAL` P `"1/1"`. A sells all of P; the buyer's transfer (Nutzen und Lasten) is 2028-04-01, so A's Ownership ends 2028-03-31 and `lettingEndedOn` = 2028-04-01. Remaining debt on 2028-03-31: 180,000.00. From 2028-04-01 the review is open on L and as a year flag in P's views of 2028 and later.
+
+- **Case A** (proceeds 150,000.00 repaid on 2028-04-10; `continuedDebt` on that day 30,000.00): `notRepayableDebt` 30,000.00, `ratio` 30,000 / 30,000 = `1/1`. The user records S2 from 2028-04-01: P `"1/1"` (unchanged) with evidence; the review is resolved.
+- **Case B** (proceeds 150,000.00 kept; `continuedDebt` 180,000.00): `notRepayableDebt` 30,000.00, `ratio` `1/6`. The user records S2 from 2028-04-01: P `"1/6"`, `outsideLetting` `"5/6"`. April's interest of 600.00 (30 days, all from `E`): P 100.00, outside letting 500.00.
+- **Case C** (proceeds 200,000.00 kept): `notRepayableDebt` 0, `ratio` `null` („vollständig ablösbar“). The user records S2 from 2028-04-01 wholly outside letting (`outsideLetting` `"1/1"`); April's 600.00 is `ELSEWHERE` in P's view, listed by `LOAN_INTEREST_OUTSIDE_LETTING` (rule 9).
+- **An interest period across `E`** (March 16 – April 15, 31 days, 450.00, Case B): 16 days under S1, 15 under S2: `w_P = 16/31 × 1 + 15/31 × 1/6 = 37/62`, `w_O = 15/31 × 5/6 = 25/62`. 45,000 cents × 37/62 = 26,854.84, × 25/62 = 18,145.16; the floors leave one cent, which goes to the larger remainder (P, 0.84): **P 268.55, outside letting 181.45**, together 450.00.
+
+### Migration (the next free number at implementation)
+
+- `loan_allocation_complete` replaced: a set without a `LETTING` row is accepted when it has exactly one `OUTSIDE_LETTING` row of `1/1`, is `MANUAL` and carries `use_evidence`; every other check of 0077 unchanged (`OUTSIDE_LETTING_ONLY` stays the message for a set without any row's sum of `1/1`, which the sum check already refuses). The end-of-letting condition (rule 3) is checked by the API in the transaction that appends the set, against the Ownerships read under the Loan's row lock; the database does not derive it (Proposal, open question 7).
+- `down`: refused while a set wholly outside letting exists; else 0077's function verbatim.
+- No backfill, no new column, no new table.
+
+### Effect on existing data
+
+- **Sets:** none changes; none is wholly outside letting today.
+- **Views:** a tax year of a sold PropertyReference that was final can become **not final**, by the new open year flag, where a Loan of the seller still names it after the transfer. This is the intended effect (decided: „Kein stillschweigendes Weiterrechnen mit 100 %“). The release note says so. No figure changes until the user records a set (and, by open question 6, who receives the interest after the end of letting).
+- **Fingerprints:** §58E/§58G hash parts, not flags; a new flag changes no acknowledgement.
+
+### Tests the implementation needs
+
+- **API, set wholly outside letting:** accepted from `E` and after; refused the day before `E` (`LETTING_NOT_ENDED` with the date), as a first set, without `useEvidence`, as `PURCHASE_PRICE`; refused when one of two named PropertyReferences is still let; the end of letting read under the Loan's lock (a concurrent ownership change and set append, both orders).
+- **Schema past the repository:** the new `loan_allocation_complete` accepts a `1/1` outside row with evidence on `MANUAL`, refuses it without evidence, on `PURCHASE_PRICE`, with a second outside row, with a share below `1/1` and no `LETTING` row; counter-checks for each.
+- **The review:** opens on the day after the borrowers' last tenure day; not on a partial sale; not when a non-borrower sells; resolved by a set from `E`, not by one from `E + 1`; reopened by voiding it; on §41.1's read and as the open year flag only in P's views, only in years with a split period from `E`; Realm isolation.
+- **The proposal:** the three cases of the example; `ratio` capped at `1/1`; `null` on full repayment and on `continuedDebt` 0; missing input gives `proposal: null`; `asOf` before `E` is `400`.
+- **Day accrual:** the example's period across `E` to the cent.
+- **Unchanged:** the before/after fixture of 0077 answers identically (no sale in it); ACC7 and ACC8 unchanged.
+
+### Mutations (each applied alone, each must turn a test red)
+
+1. The end-of-letting check accepts `validFrom = E − 1`.
+2. The review is resolved by a set from `E + 1`.
+3. The year flag is informative instead of open.
+4. `ratio` not capped at `1/1`.
+5. `notRepayableDebt` without `max(0, …)`.
+6. The migration's function accepts an outside row of `1/1` without evidence.
+
+### Release note
+
+„Endet die Vermietung eines finanzierten Objekts durch Verkauf, zeigt DE am Darlehen und im Steuerjahr des Objekts einen offenen Prüfhinweis; die Jahre ab dem Vermietungsende sind bis zur Prüfung vorläufig. Ein Darlehenssatz kann ab dem Vermietungsende ganz außerhalb der Vermietung liegen. DE schlägt eine Zinsquote vor, schreibt aber keinen Satz selbst.“
+
+### Open questions (pending)
+
+1. **The name of the review.** **Proposal:** `LOAN_LETTING_ENDED_REVIEW` (the owner's suggestion), one code on the Loan's read and as the year flag. **Alternative:** two codes (`LOAN_LETTING_ENDED_REVIEW` on the Loan, `LOAN_INTEREST_AFTER_LETTING_TO_VERIFY` in the view), following the `…_TO_VERIFY` naming of open year flags.
+2. **What resolves the review, and where it shows.** **Proposal:** a `VALID` set of L with `validFrom = E` exactly, whatever it carries; the year flag only in P's views. **Alternatives:** (a) any set from `E` on (`validFrom ≥ E`): the days between `E` and its `validFrom` would stay under the old set unreviewed; (b) the flag also in the views of the other PropertyReferences the split reaches.
+3. **A partial sale.** **Proposal:** no end of letting while any borrower keeps a share of P (rule 5); a borrower who sells half of P records a new set if the use of the funds changes (rule 1). **Alternative:** a review also when the borrowers' summed share of P falls (more reviews, a ratio that DE cannot propose because the proceeds belong to part of P).
+4. **Self-use as an end of letting** (the owner's open question 5). **Proposal** (the owner's suggestion „zunächst nur über den Satz“, with one addition of this spec): a set wholly outside letting is accepted without a derived end of letting when its `useEvidence` is given and the request states `lettingEnd: "SELF_USE"` (the addition: without it, rule 3 refuses as for a sale not yet recorded) (the date is the set's `validFrom`); no review is derived for self-use; an own statement „Selbstnutzung ab“ when a real case appears. **Alternative:** a statement „Selbstnutzung ab“ on the PropertyReference (a new field and route), from which the review is derived like a sale.
+5. **The inputs of the proposal.** **Proposal:** `usableProceeds` only as the user's input on the read, nothing stored; the buyer's price shown, never used; `continuedDebt` on `asOf`. **Alternatives:** (a) `usableProceeds` defaults to the buyer's price × the sold share (overstates the proceeds, so understates the deductible part, when costs, taxes or a direct payment to the bank apply); (b) the inputs stored on the review with an AuditRecord (a new table).
+6. **Who receives P's part after the end of letting.** Today P's part goes to P's owners on the booking date (§58D decision 3), after the sale the buyer or `NOT_OWNED`; nachträgliche Schuldzinsen are the seller's. **Proposal:** for a split of L whose interest period has a day on or after `E`, P's part of the days from `E` goes to the borrowers among P's owners on `E − 1`, by their shares on that day (the part of the days before `E` as today); this changes figures of existing sold PropertyReferences and is stated in the release note. **Alternatives:** (a) unchanged (booking date), with the year flag saying so; (b) `NOT_OWNED` for the days from `E`, so no owner receives it until decided.
+7. **Where the end-of-letting condition is enforced.** **Proposal:** the API, under the Loan's row lock in the appending transaction (the database cannot derive tenure cheaply in a deferred trigger). **Alternative:** a trigger that reads the Ownerships too (one more cross-table trigger; the lock order Loan before Ownership must be fixed for every writer).
+8. **The backlog item.** **Proposal:** a new item VC-X-115 for this amendment (VC-X-43 is done); the code PR closes it. **Alternative:** reopen VC-X-43.
