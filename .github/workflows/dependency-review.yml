@@ -4,6 +4,7 @@ name: Dependency Review
 # vulnerability. Compares the dependency graph of the pull request's base and head (from yarn.lock and the manifests)
 # against the GitHub Advisory Database. Free for public repositories. Results in the job summary; no comment on the
 # pull request, so the job needs no write permission (pull requests from forks get a read-only token anyway).
+# The same run checks the licences of added dependencies (below).
 
 on:
   pull_request:
@@ -30,9 +31,24 @@ jobs:
           fail-on-severity: moderate
           fail-on-scopes: runtime, development
           vulnerability-check: true
-          # The licence policy is an open decision of the project owner (ci-checks.md, VC-X-84 part 2); until it is
-          # decided the check reports vulnerabilities only. deny-licenses is deprecated in this action, so the policy
-          # will be an allow-list (allow-licenses).
-          license-check: false
+          # Licence policy (Entscheidung des Projektinhabers, 2026-12-22; ci-checks.md, VC-X-84 part 2): a pull request
+          # must not add a dependency under a strong copyleft, network copyleft, non-commercial or share-alike licence, in
+          # runtime and development dependencies alike. No allow-list.
+          # deny-licenses is "deprecated for possible removal in the next major release" (README of v5.0.1) but works
+          # and excludes allow-licenses. It stays until it is removed: if a major update removes the option, the check
+          # fails visibly on the pin pull request, and the policy then moves to allow-licenses with the licences then in
+          # yarn.lock (backlog VC-X-116).
+          # The action compares the SPDX identifiers literally, so every spelling is listed: the deprecated bare form,
+          # -only and -or-later. LicenseRef-clearlydefined-OTHER is not denied: unknown licences show in the job summary.
+          license-check: true
+          deny-licenses: >-
+            GPL-2.0, GPL-2.0-only, GPL-2.0-or-later,
+            GPL-3.0, GPL-3.0-only, GPL-3.0-or-later,
+            AGPL-3.0, AGPL-3.0-only, AGPL-3.0-or-later,
+            LGPL-2.1, LGPL-2.1-only, LGPL-2.1-or-later,
+            LGPL-3.0, LGPL-3.0-only, LGPL-3.0-or-later,
+            SSPL-1.0, EUPL-1.2, CC-BY-NC-4.0, CC-BY-SA-4.0
+          # An exception for one package only here, as a purl (e.g. pkg:npm/name@1.2.3), each with its own backlog row:
+          # allow-dependencies-licenses: ""
           show-patched-versions: true
           comment-summary-in-pr: never
