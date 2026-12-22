@@ -36,7 +36,7 @@ Out of scope, please report upstream:
 
 ## Supported versions
 
-There is no released version yet. Fixes go to `main`. Once releases are tagged, the latest release is supported; see [`CHANGELOG.md`](CHANGELOG.md) and the release process in [`docs/development/release.md`](docs/development/release.md).
+The latest release is supported: `v0.1.0`, a pre-release, not for real data. Fixes go to `main` and come with the next version; older versions get no fixes. See [`CHANGELOG.md`](CHANGELOG.md) and the release process in [`docs/development/release.md`](docs/development/release.md).
 
 ## Hardening notes for operators
 

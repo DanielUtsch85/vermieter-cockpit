@@ -1,12 +1,14 @@
 # Changelog
 
-Notable changes to Vermieter Cockpit DE. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) once the first release is tagged.
+Notable changes to Vermieter Cockpit DE. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
 The detailed history of every item is in [`docs/development/backlog.md`](docs/development/backlog.md) and in the pull requests; this file lists what matters to someone running or using the cockpit.
 
 ## [Unreleased]
 
-Planned (proposal, not yet decided by the owner; [`docs/development/release.md`](docs/development/release.md)): a first pre-release `v0.1.0` once the open pull requests on documentation, contribution and CI are merged, not for real data; `v1.0.0` with the go-live of the first productive installation (go-live checklist, issue #281). The `v1.0.0` tag marks the freeze point of the Phase-7 tax rules (api-design §58F), so it records which code and rule state applies from then on.
+## [0.1.0] - 2026-12-22
+
+Pre-release: not for real data. The first tagged version: backend phases 0–8 with their acceptance tests, the cockpit with bookings, import, rents (with rent reconciliation), tenants, objects and financing; productive AfA recording is off. A later `0.x` version may still break things; the changelog says so when it does. `v1.0.0` follows with the go-live of the first productive installation (go-live checklist, issue #281) and marks the freeze point of the Phase-7 tax rules (api-design §58F; [`docs/development/release.md`](docs/development/release.md)).
 
 ### Added
 
@@ -35,7 +37,7 @@ Planned (proposal, not yet decided by the owner; [`docs/development/release.md`]
 
 - Darlehenszinsen werden in diesem Bestand nicht mehr aktiviert (api-design §59E Amendment, VC-X-36, #548; Entscheidung des Projektinhabers zu Frage 23): `CAPITALIZED` auf einer Zinsbuchung wird mit `422 TREATMENT_NOT_ALLOWED`, Grund `LOAN_INTEREST_CAPITALIZATION_EXCLUDED`, abgelehnt, auch mit einem Bauzeitzins-Nachweis; neue Nachweise anlegen und bestätigen ist ebenso gesperrt. Bestehende Einträge bleiben lesbar, änderbar und stornierbar. Keine Migration.
 - AfA eines teilweise aktivierten Postens über einen Jahreswechsel (api-design §59F, VC-X-110, offene Frage 8, Entscheidung des Projektinhabers vom 20.12.2026): Der aktivierte Teil (die Arbeiten bis zum Ende der Dreijahresfrist) wird je Entstehungsjahr abgeschrieben; der Anteil eines Jahres ist der belegte Leistungsstand zum 31.12. geteilt durch den Stand am Fristende, nötig sind nur die Jahresenden vor dem Fristende. Bisher blieb ein solcher Posten gesperrt.
-- AfA über einen Jahreswechsel (api-design §59F, VC-X-110, #530): Nachträgliche Herstellungskosten eines Gebäudes, deren Arbeiten über einen Jahreswechsel laufen, werden jetzt je Entstehungsjahr ab Januar dieses Jahres abgeschrieben, wenn der Leistungsstand zu jedem 31.12. belegt ist; fehlt ein Stand, bleibt der Posten nicht berechenbar („Leistungsstand zum 31.12. fehlt“). Der Hinweis `SUBSEQUENT_COST_OWNER_START_TO_VERIFY` erscheint nicht mehr: Die AfA beginnt weiterhin nie vor dem eigenen Erwerb, die Lesart ist jetzt bestätigt. Ein teilweise aktivierter Posten über einen Jahreswechsel bleibt bis zur Entscheidung der offenen Frage 8 gesperrt. Migration 0082. Die AfA-Erfassung bleibt ausgeschaltet.
+- AfA über einen Jahreswechsel (api-design §59F, VC-X-110, #530): Nachträgliche Herstellungskosten eines Gebäudes, deren Arbeiten über einen Jahreswechsel laufen, werden jetzt je Entstehungsjahr ab Januar dieses Jahres abgeschrieben, wenn der Leistungsstand zu jedem 31.12. belegt ist; fehlt ein Stand, bleibt der Posten nicht berechenbar („Leistungsstand zum 31.12. fehlt“). Der Hinweis `SUBSEQUENT_COST_OWNER_START_TO_VERIFY` erscheint nicht mehr: Die AfA beginnt weiterhin nie vor dem eigenen Erwerb, die Lesart ist jetzt bestätigt. Migration 0082. Die AfA-Erfassung bleibt ausgeschaltet.
 - Mieten, „E-Mail senden“ (api-design §37.12, Entscheidung des Projektinhabers vom 16.12.2026): Hat der Bestand mehr als ein registriertes Mitglied, sagt der Dialog „Kopie an die weiteren Mitglieder des Bestands“ (MRE setzt sie in Blindkopie). Wer im selben Dialog die Art wechselt und zurück, sendet wieder unter dem ersten Schlüssel der Art, sodass auch dann höchstens einmal gesendet wird.
 - Kürzere Nutzungsdauer mit spätem Gutachten (api-design §59I, VC-X-102): Die Umstellung beginnt jetzt im Monat des Gutachten-Stichtags, frühestens im ersten verfahrensrechtlich offenen Jahr, das bei der Freigabe angegeben werden muss (neues Feld `firstOpenYear`; die Software prüft diese Angabe nicht); eine Januar-Regel gibt es nicht mehr. Bestehende Einträge mit spätem Gutachten brauchen diese Angabe und eine erneute Bestätigung. Jahre zwischen Stichtag und erstem offenen Jahr tragen den Hinweis, dass die bisherige AfA dort bestandskräftig bleibt. Migration 0080. Stufe 3 bleibt gesperrt, die AfA-Erfassung bleibt ausgeschaltet.
 - Cockpit: der Bereich „Mietabgleich“ heißt jetzt „Mieten“ (api-design §37.10, VC-X-97). Er öffnet mit der Monatsübersicht des laufenden Monats; die Liste der Zuordnungen mit den Vorschlägen ist die Unterseite „Abgleich“. Alte Lesezeichen und Links unter `…/mietabgleich` führen weiter auf die neuen Seiten, ihre Filter bleiben erhalten.
@@ -55,6 +57,6 @@ Planned (proposal, not yet decided by the owner; [`docs/development/release.md`]
 - E-Mail-Versand: `ALLOW_SENDING_EMAILS` ist jetzt der einzige Schalter des MRE-Emailers (eigenes `emailer`-Overlay auf `479d0ad`, `docs/development/betrieb.md` §11.10, VC-X-100). Mit `'false'`, dem Wert des Stacks, verlässt keine E-Mail die Installation, auch wenn in den MRE-Einstellungen ein E-Mail-Konto eingetragen ist. Ein Vertragstest in CI zeigt das gegen einen lokalen SMTP-Fänger, und mit `'true'` genau eine E-Mail mit PDF. Den Schalter schaltet nur der Projektinhaber ein.
 - The PDF route of the MRE `pdfgenerator` checks its input: only the four document types of the pinned templates, a tenant id and a term of digits; the generated file names are plain names inside their directories; umlauts and other special characters of a tenant's name become `_` in the PDF file name the landlord app downloads (overlay `vcx93-pdf-route.patch`, `docs/development/betrieb.md` §11.8, VC-X-93).
 
-### State before the first release
+### Scope of this version
 
 Phases 0–8 of the backend, the cockpit's first usable slice and financing; productive AfA recording disabled. See [`docs/STATUS.md`](docs/STATUS.md).
