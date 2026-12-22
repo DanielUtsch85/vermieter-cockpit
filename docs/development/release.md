@@ -37,8 +37,9 @@ Versions follow [Semantic Versioning](https://semver.org/): `vMAJOR.MINOR.PATCH`
 
 ## 4. Who tags
 
-**Only the project owner** creates tags and GitHub releases. Contributors and agents prepare the release pull request
-(section 5) and never create, move or delete a tag. A published tag is never moved or deleted; a mistake is fixed by the
+**Only the project owner** creates tags and GitHub releases, or an agent on the project owner's explicit instruction in
+the chat. Contributors and agents prepare the release pull request (section 5) and never create, move or delete a tag
+without that instruction. A published tag is never moved or deleted; a mistake is fixed by the
 next version.
 
 ## 5. Preparing a release (pull request `release: vX.Y.Z`)
@@ -62,7 +63,8 @@ Before it is merged:
 
 ## 6. Tagging (the owner)
 
-After the release pull request is merged, on GitHub:
+The owner tags, or an agent on the owner's explicit instruction in the chat. After the release pull request is merged,
+on GitHub:
 
 1. **Releases → Draft a new release.**
 2. **Choose a tag:** type `vX.Y.Z`, "Create new tag on publish", **Target: `main`** (the merge commit of the release
