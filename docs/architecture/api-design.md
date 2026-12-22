@@ -2150,7 +2150,7 @@ Per question, and where the text above carries it:
 
 **§59I. The Switch to a Shorter Useful Life at the Stichtag, Not Before the First Open Year (VC-X-102, implemented: migration 0080)** – moved to [`api/depreciation.md`](api/depreciation.md#59i-the-switch-to-a-shorter-useful-life-at-the-stichtag-not-before-the-first-open-year-vc-x-102-implemented-migration-0080).
 
-**§59J. A Purchase-Price Share for a Movable Asset at Acquisition (VC-X-114, specified: open questions pending; migration at implementation)** – moved to [`api/depreciation.md`](api/depreciation.md#59j-a-purchase-price-share-for-a-movable-asset-at-acquisition-vc-x-114-specified-open-questions-pending-migration-at-implementation).
+**§59J. A Purchase-Price Share for a Movable Asset at Acquisition (VC-X-114, specified, decided: migration at implementation)** – moved to [`api/depreciation.md`](api/depreciation.md#59j-a-purchase-price-share-for-a-movable-asset-at-acquisition-vc-x-114-specified-decided-migration-at-implementation).
 
 ---
 
