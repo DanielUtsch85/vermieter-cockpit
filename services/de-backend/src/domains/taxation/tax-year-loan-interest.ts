@@ -62,10 +62,17 @@ export type LoanInterestCase =
       readonly validSets: number;
       /** The property's non-negative part of the split's amount (one `distribute` over the weights). */
       readonly propertyCents: bigint;
+      /** §58L: the period's segments (VC-X-115: rule 10 splits P's part at the end of letting by their days). */
+      readonly segments: readonly PeriodSegment[];
       readonly allocation: TaxYearLoanAllocation;
       readonly deviation: DeviationDetails | null;
     }
-  | { readonly kind: 'ELSEWHERE'; readonly split: LoanInterestSplit }
+  | {
+      readonly kind: 'ELSEWHERE';
+      readonly split: LoanInterestSplit;
+      /** The covered period's segments (VC-X-115, rule 9: a split wholly outside letting under a set from `E`). */
+      readonly segments?: readonly PeriodSegment[];
+    }
   | {
       readonly kind: 'NOT_ATTRIBUTED';
       readonly split: LoanInterestSplit;
@@ -189,13 +196,14 @@ export function loanInterestOf(
       };
     }
     const weight = d.weights.find((w) => w.propertyReferenceId === propertyReferenceId);
-    if (weight === undefined) return { kind: 'ELSEWHERE', split };
+    if (weight === undefined) return { kind: 'ELSEWHERE', split, segments: d.segments };
     return {
       kind: 'ATTRIBUTED',
       split,
       sets: used,
       validSets: loanSets.filter((s) => s.status === 'VALID').length,
       propertyCents: weight.cents,
+      segments: d.segments,
       allocation: {
         ...allocation,
         share: shareText(weight.share),
@@ -296,18 +304,26 @@ export function notAttributedInterestDetails(cases: readonly Extract<LoanInteres
 /**
  * `LOAN_INTEREST_OUTSIDE_LETTING`'s details (§58V rule 6): the view's attributed splits with a part outside letting,
  * `interestTotal` the signed sum of their parts outside letting (an `INFLOW` subtracted); `undefined` without one.
+ * VC-X-115 (the amendment's rule 9): also the splits wholly outside letting under a set from the end of letting
+ * (`wholly`, each with its whole amount).
  */
-export function outsideLettingDetails(attributed: readonly Derived[], currency: string) {
-  const outside = attributed.filter((d) => d.loanAllocation?.outsideLetting != null);
+export function outsideLettingDetails(attributed: readonly Derived[], currency: string, wholly: readonly LoanInterestSplit[] = []) {
+  const outside = [
+    ...attributed
+      .filter((d) => d.loanAllocation?.outsideLetting != null)
+      .map((d) => ({
+        loanId: d.loanAllocation?.loanId as string,
+        source: d.source,
+        cents: centsOf((d.loanAllocation?.outsideLetting as { part: Money }).part),
+      })),
+    ...wholly.map((s) => ({ loanId: s.loanId, source: s.item, cents: centsOf(s.item.amount) })),
+  ];
   if (outside.length === 0) return undefined;
-  const total = outside.reduce((s, d) => {
-    const cents = centsOf((d.loanAllocation?.outsideLetting as { part: Money }).part);
-    return s + ((d.source as TaxMeaning).direction === 'INFLOW' ? -cents : cents);
-  }, 0n);
+  const total = outside.reduce((s, o) => s + ((o.source as TaxMeaning).direction === 'INFLOW' ? -o.cents : o.cents), 0n);
   return {
-    loanIds: [...new Set(outside.map((d) => d.loanAllocation?.loanId as string))].sort(),
+    loanIds: [...new Set(outside.map((o) => o.loanId))].sort(),
     interestTotal: moneyOfCents(total, currency).toJSON(),
-    splitIds: outside.map((d) => d.source.sourceId).sort(),
+    splitIds: outside.map((o) => o.source.sourceId).sort(),
   };
 }
 

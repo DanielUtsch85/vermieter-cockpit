@@ -1,8 +1,10 @@
 import { canonicalJson, type BusinessDate, type Fingerprinter, type Money, type MoneyJson, type RuleRegistry } from '../../shared/index.js';
 import type { LoanAllocationSet } from '../financing/index.js';
-import { partMoved, partOn, type PartState } from './attribution-part-rule.js';
+import { partMoved, partOn, receiversOfSides, type PartState } from './attribution-part-rule.js';
 import { correctionSteps, type CorrectionHistory } from './attribution-corrections.js';
 import type { InterestPeriod } from './loan-interest-periods.js';
+import type { LettingEndContext, OwnerCents } from './loan-letting-end.js';
+import type { ViewOwnership } from './tax-year-shares.js';
 import { depositSteps, type DepositPartHistory } from './attribution-deposits.js';
 import { scheduleSteps, type LoanScheduleHistory } from './attribution-loan-schedule-parts.js';
 import { replay, walk, type HistoryRecord } from './attribution-history.js';
@@ -57,6 +59,12 @@ export interface PartItem {
   readonly partBefore: Money | null;
   readonly stateAfter: PartState;
   readonly partAfter: Money | null;
+  /**
+   * §58V amendment of 2026-12-22, rule 10 (VC-X-115; decided question 6): the owners' cents of P's part on each side
+   * where the pair has an end of letting and the split days from it (`null` on a side without); absent on every other
+   * item, so no other fingerprint moves. Hashed into the fingerprint, never shown or stored.
+   */
+  readonly receivers?: { readonly before: readonly OwnerCents[] | null; readonly after: readonly OwnerCents[] | null };
 }
 
 /** A counting `LOAN_INTEREST` split of the Loan whose tax year (§58A, derived now) is the view's. */
@@ -87,6 +95,8 @@ export interface LoanSetsHistory {
   readonly sets: readonly AllocationSetHistory[];
   /** §58P: the Loan's terms and closing histories and `debtFrom`; absent: no terms record or closing is judged. */
   readonly schedule?: LoanScheduleHistory;
+  /** VC-X-115: the Loan's borrowers (§41.1), for rule 10's receivers; absent: rule 10 is not judged. */
+  readonly borrowerPartyIds?: readonly string[];
 }
 
 export interface PartChangeInput {
@@ -95,7 +105,15 @@ export interface PartChangeInput {
   readonly deposits?: readonly DepositPartHistory[];
   /** §58I Part 2: the Realm's corrected Transactions with a split (original or replacement) that can count in `year` for P. */
   readonly corrections?: readonly CorrectionHistory[];
+  /** VC-X-115: P's `VALID` Ownerships with their shares, for rule 10's receivers; absent: rule 10 is not judged. */
+  readonly ownerships?: readonly ViewOwnership[];
 }
+
+/** Rule 10's context of a Loan (VC-X-115), or `undefined` where the input does not carry it. */
+export const lettingEndContextOf = (input: PartChangeInput | undefined, loan: LoanSetsHistory): LettingEndContext | undefined =>
+  input?.ownerships === undefined || loan.borrowerPartyIds === undefined
+    ? undefined
+    : { borrowerPartyIds: loan.borrowerPartyIds, ownerships: input.ownerships };
 
 export interface PartChange {
   readonly kind: PartChangeKind;
@@ -175,7 +193,8 @@ export function partChanges(
       if (records === undefined) inconsistent.push({ entityType: 'LoanAllocationSet', entityId: h.set.id });
     }
     // §58P: the Loan's terms records and closing, each one change with the parts it moved.
-    const schedule = scheduleSteps(loan, year, pr, context.registry);
+    const lettingEnd = lettingEndContextOf(input, loan);
+    const schedule = scheduleSteps(loan, year, pr, context.registry, lettingEnd);
     inconsistent.push(...schedule.inconsistent);
     for (const step of schedule.steps) {
       changes.push({
@@ -206,7 +225,7 @@ export function partChanges(
       if (!recordedAfter(step.record.occurredAt, year)) continue;
       const [before, after] = [step.before.map((h) => h.set), step.after.map((h) => h.set)];
       const items = loan.candidates.flatMap((c): PartItem[] => {
-        const [b, a] = [partOn(pr, before, c), partOn(pr, after, c)];
+        const [b, a] = [partOn(pr, before, c, lettingEnd), partOn(pr, after, c, lettingEnd)];
         if (!partMoved(b, a)) return [];
         return [
           {
@@ -217,6 +236,7 @@ export function partChanges(
             partBefore: b.part,
             stateAfter: a.state,
             partAfter: a.part,
+            ...receiversOfSides(b, a),
           },
         ];
       });

@@ -46,6 +46,23 @@ export class PostgresLoanReviewRepository implements LoanReviewRepository {
   }
 }
 
+/**
+ * The borrowers (§41.1) of the given Loans of the Realm, keyed by `loanId` (a Loan of another Realm is absent): what the
+ * tax-year view and the part change read to derive the end of letting of their PropertyReference (VC-X-115, rules 6, 9
+ * and 10), in the caller's snapshot.
+ */
+export async function loanBorrowersOf(trx: Transaction<Database>, mreRealmId: string, loanIds: readonly string[]): Promise<Map<string, readonly string[]>> {
+  if (loanIds.length === 0) return new Map();
+  const rows = await trx
+    .selectFrom('loan')
+    .select(['id', 'borrower_party_ids'])
+    .where('id', 'in', [...loanIds])
+    .where('mre_realm_id', '=', mreRealmId)
+    .orderBy('id')
+    .execute();
+  return new Map(rows.map((r) => [r.id, [...r.borrower_party_ids]]));
+}
+
 /** The `CONFIRMED` Acquisitions of P in the Realm with their sellers, the price as text (exact). */
 async function salesOf(trx: Transaction<Database>, mreRealmId: string, propertyReferenceId: string): Promise<SaleFacts[]> {
   const rows = await trx

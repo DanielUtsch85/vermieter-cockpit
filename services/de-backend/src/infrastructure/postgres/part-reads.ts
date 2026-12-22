@@ -1,4 +1,4 @@
-import type { Transaction } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import {
   depositNotCounted,
   type DepositPartHistory,
@@ -7,10 +7,12 @@ import {
   type RuleRegistry,
   type TaxMeaning,
   type TaxYearRead,
+  type ViewOwnership,
 } from '../../domains/taxation/index.js';
 import { debtFrom } from '../../domains/financing/index.js';
 import type { BusinessDate } from '../../shared/index.js';
 import { history, recordsOf } from './audit-history-reads.js';
+import { loanBorrowersOf } from './loan-review-reads.js';
 import { readLoanIn } from './loan-repository.js';
 import { periodsOf } from './loan-terms-repository.js';
 import { correctionHistoriesOf } from './mover-reads.js';
@@ -26,7 +28,8 @@ import { DEPOSIT_RENT_CODES, depositFactsOf } from './tax-source-facts.js';
  * candidate deposits of the Realm and `year` with their Tenants' reconciliations (`depositPartsOf`). §58I Part 2 (VC-X-50):
  * the corrected Transactions with a split that can count in `year` for P (`correctionHistoriesOf`). §58P (VC-X-54): each
  * such Loan's terms (`VALID` and `VOID`) with their `CREATED`/`VOIDED` records and its `CLOSED` record, the Loan and its
- * terms selected in the Realm first (`loanScheduleOf`).
+ * terms selected in the Realm first (`loanScheduleOf`). VC-X-115 (§58V amendment of 2026-12-22, rule 10): P's `VALID`
+ * Ownerships and each Loan's borrowers, so the part change hashes the receivers the view shows.
  */
 export async function partChangeInputOf(
   trx: Transaction<Database>,
@@ -48,11 +51,14 @@ export async function partChangeInputOf(
     const schedule = await loanScheduleOf(trx, mreRealmId, loanId);
     if (schedule !== undefined) schedules.set(loanId, schedule);
   }
+  const borrowers = await loanBorrowersOf(trx, mreRealmId, loanIds);
   return {
+    ownerships: await viewOwnershipsOf(trx, mreRealmId, movers.propertyReferenceId),
     deposits: await depositPartsOf(trx, mreRealmId, year),
     corrections: await correctionHistoriesOf(trx, movers.registry, mreRealmId, movers.propertyReferenceId, year, movers.today),
     loans: loanIds.map((loanId) => {
       const schedule = schedules.get(loanId);
+      const borrowerPartyIds = borrowers.get(loanId);
       return {
         loanId,
         candidates: wide.allocatedLoanInterest
@@ -71,9 +77,36 @@ export async function partChangeInputOf(
           }),
         sets: (wide.loanAllocationSets.get(loanId) ?? []).map(({ validUntil: _derived, ...set }) => ({ set, records: history(records, set.id) })),
         ...(schedule === undefined ? {} : { schedule }),
+        ...(borrowerPartyIds === undefined ? {} : { borrowerPartyIds }),
       };
     }),
   };
+}
+
+/** P's `VALID` Ownerships of the Realm with their shares, by `id` (§58C's participants; VC-X-115's tenures). */
+export async function viewOwnershipsOf(trx: Transaction<Database>, mreRealmId: string, propertyReferenceId: string): Promise<ViewOwnership[]> {
+  const rows = await trx
+    .selectFrom('ownership')
+    .select([
+      'id',
+      'owner_party_id',
+      'share_numerator',
+      'share_denominator',
+      sql<string>`to_char(valid_from, 'YYYY-MM-DD')`.as('valid_from'),
+      sql<string | null>`to_char(valid_until, 'YYYY-MM-DD')`.as('valid_until'),
+    ])
+    .where('mre_realm_id', '=', mreRealmId)
+    .where('property_reference_id', '=', propertyReferenceId)
+    .where('status', '=', 'VALID')
+    .orderBy('id')
+    .execute();
+  return rows.map((o) => ({
+    id: o.id,
+    partyId: o.owner_party_id,
+    share: { numerator: o.share_numerator, denominator: o.share_denominator },
+    validFrom: o.valid_from as BusinessDate,
+    validUntil: o.valid_until as BusinessDate | null,
+  }));
 }
 
 /**
