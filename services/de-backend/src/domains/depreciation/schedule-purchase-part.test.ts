@@ -300,7 +300,7 @@ describe('§59J rule 3: the asset’s totals sum the purchase part', () => {
       expect(total === null || total === undefined ? 0n : centsOf(total)).toBe(sum);
     }
     const y2031 = s.years.find((y) => y.year === 2031);
-    expect(y2031?.owners.find((o) => o.ownerPartyId === C)?.amount?.amount).toBe('66.67');
+    expect(y2031?.owners?.find((o) => o.ownerPartyId === C)?.amount?.amount).toBe('66.67');
   });
 });
 

@@ -741,9 +741,11 @@ describe.skipIf(databaseUrl === undefined)('Phase 3 acceptance (roadmap exit)', 
     );
     expect(comparison).toEqual({ actualOnDate: eur('233195.50'), difference: eur('-0.01') });
     expect(await debt(l1, 'asOf=2027-03-31')).toMatchObject({ actual: eur('233195.50'), latestStatement: { comparison: { difference: eur('-0.01') } } });
-    // Never stored: no column of the schema holds a remaining debt; the statement's balance is evidence (ADR-016).
+    // Never stored: no column of the schema holds a remaining debt; the statement's balance is evidence (ADR-016). A
+    // movable part's remaining useful life (0086, §59J) is a statement of months, no debt.
     const stored = await pool.query(
-      `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema() AND column_name ~ '(remaining|outstanding|debt)'`,
+      `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema() AND column_name ~ '(remaining|outstanding|debt)'
+         AND column_name !~ '^remaining_useful_life_'`,
     );
     expect(stored.rows).toEqual([]);
 

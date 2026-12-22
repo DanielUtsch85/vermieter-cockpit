@@ -105,7 +105,9 @@ describe.skipIf(databaseUrl === undefined)('release stages for recording (VC-X-4
       { acquisitionId: s.w, status: 'NOT_ABOVE_THRESHOLD', wegHausgeldMaintenanceNotCounted: false, wegStatementMissingFrom: null, summedSources: [] },
     ]);
     const read = await schedule(base(true, 1), s.assetId);
-    expect(read.body['recordingStage']).toEqual({ released: 1, rules: 'DE_RECORDING_STAGES@1' });
+    // §59J decided question 6: on the fixed clock (2027-10-30) the mapping is @2 (from 2026-12-23); for these fixtures
+    // without a purchase part it maps exactly as @1.
+    expect(read.body['recordingStage']).toEqual({ released: 1, rules: 'DE_RECORDING_STAGES@2' });
     expect(read.body['years'].map((y: { stage: { stage: number } }) => y.stage.stage)).toEqual([1, 1]);
     expect(read.body['review'].open.map((o: { code: string }) => o.code)).not.toContain('DEPRECIATION_STAGE_NOT_RELEASED');
     expect((await post(base(true, 1), s.assetId, await bodyOf(s.assetId))).status).toBe(201);
@@ -144,7 +146,7 @@ describe.skipIf(databaseUrl === undefined)('release stages for recording (VC-X-4
     const audit = await ctx.pool.query(`SELECT metadata FROM audit_record WHERE entity_id = $1 AND action = 'RECORDED'`, [recorded.body['versionId']]);
     expect(audit.rows[0].metadata).toMatchObject({
       releasedStage: 3,
-      stageRules: 'DE_RECORDING_STAGES@1',
+      stageRules: 'DE_RECORDING_STAGES@2',
       stageYears: [
         { year: 2026, stage: 3 },
         { year: 2027, stage: 3 },
@@ -181,7 +183,7 @@ describe.skipIf(databaseUrl === undefined)('release stages for recording (VC-X-4
   it('the read: recordingStage while recording is off too (A6, POST refused by the switch); the flag on each year above; the same figures at every stage', async () => {
     const s = await acc8(REALM, 'CONFIRMED', { shorterUsefulLives: life('CONFIRMED') });
     const off = await schedule(base(false, 3), s.assetId);
-    expect([off.body['recordingEnabled'], off.body['recordingStage']]).toEqual([false, { released: 3, rules: 'DE_RECORDING_STAGES@1' }]);
+    expect([off.body['recordingEnabled'], off.body['recordingStage']]).toEqual([false, { released: 3, rules: 'DE_RECORDING_STAGES@2' }]);
     expect((await post(base(false, 3), s.assetId, await bodyOf(s.assetId))).body['error'].details.reason).toBe('RECORDING_NOT_ENABLED');
     const reads = await Promise.all(([1, 2, 3] as const).map((stage) => schedule(base(true, stage), s.assetId)));
     const flagged = reads.map((r) =>

@@ -68,8 +68,8 @@
       "paths": ["sourceReferences", "notes"]
     },
     "POST /api/v1/acquisitions/:acquisitionId/land-building-allocation": {
-      "requests": 1402,
-      "sha256": "76ca1ab47d9288d02bb465077fbdc3627ac99b3de672e071b78262a63f19e115",
+      "requests": 1892,
+      "sha256": "4e37491c3adc5e79815b5ab15b5faecd977e04825bd89f6c70a0337817b4c67b",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"totalAllocableAmount.currency\",\"code\":\"REQUIRED\"}]}}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"totalAllocableAmount.currency\",\"code\":\"REQUIRED\"}]}}}",
       "paths": [
@@ -92,6 +92,13 @@
         "comparison.buildingValue.currency",
         "comparison.sourceReferences",
         "deviationReason",
+        "movableParts",
+        "movableParts.0.depreciationAssetId",
+        "movableParts.0.amount",
+        "movableParts.0.amount.amount",
+        "movableParts.0.amount.currency",
+        "movableParts.0.remainingUsefulLifeMonths",
+        "movableParts.0.remainingUsefulLifeBasis",
         "documentIds"
       ]
     },
