@@ -261,3 +261,15 @@
 **Antwort (Steuerrecherche 22.12.2026, S-F1; mündlich bestätigt durch den Steuerberater zum Dokument mit Prüfsumme `36ed073f…05f4`, laut Projektinhaber am 22.12.2026; [`steuerrecherche-2026-12-22-abgleich.md`](steuerrecherche-2026-12-22-abgleich.md)):** Trifft zu für den Erwerbsmonat als Startmonat (§ 7 Abs. 1 S. 4 EStG; R 7.4 Abs. 9 S. 3 EStR). „Restbuchwert null“ gilt nur im Datensatz der Ergänzung: Der eintretende Eigentümer hat eigene Anschaffungskosten für den miterworbenen Küchenanteil, die genau einmal in einer eigenen Küchen-AfA mit Restnutzungsdauer stehen müssen und nicht in der Gebäude-Basis. Regel 2a bleibt; `DE_AFA_MOVABLE_LINEAR@1` unverändert. Der Hinweis bleibt offen, mit neuem Text (§59H).
 
 **Bestätigt (Startmonat); offen bleibt die Erfassung der eigenen Anschaffungskosten des eintretenden Eigentümers (Backlog VC-X-114)**
+
+---
+
+## 12. Kaufpreisanteil für eine vorhandene bewegliche Anlage: Nebenkostenanteil und Restnutzungsdauer (`api-design.md` §59J, VC-X-114)
+
+**Frage:** Ein Käufer erwirbt einen Anteil an einer vermieteten Wohnung mit vorhandener Einbauküche und ordnet einen Teil des Kaufpreises seinem Anteil an der Küche zu (Beispiel, erfundene Werte). (a) Trägt dieser Kaufpreisanteil seinen Anteil an den Anschaffungsnebenkosten im selben Verhältnis wie das Gebäude (Kaufpreisanteil / aufzuteilender Gesamtbetrag)? (b) Genügt für die Restnutzungsdauer der gebrauchten Küche eine eigene Schätzung in Monaten mit Beleg (etwa Alter und Nutzungsdauer der Küche, ein Gutachten), oder braucht es eine bestimmte Grundlage?
+
+**Stand der Spezifikation** (`api-design.md` §59J; Entscheidung des Projektinhabers, 2026-12-22): (a) ja, anteilig nach derselben Formel wie das Gebäude; (b) eine eigene Angabe in Monaten mit Beleg, nie aus dem Enddatum der Anlage oder den Zahlen des Verkäufers abgeleitet. Der Anteil mindert die Gebäude-Basis und wird ab dem Erwerbsmonat über die angegebenen Restmonate abgeschrieben.
+
+**Was die Software tut:** noch nichts (der Code-PR zu VC-X-114 steht aus). Danach trägt jedes Jahr mit einem solchen Anteil den offenen Hinweis `PURCHASE_PART_TO_VERIFY`, bis diese Frage beantwortet ist; die Jahre bleiben vorläufig.
+
+**Offen: für die nächste Runde mit dem Steuerberater.**
