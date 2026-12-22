@@ -2,6 +2,7 @@ import { sql, type Kysely, type Transaction } from 'kysely';
 import {
   checkAdvisorReasonOnly,
   checkAllocation,
+  checkMovableParts,
   type AcquisitionStatus,
   type AllocationComparison,
   type AllocationMethod,
@@ -10,6 +11,8 @@ import {
   type LandBuildingAllocation,
   type LandBuildingAllocationRepository,
   type ComparisonMethod,
+  type MovablePart,
+  type MovablePartAsset,
   type NewAllocation,
 } from '../../domains/acquisition/index.js';
 import type { AuditActor, BusinessDate } from '../../shared/index.js';
@@ -77,6 +80,7 @@ export class PostgresLandBuildingAllocationRepository implements LandBuildingAll
             .where('id', '=', allocation.acquisitionId)
             .where('mre_realm_id', '=', allocation.mreRealmId)
             .returning([
+              'property_reference_id',
               'status', // §58R rule 1 (with §58N (b), §58Q): the day the Ownerships begin (`ownershipStart`).
               sql<string>`to_char(CASE WHEN confirmed_ownership_start IS NOT NULL THEN confirmed_ownership_start WHEN ownership_aligned_at IS NOT NULL THEN economic_transfer_date WHEN status <> 'CONFIRMED' THEN coalesce(economic_transfer_date, contract_date) WHEN economic_transfer_recorded_at IS NOT NULL THEN contract_date ELSE coalesce(economic_transfer_date, contract_date) END, 'YYYY-MM-DD')`.as(
                 'transfer_date',
@@ -102,6 +106,25 @@ export class PostgresLandBuildingAllocationRepository implements LandBuildingAll
             .executeTakeFirst();
           const refusal = checkAllocation(acquisition.status as AcquisitionStatus, current?.id ?? null, allocation.supersedes);
           if (refusal !== undefined) throw new Rejected(refusal);
+          // §59J edge case 1 (VC-X-114): each part's asset in the Realm, a separate asset of this PropertyReference, ACTIVE.
+          const parts = allocation.movableParts ?? [];
+          if (parts.length > 0) {
+            const rows = await trx
+              .selectFrom('depreciation_asset')
+              .select(['id', 'asset_type', 'status', 'property_reference_id'])
+              .where('mre_realm_id', '=', allocation.mreRealmId)
+              .where(
+                'id',
+                'in',
+                parts.map((p) => p.depreciationAssetId),
+              )
+              .execute();
+            const assets = new Map<string, MovablePartAsset>(
+              rows.map((a) => [a.id, { id: a.id, assetType: a.asset_type, status: a.status, propertyReferenceId: a.property_reference_id }]),
+            );
+            const partRefusal = checkMovableParts(parts, assets, acquisition.property_reference_id);
+            if (partRefusal !== undefined) throw new Rejected(partRefusal);
+          }
           const effectiveDate = allocation.effectiveDate ?? (acquisition.transfer_date as BusinessDate);
           if (current !== undefined) {
             // §58T rule 3 (decided 2026-11-06): read under the serialising write above, so no other supersede interleaves.
@@ -145,6 +168,24 @@ export class PostgresLandBuildingAllocationRepository implements LandBuildingAll
             })
             .returning('id')
             .executeTakeFirstOrThrow();
+          if (parts.length > 0) {
+            await trx
+              .insertInto('land_building_allocation_movable_part')
+              .values(
+                parts.map((p, i) => ({
+                  allocation_id: id,
+                  mre_realm_id: allocation.mreRealmId,
+                  position: i + 1,
+                  property_reference_id: acquisition.property_reference_id,
+                  depreciation_asset_id: p.depreciationAssetId,
+                  amount: toNumericAmount(p.amount),
+                  currency: p.amount.currency,
+                  remaining_useful_life_months: p.remainingUsefulLifeMonths,
+                  remaining_useful_life_basis: p.remainingUsefulLifeBasis,
+                })),
+              )
+              .execute();
+          }
           const created = (await allocationsOf(trx, allocation.acquisitionId, id))[0];
           if (created === undefined) throw new Error(`LandBuildingAllocation ${id} vanished`);
           if (idempotency !== undefined) await recordIdempotentResult(trx, ref, id, toSnapshot(created));
@@ -162,6 +203,8 @@ export class PostgresLandBuildingAllocationRepository implements LandBuildingAll
               // §58T: the comparison and the reason with the split they explain (`null` without).
               comparison: comparisonJson(created.comparison ?? null),
               deviationReason: created.deviationReason ?? null,
+              // §59J rule 8: the movable parts with the split (`[]` without).
+              movableParts: partsJson(created.movableParts ?? []),
             },
           });
           if (current !== undefined) {
@@ -229,6 +272,10 @@ async function allocationsOf(trx: Transaction<Database>, acquisitionId: string, 
     .where('a.acquisition_id', '=', acquisitionId);
   if (onlyId !== undefined) query = query.where('a.id', '=', onlyId);
   const rows = await query.orderBy('a.created_at', 'desc').orderBy('a.id', 'desc').execute();
+  const partsOf = await movablePartsOf(
+    trx,
+    rows.map((row) => row.id),
+  );
   return rows.map((row) => {
     const total = fromNumericAmount(row.total, row.currency);
     const land = fromNumericAmount(row.land, row.currency);
@@ -253,8 +300,50 @@ async function allocationsOf(trx: Transaction<Database>, acquisitionId: string, 
       createdAt: row.created_at,
       comparison: comparisonOf(row),
       deviationReason: row.deviation_reason,
+      movableParts: partsOf.get(row.id) ?? [],
     };
   });
+}
+
+/** §59J (VC-X-114): the movable parts of the allocations `ids`, in their order (`position`); an id without parts is absent. */
+export async function movablePartsOf(trx: Transaction<Database> | Kysely<Database>, ids: readonly string[]): Promise<Map<string, MovablePart[]>> {
+  const result = new Map<string, MovablePart[]>();
+  if (ids.length === 0) return result;
+  const rows = await trx
+    .selectFrom('land_building_allocation_movable_part')
+    .select([
+      'allocation_id',
+      'depreciation_asset_id',
+      sql<string>`amount::text`.as('amount'),
+      'currency',
+      'remaining_useful_life_months',
+      'remaining_useful_life_basis',
+    ])
+    .where('allocation_id', 'in', [...ids])
+    .orderBy('allocation_id')
+    .orderBy('position')
+    .execute();
+  for (const row of rows) {
+    const list = result.get(row.allocation_id) ?? [];
+    list.push({
+      depreciationAssetId: row.depreciation_asset_id,
+      amount: fromNumericAmount(row.amount, row.currency),
+      remainingUsefulLifeMonths: row.remaining_useful_life_months,
+      remainingUsefulLifeBasis: row.remaining_useful_life_basis,
+    });
+    result.set(row.allocation_id, list);
+  }
+  return result;
+}
+
+/** §59J: the movable parts as JSON (Money as `{ amount, currency }`), for the AuditRecord and the idempotency store. */
+function partsJson(parts: readonly MovablePart[]) {
+  return parts.map((p) => ({
+    depreciationAssetId: p.depreciationAssetId,
+    amount: p.amount.toJSON(),
+    remainingUsefulLifeMonths: p.remainingUsefulLifeMonths,
+    remainingUsefulLifeBasis: p.remainingUsefulLifeBasis,
+  }));
 }
 
 /** A comparison as JSON (Money as `{ amount, currency }`), for the AuditRecord and the idempotency store. */
@@ -275,19 +364,21 @@ function toSnapshot(a: LandBuildingAllocation): unknown {
     createdAt: a.createdAt.toISOString(),
     comparison: comparisonJson(a.comparison ?? null),
     deviationReason: a.deviationReason ?? null,
+    movableParts: partsJson(a.movableParts ?? []),
   };
 }
 
 /**
  * Written by toSnapshot in the same codebase, so its shape is trusted. A snapshot stored before §58T has neither
- * `comparison` nor `deviationReason`: both read as `null`, so such a key still replays.
+ * `comparison` nor `deviationReason`: both read as `null`, so such a key still replays; one stored before §59J has no
+ * `movableParts`: read as `[]`.
  */
 function fromSnapshot(result: unknown): LandBuildingAllocation {
   type MoneyJson = { amount: string; currency: string };
   type ComparisonJson = { method: ComparisonMethod; landValue: MoneyJson; buildingValue: MoneyJson; sourceReferences: string[] };
   const s = result as Omit<
     LandBuildingAllocation,
-    'totalAllocableAmount' | 'landAmount' | 'buildingAmount' | 'supersededAt' | 'createdAt' | 'comparison' | 'deviationReason'
+    'totalAllocableAmount' | 'landAmount' | 'buildingAmount' | 'supersededAt' | 'createdAt' | 'comparison' | 'deviationReason' | 'movableParts'
   > & {
     totalAllocableAmount: MoneyJson;
     landAmount: MoneyJson;
@@ -296,6 +387,7 @@ function fromSnapshot(result: unknown): LandBuildingAllocation {
     createdAt: string;
     comparison?: ComparisonJson | null;
     deviationReason?: string | null;
+    movableParts?: { depreciationAssetId: string; amount: MoneyJson; remainingUsefulLifeMonths: number; remainingUsefulLifeBasis: string }[];
   };
   const c = s.comparison ?? null;
   return {
@@ -310,6 +402,7 @@ function fromSnapshot(result: unknown): LandBuildingAllocation {
             sourceReferences: c.sourceReferences,
           },
     deviationReason: s.deviationReason ?? null,
+    movableParts: (s.movableParts ?? []).map((p) => ({ ...p, amount: fromNumericAmount(p.amount.amount, p.amount.currency) })),
     totalAllocableAmount: fromNumericAmount(s.totalAllocableAmount.amount, s.totalAllocableAmount.currency),
     landAmount: fromNumericAmount(s.landAmount.amount, s.landAmount.currency),
     buildingAmount: fromNumericAmount(s.buildingAmount.amount, s.buildingAmount.currency),

@@ -571,6 +571,19 @@ export interface LandBuildingAllocationTable {
   deviation_reason: string | null;
 }
 
+/** §59J (VC-X-114, migration 0086): a purchase-price share of an allocation for a separate asset, frozen with it. */
+export interface LandBuildingAllocationMovablePartTable {
+  allocation_id: string;
+  mre_realm_id: string;
+  position: number;
+  property_reference_id: string;
+  depreciation_asset_id: string;
+  amount: string;
+  currency: string;
+  remaining_useful_life_months: number;
+  remaining_useful_life_basis: string;
+}
+
 export interface IdempotencyKeyTable {
   mre_realm_id: string;
   scope: string;
@@ -1024,6 +1037,7 @@ export interface Database {
   acquisition_cost_classification: AcquisitionCostClassificationTable;
   acquisition_cost_classification_part: AcquisitionCostClassificationPartTable;
   land_building_allocation: LandBuildingAllocationTable;
+  land_building_allocation_movable_part: LandBuildingAllocationMovablePartTable;
   loan: LoanTable;
   security_deposit: SecurityDepositTable;
   weg: WegTable;

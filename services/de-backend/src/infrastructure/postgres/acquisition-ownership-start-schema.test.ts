@@ -227,6 +227,11 @@ describe.skipIf(databaseUrl === undefined)('the schema of 0073 past the reposito
         // applied again (defs lists the schema's functions and indexes).
         // 0085 (VC-X-115, a column on loan_allocation_set and 0077's two functions replaced) sorts after 0084: its own down
         // first (no set wholly outside letting here), not applied again.
+        // 0086 (VC-X-114, the movable parts of an allocation and 0023's sum CHECK as a deferred trigger) sorts after 0085:
+        // its own down first (no movable part here), not applied again.
+        await withMigrationLock(() =>
+          (migrations['0086_land_building_allocation_movable_part'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never),
+        );
         await withMigrationLock(() =>
           (migrations['0085_loan_allocation_letting_end'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never),
         );

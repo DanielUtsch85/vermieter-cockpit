@@ -1,5 +1,5 @@
 import type { BusinessDate, Money, RuleStatus } from '../../shared/index.js';
-import type { AllocationComparison, BasisCostClassification, UnclassifiedCost } from '../acquisition/index.js';
+import type { AllocationComparison, BasisCostClassification, MovablePart, UnclassifiedCost } from '../acquisition/index.js';
 import type { DepreciationAsset } from './asset.js';
 import type { CapitalizedItem, ItemRef } from './capitalized-item.js';
 import type { ReleaseBlockView } from './release-values.js';
@@ -41,6 +41,8 @@ export interface ScheduleAllocation {
     readonly comparison: AllocationComparison | null;
     readonly deviationReason: string | null;
   };
+  /** §59J (VC-X-114): the allocation's movable parts; absent (a fixture of before) or empty without any. */
+  readonly movableParts?: readonly MovablePart[];
 }
 
 /** An Acquisition of the asset's PropertyReference that is not `CANCELLED`, with its `ACTIVE` costs and current allocation. */

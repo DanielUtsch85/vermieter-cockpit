@@ -75,7 +75,20 @@ export type {
   VoidCostOutcome,
   VoidCostPlan,
 } from './cost.js';
-export { ALLOCATION_METHODS, ALLOCATION_REVIEW_STATES, allocationFingerprint, checkAdvisorReasonOnly, checkAllocation, shareOf } from './allocation.js';
+export {
+  ALLOCATION_METHODS,
+  ALLOCATION_REVIEW_STATES,
+  MAX_MOVABLE_PARTS,
+  MAX_REMAINING_LIFE_BASIS_LENGTH,
+  REMAINING_LIFE_MAX_MONTHS,
+  REMAINING_LIFE_MIN_MONTHS,
+  allocatedSum,
+  allocationFingerprint,
+  checkAdvisorReasonOnly,
+  checkAllocation,
+  checkMovableParts,
+  shareOf,
+} from './allocation.js';
 export type {
   AllocationData,
   AllocationMethod,
@@ -84,6 +97,9 @@ export type {
   CreateAllocationOutcome,
   LandBuildingAllocation,
   LandBuildingAllocationRepository,
+  MovablePart,
+  MovablePartAsset,
+  MovablePartAssetReason,
   NewAllocation,
 } from './allocation.js';
 // §58T (VC-X-44): the plausibility warning on the allocation.

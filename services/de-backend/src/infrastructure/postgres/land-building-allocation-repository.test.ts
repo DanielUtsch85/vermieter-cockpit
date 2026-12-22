@@ -280,7 +280,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresLandBuildingAllocationReposi
   describe('the database past the repository', () => {
     it('refuses a wrong sum, a second current row, an insert already superseded, an insert on a CANCELLED Acquisition', async () => {
       const a = await acquisition();
-      await expect(rawInsert(pool, a, null, { land_amount: '20.01' })).rejects.toThrow(/land_building_allocation_sum/);
+      await expect(rawInsert(pool, a, null, { land_amount: '20.01' })).rejects.toThrow(/land \+ building \+ movable parts must equal the total exactly/);
       await expect(rawInsert(pool, a, null, { total_allocable_amount: '0', land_amount: '0', building_amount: '0' })).rejects.toThrow(
         /total_allocable_amount_check/,
       );

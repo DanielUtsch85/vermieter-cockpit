@@ -19,6 +19,7 @@ import {
   OwnershipsAlreadyAlignedError,
   type AlignBlocker,
   PaymentRefusedError,
+  MovablePartAssetRefusedError,
   ReviewStateNotAllowedError,
   TransferDateAlreadySetError,
   TransferDateBeforeContractDateError,
@@ -101,6 +102,19 @@ export const ACQUISITION_ANSWERS = [
       supersededAllocationId: error.supersededAllocationId,
       hint: 'An advisor-confirmed allocation needs no reason: send reviewState CONFIRMED, or leave deviationReason out.',
     }),
+  ),
+  // §59J edge case 1 (VC-X-114): the asset of a movable part.
+  on(MovablePartAssetRefusedError, (error) =>
+    answer(
+      422,
+      error.reason,
+      error.reason === 'ASSET_NOT_SEPARATE'
+        ? 'A movable part names only a separate asset.'
+        : error.reason === 'ASSET_OTHER_PROPERTY'
+          ? "A movable part names only an asset of the Acquisition's PropertyReference."
+          : 'A movable part names only an ACTIVE asset.',
+      { field: `movableParts.${error.position}.depreciationAssetId`, depreciationAssetId: error.depreciationAssetId },
+    ),
   ),
   // §59D: the classification of a cost.
   on(AcquisitionCostVoidError, () => answer(409, 'CONFLICT', 'The cost is void.', { reason: 'COST_VOID' })),

@@ -96,7 +96,8 @@ export interface ComparisonDeviation {
 
 /**
  * §58Y Part A (VC-X-99 P1; Entscheidung des Projektinhabers, 2026-12-13 and 2026-12-14): the relative deviation of the
- * land value, `difference / (cLand · total)` with `difference = cLand · total − land · cSum` exactly in cents.
+ * land value, `difference / (cLand · total)` with `difference = cLand · total − land · cSum` exactly in cents. §59J rule 7:
+ * the caller passes land + building as `totalAllocable` (equal to the total without movable parts).
  */
 export function comparisonDeviation(totalAllocable: Money, landAmount: Money, c: AllocationComparison): ComparisonDeviation {
   const total = centsOf(totalAllocable);
@@ -132,8 +133,10 @@ export function plausibilityFlags(a: PlausibilitySubject, registry: RuleRegistry
     if (!(p.notCheckedMethods as readonly string[]).includes(a.method)) return [];
     return [{ code: ALLOCATION_PLAUSIBILITY_NOT_CHECKED, level: 'INFORMATIVE', details: { allocationId: a.id, method: a.method } }];
   }
-  const total = centsOf(a.totalAllocableAmount);
+  // §59J rule 7 (VC-X-114): the base is land + building, never the total with its movable parts (an appraisal values
+  // land and building, not the kitchen); without movable parts it is the total, so every judgement is as before.
   const land = centsOf(a.landAmount);
+  const total = land + centsOf(a.buildingAmount);
   const cLand = centsOf(c.landValue);
   const cSum = cLand + centsOf(c.buildingValue);
   const t = fractionOf(p.landShareDeviation);

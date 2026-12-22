@@ -308,6 +308,7 @@ export { LOAN_INTEREST_CAPITALIZATION_EXCLUDED, LOAN_INTEREST_CAPITALIZATION_EXC
 export type { ConstructionPeriodInterest, NamingClassification } from '../domains/taxation/index.js';
 export {
   CurrentAllocationChangedError,
+  MovablePartAssetRefusedError,
   ReviewStateNotAllowedError,
   allocationFlagsOf,
   createLandBuildingAllocation,
@@ -320,11 +321,16 @@ export {
   COMPARISON_METHODS,
   MAX_COMPARISON_SOURCE_REFERENCES,
   MAX_DEVIATION_REASON_LENGTH,
+  MAX_MOVABLE_PARTS,
+  MAX_REMAINING_LIFE_BASIS_LENGTH,
+  REMAINING_LIFE_MAX_MONTHS,
+  REMAINING_LIFE_MIN_MONTHS,
+  allocatedSum,
   comparisonDeviation,
   comparisonLandShare,
   shareOf,
 } from '../domains/acquisition/index.js';
-export type { LandBuildingAllocation } from '../domains/acquisition/index.js';
+export type { LandBuildingAllocation, MovablePart } from '../domains/acquisition/index.js';
 export { OwnershipBasisIncompleteError, getOwnerAllocation } from './owner-allocation.js';
 export type { GetOwnerAllocation } from './owner-allocation.js';
 export type { OwnerAllocationPlan, OwnerPart } from '../domains/acquisition/index.js';

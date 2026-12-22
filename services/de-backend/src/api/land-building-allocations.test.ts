@@ -104,6 +104,8 @@ describe('POST /api/v1/acquisitions/{id}/land-building-allocation', () => {
       comparison: null,
       deviationReason: null,
       flags: [],
+      // §59J (VC-X-114): additive, `[]` without movable parts.
+      movableParts: [],
     });
     expect(seen[0]).toMatchObject({
       acquisitionId: ACQ,
