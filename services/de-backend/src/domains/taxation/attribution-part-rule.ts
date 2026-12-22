@@ -52,8 +52,19 @@ export function partOn(
 export const receiversOfSides = (before: Part, after: Part) =>
   before.receivers === undefined && after.receivers === undefined ? {} : { receivers: { before: before.receivers ?? null, after: after.receivers ?? null } };
 
-/** Whether P's part moved: the states differ (not between `NOT_ATTRIBUTED` and `NONE`), or both attributed with other amounts. */
+/**
+ * Whether P's part moved: the states differ (not between `NOT_ATTRIBUTED` and `NONE`), or both attributed with other
+ * amounts, or (VC-X-115, rule 10) both attributed with the same amount but other receivers: a shift between owners alone
+ * moves the owners' figures, so the year shows as changed (decided question 6). A side without receivers shares out to
+ * the owners on the booking date, so a side with them differs from it.
+ */
 export function partMoved(before: Part, after: Part): boolean {
   if (before.state !== after.state) return before.state === 'ATTRIBUTED' || after.state === 'ATTRIBUTED';
-  return before.state === 'ATTRIBUTED' && centsOf(before.part as Money) !== centsOf(after.part as Money);
+  if (before.state !== 'ATTRIBUTED') return false;
+  return centsOf(before.part as Money) !== centsOf(after.part as Money) || !sameReceivers(before.receivers, after.receivers);
+}
+
+function sameReceivers(a: readonly OwnerCents[] | undefined, b: readonly OwnerCents[] | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  return a.length === b.length && a.every((r, i) => r.ownerKey === b[i]?.ownerKey && r.cents === b[i]?.cents);
 }

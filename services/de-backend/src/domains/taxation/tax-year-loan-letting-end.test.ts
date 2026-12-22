@@ -1,12 +1,34 @@
 import { describe, expect, it } from 'vitest';
+import { moneyOfCents } from '../../shared/index.js';
 import { testFingerprinter as fingerprinter } from './fingerprinter.test-support.js';
 import { withValidUntil, type LoanAllocationSet } from '../financing/index.js';
+import { loanCase, rec, terms } from './attribution-loan-schedule-parts.test-support.js';
+import { partMoved, type Part } from './attribution-part-rule.js';
 import { partChanges, type AllocationSetHistory, type PartChange, type PartChangeInput } from './attribution-parts.js';
 import type { TaxMeaning } from './classification.js';
+import type { OwnerCents } from './loan-letting-end.js';
 import type { TaxYearAcknowledgement } from './tax-statements.js';
 import { NO_DEPRECIATION } from './tax-year-depreciation.js';
 import type { LoanInterestSplit, TaxYearRead, TaxYearView, ViewOwnership } from './tax-year-view.js';
-import { A, B, C, L, P1, P2, day, eur, interestLine, readOf, recorded, scheduled, set, split, viewOf, views } from './tax-year-loan-periods.test-support.js';
+import {
+  A,
+  B,
+  C,
+  L,
+  P1,
+  P2,
+  TAX_RULES,
+  day,
+  eur,
+  interestLine,
+  readOf,
+  recorded,
+  scheduled,
+  set,
+  split,
+  viewOf,
+  views,
+} from './tax-year-loan-periods.test-support.js';
 
 /**
  * VC-X-115 (api-design.md §58V "Amendment of 2026-12-22", rules 6, 9 and 10; Entscheidung des Projektinhabers,
@@ -46,6 +68,7 @@ const S1 = set('2026-01-01', [
   [P2, '1/2'],
 ]);
 const S1_ALONE = set('2026-01-01', [[P1, '1/1']]);
+const S1_P1 = set('2027-01-01', [[P1, '1/1']]);
 /** Case B: P1 1/6, outside letting 5/6 from E. */
 const S2B = outside(set(E, [[P1, '1/6']]), '5/6');
 /** Case C: wholly outside letting from E. */
@@ -294,5 +317,75 @@ describe('rule 10 and the fingerprints (§58G): an acknowledged year moved by ru
     const [before, now] = [changeOf(input(undefined)), changeOf(input(PARTIAL))];
     expect([now.items[0]?.receivers, now.changeFingerprint]).toEqual([undefined, before.changeFingerprint]);
     expect(entry(viewWith(PARTIAL, before))?.acknowledgement).not.toBeNull();
+  });
+});
+
+describe('rule 10 and §58P (K1): a terms record that moves only the receivers is a part change', () => {
+  /** Loan L monthly at month end from 2027 (Tm, known in 2028); Tn, recorded in 2029, pays on the 15th from 2028-03-01. */
+  const TM = terms('0000e115-0000-4000-8000-0000000000a1', { repaymentModel: 'INTEREST_ONLY', scheduledPayment: null, firstPaymentDate: day('2027-01-31') });
+  const TN = terms('0000e115-0000-4000-8000-0000000000a2', {
+    validFrom: day('2028-03-01'),
+    repaymentModel: 'INTEREST_ONLY',
+    scheduledPayment: null,
+    firstPaymentDate: day('2028-04-15'),
+  });
+  const c = loanCase({
+    terms: [
+      { period: TM, validNow: true, records: [rec('r-tm', 'CREATED', '2027-01-02T10:00:00Z')] },
+      { period: TN, validNow: true, records: [rec('r-tn', 'CREATED', '2029-02-10T09:00:00Z')] },
+    ],
+    sets: [{ set: S1_P1, records: [rec('r-s1', 'CREATED', '2027-01-02T10:00:00Z')] }],
+    debits: [{ amount: '450.00', bookingDate: '2028-04-12' }],
+  });
+  const input = (ownerships: readonly ViewOwnership[]): PartChangeInput => ({
+    loans: c.input.loans.map((l) => ({ ...l, borrowerPartyIds: [A] })),
+    ownerships,
+  });
+  const changes = (i: PartChangeInput) => partChanges(i, 2028, { propertyReferenceId: P1, fingerprinter, registry: TAX_RULES }).changes;
+
+  it('the period moves from March (before E) to 2028-03-01 – 04-15 (across E); P1’s part stays 450.00, the receivers move', () => {
+    expect(c.splits[0]?.period).toEqual({ from: '2028-03-01', until: '2028-04-15', source: 'LOAN_SCHEDULE' });
+    const [change, ...rest] = changes(input(SOLD));
+    expect(rest).toEqual([]);
+    expect([change?.kind, change?.auditRecordId, change?.entityId]).toEqual(['LOAN_TERMS_PART_ADDED', 'r-tn', TN.id]);
+    const item = change?.items[0];
+    expect([item?.stateBefore, item?.partBefore, item?.stateAfter, item?.partAfter]).toEqual(['ATTRIBUTED', eur('450.00'), 'ATTRIBUTED', eur('450.00')]);
+    // Before: no days from E, the booking date's owners (B, C) by §58D decision 3. After: 31/46 of 450.00 (303.26) to
+    // B and C, 15/46 (146.74) to the owners on E − 1 (A, B): A 73.37, B 151.63 + 73.37, C 151.63.
+    expect(item?.receivers).toEqual({
+      before: null,
+      after: [
+        { ownerKey: A, cents: 7_337n },
+        { ownerKey: B, cents: 22_500n },
+        { ownerKey: C, cents: 15_163n },
+      ],
+    });
+  });
+
+  it('without an end of letting (a borrower keeps a share) nothing moves: no part change', () => {
+    expect(changes(input(PARTIAL))).toEqual([]);
+  });
+});
+
+describe('partMoved (K1): equal cents with other receivers moved', () => {
+  const at = (cents: bigint, receivers?: readonly OwnerCents[]): Part => ({
+    state: 'ATTRIBUTED',
+    part: moneyOfCents(cents, 'EUR'),
+    ...(receivers === undefined ? {} : { receivers }),
+  });
+  const ab = [
+    { ownerKey: A, cents: 5_000n },
+    { ownerKey: B, cents: 5_000n },
+  ];
+  const bc = [
+    { ownerKey: B, cents: 5_000n },
+    { ownerKey: C, cents: 5_000n },
+  ];
+  it('other receivers: moved; the same receivers: not; receivers on one side only: moved; on neither: not', () => {
+    expect(partMoved(at(10_000n, ab), at(10_000n, bc))).toBe(true);
+    expect(partMoved(at(10_000n, ab), at(10_000n, [...ab]))).toBe(false);
+    expect(partMoved(at(10_000n), at(10_000n, ab))).toBe(true);
+    expect(partMoved(at(10_000n, ab), at(10_000n))).toBe(true);
+    expect(partMoved(at(10_000n), at(10_000n))).toBe(false);
   });
 });
