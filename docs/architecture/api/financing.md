@@ -1836,8 +1836,8 @@ Loan L of borrower A, one PropertyReference P, set S1 `MANUAL` P `"1/1"`. A sell
 3. The year flag is informative instead of open.
 4. `ratio` not capped at `1/1`.
 5. `notRepayableDebt` without `max(0, …)`.
-5a. `asOf` defaults to the last booked payment instead of `E`.
-6. The migration's function accepts an outside row of `1/1` without evidence.
+6. `asOf` defaults to the last booked payment instead of `E`.
+7. The migration's function accepts an outside row of `1/1` without evidence.
 
 ### Release note
 
