@@ -155,8 +155,8 @@ describe('rule 8 and rule 10: the day accrual across E and the receivers of the 
       ],
       null,
     ]);
-    const [a, b, c] = [A, B, C].map((p) => viewOf(read(P1, [april()], [S1_ALONE, S2B], SOLD), 2028, p));
-    expect([a, b, c].map((x) => interestLine(x)?.items.map((i) => [i.share?.share, i.share?.amount?.amount]) ?? [])).toEqual([
+    const views = [A, B, C].map((p) => viewOf(read(P1, [april()], [S1_ALONE, S2B], SOLD), 2028, p));
+    expect(views.map((x) => interestLine(x)?.items.map((i) => [i.share?.share, i.share?.amount?.amount]) ?? [])).toEqual([
       [['1/2', '50.00']],
       [['1/2', '50.00']],
       [],
