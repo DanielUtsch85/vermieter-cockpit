@@ -117,6 +117,17 @@ export function countedComponent(c: VersionComponent): Record<string, unknown> {
               ? {}
               : { loan: c.item.loan, constructionPeriodInterestId: c.item.constructionPeriodInterestId ?? null }),
           },
+    // §59J: a purchase part's facts, only on one (no key on any other component, so no fingerprint changes).
+    ...(c.purchasePart === undefined
+      ? {}
+      : {
+          purchasePart: {
+            ...c.purchasePart,
+            purchasePrice: centsText(c.purchasePart.purchasePrice),
+            totalAllocableAmount: centsText(c.purchasePart.totalAllocableAmount),
+            amount: centsText(c.purchasePart.amount),
+          },
+        }),
     parts: c.parts.map((p) => ({ ...p, basis: centsText(p.basis) })),
   };
 }

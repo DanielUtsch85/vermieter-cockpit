@@ -160,6 +160,8 @@ export {
   type ReleasedValues,
 } from './release-values.js';
 export { INFORMATIVE_CODES, RANGE_MAX_YEAR, flagIsOpen, RANGE_MIN_YEAR, SCHEDULE_CALCULATION_VERSION, deriveSchedule, isOwnerOf } from './schedule.js';
+export type { AnyComponent, PurchasePartComponent } from './schedule-model.js';
+export { PURCHASE_PART_KIND_CODES, purchasePartComponentId } from './purchase-part.js';
 export type {
   AssetLink,
   CalculationStatus,
@@ -221,7 +223,7 @@ export { planRecord, recordFingerprint } from './version-record.js';
 export { RECORDING_FLAGS, changedDetails, withRecording } from './version-schedule.js';
 export type { RecordedSchedule, RecordedScheduleYear } from './version-schedule.js';
 // Release stages of recording (VC-X-45): data in a registry of its own, never in `TAX_RULES`.
-export { DE_RECORDING_STAGES_V1, RECORDING_STAGES, RECORDING_STAGES_RULE, RECORDING_STAGE_RULES, STAGE_CRITERIA } from './rules/de-recording-stages.js';
+export { DE_RECORDING_STAGES_V1, DE_RECORDING_STAGES_V2, RECORDING_STAGES, RECORDING_STAGES_RULE, RECORDING_STAGE_RULES, STAGE_CRITERIA } from './rules/de-recording-stages.js';
 export type { RecordingStage, RecordingStagesParameters, StageCriterion } from './rules/de-recording-stages.js';
 export { aboveReleased, stageDetails, stageRuleOn, stageRulesOf, yearStages } from './recording-stage.js';
 export type { ComponentStage, StageRule, YearStage } from './recording-stage.js';

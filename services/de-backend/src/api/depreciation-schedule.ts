@@ -4,6 +4,7 @@ import type {
   Flag,
   ItemComponent,
   OwnerYear,
+  PurchasePartComponent,
   ReleaseBlockView,
   ScheduleComponent,
   StagedSchedule,
@@ -101,6 +102,24 @@ function scheduleDto(s: StagedSchedule) {
     years: c.years.map(componentYear),
     flags: c.flags.map(flagDto),
   });
+  // §59J (VC-X-114): a component of `kind` `PURCHASE_PART`, a buyer's part of a separate asset from the allocation.
+  const purchasePartComponent = (c: PurchasePartComponent) => ({
+    componentId: c.componentId,
+    kind: c.kind,
+    acquisitionId: c.acquisitionId,
+    allocationId: c.allocationId,
+    status: c.status,
+    reasons: c.reasons.map(flagDto),
+    basis: { amount: money(c.basis.amount), allocatedAmount: money(c.basis.allocatedAmount), amountUsed: c.basis.amountUsed },
+    remainingUsefulLife: c.remainingUsefulLife,
+    start: c.start,
+    rate: c.rate,
+    end: c.end,
+    owners: c.owners.map((o) => ({ ...o, basis: money(o.basis) })),
+    notOwned: null,
+    years: c.years.map(componentYear),
+    flags: c.flags.map(flagDto),
+  });
   const component = (c: ScheduleComponent) => ({
     componentId: c.componentId,
     kind: c.kind,
@@ -166,7 +185,9 @@ function scheduleDto(s: StagedSchedule) {
     reasons: s.reasons.map(flagDto),
     flags: s.flags.map(flagDto),
     asset: s.asset,
-    components: s.components.map((c) => (c.kind === 'CAPITALIZED_ITEM' ? itemComponent(c) : component(c))),
+    components: s.components.map((c) =>
+      c.kind === 'CAPITALIZED_ITEM' ? itemComponent(c) : c.kind === 'PURCHASE_PART' ? purchasePartComponent(c) : component(c),
+    ),
     excludedItems: s.excludedItems,
     years: s.years.map(year),
     review: s.review,

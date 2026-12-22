@@ -321,8 +321,8 @@ export interface DepreciationSchedule {
     readonly acquiredOn?: BusinessDate | null;
     readonly reviewState: string;
   };
-  /** The purchase components (§59A) and the item components (§59B), in that order. */
-  readonly components: readonly (ScheduleComponent | ItemComponent)[];
+  /** The purchase components (§59A), the item components (§59B) and the purchase parts (§59J), in that order. */
+  readonly components: readonly AnyComponent[];
   /** §59B: on the building, the items of `ACTIVE` separate assets (by `componentId`); on a separate asset `null`. */
   readonly excludedItems: readonly { readonly componentId: string; readonly separateAssetId: string }[] | null;
   readonly years: readonly ScheduleYear[];
@@ -398,7 +398,8 @@ export interface ItemComponent {
   readonly yearParts?: readonly { readonly year: number; readonly through: BusinessDate; readonly share: string; readonly amount: Money }[];
   readonly start: {
     readonly date: BusinessDate | null;
-    readonly dateSource: 'PERFORMANCE_UNTIL' | 'PERFORMANCE_YEAR_END_PROGRESS' | 'ITEM_DATE' | 'ACQUIRED_ON';
+    /** `ECONOMIC_TRANSFER_DATE` on a purchase part only (§59J). */
+    readonly dateSource: 'PERFORMANCE_UNTIL' | 'PERFORMANCE_YEAR_END_PROGRESS' | 'ITEM_DATE' | 'ACQUIRED_ON' | 'ECONOMIC_TRANSFER_DATE';
     readonly method: 'START_OF_YEAR' | 'MONTH_OF_DATE' | 'MONTH_OF_ACQUISITION';
     readonly month: string | null;
     readonly firstYearMonths: number | null;
@@ -409,4 +410,35 @@ export interface ItemComponent {
   readonly notOwned: { readonly share: string; readonly basis: Money } | null;
   readonly years: readonly ComponentYear[];
   readonly flags: readonly Flag[];
+}
+
+/** Every kind of component of a schedule: a purchase (§59A), an item (§59B), a purchase part (§59J). */
+export type AnyComponent = ScheduleComponent | ItemComponent | PurchasePartComponent;
+
+/**
+ * §59J (VC-X-114): a buyer's purchase part of a separate asset, beside its items. The years, owners and end as an
+ * item's; no source and no `NOT_OWNED` part (only the buyers own it); the basis is the part's share of the price and the
+ * costs in the basis; the rate the buyer's remaining useful life in months (each month basis / months).
+ */
+export interface PurchasePartComponent extends Omit<ItemComponent, 'kind' | 'source' | 'basis' | 'yearParts' | 'rate' | 'notOwned'> {
+  readonly kind: 'PURCHASE_PART';
+  readonly acquisitionId: string;
+  readonly allocationId: string;
+  /** `amount`: the part's basis (`null` where it cannot be derived); `allocatedAmount`: the allocation's movable part. */
+  readonly basis: { readonly amount: Money | null; readonly allocatedAmount: Money; readonly amountUsed: 'SHARE_OF_PRICE_AND_COSTS_IN_BASIS' };
+  readonly rate: {
+    readonly kind: 'REMAINING_USEFUL_LIFE';
+    readonly ratePercent: string;
+    readonly rate: string;
+    readonly usefulLifeYears: null;
+    readonly legalBasis: string;
+  } | null;
+  /** The buyer's statement (rule 4), shown as years and months; the asset's own remaining months beside it. */
+  readonly remainingUsefulLife: {
+    readonly months: number;
+    readonly display: { readonly years: number; readonly months: number };
+    readonly basis: string;
+    readonly assetRemainingMonths: number | null;
+  };
+  readonly notOwned: null;
 }

@@ -22,6 +22,8 @@ export const STAGE_CRITERIA = [
   'SHORTER_USEFUL_LIFE_ENTRY',
   'SEVERAL_PURCHASES_PARTIAL_SALE',
   'MOVABLE_ASSET_LATER_ADDITION',
+  // §59J (VC-X-114, decided question 6): a purchase part of a separate asset; mapped from DE_RECORDING_STAGES@2 on.
+  'MOVABLE_ASSET_PURCHASE_PART',
 ] as const;
 export type StageCriterion = (typeof STAGE_CRITERIA)[number];
 
@@ -32,14 +34,14 @@ export interface RecordingStagesParameters {
 
 export const RECORDING_STAGES_RULE = 'DE_RECORDING_STAGES';
 
-/** Version 1 (VC-X-45, §60A's table). */
+/** Version 1 (VC-X-45, §60A's table); ended by `@2` (§59J), its mapping and its pin unchanged. */
 export const DE_RECORDING_STAGES_V1: RuleVersion<RecordingStagesParameters> = {
   ruleCode: RECORDING_STAGES_RULE,
   version: 1,
   title: 'Freigabestufen der Erfassung von AfA-Planversionen',
   legalBasis: 'Produktentscheidung (keine Rechtsnorm)',
   effectiveFrom: '2000-01-01' as BusinessDate,
-  effectiveTo: null,
+  effectiveTo: '2026-12-23' as BusinessDate,
   parameters: {
     criteria: [
       { code: 'PURCHASE', stage: 1 },
@@ -57,5 +59,20 @@ export const DE_RECORDING_STAGES_V1: RuleVersion<RecordingStagesParameters> = {
     'Prüfbericht 2026-11-01, F (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); owner decisions 2026-11-01 (design, A1, A3, A6) and 2026-11-02; api-design §60A',
 };
 
+/**
+ * Version 2 (§59J, VC-X-114; Entscheidung des Projektinhabers, 2026-12-22, question 6): `@1`'s mapping plus
+ * `MOVABLE_ASSET_PURCHASE_PART` in stage 3 (a purchase part's remaining life is an estimate, like a shorter useful life).
+ */
+export const DE_RECORDING_STAGES_V2: RuleVersion<RecordingStagesParameters> = {
+  ruleCode: RECORDING_STAGES_RULE,
+  version: 2,
+  title: 'Freigabestufen der Erfassung von AfA-Planversionen',
+  legalBasis: 'Produktentscheidung (keine Rechtsnorm)',
+  effectiveFrom: '2026-12-23' as BusinessDate,
+  effectiveTo: null,
+  parameters: { criteria: [...DE_RECORDING_STAGES_V1.parameters.criteria, { code: 'MOVABLE_ASSET_PURCHASE_PART', stage: 3 }] },
+  source: `${DE_RECORDING_STAGES_V1.source}; @2: Entscheidung des Projektinhabers, 2026-12-22 (api-design §59J, question 6)`,
+};
+
 /** The registry of the stage mapping: beside the calculation rules, not among them (never frozen, never fingerprinted). */
-export const RECORDING_STAGE_RULES = new RuleRegistry([DE_RECORDING_STAGES_V1]);
+export const RECORDING_STAGE_RULES = new RuleRegistry([DE_RECORDING_STAGES_V1, DE_RECORDING_STAGES_V2]);

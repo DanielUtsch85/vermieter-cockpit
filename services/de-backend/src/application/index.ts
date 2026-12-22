@@ -937,6 +937,8 @@ export type {
   Fingerprinter,
   Flag,
   ItemComponent,
+  PurchasePartComponent,
+  AnyComponent,
   RecordedSchedule,
   RecordedScheduleYear,
   RecordingStage,

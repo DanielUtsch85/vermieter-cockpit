@@ -77,7 +77,12 @@ const PINNED: readonly (readonly [string, number, string])[] = [
   // 2026-12-18, the code go), before the first enablement: the new `basis.laterItems.addition` (method, from the start of
   // the addition's year, legalBasis) and the change note in its `source`. Recording is still disabled.
   // Before: @1 85d92963…f06a (the counter-check below recomputes it).
-  ['DE_AFA_MOVABLE_LINEAR', 1, 'c7f30cb8463559389339891ef678c28a534803160a00d0e4c00b86b0ff43b1cc'],
+  // Again for §59J (VC-X-114; Steuerrecherche 2026-12-22, S-F1, mündlich bestätigt durch den Steuerberater, laut
+  // Projektinhaber am 2026-12-22; Entscheidung des Projektinhabers, 2026-12-22, questions 2 and 7), before the first
+  // enablement: the new `purchasePart` (the life from the buyer's statement in months, the start in the month of the
+  // buyer's economic transfer) and the change note in its `source`. Every existing figure is unchanged (ACC8, §59H's
+  // examples). Recording is still disabled. Before: @1 c7f30cb8…1cc (the counter-check below recomputes it).
+  ['DE_AFA_MOVABLE_LINEAR', 1, '147f9dc5e35ede88bda82fdd61de3b602ad0c063402ae87bc85d290fb77b2e7a'],
   // A Phase-7 rule, pinned from §59D on (VC-X-42; §59D open question 3, decided by the owner on 2026-11-01): changed in
   // place by the parameter `costClassification` (Prüfbericht 2026-11-01, Fragen 10 und 24, mündlich bestätigt durch den
   // Steuerberater, laut Projektinhaber am 2026-11-01), with a change note in its `source`. Its freeze point is the
@@ -169,6 +174,14 @@ const beforeHausgeld = (v: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNG
 /** The change note of §59H (VC-X-101) in `DE_AFA_MOVABLE_LINEAR@1`'s `source`. */
 const ADDITION_NOTE =
   '; in place 2026-12-19: basis.laterItems.addition (api-design §59H, VC-X-101), Steuerrecherche 2026-12-18, S-C1 und S-C2, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-18';
+/** The change note of §59J (VC-X-114) in `DE_AFA_MOVABLE_LINEAR@1`'s `source`. */
+const PURCHASE_PART_NOTE =
+  '; in place 2026-12-22: purchasePart (api-design §59J, VC-X-114), Steuerrecherche 2026-12-22, S-F1, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-22; Entscheidung des Projektinhabers, 2026-12-22';
+/** `DE_AFA_MOVABLE_LINEAR@1` as it was before §59J: without `purchasePart` and its change note. */
+const beforePurchasePart = (v: typeof DE_AFA_MOVABLE_LINEAR_V1) => {
+  const { purchasePart: _added, ...parameters } = v.parameters;
+  return { ...v, parameters, source: v.source.replace(PURCHASE_PART_NOTE, '') } as unknown as typeof DE_AFA_MOVABLE_LINEAR_V1;
+};
 /** The change note of 2026-12-18 in `DE_LAND_BUILDING_PLAUSIBILITY@1`'s `source`. */
 const VERIFIED_NOTE =
   '; in place 2026-12-18: landShareDeviationVerified true, als Prüfanlass bestätigt, keine gesetzliche Toleranz (Steuerrecherche 2026-12-18, B4, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-18)';
@@ -537,7 +550,7 @@ describe('the frozen rule versions (§60)', () => {
   });
 
   it('counter-checks on a copy of the movable rule (§59H): without the addition and its change note the former pinned 85d92963…f06a; each addition value moves the hash', () => {
-    const v = DE_AFA_MOVABLE_LINEAR_V1;
+    const v = beforePurchasePart(DE_AFA_MOVABLE_LINEAR_V1);
     const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
     const addition = v.parameters.basis.laterItems.addition;
     // Mutation 11 of §59H: the legalBasis of LATER_ADDITION_RESIDUAL_METHOD is the rule's, pinned here.
@@ -559,5 +572,22 @@ describe('the frozen rule versions (§60)', () => {
       expect(hash(changed(a as Partial<typeof addition>))).not.toBe(hash(v));
     }
     expect(hash({ ...v, effectiveTo: '2099-12-31' as BusinessDate })).toBe(hash(v));
+  });
+
+  it('counter-checks on a copy of the movable rule (§59J): without purchasePart and its change note the former pinned c7f30cb8…1cc; each value moves the hash', () => {
+    const v = DE_AFA_MOVABLE_LINEAR_V1;
+    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
+    // Decided questions 2 and 7: the statement in months, from the buyer's month of economic transfer.
+    expect(v.parameters.purchasePart).toEqual({ usefulLife: { from: 'PURCHASE_PART_STATEMENT', unit: 'MONTHS' }, start: 'BUYER_ECONOMIC_TRANSFER_MONTH' });
+    expect(v.source).toContain(PURCHASE_PART_NOTE);
+    expect(hash(beforePurchasePart(v))).toBe('c7f30cb8463559389339891ef678c28a534803160a00d0e4c00b86b0ff43b1cc');
+    const changed = (purchasePart: unknown) => ({ ...v, parameters: { ...v.parameters, purchasePart } }) as unknown as typeof v;
+    for (const p of [
+      { usefulLife: { from: 'PURCHASE_PART_STATEMENT', unit: 'YEARS' }, start: 'BUYER_ECONOMIC_TRANSFER_MONTH' },
+      { usefulLife: { from: 'ASSET', unit: 'MONTHS' }, start: 'BUYER_ECONOMIC_TRANSFER_MONTH' },
+      { usefulLife: { from: 'PURCHASE_PART_STATEMENT', unit: 'MONTHS' }, start: 'ACQUIRED_ON' },
+    ]) {
+      expect(hash(changed(p))).not.toBe(hash(v));
+    }
   });
 });

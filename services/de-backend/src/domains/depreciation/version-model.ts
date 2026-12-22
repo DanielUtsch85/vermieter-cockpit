@@ -151,7 +151,7 @@ export interface VersionItemInputs {
 
 export interface VersionComponent {
   readonly componentId: string;
-  readonly kind: 'ACQUISITION' | 'CAPITALIZED_ITEM';
+  readonly kind: 'ACQUISITION' | 'CAPITALIZED_ITEM' | 'PURCHASE_PART';
   readonly position: number;
   /** Whether the derivation computes it; a recorded version holds computable components only (§60 step 4). */
   readonly computable: boolean;
@@ -162,6 +162,21 @@ export interface VersionComponent {
   /** §59C: `ACQUISITION` only, `null` without an entry (and always on an item). */
   readonly method: VersionMethodInputs | null;
   readonly item: VersionItemInputs | null;
+  /**
+   * §59J (VC-X-114): a purchase part's facts (its Acquisition, allocation, the amount, the remaining life in months and
+   * its basis); absent on every other component, so no other fingerprint changes. A version holding one is never
+   * recorded (`PURCHASE_PART_NOT_RECORDABLE`): these inputs feed the fingerprint and the comparison of a live schedule.
+   */
+  readonly purchasePart?: {
+    readonly acquisitionId: string;
+    readonly allocationId: string;
+    readonly allocationReviewState: string;
+    readonly purchasePrice: bigint;
+    readonly totalAllocableAmount: bigint;
+    readonly amount: bigint;
+    readonly remainingUsefulLifeMonths: number;
+    readonly remainingUsefulLifeBasis: string;
+  };
   readonly parts: readonly VersionPart[];
 }
 

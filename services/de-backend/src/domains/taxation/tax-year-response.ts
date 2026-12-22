@@ -89,7 +89,7 @@ export interface AfaItem {
   readonly assetType: 'BUILDING' | 'SEPARATE_ASSET';
   readonly description: string | null;
   readonly componentId: string;
-  readonly kind: 'ACQUISITION' | 'CAPITALIZED_ITEM';
+  readonly kind: 'ACQUISITION' | 'CAPITALIZED_ITEM' | 'PURCHASE_PART';
   readonly acquisitionId: string | null;
   readonly source: { readonly sourceType: string; readonly sourceId: string; readonly sourcePosition: number | null } | null;
   readonly basis: Money | null;

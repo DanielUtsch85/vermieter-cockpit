@@ -145,6 +145,10 @@ describe.skipIf(databaseUrl === undefined)('the AfA in the tax-year view: the ad
       'DEPRECIATION_SCHEDULE_NOT_RECORDED',
       'DEPRECIATION_CHANGED_SINCE_RECORDED',
       'RECORDED_VERSION_NOT_REPRODUCIBLE',
+      // §59J (VC-X-114): the purchase part's open codes.
+      'PURCHASE_PART_TO_VERIFY',
+      'PURCHASE_PART_ASSET_VOID',
+      'PURCHASE_PART_OWNERS_UNKNOWN',
     ];
     const informative = [
       'SHORTER_USEFUL_LIFE',
@@ -154,6 +158,7 @@ describe.skipIf(databaseUrl === undefined)('the AfA in the tax-year view: the ad
       'CAPITALIZED_REFUND',
       'GWG_THRESHOLD_MAY_APPLY',
       'WITHDRAWAL_DATE_ASSUMED',
+      'PURCHASE_PART_LIFE_EXCEEDS_ASSET',
     ];
     expect(open.filter((code) => levelOf(code) !== 'OPEN')).toEqual([]);
     expect(informative.filter((code) => levelOf(code) !== 'INFORMATIVE')).toEqual([]);
@@ -165,6 +170,12 @@ describe.skipIf(databaseUrl === undefined)('the AfA in the tax-year view: the ad
       levelOf('HISTORICAL_RULE_TO_VERIFY', { dateSource: 'PERFORMANCE_UNTIL' }),
       levelOf('OWNER_SHARE_CHANGED', {}),
     ]).toEqual(['INFORMATIVE', 'OPEN', 'OPEN', 'OPEN', 'INFORMATIVE']);
+    // §59J rule 5 (VC-X-114): the joining owner's addition start informative where the owner's purchase carries a part.
+    const START = 'ADDITION_OWNER_START_TO_VERIFY';
+    expect([
+      carried({ code: START, details: { year: 2031, ownerStart: '2031-07-01', ownerPartyId: 'p', purchasePartAcquisitionId: 'a' } }).level,
+      carried({ code: START, details: { year: 2031, ownerStart: '2031-07-01', ownerPartyId: 'p' } }).level,
+    ]).toEqual(['INFORMATIVE', 'OPEN']);
     // §58T follow-up (Entscheidung des Projektinhabers, 2026-11-07): the deviation judged per raised flag by closedBy, as
     // the AfA item flag carries it; by code alone it would be open.
     const DEVIATES = 'ALLOCATION_DEVIATES_FROM_COMPARISON';

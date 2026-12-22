@@ -30,6 +30,7 @@ import { AFA_BUILDING_LINEAR, type BuildingLinearParameters } from './rules/de-a
 import type { Flag, ItemComponent, ScheduleAcquisition, ScheduleOwnership } from './schedule-model.js';
 import type { Part, Work } from './purchase-work.js';
 import type { YearShare } from './year-parts.js';
+import type { PurchasePartScope } from './purchase-part.js';
 
 /**
  * An owner's part of a capitalised item (api-design.md §59B "Per owner", §58C): the owner's tenure on the item's date
@@ -124,7 +125,7 @@ export interface ItemWork {
   readonly separate: boolean;
   readonly startDate: BusinessDate | null;
   /** §59F: the completion of the work (a building's item), the item's date (interest) or `acquiredOn` (a separate asset). */
-  readonly startDateSource: 'PERFORMANCE_UNTIL' | 'PERFORMANCE_YEAR_END_PROGRESS' | 'ITEM_DATE' | 'ACQUIRED_ON';
+  readonly startDateSource: ItemComponent['start']['dateSource'];
   readonly startMonth: number | null;
   readonly method: ItemComponent['start']['method'];
   readonly reasons: Flag[];
@@ -141,6 +142,11 @@ export interface ItemWork {
    */
   readonly yearShares?: readonly YearShare[] | null;
   readonly amountUsed?: Money | null;
+  /**
+   * §59J (VC-X-114): a buyer's purchase part of a separate asset (`purchase-part.ts`), with its basis; absent on every
+   * item. Such a work has no item (`item` null) and its `ref` names no source: the component carries the Acquisition.
+   */
+  readonly purchasePart?: PurchasePartScope & { readonly basis: Money | null };
 }
 
 export const twelfth = (annual: Frac) => div(annual, frac(12n, 1n));

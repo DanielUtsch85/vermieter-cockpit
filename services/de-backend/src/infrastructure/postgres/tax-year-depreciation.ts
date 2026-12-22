@@ -11,8 +11,7 @@ import {
   type ComponentYear,
   type Fingerprinter,
   type Flag,
-  type ItemComponent,
-  type ScheduleComponent,
+  type AnyComponent,
 } from '../../domains/depreciation/index.js';
 import type {
   DepreciationFlag,
@@ -63,7 +62,7 @@ export const carried = (f: Flag): DepreciationFlag => ({
 });
 
 /** The parts of a component in `year`: its owners' and, on an item, `NOT_OWNED`'s. */
-function partsOf(c: ScheduleComponent | ItemComponent, y: ComponentYear): TaxYearDepreciationPart[] {
+function partsOf(c: AnyComponent, y: ComponentYear): TaxYearDepreciationPart[] {
   const parts: TaxYearDepreciationPart[] = y.owners.map((o) => {
     const owner = c.kind === 'ACQUISITION' ? c.owners.find((x) => x.ownerPartyId === o.ownerPartyId) : c.owners.find((x) => x.ownerPartyId === o.ownerPartyId);
     const ownershipIds = owner === undefined ? [] : 'ownershipIds' in owner ? [...owner.ownershipIds] : [owner.ownershipId];
@@ -100,13 +99,12 @@ function partsOf(c: ScheduleComponent | ItemComponent, y: ComponentYear): TaxYea
   return parts;
 }
 
-function componentOf(c: ScheduleComponent | ItemComponent, y: ComponentYear): TaxYearDepreciationComponent {
-  const item = c.kind === 'CAPITALIZED_ITEM';
+function componentOf(c: AnyComponent, y: ComponentYear): TaxYearDepreciationComponent {
   return {
     componentId: c.componentId,
     kind: c.kind,
-    acquisitionId: item ? null : c.acquisitionId,
-    source: item ? { sourceType: c.source.sourceType, sourceId: c.source.sourceId, sourcePosition: c.source.sourcePosition } : null,
+    acquisitionId: c.kind === 'CAPITALIZED_ITEM' ? null : c.acquisitionId,
+    source: c.kind === 'CAPITALIZED_ITEM' ? { sourceType: c.source.sourceType, sourceId: c.source.sourceId, sourcePosition: c.source.sourcePosition } : null,
     computable: c.status === 'COMPUTABLE',
     reasons: c.reasons.map(carried),
     basis: c.basis.amount,
@@ -115,7 +113,7 @@ function componentOf(c: ScheduleComponent | ItemComponent, y: ComponentYear): Ta
         ? null
         : { kind: c.rate.kind, rate: c.rate.rate, ratePercent: c.rate.ratePercent, usefulLifeYears: c.rate.usefulLifeYears, legalBasis: c.rate.legalBasis },
     // §59A's start object with `method` as §59B and §60 give it: TRANSFER_DATE on a purchase (P8-D5).
-    start: item ? { ...c.start } : c.start === null ? null : { ...c.start, method: 'TRANSFER_DATE' },
+    start: c.kind !== 'ACQUISITION' ? { ...c.start } : c.start === null ? null : { ...c.start, method: 'TRANSFER_DATE' },
     months: y.months,
     amount: y.amount,
     rule: y.rule === null ? null : { ruleCode: y.rule.ruleCode, version: y.rule.version },

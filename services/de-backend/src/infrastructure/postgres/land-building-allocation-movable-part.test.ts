@@ -4,6 +4,7 @@ import { allocationFingerprint, type MovablePart, type NewAllocation } from '../
 import { Money, type BusinessDate } from '../../shared/index.js';
 import { PostgresAcquisitionRepository } from './acquisition-repository.js';
 import { createDatabase } from './database.js';
+import { PostgresDepreciationScheduleSource } from './depreciation-schedule-source.js';
 import { PostgresLandBuildingAllocationRepository } from './land-building-allocation-repository.js';
 import { withMigrationLock } from './depreciation-asset.test-support.js';
 import { migrateToLatest } from './migrate.js';
@@ -224,6 +225,24 @@ describe.skipIf(databaseUrl === undefined)('0086: the movable parts of a land/bu
       if (outcome.kind !== 'CREATED') throw new Error(outcome.kind);
       await pool.query(`UPDATE depreciation_asset SET status = 'VOID', void_reason = 'x', voided_at = now(), version = version + 1 WHERE id = $1`, [k]);
       expect((await allocations.list(a.id, REALM))?.current?.movableParts).toEqual([part(k)]);
+    });
+    it('the schedule read carries the current allocation’s parts, a superseded one’s not (§59J, the schedule source)', async () => {
+      const a = await acquisition();
+      const k = await asset(a.pr);
+      const first = await allocations.create(entered(a.id, { movableParts: [part(k, '4000.00', 60)], buildingAmount: eur('260400.00') }), actor);
+      if (first.kind !== 'CREATED') throw new Error(first.kind);
+      const read = async () => {
+        const source = new PostgresDepreciationScheduleSource(
+          createDatabase(pool),
+          async () => [],
+          () => new Date('2027-01-15T10:00:00Z'),
+        );
+        return (await source.read(k, REALM, null))?.acquisitions.find((x) => x.id === a.id)?.allocation?.movableParts;
+      };
+      expect(await read()).toEqual([part(k, '4000.00', 60)]);
+      const second = await allocations.create(entered(a.id, { movableParts: [part(k)], supersedes: first.allocation.id }), actor);
+      if (second.kind !== 'CREATED') throw new Error(second.kind);
+      expect(await read()).toEqual([part(k)]);
     });
   });
 

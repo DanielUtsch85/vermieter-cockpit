@@ -816,6 +816,8 @@ Represent allocation of relevant Acquisition cost between land and building.
 
 **VC-7-03 (P7-D6, api-design §58B, implemented: migration 0047):** the current allocation, when `CONFIRMED` or `ADVISOR_CONFIRMED`, gives the ratio of the building's acquisition cost that the anschaffungsnahe check (§ 6 Abs. 1 Nr. 1a EStG) measures against: (price + `ACTIVE` costs without `FINANCING_RELATED`) × `buildingAmount` / `totalAllocableAmount`, rounded once to the cent. Without one, or unconfirmed, the check is `NOT_COMPUTABLE`. Nothing is stored on the allocation.
 
+**VC-X-114 (api-design §59J, implemented: migration 0086):** an allocation may carry 0–10 **movable parts** (`movableParts`, table `land_building_allocation_movable_part`): each names a `SEPARATE_ASSET` of the Acquisition's PropertyReference, an `amount` (the share of the price for the buyer's part of that asset), `remainingUsefulLifeMonths` (1–1188) and `remainingUsefulLifeBasis`. The sum rule becomes `landAmount + buildingAmount + Σ movableParts.amount = totalAllocableAmount`, exactly, checked at commit; the parts are frozen with their allocation. A part lowers the building's share of the price and costs (the formula above, unchanged) and gives the asset a derived purchase part of the buyers (§59J rule 3); nothing is stored on the asset. `landShare` and `buildingShare` stay shares of the total; §58T compares against land + building.
+
 ---
 
 # 16. FinancialAccount

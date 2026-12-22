@@ -83,6 +83,15 @@ export function planRecord(
   if (above.length > 0) {
     return { kind: 'REFUSED', refusal: { kind: 'STAGE_NOT_RELEASED', details: { releasedStage: context.releasedStage, years: above.map(stageDetails) } } };
   }
+  // §59J (VC-X-114): a purchase part has no place in a recorded version yet (§60's rows know purchases and items only),
+  // so a run with one is refused as not complete, after the stage (stage 3, never released so far). Proposal of the PR,
+  // for the owner: recording a purchase part is a spec of its own.
+  const purchaseParts = live.schedule.components
+    .filter((c) => c.kind === 'PURCHASE_PART' && c.years.some((y) => y.year <= throughYear))
+    .map((c) => ({ componentId: c.componentId, reasons: ['PURCHASE_PART_NOT_RECORDABLE'] }));
+  if (purchaseParts.length > 0) {
+    return { kind: 'REFUSED', refusal: { kind: 'SCHEDULE_NOT_COMPLETE', details: { reasons: [], years: [], components: purchaseParts } } };
+  }
   // 5. Something to record.
   if (!run.some((year) => activeIn(live, year))) {
     const firstYear = live.schedule.components.length === 0 ? null : fromYear;

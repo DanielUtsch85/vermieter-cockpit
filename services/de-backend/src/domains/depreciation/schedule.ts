@@ -8,6 +8,8 @@ import { AFA_BUILDING_LINEAR, type BuildingLinearParameters } from './rules/de-a
 import { AFA_MOVABLE_LINEAR, type MovableLinearParameters } from './rules/de-afa-movable-linear.js';
 import { deriveItemWorks, itemComponentOf, itemYears, type ItemComponent, type ItemContext, type ItemWork } from './schedule-items.js';
 import { componentOf } from './purchase-component.js';
+import { walkPools } from './item-pools.js';
+import { purchasePartComponentOf, purchasePartWorks } from './purchase-part.js';
 import { uncoveredIn, walkOwnerMonths, walkTenures, type CoverageStep } from './purchase-tenure.js';
 import { purchaseWorkOf, type Work } from './purchase-work.js';
 import { releaseView } from './release-values.js';
@@ -19,6 +21,7 @@ import {
   type ComponentYear,
   type DepreciationSchedule,
   type Flag,
+  type PurchasePartComponent,
   type ScheduleComponent,
   type ScheduleInput,
   type ScheduleOwnership,
@@ -108,7 +111,13 @@ export function scheduleWorks(input: Omit<ScheduleInput, 'today' | 'from' | 'to'
   if (!isConfirmed(asset.reviewState)) assetReasons.push({ code: 'ASSET_NOT_CONFIRMED', details: {} });
   // §59B: a separate asset without a counting CAPITALIZED item has nothing to depreciate.
   const linkedItems = asset.items.map((ref) => ({ ref, item: capitalizedItems.find((i) => sameItem(i, ref)) ?? null }));
-  if (separate && !linkedItems.some(({ item }) => item !== null && isCapitalized(item) && item.anschaffungsnaheAcquisitionId === null)) {
+  // §59J edge case 5: a purchase part is the asset's cost too (a whole flat bought with its kitchen, no items).
+  const hasPurchasePart = input.acquisitions.some((a) => a.status === 'CONFIRMED' && (a.allocation?.movableParts ?? []).some((p) => p.depreciationAssetId === asset.id));
+  if (
+    separate &&
+    !hasPurchasePart &&
+    !linkedItems.some(({ item }) => item !== null && isCapitalized(item) && item.anschaffungsnaheAcquisitionId === null)
+  ) {
     assetReasons.push({ code: 'NO_CAPITALIZED_ITEMS', details: {} });
   }
 
@@ -142,6 +151,12 @@ export function scheduleWorks(input: Omit<ScheduleInput, 'today' | 'from' | 'to'
     itemContext,
     separate ? linkedItems : capitalizedItems.filter((i) => isCapitalized(i) && !excluded.includes(i)).map((item) => ({ ref: item, item })),
   );
+  // §59J: the buyers' purchase parts of a separate asset, after its items, each a pool of its own.
+  if (separate) {
+    const parts = purchasePartWorks(itemContext, input.acquisitions);
+    walkPools(itemContext, parts);
+    itemWorks.push(...parts);
+  }
   return { separate, assetReasons, linkedItems, works, itemWorks, itemContext, parties, coverage, excluded };
 }
 
@@ -179,12 +194,16 @@ export function deriveSchedule(input: ScheduleInput, registry: RuleRegistry): De
   const partsShown = (w: Work) => (input.ownerPartyId === null ? w.parts : w.parts.filter((p) => p.ownerPartyId === input.ownerPartyId));
 
   const nameOf = (partyId: string) => input.partyNames?.get(partyId);
-  const components: (ScheduleComponent | ItemComponent)[] = [
+  const components: (ScheduleComponent | ItemComponent | PurchasePartComponent)[] = [
     // §59I amendment (VC-X-111, rule 1): the release block of a late entry, with the text naming the owners.
     ...shown.map((w) => ({ ...componentOf(w, partsShown(w), { from, to }, assetReasons), shorterUsefulLifeRelease: releaseView(w.release, nameOf) })),
     ...itemWorks
       .filter((w) => input.ownerPartyId === null || w.parts.some((p) => p.participant === input.ownerPartyId))
-      .map((w) => itemComponentOf(w, itemContext, { from, to }, input.ownerPartyId)),
+      .map((w) =>
+        w.purchasePart === undefined
+          ? itemComponentOf(w, itemContext, { from, to }, input.ownerPartyId)
+          : purchasePartComponentOf(w, itemContext, { from, to }, input.ownerPartyId),
+      ),
   ];
 
   // The schedule's years: components summed, never distributed (P8-D8, F4b).
@@ -192,7 +211,7 @@ export function deriveSchedule(input: ScheduleInput, registry: RuleRegistry): De
   for (let year = from; year <= to; year++) {
     const active = components
       .map((c) => ({ c, y: c.years.find((y) => y.year === year) }))
-      .filter((x): x is { c: ScheduleComponent | ItemComponent; y: ComponentYear } => x.y !== undefined);
+      .filter((x): x is { c: ScheduleComponent | ItemComponent | PurchasePartComponent; y: ComponentYear } => x.y !== undefined);
     const calculable = active.filter(({ y }) => y.calculationStatus !== 'NOT_CALCULABLE');
     const sum = (values: readonly (Money | null)[]) =>
       values.some((v) => v === null) ? null : moneyOfCents(values.reduce((s, v) => s + centsOf(v as Money), 0n));

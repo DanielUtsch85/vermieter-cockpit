@@ -669,6 +669,8 @@ This allocation is particularly relevant for depreciation because land is genera
 
 The allocation must preserve provenance.
 
+A **movable part** (Kaufpreisanteil einer beweglichen Anlage, VC-X-114, api-design §59J) is a share of the price that the allocation assigns to the buyer's part of an existing separate asset, for example a fitted kitchen, with its remaining useful life in months. Land, building and the movable parts sum to the total exactly. The part lowers the building basis and gives the asset a **purchase part** (`PURCHASE_PART`): the buyers' own component of that asset, depreciated over the remaining useful life from the buyer's month of acquisition.
+
 ---
 
 # 45. Lease Definition
