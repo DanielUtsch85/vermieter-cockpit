@@ -70,12 +70,7 @@ export function mergeOwnerFlags(entries: readonly { ownerPartyId: string; flags:
 }
 
 /** Over the range: each code once with the number of components (or owner-years, or owner and year) carrying it. */
-export function reviewOf(
-  assetReasons: readonly Flag[],
-  scheduleFlags: readonly Flag[],
-  components: readonly AnyComponent[],
-  years: readonly ScheduleYear[],
-) {
+export function reviewOf(assetReasons: readonly Flag[], scheduleFlags: readonly Flag[], components: readonly AnyComponent[], years: readonly ScheduleYear[]) {
   // Each code once per carrier, counted where any of its flags there is open, else as informative (§59F, 239-7).
   const counts = { open: new Map<string, number>(), info: new Map<string, number>() };
   const count = (flags: readonly Flag[]) => {

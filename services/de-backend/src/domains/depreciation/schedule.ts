@@ -112,12 +112,10 @@ export function scheduleWorks(input: Omit<ScheduleInput, 'today' | 'from' | 'to'
   // §59B: a separate asset without a counting CAPITALIZED item has nothing to depreciate.
   const linkedItems = asset.items.map((ref) => ({ ref, item: capitalizedItems.find((i) => sameItem(i, ref)) ?? null }));
   // §59J edge case 5: a purchase part is the asset's cost too (a whole flat bought with its kitchen, no items).
-  const hasPurchasePart = input.acquisitions.some((a) => a.status === 'CONFIRMED' && (a.allocation?.movableParts ?? []).some((p) => p.depreciationAssetId === asset.id));
-  if (
-    separate &&
-    !hasPurchasePart &&
-    !linkedItems.some(({ item }) => item !== null && isCapitalized(item) && item.anschaffungsnaheAcquisitionId === null)
-  ) {
+  const hasPurchasePart = input.acquisitions.some(
+    (a) => a.status === 'CONFIRMED' && (a.allocation?.movableParts ?? []).some((p) => p.depreciationAssetId === asset.id),
+  );
+  if (separate && !hasPurchasePart && !linkedItems.some(({ item }) => item !== null && isCapitalized(item) && item.anschaffungsnaheAcquisitionId === null)) {
     assetReasons.push({ code: 'NO_CAPITALIZED_ITEMS', details: {} });
   }
 
