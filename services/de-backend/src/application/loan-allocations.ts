@@ -5,6 +5,7 @@ import {
   type AllocationRequest,
   type AllocationStatus,
   type LoanAllocationRepository,
+  type LettingNotEnded,
   type LoanAllocationSetView,
   type PropertyLoan,
 } from '../domains/financing/index.js';
@@ -28,7 +29,8 @@ export class AllocationRefusedError extends Error {
     readonly refusal:
       | { readonly kind: 'ALLOCATION_BEFORE_DEBT'; readonly debtFrom: BusinessDate }
       | { readonly kind: 'ALLOCATION_NOT_APPENDED'; readonly lastValidFrom: BusinessDate }
-      | { readonly kind: 'ACQUISITION_CANCELLED'; readonly acquisitionId: string },
+      | { readonly kind: 'ACQUISITION_CANCELLED'; readonly acquisitionId: string }
+      | LettingNotEnded,
   ) {
     super(refusal.kind);
   }

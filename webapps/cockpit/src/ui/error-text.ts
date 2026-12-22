@@ -68,6 +68,9 @@ const FIELD_CODE_TEXTS: Readonly<Record<string, string>> = {
   NOT_ALLOWED_FOR_MODEL: 'bei dieser Tilgungsart nicht vorgesehen',
   NOT_ALLOWED_FOR_BASIS: 'bei dieser Grundlage der Zuordnung nicht vorgesehen',
   SHARE_SUM_NOT_ONE: 'die Anteile ergeben zusammen nicht genau 1',
+  // §58V amendment of 2026-12-22 (VC-X-115): `lettingEnd` only on a set wholly outside letting, and only `SELF_USE`.
+  NOT_ALLOWED_FOR_SET: 'nur bei einer Zuordnung ganz außerhalb der Vermietung vorgesehen',
+  INVALID_ENUM: 'kein vorgesehener Wert',
   // Parties (api-design.md §19.1): a field of the other type, e.g. `legalName` on a PERSON („Person anlegen“, #409).
   NOT_ALLOWED_FOR_TYPE: 'bei dieser Art (Person oder Organisation) nicht vorgesehen',
   // A split with a Loan names no object (api-design.md §41.5: the Loan reaches its objects through its allocation; F3).

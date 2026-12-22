@@ -526,6 +526,8 @@ export interface LoanAllocationSetTable {
   version: Generated<number>;
   /** 0077 (§58V): where the use of the funds is documented; required with an `OUTSIDE_LETTING` row. */
   use_evidence: string[] | null;
+  /** 0085 (§58V amendment of 2026-12-22, VC-X-115): `SELF_USE` only on a set wholly outside letting, else `NULL`. */
+  letting_end: string | null;
 }
 
 export interface LoanAllocationTable {

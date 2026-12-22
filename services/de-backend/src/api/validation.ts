@@ -243,6 +243,17 @@ export function readBody<S extends z.ZodType>(schema: S, req: Request, also?: (r
 }
 
 /**
+ * The raw JSON body, only to choose which strict schema `readBody` parses it with (§58V amendment of 2026-12-22: a set
+ * wholly outside letting has a schema of its own, so every other body answers exactly as before). Never a field read:
+ * the body is still parsed by `readBody`, with its order of errors and its unknown-field answers.
+ */
+export function bodyToChooseSchema(req: Request): unknown {
+  const raw: unknown = req.body;
+  if (raw === undefined) throw new Error('bodyToChooseSchema: the route parses no JSON body (jsonBody)');
+  return raw;
+}
+
+/**
  * A path parameter as Express matched it. Express 5's types allow a list (a wildcard segment); no route has one, so a
  * parameter is a string or absent, and anything else reads as absent (the route's own `INVALID_FORMAT`). VC-X-66.
  */

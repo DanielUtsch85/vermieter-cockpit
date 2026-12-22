@@ -40,7 +40,10 @@ export const FINANCING_ANSWERS = [
         ? { debtFrom: r.debtFrom }
         : r.kind === 'ALLOCATION_NOT_APPENDED'
           ? { lastValidFrom: r.lastValidFrom }
-          : { acquisitionId: r.acquisitionId };
+          : r.kind === 'LETTING_NOT_ENDED'
+            ? // §58V amendment of 2026-12-22, rule 3 (VC-X-115): both null for a first set.
+              { propertyReferenceId: r.propertyReferenceId, lettingEndedOn: r.lettingEndedOn }
+            : { acquisitionId: r.acquisitionId };
     return answer(422, r.kind, 'The set cannot be appended.', details);
   }),
   on(ClosingBeforeDebtError, (error) => answer(422, 'CLOSING_BEFORE_DEBT', 'The closing date is before the debt starts.', { debtFrom: error.debtFrom })),

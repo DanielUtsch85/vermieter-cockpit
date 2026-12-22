@@ -480,7 +480,7 @@ export type {
   ListPropertyLoans,
   VoidLoanAllocation,
 } from './loan-allocations.js';
-export { ALLOCATION_BASES, ALLOCATION_STATUSES, MAX_ALLOCATIONS, sumsToOne } from '../domains/financing/index.js';
+export { ALLOCATION_BASES, ALLOCATION_STATUSES, LETTING_ENDS, MAX_ALLOCATIONS, sumsToOne } from '../domains/financing/index.js';
 export type { AllocationBasis, AllocationStatus, LoanAllocationSetView, PropertyLoan, RequestedAllocation } from '../domains/financing/index.js';
 export {
   AboveSuggestionError,
