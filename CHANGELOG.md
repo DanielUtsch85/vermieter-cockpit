@@ -6,6 +6,10 @@ The detailed history of every item is in [`docs/development/backlog.md`](docs/de
 
 ## [Unreleased]
 
+### Changed
+
+- Endet die Vermietung eines finanzierten Objekts durch Verkauf, zeigt DE am Darlehen und im Steuerjahr des Objekts einen offenen Prüfhinweis; die Jahre ab dem Vermietungsende sind bis zur Prüfung vorläufig. Ein Darlehenssatz kann ab dem Vermietungsende oder ab einer Selbstnutzung ganz außerhalb der Vermietung liegen. DE schlägt eine Zinsquote vor, schreibt aber keinen Satz selbst. Geändert: Der Zinsanteil des verkauften Objekts ab dem Vermietungsende geht an die Eigentümer am Tag vor dem Übergang, nicht mehr an den Käufer; die Zahlen verkaufter Objekte ändern sich dadurch, die betroffenen Jahre erscheinen als geändert. (VC-X-115, api-design §58V amendment of 2026-12-22; migration 0085; new route `GET /loans/{loanId}/reviews/letting-ended`.)
+
 ## [0.1.0] - 2026-12-22
 
 Pre-release: not for real data. The first tagged version: backend phases 0–8 with their acceptance tests, the cockpit with bookings, import, rents (with rent reconciliation), tenants, objects and financing; productive AfA recording is off. A later `0.x` version may still break things; the changelog says so when it does. `v1.0.0` follows with the go-live of the first productive installation (go-live checklist, issue #281) and marks the freeze point of the Phase-7 tax rules (api-design §58F; [`docs/development/release.md`](docs/development/release.md)).
