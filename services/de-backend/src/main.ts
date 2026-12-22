@@ -51,8 +51,6 @@ import {
   linkAcquisitionPayment,
   unlinkAcquisitionPayment,
   listAcquisitionPayments,
-  amendLoan,
-  createLoan,
   createDeposit,
   getDeposit,
   listDeposits,
@@ -91,10 +89,6 @@ import {
   amendMembership,
   endMembership,
   voidMembership,
-  getLoan,
-  listLoans,
-  voidLoan,
-  closeLoan,
   createReconciliation,
   getReconciliation,
   listReconciliations,
@@ -182,7 +176,6 @@ import {
   PostgresAcquisitionCostClassificationRepository,
   PostgresConstructionPeriodInterestRepository,
   PostgresLandBuildingAllocationRepository,
-  PostgresLoanRepository,
   PostgresSecurityDepositRepository,
   PostgresWegRepository,
   PostgresWegAnnualStatementRepository,
@@ -240,6 +233,7 @@ import {
   mreTenantLookup,
   mreEditCommands,
   rentNoticeCommands,
+  loanCommands,
 } from './wiring.js';
 
 /** Composition root: wires configuration, infrastructure and the HTTP app. */
@@ -258,7 +252,6 @@ const ownerships = new PostgresOwnershipRepository(db);
 const acquisitions = new PostgresAcquisitionRepository(db);
 const acquisitionCosts = new PostgresAcquisitionCostRepository(db);
 const constructionPeriodInterest = new PostgresConstructionPeriodInterestRepository(db);
-const loans = new PostgresLoanRepository(db);
 const securityDeposits = new PostgresSecurityDepositRepository(db);
 const wegs = new PostgresWegRepository(db);
 const wegPlans = new PostgresWegEconomicPlanRepository(db);
@@ -341,14 +334,7 @@ const app = createApp({
     unlinkPayment: unlinkAcquisitionPayment({ repository: acquisitionCosts }),
     listPayments: listAcquisitionPayments({ repository: acquisitionCosts }),
   },
-  loans: {
-    create: createLoan({ repository: loans }),
-    get: getLoan({ repository: loans }),
-    list: listLoans({ repository: loans }),
-    amend: amendLoan({ repository: loans }),
-    void: voidLoan({ repository: loans }),
-    close: closeLoan({ repository: loans }),
-  },
+  loans: loanCommands(db),
   securityDeposits: {
     create: createDeposit({ repository: securityDeposits, readMreTenant: mreTenantDepositReader(mreClient) }),
     get: getDeposit({ repository: securityDeposits, readMreTenant: mreTenantDepositReader(mreClient) }),

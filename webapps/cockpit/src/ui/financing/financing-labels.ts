@@ -153,6 +153,11 @@ const UNPROCESSABLE: Readonly<Record<string, (details: Readonly<Record<string, u
   ALLOCATION_NOT_APPENDED: (d) =>
     `Zuordnungen werden nur angehängt: „Gültig ab“ muss nach dem Beginn der letzten gültigen Zuordnung (${dateIn(d, 'lastValidFrom')}) liegen.`,
   ACQUISITION_CANCELLED: () => 'Der gewählte Erwerb ist storniert.',
+  // §58V amendment of 2026-12-22 (VC-X-115): a set wholly outside letting before the end of letting, or as the first set.
+  LETTING_NOT_ENDED: (d) =>
+    typeof d?.['lettingEndedOn'] === 'string'
+      ? `Die Vermietung des bisher zugeordneten Objekts endet erst am ${dateIn(d, 'lettingEndedOn')}. Eine Zuordnung ganz außerhalb der Vermietung gilt frühestens ab diesem Tag.`
+      : 'Für das bisher zugeordnete Objekt ist kein Ende der Vermietung erfasst (oder es ist die erste Zuordnung). Eine Zuordnung ganz außerhalb der Vermietung ist so nicht möglich; bei Selbstnutzung „Selbstnutzung“ angeben.',
   STATEMENT_BEFORE_DEBT: (d) =>
     `Die Bankbestätigung liegt vor dem Schuldbeginn des Darlehens (${dateIn(d, 'debtFrom')}). Das Datum muss an diesem Tag oder danach liegen.`,
   STATEMENT_AFTER_CLOSING: (d) => `Das Darlehen ist zum ${dateIn(d, 'closingDate')} abgeschlossen; eine Bankbestätigung danach wird nicht angenommen.`,

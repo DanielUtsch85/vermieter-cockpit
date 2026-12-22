@@ -27,6 +27,7 @@ export { PostgresSecurityDepositRepository } from './security-deposit-repository
 export { PostgresWegRepository } from './weg-repository.js';
 export { PostgresLoanAllocationRepository } from './loan-allocation-repository.js';
 export { PostgresLoanDebtRepository } from './loan-debt-repository.js';
+export { PostgresLoanReviewRepository } from './loan-review-reads.js';
 export { PostgresLoanTermsRepository } from './loan-terms-repository.js';
 export { PostgresOwnerAllocationSource } from './owner-allocation-source.js';
 export { PostgresTransactionRepository } from './transaction-repository.js';

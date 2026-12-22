@@ -20,6 +20,13 @@ export type AllocationStatus = (typeof ALLOCATION_STATUSES)[number];
 /** At most 50 entries per set (§41.3). */
 export const MAX_ALLOCATIONS = 50;
 
+/**
+ * §58V amendment of 2026-12-22, rule 3 (VC-X-115; decided question 4): why a set lies wholly outside letting without a
+ * derived end of letting. Only self-use; stored on the set (0085) and returned by every read of §41.3.
+ */
+export const LETTING_ENDS = ['SELF_USE'] as const;
+export type LettingEnd = (typeof LETTING_ENDS)[number];
+
 /** One entry of a request: a share for `MANUAL`, an Acquisition for `PURCHASE_PRICE` (the API checks which). */
 export interface RequestedAllocation {
   readonly propertyReferenceId: string;
@@ -32,10 +39,15 @@ export interface AllocationRequest {
   readonly basis: AllocationBasis;
   readonly allocations: readonly RequestedAllocation[];
   readonly notes: string | null;
-  /** §58V: the share of the Loan's funds used outside letting (`MANUAL` only, `0 < share < 1`); absent or `null` without. */
+  /**
+   * §58V: the share of the Loan's funds used outside letting (`MANUAL` only, `0 < share < 1`; `1/1` exactly when
+   * `allocations` is empty, a set wholly outside letting, amendment of 2026-12-22); absent or `null` without.
+   */
   readonly outsideLetting?: Fraction | null;
   /** §58V: where the use of the funds is documented (1–10 texts); required with `outsideLetting`, optional otherwise. */
   readonly useEvidence?: readonly string[] | null;
+  /** §58V amendment, rule 3: `SELF_USE` only on a set wholly outside letting; absent or `null` without. */
+  readonly lettingEnd?: LettingEnd | null;
 }
 
 /**
@@ -68,6 +80,8 @@ export interface LoanAllocationSet {
   readonly outsideLetting?: OutsideLetting | null;
   /** §58V: the evidence of the use of the funds; absent or `null` without. */
   readonly useEvidence?: readonly string[] | null;
+  /** §58V amendment, rule 3 (0085): `SELF_USE` on a set wholly outside letting by self-use; absent or `null` without. */
+  readonly lettingEnd?: LettingEnd | null;
   readonly notes: string | null;
   readonly voidedAt: Date | null;
   readonly voidReason: string | null;
@@ -100,6 +114,15 @@ export function setShares(set: Pick<LoanAllocationSet, 'allocations' | 'outsideL
   return set.outsideLetting == null ? shares : [...shares, set.outsideLetting.share];
 }
 
+/**
+ * §58V amendment, rule 3 (VC-X-115): a set wholly outside letting names no PropertyReference and carries the part
+ * outside letting `1/1` (`MANUAL` only; the API, the repository and 0085's deferred check enforce it).
+ */
+export function isWhollyOutsideLetting(set: Pick<LoanAllocationSet, 'allocations' | 'outsideLetting'>): boolean {
+  const outside = set.outsideLetting?.share;
+  return set.allocations.length === 0 && outside !== undefined && outside.numerator === outside.denominator;
+}
+
 /** The `VALID` set covering `day`, or null while the Loan is unallocated on it. */
 export function setOn(sets: readonly LoanAllocationSetView[], day: BusinessDate): LoanAllocationSetView | null {
   return sets.find((s) => s.status === 'VALID' && s.validFrom <= day && (s.validUntil === null || day <= s.validUntil)) ?? null;
@@ -117,6 +140,8 @@ export function allocationFingerprint(loanId: string, request: AllocationRequest
   // §58V rule 10: appended only when present, so a key stored before 0077 replays as before.
   if (request.outsideLetting != null) identity.push(['outsideLetting', `${request.outsideLetting.numerator}/${request.outsideLetting.denominator}`]);
   if (request.useEvidence != null) identity.push(['useEvidence', request.useEvidence]);
+  // §58V amendment (VC-X-115): appended only when given, so every earlier key replays as before.
+  if (request.lettingEnd != null) identity.push(['lettingEnd', request.lettingEnd]);
   return JSON.stringify(identity);
 }
 
@@ -164,6 +189,8 @@ export interface PropertyLoan {
   readonly share: Fraction;
   /** §58V: the set's part outside letting, `null` without. */
   readonly outsideLettingShare: Fraction | null;
+  /** §58V amendment, rule 3: the set's `lettingEnd` (a set naming P is never wholly outside letting, so `null`); absent reads `null`. */
+  readonly lettingEnd?: LettingEnd | null;
 }
 
 /** The entries of `propertyReferenceId` in the Loan's `VALID` sets, as a history. */
@@ -183,6 +210,7 @@ export function propertyLoansOf(loan: Loan, sets: readonly LoanAllocationSetView
         basis: s.basis,
         share: entry.share,
         outsideLettingShare: s.outsideLetting?.share ?? null,
+        lettingEnd: s.lettingEnd ?? null,
       },
     ];
   });
@@ -202,7 +230,18 @@ export type CreateAllocationOutcome =
   | AllocationAppendRefusal
   | { readonly kind: 'PROPERTY_REFERENCE_NOT_FOUND'; readonly propertyReferenceId: string }
   | { readonly kind: 'ACQUISITION_NOT_FOUND'; readonly acquisitionId: string }
-  | { readonly kind: 'ACQUISITION_CANCELLED'; readonly acquisitionId: string };
+  | { readonly kind: 'ACQUISITION_CANCELLED'; readonly acquisitionId: string }
+  | LettingNotEnded;
+
+/**
+ * §58V amendment, rule 3: a set wholly outside letting from before the end of letting of a PropertyReference named by the
+ * set it follows (`lettingEndedOn` `null` where DE knows no end), or as the Loan's first set (both `null`).
+ */
+export interface LettingNotEnded {
+  readonly kind: 'LETTING_NOT_ENDED';
+  readonly propertyReferenceId: string | null;
+  readonly lettingEndedOn: BusinessDate | null;
+}
 
 export type VoidAllocationOutcome =
   | { readonly kind: 'VOIDED'; readonly set: LoanAllocationSetView; readonly changed: boolean }

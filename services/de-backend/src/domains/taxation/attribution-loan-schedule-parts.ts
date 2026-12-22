@@ -1,11 +1,12 @@
 import type { BusinessDate, RuleRegistry } from '../../shared/index.js';
 import { firstIntervalOf, loanSchedule, type LoanAllocationSet, type SchedulePeriod } from '../financing/index.js';
 import { replay, walk, type HistoryRecord, type LoanTermsHistory, type TermsHistory } from './attribution-history.js';
-import { partMoved, partOn } from './attribution-part-rule.js';
+import { partMoved, partOn, receiversOfSides } from './attribution-part-rule.js';
 import type { LoanSetsHistory, PartItem } from './attribution-parts.js';
 import { recordedAfter } from './attribution-rule.js';
 import { attributeTaxYear, interestTiming } from './cash-timing.js';
 import { interestPeriodOf, type LoanPeriodFacts } from './loan-interest-periods.js';
+import type { LettingEndContext } from './loan-letting-end.js';
 
 /**
  * A Loan's terms record or closing as a part change (api-design.md §58P, VC-X-54; Entscheidung des Projektinhabers,
@@ -72,6 +73,7 @@ export function scheduleSteps(
   year: number,
   propertyReferenceId: string,
   registry: RuleRegistry | undefined,
+  lettingEnd?: LettingEndContext,
 ): { steps: ScheduleStep[]; inconsistent: { readonly entityType: 'LoanTerms' | 'Loan'; readonly entityId: string }[] } {
   const history = loan.schedule;
   const steps: ScheduleStep[] = [];
@@ -105,7 +107,7 @@ export function scheduleSteps(
         // Rule 5 (Frage 4): a split whose year moves is the year kind's, never a part item.
         if (yearOn(before) !== year || yearOn(after) !== year) return [];
         const partBy = (facts: LoanPeriodFacts) =>
-          partOn(propertyReferenceId, sets, { ...c, period: interestPeriodOf(c.bookingDate, c.recordedPeriod ?? null, facts) });
+          partOn(propertyReferenceId, sets, { ...c, period: interestPeriodOf(c.bookingDate, c.recordedPeriod ?? null, facts) }, lettingEnd);
         const [b, a] = [partBy(before), partBy(after)];
         if (!partMoved(b, a)) return [];
         return [
@@ -117,6 +119,7 @@ export function scheduleSteps(
             partBefore: b.part,
             stateAfter: a.state,
             partAfter: a.part,
+            ...receiversOfSides(b, a),
           },
         ];
       })

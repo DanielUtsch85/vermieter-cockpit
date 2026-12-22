@@ -188,7 +188,7 @@ export class PostgresLoanDebtRepository implements LoanDebtRepository {
 }
 
 /** Everything §41.6 derives from, inside the caller's snapshot. */
-async function inputsIn(trx: Transaction<Database>, loan: Loan): Promise<DebtInputs> {
+export async function inputsIn(trx: Transaction<Database>, loan: Loan): Promise<DebtInputs> {
   return {
     loan,
     periods: (await periodsOf(trx, loan.id)).filter((t) => t.status === 'VALID'),

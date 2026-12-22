@@ -4,6 +4,7 @@ import { zod3 } from '../shared/index.js';
 import {
   ALLOCATION_BASES,
   ALLOCATION_STATUSES,
+  LETTING_ENDS,
   MAX_ALLOCATIONS,
   formatShare,
   parseShare,
@@ -19,7 +20,18 @@ import {
 } from '../application/index.js';
 import { principalOf } from './access-middleware.js';
 import { businessDate, optionalText, readId } from './acquisitions.js';
-import { jsonBody, NO_QUERY, readBody, readIdempotencyKey, readIfMatch, readQuery, refuseQuery, RESOURCE_ID, sendValidationError } from './validation.js';
+import {
+  bodyToChooseSchema,
+  jsonBody,
+  NO_QUERY,
+  readBody,
+  readIdempotencyKey,
+  readIfMatch,
+  readQuery,
+  refuseQuery,
+  RESOURCE_ID,
+  sendValidationError,
+} from './validation.js';
 
 const uuid = zod3.transform(z.string().regex(RESOURCE_ID), (id) => id.toLowerCase());
 
@@ -47,24 +59,49 @@ const outsideShare = zod3.transform(z.string(), (value, ctx) => {
   return z.NEVER;
 });
 
+/**
+ * §58V amendment of 2026-12-22, rule 3 (VC-X-115): the part outside letting of a set wholly outside letting, `1/1` in
+ * §26.1's notation (`d/d` input, kept reduced). Only reached for such a body (`isWhollyOutsideBody`).
+ */
+const wholeShare = zod3.transform(z.string(), (value, ctx) => {
+  const result = parseShare(value);
+  if ('share' in result && result.share.numerator === result.share.denominator) return { numerator: 1n, denominator: 1n };
+  ctx.addIssue({ code: 'custom', params: { code: 'share' in result ? 'OUT_OF_RANGE' : result.error } });
+  return z.NEVER;
+});
+
+/**
+ * §58V amendment, rule 3 (decided question 4): `SELF_USE` only; any other text is `INVALID_ENUM` (the spec's code, not
+ * the `INVALID_FORMAT` that `z.enum` answers elsewhere), a value of another type `INVALID_FORMAT`.
+ */
+const lettingEnd = zod3.transform(z.string(), (value, ctx) => {
+  const known = LETTING_ENDS.find((v) => v === value);
+  if (known !== undefined) return known;
+  ctx.addIssue({ code: 'custom', params: { code: 'INVALID_ENUM' } });
+  return z.NEVER;
+});
+
 /** §58V rule 4: 1–10 references of 1–500 characters, trimmed. */
 export const MAX_USE_EVIDENCE = 10;
+
+const allocationEntry = z.object({ propertyReferenceId: uuid, share: share.optional(), acquisitionId: uuid.optional() }).strict();
+const useEvidence = zod3.array(z.string().trim().min(1).max(500)).min(1).max(MAX_USE_EVIDENCE).nullish();
 
 export const createBody = z
   .object({
     validFrom: businessDate,
     basis: z.enum(ALLOCATION_BASES).default('MANUAL'),
-    allocations: zod3
-      .array(z.object({ propertyReferenceId: uuid, share: share.optional(), acquisitionId: uuid.optional() }).strict())
-      .min(1)
-      .max(MAX_ALLOCATIONS),
+    allocations: zod3.array(allocationEntry).min(1).max(MAX_ALLOCATIONS),
     notes: optionalText(2000).nullish(),
     // §58V (Entscheidung des Projektinhabers, 2026-11-07, questions 3–5): MANUAL only, with its evidence.
     outsideLetting: z.object({ share: outsideShare }).strict().nullish(),
-    useEvidence: zod3.array(z.string().trim().min(1).max(500)).min(1).max(MAX_USE_EVIDENCE).nullish(),
+    useEvidence,
+    // §58V amendment, rule 3: known here only to answer NOT_ALLOWED_FOR_SET on a set that names a PropertyReference.
+    lettingEnd: lettingEnd.nullish(),
   })
   .strict()
   .superRefine((body, ctx) => {
+    if (typeof body.lettingEnd === 'string') ctx.addIssue({ code: 'custom', path: ['lettingEnd'], params: { code: 'NOT_ALLOWED_FOR_SET' } });
     // Refinements run even after a field failed to parse: only check what parsed.
     const entries = body.allocations;
     if (!Array.isArray(entries) || entries.length === 0 || entries.length > MAX_ALLOCATIONS || !entries.every((a) => typeof a === 'object' && a !== null))
@@ -96,6 +133,41 @@ export const createBody = z
     }
   });
 
+/**
+ * §58V amendment of 2026-12-22, rule 3 (VC-X-115; Entscheidung des Projektinhabers, 2026-12-22, F3 point 1): a set wholly
+ * outside letting, `allocations: []` and `outsideLetting: { share: "1/1" }`, `MANUAL` only, with its evidence; `lettingEnd`
+ * optional. Read instead of `createBody` only for such a body, so every other body answers exactly as before (an empty
+ * `allocations` without the whole part, or a part of `1/1` beside an entry, stays `INVALID_FORMAT` / `OUT_OF_RANGE`).
+ */
+export const wholeOutsideBody = z
+  .object({
+    validFrom: businessDate,
+    basis: z.enum(ALLOCATION_BASES).default('MANUAL'),
+    allocations: zod3.array(allocationEntry).max(0),
+    notes: optionalText(2000).nullish(),
+    outsideLetting: z.object({ share: wholeShare }).strict(),
+    useEvidence,
+    lettingEnd: lettingEnd.nullish(),
+  })
+  .strict()
+  .superRefine((body, ctx) => {
+    // §58V rule 3: a price key has no price for private use.
+    if (body.basis === 'PURCHASE_PRICE') ctx.addIssue({ code: 'custom', path: ['outsideLetting'], params: { code: 'NOT_ALLOWED_FOR_BASIS' } });
+    // §58V rule 4, unchanged: the evidence of the use is required with the part.
+    if (body.useEvidence == null) ctx.addIssue({ code: 'custom', path: ['useEvidence'], params: { code: 'REQUIRED' } });
+  });
+
+/** Whether a body asks for a set wholly outside letting: `allocations` empty and `outsideLetting.share` a valid `d/d`. */
+export function isWhollyOutsideBody(raw: unknown): boolean {
+  if (typeof raw !== 'object' || raw === null) return false;
+  const { allocations, outsideLetting } = raw as { allocations?: unknown; outsideLetting?: unknown };
+  if (!Array.isArray(allocations) || allocations.length !== 0 || typeof outsideLetting !== 'object' || outsideLetting === null) return false;
+  const value = (outsideLetting as { share?: unknown }).share;
+  if (typeof value !== 'string') return false;
+  const result = parseShare(value);
+  return 'share' in result && result.share.numerator === result.share.denominator;
+}
+
 const voidBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
 
 const listQuery = z
@@ -124,7 +196,7 @@ export function loanAllocationRoutes(commands: LoanAllocationCommands): Router {
     const idempotency = readIdempotencyKey(req, res);
     if (idempotency === undefined) return;
     if (refuseQuery(res, query)) return;
-    const parsed = readBody(createBody, req);
+    const parsed = isWhollyOutsideBody(bodyToChooseSchema(req)) ? readBody(wholeOutsideBody, req) : readBody(createBody, req);
     if (!parsed.ok) {
       sendValidationError(res, parsed.errors);
       return;
@@ -146,6 +218,8 @@ export function loanAllocationRoutes(commands: LoanAllocationCommands): Router {
         // §58V: only when given, so an old body's request (and fingerprint) is exactly as before.
         ...(body.outsideLetting == null ? {} : { outsideLetting: body.outsideLetting.share }),
         ...(body.useEvidence == null ? {} : { useEvidence: body.useEvidence }),
+        // §58V amendment (VC-X-115): only when given, so every other request (and fingerprint) is exactly as before.
+        ...(body.lettingEnd == null ? {} : { lettingEnd: body.lettingEnd }),
         ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
       })
       .then(({ set, replayed }) => {
@@ -227,6 +301,8 @@ export function toDto(s: LoanAllocationSetView) {
     // §58V rule 10: after allocations; null without.
     outsideLetting: s.outsideLetting == null ? null : { share: formatShare(s.outsideLetting.share) },
     useEvidence: s.useEvidence == null ? null : [...s.useEvidence],
+    // §58V amendment of 2026-12-22, rule 3 (decided question 4): after useEvidence; null on every other set.
+    lettingEnd: s.lettingEnd ?? null,
     notes: s.notes,
     voidedAt: s.voidedAt?.toISOString() ?? null,
     voidReason: s.voidReason,
@@ -248,5 +324,7 @@ function toPropertyLoanDto(i: PropertyLoan) {
     share: formatShare(i.share),
     // §58V rule 7: the set's part outside letting, null without.
     outsideLettingShare: i.outsideLettingShare === null ? null : formatShare(i.outsideLettingShare),
+    // §58V amendment, rule 3: every read of §41.3 answers the marking (the set of an entry names P, so always null today).
+    lettingEnd: i.lettingEnd ?? null,
   };
 }

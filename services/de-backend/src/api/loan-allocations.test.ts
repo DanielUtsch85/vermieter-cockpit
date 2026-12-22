@@ -113,6 +113,8 @@ describe('POST /api/v1/loans/{id}/allocations', () => {
       // §58V (additive): null without a part outside letting.
       outsideLetting: null,
       useEvidence: null,
+      // §58V amendment of 2026-12-22 (VC-X-115, additive): null on every set but one wholly outside letting by self-use.
+      lettingEnd: null,
       notes: null,
       voidedAt: null,
       voidReason: null,
@@ -349,6 +351,8 @@ describe('GET /api/v1/property-references/{id}/loans', () => {
           basis: 'PURCHASE_PRICE',
           share: '12/19',
           outsideLettingShare: null,
+          // §58V amendment (VC-X-115, additive): a read of §41.3, so the set's marking; null on a set naming P.
+          lettingEnd: null,
         },
       ],
     });

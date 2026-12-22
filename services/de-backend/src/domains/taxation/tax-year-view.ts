@@ -22,6 +22,7 @@ import {
 import type { InterestFacts } from './construction-period-interest.js';
 import { withInterestFlags, withLoanInterestFlags } from './tax-year-interest.js';
 import { leveledFlag, reviewOf, ruleVersionsOf } from './tax-year-review.js';
+import { lettingEndInView } from './tax-year-letting-end.js';
 import { OWNERSHIP_EXTENDED_FLAG, ownershipAlignmentChanges, ownershipAlignmentEntry, type OwnershipAlignmentFact } from './ownership-alignment-changes.js';
 import { OWNERSHIP_START_FLAG, ownershipStartChanges, ownershipStartEntry, type OwnershipStartFact } from './ownership-start-changes.js';
 import type { TaxYearAcquisition, TaxYearItem, TaxYearTotals, TaxYearView, ViewFlag } from './tax-year-response.js';
@@ -121,6 +122,11 @@ export interface TaxYearRead {
   readonly allocatedLoanInterest: readonly LoanInterestSplit[];
   /** Every set, `VALID` and `VOID`, of each Loan in `allocatedLoanInterest`, with `validUntil` derived (§41.3). */
   readonly loanAllocationSets: ReadonlyMap<string, readonly LoanAllocationSetView[]>;
+  /**
+   * VC-X-115 (§58V amendment of 2026-12-22, rules 6, 9, 10): the borrowers (§41.1) of each Loan of `loanAllocationSets`,
+   * from the same snapshot; absent: no end of letting is derived.
+   */
+  readonly loanBorrowers?: ReadonlyMap<string, readonly string[]>;
   /** VC-8-05: every `ACTIVE` asset's live schedule of `year` and its `CURRENT` recorded version, from the same snapshot. */
   readonly depreciation: TaxYearDepreciation;
   /**
@@ -201,9 +207,14 @@ export function buildTaxYearView(
     );
   // §58D, §58L: the interest of the allocated Loans, by the sets on each day of each split's interest period.
   const loanCases = loanInterestOf(read.propertyReferenceId, read.allocatedLoanInterest, read.loanAllocationSets);
+  // VC-X-115: the end of letting of each Loan for P (the review, rule 9's splits, rule 10's receivers).
+  const lettingEnd = lettingEndInView(read.propertyReferenceId, loanCases, read.loanAllocationSets, read.loanBorrowers, read.ownerships);
   const attributedLoans = loanCases
     .filter((c): c is Extract<LoanInterestCase, { kind: 'ATTRIBUTED' }> => c.kind === 'ATTRIBUTED')
-    .map((c) => deriveLoanItem(c, year, read.ownerships, attribution.changes, read.taxConfirmations))
+    .map((c) => {
+      const d = deriveLoanItem(c, year, read.ownerships, attribution.changes, read.taxConfirmations);
+      return d === undefined ? undefined : lettingEnd.withReceivers(d, c);
+    })
     .filter((d): d is Derived => d !== undefined)
     // §59E: the flag dropped only with the component on P's building whose basis equals P's part, at every participant.
     .map((d) => withLoanInterestFlags(d, interest.get(d.source.sourceId), read.propertyReferenceId, read.depreciation))
@@ -286,8 +297,10 @@ export function buildTaxYearView(
   // Interest of an allocated Loan without a usable set on its booking date (§58D): flagged at both levels, never summed.
   if (unattributedLoans.length > 0) flags.push({ code: 'LOAN_INTEREST_NOT_ATTRIBUTED', details: notAttributedInterestDetails(unattributedLoans, currency) });
   // §58V: the interest outside letting of the attributed splits, informative, summed into nothing.
-  const outsideLetting = outsideLettingDetails(attributedLoans, currency);
+  const outsideLetting = outsideLettingDetails(attributedLoans, currency, lettingEnd.whollyOutside);
   if (outsideLetting !== undefined) flags.push({ code: LOAN_INTEREST_OUTSIDE_LETTING, details: outsideLetting });
+  // VC-X-115 (rule 6): the open review of a Loan whose end of letting of P a split of the year reaches; holds the year open.
+  flags.push(...lettingEnd.flags);
   // §58F: the proposal is visible in both years it may belong to; here as the year flag, its amounts not summed.
   const proposed = read.proposedSplits ?? [];
   if (proposed.length > 0) flags.push({ code: PROPOSED_BY_10_DAY_RULE, details: { count: proposed.length, items: proposed } });

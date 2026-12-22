@@ -1,6 +1,7 @@
 import { sql, type Kysely, type Transaction } from 'kysely';
 import {
   checkAppendAllocation,
+  isWhollyOutsideLetting,
   planVoidAllocation,
   propertyLoansOf,
   sharesFromPrices,
@@ -14,6 +15,7 @@ import {
   type LoanAllocationSet,
   type LoanAllocationSetId,
   type LoanAllocationSetView,
+  type LettingEnd,
   type PropertyLoan,
   type VoidAllocationOutcome,
 } from '../../domains/financing/index.js';
@@ -21,6 +23,7 @@ import { formatShare } from '../../domains/ownership/index.js';
 import { checkVersion, type AuditActor, type BusinessDate } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
+import { refuseBeforeLettingEnd } from './loan-allocation-letting-end.js';
 import { lockLoan, readLoanIn } from './loan-repository.js';
 import type { Database } from './schema.js';
 
@@ -41,6 +44,7 @@ const SET_COLUMNS = [
   'created_at',
   'version',
   'use_evidence',
+  'letting_end',
 ] as const;
 
 /** Thrown inside the transaction to roll back the key claim and every write together. */
@@ -76,10 +80,17 @@ export class PostgresLoanAllocationRepository implements LoanAllocationRepositor
           // P3-D8: the Loan row first; PropertyReferences and Acquisitions are only read; no Transaction is locked.
           const loan = await lockLoan(trx, loanId, mreRealmId);
           if (loan === undefined) throw new Rejected({ kind: 'LOAN_NOT_FOUND' });
-          const valid = (await setsOf(trx, loanId)).filter((s) => s.status === 'VALID');
+          const sets = await setsOf(trx, loanId);
+          const valid = sets.filter((s) => s.status === 'VALID');
           const refusal = checkAppendAllocation(loan, valid, request.validFrom);
           if (refusal !== undefined) throw new Rejected(refusal);
           const allocations = await resolve(trx, mreRealmId, request);
+          // §58V amendment of 2026-12-22, rule 3: a set wholly outside letting only from the end of letting, checked
+          // here under rule 11's locks (the Loan's row above, then the Ownerships `FOR SHARE`).
+          if (isWhollyOutsideLetting({ allocations, outsideLetting: request.outsideLetting == null ? null : { share: request.outsideLetting } })) {
+            const notEnded = await refuseBeforeLettingEnd(trx, mreRealmId, loan, withValidUntil(sets), request.validFrom, request.lettingEnd ?? null);
+            if (notEnded !== undefined) throw new Rejected(notEnded);
+          }
 
           const { id } = await trx
             .insertInto('loan_allocation_set')
@@ -91,6 +102,7 @@ export class PostgresLoanAllocationRepository implements LoanAllocationRepositor
               basis: request.basis,
               notes: request.notes,
               use_evidence: request.useEvidence == null ? null : [...request.useEvidence],
+              letting_end: request.lettingEnd ?? null,
               created_by: actor.actorId,
             })
             .returning('id')
@@ -141,6 +153,8 @@ export class PostgresLoanAllocationRepository implements LoanAllocationRepositor
               // §58V: only when present, so a record of a set without them reads as before 0077.
               ...(created.outsideLetting == null ? {} : { outsideLetting: { share: formatShare(created.outsideLetting.share) } }),
               ...(created.useEvidence == null ? {} : { useEvidence: created.useEvidence }),
+              // §58V amendment (0085): only when present, so every other record reads as before.
+              ...(created.lettingEnd == null ? {} : { lettingEnd: created.lettingEnd }),
             },
           });
           return { kind: 'CREATED', set: created };
@@ -352,6 +366,7 @@ async function withEntries(trx: Transaction<Database>, rows: readonly SetRow[]):
         })),
       outsideLetting: outside === undefined ? null : { share: { numerator: BigInt(outside.n), denominator: BigInt(outside.d) } },
       useEvidence: row.use_evidence,
+      lettingEnd: row.letting_end as LettingEnd | null,
       notes: row.notes,
       voidedAt: row.voided_at,
       voidReason: row.void_reason,
@@ -394,6 +409,8 @@ function fromSnapshot(result: unknown): LoanAllocationSetView {
     allocations: s.allocations.map((a) => ({ ...a, share: fraction(a.share) })),
     outsideLetting: s.outsideLetting == null ? null : { share: fraction(s.outsideLetting.share) },
     useEvidence: s.useEvidence ?? null,
+    // Absent in a snapshot stored before 0085.
+    lettingEnd: s.lettingEnd ?? null,
     voidedAt: s.voidedAt === null ? null : new Date(s.voidedAt),
     createdAt: new Date(s.createdAt),
   };

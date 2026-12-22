@@ -218,7 +218,7 @@ describe.skipIf(databaseUrl === undefined)('a Loan partly used outside letting (
     expect(file.loans[0].allocationSets).toEqual(sets.items);
   });
 
-  it('the refusals: PURCHASE_PRICE with a part, the part without evidence, a sum above 1/1, a set of only the part', async () => {
+  it('the refusals: PURCHASE_PRICE with a part, the part without evidence, a sum above 1/1, a set of only the part before the end of letting', async () => {
     const fields = async (body: unknown) => {
       const res = await A('POST', `/loans/${ids['L']}/allocations`, body);
       expect(res.status).toBe(400);
@@ -244,9 +244,16 @@ describe.skipIf(databaseUrl === undefined)('a Loan partly used outside letting (
         useEvidence: EVIDENCE,
       }),
     ).toEqual([{ field: 'allocations', code: 'SHARE_SUM_NOT_ONE' }]);
-    expect(await fields({ validFrom: '2027-06-01', allocations: [], outsideLetting: { share: '1/1' }, useEvidence: EVIDENCE })).toEqual(
-      expect.arrayContaining([{ field: 'outsideLetting.share', code: 'OUT_OF_RANGE' }]),
-    );
+    // A set of only the part: refused here by 0077's question 4 until the amendment of 2026-12-22 (VC-X-115), which
+    // allows it from the end of letting only; the borrowers still hold the PropertyReferences, so 422 LETTING_NOT_ENDED.
+    const only = await A('POST', `/loans/${ids['L']}/allocations`, {
+      validFrom: '2027-06-01',
+      allocations: [],
+      outsideLetting: { share: '1/1' },
+      useEvidence: EVIDENCE,
+    });
+    expect(only.status).toBe(422);
+    expect(((await only.json()) as { error: { code: string } }).error.code).toBe('LETTING_NOT_ENDED');
     expect((await json<View>(await A('GET', `/loans/${ids['L']}/allocations`), 200)).items).toHaveLength(2);
   });
 

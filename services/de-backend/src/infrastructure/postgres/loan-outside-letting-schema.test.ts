@@ -10,6 +10,7 @@ import { databaseUrl, EVIDENCE, OTHER_REALM, REALM, actor, createSchema, day, f,
 import { migrateToLatest } from './migrate.js';
 import { migrations } from './migrations/index.js';
 import { COMPLETE_0077, SET_FROZEN_0026 } from './migrations/0077_loan_allocation_outside_letting.js';
+import { COMPLETE_0085 } from './migrations/0085_loan_allocation_letting_end.js';
 import { testSchemaName } from './test-schema.test-support.js';
 
 /**
@@ -158,7 +159,9 @@ describe.skipIf(databaseUrl === undefined)('the schema of 0077 (§58V)', () => {
     const l = await loan();
     const id = randomUUID();
     const only = [setRow(id, l.id), row(id, 0, '1/1', { use: 'OUTSIDE_LETTING' })];
-    expect(await attempt(only)).toBe('OUTSIDE_LETTING_ONLY');
+    // 0085 (VC-X-115, §58V amendment of 2026-12-22) accepts this set; 0077's own function, restored in the rolled-back
+    // transaction, still refuses it (loan-allocation-letting-end-schema.test.ts tests 0085's).
+    expect(await attempt(only, [replaced('loan_allocation_complete', COMPLETE_0077)])).toBe('OUTSIDE_LETTING_ONLY');
     expect(await attempt(only, [without('letting = 0')])).toBe('accepted');
   });
 
@@ -248,7 +251,7 @@ describe.skipIf(databaseUrl === undefined)('the schema of 0077 (§58V)', () => {
     expect(await attempt([...rows.slice(0, 3), row(id, 2, '1/5', { use: 'OUTSIDE_LETTING', realm: OTHER_REALM })])).toBe('loan_allocation_set_fk');
   });
 
-  it('counter-check of the trigger texts: 0077 replaced both functions of 0026', async () => {
+  it('counter-check of the trigger texts: 0077 replaced both functions of 0026 (and 0085 replaced 0077 s)', async () => {
     const prosrc = async (name: string) =>
       (
         await ctx.pool.query(`SELECT prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE nspname = current_schema() AND proname = $1`, [
@@ -256,7 +259,7 @@ describe.skipIf(databaseUrl === undefined)('the schema of 0077 (§58V)', () => {
         ])
       ).rows[0].prosrc as string;
     expect(await prosrc('loan_allocation_set_frozen')).not.toBe(body0026('loan_allocation_set_frozen'));
-    expect(await prosrc('loan_allocation_complete')).toBe(COMPLETE_0077);
+    expect(await prosrc('loan_allocation_complete')).toBe(COMPLETE_0085);
   });
 });
 
@@ -273,8 +276,11 @@ describe.skipIf(databaseUrl === undefined)('the down of 0077 (§58V)', () => {
       const before = new pg.Pool({ connectionString: databaseUrl, options: `-c search_path=${beforeSchema}`, max: 2 });
       try {
         await migrateToLatest(down, { migrationTableSchema: downSchema });
-        // 0076's schema for the comparison: every migration but 0077.
-        const upTo0076 = Object.fromEntries(Object.entries(migrations).filter(([n]) => n !== '0077_loan_allocation_outside_letting'));
+        // 0076's schema for the comparison: every migration but 0077 and 0085 (VC-X-115, which replaces 0077's
+        // functions and sorts after it: its own down first below).
+        const upTo0076 = Object.fromEntries(
+          Object.entries(migrations).filter(([n]) => n !== '0077_loan_allocation_outside_letting' && n !== '0085_loan_allocation_letting_end'),
+        );
         await migrateToLatest(before, { migrationTableSchema: beforeSchema, migrations: upTo0076 });
         const db = () => createDatabase(down) as never;
         const defs = async (pool: pg.Pool, schema: string) => ({
@@ -383,7 +389,10 @@ describe.skipIf(databaseUrl === undefined)('the down of 0077 (§58V)', () => {
             )
           ).rows;
         const kept = await rows();
-        await withMigrationLock(() => migration.down(db()));
+        await withMigrationLock(async () => {
+          await (migrations['0085_loan_allocation_letting_end'] as { down: (db: never) => Promise<void> }).down(db());
+          await migration.down(db());
+        });
         expect(await defs(down, downSchema)).toEqual(original);
         expect(await rows()).toEqual(kept);
         expect(kept.map((r: { set_id: string }) => r.set_id).sort()).toEqual([plain, mixed].sort());

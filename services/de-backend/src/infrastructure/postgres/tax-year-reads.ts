@@ -1,5 +1,5 @@
 import { ownershipAlignmentFactsOf, ownershipStartFactsOf } from './ownership-start-reads.js';
-import { sql, type Kysely, type Transaction } from 'kysely';
+import { type Kysely, type Transaction } from 'kysely';
 import { withValidUntil, type LoanAllocationSetView } from '../../domains/financing/index.js';
 import {
   NO_DEPRECIATION,
@@ -21,7 +21,8 @@ import {
 import { Money, type BusinessDate } from '../../shared/index.js';
 import type { CapitalizedSourcesReader } from './capitalized-items.js';
 import { attributionInputOf } from './attribution-reads.js';
-import { partChangeInputOf } from './part-reads.js';
+import { partChangeInputOf, viewOwnershipsOf } from './part-reads.js';
+import { loanBorrowersOf } from './loan-review-reads.js';
 import { capitalizedLoanInterestOf, refOf } from './capitalized-loan-interest.js';
 import { interestFactsIn } from './construction-period-reads.js';
 import { setsOfLoans } from './loan-allocation-repository.js';
@@ -109,26 +110,14 @@ export async function readTaxYear(
       if (party === undefined) return empty;
     }
     const { entries, effects, deposits, proposed } = await yearItems(trx, registry, mreRealmId, propertyReferenceId, year, today);
-    const ownerships = await trx
-      .selectFrom('ownership')
-      .select([
-        'id',
-        'owner_party_id',
-        'share_numerator',
-        'share_denominator',
-        sql<string>`to_char(valid_from, 'YYYY-MM-DD')`.as('valid_from'),
-        sql<string | null>`to_char(valid_until, 'YYYY-MM-DD')`.as('valid_until'),
-      ])
-      .where('mre_realm_id', '=', mreRealmId)
-      .where('property_reference_id', '=', propertyReferenceId)
-      .where('status', '=', 'VALID')
-      .orderBy('id')
-      .execute();
+    const ownerships = await viewOwnershipsOf(trx, mreRealmId, propertyReferenceId);
     const attribution = await attributionInputOf(trx, mreRealmId, propertyReferenceId, year, registry);
     // §58G: one read of the Loans any of whose sets names P; the view's figures take §58D's Loans out of it.
     const wide = await allocatedLoanInterest(trx, registry, mreRealmId, propertyReferenceId, year, today, true);
     const loans = ofValidSets(wide, propertyReferenceId);
     const parts = await partChangeInputOf(trx, wide, mreRealmId, year, { propertyReferenceId, registry, today });
+    // VC-X-115: the borrowers of the view's Loans, for the end of letting of P (§58V amendment of 2026-12-22).
+    const loanBorrowers = await loanBorrowersOf(trx, mreRealmId, [...loans.loanAllocationSets.keys()].sort());
     // §59E: the conditions' facts of the listed and the attributed interest splits, in this snapshot.
     const interest = await interestFactsIn(trx, registry, mreRealmId, [
       ...entries.flatMap((e) => (e.item.sourceType === 'TRANSACTION_SPLIT' ? [refOf(e.item, null)] : [])),
@@ -163,17 +152,12 @@ export async function readTaxYear(
       ownerPartyFound: ownerPartyId === null ? null : true,
       sources: entries,
       unattributedDeposits: deposits.filter((d) => d.propertyReferenceId === null),
-      ownerships: ownerships.map((o) => ({
-        id: o.id,
-        partyId: o.owner_party_id,
-        share: { numerator: o.share_numerator, denominator: o.share_denominator },
-        validFrom: o.valid_from as BusinessDate,
-        validUntil: o.valid_until as BusinessDate | null,
-      })),
+      ownerships,
       checks: effects.checks,
       attribution,
       parts,
       ...loans,
+      loanBorrowers,
       depreciation,
       interest,
       proposedSplits: proposed,
