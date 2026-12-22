@@ -399,6 +399,7 @@ v5.0.1 (`deny-licenses` „deprecated for possible removal in the next major rel
 - `LicenseRef-clearlydefined-OTHER` not denied; unknown licences show in the job summary.
 - Exceptions per package only by `allow-dependencies-licenses` (purl), each with a backlog row. `license-check: true`;
   `fail-on-scopes: runtime, development` stays.
-- Release: tag and GitHub release v0.1.0 are created by the project owner on
-  `6674be34d38c66a82a21ed0a3a324451258697bf`; the rule „only the project owner tags“ stays unchanged everywhere (#568
+- Release: tag and GitHub release v0.1.0 are created by the project owner, who published them on 2026-12-22 as a
+  pre-release with the tag on `cf94f9a` (the then current `main`; only documents and CI after the release commit
+  `6674be34d38c66a82a21ed0a3a324451258697bf`); the rule „only the project owner tags“ stays unchanged everywhere (#568
   closed unmerged).

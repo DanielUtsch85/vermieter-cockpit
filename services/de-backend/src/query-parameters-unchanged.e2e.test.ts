@@ -25,7 +25,10 @@ import { databaseUrl, REALM_A, REALM_B, usePhase2App } from './phase-2-acceptanc
  * (§59F amendment) changed `DE_AFA_BUILDING_LINEAR@1`/`@2` in place: the record's `/tax-rules` answer carries their
  * `subsequentCostStart.spansYearEnd` and the confirmed `notBeforeOwnerStart` (the only change of the record). VC-X-111
  * (§59I amendment) changed them in place again: the record's `/tax-rules` answer carries `lateEvidenceRelease.confirmedValues`
- * and the decision of 2026-12-20 in `shorterUsefulLife.source`.
+ * and the decision of 2026-12-20 in `shorterUsefulLife.source`. VC-X-115 (§58V amendment of 2026-12-22, 0085) added
+ * `lettingEnd` to every set of §41.3's reads: the record was written again the same way and differs only by
+ * `,"lettingEnd":null` after each set's `useEvidence` and each property Loan's `outsideLettingShare` (4 answers; no set of
+ * the fixture is wholly outside letting); the payments answer was kept as recorded (its `instalments` are removed above).
  */
 const golden = join(dirname(fileURLToPath(import.meta.url)), 'query-parameters-golden', 'before-vc-x-61.json');
 const RECORD = process.env['VC_X61_RECORD_BEFORE'] === '1';

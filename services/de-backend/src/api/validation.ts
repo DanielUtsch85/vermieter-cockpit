@@ -243,6 +243,17 @@ export function readBody<S extends z.ZodType>(schema: S, req: Request, also?: (r
 }
 
 /**
+ * The raw JSON body, only to choose which strict schema `readBody` parses it with (§58V amendment of 2026-12-22: a set
+ * wholly outside letting has a schema of its own, so every other body answers exactly as before). Never a field read:
+ * the body is still parsed by `readBody`, with its order of errors and its unknown-field answers.
+ */
+export function bodyToChooseSchema(req: Request): unknown {
+  const raw: unknown = req.body;
+  if (raw === undefined) throw new Error('bodyToChooseSchema: the route parses no JSON body (jsonBody)');
+  return raw;
+}
+
+/**
  * A path parameter as Express matched it. Express 5's types allow a list (a wildcard segment); no route has one, so a
  * parameter is a string or absent, and anything else reads as absent (the route's own `INVALID_FORMAT`). VC-X-66.
  */
@@ -458,6 +469,23 @@ export const money = zod3.transform(z.object({ amount: z.string(), currency: z.s
     ctx.addIssue({ code: 'custom', path, params: { code: MONEY_CODES[error.code] } });
     return z.NEVER;
   }
+});
+
+/**
+ * An amount in EUR as a query parameter (`?usableProceeds=150000.00`, §58V amendment of 2026-12-22, rule 7): the amount
+ * of `money` alone, the currency fixed to EUR (DE's only currency), with `money`'s codes; a negative amount is
+ * `NEGATIVE_AMOUNT`.
+ */
+export const eurQueryAmount = zod3.transform(z.string(), (value, ctx) => {
+  try {
+    const parsed = Money.of(value, 'EUR');
+    if (!parsed.isNegative()) return parsed;
+    ctx.addIssue({ code: 'custom', params: { code: 'NEGATIVE_AMOUNT' } });
+  } catch (error) {
+    if (!(error instanceof MoneyError)) throw error;
+    ctx.addIssue({ code: 'custom', params: { code: MONEY_CODES[error.code] } });
+  }
+  return z.NEVER;
 });
 
 /** An integer in `[min, max]`: another number is `OUT_OF_RANGE`, a non-integer `INVALID_FORMAT`. */

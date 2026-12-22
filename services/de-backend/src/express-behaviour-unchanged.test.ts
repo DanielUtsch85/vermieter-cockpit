@@ -35,13 +35,15 @@ beforeAll(start);
 afterAll(stop);
 /**
  * Paths added after the record (api-design.md §32.6, #369; §37.7, #364; §37.8, #440; §37.10, VC-X-97; §37.11,
- * VC-X-98; §37.12, VC-X-100; §37.13, VC-X-103): they did not exist on Express 4, so the record cannot hold them; their
- * answers are tested in `api/imports.test.ts`, `api/rent-reconciliations.test.ts`, `api/rent-month-terms.test.ts`,
- * `api/rent-tenant-history.test.ts`, `api/mre-properties.test.ts`, `mre-rent-notice-send.e2e.test.ts` and
- * `api/mre-tenant-lease.test.ts`. The counter-check below keeps the list exact.
+ * VC-X-98; §37.12, VC-X-100; §37.13, VC-X-103; §58V amendment of 2026-12-22, VC-X-115): they did not exist on Express 4,
+ * so the record cannot hold them; their answers are tested in `api/imports.test.ts`, `api/rent-reconciliations.test.ts`,
+ * `api/rent-month-terms.test.ts`, `api/rent-tenant-history.test.ts`, `api/mre-properties.test.ts`,
+ * `mre-rent-notice-send.e2e.test.ts`, `api/mre-tenant-lease.test.ts`, `api/loans.test.ts` and
+ * `loan-letting-ended-review.e2e.test.ts`. The counter-check below keeps the list exact.
  */
 const ADDED_SINCE_RECORD = [
   '/api/v1/imports',
+  '/api/v1/loans/:loanId/reviews/letting-ended',
   '/api/v1/mre-lease-drifts',
   '/api/v1/mre-properties/:mrePropertyId',
   '/api/v1/mre-properties/:mrePropertyId/amend',

@@ -42,12 +42,6 @@ import {
   linkAcquisitionPayment,
   unlinkAcquisitionPayment,
   listAcquisitionPayments,
-  amendLoan,
-  createLoan,
-  getLoan,
-  listLoans,
-  voidLoan,
-  closeLoan,
   amendDeposit,
   createDeposit,
   createEconomicPlan,
@@ -175,7 +169,6 @@ import {
   PostgresAcquisitionCostClassificationRepository,
   PostgresConstructionPeriodInterestRepository,
   PostgresLandBuildingAllocationRepository,
-  PostgresLoanRepository,
   PostgresRentReconciliationRepository,
   PostgresSecurityDepositRepository,
   PostgresWegRepository,
@@ -221,6 +214,7 @@ import {
   mreRentBreakdownReader,
   mreWriteBackTermReader,
   mreWriteBackTermWriter,
+  loanCommands,
 } from './wiring.js';
 
 /**
@@ -373,14 +367,7 @@ export function usePhase2App(name: `${string}_e2e`, options: { readonly taxState
         unlinkPayment: unlinkAcquisitionPayment({ repository: acquisitionCosts }),
         listPayments: listAcquisitionPayments({ repository: acquisitionCosts }),
       },
-      loans: {
-        create: createLoan({ repository: new PostgresLoanRepository(db) }),
-        get: getLoan({ repository: new PostgresLoanRepository(db) }),
-        list: listLoans({ repository: new PostgresLoanRepository(db) }),
-        amend: amendLoan({ repository: new PostgresLoanRepository(db) }),
-        void: voidLoan({ repository: new PostgresLoanRepository(db) }),
-        close: closeLoan({ repository: new PostgresLoanRepository(db) }),
-      },
+      loans: loanCommands(db),
       securityDeposits: {
         create: createDeposit({ repository: new PostgresSecurityDepositRepository(db), readMreTenant: mreTenantDepositReader(client) }),
         get: getDeposit({ repository: new PostgresSecurityDepositRepository(db), readMreTenant: mreTenantDepositReader(client) }),

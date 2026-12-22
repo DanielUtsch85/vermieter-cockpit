@@ -47,6 +47,8 @@ const OPEN_YEAR_FLAGS = new Set([
   'ANSCHAFFUNGSNAHE_CHECK_NOT_FINAL',
   // VC-X-56 (open question 8): a reversal larger than the Hausgeld deducted in the year.
   'HAUSGELD_REVERSAL_EXCEEDS_DEDUCTED',
+  // VC-X-115 (§58V amendment of 2026-12-22, rule 6): the years from the end of letting are provisional while it is open.
+  'LOAN_LETTING_ENDED_REVIEW',
   // VC-8-05: the AfA's year flags (the status's and §60's recording flags, one per asset); GWG_THRESHOLD_MAY_APPLY is informative.
   ...OPEN_AFA_YEAR_FLAGS,
 ]);

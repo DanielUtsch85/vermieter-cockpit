@@ -16,7 +16,9 @@ import { databaseUrl, PROPERTY, REALM_A, REALM_B, TENANT, usePhase2App } from '.
  * commands that answered path and body together, the five commands without a body, and refusals of known fields) is
  * answered. Here the same commands run again and the raw answers must equal the record once ids are replaced by names and
  * instants by a marker. No sample reads a list ordered by name (the collation differs between CI and local databases).
- * Synthetic data only.
+ * Synthetic data only. VC-X-115 (§58V amendment of 2026-12-22, 0085) added `lettingEnd` to a set's answer: the record was
+ * written again (`VC_X69_RECORD_BEFORE=1`) and differs only by `,"lettingEnd":null` after `useEvidence` in the one
+ * allocation create of the sample.
  */
 const golden = join(dirname(fileURLToPath(import.meta.url)), 'body-fields-golden', 'before-vc-x-69.json');
 const RECORD = process.env['VC_X69_RECORD_BEFORE'] === '1';

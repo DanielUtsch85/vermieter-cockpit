@@ -5,7 +5,11 @@
  * route the cockpit calls is missing, so a new backend state is checked (routes and DTOs, ui-guide.md §2) before the pin
  * moves. Moving the pin is a change of this file with that check, never a side effect.
  *
- * The pin is dfe6983, the backend commit of the open task „Mietplan in MRE prüfen“ (VC-X-103; api-design.md §37.13, decided
+ * The pin is 5814835, the backend commit of the review after the end of letting (VC-X-115; api-design §58V amendment of
+ * 2026-12-22, rules 6 and 7): one route more, `GET /loans/{loanId}/reviews/letting-ended` (187 → 188), which the cockpit
+ * does not call; the single Loan read the cockpit calls (`GET /loans/{loanId}`) gained `reviews` (not shown yet), and the
+ * allocation sets gained `lettingEnd`. Commit of this pull request; it reaches `main` with the merge. Before it the pin was
+ * dfe6983, the backend commit of the open task „Mietplan in MRE prüfen“ (VC-X-103; api-design.md §37.13, decided
  * 2026-12-16): two routes more, `GET /mre-lease-drifts` and `POST /mre-tenants/{mreTenantId}/lease/drift-checked`
  * (185 → 187), which the cockpit calls from code PR (3) on; no route the cockpit calls changed. Commit of this pull
  * request; it reaches `main` with the merge. Before it the pin was 290f5c7, the backend commit of „Mietverträge
@@ -26,11 +30,11 @@
  * route more, `GET /rent-reconciliations/tenants/{mreTenantId}/history`, with its DTO `TenantHistoryDto`, 179 routes).
  */
 export const BACKEND_PIN = {
-  commit: 'dfe698323f8b585ac900181e6e2a793dac23be15',
-  /** `Routes: 187.` in the inventory. */
-  routes: 187,
+  commit: '5814835765642cce0eff3f47ce55a2d1a7782617',
+  /** `Routes: 188.` in the inventory. */
+  routes: 188,
   /** SHA-256 of `docs/development/api-inventory.md` at the pinned commit. */
-  inventorySha256: 'a60b207508a8ef4fcace8c1d8e1e96f3e60446e029262b3801475094e4c9917e',
+  inventorySha256: '108e8c39e47d83e6abdced938a0cbb2fd3b8220e0afaf61adfbaaed39dc7a134',
 } as const;
 
 /** Every DE route the cockpit calls, as the inventory names it (method, path with `:parameter`). */

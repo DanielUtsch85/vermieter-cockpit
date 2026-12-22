@@ -123,7 +123,7 @@
     "contentType": "application/json; charset=utf-8",
     "location": null,
     "etag": "\"1\"",
-    "text": "{\"allocationSetId\":\"SET\",\"loanId\":\"L1\",\"status\":\"VALID\",\"validFrom\":\"2027-01-01\",\"validUntil\":null,\"basis\":\"MANUAL\",\"allocations\":[{\"propertyReferenceId\":\"P1\",\"share\":\"1/1\",\"acquisitionId\":null}],\"outsideLetting\":null,\"useEvidence\":null,\"notes\":null,\"voidedAt\":null,\"voidReason\":null,\"createdAt\":\"<instant>\",\"version\":1}"
+    "text": "{\"allocationSetId\":\"SET\",\"loanId\":\"L1\",\"status\":\"VALID\",\"validFrom\":\"2027-01-01\",\"validUntil\":null,\"basis\":\"MANUAL\",\"allocations\":[{\"propertyReferenceId\":\"P1\",\"share\":\"1/1\",\"acquisitionId\":null}],\"outsideLetting\":null,\"useEvidence\":null,\"lettingEnd\":null,\"notes\":null,\"voidedAt\":null,\"voidReason\":null,\"createdAt\":\"<instant>\",\"version\":1}"
   },
   "POST /transactions": {
     "status": 201,

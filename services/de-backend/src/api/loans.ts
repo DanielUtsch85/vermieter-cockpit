@@ -8,7 +8,9 @@ import {
   type AmendLoan,
   type CloseLoan,
   type CreateLoan,
+  type GetLettingEndedProposal,
   type GetLoan,
+  type GetLoanReviews,
   type ListLoans,
   type Loan,
   type LoanChanges,
@@ -17,6 +19,7 @@ import {
 import { Money, zod3 } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
 import { businessDate, definedOnly, optionalText, readId } from './acquisitions.js';
+import { proposalQuery, toProposalDto, toReviewDto } from './loan-reviews.js';
 import {
   jsonBody,
   money,
@@ -140,6 +143,10 @@ export interface LoanCommands {
   readonly amend: AmendLoan;
   readonly void: VoidLoan;
   readonly close: CloseLoan;
+  /** §58V amendment of 2026-12-22, rule 6 (VC-X-115): the reviews of the single read. */
+  readonly reviews: GetLoanReviews;
+  /** Rule 7: the proposal read on a review. */
+  readonly lettingEndedProposal: GetLettingEndedProposal;
 }
 
 /** Loan API (api-design.md §41.1, backlog VC-3-01). */
@@ -194,9 +201,34 @@ export function loanRoutes(commands: LoanCommands): Router {
     const loanId = readId(req.params['loanId'], 'loanId', res);
     if (loanId === undefined) return;
     if (refuseQuery(res, query)) return;
+    const principal = principalOf(res);
+    // §58V amendment of 2026-12-22, rule 6 (VC-X-115): only this single read carries `reviews`; the list and the
+    // commands' answers keep §41.1's DTO. The reviews are derived in a snapshot of their own, after the Loan.
     commands
-      .get({ principal: principalOf(res), loanId })
-      .then((loan) => sendLoan(res, loan))
+      .get({ principal, loanId })
+      .then(async (loan) => {
+        const reviews = await commands.reviews({ principal, loanId });
+        res.setHeader('ETag', `"${loan.version}"`);
+        res.json({ ...toDto(loan), reviews: reviews.map(toReviewDto) });
+      })
+      .catch(next);
+  });
+
+  router.get('/loans/:loanId/reviews/letting-ended', (req, res, next) => {
+    const parsed = readQuery(proposalQuery, req);
+    const loanId = readId(req.params['loanId'], 'loanId', res);
+    if (loanId === undefined) return;
+    if (refuseQuery(res, parsed)) return;
+    const { propertyReferenceId, usableProceeds, asOf } = parsed.data;
+    commands
+      .lettingEndedProposal({
+        principal: principalOf(res),
+        loanId,
+        propertyReferenceId,
+        ...(usableProceeds === undefined ? {} : { usableProceeds }),
+        ...(asOf === undefined ? {} : { asOf }),
+      })
+      .then((answer) => res.json(toProposalDto(loanId, answer)))
       .catch(next);
   });
 

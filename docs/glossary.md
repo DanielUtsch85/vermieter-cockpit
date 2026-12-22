@@ -719,6 +719,8 @@ A shared Loan remains one canonical Loan.
 
 Loan Allocation must not duplicate the Loan itself.
 
+**End of letting** (`lettingEndedOn`, VC-X-115): for a Loan and a PropertyReference named by its allocation, the first day on which no borrower of the Loan holds a `VALID` Ownership of it any more (api-design §58V, amendment of 2026-12-22, rule 5). Derived, never stored. From it a set may lie wholly outside letting, and the open review `LOAN_LETTING_ENDED_REVIEW` asks the user to record the set from that day. Self-use is stated on the set instead (`lettingEnd: "SELF_USE"`).
+
 ---
 
 # 49. Loan Schedule

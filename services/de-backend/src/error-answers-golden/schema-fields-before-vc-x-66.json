@@ -346,11 +346,11 @@
       ]
     },
     "POST /api/v1/loans/:loanId/allocations": {
-      "requests": 492,
-      "sha256": "cb3bd0939feba4661a44ff38ca13c7c5f941650df52de9d89682819df283b935",
+      "requests": 562,
+      "sha256": "2aa3128bf5289acd7fb4a0185bb7dcd556946ae099bae7a620056c2348234032",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
-      "paths": ["basis", "allocations", "allocations.0.acquisitionId", "notes", "outsideLetting", "outsideLetting.share", "useEvidence"]
+      "paths": ["basis", "allocations", "allocations.0.acquisitionId", "notes", "outsideLetting", "outsideLetting.share", "useEvidence", "lettingEnd"]
     },
     "POST /api/v1/loans/:loanId/allocations/:allocationSetId/tax-confirmations": {
       "requests": 72,

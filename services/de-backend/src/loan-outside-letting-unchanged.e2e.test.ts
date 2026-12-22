@@ -23,7 +23,9 @@ import { databaseUrl, REALM_A, usePhase2App } from './phase-2-acceptance.test-su
  */
 const golden = join(dirname(fileURLToPath(import.meta.url)), 'loan-outside-letting-golden', 'before-0077.json');
 const RECORD = process.env['VC_X43_RECORD_BEFORE'] === '1';
-const NEW_KEYS = new Set(['outsideLetting', 'useEvidence', 'outsideLettingShare']);
+// VC-X-115 (0085, §58V amendment of 2026-12-22): `lettingEnd`, null on every set of the fixture (none is wholly outside
+// letting), on the sets, the property's Loans and the export, additive as the three of 0077.
+const NEW_KEYS = new Set(['outsideLetting', 'useEvidence', 'outsideLettingShare', 'lettingEnd']);
 
 const P1 = '0000a043-0000-4000-8000-000000000001';
 const P2 = '0000a043-0000-4000-8000-000000000002';

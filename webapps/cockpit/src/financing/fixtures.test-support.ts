@@ -94,6 +94,7 @@ export function allocationSet(overrides: Partial<LoanAllocationSetDto> = {}): Lo
     ],
     outsideLetting: null,
     useEvidence: null,
+    lettingEnd: null,
     notes: null,
     voidedAt: null,
     voidReason: null,

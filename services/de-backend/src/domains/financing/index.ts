@@ -75,9 +75,11 @@ export type {
 export {
   ALLOCATION_BASES,
   ALLOCATION_STATUSES,
+  LETTING_ENDS,
   MAX_ALLOCATIONS,
   allocationFingerprint,
   checkAppendAllocation,
+  isWhollyOutsideLetting,
   planVoidAllocation,
   propertyLoansOf,
   selectPropertyLoans,
@@ -97,12 +99,26 @@ export type {
   LoanAllocationSet,
   LoanAllocationSetId,
   LoanAllocationSetView,
+  LettingEnd,
+  LettingNotEnded,
   OutsideLetting,
   PropertyLoan,
   RequestedAllocation,
   VoidAllocationOutcome,
   VoidAllocationPlan,
 } from './allocation.js';
+export { borrowerHoldsOn, checkLettingEnded, lettingEndedOn, lettingEndsOf } from './letting-end.js';
+export type { Tenure } from './letting-end.js';
+export { LOAN_LETTING_ENDED_REVIEW, lettingEndedProposal, lettingEndedReviews, propertiesNamedBy, proposeRatio } from './letting-ended-review.js';
+export type {
+  LettingEndedAnswer,
+  LettingEndedInputs,
+  LettingEndedOutcome,
+  LettingEndedReview,
+  LoanReviewRepository,
+  RatioProposal,
+  SaleFacts,
+} from './letting-ended-review.js';
 export { nearestEntry, proposePayment } from './payment-proposal.js';
 export type { PaymentProposal, ProposalFlag, ProposalSource, ProposalTransaction } from './payment-proposal.js';
 export { BBBANK_LOAN_DEBIT, LOAN_PURPOSE_FORMATS, germanAmountCents, readPurpose } from './purpose-formats.js';

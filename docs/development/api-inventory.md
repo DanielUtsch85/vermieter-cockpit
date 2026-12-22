@@ -8,7 +8,7 @@ Implemented routes only: a route in `docs/architecture/api-design.md` that is no
 Contracts, payloads and error codes are in `api-design.md`; the business routes need `Authorization: Bearer <MRE token>` and
 `organizationid: <mreRealmId>` (`mre-integration.md` §47.2).
 
-Routes: 187.
+Routes: 188.
 
 | Method | Path |
 |---|---|
@@ -76,6 +76,7 @@ Routes: 187.
 | GET | `/api/v1/loans/:loanId/payment-proposal` |
 | GET | `/api/v1/loans/:loanId/payments` |
 | GET | `/api/v1/loans/:loanId/remaining-debt` |
+| GET | `/api/v1/loans/:loanId/reviews/letting-ended` |
 | GET | `/api/v1/loans/:loanId/schedule` |
 | GET | `/api/v1/loans/:loanId/terms` |
 | POST | `/api/v1/loans/:loanId/terms` |
@@ -294,6 +295,7 @@ Routes: 187.
 - GET `/api/v1/loans/:loanId/payment-proposal`
 - GET `/api/v1/loans/:loanId/payments`
 - GET `/api/v1/loans/:loanId/remaining-debt`
+- GET `/api/v1/loans/:loanId/reviews/letting-ended`
 - GET `/api/v1/loans/:loanId/schedule`
 - GET `/api/v1/loans/:loanId/terms`
 - POST `/api/v1/loans/:loanId/terms`
