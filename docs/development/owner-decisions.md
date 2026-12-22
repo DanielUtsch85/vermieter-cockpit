@@ -386,3 +386,19 @@ the document unchanged with its checksum file, the comparison with DE per questi
   und „Gut zum Merge“. 3. **Code-PR §58V** … Eigenes Go nach dem Spec-Merge. 4. **Code-PR §59H-Hinweistext**, klein, kein
   Pin-Wechsel; darf mit 3 zusammen. Go hiermit. 5. **Spec-PR Kaufpreisanteil bewegliche Wirtschaftsgüter** (1.2), nach
   dem Release-PR v0.1.0. Eigenes Go später.“ „Der Release-PR v0.1.0 läuft parallel und wartet nicht auf diese Reihe.“
+
+### The licence policy of Dependency Review (VC-X-84 part 2)
+
+Entscheidung des Projektinhabers, 2026-12-22, in the chat („Lizenz-PR: bauen“), on the basis of the action's README in
+v5.0.1 (`deny-licenses` „deprecated for possible removal in the next major release“, works, excludes `allow-licenses`):
+
+- `deny-licenses`, no allow-list. When a major update removes the option, the check fails visibly on the pin pull request;
+  then the switch to `allow-licenses` with the licences then in the lockfile (backlog VC-X-116).
+- Every SPDX spelling per licence, since the action compares literally: GPL-2.0, GPL-3.0, AGPL-3.0, LGPL-2.1 and LGPL-3.0
+  each as bare, `-only` and `-or-later` identifier; also SSPL-1.0, EUPL-1.2, CC-BY-NC-4.0, CC-BY-SA-4.0.
+- `LicenseRef-clearlydefined-OTHER` not denied; unknown licences show in the job summary.
+- Exceptions per package only by `allow-dependencies-licenses` (purl), each with a backlog row. `license-check: true`;
+  `fail-on-scopes: runtime, development` stays.
+- Release: tag and GitHub release v0.1.0 are created by the project owner on
+  `6674be34d38c66a82a21ed0a3a324451258697bf`; the rule „only the project owner tags“ stays unchanged everywhere (#568
+  closed unmerged).
