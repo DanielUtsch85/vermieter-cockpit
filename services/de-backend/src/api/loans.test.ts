@@ -23,7 +23,7 @@ import {
   type LoanChanges,
   type PrincipalVerifier,
 } from '../application/index.js';
-import { Money } from '../shared/index.js';
+import { Money, type BusinessDate } from '../shared/index.js';
 import { createApp } from './app.js';
 import { commandsWith, type CommandOverrides } from './app.test-support.js';
 
@@ -348,11 +348,20 @@ describe('reads', () => {
           if (loanId !== ID) throw new LoanNotFoundError(loanId);
           return loan;
         },
+        // §58V amendment of 2026-12-22, rule 6 (VC-X-115): the single read carries the reviews, last.
+        reviews: async () => [
+          { code: 'LOAN_LETTING_ENDED_REVIEW', propertyReferenceId: BEN, lettingEndedOn: '2028-04-01' as BusinessDate, open: true, resolvedBySetId: null },
+        ],
       },
     });
     const res = await call(base, 'GET', `/loans/${ID.toUpperCase()}`);
     expect(res.status).toBe(200);
     expect(res.headers.get('etag')).toBe('"1"');
+    const read = (await res.json()) as Record<string, unknown>;
+    expect(Object.keys(read).at(-1)).toBe('reviews');
+    expect(read['reviews']).toEqual([
+      { code: 'LOAN_LETTING_ENDED_REVIEW', propertyReferenceId: BEN, lettingEndedOn: '2028-04-01', open: true, resolvedBySetId: null, proposal: null },
+    ]);
     expect((await call(base, 'GET', '/loans/x')).status).toBe(400);
     expect((await call(base, 'GET', `/loans/${BEN}`)).status).toBe(404);
   });
@@ -373,5 +382,58 @@ describe('reads', () => {
     expect(seen[0]).toMatchObject({ filter: { status: 'ACTIVE', partyId: ANNA, acquisitionId: ID }, page: { page: 2, pageSize: 10 } });
     expect((await call(base, 'GET', '/loans?propertyReferenceId=x')).status).toBe(400);
     expect((await call(base, 'GET', '/loans?status=OPEN')).status).toBe(400);
+  });
+});
+
+describe('GET /loans/{id}/reviews/letting-ended (§58V amendment of 2026-12-22, rule 7; VC-X-115)', () => {
+  it('the inputs reach the read parsed (ids lowercased, the amount as EUR); the answer as rule 7 shapes it', async () => {
+    const seen: unknown[] = [];
+    const base = await start({
+      loans: {
+        lettingEndedProposal: async (input) => {
+          seen.push({ ...input, principal: undefined, usableProceeds: input.usableProceeds?.toJSON() });
+          return {
+            code: 'LOAN_LETTING_ENDED_REVIEW',
+            propertyReferenceId: BEN,
+            lettingEndedOn: '2028-04-01' as BusinessDate,
+            open: true,
+            resolvedBySetId: null,
+            remainingDebtAtEnd: 18_000_000n,
+            salePrice: null,
+            proposal: {
+              asOf: '2028-04-01' as BusinessDate,
+              usableProceeds: 15_000_000n,
+              notRepayableDebt: 3_000_000n,
+              continuedDebt: 18_000_000n,
+              ratio: { numerator: 1n, denominator: 6n },
+            },
+          };
+        },
+      },
+    });
+    const res = await call(base, 'GET', `/loans/${ID.toUpperCase()}/reviews/letting-ended?propertyReferenceId=${BEN.toUpperCase()}&usableProceeds=150000.00`);
+    expect(res.status).toBe(200);
+    expect(seen).toEqual([{ principal: undefined, loanId: ID, propertyReferenceId: BEN, usableProceeds: { amount: '150000.00', currency: 'EUR' } }]);
+    expect(await res.json()).toEqual({
+      loanId: ID,
+      code: 'LOAN_LETTING_ENDED_REVIEW',
+      propertyReferenceId: BEN,
+      lettingEndedOn: '2028-04-01',
+      open: true,
+      resolvedBySetId: null,
+      remainingDebtAtEnd: { amount: '180000.00', currency: 'EUR' },
+      salePrice: null,
+      proposal: {
+        asOf: '2028-04-01',
+        usableProceeds: { amount: '150000.00', currency: 'EUR' },
+        notRepayableDebt: { amount: '30000.00', currency: 'EUR' },
+        continuedDebt: { amount: '180000.00', currency: 'EUR' },
+        ratio: '1/6',
+      },
+    });
+    // Without the PropertyReference: 400 REQUIRED, no read.
+    const missing = await call(base, 'GET', `/loans/${ID}/reviews/letting-ended?usableProceeds=1.00`);
+    expect([missing.status, await errorOf(missing)]).toMatchObject([400, { details: { fields: [{ field: 'propertyReferenceId', code: 'REQUIRED' }] } }]);
+    expect(seen).toHaveLength(1);
   });
 });

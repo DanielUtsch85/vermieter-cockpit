@@ -21,6 +21,8 @@ const EXEMPT = ['/health/live', '/health/ready'];
 const REQUIRED: Readonly<Record<string, string>> = {
   'GET /api/v1/loans/:loanId/payment-proposal': `transactionId=${UUID}`,
   'GET /api/v1/loans/:loanId/payments': 'year=2027',
+  // §58V amendment of 2026-12-22, rule 7 (VC-X-115): the PropertyReference of the review is required.
+  'GET /api/v1/loans/:loanId/reviews/letting-ended': `propertyReferenceId=${UUID}`,
   'GET /api/v1/property-references/:propertyReferenceId/tax-meanings': 'year=2027',
   'GET /api/v1/rent-reconciliations/split-proposal': `transactionId=${UUID}&mreTenantId=6512f0c2a1b2c3d4e5f60a61&mreRentTerm=2027010100`,
   // §37.7 (b) (#364): the window is required.
@@ -84,8 +86,8 @@ const UNKNOWN = [
 ];
 
 describe('every route refuses an unknown query parameter by its name (§58W rules 1–3)', () => {
-  it('the inventory has 187 routes and exactly the two probes outside /api/v1, exempted by a literal', () => {
-    expect(routes).toHaveLength(187);
+  it('the inventory has 188 routes and exactly the two probes outside /api/v1, exempted by a literal', () => {
+    expect(routes).toHaveLength(188);
     expect(routes.filter((r) => !r.path.startsWith('/api/v1/')).map((r) => r.path)).toEqual(EXEMPT);
     // Counter-check: every path parameter of the inventory has a value, so the walk below reaches every handler.
     for (const r of routes) for (const name of paramsOf(r.path)) expect(PATH_VALUES, `${key(r)}: ${name}`).toHaveProperty(name);
@@ -100,7 +102,7 @@ describe('every route refuses an unknown query parameter by its name (§58W rule
       if (!ok) wrong.push(`${key(r)}: ${answer.status} ${JSON.stringify(answer.fields)} calls=${calls.length}`);
     }
     expect(wrong).toEqual([]);
-    expect(apiRoutes).toHaveLength(185);
+    expect(apiRoutes).toHaveLength(186);
   });
 
   it('without a query the same requests reach their command (the refusal above is the query, not the path or the body)', async () => {

@@ -1,7 +1,9 @@
 import {
   AllocationNotLastError,
   AllocationRefusedError,
+  AsOfBeforeLettingEndError,
   ClosingBeforeDebtError,
+  LettingEndedReviewNotFoundError,
   LoanAllocationSetNotFoundError,
   LoanBalanceStatementNotFoundError,
   LoanClosedError,
@@ -58,6 +60,12 @@ export const FINANCING_ANSWERS = [
   on(LoanNotActiveError, (error) => answer(409, 'CONFLICT', `The Loan is ${error.status}.`, { reason: 'LOAN_NOT_ACTIVE', status: error.status })),
   on(LoanNotAllocatedError, (error) => answer(409, 'CONFLICT', 'No allocation set covers the day.', { reason: 'LOAN_NOT_ALLOCATED', ...error.details })),
   on(LoanNotFoundError, (error) => answer(404, 'NOT_FOUND', 'Loan not found.', { loanId: error.loanId })),
+  // §58V amendment of 2026-12-22, rule 7 (VC-X-115): no end of letting of L for P, so no review to propose on.
+  on(LettingEndedReviewNotFoundError, (error) =>
+    answer(404, 'NOT_FOUND', 'Review not found.', { loanId: error.loanId, propertyReferenceId: error.propertyReferenceId }),
+  ),
+  // Rule 7: `asOf` is the day right after the proceeds were used, never before the end of letting.
+  on(AsOfBeforeLettingEndError, () => validation([{ field: 'asOf', code: 'BEFORE_LETTING_END' }])),
   on(LoanRefinancesError, (error) =>
     answer(409, 'CONFLICT', 'A closed Loan names this one as its refinancing.', { reason: 'LOAN_REFINANCES', loanIds: error.loanIds }),
   ),

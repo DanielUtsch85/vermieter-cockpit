@@ -452,6 +452,9 @@ export type {
   ListBalanceStatements,
   VoidBalanceStatement,
 } from './loan-debt.js';
+export { AsOfBeforeLettingEndError, LettingEndedReviewNotFoundError, getLettingEndedProposal, getLoanReviews } from './loan-reviews.js';
+export type { GetLettingEndedProposal, GetLoanReviews } from './loan-reviews.js';
+export type { LettingEndedAnswer, LettingEndedReview, RatioProposal } from '../domains/financing/index.js';
 export { STATEMENT_STATUSES } from '../domains/financing/index.js';
 export type {
   PropertyDebt,

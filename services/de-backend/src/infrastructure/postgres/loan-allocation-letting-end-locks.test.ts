@@ -6,6 +6,7 @@ import { createDatabase } from './database.js';
 import { PostgresLoanAllocationRepository } from './loan-allocation-repository.js';
 import { PostgresLoanRepository } from './loan-repository.js';
 import { migrateToLatest } from './migrate.js';
+import { PostgresOwnershipRepository } from './ownership-repository.js';
 import { PostgresPartyRepository } from './party-repository.js';
 import { testSchemaName } from './test-schema.test-support.js';
 
@@ -37,6 +38,7 @@ describe.skipIf(databaseUrl === undefined)('rule 11: the append of a set wholly 
   let loans: PostgresLoanRepository;
   let allocations: PostgresLoanAllocationRepository;
   let parties: PostgresPartyRepository;
+  let ownerships: PostgresOwnershipRepository;
   let counter = 0;
 
   beforeAll(async () => {
@@ -50,6 +52,7 @@ describe.skipIf(databaseUrl === undefined)('rule 11: the append of a set wholly 
     loans = new PostgresLoanRepository(db);
     allocations = new PostgresLoanAllocationRepository(db);
     parties = new PostgresPartyRepository(db);
+    ownerships = new PostgresOwnershipRepository(db);
   }, 30_000);
 
   afterAll(async () => {
@@ -79,7 +82,7 @@ describe.skipIf(databaseUrl === undefined)('rule 11: the append of a set wholly 
    * P owned by the borrower A from 2026-01-01, L's set naming P from 2027-01-01. `recorded`: A's sale to C is recorded
    * (A's Ownership ends E − 1, C's starts E); else A still holds P.
    */
-  async function scenario(recorded: boolean): Promise<{ loan: Loan; p: string; a: string; c: string; seller: string; buyer: string | null }> {
+  async function scenario(recorded: boolean, withBuyer = true): Promise<{ loan: Loan; p: string; a: string; c: string; seller: string; buyer: string | null }> {
     const mrePropertyId = (0x6512f0c2a1b2c3d4e5f61150n + BigInt(++counter)).toString(16).padStart(24, '0');
     const p = (
       await pool.query(
@@ -89,7 +92,7 @@ describe.skipIf(databaseUrl === undefined)('rule 11: the append of a set wholly 
     ).rows[0].id as string;
     const [a, c, bank] = [await party('Verkäuferin A'), await party('Käufer C'), await party('Bank Beispiel')];
     const seller = await ownership(p, a, '2026-01-01', recorded ? '2028-03-31' : null);
-    const buyer = recorded ? await ownership(p, c, E, null) : null;
+    const buyer = recorded && withBuyer ? await ownership(p, c, E, null) : null;
     const created = await loans.create(
       {
         mreRealmId: REALM,
@@ -334,4 +337,73 @@ describe.skipIf(databaseUrl === undefined)('rule 11: the append of a set wholly 
       },
     );
   }
+  /*
+   * Slice B's deviation (VC-X-115, the implementer's decision to close a race of slice A): the append takes the named
+   * PropertyReferences `FOR SHARE` (id order) after the Loan's row and before the Ownerships. A writer that only inserts
+   * a borrower's Ownership closes nothing, so it conflicts with no Ownership's `FOR SHARE`; but every Ownership writer
+   * writes the PropertyReference's row first (the API's create, and 0019's `ownership_invariants` on any insert). Here A
+   * held P until E − 1 with nobody after (E derived); the writer gives A P again from E, so P stays let on E.
+   */
+  for (const level of LEVELS) {
+    it(
+      `an insert-only Ownership writer first (${level}): the append waits on the PropertyReference, then sees it and refuses`,
+      { timeout: 30_000 },
+      async () => {
+        const s = await scenario(true, false);
+        const writer = await pool.connect();
+        try {
+          await writer.query(`BEGIN ISOLATION LEVEL ${level}`);
+          // A raw insert only: 0019's trigger writes the PropertyReference's row (no Ownership is locked or closed).
+          await ownership(s.p, s.a, E, null, writer);
+          const appended = appendFromE(s.loan.id);
+          expect(await waitsOn(await waitingPid(), await pidOf(writer))).toBe(true);
+          await writer.query('COMMIT');
+          expect(await appended).toEqual({ kind: 'LETTING_NOT_ENDED', propertyReferenceId: s.p, lettingEndedOn: null });
+        } finally {
+          await writer.query('ROLLBACK').catch(() => undefined);
+          writer.release();
+        }
+        expect((await pool.query(`SELECT count(*)::int AS n FROM loan_allocation_set WHERE loan_id = $1`, [s.loan.id])).rows[0].n).toBe(1);
+      },
+    );
+  }
+
+  it('the append first: it holds the PropertyReference FOR SHARE; the Ownership create (§26.1) waits for its commit', { timeout: 30_000 }, async () => {
+    const s = await scenario(true, false);
+    const gate = await pool.connect();
+    try {
+      await gate.query('BEGIN');
+      await gate.query('LOCK TABLE audit_record IN SHARE MODE');
+      const appended = appendFromE(s.loan.id);
+      const appender = await waitingPid();
+      expect(await waitsOn(appender, await pidOf(gate))).toBe(true);
+      const prLocks = await pool.query(
+        `SELECT l.mode FROM pg_locks l JOIN pg_class c ON c.oid = l.relation WHERE l.pid = $1 AND l.granted AND c.relname = 'property_reference'`,
+        [appender],
+      );
+      expect(prLocks.rows).toEqual([{ mode: 'RowShareLock' }]);
+      const created = ownerships.create(
+        {
+          mreRealmId: REALM,
+          propertyReferenceId: s.p,
+          ownerPartyId: s.a,
+          share: { numerator: 1, denominator: 1 },
+          validFrom: day(E),
+          validUntil: null,
+          acquisitionId: null,
+          sourceReferences: [],
+          notes: null,
+        },
+        actor,
+      );
+      // The create's PropertyReference write waits on the appending transaction.
+      expect(await waitsOn('any', appender)).toBe(true);
+      await gate.query('COMMIT');
+      expect(await appended).toMatchObject({ kind: 'CREATED', set: { validFrom: E, allocations: [] } });
+      expect(await created).toMatchObject({ kind: 'CREATED' });
+    } finally {
+      await gate.query('ROLLBACK').catch(() => undefined);
+      gate.release();
+    }
+  });
 });

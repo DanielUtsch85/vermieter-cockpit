@@ -211,7 +211,10 @@ describe.skipIf(databaseUrl === undefined)('the property export end to end (VC-X
     expect(loans.map((l) => l.loan.loanId)).toEqual([id['shared'], id['voidSet'], id['voidLoan']].sort());
     for (const l of loans) {
       const path = `/loans/${l.loan.loanId}`;
-      expect(l.loan).toEqual(await read(path));
+      // §58V amendment of 2026-12-22, rule 6 (VC-X-115): the single read adds the derived `reviews`; the export keeps §41.1's DTO.
+      const { reviews, ...single } = await read(path);
+      expect(reviews).toEqual([]);
+      expect(l.loan).toEqual(single);
       expect(l.terms).toEqual((await read(`${path}/terms`)).items);
       expect(l.allocationSets).toEqual((await read(`${path}/allocations`)).items);
       if (l.loan.status === 'VOID') expect(l.balanceStatements).toEqual([]);

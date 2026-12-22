@@ -4,6 +4,14 @@ import {
   amendMreProperty,
   amendMreTenantLease,
   checkMreLeaseDrift,
+  amendLoan,
+  closeLoan,
+  createLoan,
+  getLettingEndedProposal,
+  getLoan,
+  getLoanReviews,
+  listLoans,
+  voidLoan,
   getMreProperty,
   getMreTenantLease,
   listMreLeaseDrifts,
@@ -36,6 +44,8 @@ import {
   PostgresMreLeaseAmendStore,
   PostgresMreLeaseDriftStore,
   PostgresMrePropertyAmendStore,
+  PostgresLoanRepository,
+  PostgresLoanReviewRepository,
   PostgresRentNoticeSendStore,
   tenantTermRecords,
   type Database,
@@ -413,4 +423,23 @@ function mreError(error: unknown): unknown {
     return new MreUnavailableError(error.message);
   }
   return error;
+}
+
+/**
+ * §41.1's Loan commands over the database, with the review reads of §58V's amendment of 2026-12-22 (rules 6 and 7,
+ * VC-X-115): one wiring for `main.ts` and the acceptance apps.
+ */
+export function loanCommands(db: Kysely<Database>) {
+  const repository = new PostgresLoanRepository(db);
+  const reviews = { repository: new PostgresLoanReviewRepository(db) };
+  return {
+    create: createLoan({ repository }),
+    get: getLoan({ repository }),
+    list: listLoans({ repository }),
+    amend: amendLoan({ repository }),
+    void: voidLoan({ repository }),
+    close: closeLoan({ repository }),
+    reviews: getLoanReviews(reviews),
+    lettingEndedProposal: getLettingEndedProposal(reviews),
+  };
 }
