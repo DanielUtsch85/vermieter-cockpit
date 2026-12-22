@@ -355,3 +355,34 @@ record, the document verbatim and the comparison with DE per question: `docs/ger
   - **Go for #524:** „Ja, bedingt. Gemergt wird, sobald die Review-Session „Gut zum Merge“ auf dem Stand mit Punkt 3
     gibt und CI grün ist. Ein weiteres Go von mir braucht es dafür nicht. Punkte 1 und 2 kommen danach als eigener
     Code-PR, vor PR 2 (§59H-Spec) oder parallel dazu; beides ist mir recht, solange der Hash-PR allein steht.“
+
+## 10. Decisions of 2026-12-22
+
+### The tax research of 2026-12-22 (F1–F4)
+
+Entscheidung des Projektinhabers, 2026-12-22, handed over in the chat as the text „Entscheidungen des Projektinhabers zur
+Steuerrecherche vom 22.12.2026 (F1–F4)“ together with the document it decides on (SHA-256 `36ed073f…05f4`). The record,
+the document unchanged with its checksum file, the comparison with DE per question and the decision verbatim:
+`docs/germany/steuerrecherche-2026-12-22-abgleich.md`; the question catalog: `docs/germany/beratungsfragen-2026-12-21.md`.
+
+- **The confirmation and its form:** „vom Steuerberater geprüft und freigegeben, Meldung des Projektinhabers am
+  22.12.2026. Form wie am 18.12.: **mündlich zum Dokument mit Prüfsumme**, keine E-Mail.“ The document's last paragraph
+  is wrong for this project and noted as such in the comparison; the document stays unchanged. „Stufe 3 bleibt gesperrt.
+  Kein Pin wandert durch dieses Dokument.“
+- **F1 (`beratungsfragen.md` § 11):** the start month of the joining owner's part of an addition is confirmed; §59H rule
+  2a and `DE_AFA_MOVABLE_LINEAR@1` stay. `ADDITION_OWNER_START_TO_VERIFY` stays **open** with a new text (§59H). The
+  joining owner's own acquisition cost of the existing kitchen is a gap of DE: backlog VC-X-114, spec after the release
+  PR v0.1.0.
+- **F2 (§ 8):** no change of the calculation, „**kein Hinweis** auf eine mögliche vorrangige Privattilgung“; §58V gets the
+  sentence when a new set is to be recorded and the three levels of evidence. § 8 closed.
+- **F3 (§ 9):** „Einzelfall, DE muss 0 %, Teilabzug und 100 % darstellen können“. The decision of 2026-11-07 (§58V
+  question 4) is lifted: a set wholly outside letting from the end of letting, an open hint at the end of letting with a
+  proposed ratio, day-accurate interest periods by §58L; self-use as an open question of the spec. Spec PR §58V first,
+  then a code PR with a migration and its own go.
+- **F4 (§ 10):** closed with the note „§ 10 für den vom Projektinhaber am 18.12.2026 beschriebenen Bestand erledigt. Keine
+  Finanzierung eigener Herstellungsmaßnahmen angegeben. Bei veränderter Mittelverwendung erneut prüfen.“ The lock of #548
+  stays.
+- **Order:** „1. **Doku-PR** (Go hiermit) … 2. **Spec-PR §58V** … Go zum Start hiermit, Merge nach Entscheidung der Fragen
+  und „Gut zum Merge“. 3. **Code-PR §58V** … Eigenes Go nach dem Spec-Merge. 4. **Code-PR §59H-Hinweistext**, klein, kein
+  Pin-Wechsel; darf mit 3 zusammen. Go hiermit. 5. **Spec-PR Kaufpreisanteil bewegliche Wirtschaftsgüter** (1.2), nach
+  dem Release-PR v0.1.0. Eigenes Go später.“ „Der Release-PR v0.1.0 läuft parallel und wartet nicht auf diese Reihe.“
