@@ -432,11 +432,9 @@ describe.skipIf(databaseUrl === undefined)('0086: the movable parts of a land/bu
       await run('up');
       expect(await check()).toEqual([]);
     } finally {
+      // The schema is not dropped here: another file's migration may be introspecting it at this
+      // moment ("schema … does not exist"); vitest.global-setup.ts drops it after every file ran.
       await down.end();
-      const drop = new pg.Client({ connectionString: databaseUrl });
-      await drop.connect();
-      await drop.query(`DROP SCHEMA "${downSchema}" CASCADE`);
-      await drop.end();
     }
   });
 });
