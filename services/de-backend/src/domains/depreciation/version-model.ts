@@ -37,7 +37,8 @@ export interface VersionFraction {
   readonly fraction: string;
 }
 
-export type PartRateKind = 'BAND' | 'SHORTER_USEFUL_LIFE' | 'USEFUL_LIFE';
+/** §60B (VC-X-119): `REMAINING_USEFUL_LIFE` is a purchase part's rate, 1/R a month from its months (§59J). */
+export type PartRateKind = 'BAND' | 'SHORTER_USEFUL_LIFE' | 'USEFUL_LIFE' | 'REMAINING_USEFUL_LIFE';
 
 export interface VersionPart {
   /** `OWNER:{partyId}` or `NOT_OWNED`. */
@@ -164,8 +165,8 @@ export interface VersionComponent {
   readonly item: VersionItemInputs | null;
   /**
    * §59J (VC-X-114): a purchase part's facts (its Acquisition, allocation, the amount, the remaining life in months and
-   * its basis); absent on every other component, so no other fingerprint changes. A version holding one is never
-   * recorded (`PURCHASE_PART_NOT_RECORDABLE`): these inputs feed the fingerprint and the comparison of a live schedule.
+   * its basis); absent on every other component, so no other fingerprint changes. §60B (VC-X-119): stored in a recorded
+   * version with its row on the allocation and the costs its basis counted and excluded (decided question 2).
    */
   readonly purchasePart?: {
     readonly acquisitionId: string;
@@ -176,6 +177,12 @@ export interface VersionComponent {
     readonly amount: bigint;
     readonly remainingUsefulLifeMonths: number;
     readonly remainingUsefulLifeBasis: string;
+    readonly positionOnAllocation: number;
+    readonly countedCostIds: readonly string[];
+    readonly countedCostsTotal: bigint;
+    readonly excludedCostIds: readonly string[];
+    readonly excludedCostsTotal: bigint;
+    readonly costClassificationIds: readonly string[];
   };
   readonly parts: readonly VersionPart[];
 }

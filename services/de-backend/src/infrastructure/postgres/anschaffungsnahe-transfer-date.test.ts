@@ -162,7 +162,7 @@ describe.skipIf(databaseUrl === undefined)('the anschaffungsnahe check without e
     expect(await rawCapitalise(s2 as string, q2)).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it('a classification stored before 0066 keeps its link; down restores 0062 (the insert accepted), up refuses again', { timeout: 60_000 }, async () => {
+  it('a classification stored before 0066 keeps its link; down restores 0062 (the insert accepted), up refuses again', { timeout: 120_000 }, async () => {
     const p = await propertyReference();
     const q = await acquisition(p, { transfer: null });
     const [s, t] = (await booked([split('40000.00', 'MAINTENANCE', p), split('500.00', 'MAINTENANCE', p)], '2026-07-10')).splitIds as [string, string];

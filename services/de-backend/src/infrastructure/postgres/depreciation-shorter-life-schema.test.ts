@@ -52,7 +52,7 @@ describe.skipIf(databaseUrl === undefined)('migration 0056: the Stichtag and the
 
   it(
     'up keeps the rows stored before it without a Stichtag (never their document date), read as null; up refused with a recorded version, down with a stated row',
-    { timeout: 60_000 },
+    { timeout: 120_000 },
     async () => {
       const schema = testSchemaName('shorter_life_down_test');
       const admin = new pg.Client({ connectionString: databaseUrl });
@@ -172,7 +172,7 @@ describe.skipIf(databaseUrl === undefined)('migration 0059: the Stichtag not aft
 
   it(
     'a row without a Stichtag (stored before 0056) is not judged; up refused while a row states one after its date; down drops the constraint',
-    { timeout: 60_000 },
+    { timeout: 120_000 },
     async () => {
       const schema = testSchemaName('shorter_life_not_after_down_test');
       const admin = new pg.Client({ connectionString: databaseUrl });

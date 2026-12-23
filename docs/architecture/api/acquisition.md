@@ -335,7 +335,7 @@ One line under "Changed" in `CHANGELOG.md` with the code: the allocation per own
 #### Open questions
 
 1. **The shape of a part in the answer.**
-   - **Proposal:** a list `movableParts` per owner and in `totals`, each `{ position, depreciationAssetId, amount }`, in `position` order. Each part's share is visible, as land and building are, and it carries the keys §27.3's answer uses.
+   - **Proposal:** a list `movableParts` per owner and in `totals`, each `{ position, depreciationAssetId, amount }`, in `position` order. Each part's share is visible, as land and building are. `depreciationAssetId` and `amount` are named as in §27.3's answer; `position` is new there, the part's order on the allocation (0086), which §27.3's answer gives only by the order of its list.
    - **Alternative:** one sum `movablePartsAmount` per owner. Smaller, but the split of each part is not visible, and the sum would have to be distributed or derived (F4b says derived).
 2. **Without a part: key absent, or `movableParts: []`?**
    - **Proposal:** absent, so the answer without a part stays byte for byte as today (the owner's inclination).

@@ -126,6 +126,9 @@ export function countedComponent(c: VersionComponent): Record<string, unknown> {
             purchasePrice: centsText(c.purchasePart.purchasePrice),
             totalAllocableAmount: centsText(c.purchasePart.totalAllocableAmount),
             amount: centsText(c.purchasePart.amount),
+            // §60B decided question 2: the counted and excluded costs, in cents as text as on a purchase.
+            countedCostsTotal: centsText(c.purchasePart.countedCostsTotal),
+            excludedCostsTotal: centsText(c.purchasePart.excludedCostsTotal),
           },
         }),
     parts: c.parts.map((p) => ({ ...p, basis: centsText(p.basis) })),

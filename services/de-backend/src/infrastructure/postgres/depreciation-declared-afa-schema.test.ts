@@ -107,7 +107,7 @@ describe.skipIf(databaseUrl === undefined)('migration 0061: the declared AfA of 
     expect(await update(`declared_afa = '[]'::jsonb, valuation_date = '2026-06-15', evidence_date = '2026-06-15'`)).toBe('accepted');
   });
 
-  it('up keeps every row without a declared AfA ([]), up refused with a recorded version, down refused with a stated row', { timeout: 60_000 }, async () => {
+  it('up keeps every row without a declared AfA ([]), up refused with a recorded version, down refused with a stated row', { timeout: 120_000 }, async () => {
     const schema = testSchemaName('declared_afa_down_test');
     const admin = new pg.Client({ connectionString: databaseUrl });
     await admin.connect();

@@ -266,7 +266,7 @@ describe.skipIf(databaseUrl === undefined)('the schema of 0077 (§58V)', () => {
 describe.skipIf(databaseUrl === undefined)('the down of 0077 (§58V)', () => {
   it(
     'refused with a part or with evidence alone; else restores 0076 s schema (functions verbatim, CHECKs, index, columns, NOT NULL); up again',
-    { timeout: 90_000 },
+    { timeout: 120_000 },
     async () => {
       const downSchema = testSchemaName('loan_outside_letting_down_test');
       const beforeSchema = testSchemaName('loan_outside_letting_before_test');

@@ -17,7 +17,7 @@ import { databaseUrl, REALM, withMigrationLock } from './tax-weg.test-support.js
  * Synthetic data only.
  */
 describe.skipIf(databaseUrl === undefined)('migration 0084: the released values of a shorter useful life (§59I Amendment, VC-X-111)', () => {
-  it('the CHECKs, keys and guards with their counter-checks; down refused while released values are stored; up again', { timeout: 90_000 }, async () => {
+  it('the CHECKs, keys and guards with their counter-checks; down refused while released values are stored; up again', { timeout: 120_000 }, async () => {
     const schema = testSchemaName('shorter_life_released_values_schema_test');
     const admin = new pg.Client({ connectionString: databaseUrl });
     await admin.connect();
@@ -173,11 +173,9 @@ describe.skipIf(databaseUrl === undefined)('migration 0084: the released values 
         'depreciation_schedule_version_component.shorter_life_released_values',
       ]);
     } finally {
+      // The schema is not dropped here: another file's migration may be introspecting it at this
+      // moment ("schema … does not exist"); vitest.global-setup.ts drops it after every file ran.
       await pool.end();
-      const cleanup = new pg.Client({ connectionString: databaseUrl });
-      await cleanup.connect();
-      await cleanup.query(`DROP SCHEMA "${schema}" CASCADE`);
-      await cleanup.end();
     }
   });
 });

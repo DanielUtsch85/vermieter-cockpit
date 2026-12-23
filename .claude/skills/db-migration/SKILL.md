@@ -77,7 +77,8 @@ loss bug. This skill is the procedure; the rules come from `docs/development/cod
   works. Every hand-run `down` sits inside `withMigrationLock(…)`; `migration-lock-discipline.test.ts` fails otherwise.
 - **Query plan test** for a new index or a new list query: `EXPLAIN` on a realistic data set shows the index is used
   (see the `*-repository.test.ts` files that run `EXPLAIN`).
-- A test that migrates in its body or runs a `down` declares `{ timeout: 30_000 }` (coding-guidelines §9).
+- A test that migrates in its body or runs a `down` declares `{ timeout: 30_000 }`; a `down` test with a long down chain
+  `{ timeout: 120_000 }` (coding-guidelines §9, VC-X-118). A test never drops its own schema; `vitest.global-setup.ts` does.
 - Mutations: break the guard by hand once (drop the trigger, loosen the CHECK) and confirm a test turns red; say which.
 
 ## 5. Documents

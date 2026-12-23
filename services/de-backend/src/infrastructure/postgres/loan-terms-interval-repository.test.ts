@@ -359,7 +359,7 @@ describe.skipIf(databaseUrl === undefined)('the payment interval through Postgre
 
     it(
       'existing rows read 1 after up (no version, no AuditRecord); down refused with an interval other than 1, else 0025 function back verbatim',
-      { timeout: 90_000 },
+      { timeout: 120_000 },
       async () => {
         const downSchema = testSchemaName('loan_interval_down_test');
         const admin = new pg.Client({ connectionString: databaseUrl });
@@ -473,6 +473,8 @@ describe.skipIf(databaseUrl === undefined)('the payment interval through Postgre
             // 0075 (VC-X-44, land_building_allocation only) sorts after 0074: its own down first, not applied again.
             // 0076 (VC-X-24, audit_record only) sorts after 0075: its own down first, not applied again.
             // 0078 (VC-X-74, an index on import_batch only) sorts after 0077: its own down first, not applied again.
+            // 0087 (VC-X-119, a recorded version's purchase part: columns and CHECKs on the version component) sorts after 0086: its own down first (no recorded part here), not applied again.
+            await (migrations['0087_schedule_version_purchase_part'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never);
             // 0086 (VC-X-114, the movable parts of an allocation and 0023's sum CHECK as a deferred trigger) sorts after 0085: its own down first (no movable part here), not applied again.
             await (migrations['0086_land_building_allocation_movable_part'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never);
             // 0085 (VC-X-115, a column on loan_allocation_set and 0077's two functions replaced) sorts after 0084: its own down first (no set wholly outside letting here), not applied again.
@@ -501,7 +503,7 @@ describe.skipIf(databaseUrl === undefined)('the payment interval through Postgre
             await migration.down(createDatabase(down) as never);
           });
           await down.query(
-            `DELETE FROM kysely_migration WHERE name IN ('0070_loan_terms_payment_interval', '0071_tax_year_loan_schedule_part_kinds', '0072_ownership_extend_to_economic_transfer', '0073_ownership_start_on_confirm', '0074_idempotency_key_retention', '0075_land_building_allocation_plausibility', '0076_audit_record_pseudonymisation', '0077_loan_allocation_outside_letting', '0078_import_batch_list_index', '0079_import_batch_continuity_missing', '0080_shorter_life_first_open_year', '0081_depreciation_asset_item_role', '0082_schedule_version_year_parts', '0083_hausgeld_cost_line_capitalized', '0084_shorter_life_released_values', '0085_loan_allocation_letting_end', '0086_land_building_allocation_movable_part')`,
+            `DELETE FROM kysely_migration WHERE name IN ('0070_loan_terms_payment_interval', '0071_tax_year_loan_schedule_part_kinds', '0072_ownership_extend_to_economic_transfer', '0073_ownership_start_on_confirm', '0074_idempotency_key_retention', '0075_land_building_allocation_plausibility', '0076_audit_record_pseudonymisation', '0077_loan_allocation_outside_letting', '0078_import_batch_list_index', '0079_import_batch_continuity_missing', '0080_shorter_life_first_open_year', '0081_depreciation_asset_item_role', '0082_schedule_version_year_parts', '0083_hausgeld_cost_line_capitalized', '0084_shorter_life_released_values', '0085_loan_allocation_letting_end', '0086_land_building_allocation_movable_part', '0087_schedule_version_purchase_part')`,
           );
           expect(await frozenDef()).toBe(original);
           expect(

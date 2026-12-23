@@ -368,7 +368,7 @@ describe.skipIf(databaseUrl === undefined)('migration 0062: the partial treatmen
     });
   });
 
-  it('down refused with a partial treatment; counter-check: passes without, the column and the table gone', { timeout: 60_000 }, async () => {
+  it('down refused with a partial treatment; counter-check: passes without, the column and the table gone', { timeout: 120_000 }, async () => {
     const schema = testSchemaName('classification_partial_down_test');
     const admin = new pg.Client({ connectionString: databaseUrl });
     await admin.connect();

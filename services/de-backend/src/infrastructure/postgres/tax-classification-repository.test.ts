@@ -500,7 +500,7 @@ describe.skipIf(databaseUrl === undefined)('TaxClassification (§55–§58)', ()
       ).toBe('accepted');
     });
 
-    it('down drops the table, its functions and the split key (under MIGRATION_ADVISORY_LOCK)', { timeout: 30_000 }, async () => {
+    it('down drops the table, its functions and the split key (under MIGRATION_ADVISORY_LOCK)', { timeout: 120_000 }, async () => {
       const downSchema = testSchemaName('tax_classification_down_test');
       const admin = new pg.Client({ connectionString: databaseUrl });
       await admin.connect();
