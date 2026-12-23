@@ -150,6 +150,13 @@ type LoanPageProps = AreaProps & {
 function LoanPage(props: LoanPageProps) {
   // VC-X-121 rules 1 and 2: what the Überblick hands to the Zuordnung tab, in memory only (never in the URL or stored).
   const [intent, setIntent] = useState<AllocationIntent | undefined>(undefined);
+  // Leaving the Zuordnung tab drops the prefill: coming back later opens an empty form, never the old prefill again (review
+  // of #584). Adjusted while rendering, as React advises for state that follows a prop.
+  const [shownTab, setShownTab] = useState(props.tab);
+  if (shownTab !== props.tab) {
+    setShownTab(props.tab);
+    if (props.tab !== 'zuordnung') setIntent(undefined);
+  }
   const prepare = (next: ReviewIntent) => {
     setIntent((current) => ({ intent: next, seq: (current?.seq ?? 0) + 1 }));
     navigate(loanPath(props.realmId, props.loanId, 'zuordnung'));

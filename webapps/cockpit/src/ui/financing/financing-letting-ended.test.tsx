@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { envelope, json } from '../../api/fetch.test-support';
 import { allocationSet, LETTING_END, lettingEndedProposal, LOAN, loan, PROPERTY_2, review, SET_FROM_END } from '../../financing/fixtures.test-support';
+import { navigate } from '../../navigation';
 import { loanPath } from '../../routing';
 import { page, property, PROPERTY, REALM_A } from '../../transactions/fixtures.test-support';
 import { callsOf, financingArea, settle } from './financing.test-support';
@@ -28,7 +29,7 @@ const sent = (calls: ReturnType<typeof financingArea>['calls'], route: string) =
 const writes = (calls: ReturnType<typeof financingArea>['calls']) => calls.filter((call) => call.method !== 'GET');
 const linked = () => json(200, page([property(), property({ propertyReferenceId: PROPERTY_2, displayName: 'Testhaus Wohnung 2' })]));
 /** The linked objects, read on the Überblick (the names of the reviews) and again in the Zuordnung tab. */
-const properties = () => ({ 'GET /api/v1/property-references': [linked, linked] });
+const properties = () => ({ 'GET /api/v1/property-references': [linked, linked, linked, linked] });
 const debt = () => ({ [`GET /api/v1/loans/${LOAN}/remaining-debt`]: [() => envelope(503, 'SERVICE_UNAVAILABLE')] });
 
 beforeEach(() => window.history.pushState(null, '', '/'));
@@ -177,7 +178,10 @@ describe('the proposal panel (rule 2, test 2)', () => {
 describe('the prefill of the set (rule 2, decided question 3, test 3)', () => {
   const zuordnung = (sets: unknown[], answer = lettingEndedProposal()) =>
     // The Überblick reads the sets once (whether amounts per property exist), the Zuordnung tab again.
-    overview([review()], { [PROPOSAL]: [() => json(200, answer)], [SETS_GET]: [() => json(200, { items: sets }), () => json(200, { items: sets })] });
+    overview([review()], {
+      [PROPOSAL]: [() => json(200, answer)],
+      [SETS_GET]: [() => json(200, { items: sets }), () => json(200, { items: sets }), () => json(200, { items: sets }), () => json(200, { items: sets })],
+    });
 
   async function prepared(sets: unknown[], answer = lettingEndedProposal()) {
     const area = await zuordnung(sets, answer);
@@ -241,6 +245,20 @@ describe('the prefill of the set (rule 2, decided question 3, test 3)', () => {
     expect(screen.getByText('Die Quote betrifft den Anteil dieses Objekts; bitte den Satz von Hand aufteilen.')).toBeTruthy();
     expect(value('Gültig ab')).toBe(LETTING_END);
     expect(value('Objekt 1')).toBe('');
+  });
+
+  it('leaving the Zuordnung tab drops the prefill: back again, the form is empty', async () => {
+    await prepared([ALONE]);
+    expect(value('Gültig ab')).toBe(LETTING_END);
+    navigate(loanPath(REALM_A, LOAN));
+    await settle();
+    await screen.findByRole('region', { name: 'Angaben zum Darlehen' });
+    navigate(loanPath(REALM_A, LOAN, 'zuordnung'));
+    await settle();
+    await screen.findByRole('form', { name: 'Zuordnung anhängen' });
+    await settle();
+    expect(value('Gültig ab')).toBe('');
+    expect(value('Anteil außerhalb der Vermietung (optional)')).toBe('');
   });
 
   it('„Satz ab {Datum} erfassen“ → the Zuordnung tab with „Gültig ab“ the end of letting', async () => {
