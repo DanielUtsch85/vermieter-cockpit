@@ -253,8 +253,12 @@ describe('a classification naming a record (§59E "Order of checks on create")',
   it('§59E amendment (VC-X-36 follow-up): the lock answers 422 TREATMENT_NOT_ALLOWED; a record create and /confirm with the reason alone, the repository never called', async () => {
     const MESSAGE = 'Darlehenszinsen werden in diesem Bestand nicht aktiviert (Entscheidung des Projektinhabers, 2026-12-18, zu Frage 23).';
     const touched: string[] = [];
+    // Only the key's read-only lookup may be reached ("As implemented (VC-X-36 follow-up)" 3): an unknown key, so the lock.
     const repository = new Proxy({} as Parameters<typeof constructionPeriodInterestCommands>[0], {
-      get: (_, name) => () => (touched.push(String(name)), Promise.reject(new Error('the repository must not be called'))),
+      get: (_, name) => () => (
+        touched.push(String(name)),
+        name === 'peekCreate' ? Promise.resolve(undefined) : Promise.reject(new Error('the repository must not be called'))
+      ),
     });
     const real = constructionPeriodInterestCommands(repository);
     const base = await start({
@@ -285,6 +289,26 @@ describe('a classification naming a record (§59E "Order of checks on create")',
     }
     // A body error still comes first (400), and nothing reached the repository.
     expect((await call(base, 'POST', `/construction-period-interest/${R}/confirm`, { reviewState: 'UNREVIEWED' })).status).toBe(400);
-    expect(touched).toEqual([]);
+    expect(touched).toEqual(['peekCreate']);
+  });
+
+  it('§59E amendment, "As implemented (VC-X-36 follow-up)" 3: the key before the lock: a replay answers the stored record, another payload 409', async () => {
+    const stored = new Proxy({} as Parameters<typeof constructionPeriodInterestCommands>[0], {
+      get: (_, name) => (name === 'peekCreate' ? async () => ({ kind: 'REPLAYED', record }) : () => Promise.reject(new Error(String(name)))),
+    });
+    const conflicting = new Proxy({} as Parameters<typeof constructionPeriodInterestCommands>[0], {
+      get: (_, name) => (name === 'peekCreate' ? async () => ({ kind: 'IDEMPOTENCY_CONFLICT' }) : () => Promise.reject(new Error(String(name)))),
+    });
+    const replay = await start({ constructionPeriodInterest: { create: constructionPeriodInterestCommands(stored).create } });
+    const res = await call(replay, 'POST', '/construction-period-interest', body, { 'idempotency-key': 'k1' });
+    expect([
+      res.status,
+      res.headers.get('idempotent-replayed'),
+      ((await res.json()) as { constructionPeriodInterestId: string }).constructionPeriodInterestId,
+    ]).toEqual([201, 'true', R]);
+    await new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve()));
+    const conflict = await start({ constructionPeriodInterest: { create: constructionPeriodInterestCommands(conflicting).create } });
+    const refused = await call(conflict, 'POST', '/construction-period-interest', body, { 'idempotency-key': 'k1' });
+    expect([refused.status, (await errorOf(refused)).code]).toEqual([409, 'CONFLICT']);
   });
 });

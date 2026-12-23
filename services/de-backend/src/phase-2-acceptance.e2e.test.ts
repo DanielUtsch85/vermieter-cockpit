@@ -278,6 +278,9 @@ describe.skipIf(databaseUrl === undefined)('Phase 2 acceptance (roadmap exit)', 
       costsTotal: eur(odd ? '14972.29' : '14972.28'),
       landAmount: eur(odd ? '41243.08' : '41243.07'),
       buildingAmount: eur('123729.21'),
+      // Moved explicitly (api-design §27.4 amendment, VC-X-120; Entscheidung des Projektinhabers, 2026-12-23, question 2):
+      // `movableParts` is always present, `[]` without a part; no figure changes.
+      movableParts: [],
       totalAllocableAmount: eur(odd ? '164972.29' : '164972.28'),
     });
     expect(split.owners).toEqual([expected(first, true), expected(second, false)]);
@@ -287,6 +290,7 @@ describe.skipIf(databaseUrl === undefined)('Phase 2 acceptance (roadmap exit)', 
       costsTotal: eur('29944.57'),
       landAmount: eur('82486.15'),
       buildingAmount: eur('247458.42'),
+      movableParts: [],
       totalAllocableAmount: eur('329944.57'),
     });
     // Every column sums exactly to its total; each owner's totals are the sum of their parts (F4b).

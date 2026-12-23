@@ -9,7 +9,7 @@ import type {
 } from '../domains/taxation/index.js';
 import { LOAN_INTEREST_CAPITALIZATION_EXCLUDED_MESSAGE } from '../domains/taxation/index.js';
 import type { RealmPrincipal } from './access.js';
-import { VersionConflictError } from './errors.js';
+import { IdempotencyKeyConflictError, VersionConflictError } from './errors.js';
 import { PartyNotFoundError } from './parties.js';
 import { PropertyReferenceNotFoundError } from './refresh-property-reference.js';
 
@@ -107,9 +107,19 @@ export type CreateConstructionPeriodInterest = (
   input: ConstructionPeriodFacts & { readonly principal: RealmPrincipal; readonly loanId: string | null; readonly idempotencyKey?: string },
 ) => Promise<{ readonly record: ConstructionPeriodInterest; readonly replayed: boolean }>;
 
-export function createConstructionPeriodInterest(_deps: Deps): CreateConstructionPeriodInterest {
-  // §59E amendment rule 3: refused before anything is read or written; the repository's create stays (its own tests).
-  return () => Promise.reject(new InterestCapitalizationExcludedError());
+export function createConstructionPeriodInterest(deps: Deps): CreateConstructionPeriodInterest {
+  // §59E amendment rule 3: refused before anything is written; the repository's create stays (its own tests). The
+  // Idempotency-Key is looked up first (Entscheidung des Projektinhabers, 2026-12-21: „Die Wiederholung mit demselben
+  // Schlüssel soll die gespeicherte Antwort liefern, also die Idempotenz-Prüfung vor der Sperre stehen.“): a retry of a
+  // create that succeeded before the lock gets its stored answer, another payload under the key the conflict.
+  return async ({ principal, idempotencyKey, ...fields }) => {
+    if (idempotencyKey !== undefined) {
+      const seen = await deps.repository.peekCreate(principal.mreRealmId, { key: idempotencyKey, fingerprint: recordFingerprint(fields) });
+      if (seen?.kind === 'REPLAYED') return { record: seen.record, replayed: true };
+      if (seen?.kind === 'IDEMPOTENCY_CONFLICT') throw new IdempotencyKeyConflictError('Idempotency-Key was already used with a different payload');
+    }
+    throw new InterestCapitalizationExcludedError();
+  };
 }
 
 function changed(id: string, outcome: ChangeRecordOutcome): { readonly record: ConstructionPeriodInterest; readonly changed: boolean } {
