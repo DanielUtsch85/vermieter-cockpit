@@ -274,3 +274,18 @@ describe('buildingAcquisitionCost: costs in the basis only when classified (§59
     expect([b.basisAmount?.amount, b.basisAmountWithUnclassified?.amount]).toEqual(['300600.00', '300650.00']);
   });
 });
+
+describe('§59J (VC-X-114): the building basis with a movable part', () => {
+  it('318,000.00 = land 63,600.00 + building 249,400.00 + a kitchen 5,000.00: the building basis falls by the part’s share of price and costs; the part takes the same formula', () => {
+    // (300,000.00 + 18,000.00 counted) × 249,400.00 / 318,000.00 = 249,400.00; without the part (254,400.00) 254,400.00.
+    const reduced = basisOf(costs, policy, allocation({ buildingAmount: eur('249400.00') }));
+    expect(reduced.basisAmount?.amount).toBe('249400.00');
+    expect(basisOf(costs, policy, allocation()).basisAmount?.amount).toBe('254400.00');
+    // The part's basis (rule 3): the same formula with its amount in the building's place, 5,000.00; together with the
+    // building the price plus the counted costs' share of both (mutations 2, 3 and 8 read this one function).
+    const kitchenPart = basisOf(costs, policy, allocation({ buildingAmount: eur('5000.00') }));
+    expect(kitchenPart.basisAmount?.amount).toBe('5000.00');
+    // Without the costs the part would be 300,000.00 × 5,000.00 / 318,000.00 = 4,716.98 (mutation 3's figure).
+    expect(basisOf([], policy, allocation({ buildingAmount: eur('5000.00') })).basisAmount?.amount).toBe('4716.98');
+  });
+});

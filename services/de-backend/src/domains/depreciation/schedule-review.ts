@@ -1,7 +1,7 @@
 import type { BusinessDate, RuleRegistry } from '../../shared/index.js';
 import { ALLOCATION_DEVIATES_FROM_COMPARISON, ALLOCATION_PLAUSIBILITY_NOT_CHECKED, deviationIsOpen } from '../acquisition/index.js';
 import { byText } from './exact.js';
-import type { Flag, ItemComponent, ScheduleComponent, ScheduleYear } from './schedule-model.js';
+import type { AnyComponent, Flag, ScheduleYear } from './schedule-model.js';
 
 /**
  * Open and informative codes, the merged flags of a year, the review and the rule versions of the schedule
@@ -30,6 +30,8 @@ export const INFORMATIVE_CODES: readonly string[] = [
   'OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER',
   // §58T (Entscheidung des Projektinhabers, 2026-11-06, question 7): the contract split without a comparison, a hint.
   ALLOCATION_PLAUSIBILITY_NOT_CHECKED,
+  // §59J rule 4 (VC-X-114): a remaining life longer than the asset's own remaining months, shown beside it.
+  'PURCHASE_PART_LIFE_EXCEEDS_ASSET',
 ];
 export const isOpen = (code: string) => !INFORMATIVE_CODES.includes(code);
 
@@ -43,6 +45,9 @@ const LEVEL_BY_DETAILS: Readonly<Record<string, (details: Readonly<Record<string
   CAPITALIZED_YEAR_DIFFERS: (details) => details['dateSource'] !== 'PERFORMANCE_UNTIL' && details['dateSource'] !== 'PERFORMANCE_YEAR_END_PROGRESS',
   // §58T (Entscheidung des Projektinhabers, 2026-11-06, questions 4 and 5): open until a reason or the advisor closes it.
   [ALLOCATION_DEVIATES_FROM_COMPARISON]: deviationIsOpen,
+  // §59J rule 5 (Entscheidung des Projektinhabers, 2026-12-22, question 8): informative where the joining owner's purchase
+  // part of the asset is recorded (`purchasePartAcquisitionId`), open otherwise, as before.
+  ADDITION_OWNER_START_TO_VERIFY: (details) => details['purchasePartAcquisitionId'] === undefined,
 };
 
 /** Whether a flag as raised (its details intact) is open; a merged flag (details replaced) is judged by its sources. */
@@ -65,12 +70,7 @@ export function mergeOwnerFlags(entries: readonly { ownerPartyId: string; flags:
 }
 
 /** Over the range: each code once with the number of components (or owner-years, or owner and year) carrying it. */
-export function reviewOf(
-  assetReasons: readonly Flag[],
-  scheduleFlags: readonly Flag[],
-  components: readonly (ScheduleComponent | ItemComponent)[],
-  years: readonly ScheduleYear[],
-) {
+export function reviewOf(assetReasons: readonly Flag[], scheduleFlags: readonly Flag[], components: readonly AnyComponent[], years: readonly ScheduleYear[]) {
   // Each code once per carrier, counted where any of its flags there is open, else as informative (§59F, 239-7).
   const counts = { open: new Map<string, number>(), info: new Map<string, number>() };
   const count = (flags: readonly Flag[]) => {
@@ -89,7 +89,7 @@ export function reviewOf(
   return { open: list(counts.open), info: list(counts.info) };
 }
 
-export function ruleVersionsOf(components: readonly (ScheduleComponent | ItemComponent)[], registry: RuleRegistry, today: BusinessDate) {
+export function ruleVersionsOf(components: readonly AnyComponent[], registry: RuleRegistry, today: BusinessDate) {
   const named = new Map<string, { ruleCode: string; version: number; years: Set<number> }>();
   for (const c of components) {
     for (const y of c.years) {

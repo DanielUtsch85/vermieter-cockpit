@@ -1,3 +1,4 @@
+import { ownershipStart } from '../acquisition/index.js';
 import { centsOf, moneyOfCents, type BusinessDate, type RuleVersion } from '../../shared/index.js';
 import { NOT_OWNED_PART, componentIdOf, type CapitalizedItem, type ItemRef, type ItemRole } from './capitalized-item.js';
 import { ZERO, add, byText, monthLabel, monthOf, yearOfDate, type Frac } from './exact.js';
@@ -195,6 +196,8 @@ export function deriveItemWorks(
       // §59H rule 2a (Entscheidung des Projektinhabers, 2026-12-19): an owner whose tenure begins after 1 January of `Y`
       // runs from that month (`partOf` never starts before the tenure), with the open flag on that part only.
       const late = p.tenureFrom !== null && p.tenureFrom > `${addition.year}-01-01`;
+      // §59J rule 5: the owner's purchase (its tenure from the addition's year) carries a purchase part of this asset.
+      const partAcquisition = late ? purchasePartOfOwner(ctx, p.participant, addition.year) : undefined;
       return {
         ...p,
         rate: additionRate(ctx.registry, ctx.asset, addition.lastMonth),
@@ -206,6 +209,7 @@ export function deriveItemWorks(
                   year: addition.year,
                   ownerStart: p.tenureFrom,
                   ownerPartyId: p.participant,
+                  ...(partAcquisition === undefined ? {} : { purchasePartAcquisitionId: partAcquisition }),
                 },
               },
             }
@@ -346,6 +350,20 @@ function residualOn(works: readonly ItemWork[], addition: ItemWork, year: number
     }
   }
   return moneyOfCents(basis - roundCents(total), addition.item?.lineAmount.currency ?? 'EUR').toJSON();
+}
+
+/**
+ * §59J rule 5: the id of the owner's `CONFIRMED` Acquisition whose ownership starts in `year` and whose current allocation
+ * carries a movable part of this asset; `undefined` without one.
+ */
+function purchasePartOfOwner(ctx: ItemContext, partyId: string, year: number): string | undefined {
+  return ctx.acquisitions.find(
+    (a) =>
+      a.status === 'CONFIRMED' &&
+      yearOfDate(ownershipStart(a)) === year &&
+      (a.allocation?.movableParts ?? []).some((m) => m.depreciationAssetId === ctx.asset.id) &&
+      ctx.ownerships.some((o) => o.acquisitionId === a.id && o.partyId === partyId),
+  )?.id;
 }
 
 /** The order of the item reasons in §59B's table. */

@@ -40,7 +40,8 @@ const loanInterest = (id: string, date: string) =>
 describe('DE_RECORDING_STAGES@1 (§60A, A3)', () => {
   it('lists every criterion once, each with a stage of 1, 2 or 3, in the order of §60A (unchanged by 236-1 to 236-4)', () => {
     const { criteria } = DE_RECORDING_STAGES_V1.parameters;
-    expect(criteria.map((c) => c.code)).toEqual([...STAGE_CRITERIA]);
+    // §59J: @1 never maps MOVABLE_ASSET_PURCHASE_PART (it ends before @2, which adds it in stage 3).
+    expect(criteria.map((c) => c.code)).toEqual(STAGE_CRITERIA.filter((c) => c !== 'MOVABLE_ASSET_PURCHASE_PART'));
     expect(criteria.map((c) => [c.code, c.stage])).toEqual([
       ['PURCHASE', 1],
       ['CAPITALIZED_ITEM', 2],

@@ -6,6 +6,10 @@ The detailed history of every item is in [`docs/development/backlog.md`](docs/de
 
 ## [Unreleased]
 
+### Added
+
+- Beim Erwerb kann ein Teil des Kaufpreises einer vorhandenen beweglichen Anlage (etwa einer Einbauküche) zugeordnet werden. Dieser Teil mindert die Gebäude-Basis und wird als eigener Anteil des Käufers über die angegebene Restnutzungsdauer (in Monaten) ab dem Erwerbsmonat abgeschrieben. Bestehende Erwerbe und Zahlen ändern sich nicht. (VC-X-114, api-design §59J; migration 0086; `movableParts` on `POST …/land-building-allocation`, a `PURCHASE_PART` component in the asset's schedule. Only in the API, not yet in the cockpit; recording such a part stays refused.)
+
 ### Changed
 
 - Endet die Vermietung eines finanzierten Objekts durch Verkauf, zeigt DE am Darlehen und im Steuerjahr des Objekts einen offenen Prüfhinweis; die Jahre ab dem Vermietungsende sind bis zur Prüfung vorläufig. Ein Darlehenssatz kann ab dem Vermietungsende oder ab einer Selbstnutzung ganz außerhalb der Vermietung liegen. DE schlägt eine Zinsquote vor, schreibt aber keinen Satz selbst. Geändert: Der Zinsanteil des verkauften Objekts ab dem Vermietungsende geht an die Eigentümer am Tag vor dem Übergang, nicht mehr an den Käufer; die Zahlen verkaufter Objekte ändern sich dadurch, die betroffenen Jahre erscheinen als geändert. (VC-X-115, api-design §58V amendment of 2026-12-22; migration 0085; new route `GET /loans/{loanId}/reviews/letting-ended`.)

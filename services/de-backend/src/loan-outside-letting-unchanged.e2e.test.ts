@@ -318,9 +318,13 @@ describe.skipIf(databaseUrl === undefined)('existing allocation sets unchanged b
       sums[`${table_name}.${column_name}`] = (await pool.query(`SELECT coalesce(sum("${column_name}"), 0)::text AS s FROM "${table_name}"`)).rows[0]
         .s as string;
     }
-    // Columns added after the record by 0080 (VC-X-102, §59I), 0082 (VC-X-110, §59F) and 0084 (VC-X-111, §59I amendment, a new table; no
-    // value in this fixture): not part of the record.
+    // Columns added after the record by 0080 (VC-X-102, §59I), 0082 (VC-X-110, §59F), 0084 (VC-X-111, §59I amendment, a new table) and
+    // 0086 (VC-X-114, §59J, a new table; no value in this fixture): not part of the record.
     for (const added of [
+      'land_building_allocation_movable_part.count',
+      'land_building_allocation_movable_part.amount',
+      'land_building_allocation_movable_part.position',
+      'land_building_allocation_movable_part.remaining_useful_life_months',
       'depreciation_asset_useful_life.first_open_year',
       'depreciation_schedule_version_component.shorter_life_first_open_year',
       'depreciation_schedule_version_component.item_amount_used',

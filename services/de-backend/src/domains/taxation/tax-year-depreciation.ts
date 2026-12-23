@@ -44,7 +44,8 @@ export interface TaxYearDepreciationPart {
 
 export interface TaxYearDepreciationComponent {
   readonly componentId: string;
-  readonly kind: 'ACQUISITION' | 'CAPITALIZED_ITEM';
+  /** `PURCHASE_PART` (§59J): a buyer's part of a separate asset, with its `acquisitionId` and no source. */
+  readonly kind: 'ACQUISITION' | 'CAPITALIZED_ITEM' | 'PURCHASE_PART';
   readonly acquisitionId: string | null;
   readonly source: DepreciationSourceRef | null;
   readonly computable: boolean;

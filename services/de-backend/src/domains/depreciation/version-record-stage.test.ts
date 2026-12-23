@@ -108,7 +108,8 @@ describe('the stage check of the record command (§60A, step 5)', () => {
     // The stages go to the RECORDED AuditRecord only (§60A "Recorded versions"), never to the version.
     expect(at(2).stages).toEqual({
       releasedStage: 2,
-      stageRules: 'DE_RECORDING_STAGES@1',
+      // §59J: from 2026-12-23 the version in force is @2 (@1's mapping plus the purchase part).
+      stageRules: 'DE_RECORDING_STAGES@2',
       years: [
         { year: 2026, stage: 1 },
         { year: 2027, stage: 2 },
@@ -129,7 +130,7 @@ describe('the schedule read with its stages (§60A "The schedule read")', () => 
 
   it('released 1: the flag on exactly the years above it (open, in the review), recordingStage and years[].stage; figures and other flags unchanged', () => {
     const { recorded, staged } = read(withRepair, 1);
-    expect(staged.recordingStage).toEqual({ released: 1, rules: 'DE_RECORDING_STAGES@1' });
+    expect(staged.recordingStage).toEqual({ released: 1, rules: 'DE_RECORDING_STAGES@2' });
     expect(staged.years.map((y) => [y.year, y.stage?.stage, y.flags.some((f) => f.code === STAGE_NOT_RELEASED)])).toEqual([
       [2026, 1, false],
       [2027, 2, true],

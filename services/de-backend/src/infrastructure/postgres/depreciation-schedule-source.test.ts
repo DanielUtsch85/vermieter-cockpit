@@ -5,6 +5,7 @@ import { deriveSchedule, type DepreciationSchedule, type ScheduleComponent, type
 import type { SplitInput } from '../../domains/ledger/index.js';
 import { TAX_RULES } from '../../domains/tax-rules/index.js';
 import { checkAnschaffungsnahe } from '../../domains/taxation/index.js';
+import type { NewAllocation } from '../../domains/acquisition/index.js';
 import { Money, type BusinessDate } from '../../shared/index.js';
 import { PostgresAcquisitionCostClassificationRepository } from './acquisition-cost-classification-repository.js';
 import { classifyAsTransfer, entered } from './acquisition-cost-classification.test-support.js';
@@ -178,13 +179,20 @@ function fixtureIn(pool: pg.Pool) {
     );
     if (linked.kind !== 'LINKED') throw new Error(linked.kind);
   }
-  async function allocate(acquisitionId: string, building: string, supersedes: string | null = null, reviewState: 'CONFIRMED' | 'UNREVIEWED' = 'CONFIRMED') {
+  async function allocate(
+    acquisitionId: string,
+    building: string,
+    supersedes: string | null = null,
+    reviewState: 'CONFIRMED' | 'UNREVIEWED' = 'CONFIRMED',
+    movableParts: NewAllocation['movableParts'] = [],
+  ) {
+    const parted = (movableParts ?? []).reduce((sum, p) => sum + Number(p.amount.amount), 0);
     const outcome = await allocations.create(
       {
         mreRealmId: REALM,
         acquisitionId,
         totalAllocableAmount: eur('318000.00'),
-        landAmount: eur((318000 - Number(building)).toFixed(2)),
+        landAmount: eur((318000 - Number(building) - parted).toFixed(2)),
         buildingAmount: eur(building),
         method: 'PURCHASE_CONTRACT',
         reviewState,
@@ -193,6 +201,7 @@ function fixtureIn(pool: pg.Pool) {
         sourceReferences: [],
         notes: null,
         supersedes,
+        movableParts,
       },
       actor,
     );
@@ -239,7 +248,7 @@ function fixtureIn(pool: pg.Pool) {
     return { pr, a, b, w, tax, notary, classification, allocation, assetId: created.asset.id };
   }
   const classifications = new PostgresAcquisitionCostClassificationRepository(db);
-  return { db, party, propertyReference, acquisition, own, cost, allocate, acc8, acquisitions, ownerships, costs, classifications };
+  return { db, party, propertyReference, acquisition, own, cost, allocate, acc8, acquisitions, ownerships, costs, classifications, assets };
 }
 
 const derive = (read: ScheduleRead | undefined, ownerPartyId: string | null = null): DepreciationSchedule => {
@@ -346,6 +355,41 @@ describe.skipIf(databaseUrl === undefined)('PostgresDepreciationScheduleSource (
     const inputs = await depreciationSnapshot(fx.db, (trx) => acquisitionsOf(trx, REALM, { propertyReferenceId: s.pr }));
     const check = checkAnschaffungsnahe({ ...(inputs[0] as (typeof inputs)[number]), sources: [], statements: [], today: day('2026-10-30') }, TAX_RULES);
     expect(check.basis?.basisAmount.amount).toBe(derive(read).components[0]?.basis.amount?.amount);
+  });
+
+  it('§59J (VC-X-114): with a movable part of 5,000.00 both bases fall alike to 249,400.00, never the 254,400.00 of before (mutations 2, 8)', async () => {
+    const s = await fx.acc8();
+    const kitchen = await fx.assets.create(
+      {
+        mreRealmId: REALM,
+        propertyReferenceId: s.pr,
+        assetType: 'SEPARATE_ASSET',
+        depreciationMethod: 'LINEAR_7_1',
+        buildingCompletionYear: null,
+        description: 'Einbauküche (synthetisch)',
+        usefulLifeYears: 10,
+        usefulLifeBasis: 'AfA-Tabelle (synthetisch)',
+        acquiredOn: day('2026-07-01'),
+        items: [],
+        sourceReferences: [],
+        reviewState: 'CONFIRMED',
+        advisorPartyId: null,
+        shorterUsefulLives: [],
+        purchaseMethods: [],
+        notes: null,
+      },
+      actor,
+    );
+    if (kitchen.kind !== 'CREATED') throw new Error(kitchen.kind);
+    const part = { depreciationAssetId: kitchen.asset.id, amount: eur('5000.00'), remainingUsefulLifeMonths: 60, remainingUsefulLifeBasis: 'synthetisch' };
+    await fx.allocate(s.w, '249400.00', s.allocation, 'CONFIRMED', [part]);
+    const read = await source.read(s.assetId, REALM, null);
+    const inputs = await depreciationSnapshot(fx.db, (trx) => acquisitionsOf(trx, REALM, { propertyReferenceId: s.pr }));
+    const check = checkAnschaffungsnahe({ ...(inputs[0] as (typeof inputs)[number]), sources: [], statements: [], today: day('2026-10-30') }, TAX_RULES);
+    expect([check.basis?.basisAmount.amount, derive(read).components[0]?.basis.amount?.amount]).toEqual(['249400.00', '249400.00']);
+    // The kitchen's own read carries the part: (300,000.00 + 18,000.00) × 5,000.00 / 318,000.00 = 5,000.00.
+    const own = await source.read(kitchen.asset.id, REALM, null);
+    expect(own?.acquisitions[0]?.allocation?.movableParts).toEqual([part]);
   });
 
   it('§59D: each cost’s current classification read in the snapshot; unclassified, the schedule and the check agree on both bounds', async () => {

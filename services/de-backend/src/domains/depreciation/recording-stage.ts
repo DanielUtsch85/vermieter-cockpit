@@ -22,7 +22,7 @@ import type { DepreciationSchedule, ItemComponent, PurchaseCheckFacts, ScheduleC
 
 export interface ComponentStage {
   readonly componentId: string;
-  readonly kind: 'ACQUISITION' | 'CAPITALIZED_ITEM';
+  readonly kind: 'ACQUISITION' | 'CAPITALIZED_ITEM' | 'PURCHASE_PART';
   /** In the year it is reported for. */
   readonly stage: RecordingStage;
   /** The criteria applying in that year, in §60A's order. */
@@ -207,7 +207,14 @@ function counted(schedule: DepreciationSchedule, read: ScheduleRead): Counted[] 
     (read.asset.items.some((i) => i.role === 'ADDITION') ||
       schedule.components.some((c) => c.kind === 'CAPITALIZED_ITEM' && isLater(c, read.asset.acquiredOn)));
   return schedule.components.map((c) => {
-    const criteria = c.kind === 'ACQUISITION' ? purchaseCriteria(c, read, purchases) : always(itemCriteria(c, read, laterAddition));
+    const criteria =
+      c.kind === 'ACQUISITION'
+        ? purchaseCriteria(c, read, purchases)
+        : c.kind === 'PURCHASE_PART'
+          ? // §59J decided question 6: a purchase part is a separate asset's component, in stage 3 from DE_RECORDING_STAGES@2
+            // (unmapped by @1, so the highest stage there too); a later addition beside it raises it as every component.
+            always(['MOVABLE_ASSET', 'MOVABLE_ASSET_PURCHASE_PART', ...(laterAddition ? (['MOVABLE_ASSET_LATER_ADDITION'] as const) : [])])
+          : always(itemCriteria(c, read, laterAddition));
     // A component without a start (`TRANSFER_DATE_MISSING`, or an item without a usable start) counts in every year.
     const unknownStart = c.kind === 'ACQUISITION' ? c.start === null : c.start.month === null;
     return { componentId: c.componentId, kind: c.kind, criteria, years: unknownStart ? null : new Set(c.years.map((y) => y.year)) };

@@ -10,6 +10,7 @@ import { TAX_RULES } from '../domains/tax-rules/index.js';
 import type { RuleRegistry } from '../shared/index.js';
 import type { RealmPrincipal } from './access.js';
 import { AcquisitionCancelledError } from './acquisition-costs.js';
+import { DepreciationAssetNotFoundError } from './depreciation-assets.js';
 import { IdempotencyKeyConflictError } from './errors.js';
 import { AcquisitionNotFoundError } from './ownerships.js';
 import { PartyNotFoundError } from './parties.js';
@@ -38,6 +39,22 @@ export class ReviewStateNotAllowedError extends Error {
 
   constructor(readonly supersededAllocationId: string) {
     super(`ADVISOR_CONFIRMED is not allowed for a reason-only supersede of ${supersededAllocationId}`);
+  }
+}
+
+/**
+ * §59J edge case 1 (VC-X-114): a movable part names a building asset (`ASSET_NOT_SEPARATE`), an asset of another
+ * PropertyReference (`ASSET_OTHER_PROPERTY`) or a `VOID` asset (`ASSET_VOID`) (→ 422 at the part's `depreciationAssetId`).
+ */
+export class MovablePartAssetRefusedError extends Error {
+  override readonly name = 'MovablePartAssetRefusedError';
+
+  constructor(
+    readonly reason: 'ASSET_NOT_SEPARATE' | 'ASSET_OTHER_PROPERTY' | 'ASSET_VOID',
+    readonly position: number,
+    readonly depreciationAssetId: string,
+  ) {
+    super(`movableParts[${position}]: ${reason}`);
   }
 }
 
@@ -72,6 +89,9 @@ export function createLandBuildingAllocation(deps: { readonly repository: LandBu
         throw new CurrentAllocationChangedError(outcome.currentAllocationId);
       case 'REVIEW_STATE_NOT_ALLOWED':
         throw new ReviewStateNotAllowedError(outcome.supersededAllocationId);
+      case 'MOVABLE_PART_ASSET':
+        if (outcome.reason === 'NOT_FOUND') throw new DepreciationAssetNotFoundError(outcome.depreciationAssetId);
+        throw new MovablePartAssetRefusedError(outcome.reason, outcome.position, outcome.depreciationAssetId);
     }
   };
 }

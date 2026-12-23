@@ -29,6 +29,15 @@ export interface MovableLinearParameters {
   readonly rounding: BuildingLinearParameters['rounding'];
   /** B9: the GWG of § 6 Abs. 2 EStG is a hint only; the Sammelposten is not modelled. */
   readonly gwgHint: { readonly netThreshold: string; readonly legalBasis: string; readonly sammelposten: boolean };
+  /**
+   * §59J (VC-X-114): a buyer's purchase part of the asset from the land/building allocation. Its life is the buyer's own
+   * statement of the remaining useful life in months (each month basis / months), never the asset's `usefulLifeYears`;
+   * it starts in the month of the buyer's `economicTransferDate`.
+   */
+  readonly purchasePart: {
+    readonly usefulLife: { readonly from: 'PURCHASE_PART_STATEMENT'; readonly unit: 'MONTHS' };
+    readonly start: 'BUYER_ECONOMIC_TRANSFER_MONTH';
+  };
 }
 
 export const AFA_MOVABLE_LINEAR = 'DE_AFA_MOVABLE_LINEAR';
@@ -64,8 +73,11 @@ export const DE_AFA_MOVABLE_LINEAR_V1: RuleVersion<MovableLinearParameters> = {
     end: DE_AFA_BUILDING_LINEAR_V2.parameters.end,
     rounding: DE_AFA_BUILDING_LINEAR_V2.parameters.rounding,
     gwgHint: { netThreshold: '800.00', legalBasis: '§ 9 Abs. 1 S. 3 Nr. 7 S. 2 i. V. m. § 6 Abs. 2 S. 1–3 EStG', sammelposten: false },
+    // §59J (VC-X-114; Entscheidung des Projektinhabers, 2026-12-22, questions 2 and 7): in place before the freeze point.
+    purchasePart: { usefulLife: { from: 'PURCHASE_PART_STATEMENT', unit: 'MONTHS' }, start: 'BUYER_ECONOMIC_TRANSFER_MONTH' },
   },
   source:
     'docs/germany/depreciation.md §5, §6 v0.2 (verified 29.10.2026); verification-checklist B6, B8, B9; phase-8-plan P8-D7; api-design §59B; Prüfbericht 01.11.2026, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01: Fragen 4, 10' +
-    '; in place 2026-12-19: basis.laterItems.addition (api-design §59H, VC-X-101), Steuerrecherche 2026-12-18, S-C1 und S-C2, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-18',
+    '; in place 2026-12-19: basis.laterItems.addition (api-design §59H, VC-X-101), Steuerrecherche 2026-12-18, S-C1 und S-C2, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-18' +
+    '; in place 2026-12-22: purchasePart (api-design §59J, VC-X-114), Steuerrecherche 2026-12-22, S-F1, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-22; Entscheidung des Projektinhabers, 2026-12-22',
 };

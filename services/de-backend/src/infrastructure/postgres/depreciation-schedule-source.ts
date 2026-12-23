@@ -16,7 +16,7 @@ import { capitalizedItemsIn, type CapitalizedSourcesReader } from './capitalized
 import { depreciationSnapshot, readAsset } from './depreciation-asset-reads.js';
 import { purchaseChecksIn } from './depreciation-purchase-checks.js';
 import { currentVersionOf } from './depreciation-schedule-version-reads.js';
-import { comparisonOf } from './land-building-allocation-repository.js';
+import { comparisonOf, movablePartsOf } from './land-building-allocation-repository.js';
 import { fromNumericAmount } from './money-column.js';
 import type { Database } from './schema.js';
 
@@ -188,6 +188,11 @@ export async function readScheduleIn(
     if (current.has(a.acquisition_id)) throw new Error(`two current allocations for acquisition ${a.acquisition_id}`);
     current.add(a.acquisition_id);
   }
+  // §59J (VC-X-114): the current allocations' movable parts (a separate asset's purchase parts, the building's share).
+  const partsOf = await movablePartsOf(
+    trx,
+    allocations.map((a) => a.id),
+  );
   const acquisitions = rows.map((r): ScheduleAcquisition => {
     const allocation = allocations.find((a) => a.acquisition_id === r.id);
     return {
@@ -228,6 +233,7 @@ export async function readScheduleIn(
                 comparison: comparisonOf(allocation),
                 deviationReason: allocation.deviation_reason,
               },
+              movableParts: partsOf.get(allocation.id) ?? [],
             },
     };
   });

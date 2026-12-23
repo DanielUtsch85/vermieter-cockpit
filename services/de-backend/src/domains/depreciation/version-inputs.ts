@@ -248,12 +248,13 @@ function itemComponent(w: ItemWork, position: number, horizon: number, pools: Ma
       poolKey: pools.get(p) ?? p.poolKey,
       fractions: fractionsOf(p.fractionAt, p.firstMonth, horizon),
     }));
+  const part = w.purchasePart;
   return {
     componentId: w.componentId,
-    kind: 'CAPITALIZED_ITEM',
+    kind: part === undefined ? 'CAPITALIZED_ITEM' : 'PURCHASE_PART',
     position,
     computable: w.computable && w.parts.every((p) => p.rate !== null && p.partReasons.length === 0),
-    basis: item === null ? 0n : centsOf(item.lineAmount),
+    basis: part !== undefined ? (part.basis === null ? 0n : centsOf(part.basis)) : item === null ? 0n : centsOf(item.lineAmount),
     start: {
       date: w.startDate,
       dateSource: w.startDateSource,
@@ -296,6 +297,21 @@ function itemComponent(w: ItemWork, position: number, horizon: number, pools: Ma
               ? {}
               : { loan: { ...item.loan }, constructionPeriodInterestId: item.constructionPeriodInterestId ?? null }),
           },
+    // §59J: the purchase part's facts, only on one (no key on any other component).
+    ...(part === undefined
+      ? {}
+      : {
+          purchasePart: {
+            acquisitionId: part.acquisitionId,
+            allocationId: part.allocationId,
+            allocationReviewState: part.allocationReviewState,
+            purchasePrice: centsOf(part.purchasePrice),
+            totalAllocableAmount: centsOf(part.totalAllocableAmount),
+            amount: centsOf(part.amount),
+            remainingUsefulLifeMonths: part.remainingUsefulLifeMonths,
+            remainingUsefulLifeBasis: part.remainingUsefulLifeBasis,
+          },
+        }),
     parts,
   };
 }
