@@ -127,7 +127,15 @@ export type {
   PlausibilitySubject,
 } from './allocation-plausibility.js';
 export { fromCents, largestRemainder, planOwnerAllocation, toCents } from './owner-allocation.js';
-export type { AllocationBasis, AllocationTotals, OwnerAllocationInput, OwnerAllocationPlan, OwnerAllocationSource, OwnerPart } from './owner-allocation.js';
+export type {
+  AllocationBasis,
+  AllocationMovablePart,
+  AllocationTotals,
+  OwnerAllocationInput,
+  OwnerAllocationPlan,
+  OwnerAllocationSource,
+  OwnerPart,
+} from './owner-allocation.js';
 export { BUILDING_COST_REASONS, NO_RULE_COST_CLASSIFICATION, buildingAcquisitionCost, buildingCostReasonDetails, treatCost } from './building-cost.js';
 export type {
   BasisAcquisition,
