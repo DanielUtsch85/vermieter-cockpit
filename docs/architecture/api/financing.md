@@ -991,6 +991,7 @@ Code PR #585, stacked on #584 (VC-X-121, both change `ui/financing`); paths rela
 8. **Tests.** `api/loan-commands.test.ts` (test 1 at the client), `financing/loan-commands.test.ts` (tests 4–6 as pure functions), `ui/financing/financing-f4.test.tsx` (tests 1–6 in the area), `ui/label-prototype.test.ts` (the neutral fallback), `api/loans.test.ts` and `gate/backend-pin.test.ts` (rule 7), and the browser walk `e2e/finanzierung-korrektur.spec.ts` (test 8) on its own Realm K, seeded in `e2e/stack.ts` (`seedCorrections`).
 9. **Mutations** 1–4 and 6–8, each applied alone on a copy, each turned a test red; mutation 5 belongs to code PR 2.
 10. **Deviation:** none from rules 1–5 and 7–9.
+11. **The later entry (rule 4, review of #585).** `409 TERMS_NOT_LAST` and `ALLOCATION_NOT_LAST` read the list again, which moves „Ungültig setzen“ to the later entry and with it the action that was refused. So `TermsTab` and `AllocationTab` keep the answer above the list and name the later entry from the list read again by its start, linked to it (`laterTermsId`, `laterAllocationSetId`; `laterIdOf` in `command-parts.tsx`): „Nicht ungültig gesetzt. Inzwischen gibt es eine spätere Periode, ab {Datum}; nur die letzte gültige lässt sich ungültig setzen.“ (the same for „Zuordnung“). While the later entry is not yet in the list, the action's own text stays as before. `financing-f4.test.tsx` pins both.
 
 ---
 
