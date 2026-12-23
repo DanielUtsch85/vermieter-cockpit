@@ -261,6 +261,89 @@ GET /api/v1/acquisitions/{acquisitionId}/owner-allocation
   - a **property test** over random fractions (up to 20 owners, denominators up to 10 000) and random amounts (0 to 10¹⁵ cents): every part ≥ 0, every column sums exactly, each per-owner total equals its parts, and every part is within one cent of `A × w_i`.
 - Docs: data-model §61 names this read as the acquisition-side application of its rule.
 
+### Amendment: the movable parts of §59J (VC-X-120, specified: no migration)
+
+**Status:** specified, open questions pending (below). Not built. The item came from the review of #574 (§59J "As implemented" 10 (g); backlog VC-X-120). The project owner set the order on 2026-12-23: this spec after the code PR of VC-X-119 (#577).
+
+**What it amends:** this section's "Amounts distributed", "Totals are derived", "Response", "Snapshot" and "Tests". **Unchanged guarantees:** every figure of the read for an Acquisition whose current allocation has no movable part (the answer byte for byte, under open question 2's proposal); the weights and the largest-remainder rule (P2-D10, F4); the basis rules and the three status answers; Realm isolation; the read stores and changes nothing; every tax figure (the part's AfA is computed in the separate asset's schedule, §59J, and nothing tax-relevant reads this route); §27.3's sum rule (land + building + parts = total, migration 0086).
+
+#### The decided basis (verbatim)
+
+The project owner on 2026-12-23, on the order of work: „#575 mergen, Code-PR VC-X-119 (Go gegeben), VC-X-118 parallel, dann Spec VC-X-120.“ The owner's inclination for the rule, given as a proposal and **not as a decision**:
+
+> Die Aufteilung je Eigentümer (§27.4) zeigt Boden, Gebäude und jeden beweglichen Anteil je Eigentümer nach erworbenem Anteil, dieselbe Verteilung wie beim Gebäude, und ihre Summe ist wieder die Summe von §27.3. Ohne beweglichen Anteil byte-gleich wie heute.
+
+The rule below follows that inclination; the open questions are the owner's to decide.
+
+#### As the code stands (main f6fdf6b; paths relative to `services/de-backend/src/`)
+
+- `infrastructure/postgres/owner-allocation-source.ts` reads the current allocation (`superseded_at IS NULL`) with its `land_amount` and `building_amount` only; the movable parts of migration 0086 (`land_building_allocation_movable_part`) are not read.
+- `domains/acquisition/owner-allocation.ts` splits `landAmount` and `buildingAmount` by the weights (largest remainder) and derives each owner's `totalAllocableAmount` as `land_i + building_i`; the totals' `totalAllocableAmount` is `landAmount + buildingAmount`.
+- `api/owner-allocation.ts` writes those fields. So with a part `K` on the allocation, both `totalAllocableAmount`s read `K` lower than §27.3's `totalAllocableAmount`, and no owner's share of `K` appears.
+
+#### The rule (proposal)
+
+1. **Read:** the snapshot (the same `REPEATABLE READ READ ONLY` transaction) also reads the current allocation's movable parts in `position` order: `position`, `depreciationAssetId`, `amount`. A superseded allocation's parts are never read.
+2. **Distributed:** each part's `amount` separately, by the same weights and the same largest-remainder rule as `landAmount` and `buildingAmount` (the buyers by acquired share, §28.1A). One part's cents never move to another.
+3. **Derived, never distributed (F4b):** an owner's `totalAllocableAmount` is `land_i + building_i + Σ part_i` over the parts. The totals' `totalAllocableAmount` is `landAmount + buildingAmount + Σ amount`, which equals §27.3's `totalAllocableAmount` by its sum rule (open question 3). Every column of `owners` still sums to `totals`.
+4. **Response (open question 1):** each owner and `totals` gain `movableParts`, a list in `position` order of `{ position, depreciationAssetId, amount }` (Money), the owner's share of that part or, in `totals`, the part's whole amount.
+5. **Without a part (open question 2):** `movableParts` is **absent** in `owners` and `totals` when the current allocation has no movable part, and when there is no allocation (where land and building stay `null` as today). The answer is then byte for byte the answer of today.
+
+#### Edge cases (proposal)
+
+1. **No allocation:** as today; `landAmount`, `buildingAmount`, `totalAllocableAmount` `null`; no `movableParts`.
+2. **An allocation without parts:** byte for byte as today.
+3. **One part** (§59J's S-F1 case: 600.00 of the price for C's part of the kitchen, C the sole buyer): C carries 600.00, and `totalAllocableAmount` is §27.3's.
+4. **Several parts (up to 10):** each split on its own; the owner's total is the sum of the owner's parts; a cent that the largest-remainder rule gives an owner in one part is not offset in another.
+5. **A part of one cent among three buyers:** one owner carries it (largest remainder, ties by `ownerPartyId`), the others 0.00; every part ≥ 0.
+6. **A superseded allocation with parts, the current one without:** no `movableParts` (only the current allocation counts, as for land and building).
+7. **`DRAFT` (`PROVISIONAL`):** the same split as a preview.
+
+#### Effect on existing clients and tests
+
+- The cockpit does not read this route. An API client reading `totalAllocableAmount` for an Acquisition with a part sees §27.3's total instead of land + building (a correction; no part could be entered before migration 0086).
+- Existing tests of §27.4 stay green unchanged (none has a part). The e2e and inventory: no new route, no new query parameter.
+
+#### Tests the implementation needs
+
+1. The S-F1 case: one buyer, one part; the owner's and the totals' `totalAllocableAmount` equal §27.3's.
+2. Three owners with weights `3/7, 3/7, 1/7` and two parts (0.01 and 1.00): each part split on its own; per-owner identity `land + building + Σ parts = totalAllocableAmount`; every column sums.
+3. The **property test** of this section gains 0–10 random parts: every part ≥ 0, every column sums exactly, each per-owner total equals its parts, each part within one cent of `A × w_i`, and the totals' `totalAllocableAmount` equals land + building + Σ parts.
+4. **Byte for byte without parts:** the JSON answer of an Acquisition without parts (with and without an allocation) equals the answer before the change (a stored expectation).
+5. A superseded allocation's parts are not read (counter-check: the current allocation's are).
+6. The snapshot: the parts come from the same transaction as the allocation (a part of a newer allocation committed while the read waits is not seen, as the existing snapshot test).
+7. Realm isolation unchanged.
+
+#### Mutations
+
+Each applied alone must turn a test red:
+
+1. the parts left out of the owner's `totalAllocableAmount`;
+2. the parts distributed as one sum instead of each part on its own;
+3. `movableParts: []` written without parts (test 4 turns red);
+4. the parts of a superseded allocation read;
+5. the parts in `depreciationAssetId` order instead of `position` order.
+
+#### Migration
+
+None (a read; the table of migration 0086 is read as it is).
+
+#### Release note
+
+One line under "Changed" in `CHANGELOG.md` with the code: the allocation per owner shows the movable parts and the full total.
+
+#### Open questions
+
+1. **The shape of a part in the answer.**
+   - **Proposal:** a list `movableParts` per owner and in `totals`, each `{ position, depreciationAssetId, amount }`, in `position` order. Each part's share is visible, as land and building are, and it carries the keys §27.3's answer uses.
+   - **Alternative:** one sum `movablePartsAmount` per owner. Smaller, but the split of each part is not visible, and the sum would have to be distributed or derived (F4b says derived).
+2. **Without a part: key absent, or `movableParts: []`?**
+   - **Proposal:** absent, so the answer without a part stays byte for byte as today (the owner's inclination).
+   - **Alternative:** always present, `[]` without parts, as every answer of §27.3 carries `movableParts` (§59J "As implemented" 2). More uniform, but every answer of this route changes.
+3. **`totalAllocableAmount` with the parts?**
+   - **Proposal:** yes: land + building + Σ parts, per owner and in `totals`, so it equals §27.3's total (the owner's inclination: „ihre Summe ist wieder die Summe von §27.3“).
+   - **Alternative:** it stays land + building, and a new field carries the full total. No figure of today changes meaning, but the field's name keeps meaning something other than §27.3's field of the same name.
+
 ---
 
 # 28. Acquisition Confirmation
