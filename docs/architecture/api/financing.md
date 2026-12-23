@@ -5,6 +5,7 @@ Part of the API design, split out of [`api-design.md`](../api-design.md) (Etappe
 | Section | Title |
 |---|---|
 | [§41](#41-loan-api) | Loan API |
+| [§41, amendment of 2026-12-23](#amendment-of-2026-12-23-the-cockpits-step-f4-correction-and-closing-vc-x-124-decided-no-migration) | The cockpit's step F4, correction and closing (VC-X-124, decided) |
 | [§42](#42-create-loan) | Create Loan |
 | [§43](#43-loan-terms) | Loan Terms |
 | [§44](#44-loan-allocation) | Loan Allocation |
@@ -822,6 +823,159 @@ Decision P3-D7 of `docs/development/phase-3-plan.md`. A Loan ends by `close`: re
   - the error mapping;
   - `closing` in the remaining-debt read;
   - the schedule's `CLOSED`.
+
+## Amendment of 2026-12-23: the cockpit's step F4, correction and closing (VC-X-124, decided: no migration)
+
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-23: questions 1–6 as proposed, with the go for the ui-guide passage in the version of 05a77d7; below). Not built; two code PRs, each with its own go to start and to merge. A cockpit specification: the backend of §41.1, §41.2, §41.3, §41.6, §41.7 and §58E Part 3 (`taxation.md`) is built and unchanged; this section says how the cockpit's area „Finanzierung“ offers its corrections and its closing (step F4 of Issue #409). The passage for `docs/development/ui-guide.md` §6.8 („Wie gebaut (Schritt F4)“) is part of this pull request, with the project owner's go in the version of 05a77d7 (question 5, below).
+
+**What it adds:** in the cockpit only: correcting a Loan (`amend`), closing it (`close`), voiding it (`void`); voiding the last terms period and the last allocation set; voiding a bank confirmation; reading, recording and withdrawing the tax confirmation of an allocation set. **Unchanged guarantees:** every route, field, status and error answer of the backend (only the type contract `client-contract.ts` gains the input and answer types of routes the backend already has, by exporting their schemas, which Issue #409 allows: „Keine Backend-Änderung außer `export` für Typen“); nothing is deleted or overwritten (§41: void and append, never edit); no figure is computed in the cockpit; the construction-period interest is **not** part of F4 (owner, 2026-12-23: since #548 its create and confirm are locked); Realm isolation.
+
+#### The decided basis (verbatim)
+
+The project owner on 2026-12-23:
+
+> Go für **Schritt F4 der Finanzierung zuerst**, dann Kautionen.
+>
+> Gründe: Finanzierung ist der angefangene P1-Bereich; F1 bis F3 sind gebaut, und ein Bereich ohne Korrektur und Abschluss ist für den Produktivstart nicht fertig. Wer sich beim Anlegen vertippt, muss `amend` und `void` in der Oberfläche haben, nicht nur in der API. Die Steuerbestätigung einer Zuordnung aus F4 wirkt zudem in die Steuerjahressicht. Kautionen hat im Cockpit heute nichts, und die P1-Reihenfolge stellt es ohnehin hinter die Finanzierung; ein zweiter halbfertiger Bereich hilft niemandem.
+>
+> Zum Umfang von F4 nach Issue #409: `amend`, `close`, `void` des Darlehens, `void` einer Konditionsperiode und einer Zuordnung, jeweils mit Rückfrage und Pflichtgrund; Steuerbestätigungen einer Zuordnung lesen und erfassen; Bankbestätigung ungültig setzen (ui-guide §6.8 verweist darauf). **Nicht** in F4: die Unterseite Bauzeitzinsen. Seit #548 ist das Anlegen und Bestätigen gesperrt, eine Oberfläche dafür wäre eine Seite ohne Funktion; bestehende Nachweise, falls je welche existieren, bleiben API-Sache. Sprache nach ui-guide §4.4: „Ungültig setzen“, „Zeitraum beenden“, „Korrigieren“, nie „Löschen“.
+>
+> Spec-PR wie üblich mit offenen Fragen; der ui-guide-Abschnitt braucht mein Go auf dem Spec-PR. Danach ohne weiteres Nachfragen der Spec-PR für Kautionen.
+
+Issue #409, step F4: „`amend`, `close`, `void` des Darlehens, `void` einer Periode oder Zuordnung, jeweils mit Rückfrage und Pflichtgrund; Steuerbestätigung einer Zuordnung (`tax-confirmations`) lesen und erfassen.“
+
+#### As the code stands (main 14936b5)
+
+Backend (`services/de-backend/src/api/`), unchanged since the cockpit's pin 5814835 for these files:
+
+| Action | Route | Body | Checks and refusals (in order) |
+|---|---|---|---|
+| Correct the Loan | `POST /loans/{loanId}/amend` (`loans.ts:235`, §41.1) | any of `lenderPartyId`, `borrowerPartyIds`, `maturityDate`, `contractNumber`, `sourceReferences`, `notes`; **no reason field**; `principalOriginal`, `startDate`, `disbursementDate`, `acquisitionId` `400 NOT_AMENDABLE` | `404`; `409 LOAN_NOT_ACTIVE`; `400 LENDER_IS_BORROWER`, `NOT_AFTER_DISBURSEMENT`; equal values `200` no-op; Party `404`, `422 PARTY_INACTIVE`; `412` |
+| Void the Loan | `POST /loans/{loanId}/void` (`loans.ts:262`) | `{ reason }` 1–500 | VOID `200` no-op; `409 LOAN_CLOSED`; `409 LOAN_HAS_SPLITS { transactionIds }` (any split, reversals included); `409 LOAN_REFINANCES { loanIds }`; `412` |
+| Close the Loan | `POST /loans/{loanId}/close` (`loans.ts:285`, §41.7) | `closingDate`, `reason` `REPAID`\|`REFINANCED`\|`OTHER`, `refinancedByLoanId` (only and required for `REFINANCED`, not its own id), `closingNote` 1–500 (required for `OTHER`) | `404`; same values `200` no-op, else `409 LOAN_NOT_ACTIVE`; `422 CLOSING_BEFORE_DEBT { debtFrom }`; successor `404`, `422 REFINANCING_LOAN_NOT_ACTIVE`; `409 SPLITS_AFTER_CLOSING { transactionIds }`; REPAID only `409 REMAINING_DEBT_NOT_ZERO { actual }`; `412` |
+| Void a terms period | `POST /loans/{loanId}/terms/{termsId}/void` (`loan-terms.ts:159`, §41.2) | `{ reason }` | `404`; VOID `200`; `409 LOAN_NOT_ACTIVE`; `409 TERMS_NOT_LAST { laterTermsId }`; `412` |
+| Void an allocation set | `POST /loans/{loanId}/allocations/{allocationSetId}/void` (`loan-allocations.ts:232`, §41.3) | `{ reason }` | as terms, `409 ALLOCATION_NOT_LAST { laterAllocationSetId }` |
+| Void a bank confirmation | `POST /loans/{loanId}/balance-statements/{statementId}/void` (`loan-debt.ts:114`, §41.6) | `{ reason }` | `404`; VOID `200`; Loan VOID `409 LOAN_NOT_ACTIVE`; `412`; allowed on a CLOSED Loan |
+| Tax confirmations | `GET`, `POST` and `POST …/{confirmationId}/withdraw` under `/loans/{loanId}/allocations/{allocationSetId}/tax-confirmations` (`tax-statements.ts`, `taxation.md` §58E Part 3) | confirm `{ reason, advisorPartyId? }`; withdraw `{ reason }` | confirm: `404`s, `409 NOTHING_TO_CONFIRM { cause }` (`LOAN_VOID`, `SET_VOID`, `NOT_PURCHASE_PRICE`, `SINGLE_ENTRY`), an ACTIVE one `200` no-op, else `201`; withdraw: `404`, WITHDRAWN `200`, `412` |
+
+If-Match is optional on every command (a missing header is no check; a mismatch `412 VERSION_CONFLICT`); list items carry `version`, no ETag. Only the confirm reads an `Idempotency-Key`. A tax confirmation applies only to a **multi-entry `PURCHASE_PRICE`** set; it makes the item flag `LOAN_ALLOCATION_BY_PURCHASE_PRICE_TO_VERIFY` informative in the tax-year view, so the year can become `final`; it changes no figure.
+
+Cockpit (`webapps/cockpit/src/`):
+
+- None of these routes is called; `api/loans.test.ts:247` pins that („the F4 routes are not used yet“). `getLoan` returns the Loan's ETag „for the commands of F4“ (`api/loans.ts:65`).
+- The views already show the results: „Ungültig gesetzt“ with the reason on the Loan (`ui/financing/LoanDetail.tsx:150-164`), terms, sets and statements; „Abgeschlossen“ with `closingReasonText` (`financing-labels.ts:56-62`). Hints already promise voiding: „…lässt sich nur als letzte ungültig setzen und neu erfassen“ (`TermsTab.tsx:356`, `AllocationTab.tsx:395`), „Ein falsch erfasstes Darlehen wird ungültig gesetzt und neu erfasst“ (`LoanCreate.tsx:472`).
+- The cockpit creates only `MANUAL` sets (`financing/loan-draft.ts:313`), so a set that takes a tax confirmation exists only when it was created through the API; the tax-year view is not in the cockpit.
+- `useIntentCommand` (`ui/financing/form-parts.tsx:30`) is for creates with an Idempotency-Key, without If-Match. The precedent of a void with a required reason, a confirmation step and If-Match with 412 is „Zuordnung aufheben“ in `ui/rent/MreActions.tsx` (`useCommand` of `ui/rent/use-command.ts`, `ConfirmStep`).
+- `financingRefusalText` knows only `LOAN_NOT_ACTIVE` among the 409 reasons (`financing-labels.ts:174-177`); any other 409 falls to the text „derselbe Vorgang wurde schon mit anderen Angaben gesendet“ (`:200`), which is wrong for every refusal of F4.
+- `client-contract.ts` has no type for the amend, close and void bodies (non-exported in `loans.ts:96/112/114`, `loan-terms.ts:96`, `loan-allocations.ts:171`, `loan-debt.ts:46`) nor for the tax confirmation (`tax-statements.ts:59-60`; `confirmationDto` is exported; the name `confirmBody` is taken by the rent import, `client-contract.ts:26`).
+- ui-guide §6.8 ends with „Ungültig setzen kommt mit Schritt F4.“ (line 419); §4.4 line 132: „„Ungültig setzen“, „Zeitraum beenden“, „Zuordnung aufheben“, „Stornieren“ und „Korrigieren“ nicht als einheitliches „Löschen“ übersetzen.“
+
+#### The rule (decided)
+
+1. **One pattern for every command (open question 1).** Each action is a button that opens its form in place; the form ends in `ConfirmStep` („Rückfrage“) quoting what will be sent, the reason as „Grund: „…““; nothing is sent before „Ja, …“. Every command sends **If-Match**: the Loan's ETag for the Loan's commands, `ifMatchForVersion(item.version)` for a period, set, statement or confirmation. The one exception is recording a tax confirmation: its route reads no If-Match and there is no version yet (`tax-statements.ts:167-184`); it sends an Idempotency-Key instead (rule 6). On `412`: „Das wurde seit dem Laden geändert. Es wurde nichts gesendet.“ with „Aktuellen Stand laden“; the draft (reason, fields) is kept and the user decides again (ui-guide §7.3). On every other refusal the view reads again and shows the reason's text (rule 8). A `200` no-op is reported as „Bereits so erfasst.“ No success toast; the changed row is the confirmation (§4.4).
+2. **The reason (open question 2).** Every void and the withdraw of a confirmation need a reason: one field „Grund“ (required, 1–500 characters, trimmed; checked in the form as `checkReason` does in `ui/rent/DecisionActions.tsx`). The close takes its reason as the backend does: the choice „Zurückgezahlt“ / „Umgeschuldet“ / „Sonstiges“, with „Bemerkung“ required for „Sonstiges“ (`closingNote`). **The correction has no reason field**: the backend has none (§41.1), and a field the backend does not store would be a promise DE does not keep; the Rückfrage lists the changed values „vorher → nachher“.
+3. **Überblick, the Loan's actions** (only while the Loan is `ACTIVE`; open question 3):
+   - **„Korrigieren“**: the fields that may change (Kreditgeber, Darlehensnehmer, Laufzeitende, Vertragsnummer, Quellen, Notizen), prefilled; the fixed fields (Betrag, Beginn, Auszahlung, Erwerb) shown read-only with „Nicht änderbar: Darlehen ungültig setzen und neu erfassen.“ Only changed fields are sent; with none changed, „Nichts geändert.“ and nothing is sent.
+   - **„Darlehen abschließen“**: Abschlusstag, Grund, for „Umgeschuldet“ the successor chosen from the Realm's `ACTIVE` Loans (`GET /loans?status=ACTIVE`, the Loan itself left out), for „Sonstiges“ the Bemerkung. Below: „Nach dem Abschluss nimmt das Darlehen keine Konditionen und Zuordnungen mehr an; die Restschuld ist ab dem Folgetag 0,00 €.“
+   - **„Ungültig setzen“**: the reason; the warning „Ein ungültiges Darlehen zählt nirgends mehr. Es lässt sich nicht zurücknehmen.“ Refused with `LOAN_HAS_SPLITS`: the text names the bookings with links („Das Darlehen ist in 3 Buchungen zugeordnet. Zuerst die Zuordnung in diesen Buchungen ändern oder das Darlehen korrigieren.“).
+   - A `CLOSED` Loan offers none of the three; its successor appears as a link „Nachfolgedarlehen: {Name}“ instead of the id under „Technische Angaben“.
+4. **Konditionen and Zuordnung: „Ungültig setzen“ only on the last `VALID` period or set** (§41.2, §41.3), only while the Loan is `ACTIVE`; the hint below the form stays (it already says so). `409 TERMS_NOT_LAST` / `ALLOCATION_NOT_LAST` (a later one appeared meanwhile) reads again and names the later one.
+5. **Bankbestätigungen: „Ungültig setzen“** on each `VALID` statement, also on a `CLOSED` Loan (§41.7), with the reason; ui-guide §6.8's sentence „Ungültig setzen kommt mit Schritt F4.“ becomes true.
+6. **Tax confirmation of a set (open question 4).** In Zuordnung, on each **multi-entry `PURCHASE_PRICE`** set only (for every other set nothing is shown; DE needs no confirmation there):
+   - **reading:** `GET …/tax-confirmations` when the set is shown; the ACTIVE one as „Steuerlich bestätigt am {Datum}: {Grund}“ with the advisor's name when `advisorPartyId` is set; withdrawn ones under „Frühere Bestätigungen“;
+   - **„Steuerlich bestätigen“** (none ACTIVE, the set `VALID`, the Loan not `VOID`): Grund (required), optional „Steuerberater“ (a Party of the Realm), the hint „Ihre eigene Angabe: Der Kaufpreisschlüssel dieses Satzes gibt die Nutzung und die steuerliche Zuordnung der Zinsen wieder. DE prüft das nicht.“, with an Idempotency-Key per intent (`useIntentCommand`'s rule: „Erneut senden“ reuses it);
+   - **„Bestätigung zurückziehen“** with a reason and If-Match;
+   - no text says „schriftlich“; the label is „Steuerlich bestätigt“, never „vom Steuerberater bestätigt“ unless an advisor is named (then „Steuerberater: {Name}“ beside it).
+7. **Contract and pin.** `client-contract.ts` gains the input types `AmendLoanInputDto`, `CloseLoanInputDto`, `VoidInputDto` (one reason-only type, the void bodies are equal), `TaxConfirmationDto`, `CreateTaxConfirmationInputDto` (alias, no clash with the rent import); the backend exports the schemas, nothing else. The pin stays (no backend change); `USED_ROUTES` gains the nine routes; `api/loans.test.ts`'s counter-check is replaced by a positive list.
+8. **Refusal texts** (`financing-labels.ts`, rule 6 of §7.4): one German text per new reason, with its details: `LOAN_CLOSED`, `LOAN_HAS_SPLITS` (links), `LOAN_REFINANCES` (links), `TERMS_NOT_LAST`, `ALLOCATION_NOT_LAST`, `SPLITS_AFTER_CLOSING` (links), `REMAINING_DEBT_NOT_ZERO` („Restschuld am Abschlusstag laut Buchungen: {actual}. Zurückgezahlt geht erst bei 0,00 €.“), `NOTHING_TO_CONFIRM` per cause, `CLOSING_BEFORE_DEBT`, `REFINANCING_LOAN_NOT_ACTIVE`, `PARTY_INACTIVE`, `NOT_AMENDABLE`, `SELF_REFERENCE`; the fallback for an unknown 409 reason becomes neutral („Der Vorgang wurde abgelehnt ({reason}). Bitte die Seite neu laden.“).
+9. **Words** (ui-guide §4.4): „Ungültig setzen“, „Korrigieren“, „Darlehen abschließen“, „Steuerlich bestätigen“, „Bestätigung zurückziehen“; never „Löschen“. „Zeitraum beenden“ is not used in F4 (no F4 action ends a period without voiding it).
+
+#### Edge cases (decided)
+
+1. A Loan voided or closed meanwhile (`409 LOAN_NOT_ACTIVE`, `LOAN_CLOSED`): read again; the actions disappear with the status.
+2. Close with `REPAID` while bookings are missing: `REMAINING_DEBT_NOT_ZERO` shows `actual`; the user books the missing payments or chooses another reason.
+3. The successor list is empty: „Umgeschuldet“ shows „Zuerst das neue Darlehen anlegen.“ with a link to „Darlehen anlegen“.
+4. A correction that names an inactive Party: `422 PARTY_INACTIVE` at the field.
+5. The last period voided leaves none: the Loan shows the existing text for a Loan without terms (F1).
+6. A tax confirmation on a set voided later: the confirmation stays listed (withdraw still possible, §58E); the set shows „Ungültig gesetzt“.
+7. A `200` no-op after a stale page (the same values, the same reason): „Bereits so erfasst.“, the view reads again.
+8. 390 px: every form in one column, the Rückfrage below the form, no side scroll.
+
+#### Effect on existing clients and tests
+
+- Backend: only `export` of seven schemas; no behaviour, no golden moves. `client-contract.ts` gains types; its type test runs on them.
+- Cockpit: `api/loans.test.ts:239-258` changes (the counter-check becomes the positive list); the area's existing tests stay green; fixtures gain nothing (the DTOs already carry `status`, `voidedAt`, `voidReason`, the closing fields and `version`).
+
+#### Tests the implementation needs
+
+1. Per command: the exact request (path, body, `If-Match` from the ETag or `version`), nothing sent before „Ja“, the reason required (empty and 501 characters refused in the form), the `200` no-op text.
+2. `412`: the draft kept, „Aktuellen Stand laden“ reads again, nothing re-sent by itself.
+3. Each refusal of rule 8 shows its text with its details (links for `transactionIds`, `loanIds`); the neutral fallback for an unknown reason.
+4. The correction: only changed fields sent; no change → nothing sent; the fixed fields not editable.
+5. The close: `refinancedByLoanId` only with „Umgeschuldet“, the Loan itself not in the list; `closingNote` required with „Sonstiges“.
+6. Void of terms and sets offered only on the last `VALID` one and only while `ACTIVE`; statements also on `CLOSED`.
+7. Tax confirmation: shown only for a multi-entry `PURCHASE_PRICE` set; the Idempotency-Key reused on „Erneut senden“; withdraw with If-Match; no text contains „schriftlich“.
+8. The browser walk (`browser-e2e`, a new file beside `durchstich.spec.ts`, which is at its size limit): correct a Loan, void the last period, close a Loan with „Zurückgezahlt“ refused and then „Sonstiges“, void a statement.
+
+#### Mutations
+
+Each applied alone must turn a test red:
+
+1. a command other than recording a tax confirmation sent without If-Match;
+2. a void sent with an empty reason;
+3. the correction sending unchanged fields;
+4. „Ungültig setzen“ offered on a period that is not the last;
+5. the tax confirmation offered on a `MANUAL` set;
+6. `refinancedByLoanId` sent with „Zurückgezahlt“;
+7. an unknown 409 reason shown with the „anderen Angaben“ text;
+8. a command sent before the Rückfrage's „Ja“.
+
+#### Migration
+
+None (cockpit only; the backend exports types).
+
+#### Release note
+
+With the code, one line under "Added" in `CHANGELOG.md`: Im Cockpit lassen sich Darlehen korrigieren, abschließen und ungültig setzen, die letzte Konditionsperiode, die letzte Zuordnung und Bankbestätigungen ungültig setzen und Zuordnungen nach Kaufpreisen steuerlich bestätigen.
+
+#### Open questions (decided below)
+
+1. **The pattern.**
+   - **Proposal:** the form in place with `ConfirmStep`, If-Match always (also where the backend would accept none), 412 keeps the draft, as rule 1 („Zuordnung aufheben“ of the area Mieten is the model).
+   - **Alternative:** a modal dialog per action. ui-guide has no modal pattern so far; the area would differ from Mieten and Buchungen.
+2. **The correction without a reason.**
+   - **Proposal:** no reason field (the backend stores none); the Rückfrage shows „vorher → nachher“; the AuditRecord keeps the change.
+   - **Alternative A:** a required „Grund“ written into `notes`. It would mix the Loan's notes with the history and overwrite them.
+   - **Alternative B:** a backend change (a `reason` on `amend`): outside F4 („Keine Backend-Änderung außer `export` für Typen“), a spec of its own.
+3. **The Loan's actions and the word for closing.**
+   - **Proposal:** „Korrigieren“, „Darlehen abschließen“, „Ungültig setzen“ on the Überblick, only while `ACTIVE`; „Darlehen abschließen“ fits the status „Abgeschlossen“ the area shows.
+   - **Alternative:** „Zeitraum beenden“ for the close, as §4.4 lists it; it reads as ending a period, not as closing a Loan with a reason.
+4. **The tax confirmation.**
+   - **Proposal:** as rule 6, shown only on multi-entry `PURCHASE_PRICE` sets (today only from the API), with the hint that it is the user's own statement.
+   - **Alternative:** leave it out of F4 until the cockpit creates `PURCHASE_PRICE` sets or shows the tax-year view; then no set in the cockpit ever shows it, but nothing is offered that has no visible effect.
+5. **Texts and the ui-guide passage.**
+   - **Proposal:** the texts of rules 1–9 and the passage „Wie gebaut (Schritt F4)“ in ui-guide §6.8 of this pull request, with the owner's go here; the sentence „Ungültig setzen kommt mit Schritt F4.“ stays until the code PR, which updates it.
+   - **Alternative:** other wording given by the owner.
+6. **One code PR or two.**
+   - **Proposal:** two: (1) the Loan's actions, the voids of periods, sets and statements (rules 1–5, 7–9); (2) the tax confirmation (rule 6). Each is reviewable alone; (2) touches a tax effect.
+   - **Alternative:** one code PR for all.
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-23)
+
+Questions 1–6 as proposed. The project owner:
+
+> Alle sechs wie vorgeschlagen:
+>
+> 1. **Ablauf:** Formular an Ort und Stelle mit Rückfrage, If-Match immer, 412 behält den Entwurf. Ein Muster für Mieten, Buchungen und Finanzierung; kein Modal.
+> 2. **Korrigieren ohne Grundfeld:** ja. Ein Feld, das das Backend nicht speichert, wäre ein Versprechen ohne Deckung; „vorher → nachher“ in der Rückfrage und der Audit-Eintrag `AMENDED` genügen. Die Notizen bleiben Notizen.
+> 3. **„Darlehen abschließen“**, nur bei laufendem Darlehen. „Zeitraum beenden“ bleibt der Begriff für Perioden und wird in F4 nicht gebraucht; die Spec sagt das richtig.
+> 4. **Steuerbestätigung** nur an Sätzen nach Kaufpreisen mit mehreren Objekten, mit dem Hinweis auf die eigene Angabe. Solche Sätze entstehen heute nur über die API, aber das Cockpit zeigt sie, und was es zeigt, soll es auch bestätigen können.
+> 5. **Texte wie formuliert. Go für den ui-guide-Abschnitt** in der Fassung von 05a77d7.
+> 6. **Zwei Code-PRs**, erst Aktionen und Ungültigsetzen, dann die Steuerbestätigung. Jeder bekommt sein eigenes Go zum Start und zum Merge; das Go zum Start des ersten gebe ich mit dem Merge von #582.
+>
+> Merge von #582 nach „Gut zum Merge“.
+
+So: code PR 1 covers rules 1–5 and 7–9, code PR 2 rule 6; each starts and merges only with its own go.
 
 ---
 
