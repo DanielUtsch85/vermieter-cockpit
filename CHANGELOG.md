@@ -8,6 +8,7 @@ The detailed history of every item is in [`docs/development/backlog.md`](docs/de
 
 ### Added
 
+- Der Wortlaut von § 6f EStG (Kaufpreisaufteilung, Jahressteuergesetz 2026, in Kraft seit 23.12.2026) steht mit Fundstelle in der Dokumentation; die Behandlung in DE ist spezifiziert (Erwerbe mit Kaufvertrag ab dem 23.12.2026), noch nicht gebaut. Keine Zahl ändert sich.
 - Beim Erwerb kann ein Teil des Kaufpreises einer vorhandenen beweglichen Anlage (etwa einer Einbauküche) zugeordnet werden. Dieser Teil mindert die Gebäude-Basis und wird als eigener Anteil des Käufers über die angegebene Restnutzungsdauer (in Monaten) ab dem Erwerbsmonat abgeschrieben. Bestehende Erwerbe und Zahlen ändern sich nicht. (VC-X-114, api-design §59J; migration 0086; `movableParts` on `POST …/land-building-allocation`, a `PURCHASE_PART` component in the asset's schedule. Only in the API, not yet in the cockpit. Since VC-X-119 (api-design §60B, migration 0087) a recorded version can hold such a part; recording it needs stage 3, which stays locked.)
 
 ### Changed

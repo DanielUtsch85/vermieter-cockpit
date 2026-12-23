@@ -8,6 +8,7 @@ Part of the API design, split out of [`api-design.md`](../api-design.md) (Etappe
 | [§28](#28-acquisition-confirmation) | Acquisition Confirmation |
 | [§58N](#58n-recording-the-transfer-of-economic-ownership-vc-x-52-implemented-migration-0067) | Recording the Transfer of Economic Ownership (VC-X-52, implemented: migration 0067) |
 | [§58T](#58t-a-plausibility-warning-on-the-landbuilding-allocation-vc-x-44-implemented-migration-0075) | A Plausibility Warning on the Land/Building Allocation (VC-X-44, implemented: migration 0075) |
+| [§58T, amendment of 2026-12-23](#amendment-of-2026-12-23--6f-estg-the-allocation-regime-by-the-contract-date-vc-x-123-specified-no-migration) | § 6f EStG: the allocation regime by the contract date (VC-X-123, specified) |
 
 ---
 
@@ -175,6 +176,8 @@ Decision P2-D7 of `docs/development/phase-2-plan.md`, with P2-D6 for cancelled A
 ---
 
 ## 27.3 Land/building allocation (VC-2-08, implemented: migration 0023)
+
+> **Amendment of 2026-12-23 (VC-X-123, specified):** the read gains `allocationRegime` (`BFH_CASE_LAW` | `ESTG_6F`, from the Acquisition's `contractDate`, § 52 Abs. 14b EStG) and two informative flags under § 6f EStG: [§58T, amendment of 2026-12-23](#amendment-of-2026-12-23--6f-estg-the-allocation-regime-by-the-contract-date-vc-x-123-specified-no-migration).
 
 Decision P2-D9 of `docs/development/phase-2-plan.md`. The allocation is recorded **as entered** (contract figure, BMF Arbeitshilfe, appraisal or advisor); Phase 2 does not compute the allocable basis from price and costs, since which costs enter it is a tax rule (`germany/taxation.md`, VERIFY, Phase 7). VC-2-09 distributes the current one among the buyers; depreciation (Phase 8) decides which review states it accepts.
 
@@ -798,7 +801,7 @@ Implemented as specified, with the owner's decisions of 2026-11-04 (questions 1�
 
 # 58T. A Plausibility Warning on the Land/Building Allocation (VC-X-44, implemented: migration 0075)
 
-**Status:** **implemented** (VC-X-44, migration 0075, PR #294; below, "As implemented (VC-X-44)"). **Open questions 1–10 decided by the owner on 2026-11-06** (verbatim under "Open questions (decided)" at the end of this section; Entscheidung des Projektinhabers, 2026-11-06): 1–4 and 6–10 as proposed; **5 by the alternative**: an `ADVISOR_CONFIRMED` allocation that deviates is `INFORMATIVE` without a reason, with `details.closedBy: "ADVISOR_CONFIRMED"`, which also settles question 6's trade-off. **The implementation's question 1 decided by the owner on 2026-11-06** (verbatim under "As implemented (VC-X-44)"; Entscheidung des Projektinhabers, 2026-11-06): a supersede that repeats `ADVISOR_CONFIRMED` and changes only the reason is refused with `422 REVIEW_STATE_NOT_ALLOWED` (rule 3; implemented in the follow-up PR #296, no migration). The body below is amended accordingly (rules 3–5, the flags, the example, the tests, the mutations, the release note). Backlog VC-X-44 (report P1), created from the tax review of 2026-11-01, question 17 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01). **Migration:** 0075 (verified at implementation: main 9e2d54b ends at 0074, and no remote branch carries a 0075). Productive AfA recording stays **disabled**; nothing here touches it. The warning never counts as a release: a reason the user records is the user's statement, not a confirmation by the tax advisor, and no unconfirmed tax assumption reads as released by it.
+**Status:** **implemented** (VC-X-44, migration 0075, PR #294; below, "As implemented (VC-X-44)"). **Amended 2026-12-23** (VC-X-123, § 6f EStG, specified, open questions pending): the allocation regime by the contract date and two informative hints (below, "Amendment of 2026-12-23"). **Open questions 1–10 decided by the owner on 2026-11-06** (verbatim under "Open questions (decided)" at the end of this section; Entscheidung des Projektinhabers, 2026-11-06): 1–4 and 6–10 as proposed; **5 by the alternative**: an `ADVISOR_CONFIRMED` allocation that deviates is `INFORMATIVE` without a reason, with `details.closedBy: "ADVISOR_CONFIRMED"`, which also settles question 6's trade-off. **The implementation's question 1 decided by the owner on 2026-11-06** (verbatim under "As implemented (VC-X-44)"; Entscheidung des Projektinhabers, 2026-11-06): a supersede that repeats `ADVISOR_CONFIRMED` and changes only the reason is refused with `422 REVIEW_STATE_NOT_ALLOWED` (rule 3; implemented in the follow-up PR #296, no migration). The body below is amended accordingly (rules 3–5, the flags, the example, the tests, the mutations, the release note). Backlog VC-X-44 (report P1), created from the tax review of 2026-11-01, question 17 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01). **Migration:** 0075 (verified at implementation: main 9e2d54b ends at 0074, and no remote branch carries a 0075). Productive AfA recording stays **disabled**; nothing here touches it. The warning never counts as a release: a reason the user records is the user's statement, not a confirmation by the tax advisor, and no unconfirmed tax assumption reads as released by it.
 
 **What it amends:** §27.3 (the allocation's body, response and "In the database"; one new rule version read by the allocation's route), §59A "Reasons and flags" (two new component flags, one with a level by state), §58C's review table by §59A's carried levels (no new year flag), the export of §58S (the allocation's DTO gains fields, additively), and `domains/tax-rules/`'s registry (one new rule version, pinned). It does **not** amend P8-D3 (`docs/development/phase-8-plan.md`): the allocation stays the user's input and DE does not compute the BMF Arbeitshilfe.
 
@@ -1087,3 +1090,122 @@ The tax research of 2026-12-18 (`docs/germany/steuerrecherche-2026-12-18.md`, S-
 - **The question to the tax advisor** (open question 2's recommended path) is answered; no further question.
 - **Unchanged:** the code, `@1`'s parameters and its pinned hash, including `landShareDeviationVerified: false`. Setting it to `true` changes the hash and is a code change of its own, not part of this documents PR: decided 2026-12-18 as a separate small code PR together with the new `legalBasis` of `DE_ANSCHAFFUNGSNAHE@1` (`owner-decisions.md` §9). There `verified` means „confirmed as a reason to review“ (B4), never a legal tolerance.
 - **Done in place (2026-12-18, the code PR decided the same day):** `landShareDeviationVerified: true`, a change note in `source` („als Prüfanlass bestätigt, keine gesetzliche Toleranz“), the module comment saying what is confirmed; the pin moved explicitly from `7d8049fd…cef5` to `eec408d2…3a2c` (a counter-check rebuilds the former). The threshold `0.10` and `≥` are unchanged; no figure, flag or route changes (`invariant-suite.md` §53B).
+
+## Amendment of 2026-12-23: § 6f EStG, the allocation regime by the contract date (VC-X-123, specified: no migration)
+
+**Status:** specified, open questions pending (below, "Open questions"). Not built. Backlog VC-X-123; VC-X-99 P3 („§ 6f EStG: … erst nach Verkündung“) points to it.
+
+**What it amends:** §27.1's Acquisition read and §27.3's allocation read (one derived field each, additively); §58T rule 4 (two new **informative** flags on the allocation, only on §27.3's read); `domains/tax-rules/`'s registry (one new small rule, pinned). **Unchanged guarantees:** every figure. `DE_LAND_BUILDING_PLAUSIBILITY@1` stays as it is (t = 10 percentage points, both directions, for both regimes); no pin of an existing rule moves; no switch moves; recording stays disabled. The allocation is still recorded as entered and never refused; no new error; the AfA basis, §59A's components and their flags, the tax-year view (§58C) and its finality, a recorded version's inputs and the export's figures stay byte for byte as they are. DE does not judge whether a contract split „die realen Wertverhältnisse … in grundsätzlicher Weise verfehlt“: that is no number, and the hints name the law, they do not apply it.
+
+#### The decided basis (verbatim)
+
+The project owner on 2026-12-23 (the law text is quoted in full in [`docs/germany/estg-6f-jstg-2026.md`](../../germany/estg-6f-jstg-2026.md)):
+
+> **Entscheidung des Projektinhabers, 23.12.2026: § 6f EStG (JStG 2026), P3 aus VC-X-99 wird spezifiziert**
+>
+> **Rechtsgrundlage, am amtlichen Text geprüft:** Jahressteuergesetz 2026 vom 21.12.2026, BGBl. 2026 I Nr. 408, ausgegeben am 22.12.2026. Artikel 3 Nr. 4 fügt § 6f EStG ein („Aufteilung eines Gesamtkaufpreises für ein bebautes Grundstück“). Nr. 6 ersetzt § 9 Abs. 5; Satz 2 erklärt § 6f für Werbungskosten für entsprechend anwendbar, also auch für Vermietung und Verpachtung. Nr. 27 fügt § 52 Abs. 14b ein: § 6f ist „erstmals für bebaute Grundstücke anzuwenden, die auf Grund eines nach dem 22. Dezember 2026 rechtswirksam abgeschlossenen obligatorischen Vertrags oder gleichgestellten Rechtsakts angeschafft wurden“. Artikel 35 Abs. 1: Inkrafttreten am Tag nach der Verkündung, also 23.12.2026. Fundstelle https://www.recht.bund.de/eli/bund/bgbl-1/2026/408, PDF-MD5 `47d938258127d2126dae69e5dfc5afcb`. Artikel 3 enthält sonst nichts für Vermietung oder AfA.
+>
+> **Go für den Spec-PR:** neue Backlog-Zeile mit der nächsten freien Nummer; VC-X-99 P3 verweist auf sie. Ergänzung von §58T und §27.3, Entwurf mit offenen Fragen. Rahmen:
+>
+> 1. **Regime je Erwerb aus dem Vertragsdatum.** Maßgeblich ist allein `contractDate`: bis einschließlich 22.12.2026 `BFH_CASE_LAW`, ab 23.12.2026 `ESTG_6F`. Nie der wirtschaftliche Übergang, nie die Grundbucheintragung. Abgeleitet, nicht gespeichert; ausgegeben auf dem Erwerb (§27) und der Aufteilung (§27.3). Als eigene kleine Regelversion mit Stichtag und Rechtsgrundlage § 52 Abs. 14b, gepinnt wie die anderen Regeln; Name und Form schlägt die Spec vor.
+> 2. **Keine Zahl ändert sich.** `DE_LAND_BUILDING_PLAUSIBILITY@1` bleibt mit t = 10 Prozentpunkten für beide Regime. „In grundsätzlicher Weise verfehlt“ in § 6f Abs. 1 ist keine Zahl; DE urteilt nicht. Kein Pin und kein Schalter bewegt sich.
+> 3. **Zwei informative Hinweise unter `ESTG_6F`,** keine offenen Flags, keine Änderung der Jahresendgültigkeit:
+>    - (a) bei `method` `PURCHASE_CONTRACT`: Die vertragliche Aufteilung ist nach § 6f Abs. 1 der Besteuerung zugrunde zu legen, sofern sie die realen Wertverhältnisse nicht in grundsätzlicher Weise verfehlt und wirtschaftlich haltbar erscheint.
+>    - (b) wenn die Aufteilung von einem `BMF_TOOL`-Vergleichswert um mindestens t abweicht: Nach § 6f Abs. 3 Satz 2 und 3 wird eine von der Arbeitshilfe abweichende Aufteilung nur durch ein Gutachten nachgewiesen, das nach persönlicher Ortsbesichtigung von einem öffentlich bestellten und vereidigten oder nach DIN EN ISO/IEC 17024 zertifizierten Sachverständigen erstellt wurde.
+>
+>    Codes und deutsche Texte schlägt die Spec vor. Die Texte brauchen mein Go, weil sie später in `ui-guide.md` stehen.
+> 4. **Offene Frage für die Spec:** ob `APPRAISAL` zwei Angaben bekommt (Ortsbesichtigung ja/nein, Qualifikation des Sachverständigen) oder `sourceReferences` reicht. Meine Neigung, als Vorschlag: vorerst `sourceReferences`; Felder erst, wenn die Fachperson sagt, dass DE den Nachweis prüfen soll.
+> 5. **Abnahmetest, vom Projektinhaber vorgegeben:** zwei Erwerbe mit Verträgen vom 22.12.2026 und vom 23.12.2026, beide mit wirtschaftlichem Übergang am 15.01.2027, gleiche Aufteilung, gleicher Vergleichswert. Der erste `BFH_CASE_LAW` ohne die neuen Hinweise, der zweite `ESTG_6F` mit ihnen; alle Beträge identisch. Rand: Vertrag genau am 22.12.2026 ist altes Recht.
+> 6. **Dokumente:** die drei Vorschriften (§ 6f, § 9 Abs. 5 Satz 2, § 52 Abs. 14b) im Wortlaut mit Fundstelle nach `docs/germany/` (Gesetzestext, keine personenbezogenen Daten). In `beratungsfragen.md` die Frage zu § 6f von „nicht verkündet“ auf „verkündet am 22.12.2026, in Kraft seit 23.12.2026“ setzen und für die nächste Beraterrunde schärfen: Gilt bei Verträgen ab 23.12.2026 die vertragliche Aufteilung nach Abs. 1 vorrangig; wann greift die Arbeitshilfe nach Abs. 3 Satz 1; ist ein Gutachten nötig, wenn der Vertrag von der Arbeitshilfe abweicht? Antwort wie bisher mündlich zum Dokument mit Prüfsumme. `verification-checklist.md` ergänzen, CHANGELOG unter Unreleased.
+>
+> Merge des Spec-PR nach Entscheidung der offenen Fragen und „Gut zum Merge“ auf dem Stand.
+
+The law text was checked against the official PDF on 2026-12-23: its MD5 is the one given above; Article 3 Nr. 4, Nr. 6 and Nr. 27 (c) and Article 35 Abs. 1 read as quoted (Article 3 is not named in Article 35 Abs. 2 to 8).
+
+#### As the code stands (main 14936b5; paths relative to `services/de-backend/src/`)
+
+- **The contract date** is `Acquisition.contractDate` (`domains/acquisition/acquisition.ts:28`), required at create (`api/acquisitions.ts:63`) and never changed afterwards (no route sets it; `economicTransferDate` must not lie before it, `:82`). §27.1's read carries it (`api/acquisitions.ts:354`) and a list of `flags` (`OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER` only, `domains/acquisition/acquisition.ts:67-71`).
+- **The plausibility flags** are derived by `plausibilityFlags` (`domains/acquisition/allocation-plausibility.ts:125`) from the allocation alone, with `DE_LAND_BUILDING_PLAUSIBILITY` selected on the allocation's `effectiveDate` (`:115-117`); the exact cents comparison is at `:140-147`. They reach two readers: §27.3's response (`application/land-building-allocations.ts:116`, `api/land-building-allocations.ts:237`) and §59A's purchase component (`domains/depreciation/purchase-work.ts:328-332`), where a code that is not in `INFORMATIVE_CODES` and has no `LEVEL_BY_DETAILS` entry **counts as open** (`domains/depreciation/schedule-review.ts:36`, `:54`) and makes every year of the component `PROVISIONAL`.
+- **The rule** `DE_LAND_BUILDING_PLAUSIBILITY@1` (`domains/depreciation/rules/de-land-building-plausibility.ts`, pinned `eec408d2…3a2c` in `infrastructure/hashing/frozen-rules.test.ts:136`) decides no figure. Business dates start in 1900 (`shared/business-date.ts:10`).
+- No rule, field or flag knows § 6f today.
+
+#### The rule (proposal)
+
+1. **The regime (open question 1).** A new rule **`DE_LAND_BUILDING_ALLOCATION_REGIME`** with two versions, selected by the registry **on the Acquisition's `contractDate`** (never `economicTransferDate`, never `landRegistryTransferDate`, never the allocation's `effectiveDate`):
+   - `@1`: `effectiveFrom` 1900-01-01, `effectiveTo` 2026-12-22, `parameters: { regime: "BFH_CASE_LAW" }`, `legalBasis` „BFH IX R 12/14, IX R 26/19 (Aufteilung nach Verkehrswerten; vertragliche Aufteilung bindend, sofern nicht grundsätzlich verfehlt); § 52 Abs. 14b EStG (§ 6f nicht anzuwenden)“;
+   - `@2`: `effectiveFrom` 2026-12-23, `effectiveTo` `null`, `parameters: { regime: "ESTG_6F" }`, `legalBasis` „§ 6f EStG i. V. m. § 9 Abs. 5 Satz 2 EStG; erstmals anzuwenden nach § 52 Abs. 14b EStG (Vertrag nach dem 22.12.2026), JStG 2026 vom 21.12.2026, BGBl. 2026 I Nr. 408“;
+   - `source` naming this section, the owner's decision of 2026-12-23 and the law file under `docs/germany/` with its MD5. Both versions are pinned in `frozen-rules.test.ts` with a counter-check each (the regime and `effectiveFrom` move the hash). It lives in `domains/acquisition/rules/` if the module has none yet, else beside the plausibility rule in `domains/depreciation/rules/` (decided at implementation by where the registry composes it; it is composed into `TAX_RULES` like the others). It decides **no figure**: never in §59A's `ruleVersions`, never in a recorded version's inputs.
+   - The day is the boundary of § 52 Abs. 14b: „nach dem 22. Dezember 2026“, so a contract **on** 2026-12-22 is `BFH_CASE_LAW` and one on 2026-12-23 is `ESTG_6F`.
+2. **Where it is shown (derived, never stored).** §27.1's Acquisition read gains `allocationRegime: "BFH_CASE_LAW" | "ESTG_6F"` (every read that returns the Acquisition DTO, including §28's confirm answer and the export); §27.3's allocation read gains the same field, from its Acquisition's `contractDate` (each allocation in the history shows its Acquisition's regime, which never changes since `contractDate` never does). A `CANCELLED` Acquisition shows it too. No other route changes; nothing is written; no AuditRecord.
+3. **The two hints (open questions 2 and 3).** On §27.3's response only (rule 4), each `level: "INFORMATIVE"`, only when the regime is `ESTG_6F`, derived on read:
+   - **(a) `ALLOCATION_CONTRACT_SPLIT_ESTG_6F`** when the allocation's `method` is `PURCHASE_CONTRACT`: `details: { allocationId, contractDate, rule: { ruleCode, version } }` (the regime rule). Text (proposal, question 3): „Kaufvertrag ab dem 23.12.2026: Nach § 6f Abs. 1 EStG ist die Aufteilung im Kaufvertrag der Besteuerung zugrunde zu legen, sofern sie die realen Wertverhältnisse nicht in grundsätzlicher Weise verfehlt und wirtschaftlich haltbar erscheint. DE prüft das nicht.“
+   - **(b) `ALLOCATION_DEVIATION_NEEDS_APPRAISAL_ESTG_6F`** when the allocation carries a `comparison` with `method` `BMF_TOOL` and §58T rule 2 finds the split conspicuous with the threshold of `DE_LAND_BUILDING_PLAUSIBILITY` on the allocation's `effectiveDate` (the same exact cents test, the same `t`, both directions, not checked when `buildingAmount` = 0), **whatever** `closedBy` of `ALLOCATION_DEVIATES_FROM_COMPARISON` says: `details: { allocationId, contractDate, comparisonMethod: "BMF_TOOL", deviation, threshold, direction, rule: { ruleCode, version } }` (`deviation`, `threshold`, `direction` as in §58T rule 4). Text (proposal, question 3): „Kaufvertrag ab dem 23.12.2026: Die Aufteilung weicht um mindestens {t} Prozentpunkte von der BMF-Arbeitshilfe ab. Nach § 6f Abs. 3 Satz 2 und 3 EStG wird eine von der Arbeitshilfe abweichende Aufteilung nur durch ein Gutachten nachgewiesen, das nach persönlicher Vorortbesichtigung von einem öffentlich bestellten und vereidigten oder nach DIN EN ISO/IEC 17024 zertifizierten Sachverständigen erstellt wurde.“
+   - Under `BFH_CASE_LAW` neither appears. Both may appear together (a contract split with a conspicuous Arbeitshilfe comparison); (b) appears **beside** §58T's `ALLOCATION_DEVIATES_FROM_COMPARISON`, which is unchanged (its level, its closing by a reason or `ADVISOR_CONFIRMED`). (a) appears beside `ALLOCATION_PLAUSIBILITY_NOT_CHECKED` when there is no comparison.
+4. **Not on §59A's component, not in the tax-year view (open question 2).** The hints are computed by a function of their own (not by `plausibilityFlags`), called only by §27.3's read, so §59A's purchase component, its years' finality, the tax-year view's `review`, a recorded version's flags and the AfA export stay byte for byte as today. (Passing them through `plausibilityFlags` would make them reach the component, where an unknown code counts as open and makes the years provisional, against „keine Änderung der Jahresendgültigkeit“.)
+5. **`APPRAISAL` (open question 4).** No new field: the evidence of § 6f Abs. 3 Satz 3 (the on-site inspection, the expert's qualification) is entered in `sourceReferences` (of the allocation, or of a `comparison` with `method` `APPRAISAL`), as today. DE stores it and does not check it.
+
+#### Edge cases (proposal)
+
+1. Contract 2026-12-22, transfer 2027-01-15: `BFH_CASE_LAW`, no new hint (the boundary of § 52 Abs. 14b).
+2. Contract 2026-12-23, transfer 2027-01-15: `ESTG_6F`; a `PURCHASE_CONTRACT` allocation carries (a).
+3. An `ESTG_6F` allocation with `method` `APPRAISAL` and a `BMF_TOOL` comparison deviating by ≥ t: (b), no (a).
+4. A `BMF_TOOL` comparison within t, or a comparison of another method (`APPRAISAL`, `MARKET_VALUE`, `OTHER`) deviating by ≥ t: no (b) (§58T's flag as today).
+5. `buildingAmount` = 0: no (b) (nothing is checked, as §58T); (a) still for a `PURCHASE_CONTRACT` split.
+6. A contract made subject to an approval (for example by a representative without power) or a „gleichgestellter Rechtsakt“: DE takes `contractDate` as entered; which day is „rechtswirksam abgeschlossen“ is the user's entry and an advisor question (`beratungsfragen.md` §2), not judged by DE.
+7. Movable parts (§59J): the base of (b) is land + building, as §58T (§59J rule 7).
+8. An allocation superseded later: each in the history carries its own hints, judged by its own data (as §58T).
+
+#### Effect on existing clients and tests
+
+- Additive: `allocationRegime` on two DTOs and two codes in §27.3's `flags`. Every existing Acquisition with `contractDate` ≤ 2026-12-22 (all of today's synthetic data) shows `BFH_CASE_LAW` and no new flag, so every figure and flag of every existing answer is unchanged except the new field.
+- The whole-answer expectations of the Acquisition and allocation reads (golden and acceptance tests) move with a comment, only by `allocationRegime`; `schema-fields-before-vc-x-66.json` takes over only the changed entries; the export's golden moves by the same field. `frozen-rules.test.ts` gains two pins; `registry.test.ts` and the `/tax-rules` entry of `before-vc-x-61.json` gain the new rule (only that line).
+- The cockpit reads neither field today (it lists Acquisitions only as a choice for a Loan); `client-contract.ts` derives the types, so they gain the field without a cockpit change.
+
+#### Tests the implementation needs
+
+1. **Acceptance (the owner's):** two Acquisitions of one PropertyReference, contracts 2026-12-22 and 2026-12-23, both with economic transfer 2027-01-15, the same allocation (`PURCHASE_CONTRACT`) and the same `BMF_TOOL` comparison deviating by ≥ t: the first `BFH_CASE_LAW` without (a) and (b), the second `ESTG_6F` with both; every amount of both allocations, of §59A's components and of the tax-year view identical, and the two components' flags identical.
+2. Domain: the regime by date on both sides of the boundary (2026-12-22, 2026-12-23) and at 1900-01-01; (a) per method; (b) at exactly t and just below, both directions, `buildingAmount` = 0, another comparison method, a closed §58T warning.
+3. API: `allocationRegime` on §27.1's single read, list, create and confirm answers and on §27.3's create and history; the flags on §27.3 only.
+4. Isolation: §59A's component and the tax-year view of the `ESTG_6F` case carry no new code (the component's flags equal the `BFH_CASE_LAW` case's).
+5. Frozen rules: both pins; counter-checks (regime, `effectiveFrom`, `legalBasis` move the hash; `effectiveTo` of `@2` does not).
+
+#### Mutations
+
+Each applied alone must turn a test red:
+
+1. the regime selected on `economicTransferDate` instead of `contractDate`;
+2. the boundary moved by a day (`@2` from 2026-12-22, or `@1` to 2026-12-23);
+3. (a) raised for `BMF_TOOL` instead of `PURCHASE_CONTRACT`;
+4. (b) raised for a comparison of any method;
+5. (b) raised under `BFH_CASE_LAW`;
+6. the hints raised through `plausibilityFlags` (they reach the component);
+7. a hint with `level` `OPEN`.
+
+#### Migration
+
+None (derived on read; no column).
+
+#### Release note
+
+With the code, one line under "Added" in `CHANGELOG.md`: DE zeigt am Erwerb und an der Aufteilung, ob § 6f EStG gilt (Kaufvertrag ab dem 23.12.2026), und gibt bei solchen Erwerben zwei Hinweise; keine Zahl ändert sich.
+
+#### Open questions
+
+1. **Name and form of the regime rule.**
+   - **Proposal:** `DE_LAND_BUILDING_ALLOCATION_REGIME` with two versions selected on `contractDate` (`@1` `BFH_CASE_LAW` to 2026-12-22, `@2` `ESTG_6F` from 2026-12-23), as rule 1. The registry's own date selection carries the boundary, as for every rule; a later change of the law is a `@3` from its day.
+   - **Alternative:** one version `@1` with a parameter `estg6fFirstContractDate: "2026-12-23"` and the comparison in code. One pin instead of two, but the boundary is a parameter read by hand, not the registry's selection.
+2. **Where the hints appear.**
+   - **Proposal:** only on §27.3's allocation read (rule 4); not on §59A's component, not in the tax-year view, not in a recorded version. Finality and every AfA answer stay unchanged.
+   - **Alternative:** also on §59A's component as informative codes (`INFORMATIVE_CODES`), so the tax-year view lists them under `review.info`. Visible where the AfA is read, but every AfA answer of an `ESTG_6F` case changes (additively), and a recorded version's flags with it.
+3. **Codes and German texts** (they go into `ui-guide.md` later, with the owner's go).
+   - **Proposal:** `ALLOCATION_CONTRACT_SPLIT_ESTG_6F` and `ALLOCATION_DEVIATION_NEEDS_APPRAISAL_ESTG_6F` with the texts of rule 3. Text (a) ends with „DE prüft das nicht.“; text (b) states § 6f Abs. 3 Satz 2 and 3 as the law says them.
+   - **Alternative:** the owner's wording of rule 3 of his decision without the added sentences, or other wording he gives.
+4. **(b) for a contract split.** Whether § 6f Abs. 3 Satz 3 (the appraisal) applies when the allocation is the contract's own split (Abs. 1) and only deviates from the Arbeitshilfe is the advisor question of `beratungsfragen.md` §2.
+   - **Proposal:** show (b) for every method as rule 3, beside (a) for a contract split; the text states the law and does not say that the contract split needs an appraisal.
+   - **Alternative:** no (b) for `method` `PURCHASE_CONTRACT` until the advisor answers; only (a).
+5. **`APPRAISAL`: two fields or `sourceReferences`.**
+   - **Proposal (the owner's inclination):** `sourceReferences` for now (rule 5); fields only when the professional says DE should check the evidence.
+   - **Alternative:** two optional fields on an `APPRAISAL` allocation or comparison: `onSiteInspection` (boolean) and `expertQualification` (`PUBLICLY_APPOINTED` | `ISO_17024_CERTIFIED` | `OTHER`), stored, not checked; a migration.
+6. **The backlog item.**
+   - **Proposal:** a new row VC-X-123 (the next free number; VC-X-121 and VC-X-122 are taken by the open #579); VC-X-99's row says P3 is specified there. The code PR closes it.
+   - **Alternative:** keep it under VC-X-99 P3.
