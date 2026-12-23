@@ -1519,7 +1519,7 @@ So every proposal below is the decision and every alternative is not taken.
 
 # 58V. A Loan Partly Used Outside Letting (VC-X-43, implemented: migration 0077)
 
-**Status:** **implemented** (VC-X-43, PR #301; below, "As implemented (VC-X-43)"). **Amended 2026-12-22** (VC-X-115, specified, decided 2026-12-22, implemented with migration 0085): a Loan after the end of letting, a set wholly outside letting from then, and the sentence on when a new set is recorded (below, "Amendment of 2026-12-22"). All 13 open questions are **decided as proposed** (Entscheidung des Projektinhabers, 2026-11-07; verbatim below, "Open questions (decided)"), so every rule below that was a proposal is decided. Backlog VC-X-43 (report P1), created from the tax review of 2026-11-01, question 21 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01). **Migration:** one, **0077** (verified free at implementation on main 9284f29, which ends at 0076, and on every remote branch). **Routes:** none new; the bodies and responses of §41.3 and §41.6 and the item DTO of §58D gain fields, additively. Productive AfA recording stays **disabled**; nothing here touches it, and no unconfirmed tax assumption reads as released by it: a part outside letting is the user's statement of the Loan's use, not a confirmation by the tax advisor, and every tax reading below that the review does not give is marked **VERIFY**.
+**Status:** **implemented** (VC-X-43, PR #301; below, "As implemented (VC-X-43)"). **Amended 2026-12-22** (VC-X-115, specified, decided 2026-12-22, implemented with migration 0085): a Loan after the end of letting, a set wholly outside letting from then, and the sentence on when a new set is recorded (below, "Amendment of 2026-12-22"). **Amended 2026-12-23** (VC-X-121, a cockpit specification, decided 2026-12-23): how the cockpit shows it (below, "Amendment of 2026-12-23"). All 13 open questions are **decided as proposed** (Entscheidung des Projektinhabers, 2026-11-07; verbatim below, "Open questions (decided)"), so every rule below that was a proposal is decided. Backlog VC-X-43 (report P1), created from the tax review of 2026-11-01, question 21 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01). **Migration:** one, **0077** (verified free at implementation on main 9284f29, which ends at 0076, and on every remote branch). **Routes:** none new; the bodies and responses of §41.3 and §41.6 and the item DTO of §58D gain fields, additively. Productive AfA recording stays **disabled**; nothing here touches it, and no unconfirmed tax assumption reads as released by it: a part outside letting is the user's statement of the Loan's use, not a confirmation by the tax advisor, and every tax reading below that the review does not give is marked **VERIFY**.
 
 **What it amends:** §41.3 (the set's body, response, checks and "In the database"; the sum of exactly `1/1` then runs over the PropertyReferences **and** the part outside letting), §41.6 (the per-property reads gain the part outside letting beside their items), §58D and §58L (the weights of a split include the part outside letting; its interest enters no figure and is listed on the item and in an informative year flag), §58G's `partOn` (unchanged in rule, fed by the same weights), §59E (P's part is already net of the part outside letting; no rule changes), §58S (the set's DTO in the JSON export gains the fields), ADR-038 and BR-FIN-008 (open question 10), data-model §23 with the implementation.
 
@@ -1896,3 +1896,133 @@ Per question: 1, 2, 3, 5 and 8 **as proposed**. 4 **as proposed with the additio
 8. **Fingerprints (deviation in the means, not the result):** §58G's parts hash P's part, which rule 10 does not move, so the decided effect ("those years show as changed") needed an addition: a part item carries `receivers: { before, after }` (each owner's cents) only where rule 10 applies on a side, and it is hashed; never shown, never stored. Every other fingerprint stays byte for byte. The acknowledgement command reads the same input (P's Ownerships and each Loan's borrowers). A part whose total stays the same but whose receivers differ counts as moved (`partMoved`), both for a set change (§58G) and for a later terms record (§58P), so a shift between owners alone shows the year as changed (review of #572). The e2e test acknowledges a year, records the sale, and the year shows as changed.
 9. **Tests:** `letting-end.test.ts`, `letting-ended-review.test.ts`, `tax-year-loan-letting-end.test.ts` (domain); `loan-allocation-letting-end-schema.test.ts`, `loan-allocation-letting-end-locks.test.ts` (database); `loan-letting-end.e2e.test.ts`, `loan-letting-ended-review.e2e.test.ts` (the three cases of the example, the 3/17 trap), `tax-year-loan-letting-end.e2e.test.ts` (year flag, rule 10, fingerprint). The 0077 fixture answers identically; no golden response changed except by the new field `lettingEnd` (`schema-fields-before-vc-x-66.json`, `before-vc-x-69.json`, `before-vc-x-61.json`, checked line by line). ACC7 and ACC8 unchanged; no rule version, pin or switch moved. The cockpit's backend pin moved to the slice's backend commit (188 routes); the cockpit does not show `reviews` yet.
 10. **Mutations:** all 11 of the list, each applied alone and restored from a copy; each turned at least one test red (1: the domain and two e2e tests; 2: domain and two e2e; 3: 2 tests; 4, 5, 6: domain and e2e; 7: the schema test; 8: 5 tests; 9: 7 tests; 10: 6 of 8 lock tests, the raw-SQL pair is independent of the repository; 11: the `SELF_USE` e2e test, stored and returned separately).
+
+## Amendment of 2026-12-23: the cockpit for a Loan after the end of letting (VC-X-121, decided: no migration)
+
+**Status:** **decided** (Entscheidung des Projektinhabers, 2026-12-23: all seven questions as proposed, the go for the ui-guide §6.8 passage in the version of de8b0d1; verbatim below, "Decided"). Not built; the go for the code PR is given separately after this pull request is merged. A cockpit specification: the backend of the amendment of 2026-12-22 (VC-X-115) is built and unchanged; this section says how the cockpit's area „Finanzierung“ shows and uses it. The passage for `docs/development/ui-guide.md` §6.8 is part of this pull request; the project owner gave his go for it on 2026-12-23 (below, question 6).
+
+**What it adds:** in the cockpit only: (1) the open review `LOAN_LETTING_ENDED_REVIEW` at the Loan; (2) the read of the ratio proposal with the input of the usable proceeds; (3) recording a set wholly outside letting from the end of letting, with or without self-use; (4) `lettingEnd` on existing sets. **Unchanged guarantees:** every route, field, status and error answer of the backend (no backend behaviour changes; only the cockpit's type contract `client-contract.ts` gains the types of answers the backend already sends); the ratio is shown, never applied (rule 7 of 2026-12-22): the cockpit writes a set only on the user's own confirmation; no figure is computed in the cockpit; the tax-year view and its year flag are not in the cockpit today and are not added; the AfA surfaces stay open with the project owner and are not part of this; Realm isolation.
+
+#### The decided basis (verbatim)
+
+The project owner on 2026-12-23:
+
+> **Danach als Nächstes:** das Cockpit zu den zwei fertigen Backend-Funktionen, die der Nutzer heute nicht sieht. Zuerst **Darlehen nach dem Vermietungsende im Bereich Finanzierung**: den offenen Prüfhinweis `LOAN_LETTING_ENDED_REVIEW` am Darlehen anzeigen, den Vorschlag der Zinsquote mit Eingabe des einsetzbaren Erlöses lesen, einen Satz ganz außerhalb der Vermietung ab dem Vermietungsende und mit Selbstnutzung erfassen, `lettingEnd` an bestehenden Sätzen zeigen. Spec-first als Cockpit-Spec mit offenen Fragen; der Abschnitt in `ui-guide.md` braucht wie bisher mein Go, das gebe ich auf den Spec-PR. Danach **die Kaufpreisaufteilung mit beweglichen Anteilen** im Erwerbsdialog. Die AfA-Oberflächen bleiben offen bei mir, das ist nicht Teil davon.
+
+The second item (the movable parts in the acquisition dialog) gets its own specification after this one.
+
+#### As the code stands (main df94fff)
+
+Backend (`services/de-backend/src/`), as built by VC-X-115:
+
+- `GET /loans/{loanId}` (`api/loans.ts`, the single read only) carries `reviews: [{ code, propertyReferenceId, lettingEndedOn, open, resolvedBySetId, proposal }]` (`api/loan-reviews.ts` `toReviewDto`; `proposal` always `null` there; `[]` without a review; by `lettingEndedOn`, then `propertyReferenceId`). `GET /loans` and the command answers carry no `reviews`.
+- `GET /loans/{loanId}/reviews/letting-ended?propertyReferenceId=&usableProceeds=&asOf=` (`api/loans.ts`, `proposalQuery` in `api/loan-reviews.ts`): `{ loanId, code, propertyReferenceId, lettingEndedOn, open, resolvedBySetId, remainingDebtAtEnd, salePrice, proposal: { asOf, usableProceeds, notRepayableDebt, continuedDebt, ratio } | null }`; `ratio` a reduced `"n/d"` or `null`; `proposal` `null` without `usableProceeds`. Errors: the money codes and `NEGATIVE_AMOUNT` on `usableProceeds`, `400 BEFORE_LETTING_END` on `asOf`, `404` for a PropertyReference without an end of letting for this Loan.
+- `POST /loans/{loanId}/allocations` (`api/loan-allocations.ts`): a set wholly outside letting is the body `{ validFrom, basis?: "MANUAL", allocations: [], outsideLetting: { share: "1/1" }, useEvidence, notes?, lettingEnd?: "SELF_USE" }` (`wholeOutsideBody`); `422 LETTING_NOT_ENDED` with `details: { propertyReferenceId, lettingEndedOn }`; optional `Idempotency-Key`. Every read of a set (`toDto`) carries `lettingEnd: "SELF_USE" | null`.
+
+Cockpit (`webapps/cockpit/src/`):
+
+- The area „Finanzierung“ (`ui/financing/`): list, „Darlehen anlegen“, the detail with the tabs Überblick (`LoanDetail.tsx`), Konditionen, Zuordnung (`AllocationTab.tsx`), Plan, Zahlungen, Bankbestätigungen; routes in `routing.ts`.
+- `api/loans.ts` calls `getLoan`, `listLoanAllocations`, `createLoanAllocation`; the types come from `@vermieter-cockpit/de-backend/client-contract`: `LoanDto` is `toLoanDto`'s (no `reviews`), `CreateLoanAllocationInputDto` is `createBody`'s (not `wholeOutsideBody`); there is no type of the review or the proposal (and the name `toProposalDto` is taken there by the payment proposal).
+- `gate/backend-pin.ts`: the pin names the reviews route as one "the cockpit does not call" and `reviews` as "not shown yet"; `USED_ROUTES` has no reviews route.
+- The allocation form (`financing/loan-draft.ts` `checkAllocation`) always sends property rows and never `lettingEnd`; the set view shows no `lettingEnd`.
+- German texts that already exist ahead of the UI: `NOT_ALLOWED_FOR_SET`, `INVALID_ENUM`, `BEFORE_LETTING_END` (`ui/error-text.ts`), `LETTING_NOT_ENDED` (`ui/financing/financing-labels.ts`).
+
+#### The rule (decided)
+
+1. **The review at the Loan (decided question 1).** The Überblick shows, above the remaining debt, one notice per review of `GET /loans/{loanId}`'s `reviews`:
+   - **open:** a notice (role `status`, the hint colour, no error colour) with the text „Vermietung des finanzierten Objekts beendet; Satz ab dem Vermietungsende prüfen (Erlösverwendung, Ablösbarkeit).“ (§58V rule 6; the review's DTO carries no text, so the cockpit keeps it by the code `LOAN_LETTING_ENDED_REVIEW` in `financing-labels.ts`, as it does for other codes; a review with an unknown code shows the neutral „Prüfhinweis {code}“ instead), the object's name and „Vermietungsende: {lettingEndedOn}“ (German date), and two actions: „Vorschlag zur Zinsquote“ (rule 2) and „Satz ab {Datum} erfassen“ (rule 3, the Zuordnung tab with `validFrom` = `lettingEndedOn`);
+   - **resolved:** one neutral line „Vermietungsende {Datum} ({Objekt}): geprüft, Satz ab {Datum}“ with a link to that set in the Zuordnung tab (`resolvedBySetId`);
+   - none: nothing. The list of Loans shows nothing (its read carries no `reviews`; no request per Loan).
+2. **The proposal of a ratio (decided questions 2 and 3).** „Vorschlag zur Zinsquote“ opens a panel in the notice with two inputs: „Einsetzbarer Erlös“ (EUR, ≥ 0, required for a number) and „Tag der Verwendung“ (`asOf`, default the end of letting, not before it). „Vorschlag lesen“ calls the proposal read. The panel shows `remainingDebtAtEnd` („Restschuld am Tag vor dem Vermietungsende“), `salePrice` („Kaufpreis laut Erwerb, nur zur Information“; „nicht erfasst“ when `null`), `notRepayableDebt` („Nicht ablösbar“), `continuedDebt` („Restschuld am Tag der Verwendung“) and `ratio` as a fraction with its percentage to two places („1/6 (16,67 %)“), or „vollständig ablösbar: kein vermietungsbezogener Anteil“ when `notRepayableDebt` is 0, or „keine Quote“ otherwise when `ratio` is `null`. Beside it the sentence „Der Vorschlag wird nicht übernommen. Erfassen Sie den Satz selbst; DE speichert nichts.“ The inputs are not stored and not put in the URL. Then „Als Satz ab {Datum} vorbereiten“ opens the form of rule 3 **prefilled** (decided question 3): ratio `1/1` → the object `1/1`; a ratio `r` < 1 → the object `r`, „Außerhalb der Vermietung“ `1 − r`; fully repayable → „Ganz außerhalb der Vermietung“; in every case only when the set before the end of letting names this object alone and nothing outside letting; otherwise no prefill, with the sentence „Die Quote betrifft den Anteil dieses Objekts; bitte den Satz von Hand aufteilen.“ Nothing is sent without the user's confirmation.
+3. **A set wholly outside letting (decided question 4).** The Zuordnung tab's form „Satz anfügen“ gains a choice „Ganz außerhalb der Vermietung (keine Objekte)“. Chosen: no property rows, `outsideLetting` `1/1`, a checkbox „Selbstnutzung (Vermietungsende durch eigene Nutzung)“ that sends `lettingEnd: "SELF_USE"`, the evidence field required (as today for an outside part) with the help text of F3d („Verkauf, Darlehen, verbleibender Erlös; bei Selbstnutzung der Beginn der eigenen Nutzung“). The request is the `wholeOutsideBody` form; the Idempotency-Key per intent as every command of the area (`useIntentCommand`); a confirmation before sending as today. `422 LETTING_NOT_ENDED` shows the existing text with the object and its end of letting (or „DE kennt kein Vermietungsende“ when `lettingEndedOn` is `null`).
+4. **`lettingEnd` on existing sets (decided question 5).** The set view shows, for a set without objects, „Ganz außerhalb der Vermietung“ instead of the empty shares, and, where `lettingEnd` is `"SELF_USE"`, the row „Grund: Selbstnutzung“; a set with `lettingEnd: null` shows nothing new.
+5. **Contract and pin.** `client-contract.ts` gains, as types only: the single read's DTO with `reviews` (`LoanDetailDto`), the review (`LoanLettingEndedReviewDto`) and the proposal answer (`LoanLettingEndedProposalDto`, so no clash with the payment proposal), and the input of `wholeOutsideBody` (`CreateWhollyOutsideAllocationInputDto`). The cockpit's backend pin moves to the backend commit the code PR is built on; `USED_ROUTES` gains `GET /loans/{loanId}/reviews/letting-ended`; the pin's comment no longer says "not shown yet".
+6. **Texts (decided question 6):** the German texts of rules 1–4 as written here; they go into `ui-guide.md` §6.8 (the passage of this pull request).
+
+#### Edge cases (decided)
+
+1. Two reviews on one Loan (two objects sold): two notices in the backend's order; each its own panel.
+2. A review reopened by voiding its set (`open` again): the open notice again; the cockpit does not void sets (F4 not built), so this arises only from outside.
+3. The proposal read answers `404` (the end of letting has gone, e.g. an Ownership corrected meanwhile): the panel says „Für dieses Objekt kennt DE kein Vermietungsende mehr. Bitte die Seite neu laden.“
+4. `asOf` before the end of letting: refused in the form already; the backend's `400 BEFORE_LETTING_END` is shown at the field if it comes.
+5. `remainingDebtAtEnd` `null` (no §41.6 figure): „nicht verfügbar“, `proposal` `null`, no prefill.
+6. A Loan with `status` not `ACTIVE`: notices shown, actions that write hidden (as the other writing actions of the area).
+7. A set wholly outside letting as the first set: the choice is not offered when the Loan has no set; the backend's `422` would refuse it anyway.
+8. Self-use without a sale: no review exists; the choice in the Zuordnung tab is the only way (rule 3).
+
+#### Effect on existing clients and tests
+
+- No backend behaviour changes; the backend's tests stay as they are. `client-contract.ts` gains types; the contract test (`client-contract` type checks) runs on them.
+- The cockpit: the Überblick and the Zuordnung tab gain the elements above; the fixtures gain `reviews: []`; the existing tests of the area stay green with them.
+
+#### Tests the implementation needs
+
+1. Überblick: an open review → the notice with its text (taken from the code `LOAN_LETTING_ENDED_REVIEW` by the cockpit's label, not from the answer), object, date and both actions; a review with another code → the neutral „Prüfhinweis {code}“, without the text and without the actions; a resolved one → the neutral line with the link; none → nothing (component tests with fixtures).
+2. The proposal panel: the request carries exactly `propertyReferenceId`, `usableProceeds`, `asOf` (no other parameter); the three answers (Case A `1/1`, Case B `1/6`, Case C fully repayable) render as rule 2; `400` at the field; `404` as edge case 3; nothing is stored (no write request).
+3. The prefill: Case B → object `1/6`, outside `5/6`; Case A → `1/1`; Case C → wholly outside; a previous set with two objects → no prefill and the sentence.
+4. The set wholly outside letting: the body is exactly `wholeOutsideBody`'s (no `allocations` rows, `outsideLetting` `1/1`, `lettingEnd` only with the checkbox), with an Idempotency-Key, reused on „Erneut senden“; `422 LETTING_NOT_ENDED` with and without `lettingEndedOn`.
+5. The set view: „Ganz außerhalb der Vermietung“ and „Grund: Selbstnutzung“.
+6. The browser e2e (`browser-e2e`): a Loan whose object is sold → the notice, the proposal with an input, the set recorded from the prefill → the notice resolved.
+7. The backend pin test with the new route in `USED_ROUTES`.
+
+#### Mutations
+
+Each applied alone must turn a test red:
+
+1. the notice for a resolved review shown as open;
+2. `usableProceeds` sent under another name, or `asOf` left out when given;
+3. the prefill applied without the "this object alone" condition;
+4. `lettingEnd: "SELF_USE"` sent without the checkbox;
+5. a set wholly outside letting sent with an empty property row instead of `allocations: []`;
+6. the ratio applied (a set written) without the user's confirmation.
+7. the text of `LOAN_LETTING_ENDED_REVIEW` shown for a review with any other code;
+
+#### Migration
+
+None (cockpit only; no backend change).
+
+#### Release note
+
+One line under "Added" in `CHANGELOG.md` with the code: the cockpit shows the review after the end of letting at the Loan, reads the proposed ratio with the usable proceeds and records a set wholly outside letting, with self-use.
+
+#### Open questions (decided below)
+
+1. **Where the review is shown.**
+   - **Proposal:** on the Loan's Überblick only, as rule 1 (open: a notice with two actions; resolved: one neutral line).
+   - **Alternative A:** also a mark in the list of Loans. The list's read carries no `reviews`, so it would need one request per Loan or a backend change (not decided).
+   - **Alternative B:** in the Zuordnung tab instead of the Überblick, where the set is recorded.
+2. **The inputs of the proposal and what is kept.**
+   - **Proposal:** „Einsetzbarer Erlös“ and „Tag der Verwendung“ (default the end of letting), kept only while the panel is open: not stored, not in the URL (a figure of the user's finances does not belong in a link or a browser history).
+   - **Alternative:** in the URL (`?erloes=&stichtag=`), so the panel can be reloaded and shared; the figure then appears in the history.
+3. **Prefill of the set from the proposal.**
+   - **Proposal:** yes, as rule 2, only when the set before the end of letting names this object alone and nothing outside letting; nothing is sent without the user's confirmation.
+   - **Alternative A:** no prefill; the ratio is only shown, and the user enters the set by hand (the strictest reading of „never applied“).
+   - **Alternative B:** prefill also with several objects, scaling this object's share by the ratio. That is a reading DE does not specify (how the not-repayable part relates to the other objects), so not proposed.
+4. **The form of a set wholly outside letting.**
+   - **Proposal:** a choice in the existing form „Satz anfügen“ (rule 3), the checkbox „Selbstnutzung“ inside it.
+   - **Alternative:** a separate action „Ganz außerhalb der Vermietung erfassen“ beside „Satz anfügen“, with its own small form. Clearer for the rare case, but a second way to add a set.
+5. **`lettingEnd` and the set without objects in the set view.**
+   - **Proposal:** as rule 4: „Ganz außerhalb der Vermietung“ and „Grund: Selbstnutzung“.
+   - **Alternative:** a badge „Selbstnutzung“ in the set's heading instead of a row.
+6. **Texts and the ui-guide passage.**
+   - **Proposal:** the German texts as in rules 1–4 and in the passage of `ui-guide.md` §6.8 of this pull request („Darlehen nach dem Vermietungsende (VC-X-121)“), with the owner's go on this pull request.
+   - **Alternative:** other wording, given by the owner; the passage changes to it.
+7. **One code PR or two.**
+   - **Proposal:** one code PR for rules 1–6 (one area, one pin move).
+   - **Alternative:** two: first the display (rules 1, 4) and the set wholly outside letting (rule 3), then the proposal panel (rule 2).
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-23)
+
+> **#579 (VC-X-121), die sieben Fragen, alle wie vorgeschlagen:**
+>
+> 1. Prüfhinweis nur im Überblick, als Hinweis mit zwei Aktionen; erledigt als neutrale Zeile mit Link auf den Satz. Keine Markierung in der Liste.
+> 2. Eingaben des Vorschlags nur im geöffneten Feld, nicht gespeichert, nicht in der URL. Ein Erlös gehört nicht in die Browser-Historie.
+> 3. Vorbefüllen nur, wenn der Satz vor dem Vermietungsende allein dieses Objekt nennt; senden erst nach Rückfrage.
+> 4. Auswahl „Ganz außerhalb der Vermietung“ im bestehenden Formular „Satz anfügen“ mit Kästchen „Selbstnutzung“; keine zweite Aktion.
+> 5. „Ganz außerhalb der Vermietung“ und die Zeile „Grund: Selbstnutzung“; kein Badge.
+> 6. Texte wie geschrieben. **Go für den Abschnitt in ui-guide §6.8** in der Fassung von de8b0d1.
+> 7. Ein Code-PR.
+>
+> Merge von #579 nach „Gut zum Merge“; das Go für den Code-PR VC-X-121 gebe ich nach dem Merge einzeln.
+
+Per question: 1–7 **as proposed**; every rule and edge case above that was a proposal is decided. The ui-guide §6.8 passage applies in the version of de8b0d1, unchanged. The code PR waits for its own go.
