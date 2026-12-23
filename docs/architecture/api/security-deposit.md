@@ -5,6 +5,7 @@ Part of the API design, split out of [`api-design.md`](../api-design.md) (Etappe
 | Section | Title |
 |---|---|
 | [§47](#47-security-deposit-api) | Security Deposit API |
+| [§47, amendment of 2026-12-23](#amendment-of-2026-12-23-the-cockpits-area-kautionen-vc-x-125-decided-no-migration) | The cockpit's area „Kautionen“ (VC-X-125, decided) |
 
 ---
 
@@ -401,3 +402,146 @@ Decisions P5-D7 and P5-D8. A deposit ends by `close`: returned in full, a part (
 - **Concurrency** as above, under RC and RR.
 - **MRE:** the fake MRE's Tenants carry `guarantyPayback` or omit it; `checkMre` with equal and different values, with MRE down (`MRE_UNAVAILABLE`), with the Tenant gone, and without `checkMre` (MRE not asked).
 - **API:** every `400`, the error mapping, `closing` on every response, `reopen`.
+
+---
+
+## Amendment of 2026-12-23: the cockpit's area „Kautionen“ (VC-X-125, decided: no migration)
+
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-23: questions 1–6 as proposed, with the go for the ui-guide §6.9 passage in the version of 4078ef3; below). Not built; two code PRs as question 1, each starting with the owner's go. A cockpit specification: the backend of §47.1 to §47.4 is built and unchanged; this section says how the cockpit offers it as the P1 area „Kautionen“ (ui-guide §3, row „Kautionen | Erwartet/erhalten/gehalten/zurückgezahlt, Abschluss | P1“; §6.9). The passage for `docs/development/ui-guide.md` §6.9 („Wie gebaut“) is part of this pull request, with the project owner's go in the version of 4078ef3 (question 6, below).
+
+**What it adds:** in the cockpit only: the area „Kautionen“ with list, detail, create, correct (`amend`), void, close and reopen, the comparison with MRE (`checkMre=true`), and the choice of a deposit in a booking's split editor. **Unchanged guarantees:** every route, field, status, flag and error answer of §47 (only the type contract `client-contract.ts` gains the deposit's types by exporting the existing schemas, as F1 did for loans); no amount is computed in the cockpit (`received`, `interestCredited`, `returned`, `outstanding`, `held`, `state` and `flags` come from the backend, ui-guide §12); received money is never typed into a form (ui-guide §6.9: it comes from a confirmed booking's split); DE stores no tenant names (they come from MRE in the browser, as in the area „Mieter“); the tax meaning of a retained deposit (`GET …/tax-meaning`, taxation.md §58A) stays with the tax year and is **not** part of this area; Realm isolation.
+
+#### The decided basis (verbatim)
+
+The project owner on 2026-12-23:
+
+> Go für **Schritt F4 der Finanzierung zuerst**, dann Kautionen.
+>
+> Gründe: Finanzierung ist der angefangene P1-Bereich; F1 bis F3 sind gebaut, und ein Bereich ohne Korrektur und Abschluss ist für den Produktivstart nicht fertig. […] Kautionen hat im Cockpit heute nichts, und die P1-Reihenfolge stellt es ohnehin hinter die Finanzierung; ein zweiter halbfertiger Bereich hilft niemandem.
+>
+> […] Spec-PR wie üblich mit offenen Fragen; der ui-guide-Abschnitt braucht mein Go auf dem Spec-PR. Danach ohne weiteres Nachfragen der Spec-PR für Kautionen.
+
+ui-guide §3: „P1 … Finanzierung, Kautionen, WEG, Erwerbe, Personen, Objekte. Menüpunkte für P1 erscheinen erst, wenn ihr Bereich fertig ist.“
+
+#### As the code stands (main 14936b5)
+
+Backend (`services/de-backend/src/api/security-deposits.ts`, unchanged since the cockpit's pin 5814835; the last deposit change is #465):
+
+| Action | Route | Body | Refusals (in order, §47) |
+|---|---|---|---|
+| Create | `POST /security-deposits` | `mreTenantId` (required), `expectedAmount` (> 0, optional: else MRE's `guaranty`), `holdingFinancialAccountId`, `interestBearing` (default `true`, § 551 Abs. 3 BGB), `notes`; `Idempotency-Key` | `404` Tenant or account; `422 NOT_A_SECURITY_DEPOSIT_ACCOUNT`; `422 EXPECTED_AMOUNT_REQUIRED`; `409 DEPOSIT_EXISTS { securityDepositId }` (one per Tenant that is not `VOID`); MRE down `503`, nothing written |
+| List | `GET /security-deposits` | `status`, `state` (comma lists), `mreTenantId`, `holdingFinancialAccountId`, `page`, `pageSize` | unknown parameter `400` |
+| Read | `GET /security-deposits/{id}` | `?checkMre=true` adds `mre { guaranty, guarantyPayback }` and the MRE flags | `404` |
+| Correct | `POST …/{id}/amend` | `expectedAmount`, `holdingFinancialAccountId`, `interestBearing`, `notes` (`null` clears); `mreTenantId` `400 NOT_AMENDABLE`; no reason field | `409 DEPOSIT_NOT_ACTIVE` (while `CLOSED` only `notes`); equal values `200` no-op; `412` |
+| Void | `POST …/{id}/void` | `{ reason }` 1–500 | VOID `200` no-op; `409 DEPOSIT_CLOSED`; `409 DEPOSIT_HAS_SPLITS { transactionIds }`; `412` |
+| Close | `POST …/{id}/close` | `closingDate`, `reason` `RETURNED`\|`RETAINED`\|`OTHER`, `closingNote` (required for `RETAINED` and `OTHER`) | same values `200` no-op, else `409 DEPOSIT_NOT_ACTIVE`; `409 CASH_AFTER_CLOSING_DATE`, `UNCONFIRMED_CASH { transactionIds }`; `RETURNED` with `held` > 0 `409 DEPOSIT_STILL_HELD { held }`; `RETAINED` with `held` ≤ 0 `409 NOTHING_RETAINED { held }`; `412` |
+| Reopen | `POST …/{id}/reopen` | `{}` | `ACTIVE` `200` no-op; `409 DEPOSIT_NOT_CLOSED`; `412` |
+
+If-Match is optional on the commands (a missing header is no check); a stale one is `412`. The detail carries `cash[]` (`transactionId`, `bookingDate`, `financialAccountId`, `kind` `RECEIPT`\|`REPAYMENT`\|`INTEREST`, `amount`); `held` is signed and never clamped; `state` (`EXPECTED` … `CLOSED`) is derived and differs from the stored `status` (`ACTIVE`, `CLOSED`, `VOID`); a `VOID` deposit has `state = EXPECTED` and is shown by its `status`. Flags: `RECEIVED_EXCEEDS_EXPECTED`, `RETURNED_EXCEEDS_HELD`, `RECEIVED_OUTSIDE_HOLDING_ACCOUNT`, `HELD_CHANGED_AFTER_CLOSING`, and with `checkMre` `EXPECTED_DIFFERS_FROM_MRE`, `RETURNED_DIFFERS_FROM_MRE`, `MRE_UNAVAILABLE`, `MRE_TENANT_NOT_FOUND`. A split links cash to a deposit (§47.2): `SECURITY_DEPOSIT` on an inflow (receipt) or outflow (repayment), `SECURITY_DEPOSIT_INTEREST` on an inflow; it excludes `propertyReferenceId` and `loanId`.
+
+Cockpit (`webapps/cockpit/src/`):
+
+- No area „Kautionen“ (`routing.ts` `AREAS`); no deposit route in `USED_ROUTES` (`gate/backend-pin.ts`); no deposit type in `client-contract.ts` (`toDto` is exported; `createBody`, `amendBody`, `voidBody`, `closeBody` are module-private in `security-deposits.ts`).
+- The split editor keeps an existing deposit link but offers none (`transactions/split-draft.ts:44-49`, „lists belong to the Kautionen … areas“; `referenceKinds` :103-108); `SplitRows.tsx:52` „Kaution (bestehender Bezug)“ and `TransactionDetail.tsx:202-215` show the raw id.
+- The area „Mieter“ shows „Kaution laut MRE“ (`ui/tenants/TenantsArea.tsx:247-249`, MRE's `guaranty`); tenant names come from MRE in the browser (`api/tenant-names.ts`).
+- The account setup knows the type „Kautionskonto“ (`setup/account-draft.ts:22`); `GET /financial-accounts` is already used and filters by `accountType`.
+- The structure to follow is the area „Finanzierung“ (`ui/financing/FinancingArea.tsx`: list, new, detail; URL filters `financing/loan-list-params.ts`; `useIntentCommand` for creates; the If-Match commands of step F4 as specified in api-design §41's amendment of 2026-12-23, VC-X-124).
+- ui-guide §6.9 line 427 („Auswahl der Konten ist Teil der benannten Leselücke“) is stale: the read exists (#160, #165).
+
+#### The rule (decided)
+
+1. **The area and its menu entry (open question 1).** „Kautionen“ after „Finanzierung“ in `AREAS`, path `/kautionen`, `/kautionen/neu`, `/kautionen/{id}`; the menu entry appears with the code PR that completes the area (ui-guide §3), its `available` text naming what it offers.
+2. **List.** Columns: Mieter (name from MRE; while MRE cannot be read „Mieter {mreTenantId}“), Erwartet, Erhalten, Gehalten, Zurückgezahlt, Zustand, Status, Hinweise (number of flags). Filters in the URL: Zustand, Status (default „laufend und abgeschlossen“, `VOID` only on request), Mieter, Kautionskonto; 50 per page. The words of `state`: „Erwartet“, „Teilweise erhalten“, „Erhalten“, „Teilweise zurückgezahlt“, „Zurückgezahlt“, „Abgeschlossen“; of `status`: „Laufend“, „Abgeschlossen“, „Ungültig“. A `VOID` row shows „Ungültig“, never its `state`.
+3. **Detail.**
+   - **Beträge** with their sources (ui-guide §4.4): Erwartet („laut Anlage“ or „laut MRE“ by `expectedAmountSource`), Erhalten, Zinsen gutgeschrieben, Zurückgezahlt, Noch offen, Gehalten, each „aus bestätigten Buchungen“; a negative Gehalten shown as it is, with its flag; `null` „Nicht verfügbar“.
+   - **Zahlungen:** `cash[]` as rows (Datum, Art „Eingang“/„Rückzahlung“/„Zinsen“, Betrag, Konto), each linked to its booking.
+   - **Hinweise:** every flag with its text and details, links for `transactionIds` (ui-guide §7.4); none hidden.
+   - **Abschluss** (when `CLOSED`): Abschlusstag, Grund, Bemerkung, „Gehalten beim Abschluss“, „Einbehalten“ (`retainedAmount`).
+   - **Vergleich mit MRE:** the button „Mit MRE vergleichen“ reads `?checkMre=true` on request; it shows „Kaution laut MRE“ and „Rückzahlung laut MRE“ beside DE's values, with „Ein Vergleich, kein Zahlungsnachweis.“ (ui-guide §6.9); `MRE_UNAVAILABLE` „MRE ist gerade nicht erreichbar.“.
+   - **Technische Angaben:** ids, version, created.
+   - A link to the tenant in „Mieter“; the tenant's detail in „Mieter“ gains the link „Kaution in DE“ (`?mreTenantId=`) when one exists.
+4. **Create („Kaution anlegen“).** Mieter (chosen from MRE's tenants; one with a deposit that is not `VOID` is shown as „hat bereits eine Kaution“ with a link and cannot be chosen), Erwartet (prefilled empty; the hint „Leer: der Betrag laut MRE ({guaranty}) wird übernommen.“), Kautionskonto (from `GET /financial-accounts?accountType=SECURITY_DEPOSIT`, optional), Verzinst (default yes, the hint „§ 551 Abs. 3 BGB; bei Gewerbe kann es anders vereinbart sein.“), Notizen; `useIntentCommand` with one Idempotency-Key per intent. `422 EXPECTED_AMOUNT_REQUIRED` at the field „Erwartet“; `409 DEPOSIT_EXISTS` links the existing deposit; `503` „MRE ist gerade nicht erreichbar. Es wurde nichts angelegt.“
+5. **Commands on the detail** in the pattern of F4 (api-design §41, amendment of 2026-12-23, rule 1): the form in place, the Rückfrage (`ConfirmStep`) quoting what is sent, If-Match from the deposit's ETag always, 412 keeps the draft with „Aktuellen Stand laden“, `200` no-op „Bereits so erfasst.“, every other refusal read again with its text:
+   - **„Korrigieren“** (`ACTIVE`: Erwartet, Kautionskonto, Verzinst, Notizen; `CLOSED`: Notizen only); only changed fields sent; no reason field (the backend has none); the Rückfrage shows „vorher → nachher“; „Mieter“ read-only („Nicht änderbar: Kaution ungültig setzen und neu anlegen.“).
+   - **„Kaution abschließen“** (`ACTIVE`): Abschlusstag, Grund „Zurückgezahlt“ / „Einbehalten“ / „Sonstiges“, Bemerkung (required for „Einbehalten“ and „Sonstiges“, the hint „Welche Forderungen der Einbehalt deckt, z. B. Mietrückstand oder Schaden.“); the current Gehalten shown beside the choice. Refusals with links: `CASH_AFTER_CLOSING_DATE`, `UNCONFIRMED_CASH` („Zuerst diese Buchungen bestätigen oder die Zuordnung aufheben.“); `DEPOSIT_STILL_HELD` („Gehalten: {held}. Zurückgezahlt geht erst, wenn nichts mehr gehalten wird.“); `NOTHING_RETAINED`.
+   - **„Wiedereröffnen“** (`CLOSED`): no field, the Rückfrage „Der Abschluss wird aufgehoben; Abschlusstag, Grund und Bemerkung bleiben in der Historie.“
+   - **„Ungültig setzen“** (`ACTIVE`): Grund (required, 1–500), the warning „Eine ungültige Kaution zählt nirgends mehr. Es lässt sich nicht zurücknehmen.“; `DEPOSIT_HAS_SPLITS` names the bookings with links; `DEPOSIT_CLOSED` „Erst wiedereröffnen.“
+6. **The split editor (open question 2).** In a booking's split editor, the reference kind „Kaution“ becomes choosable like the Loan since step F3: a list of the Realm's `ACTIVE` deposits by tenant name, for the categories `SECURITY_DEPOSIT` (inflow and outflow) and `SECURITY_DEPOSIT_INTEREST` (inflow only); the label „(bestehender Bezug)“ goes; `TransactionDetail` shows „Kaution: {Mieter}“ with a link instead of the id. The refusals of §47.2 (`422 INVALID_SECURITY_DEPOSIT_SPLIT`, `DEPOSIT_NOT_ACTIVE`, `DEPOSIT_CLOSED`, `400 NOT_ALLOWED_WITH_SECURITY_DEPOSIT`) get their texts.
+7. **Contract and pin.** `client-contract.ts` gains `SecurityDepositDto`, `CreateSecurityDepositInputDto`, `AmendSecurityDepositInputDto`, `CloseSecurityDepositInputDto` and the reason type of the void; the backend exports the four schemas, nothing else. The pin stays (no backend change since 5814835); `USED_ROUTES` gains the seven routes of §47 (not `tax-meaning`).
+8. **Words** (ui-guide §4.4): „Kaution anlegen“, „Korrigieren“, „Kaution abschließen“, „Wiedereröffnen“, „Ungültig setzen“, „Mit MRE vergleichen“; never „Löschen“; never „Auszahlen“ or „Verrechnen“ as commands (repayment and retention are bookings and the closing).
+
+#### Edge cases (decided)
+
+1. MRE cannot be read: the list and detail still show DE's values with „Mieter {mreTenantId}“; create is not offered („MRE ist gerade nicht erreichbar.“).
+2. A pooled interest credit of the bank: split by the user across deposits in the split editor (rule 6); the detail shows each share under „Zinsen“.
+3. `held` negative (more repaid than held): shown negative with `RETURNED_EXCEEDS_HELD`; closing as „Zurückgezahlt“ is allowed (§47.4).
+4. A correction after the closing changes `held`: `HELD_CHANGED_AFTER_CLOSING` shows both values; „Wiedereröffnen“ and closing again is the way to a new `heldAtClosing`.
+5. A tenant in MRE without a deposit in DE, but with „Kaution laut MRE“: the tenant's detail offers „Kaution in DE anlegen“ (to `/kautionen/neu?mieter={id}`).
+6. A received amount on another account than the Kautionskonto: the flag `RECEIVED_OUTSIDE_HOLDING_ACCOUNT` with its bookings; never refused.
+7. 390 px: list as cards, forms in one column, no side scroll.
+
+#### Effect on existing clients and tests
+
+- Backend: only `export` of four schemas; no behaviour, no golden moves.
+- Cockpit: the split editor's tests that pin „Kaution (bestehender Bezug)“ and the kept-only rule change with rule 6; the area „Mieter“ gains a link; the overview lists the new area.
+
+#### Tests the implementation needs
+
+1. List: the filters in the URL and in the request; `VOID` only on request; a `VOID` row shows „Ungültig“; the tenant name from MRE, the fallback with the id.
+2. Detail: every amount with its source; a negative Gehalten shown; every flag with its details and links; `null` „Nicht verfügbar“; „Mit MRE vergleichen“ reads `checkMre=true` only on request.
+3. Create: the Idempotency-Key reused on „Erneut senden“; an empty Erwartet sends no `expectedAmount`; only `SECURITY_DEPOSIT` accounts offered; a tenant with a deposit not choosable; `DEPOSIT_EXISTS` links; `503` text.
+4. Each command: the exact request with If-Match, nothing sent before „Ja“, the reason required for the void, `closingNote` required for „Einbehalten“ and „Sonstiges“, the `200` no-op text, 412 keeps the draft; each refusal of rule 5 with its links.
+5. Correct: only changed fields; on `CLOSED` only Notizen editable.
+6. Split editor: „Kaution“ choosable for the three category and direction cases and not otherwise; only `ACTIVE` deposits; the detail shows the tenant name with a link.
+7. The browser walk (`browser-e2e`, a new file): create a deposit, link a receipt in a booking and confirm it, see Erhalten, close as „Zurückgezahlt“ refused with `DEPOSIT_STILL_HELD`, then link the repayment and close.
+
+#### Mutations
+
+Each applied alone must turn a test red:
+
+1. a command sent without If-Match;
+2. a `VOID` deposit shown by its `state`;
+3. a negative Gehalten shown as 0,00 €;
+4. `checkMre=true` read on every detail load;
+5. the void sent with an empty reason;
+6. „Kaution“ offered on a `SECURITY_DEPOSIT_INTEREST` outflow;
+7. a `CLOSED` deposit offered in the split editor;
+8. a flag dropped from the Hinweise.
+
+#### Migration
+
+None (cockpit only; the backend exports types).
+
+#### Release note
+
+With the code, one line under "Added" in `CHANGELOG.md`: Das Cockpit hat den Bereich „Kautionen“: Kautionen anlegen, lesen, korrigieren, abschließen, wiedereröffnen und ungültig setzen, mit MRE vergleichen und in Buchungen zuordnen.
+
+#### Open questions (decided below)
+
+1. **Scope and code PRs.**
+   - **Proposal:** two code PRs: (1) the area with list, detail, create and the commands (rules 1–5, 7, 8), the menu entry not yet shown; (2) the split editor (rule 6), after which the menu entry appears, since only then can received money reach a deposit in the cockpit.
+   - **Alternative A:** one code PR for all.
+   - **Alternative B:** (1) only, the split editor later; the menu entry would then show an area where Erhalten can only change through the API.
+2. **The split editor.**
+   - **Proposal:** „Kaution“ choosable as the Loan since F3 (rule 6), part of this area.
+   - **Alternative:** keep the kept-only rule of #333 and #409 („Kaution und WEG bleiben, wie sie sind“) and link deposits only through the API.
+3. **The MRE comparison.**
+   - **Proposal:** on request by a button (rule 3), since each read calls MRE live.
+   - **Alternative:** always on the detail; slower, and a detail that fails with MRE down.
+4. **Create from MRE's tenant.**
+   - **Proposal:** `expectedAmount` left empty takes MRE's `guaranty` (the backend's rule), with the hint naming it; the tenant's detail in „Mieter“ offers „Kaution in DE anlegen“.
+   - **Alternative:** always require the amount in the form.
+5. **Words.**
+   - **Proposal:** the words of rule 8 and the state words of rule 2; „Einbehalten“ for `RETAINED`.
+   - **Alternative:** other wording given by the owner.
+6. **Texts and the ui-guide passage.**
+   - **Proposal:** the texts as written and the passage „Wie gebaut“ in ui-guide §6.9 of this pull request, with the owner's go here; the stale sentence on the „Leselücke“ (§6.9) is corrected in the same passage.
+   - **Alternative:** other wording given by the owner.
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-23)
+
+Questions 1–6 as proposed. The project owner:
+
+> #583 Kautionen: alle sechs wie vorgeschlagen, Go für den ui-guide-Abschnitt
+
+The ui-guide §6.9 passage is the version of 4078ef3 (unchanged since). So: two code PRs, (1) the area with its commands, the menu entry not yet shown, (2) the split editor, with which the menu entry appears.

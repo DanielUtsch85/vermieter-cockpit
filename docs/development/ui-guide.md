@@ -442,6 +442,14 @@ holdingFinancialAccountId muss ein Konto des Typs SECURITY_DEPOSIT sein; Auswahl
 
 Abschluss mit closingDate/reason/closingNote; Einbehalt und andere Gründe brauchen Erläuterung. Bei UNCONFIRMED_CASH oder späteren Buchungen betroffene Transaktionen verlinken. checkMre=true zeigt Vergleich, keinen Cash-Beweis. Abschluss und Wiedereröffnung sind explizite Befehle.
 
+**Wie gebaut (vorgeschlagen, api-design §47, Ergänzung vom 2026-12-23, VC-X-125; gilt mit dem Go des Projektinhabers auf dem Spec-PR):**
+
+- Liste mit Mieter (Name aus MRE), Erwartet, Erhalten, Gehalten, Zurückgezahlt, Zustand, Status und Hinweisen; Filter in der Adresse; ungültige Kautionen nur auf Wunsch und als „Ungültig“, nie mit ihrem Zustand.
+- Detail: Beträge mit Quelle („aus bestätigten Buchungen“, Erwartet „laut Anlage“ oder „laut MRE“), negatives Gehalten sichtbar; Zahlungen mit Link zur Buchung; jeder Hinweis mit Details; Abschluss mit „Gehalten beim Abschluss“ und „Einbehalten“; „Mit MRE vergleichen“ nur auf Knopfdruck: „Ein Vergleich, kein Zahlungsnachweis.“
+- „Kaution anlegen“: Mieter aus MRE, Erwartet (leer: Betrag laut MRE), Kautionskonto (nur Konten des Typs Kautionskonto; die Kontenauswahl ist keine Leselücke mehr), Verzinst, Notizen.
+- Befehle wie in Schritt F4 der Finanzierung (Rückfrage, immer If-Match, 412 behält den Entwurf): „Korrigieren“ (abgeschlossen nur Notizen), „Kaution abschließen“ (Zurückgezahlt, Einbehalten oder Sonstiges; Bemerkung bei Einbehalten und Sonstiges Pflicht), „Wiedereröffnen“, „Ungültig setzen“ mit Pflichtgrund. Nie „Löschen“.
+- In der Aufteilung einer Buchung ist „Kaution“ wählbar (laufende Kautionen, nach Mietername), für Kautionseingang, Rückzahlung und Kautionszinsen; die Buchung zeigt „Kaution: {Mieter}“ als Link.
+
 ### 6.10 WEG
 
 Einstieg über vorhandene WEG-Liste; Mitgliedschaften verbinden ein Objekt mit einer WEG in einem Zeitraum. Keine neue Unit-Hierarchie anlegen. Nutzersprache „Wohnung“ ist zulässig; technischer Bezug bleibt propertyReferenceId.
