@@ -19,6 +19,7 @@ export interface Call {
   /** A `multipart/form-data` body as sent (the bank import). */
   readonly form: FormData | undefined;
   readonly credentials: RequestCredentials | undefined;
+  readonly cache: RequestCache | undefined;
   readonly signal: AbortSignal | undefined;
 }
 
@@ -33,6 +34,7 @@ export function scriptedFetch(...answers: (Response | Error | ((call: Call) => R
       body: typeof init.body === 'string' ? init.body : undefined,
       form: init.body instanceof FormData ? init.body : undefined,
       credentials: init.credentials,
+      cache: init.cache,
       signal: init.signal ?? undefined,
     };
     calls.push(call);
@@ -111,6 +113,7 @@ export function routedFetch(routes: Record<string, (() => Response)[]>): { fetch
       body: typeof init.body === 'string' ? init.body : undefined,
       form: init.body instanceof FormData ? init.body : undefined,
       credentials: init.credentials,
+      cache: init.cache,
       signal: init.signal ?? undefined,
     };
     calls.push(call);

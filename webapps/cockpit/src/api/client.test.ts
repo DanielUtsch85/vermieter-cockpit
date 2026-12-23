@@ -20,6 +20,8 @@ describe('DE client: request shape', () => {
     expect(calls[0]?.url).toBe('/api/v1/health');
     expect(calls[0]?.method).toBe('GET');
     expect(calls[0]?.credentials).toBe('same-origin');
+    // Never from the browser's HTTP cache: a revalidation answered 304 would show a body older than its ETag says (VC-X-121).
+    expect(calls[0]?.cache).toBe('no-store');
     expect(calls[0]?.headers.get('authorization')).toBe('Bearer token-1');
     expect(calls[0]?.headers.get('organizationid')).toBe(REALM);
     expect(calls[0]?.headers.get('accept')).toBe('application/json');
