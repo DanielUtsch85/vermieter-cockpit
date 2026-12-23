@@ -17,6 +17,7 @@ Part of the API design, split out of [`api-design.md`](../api-design.md) (Etappe
 | [§59J](#59j-a-purchase-price-share-for-a-movable-asset-at-acquisition-vc-x-114-implemented-migration-0086) | A Purchase-Price Share for a Movable Asset at Acquisition (VC-X-114, implemented: migration 0086) |
 | [§60](#60-recorded-depreciation-schedule-versions-vc-8-04-implemented-migration-0052-recording-disabled-by-default) | Recorded Depreciation Schedule Versions (VC-8-04, implemented: migration 0052; recording disabled by default) |
 | [§60A](#60a-release-stages-for-recording-vc-x-45-decided) | Release Stages for Recording (VC-X-45, decided) |
+| [§60B](#60b-recorded-versions-with-a-purchase-part-vc-x-119-specified-a-migration) | Recorded Versions with a Purchase Part (VC-X-119, specified: a migration) |
 
 ---
 
@@ -4591,3 +4592,100 @@ Stage 1 as implemented above stays in force until the follow-up lands; nothing h
 1. ~~The release decisions for stages 2 and 3~~ **decided 2026-11-02, second round (236-5):** the criteria above; the decisions themselves are taken later, one per stage, in the release protocol.
 2. ~~The years `SEVERAL_PURCHASES_PARTIAL_SALE` applies to~~ **decided 2026-11-02, second round (236-2):** from the year of the first share reduction on (to implement: VC-X-45 follow-up).
 3. ~~**ACC8 from 2027**~~ **decided 2026-11-02, third round (decision 1): the reading taken here is confirmed**; 2027 stays stage 2 and the mapping is unchanged („Mein Satz meinte nur die Wirkung des ausgeschlossenen Items.“). The question was (raised by recording 236-1): the decision expects ACC8 to stay at stage 1 from 2027; ACC8's building also holds capitalised items (`CAPITALIZED_ITEM`, stage 2) from 2027. Does „ACC8 bleibt ab 2027 auf Stufe 1“ refer to the excluded item's effect only (the reading taken here), or should the building's 2027 be stage 1 as a whole?
+
+---
+
+# 60B. Recorded Versions with a Purchase Part (VC-X-119, specified: a migration)
+
+**Status:** specified, open questions pending (2026-12-23). The project owner decided on the code PR of §59J (#574) that recording a run with a purchase part stays refused until a spec says how the part lies in a recorded version, and that this is a prerequisite of stage 3 (`docs/development/freigabe-afa-erfassung.md`, „Versionen mit Kaufpreisanteil erfassbar“; backlog VC-X-119). This section is that spec. It releases nothing: recording stays off, stage 3 stays locked, and no switch moves.
+
+**What it amends:** §60 ("What a version stores", "Reproducible", the start check of the stored rows, "In the database"), §59J "As implemented" 9 (the refusal `PURCHASE_PART_NOT_RECORDABLE` goes). **Unchanged guarantees:** every figure of the schedule and of the view; the fingerprints of every asset without a purchase part; every stored version (none can hold a part, because none could be recorded); the stage of a part (stage 3, §59J rule 7); the flags of a part (`PURCHASE_PART_TO_VERIFY` stays open, so a year with a part is still not final after recording: recording clears no flag, §60 "Flags"); Realm isolation; append-only versions.
+
+## The decided basis (verbatim)
+
+> 1. **Erfassen mit Kaufpreisanteil abgelehnt (`PURCHASE_PART_NOT_RECORDABLE`), eigene Spezifikation vor der Freigabe von Stufe 3:** ja. Die Ablehnung steht hinter der Stufenprüfung, ist heute also nicht erreichbar, und genau so soll es bleiben, bis die Spec sagt, wie der Anteil in einer erfassten Version liegt. Dazu eine Backlog-Zeile und ein Eintrag in `freigabe-afa-erfassung.md` als Voraussetzung von Stufe 3, damit die Lücke beim Freigabeschritt nicht übersehen wird.
+
+(Entscheidung des Projektinhabers, 2026-12-22, point 1 of the code PR of §59J.)
+
+## As the code stands (main b873594)
+
+- **The live derivation knows the part.** `domains/depreciation/version-inputs.ts` turns a purchase part into a `VersionComponent` of `kind: 'PURCHASE_PART'` with the item fields `null` and a `purchasePart` block: `acquisitionId`, `allocationId`, `allocationReviewState`, `purchasePrice`, `totalAllocableAmount`, `amount`, `remainingUsefulLifeMonths`, `remainingUsefulLifeBasis`. `version-fingerprint.ts` hashes that block (only on a part, so no other fingerprint moved). The comparison of a live schedule with a version therefore already sees a part.
+- **Recording refuses it.** `version-record.ts` refuses a run whose years up to `throughYear` hold a part, `SCHEDULE_NOT_COMPLETE` with the component reason `PURCHASE_PART_NOT_RECORDABLE`, after the stage check (step 5 of §60A), so the refusal is not reached while stage 3 is locked.
+- **The recomputation does not know it.** `version-compute.ts` (`computeVersionEntries`) recomputes `ACQUISITION` and `CAPITALIZED_ITEM` components only: a stored part would be dropped, and the version would read `RECORDED_VERSION_NOT_REPRODUCIBLE` (`ENTRIES_DIFFER`).
+- **The rate is not in the version model.** `PartRateKind` (`version-model.ts`) is `BAND | SHORTER_USEFUL_LIFE | USEFUL_LIFE`; the part's rate is `REMAINING_USEFUL_LIFE` with `12/R` from the months (`purchase-part.ts`), and `useful_life_years` of migration 0052 holds 1–99 years, not months.
+- **The rows cannot hold it.** `depreciation_schedule_version_component` (migration 0052) has `kind IN ('ACQUISITION', 'CAPITALIZED_ITEM')`, `rate_kind IN ('BAND', 'SHORTER_USEFUL_LIFE', 'USEFUL_LIFE')` and no column for the part's amount, its position on the allocation or the remaining life.
+- **Not in the inputs today:** the costs counted in the part's basis. The part's basis follows the building's formula with the costs (§59J rule 3), but the version inputs name the costs only on the `ACQUISITION` component, which lies in the building's schedule, another asset.
+
+## The rule (proposal)
+
+1. **A version may hold purchase parts.** The refusal `PURCHASE_PART_NOT_RECORDABLE` is removed. A run with a part passes the same steps as any other (§60, §60A): every component computable, the stage released (stage 3 for a part), something to record, coverage never shrinking.
+2. **The component row** of a part, in `depreciation_schedule_version_component` (open question 1):
+   - `kind` `PURCHASE_PART`; `component_id` `PURCHASE_PART:<acquisitionId>` (§59J rule 9); `start_method` `MONTH_OF_ACQUISITION`, `start_date` the buyer's `economicTransferDate`, `start_month` its month;
+   - the purchase facts in the existing columns: `acquisition_id`, `purchase_price`, `allocation_id`, `allocation_review_state`, `total_allocable_amount`;
+   - new columns, set exactly on a part (a CHECK: all set when `kind = 'PURCHASE_PART'`, all `NULL` otherwise): `movable_part_position` (1–10, the part's row on the allocation, migration 0086), `movable_part_amount` (money, > 0), `remaining_useful_life_months` (1–1188), `remaining_useful_life_basis` (text, 1–500);
+   - `rate_kind` gains `REMAINING_USEFUL_LIFE`; `useful_life_years` stays `NULL` on a part (the rate comes from the months);
+   - the counted costs of the part's basis in the existing `counted_cost_ids` and `counted_costs_total`, the excluded ones in `excluded_cost_ids` and `excluded_costs_total` (open question 2);
+   - the item columns stay `NULL`.
+3. **A foreign key** from (`allocation_id`, `movable_part_position`) to `land_building_allocation_movable_part` (its key, migration 0086), so a version names the very part it used; the part is frozen (0086), so the reference never moves.
+4. **The owner parts, the entries, the years and the flags** are stored as for every other component (§60): one owner part per buyer (part key `OWNER:{partyId}`), its still-held fractions, its entries per year. No new row kind.
+5. **The inputs and the fingerprint:** the `VersionComponent` of a part gains `positionOnAllocation` and, under open question 2, the counted and excluded cost ids and totals. Its fingerprint covers them (they are inputs of the figure). This changes the input fingerprint of a separate asset with a part, and only of such an asset; no version holds one, so no stored version reads changed.
+6. **The recomputation:** `computeVersionEntries` recomputes a stored part from its stored inputs alone, with §59J's arithmetic: the rate 12/R per month from `start_month` for R months, cut at the owner's last day and scaled by the still-held fractions, cumulative rounding as §59A. The reproduction check (§60 "Reproducible") then holds for a version with a part, as for every other.
+7. **`calculationVersion` stays 1** (open question 3): no figure of a stored version changes, and no stored version holds a part.
+8. **The read** of a version (§60 "Response") shows a part's component with the same fields as the schedule read (§59J): `kind` `PURCHASE_PART`, the basis, the start, the rate `REMAINING_USEFUL_LIFE` with `remainingUsefulLife.months`, and the purchase facts. Additive: no existing field changes.
+9. **The start check** (§60, `tax-rule-check.ts`) needs nothing new: the rule references and their hashes are stored as before (`DE_AFA_MOVABLE_LINEAR@1`, `DE_RECORDING_STAGES@2`).
+10. **`down`** of the migration is refused while a stored component of `kind` `PURCHASE_PART` exists; without one it restores 0052's CHECKs verbatim and drops the new columns and the foreign key.
+
+## Edge cases (proposal)
+
+1. **A part recorded, then the allocation superseded** (§28, a new allocation with or without the part): the version keeps its rows; the live schedule's component differs (another `allocationId`, or no part), so the years it reaches read `DEPRECIATION_CHANGED_SINCE_RECORDED`, change `INPUTS_CHANGED` or `REMOVED`.
+2. **A cost of the purchase changed after recording:** under open question 2 (proposal) the counted costs are inputs, so the years from the part's start read changed even when the rounded basis stays; without them, only a change of the basis shows.
+3. **A buyer's share sold after recording:** the still-held fractions change, so the years from the month of the sale read changed (§60 "What counts as a change"), as for a purchase.
+4. **A version with a part and a later addition to the same asset** (§59H, the S-F1 case): both components are stored; the addition's inputs carry `details.purchasePartAcquisitionId` as today, and `ADDITION_OWNER_START_TO_VERIFY` stays informative.
+5. **Two parts of two Acquisitions on one asset** (two buyers buying into the same kitchen at different times): two components, `PURCHASE_PART:<acq1>` and `PURCHASE_PART:<acq2>`, each with its own row and owner parts.
+6. **A part whose asset became void after recording** (`PURCHASE_PART_ASSET_VOID`): the live component is not computable; the years read changed. The version keeps its rows.
+
+## Effect on existing clients and tests
+
+- No existing field changes. The version read gains a component kind and fields on it; a client that lists components shows one more.
+- Tests that expect the refusal `PURCHASE_PART_NOT_RECORDABLE` (from #574) change to a recorded version; the test of the refusal behind the stage check becomes a test that a run with a part is refused `STAGE_NOT_RELEASED` while stage 3 is locked, and recorded when a test registry releases stage 3.
+- The fingerprint of a separate asset with a part changes once (rule 5): tests pinning such a fingerprint change, with a comment.
+
+## Tests the implementation needs
+
+1. **Round trip:** a run with a part recorded under a test registry that releases stage 3 reads back with the same entries, and recomputes to them (`reproducible: true`).
+2. **Every stored fact:** each new column and each reused one holds the value of the live inputs; a change of each (amount, months, basis text, position, allocation, a counted cost) makes the years from the start read changed.
+3. **Schema past the repository:** the CHECK refuses a part without one of its columns, and an item or purchase with one of them; the counter-check that each allowed row passes. The foreign key refuses a position the allocation does not have.
+4. **Stage:** while stage 3 is locked, a run with a part is refused `STAGE_NOT_RELEASED`; the refusal `PURCHASE_PART_NOT_RECORDABLE` is gone.
+5. **Edge cases 1–6.**
+6. **`down` then `up`:** refused with a stored part; without one, 0052's CHECKs back verbatim, existing rows untouched, `up` again.
+7. **Unchanged:** every asset without a part keeps its fingerprints (the e2e suite's recorded versions compare `UNCHANGED`).
+
+## Mutations
+
+Each applied alone must turn a test red:
+
+1. the recomputation drops the part (as today);
+2. the part's rate as 12/(12 × years) instead of 12/R;
+3. `movable_part_amount` not stored (the live amount used in the comparison);
+4. the counted costs left out of the fingerprint (under open question 2);
+5. the CHECK loosened to allow an item with `remaining_useful_life_months`;
+6. the refusal `PURCHASE_PART_NOT_RECORDABLE` kept.
+
+## Migration
+
+The next free number at implementation: CHECKs of 0052 widened (`kind`, `rate_kind`), four columns, the CHECK of rule 2, the foreign key of rule 3; `down` as rule 10.
+
+## Release note
+
+None: recording stays off and stage 3 locked; nobody can record a part until the owner releases stage 3.
+
+## Open questions
+
+1. **Where the part's facts lie: columns on the component row, or a table of their own?**
+   - **Proposal:** four columns on `depreciation_schedule_version_component`, with a CHECK that they are set exactly on a part, as the item's and the purchase's fields lie there today (§60, AGENTS.md §28: rows, no blob).
+   - **Alternative:** a table `depreciation_schedule_version_purchase_part` keyed by (version, component). Cleaner row, one more join on every read of a version, and a second place to check for completeness.
+2. **Do the costs counted in the part's basis become inputs of the part?**
+   - **Proposal:** yes, the counted and excluded cost ids and totals, as on a purchase. A cost voided after recording then flags the part's years even when the rounded basis does not move, which is what §60 "What counts as a change" says for a purchase.
+   - **Alternative:** no; only the basis amount is an input. Smaller, and the live fingerprint of a part does not change now; but a cost change that keeps the rounded amount goes unseen.
+3. **`calculationVersion`:** stays 1 (proposal; no stored figure changes) or rises to 2 (alternative; marks every version recorded after the change, at the price that every stored version is then compared, never recomputed, §60).
+4. **When the code is built:** now, before stage 3 is due (proposal: so the prerequisite in `freigabe-afa-erfassung.md` is met when the owner looks at stage 3), or only when stage 3 is next considered (alternative: nothing records a part until then).
