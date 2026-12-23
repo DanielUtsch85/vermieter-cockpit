@@ -385,7 +385,9 @@ export function createFinancingFake(real: RealMappings, references: () => readon
       if (id === undefined) return method === 'GET' ? listLoans(realm, search) : method === 'POST' ? createLoan(realm, headers, body) : undefined;
       const loan = loans.get(id);
       if (loan?.mreRealmId !== realm) return envelope(404, 'NOT_FOUND', { loanId: id });
-      if (method === 'GET' && sub === undefined) return json(200, real.loan(loan), { etag: `"${loan.version}"` });
+      // §58V amendment of 2026-12-22, rule 6: the single read carries `reviews` (api/loans.ts); the fake has no Ownerships,
+      // so no end of letting and no review, as the real backend answers for these Loans.
+      if (method === 'GET' && sub === undefined) return json(200, { ...real.loan(loan), reviews: [] }, { etag: `"${loan.version}"` });
       if (method === 'GET' && sub === 'terms') return json(200, { items: terms.filter((e) => e.loanId === loan.id).map(termsDto) });
       if (method === 'POST' && sub === 'terms') return createTerms(realm, loan, headers, body);
       if (method === 'GET' && sub === 'allocations') return json(200, { items: sets.filter((e) => e.loanId === loan.id).map(setDto) });

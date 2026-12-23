@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { newIdempotencyKey } from '../../api/client';
-import type { CreateLoanAllocationInputDto, LoanAllocationSetDto, LoanDto, PageDto } from '../../api/loans';
+import type { AllocationBody, LoanAllocationSetDto, LoanDto, PageDto } from '../../api/loans';
 import type { PropertyReferenceDto } from '../../api/transactions';
+import { prefillDate, prefillFrom, type AllocationPrefill } from '../../financing/letting-ended';
 import { checkAllocation, EMPTY_ALLOCATION_FORM, MAX_ALLOCATIONS, type AllocationForm, type AllocationProblem } from '../../financing/loan-draft';
 import { formatBusinessDate } from '../../format/dates';
 import { Badge } from '../Badge';
@@ -15,6 +16,7 @@ import { TechnicalDetails } from '../technical';
 import { inputClass } from '../transactions/SplitRows';
 import { ALLOCATION_PROBLEM_TEXTS, basisText, entryStatusLabel, loanStatusLabel } from './financing-labels';
 import { boundFieldErrors, CommandRefusal, DataRow, FormField, OptionalText, TextList, useIntentCommand } from './form-parts';
+import type { ReviewIntent } from './LettingEndedReviews';
 import { pickerNote, propertyNameIn, propertyText } from './names';
 
 type Control = 'validFrom' | 'rows' | 'outside' | 'evidence' | 'notes';
@@ -54,6 +56,21 @@ const PROBLEM_CONTROL: Readonly<Record<AllocationProblem, Control>> = {
   NOTES_TOO_LONG: 'notes',
 };
 
+/** The id of a set's entry in the list: the target of the Überblick's link „Satz ab {Datum}“ (VC-X-121 rule 1). */
+export const setAnchor = (allocationSetId: string) => `satz-${allocationSetId}`;
+
+/** What the Überblick handed over (VC-X-121 rules 1 and 2), numbered so the same intent twice fills the form again. */
+export interface AllocationIntent {
+  readonly intent: ReviewIntent;
+  readonly seq: number;
+}
+
+/** The form's start: the intent's prefill (rule 2: the shares only for a set before the end naming this object alone). */
+export function startOf(intent: AllocationIntent | undefined, sets: readonly LoanAllocationSetDto[]): AllocationPrefill {
+  if (intent === undefined) return { form: EMPTY_ALLOCATION_FORM, ready: true };
+  return intent.intent.kind === 'DATE' ? prefillDate(intent.intent.lettingEndedOn) : prefillFrom(intent.intent.answer, sets);
+}
+
 const day = (value: string | null | undefined) => (value === null || value === undefined ? 'offen' : (formatBusinessDate(value) ?? value));
 
 /**
@@ -68,9 +85,10 @@ export function AllocationTab(props: {
   readonly sets: Loadable<readonly LoanAllocationSetDto[]>;
   readonly properties: Loadable<PageDto<PropertyReferenceDto>>;
   readonly onRetry: () => void;
-  readonly create: (body: CreateLoanAllocationInputDto, key: string) => Promise<LoanAllocationSetDto>;
+  readonly create: (body: AllocationBody, key: string) => Promise<LoanAllocationSetDto>;
   readonly onCreated: () => void;
   readonly newKey?: () => string;
+  readonly intent?: AllocationIntent | undefined;
 }) {
   const { sets, properties } = props;
   return (
@@ -111,7 +129,16 @@ export function AllocationTab(props: {
               <p>In diesem Bestand ist noch kein Objekt verknüpft. Objekte werden in der Übersicht unter „Objekte verknüpfen“ verknüpft.</p>
             </Notice>
           ) : (
-            <AllocationFormView properties={properties.data} create={props.create} newKey={props.newKey ?? newIdempotencyKey} onCreated={props.onCreated} />
+            <AllocationFormView
+              key={props.intent?.seq ?? 0}
+              properties={properties.data}
+              start={startOf(props.intent, sets.data)}
+              // Edge case 7: wholly outside letting is never the first set (the backend's `422` would refuse it anyway).
+              outsideOffered={sets.data.some((set) => set.status === 'VALID')}
+              create={props.create}
+              newKey={props.newKey ?? newIdempotencyKey}
+              onCreated={props.onCreated}
+            />
           )}
         </section>
       )}
@@ -122,7 +149,7 @@ export function AllocationTab(props: {
 function AllocationSet({ set: s, properties }: { readonly set: LoanAllocationSetDto; readonly properties: Loadable<PageDto<PropertyReferenceDto>> }) {
   const headingId = `zuordnung-${s.allocationSetId}`;
   return (
-    <li aria-labelledby={headingId} className="rounded-card border border-border p-4">
+    <li id={setAnchor(s.allocationSetId)} aria-labelledby={headingId} className="rounded-card border border-border p-4">
       <div className="mb-2 flex flex-wrap items-center gap-3">
         <h3 id={headingId} className="font-semibold">{`Ab ${day(s.validFrom)}`}</h3>
         <Badge label={entryStatusLabel(s.status)} />
@@ -131,15 +158,21 @@ function AllocationSet({ set: s, properties }: { readonly set: LoanAllocationSet
         <DataRow label="Gültig">{`${day(s.validFrom)} bis ${day(s.validUntil)}`}</DataRow>
         <DataRow label="Grundlage">{basisText(s.basis)}</DataRow>
         <DataRow label="Anteile">
-          <ul aria-label="Anteile je Objekt" className="flex flex-col gap-1">
-            {s.allocations.map((a) => (
-              <li key={a.propertyReferenceId} className="flex flex-wrap justify-between gap-x-4">
-                <IdText name={propertyNameIn(properties, a.propertyReferenceId)} id={a.propertyReferenceId} />
-                <span className="font-mono tabular-nums">{a.share}</span>
-              </li>
-            ))}
-          </ul>
+          {s.allocations.length === 0 ? (
+            // VC-X-121 rule 4: a set without objects is wholly outside letting (§58V amendment of 2026-12-22, rule 3).
+            'Ganz außerhalb der Vermietung'
+          ) : (
+            <ul aria-label="Anteile je Objekt" className="flex flex-col gap-1">
+              {s.allocations.map((a) => (
+                <li key={a.propertyReferenceId} className="flex flex-wrap justify-between gap-x-4">
+                  <IdText name={propertyNameIn(properties, a.propertyReferenceId)} id={a.propertyReferenceId} />
+                  <span className="font-mono tabular-nums">{a.share}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </DataRow>
+        {s.lettingEnd === 'SELF_USE' && <DataRow label="Vermietungsende">Grund: Selbstnutzung</DataRow>}
         <DataRow label="Außerhalb der Vermietung">
           {/* `null` says something here (Issue #420 point 6): the whole Loan serves the letting. */}
           {s.outsideLetting === null ? (
@@ -176,11 +209,14 @@ function AllocationSet({ set: s, properties }: { readonly set: LoanAllocationSet
 
 function AllocationFormView(props: {
   readonly properties: PageDto<PropertyReferenceDto>;
-  readonly create: (body: CreateLoanAllocationInputDto, key: string) => Promise<LoanAllocationSetDto>;
+  readonly start: AllocationPrefill;
+  readonly outsideOffered: boolean;
+  readonly create: (body: AllocationBody, key: string) => Promise<LoanAllocationSetDto>;
   readonly newKey: () => string;
   readonly onCreated: () => void;
 }) {
-  const [form, setForm] = useState<AllocationForm>(EMPTY_ALLOCATION_FORM);
+  const [form, setForm] = useState<AllocationForm>(props.start.form);
+  const [byHand, setByHand] = useState(!props.start.ready);
   const [tried, setTried] = useState(false);
   const [done, setDone] = useState<LoanAllocationSetDto | undefined>(undefined);
   const step = useConfirmStep<'create'>();
@@ -190,6 +226,7 @@ function AllocationFormView(props: {
     onDone: (set: LoanAllocationSetDto) => {
       setDone(set);
       setForm(EMPTY_ALLOCATION_FORM);
+      setByHand(false);
       setTried(false);
       step.close();
       props.onCreated();
@@ -203,6 +240,7 @@ function AllocationFormView(props: {
   const change = (next: AllocationForm) => {
     setForm(next);
     setDone(undefined);
+    if (next.mode !== form.mode) setByHand(false);
     command.changed();
   };
   const setRow = (index: number, row: Partial<AllocationForm['rows'][number]>) =>
@@ -222,13 +260,18 @@ function AllocationFormView(props: {
   ];
   const note = pickerNote({ status: 'success', data: props.properties }, 'Objekte');
   const body = checked.ok ? checked.body : undefined;
+  const whole = form.mode === 'WHOLLY_OUTSIDE';
 
   return (
     <form aria-label="Zuordnung anhängen" noValidate onSubmit={ask} className="flex flex-col gap-4">
       {done !== undefined && (
         <div role="status">
           <Notice tone="success">
-            <p>{`Zuordnung ab ${day(done.validFrom)} angehängt (${done.allocations.length} ${done.allocations.length === 1 ? 'Objekt' : 'Objekte'}).`}</p>
+            <p>
+              {done.allocations.length === 0
+                ? `Zuordnung ab ${day(done.validFrom)} angehängt (ganz außerhalb der Vermietung).`
+                : `Zuordnung ab ${day(done.validFrom)} angehängt (${done.allocations.length} ${done.allocations.length === 1 ? 'Objekt' : 'Objekte'}).`}
+            </p>
           </Notice>
         </div>
       )}
@@ -241,7 +284,28 @@ function AllocationFormView(props: {
           onRetry={command.retry}
         />
       )}
+      {byHand && (
+        <Notice tone="info">
+          <p>Die Quote betrifft den Anteil dieses Objekts; bitte den Satz von Hand aufteilen.</p>
+        </Notice>
+      )}
       <fieldset disabled={step.asking !== undefined || command.sending} className="flex min-w-0 flex-col gap-4">
+        {props.outsideOffered && (
+          <fieldset className="flex min-w-0 flex-col gap-2">
+            <legend className="font-semibold">Art der Zuordnung</legend>
+            {(
+              [
+                ['ROWS', 'Anteile je Objekt'],
+                ['WHOLLY_OUTSIDE', 'Ganz außerhalb der Vermietung (keine Objekte)'],
+              ] as const
+            ).map(([mode, label]) => (
+              <label key={mode} className="flex min-h-touch items-center gap-2">
+                <input type="radio" name="zuordnung-art" value={mode} checked={form.mode === mode} onChange={() => change({ ...form, mode })} />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+        )}
         <FormField
           id={IDS.validFrom}
           label="Gültig ab"
@@ -259,91 +323,104 @@ function AllocationFormView(props: {
             />
           )}
         />
-        <fieldset
-          aria-describedby={rowMessages.length === 0 ? 'zuordnung-anteile-info' : 'zuordnung-anteile-info zuordnung-anteile-fehler'}
-          className="flex min-w-0 flex-col gap-2"
-        >
-          <legend className="font-semibold">Anteile je Objekt</legend>
-          <p id="zuordnung-anteile-info" className="text-label text-muted">
-            {`Je Objekt ein Bruch wie 1/2 oder 3/10. Alle Anteile, mit dem Anteil außerhalb der Vermietung, ergeben genau 1; das prüft DE.${note === undefined ? '' : ` ${note}`}`}
-          </p>
-          <ol aria-label="Zeilen der Zuordnung" className="flex flex-col gap-2">
-            {form.rows.map((row, i) => (
-              <li key={i} className="grid min-w-0 gap-2 sm:grid-cols-[1fr_8rem_auto] sm:items-end">
-                <div className="flex min-w-0 flex-col gap-1">
-                  <label htmlFor={`zuordnung-objekt-${i}`} className="text-label text-muted">{`Objekt ${i + 1}`}</label>
-                  <select
-                    id={`zuordnung-objekt-${i}`}
-                    className={inputClass}
-                    value={row.propertyReferenceId}
-                    onChange={(e) => setRow(i, { propertyReferenceId: e.target.value })}
+        {whole ? (
+          <label className="flex min-h-touch items-center gap-2">
+            <input type="checkbox" checked={form.selfUse} onChange={(e) => change({ ...form, selfUse: e.target.checked })} />
+            Selbstnutzung (Vermietungsende durch eigene Nutzung)
+          </label>
+        ) : (
+          <>
+            <fieldset
+              aria-describedby={rowMessages.length === 0 ? 'zuordnung-anteile-info' : 'zuordnung-anteile-info zuordnung-anteile-fehler'}
+              className="flex min-w-0 flex-col gap-2"
+            >
+              <legend className="font-semibold">Anteile je Objekt</legend>
+              <p id="zuordnung-anteile-info" className="text-label text-muted">
+                {`Je Objekt ein Bruch wie 1/2 oder 3/10. Alle Anteile, mit dem Anteil außerhalb der Vermietung, ergeben genau 1; das prüft DE.${note === undefined ? '' : ` ${note}`}`}
+              </p>
+              <ol aria-label="Zeilen der Zuordnung" className="flex flex-col gap-2">
+                {form.rows.map((row, i) => (
+                  <li key={i} className="grid min-w-0 gap-2 sm:grid-cols-[1fr_8rem_auto] sm:items-end">
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <label htmlFor={`zuordnung-objekt-${i}`} className="text-label text-muted">{`Objekt ${i + 1}`}</label>
+                      <select
+                        id={`zuordnung-objekt-${i}`}
+                        className={inputClass}
+                        value={row.propertyReferenceId}
+                        onChange={(e) => setRow(i, { propertyReferenceId: e.target.value })}
+                      >
+                        <option value="">Bitte wählen</option>
+                        {props.properties.items.map((p) => (
+                          <option key={p.propertyReferenceId} value={p.propertyReferenceId}>
+                            {propertyText(p)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <label htmlFor={`zuordnung-anteil-${i}`} className="text-label text-muted">{`Anteil ${i + 1}`}</label>
+                      <input
+                        id={`zuordnung-anteil-${i}`}
+                        type="text"
+                        autoComplete="off"
+                        className={`${inputClass} font-mono`}
+                        value={row.share}
+                        onChange={(e) => setRow(i, { share: e.target.value })}
+                      />
+                    </div>
+                    {form.rows.length > 1 && (
+                      <button type="button" className={secondaryButtonClass} onClick={() => change({ ...form, rows: form.rows.filter((_, j) => j !== i) })}>
+                        {`Zeile ${i + 1} entfernen`}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ol>
+              {form.rows.length < MAX_ALLOCATIONS && (
+                <div>
+                  <button
+                    type="button"
+                    className={secondaryButtonClass}
+                    onClick={() => change({ ...form, rows: [...form.rows, { propertyReferenceId: '', share: '' }] })}
                   >
-                    <option value="">Bitte wählen</option>
-                    {props.properties.items.map((p) => (
-                      <option key={p.propertyReferenceId} value={p.propertyReferenceId}>
-                        {propertyText(p)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="flex min-w-0 flex-col gap-1">
-                  <label htmlFor={`zuordnung-anteil-${i}`} className="text-label text-muted">{`Anteil ${i + 1}`}</label>
-                  <input
-                    id={`zuordnung-anteil-${i}`}
-                    type="text"
-                    autoComplete="off"
-                    className={`${inputClass} font-mono`}
-                    value={row.share}
-                    onChange={(e) => setRow(i, { share: e.target.value })}
-                  />
-                </div>
-                {form.rows.length > 1 && (
-                  <button type="button" className={secondaryButtonClass} onClick={() => change({ ...form, rows: form.rows.filter((_, j) => j !== i) })}>
-                    {`Zeile ${i + 1} entfernen`}
+                    Objekt hinzufügen
                   </button>
-                )}
-              </li>
-            ))}
-          </ol>
-          {form.rows.length < MAX_ALLOCATIONS && (
-            <div>
-              <button
-                type="button"
-                className={secondaryButtonClass}
-                onClick={() => change({ ...form, rows: [...form.rows, { propertyReferenceId: '', share: '' }] })}
-              >
-                Objekt hinzufügen
-              </button>
-            </div>
-          )}
-          {rowMessages.length > 0 && (
-            <p id="zuordnung-anteile-fehler" className="text-label text-danger-text">
-              {rowMessages.join(' ')}
-            </p>
-          )}
-        </fieldset>
-        <FormField
-          id={IDS.outside}
-          label="Anteil außerhalb der Vermietung (optional)"
-          hint="Der Teil der Mittel, der für keine Vermietung verwendet wurde (z. B. privat), als Bruch wie 1/5."
-          problems={problems('outside')}
-          server={server.get('outside')}
-          render={(aria) => (
-            <input
+                </div>
+              )}
+              {rowMessages.length > 0 && (
+                <p id="zuordnung-anteile-fehler" className="text-label text-danger-text">
+                  {rowMessages.join(' ')}
+                </p>
+              )}
+            </fieldset>
+            <FormField
               id={IDS.outside}
-              type="text"
-              autoComplete="off"
-              className={`${inputClass} font-mono`}
-              value={form.outsideLetting}
-              onChange={(e) => change({ ...form, outsideLetting: e.target.value })}
-              {...aria}
+              label="Anteil außerhalb der Vermietung (optional)"
+              hint="Der Teil der Mittel, der für keine Vermietung verwendet wurde (z. B. privat), als Bruch wie 1/5."
+              problems={problems('outside')}
+              server={server.get('outside')}
+              render={(aria) => (
+                <input
+                  id={IDS.outside}
+                  type="text"
+                  autoComplete="off"
+                  className={`${inputClass} font-mono`}
+                  value={form.outsideLetting}
+                  onChange={(e) => change({ ...form, outsideLetting: e.target.value })}
+                  {...aria}
+                />
+              )}
             />
-          )}
-        />
+          </>
+        )}
         <FormField
           id={IDS.evidence}
-          label={form.outsideLetting.trim() === '' ? 'Nachweise der Mittelverwendung (optional)' : 'Nachweise der Mittelverwendung'}
-          hint="Eine Zeile je Nachweis, etwa „Auszahlungsbeleg der Bank vom …“. Dokumente nennen, keine Personen. Pflicht mit einem Anteil außerhalb der Vermietung."
+          label={!whole && form.outsideLetting.trim() === '' ? 'Nachweise der Mittelverwendung (optional)' : 'Nachweise der Mittelverwendung'}
+          hint={
+            whole
+              ? 'Verkauf, Darlehen, verbleibender Erlös; bei Selbstnutzung der Beginn der eigenen Nutzung. Eine Zeile je Nachweis; Dokumente nennen, keine Personen.'
+              : 'Eine Zeile je Nachweis, etwa „Auszahlungsbeleg der Bank vom …“. Dokumente nennen, keine Personen. Pflicht mit einem Anteil außerhalb der Vermietung.'
+          }
           problems={problems('evidence')}
           server={server.get('evidence')}
           render={(aria) => (
@@ -387,10 +464,12 @@ function AllocationFormView(props: {
         >
           <ul className="mt-2 flex flex-col gap-1">
             <li>{`Gültig ab ${day(body.validFrom)}`}</li>
+            {body.allocations.length === 0 && <li>Ganz außerhalb der Vermietung</li>}
             {body.allocations.map((a) => (
               <li key={a.propertyReferenceId}>{`${name(a.propertyReferenceId)}: ${a.share ?? ''}`}</li>
             ))}
-            {body.outsideLetting != null && <li>{`Außerhalb der Vermietung: ${body.outsideLetting.share}`}</li>}
+            {body.allocations.length > 0 && body.outsideLetting != null && <li>{`Außerhalb der Vermietung: ${body.outsideLetting.share}`}</li>}
+            {'lettingEnd' in body && body.lettingEnd === 'SELF_USE' && <li>Grund: Selbstnutzung</li>}
           </ul>
           <p className="mt-2">Eine Zuordnung wird angehängt, nie überschrieben. Eine falsche lässt sich nur als letzte ungültig setzen und neu erfassen.</p>
         </ConfirmStep>

@@ -1,4 +1,4 @@
-import type { CreateLoanAllocationInputDto, CreateLoanInputDto, CreateLoanTermsInputDto } from '../api/loans';
+import type { AllocationBody, CreateLoanInputDto, CreateLoanTermsInputDto } from '../api/loans';
 import { parseAmountInput } from '../transactions/split-amount';
 
 /**
@@ -257,6 +257,13 @@ export interface AllocationRow {
 }
 
 export interface AllocationForm {
+  /**
+   * „Anteile je Objekt“ (§41.3), or „Ganz außerhalb der Vermietung (keine Objekte)“ (§58V amendment of 2026-12-22, rule
+   * 3; VC-X-121 rule 3): no rows, `outsideLetting` `1/1`, the evidence required.
+   */
+  readonly mode: 'ROWS' | 'WHOLLY_OUTSIDE';
+  /** With `WHOLLY_OUTSIDE` only: „Selbstnutzung“ sends `lettingEnd: "SELF_USE"`. */
+  readonly selfUse: boolean;
   readonly validFrom: string;
   readonly rows: readonly AllocationRow[];
   /** §58V: the part outside letting, `n/d`; empty for none. */
@@ -267,6 +274,8 @@ export interface AllocationForm {
 }
 
 export const EMPTY_ALLOCATION_FORM: AllocationForm = {
+  mode: 'ROWS',
+  selfUse: false,
   validFrom: '',
   rows: [{ propertyReferenceId: '', share: '' }],
   outsideLetting: '',
@@ -295,7 +304,8 @@ export function parseShareInput(text: string): string | undefined {
   return /^[1-9]\d{0,8}\/[1-9]\d{0,8}$/.test(value) ? value : undefined;
 }
 
-export function checkAllocation(form: AllocationForm): DraftResult<CreateLoanAllocationInputDto, AllocationProblem> {
+export function checkAllocation(form: AllocationForm): DraftResult<AllocationBody, AllocationProblem> {
+  if (form.mode === 'WHOLLY_OUTSIDE') return checkWhollyOutside(form);
   const problems: AllocationProblem[] = [];
   if (!isDate(form.validFrom)) problems.push('VALID_FROM_MISSING');
   if (form.rows.length > MAX_ALLOCATIONS) problems.push('TOO_MANY_ROWS');
@@ -308,7 +318,7 @@ export function checkAllocation(form: AllocationForm): DraftResult<CreateLoanAll
   problems.push(...referenceProblems(form.useEvidence));
   if (form.notes.trim().length > MAX_NOTES) problems.push('NOTES_TOO_LONG');
   if (problems.length > 0) return { ok: false, problems };
-  const body: CreateLoanAllocationInputDto = {
+  const body: AllocationBody = {
     validFrom: form.validFrom.trim(),
     basis: 'MANUAL',
     allocations: form.rows.map((row) => ({ propertyReferenceId: row.propertyReferenceId, share: parseShareInput(row.share) ?? row.share })),
@@ -317,4 +327,31 @@ export function checkAllocation(form: AllocationForm): DraftResult<CreateLoanAll
     ...defined({ notes: optionalText(form.notes) }),
   };
   return { ok: true, body };
+}
+
+/**
+ * A set wholly outside letting (§58V amendment of 2026-12-22, rule 3; VC-X-121 rule 3): exactly `wholeOutsideBody`'s
+ * form, `allocations: []` (never an empty row), `outsideLetting` `1/1`, the evidence required, and `lettingEnd` only when
+ * „Selbstnutzung“ is ticked. Whether the letting has ended is the backend's (`LETTING_NOT_ENDED`).
+ */
+function checkWhollyOutside(form: AllocationForm): DraftResult<AllocationBody, AllocationProblem> {
+  const problems: AllocationProblem[] = [];
+  if (!isDate(form.validFrom)) problems.push('VALID_FROM_MISSING');
+  const evidence = lines(form.useEvidence);
+  if (evidence.length === 0) problems.push('EVIDENCE_MISSING');
+  problems.push(...referenceProblems(form.useEvidence));
+  if (form.notes.trim().length > MAX_NOTES) problems.push('NOTES_TOO_LONG');
+  if (problems.length > 0) return { ok: false, problems };
+  return {
+    ok: true,
+    body: {
+      validFrom: form.validFrom.trim(),
+      basis: 'MANUAL',
+      allocations: [],
+      outsideLetting: { share: '1/1' },
+      useEvidence: [...evidence],
+      ...(form.selfUse ? { lettingEnd: 'SELF_USE' as const } : {}),
+      ...defined({ notes: optionalText(form.notes) }),
+    },
+  };
 }

@@ -157,7 +157,7 @@ const UNPROCESSABLE: Readonly<Record<string, (details: Readonly<Record<string, u
   LETTING_NOT_ENDED: (d) =>
     typeof d?.['lettingEndedOn'] === 'string'
       ? `Die Vermietung des bisher zugeordneten Objekts endet erst am ${dateIn(d, 'lettingEndedOn')}. Eine Zuordnung ganz außerhalb der Vermietung gilt frühestens ab diesem Tag.`
-      : 'Für das bisher zugeordnete Objekt ist kein Ende der Vermietung erfasst (oder es ist die erste Zuordnung). Eine Zuordnung ganz außerhalb der Vermietung ist so nicht möglich; bei Selbstnutzung „Selbstnutzung“ angeben.',
+      : 'DE kennt kein Vermietungsende für das bisher zugeordnete Objekt (oder es ist die erste Zuordnung). Eine Zuordnung ganz außerhalb der Vermietung ist so nicht möglich; bei Selbstnutzung „Selbstnutzung“ ankreuzen.',
   STATEMENT_BEFORE_DEBT: (d) =>
     `Die Bankbestätigung liegt vor dem Schuldbeginn des Darlehens (${dateIn(d, 'debtFrom')}). Das Datum muss an diesem Tag oder danach liegen.`,
   STATEMENT_AFTER_CLOSING: (d) => `Das Darlehen ist zum ${dateIn(d, 'closingDate')} abgeschlossen; eine Bankbestätigung danach wird nicht angenommen.`,
@@ -202,3 +202,14 @@ export function financingRefusalText(error: unknown, what: string): string | und
   if (error.status === 403) return `${what}.`;
   return undefined;
 }
+
+/**
+ * The texts of a Loan's reviews by their code (api-design.md §58V amendment of 2026-12-22, rule 6; VC-X-121 rule 1): the
+ * review's DTO carries no text, so the cockpit keeps it here. A code without a text is shown neutrally, without actions.
+ */
+const REVIEW_TEXTS: Readonly<Record<string, string>> = {
+  LOAN_LETTING_ENDED_REVIEW: 'Vermietung des finanzierten Objekts beendet; Satz ab dem Vermietungsende prüfen (Erlösverwendung, Ablösbarkeit).',
+};
+
+/** The text of a review's code, or undefined for a code the cockpit does not know. */
+export const reviewText = (code: string): string | undefined => (Object.hasOwn(REVIEW_TEXTS, code) ? REVIEW_TEXTS[code] : undefined);

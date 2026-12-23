@@ -331,7 +331,8 @@ describe('„Neue Zuordnung anhängen“ (api-design.md §41.3, §58V)', () => {
     const { calls } = financingArea(
       {
         ...properties(),
-        [LOAN_GET]: [() => json(200, loan())],
+        // The single read again after the set (VC-X-121: a set from the end of letting resolves its review).
+        [LOAN_GET]: [() => json(200, loan()), () => json(200, loan())],
         [SETS_GET]: [() => json(200, { items: [] }), () => json(200, { items: [allocationSet()] })],
         [SETS_POST]: [() => json(201, allocationSet())],
       },

@@ -15,14 +15,17 @@ export interface TokenSource {
 /**
  * Sends a request with the session's token as `Authorization: Bearer …` and answers mre-integration.md §47.2 point 4: a
  * `401` renews the token and retries once; a second `401` ends the session (`CLIENT_SESSION_EXPIRED`). `403` and `503`
- * are returned as they are: never another Realm, never a retry loop.
+ * are returned as they are: never another Realm, never a retry loop. Never from the browser's HTTP cache
+ * (`cache: 'no-store'`): the DE backend's `ETag` is a row's version, and a body can change without it (the Loan's
+ * `reviews` change with its sets, VC-X-121), so a revalidation answered `304` would show an old state; the answers are
+ * personal data besides, kept only in the page's memory.
  */
 export async function authorizedFetch(tokens: TokenSource, fetchFn: FetchLike, url: string, init: RequestInit): Promise<Response> {
   const send = async (token: string) => {
     const headers = new Headers(init.headers);
     headers.set('authorization', `Bearer ${token}`);
     try {
-      return await fetchFn(url, { ...init, headers, credentials: 'same-origin' });
+      return await fetchFn(url, { ...init, headers, credentials: 'same-origin', cache: 'no-store' });
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') throw error;
       throw new ApiError(0, CLIENT_CODES.network, 'No answer from the server; the outcome is unknown.');
