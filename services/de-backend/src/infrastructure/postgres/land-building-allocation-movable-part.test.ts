@@ -427,9 +427,14 @@ describe.skipIf(databaseUrl === undefined)('0086: the movable parts of a land/bu
       await down.query(`ALTER TABLE land_building_allocation DISABLE TRIGGER USER`);
       await down.query(`DELETE FROM land_building_allocation`);
       await down.query(`ALTER TABLE land_building_allocation ENABLE TRIGGER USER`);
+      // 0087 (VC-X-119, a foreign key of the version component to this table) sorts after 0086: its own down first (no
+      // recorded part here), and up again after 0086's.
+      const m0087 = migrations['0087_schedule_version_purchase_part'] as { up: (db: never) => Promise<void>; down: (db: never) => Promise<void> };
+      await withMigrationLock(() => m0087.down(createDatabase(down) as never));
       await run('down');
       expect(await check()).toEqual([{ def: 'CHECK (((land_amount + building_amount) = total_allocable_amount))' }]);
       await run('up');
+      await withMigrationLock(() => m0087.up(createDatabase(down) as never));
       expect(await check()).toEqual([]);
     } finally {
       // The schema is not dropped here: another file's migration may be introspecting it at this

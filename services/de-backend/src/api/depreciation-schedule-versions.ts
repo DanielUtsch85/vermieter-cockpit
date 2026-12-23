@@ -129,6 +129,20 @@ export function scheduleVersionRoutes(commands: ScheduleVersionCommands): Router
 
 const money = (cents: bigint | null, currency: string) => (cents === null ? null : { amount: centsText(cents), currency });
 /** An item's stored inputs; §59F amendment (VC-X-110, item 11): with its year parts and the amount used as money. */
+/** §60B (VC-X-119): a stored purchase part's facts, its costs as on a purchase (decided question 2). */
+const purchasePartInputs = (pp: NonNullable<ScheduleVersion['inputs']['components'][number]['purchasePart']>, currency: string) => ({
+  acquisitionId: pp.acquisitionId,
+  allocationId: pp.allocationId,
+  allocationReviewState: pp.allocationReviewState,
+  positionOnAllocation: pp.positionOnAllocation,
+  purchasePrice: money(pp.purchasePrice, currency),
+  totalAllocableAmount: money(pp.totalAllocableAmount, currency),
+  allocatedAmount: money(pp.amount, currency),
+  countedCosts: { ids: pp.countedCostIds, total: money(pp.countedCostsTotal, currency) },
+  excludedCosts: { ids: pp.excludedCostIds, total: money(pp.excludedCostsTotal, currency) },
+  costClassificationIds: pp.costClassificationIds,
+});
+
 const itemInputs = ({ amountUsed, ...item }: NonNullable<ScheduleVersion['inputs']['components'][number]['item']>, basis: bigint, currency: string) => ({
   ...item,
   ...(amountUsed === undefined ? {} : { amountUsed: money(amountUsed, currency) }),
@@ -203,10 +217,16 @@ function sendVersion(
                   ? null
                   : { usefulLifeYears: c.rate.usefulLifeYears, reviewState: c.acquisition.shorterLifeReviewState },
             }
-          : c.item === null
-            ? null
-            : itemInputs(c.item, c.basis, currency),
+          : c.purchasePart !== undefined
+            ? purchasePartInputs(c.purchasePart, currency)
+            : c.item === null
+              ? null
+              : itemInputs(c.item, c.basis, currency),
       basis: money(c.basis, currency),
+      // §60B rule 8 (VC-X-119): a purchase part's remaining life, as the schedule read shows it (§59J); no key elsewhere.
+      ...(c.purchasePart === undefined
+        ? {}
+        : { remainingUsefulLife: { months: c.purchasePart.remainingUsefulLifeMonths, basis: c.purchasePart.remainingUsefulLifeBasis } }),
       start: { date: c.start.date, dateSource: c.start.dateSource, method: c.start.method, month: c.start.month },
       rate: c.rate,
       parts: c.parts.map((p) => ({
