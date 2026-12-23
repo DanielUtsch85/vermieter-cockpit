@@ -264,9 +264,9 @@ GET /api/v1/acquisitions/{acquisitionId}/owner-allocation
   - a **property test** over random fractions (up to 20 owners, denominators up to 10 000) and random amounts (0 to 10¹⁵ cents): every part ≥ 0, every column sums exactly, each per-owner total equals its parts, and every part is within one cent of `A × w_i`.
 - Docs: data-model §61 names this read as the acquisition-side application of its rule.
 
-### Amendment: the movable parts of §59J (VC-X-120, decided: no migration)
+### Amendment: the movable parts of §59J (VC-X-120, implemented: no migration)
 
-**Status:** decided (Entscheidung des Projektinhabers, 2026-12-23, below: questions 1 and 3 as proposed, question 2 differently: `movableParts` is always present, `[]` without a part). Not built. The item came from the review of #574 (§59J "As implemented" 10 (g); backlog VC-X-120). The project owner set the order on 2026-12-23: this spec after the code PR of VC-X-119 (#577).
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-23, below: questions 1 and 3 as proposed, question 2 differently: `movableParts` is always present, `[]` without a part); **implemented** (the code PR of VC-X-120, "As implemented (VC-X-120)" at the end of this amendment). The item came from the review of #574 (§59J "As implemented" 10 (g); backlog VC-X-120). The project owner set the order on 2026-12-23: this spec after the code PR of VC-X-119 (#577).
 
 **What it amends:** this section's "Amounts distributed", "Totals are derived", "Response", "Snapshot" and "Tests". **Unchanged guarantees:** every figure of the read for an Acquisition whose current allocation has no movable part (the answer gains only `movableParts: []`, decided question 2); the weights and the largest-remainder rule (P2-D10, F4); the basis rules and the three status answers; Realm isolation; the read stores and changes nothing; every tax figure (the part's AfA is computed in the separate asset's schedule, §59J, and nothing tax-relevant reads this route); §27.3's sum rule (land + building + parts = total, migration 0086).
 
@@ -356,6 +356,17 @@ Questions 1 and 3 as proposed; question 2 differently (always `[]`). The owner's
 > 3. **`totalAllocableAmount`:** wie vorgeschlagen, die Anteile eingerechnet, damit die Summe der von §27.3 entspricht. Kein zweites Summenfeld.
 
 The rule, the edge cases, the tests and mutation 3 above are written to this decision.
+
+#### As implemented (VC-X-120)
+
+No migration; no rule version or pin moves; no route or query parameter is added.
+
+1. **Read (rule 1):** `infrastructure/postgres/owner-allocation-source.ts` reads the current allocation's parts from `land_building_allocation_movable_part` in the same `REPEATABLE READ READ ONLY` transaction, by the allocation's id and Realm, in `position` order: `position`, `depreciation_asset_id`, `amount`. No allocation: no query, `[]`.
+2. **Split and total (rules 2, 3):** `domains/acquisition/owner-allocation.ts` splits each part's amount on its own with `largestRemainder` by the owners' weights; the owner's `totalAllocableAmount` is `land_i + building_i + Σ part_i`, the totals' `landAmount + buildingAmount + Σ amount`. `OwnerPart` and `AllocationTotals` carry `movableParts` (`AllocationMovablePart`: `position`, `depreciationAssetId`, `amount`).
+3. **Response (rules 4, 5):** `api/owner-allocation.ts` writes `movableParts` in each owner and in `totals`, each `{ position, depreciationAssetId, amount }` (Money), always a list, `[]` without a part or an allocation. The answer form is not otherwise changed; `phase-2-acceptance.e2e.test.ts` and `api/owner-allocation.test.ts`, which compare the whole answer, gain `movableParts: []` with a comment naming the decision; no figure in them moves.
+4. **Tests:** `domains/acquisition/owner-allocation.test.ts`: test 1 (S-F1, 600.00 for the sole buyer, both totals 300,000.00 as §27.3), test 2 (weights `3/7, 3/7, 1/7`, parts 0.01 and 1.00 split on their own: 44/43/14 cents, where the sum split at once would give 43/43/15), edge cases 1, 2 and 5, and the property test with 0–10 random parts (each part ≥ 0 and within a cent of `A × w`, each column sums, per-owner and totals identity). `infrastructure/postgres/owner-allocation-source.test.ts`: test 5 (a superseded allocation's part not read, the current one's in `position` order with position 1 on the larger asset id; counter-check: a superseded allocation with a part, the current one without, `[]`) and test 6 (the parts table locked while the read waits; an allocation with a part committed meanwhile is not seen, the next read sees it). `api/owner-allocation.test.ts`: the wire form. Realm isolation (test 7): the existing test (another Realm's Acquisition not found), and the parts query filters by Realm too.
+5. **Mutations, each applied alone, each red:** 1 the parts left out of the owner's total (4 tests); 2 the parts split as one sum (3); 3 `movableParts` left out without parts (1); 4 the parts of every allocation of the Acquisition read (2); 5 the parts in `depreciation_asset_id` order (1).
+6. **Rides with this PR:** §59E's idempotency check before the lock (`docs/architecture/api/depreciation.md`, §59E amendment, "As implemented (VC-X-36 follow-up)" 3), as the owner decided on 2026-12-21 and asked again on 2026-12-23.
 
 ---
 

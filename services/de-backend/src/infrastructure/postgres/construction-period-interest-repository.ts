@@ -17,7 +17,7 @@ import {
 } from '../../domains/taxation/index.js';
 import { checkVersion, type AuditActor, type BusinessDate } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
-import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
+import { claimIdempotencyKey, peekIdempotencyKey, recordIdempotentResult } from './idempotency.js';
 import type { Database } from './schema.js';
 
 /**
@@ -242,6 +242,16 @@ export class PostgresConstructionPeriodInterestRepository implements Constructio
       if (error instanceof Rejected) return error.outcome as CreateRecordOutcome;
       throw error;
     }
+  }
+
+  async peekCreate(mreRealmId: string, idempotency: { readonly key: string; readonly fingerprint: string }) {
+    const seen = await this.db
+      .transaction()
+      .setIsolationLevel('read committed')
+      .setAccessMode('read only')
+      .execute((trx) => peekIdempotencyKey(trx, { mreRealmId, scope: SCOPE, key: idempotency.key }, idempotency.fingerprint));
+    if (seen === undefined) return undefined;
+    return seen.kind === 'CONFLICT' ? ({ kind: 'IDEMPOTENCY_CONFLICT' } as const) : ({ kind: 'REPLAYED', record: fromSnapshot(seen.result) } as const);
   }
 
   amend(id: string, mreRealmId: string, changes: ConstructionPeriodChanges, actor: AuditActor, expectedVersions?: readonly number[]) {

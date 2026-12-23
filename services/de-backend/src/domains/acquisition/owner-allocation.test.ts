@@ -128,7 +128,7 @@ describe('planOwnerAllocation', () => {
       input({
         acquisition: acquisition(['p1', 'p2', 'p3']),
         own: [own('o1', 'p1', 3, 7), own('o2', 'p2', 3, 7), own('o3', 'p3', 1, 7)],
-        allocation: { id: 'l1', landAmount: eur('0.10'), buildingAmount: eur('0.01') },
+        allocation: { id: 'l1', landAmount: eur('0.10'), buildingAmount: eur('0.01'), movableParts: [] },
       }),
     );
     expect(amounts(plan, (o) => o.landAmount)).toEqual(['0.04', '0.04', '0.02']);
@@ -217,6 +217,12 @@ describe('planOwnerAllocation', () => {
       const priceCents = cents() + 1n;
       const costs = new Map<CostCategory, Money>(categories.slice(0, random(5)).map((c) => [c, amount(cents())]));
       const [land, building] = [cents(), cents()];
+      // §27.4 amendment test 3 (VC-X-120): 0–10 movable parts, bounded so that land + building + parts stay in Money.
+      const movableParts = Array.from({ length: random(11) }, (_, i) => ({
+        position: i + 1,
+        depreciationAssetId: `asset-${i}`,
+        amount: amount((cents() % 100_000_000_000_000_000n) + 1n),
+      }));
       const plan = planOwnerAllocation({
         acquisition: acquisition(
           ownerships.map((o) => o.ownerPartyId),
@@ -226,7 +232,7 @@ describe('planOwnerAllocation', () => {
         onTransferDate: ownerships,
         beforeTransferDate: [],
         costs,
-        allocation: { id: 'l', landAmount: amount(land), buildingAmount: amount(building) },
+        allocation: { id: 'l', landAmount: amount(land), buildingAmount: amount(building), movableParts },
       });
       if (plan.kind !== 'ALLOCATED') throw new Error(plan.kind);
       const parts: readonly OwnerPart[] = plan.owners;
@@ -235,15 +241,96 @@ describe('planOwnerAllocation', () => {
       expect(column((o) => o.landAmount)).toBe(land);
       expect(column((o) => o.buildingAmount)).toBe(building);
       for (const [category, total] of costs) expect(column((o) => o.costs.get(category) ?? null)).toBe(toCents(total));
+      movableParts.forEach((part, i) => {
+        expect(column((o) => o.movableParts[i]?.amount ?? null)).toBe(toCents(part.amount));
+        expect(plan.totals.movableParts[i]).toEqual(part);
+      });
+      const partsTotal = movableParts.reduce((sum, p) => sum + toCents(p.amount), 0n);
+      expect(toCents(plan.totals.totalAllocableAmount as Money)).toBe(land + building + partsTotal);
+      expect(column((o) => o.totalAllocableAmount)).toBe(land + building + partsTotal);
       for (const o of parts) {
         expect(toCents(o.purchasePrice) >= 0n).toBe(true);
-        expect(toCents(o.totalAllocableAmount as Money)).toBe(toCents(o.landAmount as Money) + toCents(o.buildingAmount as Money));
+        expect(o.movableParts.map((p) => [p.position, p.depreciationAssetId])).toEqual(movableParts.map((p) => [p.position, p.depreciationAssetId]));
+        const ownParts = o.movableParts.reduce((sum, p) => sum + toCents(p.amount), 0n);
+        expect(toCents(o.totalAllocableAmount as Money)).toBe(toCents(o.landAmount as Money) + toCents(o.buildingAmount as Money) + ownParts);
+        o.movableParts.forEach((p, i) => {
+          const whole = toCents(movableParts[i]?.amount as Money);
+          const off = toCents(p.amount) * o.weight.denominator - whole * o.weight.numerator;
+          expect(toCents(p.amount) >= 0n && off < o.weight.denominator && -off < o.weight.denominator).toBe(true);
+        });
         expect(toCents(o.costsTotal)).toBe([...o.costs.values()].reduce((s, c) => s + toCents(c), 0n));
         // |part − A·w| < 1 cent  ⇔  |part·den − A·num| < den.
         const diff = toCents(o.purchasePrice) * o.weight.denominator - priceCents * o.weight.numerator;
         expect(diff < o.weight.denominator && -diff < o.weight.denominator).toBe(true);
       }
     }
+  });
+
+  describe('VC-X-120: the movable parts of §59J (§27.4 amendment)', () => {
+    const part = (position: number, amount: string) => ({ position, depreciationAssetId: `asset-${position}`, amount: eur(amount) });
+
+    it('test 1 (S-F1): one buyer, one part of 600.00; owner and totals carry it and the full total of §27.3', () => {
+      const plan = planOwnerAllocation(
+        input({
+          acquisition: acquisition(['p1']),
+          own: [own('o1', 'p1', 1, 1)],
+          allocation: { id: 'l1', landAmount: eur('60000.00'), buildingAmount: eur('239400.00'), movableParts: [part(1, '600.00')] },
+        }),
+      );
+      if (plan.kind !== 'ALLOCATED') throw new Error(plan.kind);
+      expect(plan.owners[0]?.movableParts).toEqual([part(1, '600.00')]);
+      expect(plan.owners[0]?.totalAllocableAmount?.amount).toBe('300000.00');
+      expect(plan.totals.movableParts).toEqual([part(1, '600.00')]);
+      expect(plan.totals.totalAllocableAmount?.amount).toBe('300000.00');
+    });
+
+    it('test 2: weights 3/7, 3/7, 1/7 and parts 0.01 and 1.00, each split on its own; totals derived, every column sums', () => {
+      const plan = planOwnerAllocation(
+        input({
+          acquisition: acquisition(['p1', 'p2', 'p3']),
+          own: [own('o1', 'p1', 3, 7), own('o2', 'p2', 3, 7), own('o3', 'p3', 1, 7)],
+          allocation: { id: 'l1', landAmount: eur('0.10'), buildingAmount: eur('0.01'), movableParts: [part(1, '0.01'), part(2, '1.00')] },
+        }),
+      );
+      if (plan.kind !== 'ALLOCATED') throw new Error(plan.kind);
+      expect(plan.owners.map((o) => o.movableParts.map((p) => p.amount.amount))).toEqual([
+        ['0.01', '0.43'],
+        ['0.00', '0.43'],
+        ['0.00', '0.14'],
+      ]);
+      // land 4/4/2 + building 1/0/0 + parts 44/43/14 cents. Splitting the parts' sum 1.01 at once would give 43/43/15.
+      expect(amounts(plan, (o) => o.totalAllocableAmount)).toEqual(['0.49', '0.47', '0.16']);
+      expect(plan.totals.totalAllocableAmount?.amount).toBe('1.12');
+    });
+
+    it('edge cases 1, 2: without an allocation and without a part, movableParts is [] (decided question 2)', () => {
+      const none = planOwnerAllocation(input({ acquisition: acquisition(['p1']), own: [own('o1', 'p1', 1, 1)] }));
+      const plain = planOwnerAllocation(
+        input({
+          acquisition: acquisition(['p1']),
+          own: [own('o1', 'p1', 1, 1)],
+          allocation: { id: 'l1', landAmount: eur('0.10'), buildingAmount: eur('0.01'), movableParts: [] },
+        }),
+      );
+      for (const plan of [none, plain]) {
+        if (plan.kind !== 'ALLOCATED') throw new Error(plan.kind);
+        expect(plan.owners[0]?.movableParts).toEqual([]);
+        expect(plan.totals.movableParts).toEqual([]);
+      }
+      expect(plain.kind === 'ALLOCATED' && plain.totals.totalAllocableAmount?.amount).toBe('0.11');
+    });
+
+    it('edge case 5: a part of one cent among three buyers goes to one owner (ties by ownerPartyId), the others 0.00', () => {
+      const plan = planOwnerAllocation(
+        input({
+          acquisition: acquisition(['p1', 'p2', 'p3']),
+          own: [own('o1', 'p1', 1, 3), own('o2', 'p2', 1, 3), own('o3', 'p3', 1, 3)],
+          allocation: { id: 'l1', landAmount: eur('0.00'), buildingAmount: eur('0.03'), movableParts: [part(1, '0.01')] },
+        }),
+      );
+      if (plan.kind !== 'ALLOCATED') throw new Error(plan.kind);
+      expect(plan.owners.map((o) => o.movableParts[0]?.amount.amount)).toEqual(['0.01', '0.00', '0.00']);
+    });
   });
 
   describe('VC-X-30: the weight is the increase over the day before / acquiredShare (§28.1A)', () => {

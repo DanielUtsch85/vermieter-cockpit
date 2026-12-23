@@ -47,6 +47,7 @@ describe('GET /api/v1/acquisitions/{id}/owner-allocation', () => {
               costsTotal: eur('4000.00'),
               landAmount: null,
               buildingAmount: null,
+              movableParts: [],
               totalAllocableAmount: null,
             },
           ],
@@ -56,6 +57,7 @@ describe('GET /api/v1/acquisitions/{id}/owner-allocation', () => {
             costsTotal: eur('4000.00'),
             landAmount: null,
             buildingAmount: null,
+            movableParts: [],
             totalAllocableAmount: null,
           },
         }),
@@ -80,6 +82,8 @@ describe('GET /api/v1/acquisitions/{id}/owner-allocation', () => {
           costsTotal: { amount: '4000.00', currency: 'EUR' },
           landAmount: null,
           buildingAmount: null,
+          // Moved explicitly (§27.4 amendment, decided question 2, Entscheidung des Projektinhabers, 2026-12-23): always a list.
+          movableParts: [],
           totalAllocableAmount: null,
         },
       ],
@@ -89,9 +93,48 @@ describe('GET /api/v1/acquisitions/{id}/owner-allocation', () => {
         costsTotal: { amount: '4000.00', currency: 'EUR' },
         landAmount: null,
         buildingAmount: null,
+        movableParts: [],
         totalAllocableAmount: null,
       },
     });
+  });
+
+  it('VC-X-120: movableParts as { position, depreciationAssetId, amount } in owners and totals, the full total', async () => {
+    const parts = [{ position: 1, depreciationAssetId: 'a1', amount: eur('600.00') }];
+    const owner = {
+      ownerPartyId: 'p1',
+      ownershipId: 'o1',
+      share: { numerator: 1n, denominator: 1n },
+      shareBefore: { numerator: 0n, denominator: 1n },
+      acquiredShare: { numerator: 1n, denominator: 1n },
+      weight: { numerator: 1n, denominator: 1n },
+      purchasePrice: eur('300000.00'),
+      costs: new Map(),
+      costsTotal: eur('0.00'),
+      landAmount: eur('60000.00'),
+      buildingAmount: eur('239400.00'),
+      movableParts: parts,
+      totalAllocableAmount: eur('300000.00'),
+    };
+    const base = await start({
+      ownerAllocation: {
+        get: async () => ({
+          kind: 'ALLOCATED',
+          basis: 'CONFIRMED',
+          allocationId: 'l1',
+          owners: [owner],
+          totals: { ...owner, costs: new Map(), movableParts: parts },
+        }),
+      },
+    });
+    const body = (await (await get(base, `/acquisitions/${ACQ}/owner-allocation`)).json()) as {
+      owners: { movableParts: unknown }[];
+      totals: { movableParts: unknown; totalAllocableAmount: unknown };
+    };
+    const wire = [{ position: 1, depreciationAssetId: 'a1', amount: { amount: '600.00', currency: 'EUR' } }];
+    expect(body.owners[0]?.movableParts).toEqual(wire);
+    expect(body.totals.movableParts).toEqual(wire);
+    expect(body.totals.totalAllocableAmount).toEqual({ amount: '300000.00', currency: 'EUR' });
   });
 
   it('404, 409 ACQUISITION_CANCELLED, 409 OWNERSHIP_BASIS_INCOMPLETE with the violations, 400', async () => {
