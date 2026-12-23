@@ -48,6 +48,7 @@ Where to start: [`development/landkarte.md`](development/landkarte.md), the proj
 | [`germany/depreciation.md`](germany/depreciation.md) | AfA and depreciation rules |
 | [`germany/weg.md`](germany/weg.md) | WEG-specific concepts and processing |
 | [`germany/rent-and-operating-costs.md`](germany/rent-and-operating-costs.md) | Rent, operating costs, settlement, and related financial treatment |
+| [`germany/estg-6f-jstg-2026.md`](germany/estg-6f-jstg-2026.md) | § 6f, § 9 Abs. 5 and § 52 Abs. 14b EStG (Jahressteuergesetz 2026, BGBl. 2026 I Nr. 408) verbatim, with the source and the checksum of the official PDF |
 | [`germany/verification-checklist.md`](germany/verification-checklist.md) | Consolidated `VERIFY` points with their research result and, per point, who confirmed it ("Bestätigt durch": research, primary source or a professional) |
 | [`germany/beratungsfragen.md`](germany/beratungsfragen.md) | The questions for the tax advisor, where money and uncertainty meet, with the spec's current state and the answers of the tax review of 2026-11-01 |
 | [`germany/recherche-2026-12-13.md`](germany/recherche-2026-12-13.md) | The owner's tax research of 2026-12-13 (eleven questions, R-A1 to R-D1) compared with what DE does: what it confirms, where DE differs, the questions for the advisor and the owner (P1 to P9); research, no professional confirmation |
