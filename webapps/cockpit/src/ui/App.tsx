@@ -93,6 +93,8 @@ export function App({
           loanId={route.loanId}
           loanTab={route.loanTab}
           newLoan={route.newLoan}
+          depositId={route.depositId}
+          newDeposit={route.newDeposit}
           search={search}
           path={path}
           epoch={state.epoch}

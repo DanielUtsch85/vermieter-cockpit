@@ -17,6 +17,9 @@
  *   /cockpit/r/<realmId>/mieter/<mreTenantId>   one Tenant with its lease, contacts and rent history (§37.10)
  *   /cockpit/r/<realmId>/objekte                „Objekte“: the properties of MRE (`?art=offen`; api-design.md §37.10, §37.11)
  *   /cockpit/r/<realmId>/objekte/<mrePropertyId>  one property with its occupancy history and „Bearbeiten“ (§37.10, §37.11)
+ *   /cockpit/r/<realmId>/kautionen               „Kautionen“: the security deposits (api-design.md §47 amendment of 2026-12-23, VC-X-125)
+ *   /cockpit/r/<realmId>/kautionen/neu           „Kaution anlegen“ (`?mieter=<mreTenantId>` preselects the Tenant)
+ *   /cockpit/r/<realmId>/kautionen/<depositId>   one security deposit
  *   /cockpit/r/<realmId>/einrichtung/konto     „Konto anlegen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/einrichtung/objekte   „Objekte verknüpfen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/finanzierung/neu                    „Darlehen anlegen“ (Issue #409, step F1)
@@ -33,7 +36,7 @@
  */
 export const BASE_PATH = '/cockpit/';
 
-export type AreaId = 'uebersicht' | 'buchungen' | 'import' | 'mieten' | 'mieter' | 'objekte' | 'finanzierung';
+export type AreaId = 'uebersicht' | 'buchungen' | 'import' | 'mieten' | 'mieter' | 'objekte' | 'finanzierung' | 'kautionen';
 
 export interface Area {
   readonly id: AreaId;
@@ -45,6 +48,12 @@ export interface Area {
    * so no area names a step of the Durchstich any more (Issue #352 des Projektinhabers, 2026-11-12, point 2).
    */
   readonly available?: string;
+  /**
+   * `false`: the area answers its URLs but has no menu entry and is not listed on the overview yet (ui-guide.md §3:
+   * „Menüpunkte für P1 erscheinen erst, wenn ihr Bereich fertig ist“). „Kautionen“ until its second code PR (VC-X-125,
+   * decided question 1).
+   */
+  readonly menu?: false;
 }
 
 /**
@@ -76,7 +85,18 @@ export const AREAS: readonly Area[] = [
     segment: 'finanzierung',
     available: 'Darlehen anlegen und lesen, Konditionen erfassen, Zuordnung zu Objekten',
   },
+  // VC-X-125 rule 1: after „Finanzierung“; the menu entry comes with the split editor (code PR 2, decided question 1).
+  {
+    id: 'kautionen',
+    label: 'Kautionen',
+    segment: 'kautionen',
+    available: 'Kautionen anlegen, lesen, korrigieren, abschließen, wiedereröffnen und ungültig setzen, mit MRE vergleichen',
+    menu: false,
+  },
 ];
+
+/** The areas of the navigation and of the overview's list: every area but those not yet in the menu. */
+export const MENU_AREAS: readonly Area[] = AREAS.filter((area) => area.menu !== false);
 
 /** MRE Realm ids are MongoDB ObjectIds; any other id is accepted as long as it is a plain path segment. */
 const REALM_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -127,6 +147,8 @@ const OLD_RENT_SEGMENT = 'mietabgleich';
 
 /** „Darlehen anlegen“: a literal segment, never a Loan id (ids are UUIDs). */
 const NEW_LOAN_SEGMENT = 'neu';
+/** „Kaution anlegen“: the same literal segment under „Kautionen“. */
+const NEW_DEPOSIT_SEGMENT = 'neu';
 
 export type Route =
   | { readonly kind: 'realmChoice' }
@@ -152,6 +174,10 @@ export type Route =
       readonly loanTab?: LoanTab;
       /** „Darlehen anlegen“ of the Finanzierung area. */
       readonly newLoan?: true;
+      /** A security deposit of the area „Kautionen“. */
+      readonly depositId?: string;
+      /** „Kaution anlegen“ of the area „Kautionen“. */
+      readonly newDeposit?: true;
     }
   | { readonly kind: 'notFound' };
 
@@ -185,6 +211,12 @@ export function parseRoute(pathname: string): Route {
     return { kind: 'area', realmId, area, rentMonth };
   }
   if (area.id === 'finanzierung') return loanRoute(realmId, area, rest);
+  if (area.id === 'kautionen') {
+    const [id, ...extra] = rest;
+    if (id === undefined || extra.length > 0) return { kind: 'notFound' };
+    if (id === NEW_DEPOSIT_SEGMENT) return { kind: 'area', realmId, area, newDeposit: true };
+    return RESOURCE_ID.test(id) ? { kind: 'area', realmId, area, depositId: id.toLowerCase() } : { kind: 'notFound' };
+  }
   if (area.id === 'mieter') {
     // §37.10 edge case 4: a malformed id is not found without a request.
     const [mreTenantId, ...extra] = rest;
@@ -260,6 +292,17 @@ export function loanPath(realmId: string, loanId: string, tab: LoanTab = 'ueberb
 /** „Darlehen anlegen“ (Issue #409, step F1). */
 export function newLoanPath(realmId: string): string {
   return `${BASE_PATH}r/${encodeURIComponent(realmId)}/finanzierung/${NEW_LOAN_SEGMENT}`;
+}
+
+/** One security deposit of the Realm (VC-X-125). */
+export function depositPath(realmId: string, depositId: string): string {
+  return `${BASE_PATH}r/${encodeURIComponent(realmId)}/kautionen/${encodeURIComponent(depositId)}`;
+}
+
+/** „Kaution anlegen“ (VC-X-125 rule 4), with the Tenant preselected where given (edge case 5). */
+export function newDepositPath(realmId: string, mreTenantId?: string): string {
+  const base = `${BASE_PATH}r/${encodeURIComponent(realmId)}/kautionen/${NEW_DEPOSIT_SEGMENT}`;
+  return mreTenantId === undefined ? base : `${base}?mieter=${encodeURIComponent(mreTenantId)}`;
 }
 
 /** A setup page of the Realm: „Konto anlegen“ or „Objekte verknüpfen“ (Issue #365). */

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { onLinkClick } from '../navigation';
-import { AREAS, areaPath, leaveRealm, signOutAndReload, type Area } from '../routing';
+import { MENU_AREAS, areaPath, leaveRealm, signOutAndReload, type Area } from '../routing';
 import { useSession } from '../session/use-session';
 import { Breadcrumbs } from './Breadcrumbs';
 import { PageTitleContext } from './PageTitle';
@@ -78,7 +78,7 @@ export function AppShell(props: {
         >
           <p className="mb-4 hidden text-section font-semibold md:block">Vermieter Cockpit</p>
           <ul className="flex flex-col gap-1">
-            {AREAS.map((area) => {
+            {MENU_AREAS.map((area) => {
               const href = areaPath(props.realmId, area);
               const current = area.id === props.area.id;
               return (

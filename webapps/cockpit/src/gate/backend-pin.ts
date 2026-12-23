@@ -134,6 +134,16 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   ['POST', '/api/v1/loans/:loanId/terms/:termsId/void'],
   ['POST', '/api/v1/loans/:loanId/allocations/:allocationSetId/void'],
   ['POST', '/api/v1/loans/:loanId/balance-statements/:statementId/void'],
+  // „Kautionen“, code PR 1 (VC-X-125; security-deposit.md amendment of 2026-12-23, rule 7): the seven routes of §47 but
+  // `tax-meaning`. All are in the pinned inventory and unchanged since the pin; the backend only exports `createBody`,
+  // `amendBody`, `closeBody` and `toDto` of api/security-deposits.ts for types: the pin stays.
+  ['GET', '/api/v1/security-deposits'],
+  ['POST', '/api/v1/security-deposits'],
+  ['GET', '/api/v1/security-deposits/:securityDepositId'],
+  ['POST', '/api/v1/security-deposits/:securityDepositId/amend'],
+  ['POST', '/api/v1/security-deposits/:securityDepositId/close'],
+  ['POST', '/api/v1/security-deposits/:securityDepositId/reopen'],
+  ['POST', '/api/v1/security-deposits/:securityDepositId/void'],
   // „Person anlegen“ in „Darlehen anlegen“ (Issue #409; Entscheidung des Projektinhabers, 2026-12-06): a Party with type and
   // name only, with an `Idempotency-Key` of the intent (api-design.md §19.1). In the pinned inventory; its schema and DTO
   // are unchanged since the pin (only `createBody` is exported for client-contract.ts): the pin stays.

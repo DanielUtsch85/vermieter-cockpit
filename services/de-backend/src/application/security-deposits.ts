@@ -131,7 +131,7 @@ export class UnconfirmedDepositCashError extends Error {
   }
 }
 
-/** `RETURNED` while `held` ≠ 0 (→ 409 DEPOSIT_STILL_HELD). */
+/** `RETURNED` while `held` > 0 (→ 409 DEPOSIT_STILL_HELD); a negative `held` may close as returned (§47.4). */
 export class DepositStillHeldError extends Error {
   override readonly name = 'DepositStillHeldError';
 

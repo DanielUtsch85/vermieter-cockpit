@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ApiError, CLIENT_CODES } from '../api/errors';
 import { createQueryClient } from '../query';
-import { AREAS } from '../routing';
+import { AREAS, MENU_AREAS } from '../routing';
 import { createMreAuthenticator } from '../session/mre-authenticator';
 import { Session } from '../session/session';
 import { SessionContext } from '../session/use-session';
@@ -36,7 +36,9 @@ describe('app shell (ui-guide.md §3.2)', () => {
         <p>Inhalt</p>
       </AppShell>,
     );
-    for (const area of AREAS) expect(html).toContain(`>${area.label}</a>`);
+    for (const area of MENU_AREAS) expect(html).toContain(`>${area.label}</a>`);
+    // VC-X-125 decided question 1: „Kautionen“ gets its menu entry with its second code PR.
+    expect(html).not.toContain('>Kautionen</a>');
     expect(html).toContain(`href="/cockpit/r/${REALM}/buchungen" aria-current="page"`);
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
     expect(html).toContain('Bestand Nord');

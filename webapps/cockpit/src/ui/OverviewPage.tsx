@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { DeClient } from '../api/client';
 import type { HealthDto } from '../api/health';
 import type { MreRealmProperty } from '../api/properties';
-import { AREAS, areaPath, setupPath } from '../routing';
+import { MENU_AREAS, areaPath, setupPath } from '../routing';
 import { useSession } from '../session/use-session';
 import { describeError } from './error-text';
 import { secondaryButtonClass } from './states';
@@ -86,7 +86,7 @@ export function OverviewPage(props: {
           Arbeitsbereiche
         </h2>
         <ul className="flex flex-col gap-2">
-          {AREAS.filter((area) => area.id !== 'uebersicht').map((area) => (
+          {MENU_AREAS.filter((area) => area.id !== 'uebersicht').map((area) => (
             <li key={area.id}>
               <Link href={areaPath(props.realmId, area)}>{area.label}</Link>{' '}
               {area.available !== undefined && <span className="text-muted">{`· ${area.available}`}</span>}
