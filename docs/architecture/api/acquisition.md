@@ -1152,7 +1152,7 @@ The law text was checked against the official PDF on 2026-12-23: its MD5 is the 
    - **(a) `ALLOCATION_CONTRACT_SPLIT_ESTG_6F`** when the allocation's `method` is `PURCHASE_CONTRACT`: `details: { allocationId, contractDate, rule: { ruleCode, version } }` (the regime rule). Text (proposal, question 3): „Kaufvertrag ab dem 23.12.2026: Nach § 6f Abs. 1 EStG ist die Aufteilung im Kaufvertrag der Besteuerung zugrunde zu legen, sofern sie die realen Wertverhältnisse nicht in grundsätzlicher Weise verfehlt und wirtschaftlich haltbar erscheint. DE prüft das nicht.“
    - **(b) `ALLOCATION_DEVIATION_NEEDS_APPRAISAL_ESTG_6F`** when the allocation carries a `comparison` with `method` `BMF_TOOL` and §58T rule 2 finds the split conspicuous with the threshold of `DE_LAND_BUILDING_PLAUSIBILITY` on the allocation's `effectiveDate` (the same exact cents test, the same `t`, both directions, not checked when `buildingAmount` = 0), **whatever** `closedBy` of `ALLOCATION_DEVIATES_FROM_COMPARISON` says: `details: { allocationId, contractDate, comparisonMethod: "BMF_TOOL", deviation, threshold, direction, rule: { ruleCode, version } }` (`deviation`, `threshold`, `direction` as in §58T rule 4). Text (proposal, question 3): „Kaufvertrag ab dem 23.12.2026: Die Aufteilung weicht um mindestens {t} Prozentpunkte von der BMF-Arbeitshilfe ab. Nach § 6f Abs. 3 Satz 2 und 3 EStG wird eine von der Arbeitshilfe abweichende Aufteilung nur durch ein Gutachten nachgewiesen, das nach persönlicher Vorortbesichtigung von einem öffentlich bestellten und vereidigten oder nach DIN EN ISO/IEC 17024 zertifizierten Sachverständigen erstellt wurde.“
    - Under `BFH_CASE_LAW` neither appears. Both may appear together (a contract split with a conspicuous Arbeitshilfe comparison); (b) appears **beside** §58T's `ALLOCATION_DEVIATES_FROM_COMPARISON`, which is unchanged (its level, its closing by a reason or `ADVISOR_CONFIRMED`). (a) appears beside `ALLOCATION_PLAUSIBILITY_NOT_CHECKED` when there is no comparison.
-4. **Not on §59A's component, not in the tax-year view (open question 2).** The hints are computed by a function of their own (not by `plausibilityFlags`), called only by §27.3's read, so §59A's purchase component, its years' finality, the tax-year view's `review`, a recorded version's flags and the AfA export stay byte for byte as today. (Passing them through `plausibilityFlags` would make them reach the component, where an unknown code counts as open and makes the years provisional, against „keine Änderung der Jahresendgültigkeit“.)
+4. **Not on §59A's component, not in the tax-year view (open question 2).** The hints are computed by a function of their own (not by `plausibilityFlags`), called only by §27.3's allocation DTO (`api/land-building-allocations.ts:237`, beside `allocationFlagsOf`), so §59A's purchase component, its years' finality, the tax-year view's `review`, a recorded version's flags and every depreciation (AfA) answer stay byte for byte as today. **The data export of §58S** (`GET /property-references/{id}/export.json`) builds each allocation with that same DTO (`api/exports.ts:92`), as it does for §58T's flags: there the two hints and `allocationRegime` appear additively; the CSV export (`/exports/transactions.csv`) is unchanged. (Passing them through `plausibilityFlags` would make them reach the component, where an unknown code counts as open and makes the years provisional, against „keine Änderung der Jahresendgültigkeit“.)
 5. **`APPRAISAL` (open question 4).** No new field: the evidence of § 6f Abs. 3 Satz 3 (the on-site inspection, the expert's qualification) is entered in `sourceReferences` (of the allocation, or of a `comparison` with `method` `APPRAISAL`), as today. DE stores it and does not check it.
 
 #### Edge cases (proposal)
@@ -1169,7 +1169,7 @@ The law text was checked against the official PDF on 2026-12-23: its MD5 is the 
 #### Effect on existing clients and tests
 
 - Additive: `allocationRegime` on two DTOs and two codes in §27.3's `flags`. Every existing Acquisition with `contractDate` ≤ 2026-12-22 (all of today's synthetic data) shows `BFH_CASE_LAW` and no new flag, so every figure and flag of every existing answer is unchanged except the new field.
-- The whole-answer expectations of the Acquisition and allocation reads (golden and acceptance tests) move with a comment, only by `allocationRegime`; `schema-fields-before-vc-x-66.json` takes over only the changed entries; the export's golden moves by the same field. `frozen-rules.test.ts` gains two pins; `registry.test.ts` and the `/tax-rules` entry of `before-vc-x-61.json` gain the new rule (only that line).
+- The whole-answer expectations of the Acquisition and allocation reads (golden and acceptance tests) move with a comment, only by `allocationRegime`; the export's golden (§58S) moves by `allocationRegime` and, for an `ESTG_6F` case, by the hints. `frozen-rules.test.ts` gains two pins; `registry.test.ts` and the `/tax-rules` entry of `before-vc-x-61.json` gain the new rule (only that line).
 - The cockpit reads neither field today (it lists Acquisitions only as a choice for a Loan); `client-contract.ts` derives the types, so they gain the field without a cockpit change.
 
 #### Tests the implementation needs
@@ -1179,6 +1179,7 @@ The law text was checked against the official PDF on 2026-12-23: its MD5 is the 
 3. API: `allocationRegime` on §27.1's single read, list, create and confirm answers and on §27.3's create and history; the flags on §27.3 only.
 4. Isolation: §59A's component and the tax-year view of the `ESTG_6F` case carry no new code (the component's flags equal the `BFH_CASE_LAW` case's).
 5. Frozen rules: both pins; counter-checks (regime, `effectiveFrom`, `legalBasis` move the hash; `effectiveTo` of `@2` does not).
+6. Export (§58S): `export.json` of the `ESTG_6F` case carries `allocationRegime` on the Acquisition and the allocation and the hints in the allocation's `flags`; of the `BFH_CASE_LAW` case, `allocationRegime` only; the CSV export unchanged.
 
 #### Mutations
 
@@ -1190,7 +1191,8 @@ Each applied alone must turn a test red:
 4. (b) raised for a comparison of any method;
 5. (b) raised under `BFH_CASE_LAW`;
 6. the hints raised through `plausibilityFlags` (they reach the component);
-7. a hint with `level` `OPEN`.
+7. a hint with `level` `OPEN`;
+8. the hints left out of the allocation DTO that `export.json` uses (computed only in §27.3's route handler).
 
 #### Migration
 
@@ -1206,7 +1208,7 @@ With the code, one line under "Added" in `CHANGELOG.md`: DE zeigt am Erwerb und 
    - **Proposal:** `DE_LAND_BUILDING_ALLOCATION_REGIME` with two versions selected on `contractDate` (`@1` `BFH_CASE_LAW` to 2026-12-22, `@2` `ESTG_6F` from 2026-12-23), as rule 1. The registry's own date selection carries the boundary, as for every rule; a later change of the law is a `@3` from its day.
    - **Alternative:** one version `@1` with a parameter `estg6fFirstContractDate: "2026-12-23"` and the comparison in code. One pin instead of two, but the boundary is a parameter read by hand, not the registry's selection.
 2. **Where the hints appear.**
-   - **Proposal:** only on §27.3's allocation read (rule 4); not on §59A's component, not in the tax-year view, not in a recorded version. Finality and every AfA answer stay unchanged.
+   - **Proposal:** only on §27.3's allocation DTO (rule 4), and so also in §58S's `export.json`; not on §59A's component, not in the tax-year view, not in a recorded version. Finality and every AfA answer stay unchanged.
    - **Alternative:** also on §59A's component as informative codes (`INFORMATIVE_CODES`), so the tax-year view lists them under `review.info`. Visible where the AfA is read, but every AfA answer of an `ESTG_6F` case changes (additively), and a recorded version's flags with it.
 3. **Codes and German texts** (they go into `ui-guide.md` later, with the owner's go).
    - **Proposal:** `ALLOCATION_CONTRACT_SPLIT_ESTG_6F` and `ALLOCATION_DEVIATION_NEEDS_APPRAISAL_ESTG_6F` with the texts of rule 3. Text (a) ends with „DE prüft das nicht.“; text (b) states § 6f Abs. 3 Satz 2 and 3 as the law says them.
