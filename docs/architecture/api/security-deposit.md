@@ -5,7 +5,7 @@ Part of the API design, split out of [`api-design.md`](../api-design.md) (Etappe
 | Section | Title |
 |---|---|
 | [§47](#47-security-deposit-api) | Security Deposit API |
-| [§47, amendment of 2026-12-23](#amendment-of-2026-12-23-the-cockpits-area-kautionen-vc-x-125-specified-no-migration) | The cockpit's area „Kautionen“ (VC-X-125, specified) |
+| [§47, amendment of 2026-12-23](#amendment-of-2026-12-23-the-cockpits-area-kautionen-vc-x-125-decided-no-migration) | The cockpit's area „Kautionen“ (VC-X-125, decided) |
 
 ---
 
@@ -405,9 +405,9 @@ Decisions P5-D7 and P5-D8. A deposit ends by `close`: returned in full, a part (
 
 ---
 
-## Amendment of 2026-12-23: the cockpit's area „Kautionen“ (VC-X-125, specified: no migration)
+## Amendment of 2026-12-23: the cockpit's area „Kautionen“ (VC-X-125, decided: no migration)
 
-**Status:** specified, open questions pending (below). Not built. A cockpit specification: the backend of §47.1 to §47.4 is built and unchanged; this section says how the cockpit offers it as the P1 area „Kautionen“ (ui-guide §3, row „Kautionen | Erwartet/erhalten/gehalten/zurückgezahlt, Abschluss | P1“; §6.9). The passage for `docs/development/ui-guide.md` §6.9 („Wie gebaut“) is part of this pull request as a **proposal**; it needs the project owner's go on this pull request.
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-23: questions 1–6 as proposed, with the go for the ui-guide §6.9 passage in the version of 4078ef3; below). Not built; two code PRs as question 1, each starting with the owner's go. A cockpit specification: the backend of §47.1 to §47.4 is built and unchanged; this section says how the cockpit offers it as the P1 area „Kautionen“ (ui-guide §3, row „Kautionen | Erwartet/erhalten/gehalten/zurückgezahlt, Abschluss | P1“; §6.9). The passage for `docs/development/ui-guide.md` §6.9 („Wie gebaut“) is part of this pull request as a **proposal**; it needs the project owner's go on this pull request.
 
 **What it adds:** in the cockpit only: the area „Kautionen“ with list, detail, create, correct (`amend`), void, close and reopen, the comparison with MRE (`checkMre=true`), and the choice of a deposit in a booking's split editor. **Unchanged guarantees:** every route, field, status, flag and error answer of §47 (only the type contract `client-contract.ts` gains the deposit's types by exporting the existing schemas, as F1 did for loans); no amount is computed in the cockpit (`received`, `interestCredited`, `returned`, `outstanding`, `held`, `state` and `flags` come from the backend, ui-guide §12); received money is never typed into a form (ui-guide §6.9: it comes from a confirmed booking's split); DE stores no tenant names (they come from MRE in the browser, as in the area „Mieter“); the tax meaning of a retained deposit (`GET …/tax-meaning`, taxation.md §58A) stays with the tax year and is **not** part of this area; Realm isolation.
 
@@ -448,7 +448,7 @@ Cockpit (`webapps/cockpit/src/`):
 - The structure to follow is the area „Finanzierung“ (`ui/financing/FinancingArea.tsx`: list, new, detail; URL filters `financing/loan-list-params.ts`; `useIntentCommand` for creates; the If-Match commands of step F4 as specified in api-design §41's amendment of 2026-12-23, VC-X-124).
 - ui-guide §6.9 line 427 („Auswahl der Konten ist Teil der benannten Leselücke“) is stale: the read exists (#160, #165).
 
-#### The rule (proposal)
+#### The rule (decided)
 
 1. **The area and its menu entry (open question 1).** „Kautionen“ after „Finanzierung“ in `AREAS`, path `/kautionen`, `/kautionen/neu`, `/kautionen/{id}`; the menu entry appears with the code PR that completes the area (ui-guide §3), its `available` text naming what it offers.
 2. **List.** Columns: Mieter (name from MRE; while MRE cannot be read „Mieter {mreTenantId}“), Erwartet, Erhalten, Gehalten, Zurückgezahlt, Zustand, Status, Hinweise (number of flags). Filters in the URL: Zustand, Status (default „laufend und abgeschlossen“, `VOID` only on request), Mieter, Kautionskonto; 50 per page. The words of `state`: „Erwartet“, „Teilweise erhalten“, „Erhalten“, „Teilweise zurückgezahlt“, „Zurückgezahlt“, „Abgeschlossen“; of `status`: „Laufend“, „Abgeschlossen“, „Ungültig“. A `VOID` row shows „Ungültig“, never its `state`.
@@ -470,7 +470,7 @@ Cockpit (`webapps/cockpit/src/`):
 7. **Contract and pin.** `client-contract.ts` gains `SecurityDepositDto`, `CreateSecurityDepositInputDto`, `AmendSecurityDepositInputDto`, `CloseSecurityDepositInputDto` and the reason type of the void; the backend exports the four schemas, nothing else. The pin stays (no backend change since 5814835); `USED_ROUTES` gains the seven routes of §47 (not `tax-meaning`).
 8. **Words** (ui-guide §4.4): „Kaution anlegen“, „Korrigieren“, „Kaution abschließen“, „Wiedereröffnen“, „Ungültig setzen“, „Mit MRE vergleichen“; never „Löschen“; never „Auszahlen“ or „Verrechnen“ as commands (repayment and retention are bookings and the closing).
 
-#### Edge cases (proposal)
+#### Edge cases (decided)
 
 1. MRE cannot be read: the list and detail still show DE's values with „Mieter {mreTenantId}“; create is not offered („MRE ist gerade nicht erreichbar.“).
 2. A pooled interest credit of the bank: split by the user across deposits in the split editor (rule 6); the detail shows each share under „Zinsen“.
@@ -516,7 +516,7 @@ None (cockpit only; the backend exports types).
 
 With the code, one line under "Added" in `CHANGELOG.md`: Das Cockpit hat den Bereich „Kautionen“: Kautionen anlegen, lesen, korrigieren, abschließen, wiedereröffnen und ungültig setzen, mit MRE vergleichen und in Buchungen zuordnen.
 
-#### Open questions
+#### Open questions (decided below)
 
 1. **Scope and code PRs.**
    - **Proposal:** two code PRs: (1) the area with list, detail, create and the commands (rules 1–5, 7, 8), the menu entry not yet shown; (2) the split editor (rule 6), after which the menu entry appears, since only then can received money reach a deposit in the cockpit.
@@ -537,3 +537,11 @@ With the code, one line under "Added" in `CHANGELOG.md`: Das Cockpit hat den Ber
 6. **Texts and the ui-guide passage.**
    - **Proposal:** the texts as written and the passage „Wie gebaut“ in ui-guide §6.9 of this pull request, with the owner's go here; the stale sentence on the „Leselücke“ (§6.9) is corrected in the same passage.
    - **Alternative:** other wording given by the owner.
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-23)
+
+Questions 1–6 as proposed. The project owner:
+
+> #583 Kautionen: alle sechs wie vorgeschlagen, Go für den ui-guide-Abschnitt
+
+The ui-guide §6.9 passage is the version of 4078ef3 (unchanged since). So: two code PRs, (1) the area with its commands, the menu entry not yet shown, (2) the split editor, with which the menu entry appears.
