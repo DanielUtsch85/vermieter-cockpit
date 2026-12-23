@@ -25,7 +25,7 @@ it leaves an entry with its old anchor and a link, so `api-design §19` and ever
 | Security deposits | [`api/security-deposit.md`](api/security-deposit.md) | §47 |
 | WEG: owners' associations, annual statements, special assessments | [`api/weg.md`](api/weg.md) | §49–§51A |
 | Taxation: classification, tax rules, the tax-year view | [`api/taxation.md`](api/taxation.md) | §55–§58M, §58Y |
-| Depreciation (AfA): assets, schedules, recorded versions, release stages | [`api/depreciation.md`](api/depreciation.md) | §59–§60A |
+| Depreciation (AfA): assets, schedules, recorded versions, release stages | [`api/depreciation.md`](api/depreciation.md) | §59–§60B |
 | Audit: audit context, retention and pseudonymisation of AuditRecords | [`api/audit.md`](api/audit.md) | §17, §58U |
 
 ---
@@ -2163,6 +2163,12 @@ Per question, and where the text above carries it:
 <a id="60a-release-stages-for-recording-vc-x-45-decided"></a>
 
 **§60A. Release Stages for Recording (VC-X-45, decided)** – moved to [`api/depreciation.md`](api/depreciation.md#60a-release-stages-for-recording-vc-x-45-decided).
+
+---
+
+<a id="60b-recorded-versions-with-a-purchase-part-vc-x-119-specified-a-migration"></a>
+
+**§60B. Recorded Versions with a Purchase Part (VC-X-119, specified: a migration)** – moved to [`api/depreciation.md`](api/depreciation.md#60b-recorded-versions-with-a-purchase-part-vc-x-119-specified-a-migration).
 
 ---
 
