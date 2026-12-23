@@ -12,6 +12,8 @@ The detailed history of every item is in [`docs/development/backlog.md`](docs/de
 
 ### Changed
 
+- Die Aufteilung eines Erwerbs je Eigentümer zeigt jetzt jeden beweglichen Anteil (etwa eine Einbauküche) je Eigentümer, und die Gesamtsumme schließt die Anteile ein, wie die Kaufpreisaufteilung. Ohne beweglichen Anteil ändert sich keine Zahl; die Antwort trägt dann `movableParts: []`. (VC-X-120, api-design §27.4 amendment; no migration. Only in the API.)
+- Die Wiederholung einer vor der Sperre erfolgreichen Anlage eines Bauzeitzinsen-Nachweises mit demselben `Idempotency-Key` liefert wieder die gespeicherte Antwort statt der Ablehnung. (VC-X-36 follow-up, api-design §59E.)
 - Endet die Vermietung eines finanzierten Objekts durch Verkauf, zeigt DE am Darlehen und im Steuerjahr des Objekts einen offenen Prüfhinweis; die Jahre ab dem Vermietungsende sind bis zur Prüfung vorläufig. Ein Darlehenssatz kann ab dem Vermietungsende oder ab einer Selbstnutzung ganz außerhalb der Vermietung liegen. DE schlägt eine Zinsquote vor, schreibt aber keinen Satz selbst. Geändert: Der Zinsanteil des verkauften Objekts ab dem Vermietungsende geht an die Eigentümer am Tag vor dem Übergang, nicht mehr an den Käufer; die Zahlen verkaufter Objekte ändern sich dadurch, die betroffenen Jahre erscheinen als geändert. (VC-X-115, api-design §58V amendment of 2026-12-22; migration 0085; new route `GET /loans/{loanId}/reviews/letting-ended`.)
 
 ## [0.1.0] - 2026-12-22

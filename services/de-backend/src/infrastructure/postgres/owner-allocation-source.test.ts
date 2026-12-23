@@ -202,4 +202,113 @@ describe.skipIf(databaseUrl === undefined)('PostgresOwnerAllocationSource', () =
     expect(await source.read(s.id, OTHER_REALM)).toBeUndefined();
     expect(await source.read('nope', REALM)).toBeUndefined();
   });
+
+  describe('VC-X-120: the movable parts of §59J (§27.4 amendment)', () => {
+    const asset = async (pr: string) =>
+      (
+        await pool.query(
+          `INSERT INTO depreciation_asset (mre_realm_id, property_reference_id, asset_type, status, depreciation_method, review_state, description,
+             useful_life_years, useful_life_basis, acquired_on, created_by)
+           VALUES ($1, $2, 'SEPARATE_ASSET', 'ACTIVE', 'LINEAR_7_1', 'UNREVIEWED', 'Einbauküche (synthetisch)', 10, 'AfA-Tabelle (synthetisch)', '2026-08-01', 'x')
+           RETURNING id`,
+          [REALM, pr],
+        )
+      ).rows[0].id as string;
+    const part = (depreciationAssetId: string, amount: string) => ({
+      depreciationAssetId,
+      amount: eur(amount),
+      remainingUsefulLifeMonths: 54,
+      remainingUsefulLifeBasis: 'Alter der Küche laut Rechnung (synthetisch)',
+    });
+    const allocate = async (acquisitionId: string, building: string, total: string, movableParts: ReturnType<typeof part>[], supersedes: string | null) => {
+      const outcome = await allocations.create(
+        {
+          mreRealmId: REALM,
+          acquisitionId,
+          totalAllocableAmount: eur(total),
+          landAmount: eur('60000.00'),
+          buildingAmount: eur(building),
+          method: 'BMF_TOOL',
+          reviewState: 'UNREVIEWED',
+          effectiveDate: null,
+          advisorPartyId: null,
+          sourceReferences: [],
+          notes: null,
+          supersedes,
+          movableParts,
+        },
+        actor,
+      );
+      if (outcome.kind !== 'CREATED') throw new Error(outcome.kind);
+      return outcome.allocation.id;
+    };
+
+    it('tests 5 and 2: only the current allocation’s parts, in position order, each split on its own; the total derived', async () => {
+      const s = await scenario();
+      const [low, high] = [await asset(s.pr), await asset(s.pr)].sort();
+      const first = await allocate(s.id, '239990.00', '300000.00', [part(low ?? '', '10.00')], null);
+      // Position 1 carries the larger asset id, so position order and id order differ (mutation 5).
+      const current = await allocate(s.id, '239699.98', '300000.00', [part(high ?? '', '300.01'), part(low ?? '', '0.01')], first);
+      const input = await source.read(s.id, REALM);
+      expect(input?.allocation?.id).toBe(current);
+      expect(input?.allocation?.movableParts.map((p) => [p.position, p.depreciationAssetId, p.amount.amount])).toEqual([
+        [1, high, '300.01'],
+        [2, low, '0.01'],
+      ]);
+      const plan = planOwnerAllocation(input ?? (await Promise.reject(new Error('no input'))));
+      if (plan.kind !== 'ALLOCATED') throw new Error(plan.kind);
+      // 1/2 each; the odd cents go to the smaller ownerPartyId, part by part.
+      expect(plan.owners.map((o) => [o.ownerPartyId, ...o.movableParts.map((p) => p.amount.amount), o.totalAllocableAmount?.amount])).toEqual([
+        [s.anna, '150.01', '0.01', '150000.01'],
+        [s.ben, '150.00', '0.00', '149999.99'],
+      ]);
+      expect(plan.totals.totalAllocableAmount?.amount).toBe('300000.00');
+    });
+
+    it('test 5, counter-check: a superseded allocation with a part, the current one without → movableParts []', async () => {
+      const s = await scenario();
+      const first = await allocate(s.id, '239990.00', '300000.00', [part(await asset(s.pr), '10.00')], null);
+      await allocate(s.id, '240000.00', '300000.00', [], first);
+      expect((await source.read(s.id, REALM))?.allocation?.movableParts).toEqual([]);
+    });
+
+    it('test 6, one snapshot: an allocation with a part committed while the read waits on the parts is not seen', { timeout: 20_000 }, async () => {
+      const s = await scenario();
+      const first = await allocate(s.id, '240000.00', '300000.00', [], null);
+      const k = await asset(s.pr);
+      const holder = await pool.connect();
+      try {
+        await holder.query('BEGIN');
+        // The read takes its snapshot with the Acquisition, then waits on the parts table, after it has read the allocation.
+        await holder.query('LOCK TABLE land_building_allocation_movable_part IN ACCESS EXCLUSIVE MODE');
+        const reading = source.read(s.id, REALM);
+        const waiting = async (n: number) => {
+          const deadline = Date.now() + 5_000;
+          while (
+            Number(
+              (
+                await pool.query(
+                  `SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND application_name = current_setting('application_name') AND pid <> pg_backend_pid()`,
+                )
+              ).rows[0].count,
+            ) < n
+          ) {
+            if (Date.now() > deadline) throw new Error('the read does not wait');
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
+        };
+        await waiting(1);
+        const superseding = allocate(s.id, '239400.00', '300000.00', [part(k, '600.00')], first);
+        await waiting(2);
+        await holder.query('ROLLBACK');
+        const [seen, second] = await Promise.all([reading, superseding]);
+        expect([seen?.allocation?.id, seen?.allocation?.movableParts]).toEqual([first, []]);
+        const after = await source.read(s.id, REALM);
+        expect([after?.allocation?.id, after?.allocation?.movableParts.map((p) => p.amount.amount)]).toEqual([second, ['600.00']]);
+      } finally {
+        await holder.query('ROLLBACK').catch(() => undefined);
+        holder.release();
+      }
+    });
+  });
 });

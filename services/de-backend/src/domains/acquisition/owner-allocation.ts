@@ -29,8 +29,20 @@ export interface OwnerAllocationInput {
   readonly beforeTransferDate: readonly ConfirmationOwnership[];
   /** Sum of the `ACTIVE` costs' expected amounts per category; categories without costs absent. */
   readonly costs: ReadonlyMap<CostCategory, Money>;
-  /** The current land/building allocation, or `null`. */
-  readonly allocation: { readonly id: string; readonly landAmount: Money; readonly buildingAmount: Money } | null;
+  /** The current land/building allocation with its movable parts in `position` order (§59J), or `null`. */
+  readonly allocation: {
+    readonly id: string;
+    readonly landAmount: Money;
+    readonly buildingAmount: Money;
+    readonly movableParts: readonly AllocationMovablePart[];
+  } | null;
+}
+
+/** A movable part of the allocation (§59J, migration 0086): the whole amount, or in an owner's part that owner's share. */
+export interface AllocationMovablePart {
+  readonly position: number;
+  readonly depreciationAssetId: string;
+  readonly amount: Money;
 }
 
 export interface OwnerPart {
@@ -48,6 +60,8 @@ export interface OwnerPart {
   readonly costsTotal: Money;
   readonly landAmount: Money | null;
   readonly buildingAmount: Money | null;
+  /** §27.4 amendment (VC-X-120): the owner's share of each movable part, `[]` without a part or an allocation. */
+  readonly movableParts: readonly AllocationMovablePart[];
   readonly totalAllocableAmount: Money | null;
 }
 
@@ -57,6 +71,7 @@ export interface AllocationTotals {
   readonly costsTotal: Money;
   readonly landAmount: Money | null;
   readonly buildingAmount: Money | null;
+  readonly movableParts: readonly AllocationMovablePart[];
   readonly totalAllocableAmount: Money | null;
 }
 
@@ -145,6 +160,8 @@ export function planOwnerAllocation(input: OwnerAllocationInput): OwnerAllocatio
   const costParts = new Map(categories.map((category) => [category, split(input.costs.get(category) as Money)]));
   const land = input.allocation === null ? null : split(input.allocation.landAmount);
   const building = input.allocation === null ? null : split(input.allocation.buildingAmount);
+  // §27.4 amendment rule 2 (VC-X-120): each movable part split on its own; one part's cents never move to another.
+  const movable = (input.allocation?.movableParts ?? []).map((part) => ({ part, cents: split(part.amount) }));
 
   const parts: OwnerPart[] = owners.map(({ o, share, shareBefore, bought, weight }) => {
     const key = o.ownerPartyId;
@@ -152,6 +169,8 @@ export function planOwnerAllocation(input: OwnerAllocationInput): OwnerAllocatio
     const costsTotal = [...costs.values()].reduce((sum, c) => sum + c, 0n);
     const landCents = land?.get(key) ?? null;
     const buildingCents = building?.get(key) ?? null;
+    const ownParts = movable.map(({ part, cents }) => ({ part, cents: cents.get(key) ?? 0n }));
+    const partsCents = ownParts.reduce((sum, p) => sum + p.cents, 0n);
     return {
       ownerPartyId: key,
       ownershipId: o.id,
@@ -164,8 +183,13 @@ export function planOwnerAllocation(input: OwnerAllocationInput): OwnerAllocatio
       costsTotal: fromCents(costsTotal, currency),
       landAmount: landCents === null ? null : fromCents(landCents, currency),
       buildingAmount: buildingCents === null ? null : fromCents(buildingCents, currency),
-      // Derived, never distributed (F4b).
-      totalAllocableAmount: landCents === null || buildingCents === null ? null : fromCents(landCents + buildingCents, currency),
+      movableParts: ownParts.map(({ part, cents }) => ({
+        position: part.position,
+        depreciationAssetId: part.depreciationAssetId,
+        amount: fromCents(cents, currency),
+      })),
+      // Derived, never distributed (F4b); with the movable parts (§27.4 amendment rule 3, VC-X-120).
+      totalAllocableAmount: landCents === null || buildingCents === null ? null : fromCents(landCents + buildingCents + partsCents, currency),
     };
   });
 
@@ -182,7 +206,8 @@ export function planOwnerAllocation(input: OwnerAllocationInput): OwnerAllocatio
       costsTotal: fromCents(costsTotal, currency),
       landAmount: a?.landAmount ?? null,
       buildingAmount: a?.buildingAmount ?? null,
-      totalAllocableAmount: a === null ? null : a.landAmount.add(a.buildingAmount),
+      movableParts: a?.movableParts ?? [],
+      totalAllocableAmount: a === null ? null : a.movableParts.reduce((sum, p) => sum.add(p.amount), a.landAmount.add(a.buildingAmount)),
     },
   };
 }
