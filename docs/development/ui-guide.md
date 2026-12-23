@@ -418,6 +418,14 @@ Liste über /loans, Detail über /loans/{id}. Tabs: Überblick, Konditionen, Pla
 - Zinsraten laut Plan (api-design §58Y Teil C, VC-X-99; Go des Projektinhabers, 2026-12-14): unter „Zahlungen {Jahr}“ eine neutrale Zeile aus `instalments`, nur wenn der Status weder `AS_PLANNED` noch `NO_SCHEDULE` ist, z. B. „Zinsraten: 3 von 4 laut Plan gebucht (fehlt: 31.10.2027). Bitte prüfen.“; ohne Fehlerfarbe, nichts auf der Übersicht.
 - Bankbestätigungen (`balance-statements`): Liste mit dem Vergleich zur Ist-Restschuld des Tages („verändert keine Buchung“), Erfassen mit Tag, Saldo, Quelle und Notiz nach Rückfrage, ohne Datei. Ungültig setzen kommt mit Schritt F4.
 
+**Wie gebaut (Schritt F4, #409; vorgeschlagen, api-design §41, Ergänzung vom 2026-12-23, VC-X-124; gilt mit dem Go des Projektinhabers auf dem Spec-PR):**
+
+- Jede Aktion öffnet ihr Formular an Ort und Stelle und endet in der Rückfrage; gesendet wird erst nach „Ja“, immer mit If-Match (ETag des Darlehens, sonst `version` der Zeile). Bei 412: „Das wurde seit dem Laden geändert. Es wurde nichts gesendet.“ mit „Aktuellen Stand laden“; der Entwurf bleibt. Ein gleicher Stand heißt „Bereits so erfasst.“
+- Überblick, nur bei laufendem Darlehen: „Korrigieren“ (Kreditgeber, Darlehensnehmer, Laufzeitende, Vertragsnummer, Quellen, Notizen; Betrag, Beginn, Auszahlung und Erwerb „Nicht änderbar: Darlehen ungültig setzen und neu erfassen.“; ohne Grundfeld, die Rückfrage zeigt „vorher → nachher“), „Darlehen abschließen“ (Abschlusstag; Grund „Zurückgezahlt“, „Umgeschuldet“ mit Nachfolgedarlehen, „Sonstiges“ mit Bemerkung) und „Ungültig setzen“ mit Pflichtgrund und dem Satz „Ein ungültiges Darlehen zählt nirgends mehr. Es lässt sich nicht zurücknehmen.“ Ein abgeschlossenes Darlehen zeigt das Nachfolgedarlehen als Link.
+- „Ungültig setzen“ mit Pflichtgrund nur an der letzten gültigen Konditionsperiode und der letzten gültigen Zuordnung, nur bei laufendem Darlehen; an jeder gültigen Bankbestätigung, auch bei abgeschlossenem Darlehen.
+- Steuerbestätigung nur an einer Zuordnung nach Kaufpreisen mit mehreren Objekten: „Steuerlich bestätigt am {Datum}: {Grund}“, „Steuerlich bestätigen“ (Grund, optional Steuerberater; „Ihre eigene Angabe: Der Kaufpreisschlüssel dieses Satzes gibt die Nutzung und die steuerliche Zuordnung der Zinsen wieder. DE prüft das nicht.“) und „Bestätigung zurückziehen“ mit Grund. Nie „Löschen“.
+- Ablehnungen aus dem Code mit ihren Details erklärt (Buchungen und Darlehen als Links, die Restschuld bei „Zurückgezahlt“); ein unbekannter Grund neutral: „Der Vorgang wurde abgelehnt ({Grund}). Bitte die Seite neu laden.“
+
 ### 6.9 Kautionen
 
 Liste und Detail vorhanden. Im Detail expectedAmount und die abgeleiteten received, interestCredited, returned, outstanding, held sowie Status/Flags anzeigen. Der gespeicherte status ACTIVE/CLOSED/VOID und der abgeleitete Fachzustand sind verschieden.
