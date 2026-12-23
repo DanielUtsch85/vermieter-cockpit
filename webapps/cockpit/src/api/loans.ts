@@ -3,8 +3,11 @@ import type {
   CreateLoanAllocationInputDto,
   CreateLoanInputDto,
   CreateLoanTermsInputDto,
+  CreateWhollyOutsideAllocationInputDto,
   LoanAllocationSetDto,
+  LoanDetailDto,
   LoanDto,
+  LoanLettingEndedReviewDto,
   LoanTermsDto,
   PageDto,
   PartyDto,
@@ -18,12 +21,18 @@ export type {
   CreateLoanAllocationInputDto,
   CreateLoanInputDto,
   CreateLoanTermsInputDto,
+  CreateWhollyOutsideAllocationInputDto,
   LoanAllocationSetDto,
+  LoanDetailDto,
   LoanDto,
+  LoanLettingEndedReviewDto,
   LoanTermsDto,
   PageDto,
   PartyDto,
 };
+
+/** The two bodies of `POST /loans/{loanId}/allocations` (§41.3; §58V amendment of 2026-12-22, rule 3: wholly outside letting). */
+export type AllocationBody = CreateLoanAllocationInputDto | CreateWhollyOutsideAllocationInputDto;
 
 /**
  * The financing area, step F1 of Issue #409 (ui-guide.md §6.8; api-design.md §41.1–§41.3): the Loans of the Realm,
@@ -61,16 +70,21 @@ export const listLoanChoices = (client: DeClient, signal?: AbortSignal): Promise
   listLoans(client, { page: '1', pageSize: String(PICKER_PAGE_SIZE) }, signal);
 
 export interface LoanRead {
-  readonly loan: LoanDto;
+  /** The single read carries `reviews` (§58V amendment of 2026-12-22, rule 6; VC-X-121); `[]` without a review. */
+  readonly loan: LoanDetailDto;
   /** The `ETag` read with it (shown in „Technische Angaben“; the commands of F4 send it as `If-Match`). */
   readonly etag: string | undefined;
 }
 
-/** `GET /loans/{loanId}` (§41.1): the Loan of the Realm with its `ETag`; another Loan or Realm is refused. */
+/**
+ * `GET /loans/{loanId}` (§41.1): the Loan of the Realm with its `ETag`; another Loan or Realm is refused. Its `reviews`
+ * (§58V amendment of 2026-12-22, rule 6) are read as an array; an answer without one is refused, never shown as „none“.
+ */
 export async function getLoan(client: DeClient, loanId: string, signal?: AbortSignal): Promise<LoanRead> {
-  const { data, etag } = await client.get<LoanDto>(apiPath`/loans/${loanId}`, withSignal(signal));
+  const { data, etag } = await client.get<LoanDetailDto>(apiPath`/loans/${loanId}`, withSignal(signal));
   checkRealm(client.realmId, [data]);
   checkLoan(loanId, [data]);
+  if (!Array.isArray(data.reviews)) throw new ApiError(200, CLIENT_CODES.unexpected, 'The single Loan read carries no reviews.');
   return { loan: data, etag };
 }
 
@@ -122,11 +136,14 @@ export async function listLoanAllocations(client: DeClient, loanId: string, sign
   return checkLoan(loanId, data.items);
 }
 
-/** `POST /loans/{loanId}/allocations` (§41.3) with the `Idempotency-Key` of the intent; the answer names the Loan. */
+/**
+ * `POST /loans/{loanId}/allocations` (§41.3) with the `Idempotency-Key` of the intent; the answer names the Loan. The body
+ * is §41.3's or, for a set wholly outside letting, `wholeOutsideBody`'s (§58V amendment of 2026-12-22, rule 3).
+ */
 export async function createLoanAllocation(
   client: DeClient,
   loanId: string,
-  body: CreateLoanAllocationInputDto,
+  body: AllocationBody,
   idempotencyKey: string,
   signal?: AbortSignal,
 ): Promise<LoanAllocationSetDto> {

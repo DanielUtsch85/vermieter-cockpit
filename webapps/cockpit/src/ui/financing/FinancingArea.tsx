@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import type { DeClient } from '../../api/client';
 import {
   createLoan,
@@ -13,6 +14,7 @@ import {
   type LoanRead,
 } from '../../api/loans';
 import { createBalanceStatement, getLoanPayments, getLoanSchedule, getRemainingDebt, listBalanceStatements } from '../../api/loan-figures';
+import { getLettingEndedProposal } from '../../api/loan-reviews';
 import { createParty } from '../../api/parties';
 import { listPropertyReferences } from '../../api/transactions';
 import { asOfSearch, readAsOf, readPlanYear, readYear, yearSearch } from '../../financing/figure-params';
@@ -21,7 +23,8 @@ import { navigate } from '../../navigation';
 import { realmKey } from '../../query';
 import { AREAS, areaPath, loanPath, newLoanPath, transactionPath, type LoanTab } from '../../routing';
 import { transactionKeys } from '../transactions/TransactionsArea';
-import { AllocationTab } from './AllocationTab';
+import { AllocationTab, setAnchor, type AllocationIntent } from './AllocationTab';
+import { LettingEndedReviews, type ReviewIntent } from './LettingEndedReviews';
 import { LoanCreatePage } from './LoanCreate';
 import { LoanDetailView, LoanOverview } from './LoanDetail';
 import { LoanListView } from './LoanList';
@@ -141,6 +144,12 @@ type LoanPageProps = AreaProps & {
 };
 
 function LoanPage(props: LoanPageProps) {
+  // VC-X-121 rules 1 and 2: what the Überblick hands to the Zuordnung tab, in memory only (never in the URL or stored).
+  const [intent, setIntent] = useState<AllocationIntent | undefined>(undefined);
+  const prepare = (next: ReviewIntent) => {
+    setIntent((current) => ({ intent: next, seq: (current?.seq ?? 0) + 1 }));
+    navigate(loanPath(props.realmId, props.loanId, 'zuordnung'));
+  };
   const read = useQuery({
     queryKey: financingKeys.detail(props.realmId, props.epoch, props.loanId),
     queryFn: ({ signal }) => getLoan(props.client, props.loanId, signal),
@@ -158,7 +167,7 @@ function LoanPage(props: LoanPageProps) {
         props.tab === 'konditionen' ? (
           <TermsPart {...props} read={loaded} />
         ) : props.tab === 'zuordnung' ? (
-          <AllocationPart {...props} read={loaded} />
+          <AllocationPart {...props} read={loaded} intent={intent} />
         ) : props.tab === 'plan' ? (
           <PlanPart {...props} />
         ) : props.tab === 'zahlungen' ? (
@@ -168,6 +177,7 @@ function LoanPage(props: LoanPageProps) {
         ) : (
           <>
             <LoanOverview read={loaded} names={props.names} />
+            <ReviewsPart {...props} read={loaded} onPrepare={prepare} />
             <DebtPart {...props} read={loaded} />
           </>
         )
@@ -192,7 +202,27 @@ function TermsPart(props: AreaProps & { readonly loanId: string; readonly read: 
   );
 }
 
-function AllocationPart(props: AreaProps & { readonly loanId: string; readonly read: LoanRead }) {
+/** VC-X-121 rule 1: the reviews of the single read, above the remaining debt; the object names only when there is one. */
+function ReviewsPart(props: AreaProps & { readonly loanId: string; readonly read: LoanRead; readonly onPrepare: (intent: ReviewIntent) => void }) {
+  const any = props.read.loan.reviews.length > 0;
+  const properties = useQuery({
+    queryKey: transactionKeys.properties(props.realmId, props.epoch),
+    queryFn: ({ signal }) => listPropertyReferences(props.client, signal),
+    enabled: any,
+  });
+  if (!any) return null;
+  return (
+    <LettingEndedReviews
+      loan={props.read.loan}
+      properties={properties}
+      setHref={(id) => `${loanPath(props.realmId, props.loanId, 'zuordnung')}#${setAnchor(id)}`}
+      read={(inputs) => getLettingEndedProposal(props.client, props.loanId, inputs)}
+      onPrepare={props.onPrepare}
+    />
+  );
+}
+
+function AllocationPart(props: AreaProps & { readonly loanId: string; readonly read: LoanRead; readonly intent: AllocationIntent | undefined }) {
   const queryClient = useQueryClient();
   const key = financingKeys.allocations(props.realmId, props.epoch, props.loanId);
   const sets = useQuery({ queryKey: key, queryFn: ({ signal }) => listLoanAllocations(props.client, props.loanId, signal) });
@@ -211,7 +241,12 @@ function AllocationPart(props: AreaProps & { readonly loanId: string; readonly r
         if (properties.isError) void properties.refetch();
       }}
       create={(body, idempotencyKey) => createLoanAllocation(props.client, props.loanId, body, idempotencyKey)}
-      onCreated={() => void queryClient.invalidateQueries({ queryKey: key })}
+      onCreated={() => {
+        void queryClient.invalidateQueries({ queryKey: key });
+        // A set from the end of letting resolves its review (§58V amendment of 2026-12-22, rule 6): the single read again.
+        void queryClient.invalidateQueries({ queryKey: financingKeys.detail(props.realmId, props.epoch, props.loanId) });
+      }}
+      intent={props.intent}
       {...(props.newKey === undefined ? {} : { newKey: props.newKey })}
     />
   );

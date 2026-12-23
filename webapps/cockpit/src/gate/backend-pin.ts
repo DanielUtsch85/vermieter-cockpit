@@ -5,10 +5,14 @@
  * route the cockpit calls is missing, so a new backend state is checked (routes and DTOs, ui-guide.md §2) before the pin
  * moves. Moving the pin is a change of this file with that check, never a side effect.
  *
- * The pin is 5814835, the backend commit of the review after the end of letting (VC-X-115; api-design §58V amendment of
- * 2026-12-22, rules 6 and 7): one route more, `GET /loans/{loanId}/reviews/letting-ended` (187 → 188), which the cockpit
- * does not call; the single Loan read the cockpit calls (`GET /loans/{loanId}`) gained `reviews` (not shown yet), and the
- * allocation sets gained `lettingEnd`. Commit of this pull request; it reaches `main` with the merge. Before it the pin was
+ * The pin is 5c0bbee, the `main` commit the cockpit for a Loan after the end of letting is built on (VC-X-121;
+ * api-design financing amendment of 2026-12-23, rule 5): the inventory is byte for byte the one of 5814835 (188 routes);
+ * the cockpit now calls `GET /loans/{loanId}/reviews/letting-ended` and shows `reviews` of the single Loan read and
+ * `lettingEnd` of the allocation sets; their DTOs are unchanged since 5814835 (`git log 5814835..5c0bbee` over
+ * api/loans.ts, api/loan-reviews.ts and api/loan-allocations.ts is empty; client-contract.ts gains their types only).
+ * Before it the pin was 5814835, the backend commit of the review after the end of letting (VC-X-115; api-design §58V
+ * amendment of 2026-12-22, rules 6 and 7): one route more, `GET /loans/{loanId}/reviews/letting-ended` (187 → 188), and
+ * the single Loan read gained `reviews`, the allocation sets `lettingEnd`. Before that the pin was
  * dfe6983, the backend commit of the open task „Mietplan in MRE prüfen“ (VC-X-103; api-design.md §37.13, decided
  * 2026-12-16): two routes more, `GET /mre-lease-drifts` and `POST /mre-tenants/{mreTenantId}/lease/drift-checked`
  * (185 → 187), which the cockpit calls from code PR (3) on; no route the cockpit calls changed. Commit of this pull
@@ -30,7 +34,7 @@
  * route more, `GET /rent-reconciliations/tenants/{mreTenantId}/history`, with its DTO `TenantHistoryDto`, 179 routes).
  */
 export const BACKEND_PIN = {
-  commit: '5814835765642cce0eff3f47ce55a2d1a7782617',
+  commit: '5c0bbeead48157fd145bfea910239c8dc0817e06',
   /** `Routes: 188.` in the inventory. */
   routes: 188,
   /** SHA-256 of `docs/development/api-inventory.md` at the pinned commit. */
@@ -116,6 +120,10 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   ['POST', '/api/v1/loans/:loanId/terms'],
   ['GET', '/api/v1/loans/:loanId/allocations'],
   ['POST', '/api/v1/loans/:loanId/allocations'],
+  // The Loan after the end of letting (VC-X-121; financing amendment of 2026-12-23, rules 1–4): the proposal of a ratio,
+  // a read only, applied by nobody (§58V amendment of 2026-12-22, rule 7). The single read above carries `reviews`; a set
+  // wholly outside letting is the same `POST …/allocations` with `wholeOutsideBody`.
+  ['GET', '/api/v1/loans/:loanId/reviews/letting-ended'],
   // „Person anlegen“ in „Darlehen anlegen“ (Issue #409; Entscheidung des Projektinhabers, 2026-12-06): a Party with type and
   // name only, with an `Idempotency-Key` of the intent (api-design.md §19.1). In the pinned inventory; its schema and DTO
   // are unchanged since the pin (only `createBody` is exported for client-contract.ts): the pin stays.

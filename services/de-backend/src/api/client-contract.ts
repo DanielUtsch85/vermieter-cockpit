@@ -10,7 +10,8 @@ import type { createBody as createAccountBody, toDto as toFinancialAccountDto } 
 import type { toDto as toFinancialCategoryDto } from './financial-categories.js';
 import type { metadataSchema, resolveBody, toConflictDto, toDto as toImportBatchDto, toItemDto, toSummaryDto as toImportBatchSummaryDto } from './imports.js';
 import type { toDto as toAcquisitionDto } from './acquisitions.js';
-import type { createBody as createLoanAllocationBody, toDto as toLoanAllocationSetDto } from './loan-allocations.js';
+import type { createBody as createLoanAllocationBody, toDto as toLoanAllocationSetDto, wholeOutsideBody } from './loan-allocations.js';
+import type { toProposalDto as toLettingEndedProposalDto, toReviewDto as toLettingEndedReviewDto } from './loan-reviews.js';
 import type { createBody as createBalanceStatementBody, toDebtDto, toPaymentsDto, toStatementDto } from './loan-debt.js';
 import type { createBody as createLoanTermsBody, toDto as toLoanTermsDto, toProposalDto, toScheduleDto } from './loan-terms.js';
 import type { createBody as createLoanBody, toDto as toLoanDto } from './loans.js';
@@ -153,6 +154,12 @@ export type TenantTermsDto = Wire<ReturnType<typeof toTenantTermsDto>>;
 
 /** A Loan as `GET /loans`, `GET /loans/{id}` and `POST /loans` answer it (api-design.md §41.1). */
 export type LoanDto = Wire<ReturnType<typeof toLoanDto>>;
+/** The review `LOAN_LETTING_ENDED_REVIEW` of `GET /loans/{id}` (api-design.md §58V amendment of 2026-12-22, rule 6); `proposal` always `null`. */
+export type LoanLettingEndedReviewDto = Wire<ReturnType<typeof toLettingEndedReviewDto>>;
+/** `GET /loans/{id}` only (§41.1, §58V amendment of 2026-12-22, rule 6): the Loan with its reviews; the list and the commands carry none. */
+export type LoanDetailDto = LoanDto & { readonly reviews: readonly LoanLettingEndedReviewDto[] };
+/** `GET /loans/{id}/reviews/letting-ended` (§58V amendment of 2026-12-22, rule 7): the review and the proposal of a ratio, never applied. */
+export type LoanLettingEndedProposalDto = Wire<ReturnType<typeof toLettingEndedProposalDto>>;
 /** The request of `POST /loans` (api-design.md §41.1), as the backend's schema reads it. */
 export type CreateLoanInputDto = z.input<typeof createLoanBody>;
 /** One period of a Loan's terms, as `GET /loans/{id}/terms` lists it and `POST …/terms` answers it (api-design.md §41.2). */
@@ -163,6 +170,8 @@ export type CreateLoanTermsInputDto = z.input<typeof createLoanTermsBody>;
 export type LoanAllocationSetDto = Wire<ReturnType<typeof toLoanAllocationSetDto>>;
 /** The request of `POST /loans/{id}/allocations` (api-design.md §41.3), as the backend's schema reads it. */
 export type CreateLoanAllocationInputDto = z.input<typeof createLoanAllocationBody>;
+/** The request of `POST /loans/{id}/allocations` for a set wholly outside letting (§58V amendment of 2026-12-22, rule 3), as `wholeOutsideBody` reads it. */
+export type CreateWhollyOutsideAllocationInputDto = z.input<typeof wholeOutsideBody>;
 /** `GET /loans/{id}/schedule` (api-design.md §41.4): the plan derived from the terms, rebased on the booked payments. */
 export type LoanScheduleDto = Wire<ReturnType<typeof toScheduleDto>>;
 /** One entry of the plan (§41.4), with its flags (`BOOKED_SPLIT_DIFFERS_FROM_PLAN`, §58O question 12 (c)). */

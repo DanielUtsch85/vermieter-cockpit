@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { USED_ROUTES } from '../gate/backend-pin';
-import { acquisition, allocationSet, BANK, INACTIVE, KAI, LOAN, LOAN_OTHER, loan, NORA, PARTIES, terms } from '../financing/fixtures.test-support';
+import {
+  acquisition,
+  allocationSet,
+  BANK,
+  INACTIVE,
+  KAI,
+  lettingEndedProposal,
+  LOAN,
+  LOAN_OTHER,
+  loan,
+  NORA,
+  PARTIES,
+  terms,
+} from '../financing/fixtures.test-support';
 import { page, PROPERTY, REALM_A, REALM_B } from '../transactions/fixtures.test-support';
 import { createDeClient } from './client';
 import { CLIENT_CODES } from './errors';
@@ -19,6 +32,7 @@ import {
   type CreateLoanInputDto,
   type CreateLoanTermsInputDto,
 } from './loans';
+import { getLettingEndedProposal } from './loan-reviews';
 import { createParty } from './parties';
 
 /**
@@ -221,6 +235,7 @@ describe('integration gate: F1 calls only routes of the pinned inventory (gate/b
       json(200, page(PARTIES)),
       json(200, page([])),
       json(201, PARTIES[0]),
+      json(200, lettingEndedProposal()),
     );
     await listLoans(de, {});
     await getLoan(de, LOAN);
@@ -233,6 +248,8 @@ describe('integration gate: F1 calls only routes of the pinned inventory (gate/b
     await listAcquisitions(de);
     // „Person anlegen“ in „Darlehen anlegen“ (Entscheidung des Projektinhabers, 2026-12-06).
     await createParty(de, { partyType: 'ORGANIZATION', displayName: 'Testbank Nord eG', legalName: 'Testbank Nord eG' }, 'k4');
+    // VC-X-121: the proposal of a ratio after the end of letting.
+    await getLettingEndedProposal(de, LOAN, { propertyReferenceId: PROPERTY });
     const reached = calls.map(routeOf);
     expect(reached).not.toContain(undefined);
     // The F2 and F3 routes are the figures' (loan-figures.test.ts checks them the same way).

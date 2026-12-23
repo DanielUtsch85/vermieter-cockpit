@@ -6,7 +6,8 @@ import type {
   LoanScheduleEntryDto,
   RemainingDebtDto,
 } from '../api/loan-figures';
-import type { AcquisitionDto, LoanAllocationSetDto, LoanDto, LoanTermsDto, PartyDto } from '../api/loans';
+import type { LoanLettingEndedProposalDto } from '../api/loan-reviews';
+import type { AcquisitionDto, LoanAllocationSetDto, LoanDetailDto, LoanLettingEndedReviewDto, LoanTermsDto, PartyDto } from '../api/loans';
 import { PROPERTY, REALM_A, TX } from '../transactions/fixtures.test-support';
 
 /**
@@ -27,7 +28,8 @@ export const PROPERTY_2 = 'e3c104f6-1278-439a-a5cb-5d6e7f8091a2';
 export const STATEMENT = 'f4d21507-2389-44ab-b6dc-6e7f8091a2b3';
 export const BOOKED_TX = '05e32618-349a-45bc-87ed-7f8091a2b3c4';
 
-export function loan(overrides: Partial<LoanDto> = {}): LoanDto {
+/** The single read's DTO (`GET /loans/{id}`, with `reviews`); as a list item it is a `LoanDto` with one member more. */
+export function loan(overrides: Partial<LoanDetailDto> = {}): LoanDetailDto {
   return {
     loanId: LOAN,
     mreRealmId: REALM_A,
@@ -51,6 +53,7 @@ export function loan(overrides: Partial<LoanDto> = {}): LoanDto {
     closingNote: null,
     createdAt: '2026-01-15T09:00:00.000Z',
     version: 1,
+    reviews: [],
     ...overrides,
   };
 }
@@ -323,6 +326,45 @@ export function paymentProposal(overrides: Partial<LoanPaymentProposalDto> = {})
     purposeFormat: null,
     scheduleSplit: { interest: eur('60.00'), principal: eur('940.00') },
     flags: [],
+    ...overrides,
+  };
+}
+
+/** The end of letting of the fixtures' review (§58V amendment of 2026-12-22, rule 5). */
+export const LETTING_END = '2028-04-01';
+export const SET_FROM_END = '16f43729-45ab-46cd-98fe-8091a2b3c4d5';
+
+/** A review of `GET /loans/{id}` (rule 6): open on `PROPERTY` from `LETTING_END`. */
+export function review(overrides: Partial<LoanLettingEndedReviewDto> = {}): LoanLettingEndedReviewDto {
+  return {
+    code: 'LOAN_LETTING_ENDED_REVIEW',
+    propertyReferenceId: PROPERTY,
+    lettingEndedOn: LETTING_END,
+    open: true,
+    resolvedBySetId: null,
+    proposal: null,
+    ...overrides,
+  };
+}
+
+/** The proposal read (rule 7), Case B of the section's example: 180,000.00 at E − 1, 150,000.00 usable, ratio 1/6. */
+export function lettingEndedProposal(overrides: Partial<LoanLettingEndedProposalDto> = {}): LoanLettingEndedProposalDto {
+  return {
+    loanId: LOAN,
+    code: 'LOAN_LETTING_ENDED_REVIEW',
+    propertyReferenceId: PROPERTY,
+    lettingEndedOn: LETTING_END,
+    open: true,
+    resolvedBySetId: null,
+    remainingDebtAtEnd: { amount: '180000.00', currency: 'EUR' },
+    salePrice: { amount: '250000.00', currency: 'EUR' },
+    proposal: {
+      asOf: LETTING_END,
+      usableProceeds: { amount: '150000.00', currency: 'EUR' },
+      notRepayableDebt: { amount: '30000.00', currency: 'EUR' },
+      continuedDebt: { amount: '180000.00', currency: 'EUR' },
+      ratio: '1/6',
+    },
     ...overrides,
   };
 }

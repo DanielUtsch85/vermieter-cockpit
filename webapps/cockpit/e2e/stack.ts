@@ -60,6 +60,11 @@ export const EARLIER_CSV = [HEADER, utility('879,50'), insurance('1.279,50')].jo
 export const WALK_CSV = [HEADER, RENT, insurance('2.250,00'), utility('2.129,50')].join('\n');
 export const WALK_CSV_NAME = 'e2e-umsaetze-oktober.csv';
 
+/** Realm L (VC-X-121): the sold object, its Loan's lender and the end of letting (synthetic). */
+export const LETTING_END_PROPERTY_NAME = 'E2E Verkaufte Wohnung';
+export const LETTING_END_LENDER_NAME = 'E2E Bank Vermietungsende';
+export const LETTING_END_L = '2026-04-01';
+
 export interface Realm {
   readonly id: string;
   readonly name: string;
@@ -82,6 +87,9 @@ export interface Seed {
   readonly loanF: string;
   /** The unconfirmed second rate of that Loan (F3 walk). */
   readonly rateF: string;
+  /** The Realm of the Loan after the end of letting (VC-X-121), whose financed object is sold (administrator: `admin`). */
+  readonly realmL: Realm;
+  readonly loanL: string;
 }
 
 async function call(base: string, method: string, path: string, init: { token?: string; realm?: string; json?: unknown; form?: FormData } = {}) {
@@ -159,7 +167,74 @@ export async function seedStack(): Promise<Seed> {
   await inW(DE, 'POST', '/imports/bank-transactions', { form });
 
   const { realmF, loanF, rateF } = await seedFigures(token, admin, realm);
-  return { run, password, admin, renter, realmA, realmB, realmW, tenantId: idOf(tenant, '_id'), realmF, loanF, rateF };
+  const { realmL, loanL } = await seedLettingEnded(token, admin, realm);
+  return { run, password, admin, renter, realmA, realmB, realmW, tenantId: idOf(tenant, '_id'), realmF, loanF, rateF, realmL, loanL };
+}
+
+/**
+ * Realm L (VC-X-121; api-design §58V amendment of 2026-12-22, rules 5–7, with synthetic figures): the borrower owns the
+ * object from 2026-01-01; a Loan of 180.000,00 from 2026-01-15, allocated to it alone, no payment; the borrower sells all
+ * of it (a `CONFIRMED` Acquisition, transfer 2026-04-01, recorded by §26.2's change), so the letting ends on
+ * `LETTING_END_L` and the Loan carries an open review.
+ */
+async function seedLettingEnded(
+  token: (address: string) => Promise<string>,
+  admin: string,
+  realm: (owner: string, name: string, members: unknown[]) => Promise<Realm>,
+): Promise<{ realmL: Realm; loanL: string }> {
+  const realmL = await realm(admin, `E2E Vermietungsende ${Date.now()}`, [{ name: 'Admin', email: admin, role: 'administrator', registered: true }]);
+  const inL = async (base: string, method: string, path: string, json?: unknown) =>
+    call(base, method, path, { json, token: await token(admin), realm: realmL.id });
+  const property = idOf(await inL(MRE, 'POST', '/properties', { type: 'apartment', name: LETTING_END_PROPERTY_NAME, surface: 55, price: 650 }), '_id');
+  const reference = idOf(await inL(DE, 'POST', '/property-references/link', { mreRealmId: realmL.id, mrePropertyId: property }), 'propertyReferenceId');
+  const party = async (partyType: 'PERSON' | 'ORGANIZATION', displayName: string) =>
+    idOf(
+      await inL(
+        DE,
+        'POST',
+        '/parties',
+        partyType === 'PERSON' ? { partyType, displayName, firstName: 'E2E', lastName: displayName } : { partyType, displayName, legalName: displayName },
+      ),
+      'partyId',
+    );
+  const lender = await party('ORGANIZATION', LETTING_END_LENDER_NAME);
+  const owner = await party('PERSON', 'Verkaeuferin');
+  const buyer = await party('PERSON', 'Kaeuferin');
+  const eur = (amount: string) => ({ amount, currency: 'EUR' });
+  const ownership = idOf(
+    await inL(DE, 'POST', '/ownerships', { propertyReferenceId: reference, ownerPartyId: owner, share: '1/1', validFrom: '2026-01-01' }),
+    'ownershipId',
+  );
+  const loanL = idOf(
+    await inL(DE, 'POST', '/loans', { lenderPartyId: lender, borrowerPartyIds: [owner], principalOriginal: eur('180000.00'), startDate: '2026-01-15' }),
+    'loanId',
+  );
+  await inL(DE, 'POST', `/loans/${loanL}/allocations`, {
+    validFrom: '2026-01-15',
+    basis: 'MANUAL',
+    allocations: [{ propertyReferenceId: reference, share: '1/1' }],
+  });
+  const acquisition = idOf(
+    await inL(DE, 'POST', '/acquisitions', {
+      propertyReferenceId: reference,
+      purchasePrice: eur('250000.00'),
+      acquiredShare: '1/1',
+      contractDate: '2026-03-01',
+      economicTransferDate: LETTING_END_L,
+      buyerPartyIds: [buyer],
+      sellerPartyIds: [owner],
+    }),
+    'acquisitionId',
+  );
+  await inL(DE, 'POST', `/property-references/${reference}/ownership-changes`, {
+    effectiveDate: LETTING_END_L,
+    reason: 'Verkauf (synthetisch)',
+    close: [ownership],
+    create: [{ ownerPartyId: buyer, share: '1/1' }],
+    acquisitionId: acquisition,
+  });
+  await inL(DE, 'POST', `/acquisitions/${acquisition}/confirm`, {});
+  return { realmL, loanL };
 }
 
 /** Realm F with its Loan, terms, allocation set, one confirmed payment and one unconfirmed rate (the constants above). */
