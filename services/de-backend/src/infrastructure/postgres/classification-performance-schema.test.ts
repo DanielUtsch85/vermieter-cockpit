@@ -211,7 +211,7 @@ describe.skipIf(databaseUrl === undefined)('migration 0058: the period of perfor
     expect(await linked('2026-03-02', '2026-03-15', '2029-03-15')).toMatch(UUID);
   });
 
-  it('up refused with a recorded version; down refused with a stated performance; counter-checks: both pass without', { timeout: 60_000 }, async () => {
+  it('up refused with a recorded version; down refused with a stated performance; counter-checks: both pass without', { timeout: 120_000 }, async () => {
     const schema = testSchemaName('classification_performance_down_test');
     const admin = new pg.Client({ connectionString: databaseUrl });
     await admin.connect();

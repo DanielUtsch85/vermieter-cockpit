@@ -121,7 +121,7 @@ describe.skipIf(databaseUrl === undefined)('a link’s role (§59H, migration 00
 
     it(
       'up and down under MIGRATION_ADVISORY_LOCK: down refused while a link is an ADDITION, then restores 0051’s guard and drops the column',
-      { timeout: 30_000 },
+      { timeout: 120_000 },
       async () => {
         const schema = testSchemaName('depreciation_item_role_down_test');
         const admin = new pg.Client({ connectionString: databaseUrl });

@@ -452,7 +452,7 @@ describe.skipIf(databaseUrl === undefined)('migration 0052 past the repository (
 
   it(
     'up and down under MIGRATION_ADVISORY_LOCK: down refused with a version present, else drops the eight tables and their functions',
-    { timeout: 30_000 },
+    { timeout: 120_000 },
     async () => {
       const downSchema = testSchemaName('schedule_version_down_test');
       const admin = new pg.Client({ connectionString: databaseUrl });

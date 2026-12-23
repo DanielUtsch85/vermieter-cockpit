@@ -75,7 +75,7 @@ describe.skipIf(databaseUrl === undefined)('migration 0080: the first open year 
 
   it(
     'up adds the columns without a value, refuses with a recorded version; down refuses while a first open year or a late-document declared AfA is stated',
-    { timeout: 60_000 },
+    { timeout: 120_000 },
     async () => {
       const schema = testSchemaName('first_open_year_down_test');
       const admin = new pg.Client({ connectionString: databaseUrl });

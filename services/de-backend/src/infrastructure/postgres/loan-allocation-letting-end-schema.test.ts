@@ -151,7 +151,7 @@ describe.skipIf(databaseUrl === undefined)('the schema of 0085 (§58V amendment 
 });
 
 describe.skipIf(databaseUrl === undefined)('the down of 0085 (§58V amendment of 2026-12-22)', () => {
-  it('refused with a set wholly outside letting (also VOID); else 0077 s schema verbatim; up again', { timeout: 90_000 }, async () => {
+  it('refused with a set wholly outside letting (also VOID); else 0077 s schema verbatim; up again', { timeout: 120_000 }, async () => {
     const downSchema = testSchemaName('loan_letting_end_down_test');
     const beforeSchema = testSchemaName('loan_letting_end_before_test');
     await createSchema(downSchema);

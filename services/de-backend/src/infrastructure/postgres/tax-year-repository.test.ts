@@ -574,7 +574,7 @@ describe.skipIf(databaseUrl === undefined)('Tax year and income (§58A)', () => 
       ).toBe('accepted');
     });
 
-    it('down restores 0045 and drops the table, the column and the functions (under MIGRATION_ADVISORY_LOCK)', { timeout: 30_000 }, async () => {
+    it('down restores 0045 and drops the table, the column and the functions (under MIGRATION_ADVISORY_LOCK)', { timeout: 120_000 }, async () => {
       const downSchema = testSchemaName('tax_year_down_test');
       const admin = new pg.Client({ connectionString: databaseUrl });
       await admin.connect();

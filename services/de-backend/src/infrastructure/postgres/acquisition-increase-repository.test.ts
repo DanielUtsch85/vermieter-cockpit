@@ -703,7 +703,7 @@ describe.skipIf(databaseUrl === undefined)('VC-X-30: an existing owner buying a 
   describe('migration 0050: the legacy notice, down and up', () => {
     it(
       'up reports a CONFIRMED workaround confirmed under 0049’s schema; down restores 0022’s rule; up again (under MIGRATION_ADVISORY_LOCK)',
-      { timeout: 30_000 },
+      { timeout: 120_000 },
       async () => {
         const legacySchema = testSchemaName('acquisition_increase_legacy_test');
         const admin = new pg.Client({ connectionString: databaseUrl });

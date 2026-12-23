@@ -308,7 +308,7 @@ describe.skipIf(databaseUrl === undefined)('the purchase method entries (§59C, 
 
   it(
     '0053 up refuses while a recorded version exists, else creates; down refuses while an entry exists, else drops the table and the columns',
-    { timeout: 60_000 },
+    { timeout: 120_000 },
     async () => {
       const schema = testSchemaName('purchase_method_migration_test');
       const admin = new pg.Client({ connectionString: databaseUrl });

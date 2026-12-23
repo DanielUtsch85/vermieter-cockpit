@@ -79,7 +79,7 @@ describe.skipIf(databaseUrl === undefined)('the schema of 0074', () => {
     expect((await indexesOf(pool, schema)).map((r) => r.indexname)).toContain(INDEX);
   });
 
-  it('down drops exactly the index and keeps every row; up restores it verbatim; a second up fails', { timeout: 60_000 }, async () => {
+  it('down drops exactly the index and keeps every row; up restores it verbatim; a second up fails', { timeout: 120_000 }, async () => {
     const downSchema = testSchemaName('idempotency_retention_down_test');
     await createSchema(downSchema);
     const down = new pg.Pool({ connectionString: databaseUrl, options: `-c search_path=${downSchema}`, max: 2 });

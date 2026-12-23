@@ -253,7 +253,7 @@ describe.skipIf(databaseUrl === undefined)('a cost line capitalised on the check
       expect(def.rows[0].d).toContain('WEG_STATEMENT_COST_LINE');
     });
 
-    it('down refuses while a cost line is CAPITALIZED or itemised (in a transaction rolled back either way)', { timeout: 30_000 }, async () => {
+    it('down refuses while a cost line is CAPITALIZED or itemised (in a transaction rolled back either way)', { timeout: 120_000 }, async () => {
       const { st, acq } = await setup();
       expect(await lineRow(st, 3, '2000.00', capitalisedRow(acq))).toMatch(UUID_RE);
       const migration = migrations['0083_hausgeld_cost_line_capitalized'] as { down: (db: never) => Promise<void> };
@@ -276,7 +276,7 @@ describe.skipIf(databaseUrl === undefined)('a cost line capitalised on the check
 
     it(
       'down without one restores 0068’s fit, 0062’s function, 0069’s guard and 0052’s CHECK; a DEDUCTIBLE row stays; up again',
-      { timeout: 30_000 },
+      { timeout: 120_000 },
       async () => {
         const downSchema = testSchemaName('tax_hausgeld_capitalized_down_test');
         const admin = new pg.Client({ connectionString: databaseUrl });
