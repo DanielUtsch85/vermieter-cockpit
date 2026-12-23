@@ -4,6 +4,7 @@ import { NOT_OWNED_PART } from './capitalized-item.js';
 import { ZERO, add, byText, frac, monthLabel, monthOf, yearOfDate, type Frac, type RateEntry } from './exact.js';
 import { bandRate, spreadRate, usefulLifeRate, type ItemContext, type ItemPart, type ItemWork, type PartRate, type Reading } from './item-part.js';
 import { walkPools } from './item-pools.js';
+import { remainingLifeRate } from './purchase-part.js';
 import { splitBasis } from './year-parts.js';
 import { buildingRuleOn } from './rate.js';
 import { accumulateMonths } from './purchase-tenure.js';
@@ -67,7 +68,8 @@ export function rebuildWorks(inputs: VersionInputs, registry: RuleRegistry): { r
   const ctx: ItemContext = { registry, asset, assetReasons: [], works, ownerships: [], acquisitions: [] };
   const separate = facts.assetType === 'SEPARATE_ASSET';
   const itemWorks: ItemWork[] = inputs.components
-    .filter((x) => x.kind === 'CAPITALIZED_ITEM' && x.computable)
+    // §60B (VC-X-119): a stored purchase part is rebuilt as the derivation builds it, an item's series of its own.
+    .filter((x) => (x.kind === 'CAPITALIZED_ITEM' || x.kind === 'PURCHASE_PART') && x.computable)
     .map((c) => itemWork(c, ctx, separate, partsByPool));
   walkPools(ctx, itemWorks);
   return { works, itemWorks };
@@ -193,6 +195,13 @@ function itemWork(c: VersionComponent, ctx: ItemContext, separate: boolean, pool
       }
       case 'BAND':
         return bandRate(registry, asset);
+      case 'REMAINING_USEFUL_LIFE': {
+        // §60B rule 6: 1/R a month from the stored start through `start + R − 1`, the continuation after a partial sale
+        // `(1 − used)/(L − m + 1)` (`remainingLifeRate`, the very function the derivation uses).
+        const months = c.purchasePart?.remainingUsefulLifeMonths;
+        if (months === undefined || c.start.month === null) return null;
+        return remainingLifeRate(ctx, months, monthOf(`${c.start.month}-01` as BusinessDate) + months - 1);
+      }
       default:
         return null;
     }

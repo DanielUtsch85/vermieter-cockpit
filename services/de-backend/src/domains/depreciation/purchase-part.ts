@@ -42,6 +42,21 @@ export interface PurchasePartScope {
   readonly assetRemainingMonths: number | null;
   /** The part's last month `L` (the first month + R − 1), `null` without a start. */
   readonly lastMonth: number | null;
+  /** §60B (VC-X-119): the part's row on the allocation (`position` 1–10, migration 0086), so a version names it. */
+  readonly positionOnAllocation: number;
+  /**
+   * §60B rule 2, decided question 2: the costs as the part's basis treated them (the building's formula), ids and totals
+   * in cents, and the classifications that decided; inputs of the part as on a purchase.
+   */
+  readonly costs: {
+    readonly countedCostIds: readonly string[];
+    readonly countedCostsTotal: bigint;
+    readonly excludedCostIds: readonly string[];
+    readonly excludedCostsTotal: bigint;
+    readonly costClassificationIds: readonly string[];
+  };
+  /** §60B rule 9: the building rule of the start year whose cost policy the basis took, `undefined` without one. */
+  readonly buildingRule: RuleVersion<BuildingLinearParameters> | undefined;
 }
 
 /** §59J's flags on a purchase part: open `PURCHASE_PART_TO_VERIFY`, `PURCHASE_PART_ASSET_VOID`; informative `PURCHASE_PART_LIFE_EXCEEDS_ASSET`. */
@@ -72,20 +87,23 @@ export function purchasePartWorks(ctx: ItemContext, acquisitions: readonly Sched
   const listed = acquisitions
     .filter((a) => a.status === 'CONFIRMED')
     .flatMap((a) => {
-      const part = a.allocation?.movableParts?.find((p) => p.depreciationAssetId === asset.id);
-      return part === undefined || a.allocation === null ? [] : [{ a, allocation: a.allocation, part, ownedFrom: ownershipStart(a) }];
+      const index = a.allocation?.movableParts?.findIndex((p) => p.depreciationAssetId === asset.id) ?? -1;
+      const part = a.allocation?.movableParts?.[index];
+      // The parts are read in their `position` order, 1 … n (land-building-allocation-repository.ts).
+      return part === undefined || a.allocation === null ? [] : [{ a, allocation: a.allocation, part, position: index + 1, ownedFrom: ownershipStart(a) }];
     })
     .sort((x, y) => byText(x.ownedFrom, y.ownedFrom) || byText(x.a.id, y.a.id));
   const movableVersions = registry.versions(AFA_MOVABLE_LINEAR) as readonly RuleVersion<MovableLinearParameters>[];
   const buildingVersions = registry.versions(AFA_BUILDING_LINEAR) as readonly RuleVersion<BuildingLinearParameters>[];
-  return listed.map(({ a, allocation, part, ownedFrom }) => {
+  return listed.map(({ a, allocation, part, position, ownedFrom }) => {
     const componentId = purchasePartComponentId(a.id);
     const reasons: Flag[] = [];
     const flags: Flag[] = [];
     const start = a.economicTransferDate;
     const startYear = start === null ? yearOfDate(ownedFrom) : yearOfDate(start);
     const movable = movableRuleOn(registry, startYear) ?? movableVersions[movableVersions.length - 1];
-    const building = (buildingRuleOn(registry, startYear) ?? buildingVersions[buildingVersions.length - 1])?.parameters;
+    const buildingRule = buildingRuleOn(registry, startYear) ?? buildingVersions[buildingVersions.length - 1];
+    const building = buildingRule?.parameters;
     const startMonth = start === null ? null : monthOf(start) + ((movable?.parameters.firstYear.startMonthCounts ?? true) ? 0 : 1);
     if (start === null) reasons.push({ code: 'TRANSFER_DATE_MISSING', details: { acquisitionId: a.id, contractDate: a.contractDate } });
     const supportedFrom = movableVersions[0]?.effectiveFrom ?? null;
@@ -181,6 +199,9 @@ export function purchasePartWorks(ctx: ItemContext, acquisitions: readonly Sched
       remainingUsefulLifeBasis: part.remainingUsefulLifeBasis,
       assetRemainingMonths,
       lastMonth,
+      positionOnAllocation: position,
+      costs: costInputs(cost.costs),
+      buildingRule,
     };
     const work: ItemWork = {
       item: null,
@@ -204,6 +225,23 @@ export function purchasePartWorks(ctx: ItemContext, acquisitions: readonly Sched
     };
     return work;
   });
+}
+
+/** §60B rule 2: the costs as a basis treated them, as on a purchase (`version-inputs.ts`): ids sorted, totals in cents. */
+function costInputs(treated: ReturnType<typeof buildingAcquisitionCost>['costs']): PurchasePartScope['costs'] {
+  const counted = treated.filter((c) => c.inBasis.isPositive());
+  const excluded = treated.filter((c) => c.excluded.isPositive());
+  const sum = (amounts: readonly Money[]) => amounts.reduce((s, m) => s + centsOf(m), 0n);
+  return {
+    countedCostIds: counted.map((c) => c.costId).sort(byText),
+    countedCostsTotal: sum(counted.map((c) => c.inBasis)),
+    excludedCostIds: excluded.map((c) => c.costId).sort(byText),
+    excludedCostsTotal: sum(excluded.map((c) => c.excluded)),
+    costClassificationIds: treated
+      .filter((c) => !c.unclassified && c.classificationId !== null)
+      .map((c) => c.classificationId as string)
+      .sort(byText),
+  };
 }
 
 /** The component of a purchase part (§59J rule 3): an item's years, owners and end, with the part's own basis and rate. */

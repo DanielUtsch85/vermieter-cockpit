@@ -2168,7 +2168,7 @@ Per question, and where the text above carries it:
 
 <a id="60b-recorded-versions-with-a-purchase-part-vc-x-119-specified-a-migration"></a>
 
-**§60B. Recorded Versions with a Purchase Part (VC-X-119, specified: a migration)** – moved to [`api/depreciation.md`](api/depreciation.md#60b-recorded-versions-with-a-purchase-part-vc-x-119-specified-a-migration).
+**§60B. Recorded Versions with a Purchase Part (VC-X-119, implemented: migration 0087)** – moved to [`api/depreciation.md`](api/depreciation.md#60b-recorded-versions-with-a-purchase-part-vc-x-119-implemented-migration-0087).
 
 ---
 

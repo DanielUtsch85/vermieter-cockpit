@@ -93,8 +93,23 @@ export function resolveScheduleInputs(
         rules.push({ ruleCode: rule.ruleCode, version: rule.version, ruleVersionHash: ruleVersionHash(rule, fingerprinter), firstYear: year, lastYear: year });
       }
     }
-    rules.sort((a, b) => byText(a.ruleCode, b.ruleCode) || a.version - b.version);
   }
+  // §60B rule 9 (VC-X-119): the building rule of each purchase part's start year, whose cost policy the part's basis took,
+  // is a rule of the version too (its hash in the start check and the reproduction; a change reads RULE_VERSION).
+  for (const w of derived.itemWorks) {
+    const rule = w.purchasePart?.buildingRule;
+    if (w.startMonth === null || rule === undefined || !w.computable) continue;
+    const year = yearOfMonth(w.startMonth);
+    if (year > horizon) continue;
+    const same = rules.findIndex((x) => x.ruleCode === rule.ruleCode && x.version === rule.version);
+    const known = rules[same];
+    if (known === undefined) {
+      rules.push({ ruleCode: rule.ruleCode, version: rule.version, ruleVersionHash: ruleVersionHash(rule, fingerprinter), firstYear: year, lastYear: year });
+    } else {
+      rules[same] = { ...known, firstYear: Math.min(known.firstYear, year), lastYear: Math.max(known.lastYear, year) };
+    }
+  }
+  rules.sort((a, b) => byText(a.ruleCode, b.ruleCode) || a.version - b.version);
   return {
     inputs: {
       currency,
@@ -222,6 +237,8 @@ function purchaseComponent(
 function itemComponent(w: ItemWork, position: number, horizon: number, pools: Map<ItemPart, string>): VersionComponent {
   const item = w.item;
   const rate = w.parts.find((p) => p.rate !== null)?.rate ?? null;
+  // §60B (VC-X-119): a purchase part runs 1/R a month (`remainingLifeRate`), stored as `REMAINING_USEFUL_LIFE`.
+  const remaining = w.purchasePart !== undefined;
   // §59F amendment (VC-X-110): an owner's parts of an item across a year end are stored as one part (the basis summed,
   // the first month the earliest); `computeSchedule(storedInputs)` splits it again by the stored year parts (item 11).
   const owners = new Map<string, ItemPart[]>();
@@ -240,7 +257,7 @@ function itemComponent(w: ItemWork, position: number, horizon: number, pools: Ma
       weight: show(p.share),
       basis,
       firstMonth: monthLabel(p.firstMonth),
-      rateKind: p.rate?.kind ?? null,
+      rateKind: p.rate === null ? null : remaining ? 'REMAINING_USEFUL_LIFE' : p.rate.kind,
       usefulLifeYears: p.rate?.usefulLifeYears ?? null,
       tenureFrom: p.tenureFrom,
       lastDay: p.lastDay,
@@ -261,7 +278,7 @@ function itemComponent(w: ItemWork, position: number, horizon: number, pools: Ma
       method: w.method,
       month: w.startMonth === null ? null : monthLabel(w.startMonth),
     },
-    rate: { kind: rate?.kind ?? (w.separate ? 'USEFUL_LIFE' : 'BAND'), usefulLifeYears: rate?.usefulLifeYears ?? null },
+    rate: { kind: remaining ? 'REMAINING_USEFUL_LIFE' : (rate?.kind ?? (w.separate ? 'USEFUL_LIFE' : 'BAND')), usefulLifeYears: rate?.usefulLifeYears ?? null },
     acquisition: null,
     method: null,
     item:
@@ -310,6 +327,9 @@ function itemComponent(w: ItemWork, position: number, horizon: number, pools: Ma
             amount: centsOf(part.amount),
             remainingUsefulLifeMonths: part.remainingUsefulLifeMonths,
             remainingUsefulLifeBasis: part.remainingUsefulLifeBasis,
+            // §60B (VC-X-119): the part's row on the allocation and its costs (decided question 2).
+            positionOnAllocation: part.positionOnAllocation,
+            ...part.costs,
           },
         }),
     parts,

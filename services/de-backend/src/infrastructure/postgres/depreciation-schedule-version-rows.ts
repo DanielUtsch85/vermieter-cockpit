@@ -148,19 +148,24 @@ const COMPONENT_COLUMNS = [
   'cost_classification_ids', 'loan_id', 'allocation_set_id', 'share_numerator', 'share_denominator', 'construction_period_interest_id',
   'shorter_life_valuation_date', 'item_performed_from', 'item_performed_until', 'shorter_life_declared_afa',
   'shorter_life_first_open_year', 'shorter_life_evidence_date', 'item_year_parts', 'item_amount_used', 'shorter_life_released_values',
+  'movable_part_position', 'movable_part_amount', 'remaining_useful_life_months', 'remaining_useful_life_basis',
 ]; // prettier-ignore
 
 function componentValues(c: VersionComponent): RawBuilder<unknown>[] {
   const q = c.acquisition;
   const i = c.item;
   const m = c.method;
+  // §60B rule 2 (VC-X-119, migration 0087): a purchase part's facts in the purchase columns, its own in four new ones.
+  const pp = c.purchasePart;
   const money = (x: bigint | undefined) => v(x === undefined ? null : centsText(x), 'numeric');
   return [
     v(c.componentId), v(c.kind), v(c.position), money(c.basis), v(c.start.date, 'date'), v(c.start.dateSource), v(c.start.method),
     v(c.start.month === null ? null : monthDate(c.start.month), 'date'), v(c.rate.kind), v(c.rate.usefulLifeYears, 'integer'),
-    v(q?.acquisitionId ?? null, 'uuid'), money(q?.purchasePrice), v(q === null ? null : q.countedCostIds, 'uuid[]'), money(q?.countedCostsTotal),
-    v(q === null ? null : q.excludedCostIds, 'uuid[]'), money(q?.excludedCostsTotal), v(q?.allocationId ?? null, 'uuid'), v(q?.allocationReviewState ?? null, 'text'),
-    money(q?.totalAllocableAmount), money(q?.buildingAmount), v(q?.shorterLifeReviewState ?? null, 'text'),
+    v(q?.acquisitionId ?? pp?.acquisitionId ?? null, 'uuid'), money(q?.purchasePrice ?? pp?.purchasePrice),
+    v(q?.countedCostIds ?? pp?.countedCostIds ?? null, 'uuid[]'), money(q?.countedCostsTotal ?? pp?.countedCostsTotal),
+    v(q?.excludedCostIds ?? pp?.excludedCostIds ?? null, 'uuid[]'), money(q?.excludedCostsTotal ?? pp?.excludedCostsTotal),
+    v(q?.allocationId ?? pp?.allocationId ?? null, 'uuid'), v(q?.allocationReviewState ?? pp?.allocationReviewState ?? null, 'text'),
+    money(q?.totalAllocableAmount ?? pp?.totalAllocableAmount), money(q?.buildingAmount), v(q?.shorterLifeReviewState ?? null, 'text'),
     v(i?.sourceType ?? null, 'text'), v(i?.sourceId ?? null, 'uuid'), v(i?.sourcePosition ?? null, 'integer'), v(i?.classificationId ?? null, 'uuid'),
     v(i?.classificationReviewState ?? null, 'text'), v(i?.taxCategory ?? null, 'text'), v(i?.itemDate ?? null, 'date'), v(i?.itemDateSource ?? null, 'text'),
     v(i?.itemTaxYear ?? null, 'integer'), v(i?.anschaffungsnaheAcquisitionId ?? null, 'uuid'),
@@ -169,7 +174,7 @@ function componentValues(c: VersionComponent): RawBuilder<unknown>[] {
     v(m?.subsidiesReceived ?? null, 'boolean'), v(m?.newBuildingByConversion ?? null, 'boolean'), v(m?.otherSpecialCase ?? null, 'boolean'),
     v(m?.reviewState ?? null, 'text'),
     // §59D (migration 0054): the classifications that decided a counted or excluded cost.
-    v(q === null ? null : q.costClassificationIds, 'uuid[]'),
+    v(q?.costClassificationIds ?? pp?.costClassificationIds ?? null, 'uuid[]'),
     // §59E (migration 0055): the Loan of a Loan interest source and its record.
     v(i?.loan?.loanId ?? null, 'uuid'), v(i?.loan?.allocationSetId ?? null, 'uuid'),
     v(i?.loan?.share.split('/')[0] ?? null, 'bigint'), v(i?.loan?.share.split('/')[1] ?? null, 'bigint'),
@@ -187,6 +192,9 @@ function componentValues(c: VersionComponent): RawBuilder<unknown>[] {
     v(i?.amountUsed === undefined ? null : centsText(i.amountUsed), 'numeric'),
     // §59I amendment (migration 0084, VC-X-111): the values the release confirmed (cents as text).
     v(q?.shorterLifeReleasedValues === undefined ? null : JSON.stringify({ ...q.shorterLifeReleasedValues, residualValues: q.shorterLifeReleasedValues.residualValues.map((r) => ({ partKey: r.partKey, amount: centsText(r.amount) })) }), 'jsonb'),
+    // §60B (migration 0087, VC-X-119): the part's row on the allocation, its amount and its remaining life.
+    v(pp?.positionOnAllocation ?? null, 'integer'), money(pp?.amount), v(pp?.remainingUsefulLifeMonths ?? null, 'integer'),
+    v(pp?.remainingUsefulLifeBasis ?? null, 'text'),
   ]; // prettier-ignore
 }
 
@@ -236,7 +244,8 @@ export async function readVersions(trx: Trx, headers: readonly Row[], full: bool
         to_char(shorter_life_valuation_date, 'YYYY-MM-DD') AS shorter_life_valuation_day,
         to_char(shorter_life_evidence_date, 'YYYY-MM-DD') AS shorter_life_evidence_day,
         to_char(item_performed_from, 'YYYY-MM-DD') AS item_performed_from_day, to_char(item_performed_until, 'YYYY-MM-DD') AS item_performed_until_day,
-        share_numerator::text AS share_n, share_denominator::text AS share_d, item_amount_used::text AS item_amount_used_text
+        share_numerator::text AS share_n, share_denominator::text AS share_d, item_amount_used::text AS item_amount_used_text,
+        movable_part_amount::text AS movable_part_amount_text
         FROM depreciation_schedule_version_component WHERE ${where} ORDER BY position`)
     : [];
   const parts = full
@@ -331,6 +340,7 @@ export async function readVersions(trx: Trx, headers: readonly Row[], full: bool
 function componentOf(c: Row, parts: readonly Row[], fractions: readonly Row[]): VersionComponent {
   const componentId = text(c['component_id']);
   const acquisition = c['kind'] === 'ACQUISITION';
+  const purchasePart = c['kind'] === 'PURCHASE_PART';
   return {
     componentId,
     kind: text(c['kind']) as VersionComponent['kind'],
@@ -382,40 +392,62 @@ function componentOf(c: Row, parts: readonly Row[], fractions: readonly Row[]): 
             reviewState: text(c['method_review_state']),
           }
         : null,
-    item: acquisition
-      ? null
-      : {
-          sourceType: text(c['source_type']),
-          sourceId: text(c['source_id']),
-          sourcePosition: num(c['source_position']),
-          classificationId: (c['classification_id'] as string | null) ?? null,
-          classificationReviewState: text(c['classification_review_state']),
-          taxCategory: text(c['tax_category']),
-          itemDate: day(c['item_day']) as BusinessDate,
-          itemDateSource: text(c['item_date_source']),
-          itemTaxYear: Number(c['item_tax_year']),
-          anschaffungsnaheAcquisitionId: (c['anschaffungsnahe_acquisition_id'] as string | null) ?? null,
-          ...(c['item_performed_until_day'] === null || c['item_performed_until_day'] === undefined
-            ? {}
-            : { performedFrom: day(c['item_performed_from_day']) as BusinessDate, performedUntil: day(c['item_performed_until_day']) as BusinessDate }),
-          // §59F amendment (migration 0082): the year parts and the amount used, only where stored.
-          ...(c['item_year_parts'] === null || c['item_year_parts'] === undefined
-            ? {}
-            : {
-                yearParts: (c['item_year_parts'] as { year: number; through: string; shareNumerator: string; shareDenominator: string }[]).map((y) => ({
-                  year: y.year,
-                  through: y.through as BusinessDate,
-                  share: `${y.shareNumerator}/${y.shareDenominator}`,
-                })),
-                amountUsed: cents(text(c['item_amount_used_text'])),
-              }),
-          ...(c['loan_id'] === null || c['loan_id'] === undefined
-            ? {}
-            : {
-                loan: { loanId: text(c['loan_id']), allocationSetId: text(c['allocation_set_id']), share: `${text(c['share_n'])}/${text(c['share_d'])}` },
-                constructionPeriodInterestId: (c['construction_period_interest_id'] as string | null) ?? null,
-              }),
-        },
+    item:
+      acquisition || purchasePart
+        ? null
+        : {
+            sourceType: text(c['source_type']),
+            sourceId: text(c['source_id']),
+            sourcePosition: num(c['source_position']),
+            classificationId: (c['classification_id'] as string | null) ?? null,
+            classificationReviewState: text(c['classification_review_state']),
+            taxCategory: text(c['tax_category']),
+            itemDate: day(c['item_day']) as BusinessDate,
+            itemDateSource: text(c['item_date_source']),
+            itemTaxYear: Number(c['item_tax_year']),
+            anschaffungsnaheAcquisitionId: (c['anschaffungsnahe_acquisition_id'] as string | null) ?? null,
+            ...(c['item_performed_until_day'] === null || c['item_performed_until_day'] === undefined
+              ? {}
+              : { performedFrom: day(c['item_performed_from_day']) as BusinessDate, performedUntil: day(c['item_performed_until_day']) as BusinessDate }),
+            // §59F amendment (migration 0082): the year parts and the amount used, only where stored.
+            ...(c['item_year_parts'] === null || c['item_year_parts'] === undefined
+              ? {}
+              : {
+                  yearParts: (c['item_year_parts'] as { year: number; through: string; shareNumerator: string; shareDenominator: string }[]).map((y) => ({
+                    year: y.year,
+                    through: y.through as BusinessDate,
+                    share: `${y.shareNumerator}/${y.shareDenominator}`,
+                  })),
+                  amountUsed: cents(text(c['item_amount_used_text'])),
+                }),
+            ...(c['loan_id'] === null || c['loan_id'] === undefined
+              ? {}
+              : {
+                  loan: { loanId: text(c['loan_id']), allocationSetId: text(c['allocation_set_id']), share: `${text(c['share_n'])}/${text(c['share_d'])}` },
+                  constructionPeriodInterestId: (c['construction_period_interest_id'] as string | null) ?? null,
+                }),
+          },
+    // §60B (migration 0087, VC-X-119): a purchase part's facts, only on one (no key on any other component).
+    ...(purchasePart
+      ? {
+          purchasePart: {
+            acquisitionId: text(c['acquisition_id']),
+            allocationId: text(c['allocation_id']),
+            allocationReviewState: text(c['allocation_review_state']),
+            purchasePrice: cents(text(c['price'])),
+            totalAllocableAmount: cents(text(c['total'])),
+            amount: cents(text(c['movable_part_amount_text'])),
+            remainingUsefulLifeMonths: Number(c['remaining_useful_life_months']),
+            remainingUsefulLifeBasis: text(c['remaining_useful_life_basis']),
+            positionOnAllocation: Number(c['movable_part_position']),
+            countedCostIds: c['counted_cost_ids'] as string[],
+            countedCostsTotal: cents(text(c['counted'])),
+            excludedCostIds: c['excluded_cost_ids'] as string[],
+            excludedCostsTotal: cents(text(c['excluded'])),
+            costClassificationIds: c['cost_classification_ids'] as string[],
+          },
+        }
+      : {}),
     parts: parts
       .filter((p) => p['component_id'] === componentId)
       .map((p) => ({
