@@ -40,6 +40,8 @@ export function useF4Command<A extends string>(props: {
   /** Every answer: closes the Rückfrage (the focus goes to the answer). */
   readonly onAnswer?: () => void;
   readonly onChanged?: (action: A) => void;
+  /** Every refusal, a `412` included (the view decides what to show beyond the answer). */
+  readonly onRefused?: (error: unknown) => void;
 }) {
   const command = useCommand<A, boolean>({
     onDone: (action, changed) => {
@@ -49,6 +51,7 @@ export function useF4Command<A extends string>(props: {
     },
     onRefused: (_action, error) => {
       props.onAnswer?.();
+      props.onRefused?.(error);
       // 412: nothing was sent; the draft stays and the user reads the current state when they choose to.
       if (!is412(error)) props.onSettled();
     },
@@ -59,6 +62,16 @@ export function useF4Command<A extends string>(props: {
     run: (action: A, call: () => Promise<boolean>) => command.run(action, call, isRetryable),
     reset: command.reset,
   };
+}
+
+/**
+ * The later entry a `409 TERMS_NOT_LAST` or `ALLOCATION_NOT_LAST` names (`laterTermsId`, `laterAllocationSetId`; rule 4:
+ * „names the later one“); undefined for any other answer.
+ */
+export function laterIdOf(error: unknown, reason: 'TERMS_NOT_LAST' | 'ALLOCATION_NOT_LAST'): string | undefined {
+  if (!(error instanceof ApiError) || error.status !== 409 || error.details?.['reason'] !== reason) return undefined;
+  const id = error.details[reason === 'TERMS_NOT_LAST' ? 'laterTermsId' : 'laterAllocationSetId'];
+  return typeof id === 'string' ? id : undefined;
 }
 
 const idsIn = (error: ApiError, key: string): readonly string[] => {
@@ -185,6 +198,8 @@ export function VoidAction(props: {
   readonly onSettled: () => void;
   readonly hrefs?: RefusalHrefs;
   readonly refusalText?: RefusalText;
+  /** Every refusal, for what the view shows beyond this action (the later entry of rule 4, once the list is read again). */
+  readonly onRefused?: (error: unknown) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -193,6 +208,7 @@ export function VoidAction(props: {
   const command = useF4Command<'void'>({
     onSettled: props.onSettled,
     onAnswer: step.close,
+    ...(props.onRefused === undefined ? {} : { onRefused: props.onRefused }),
     onChanged: () => {
       setOpen(false);
       setReason('');

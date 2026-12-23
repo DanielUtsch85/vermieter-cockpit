@@ -280,6 +280,62 @@ describe('„Ungültig setzen“ of periods and bank confirmations (rules 4–5,
     expect(sent(calls, `POST /api/v1/loans/${LOAN}/allocations/${LATER}/void`)).toEqual([{ ifMatch: '"2"', body: { reason: 'Anteile falsch' } }]);
   });
 
+  it('TERMS_NOT_LAST and ALLOCATION_NOT_LAST name the later entry from the list read again, linked (rule 4)', async () => {
+    const NEWER = '3c4d5e6f-7081-492a-8b3c-4d5e6f708192';
+    const newer = terms({ termsId: NEWER, validFrom: '2032-02-01', version: 1 });
+    financingArea(
+      {
+        ...reads(),
+        [TERMS_GET]: [() => json(200, { items: [terms(), later] }), () => json(200, { items: [terms(), later, newer] })],
+        [`POST /api/v1/loans/${LOAN}/terms/${LATER}/void`]: [() => envelope(409, 'CONFLICT', { reason: 'TERMS_NOT_LAST', laterTermsId: NEWER })],
+      },
+      loanPath(REALM_A, LOAN, 'konditionen'),
+    );
+    await screen.findByRole('list', { name: 'Perioden' });
+    await settle();
+    click('Ungültig setzen');
+    type('Grund', 'Zins falsch');
+    click('Weiter');
+    click('Ja, ungültig setzen');
+    await settle();
+    await settle();
+    const section = screen.getByRole('region', { name: 'Konditionen' });
+    expect(section.textContent).toContain(
+      'Nicht ungültig gesetzt. Inzwischen gibt es eine spätere Periode, ab 01.02.2032; nur die letzte gültige lässt sich ungültig setzen.',
+    );
+    expect(within(section).getByRole('link', { name: 'ab 01.02.2032' }).getAttribute('href')).toBe(`#periode-${NEWER}`);
+    // The action moved to the later period, the last VALID one now.
+    const periods = within(screen.getByRole('list', { name: 'Perioden' })).getAllByRole('listitem', { name: /^Ab / });
+    expect(periods.map((p) => within(p).queryByRole('button', { name: 'Ungültig setzen' }) !== null)).toEqual([false, false, true]);
+    cleanup();
+
+    const first = allocationSet();
+    const second = allocationSet({ allocationSetId: LATER, validFrom: '2028-04-01', version: 2 });
+    const third = allocationSet({ allocationSetId: NEWER, validFrom: '2029-01-01', version: 1 });
+    financingArea(
+      {
+        ...reads(),
+        'GET /api/v1/property-references': [() => json(200, page([property()])), () => json(200, page([property()]))],
+        [SETS_GET]: [() => json(200, { items: [first, second] }), () => json(200, { items: [first, second, third] })],
+        [`POST /api/v1/loans/${LOAN}/allocations/${LATER}/void`]: [
+          () => envelope(409, 'CONFLICT', { reason: 'ALLOCATION_NOT_LAST', laterAllocationSetId: NEWER }),
+        ],
+      },
+      loanPath(REALM_A, LOAN, 'zuordnung'),
+    );
+    await screen.findByRole('list', { name: 'Zuordnungen' });
+    await settle();
+    click('Ungültig setzen');
+    type('Grund', 'Anteile falsch');
+    click('Weiter');
+    click('Ja, ungültig setzen');
+    await settle();
+    await settle();
+    const sets = screen.getByRole('region', { name: 'Zuordnung zu Objekten' });
+    expect(sets.textContent).toContain('Inzwischen gibt es eine spätere Zuordnung, ab 01.01.2029');
+    expect(within(sets).getByRole('link', { name: 'ab 01.01.2029' }).getAttribute('href')).toBe(`#satz-${NEWER}`);
+  });
+
   it('a CLOSED Loan: no void of a period, but of each VALID bank confirmation (§41.7)', async () => {
     const closed = loan({ status: 'CLOSED', closingDate: '2030-01-31', closingReason: 'REPAID' });
     financingArea({ ...reads(closed), [TERMS_GET]: [() => json(200, { items: [terms()] })] }, loanPath(REALM_A, LOAN, 'konditionen'));
