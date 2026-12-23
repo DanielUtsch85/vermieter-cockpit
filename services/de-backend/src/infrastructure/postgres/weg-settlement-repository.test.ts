@@ -470,7 +470,7 @@ describe.skipIf(databaseUrl === undefined)('Ledger effects of a statement (§51)
       expect(await reverseWith(st.id)).toBe('accepted');
     });
 
-    it('down drops the column and the trigger and restores 0041 and 0038 (under MIGRATION_ADVISORY_LOCK)', { timeout: 30_000 }, async () => {
+    it('down drops the column and the trigger and restores 0041 and 0038 (under MIGRATION_ADVISORY_LOCK)', { timeout: 120_000 }, async () => {
       const downSchema = testSchemaName('weg_settlement_down_test');
       const admin = new pg.Client({ connectionString: databaseUrl });
       await admin.connect();

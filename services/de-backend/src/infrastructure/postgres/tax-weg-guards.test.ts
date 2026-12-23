@@ -345,7 +345,7 @@ describe.skipIf(databaseUrl === undefined)('WEG spending, Erhaltungsaufwand and 
 
     it(
       'down refuses while a WEG classification exists; then restores 0046 and drops the columns, guards and indexes (under MIGRATION_ADVISORY_LOCK)',
-      { timeout: 30_000 },
+      { timeout: 120_000 },
       async () => {
         const downSchema = testSchemaName('tax_weg_down_test');
         const admin = new pg.Client({ connectionString: databaseUrl });

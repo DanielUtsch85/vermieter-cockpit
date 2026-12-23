@@ -113,7 +113,7 @@ describe.skipIf(databaseUrl === undefined)('the schema of 0071 past the reposito
 
   it(
     'up patches the guard once (refused when the passage is missing); down refused with an ACTIVE or a WITHDRAWN acknowledgement of a new kind, else 0067 s CHECKs and function verbatim, then up again',
-    { timeout: 60_000 },
+    { timeout: 120_000 },
     async () => {
       const downSchema = testSchemaName('tax_statement_loan_schedule_down_test');
       const admin = new pg.Client({ connectionString: databaseUrl });

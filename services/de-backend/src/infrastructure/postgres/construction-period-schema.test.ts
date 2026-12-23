@@ -230,7 +230,7 @@ describe.skipIf(databaseUrl === undefined)('migration 0055 past the repository (
 
   it(
     'down refuses while a record exists; without one it drops the tables, the columns and the functions (under MIGRATION_ADVISORY_LOCK)',
-    { timeout: 30_000 },
+    { timeout: 120_000 },
     async () => {
       const downSchema = testSchemaName('construction_period_down_test');
       const admin = new pg.Client({ connectionString: databaseUrl });

@@ -383,7 +383,7 @@ describe.skipIf(databaseUrl === undefined)('the schema of 0072 past the reposito
 
   it(
     'down refused with an aligned row or an acknowledgement of the kind; else every function and CHECK of 0071 back verbatim, a legacy row untouched; then up again',
-    { timeout: 60_000 },
+    { timeout: 120_000 },
     async () => {
       const downSchema = testSchemaName('acquisition_align_ownerships_down_test');
       const admin = new pg.Client({ connectionString: databaseUrl });

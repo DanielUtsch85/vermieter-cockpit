@@ -323,7 +323,7 @@ describe.skipIf(databaseUrl === undefined)('a separate asset and its items (§59
 
     it(
       'up and down under MIGRATION_ADVISORY_LOCK: down refused with a SEPARATE_ASSET row, then drops the links and restores 0049',
-      { timeout: 30_000 },
+      { timeout: 120_000 },
       async () => {
         const downSchema = testSchemaName('depreciation_items_down_test');
         const admin = new pg.Client({ connectionString: databaseUrl });

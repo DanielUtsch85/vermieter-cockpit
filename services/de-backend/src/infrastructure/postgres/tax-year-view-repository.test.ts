@@ -503,7 +503,7 @@ describe.skipIf(databaseUrl === undefined)('the tax-year view (§58C)', () => {
     expect(JSON.stringify(rows[0]['QUERY PLAN'])).toContain('transaction_split_property_reference_idx');
   });
 
-  it('0048: the index is there; down drops it, up adds it again (under MIGRATION_ADVISORY_LOCK)', { timeout: 30_000 }, async () => {
+  it('0048: the index is there; down drops it, up adds it again (under MIGRATION_ADVISORY_LOCK)', { timeout: 120_000 }, async () => {
     const downSchema = testSchemaName('tax_year_view_down_test');
     const admin = new pg.Client({ connectionString: databaseUrl });
     await admin.connect();

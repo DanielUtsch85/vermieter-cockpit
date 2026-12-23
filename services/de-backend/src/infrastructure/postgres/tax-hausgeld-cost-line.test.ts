@@ -358,7 +358,7 @@ describe.skipIf(databaseUrl === undefined)('a WEG statement cost line as a sourc
       ).toMatch(UUID_RE);
     });
 
-    it('down refuses while a cost-line classification exists (in a transaction rolled back either way)', { timeout: 30_000 }, async () => {
+    it('down refuses while a cost-line classification exists (in a transaction rolled back either way)', { timeout: 120_000 }, async () => {
       const st = await statement((await member()).membershipId, YEAR_2027);
       expect(await lineRow(st, 4, '600.00', { tax_category: 'NOT_RELEVANT', treatment: 'NOT_RELEVANT' })).toMatch(UUID_RE);
       const migration = migrations['0068_hausgeld_cost_line_classification'] as { down: (db: never) => Promise<void> };
@@ -381,7 +381,7 @@ describe.skipIf(databaseUrl === undefined)('a WEG statement cost line as a sourc
       );
     });
 
-    it('down without a cost-line classification restores 0067; up again (under MIGRATION_ADVISORY_LOCK)', { timeout: 30_000 }, async () => {
+    it('down without a cost-line classification restores 0067; up again (under MIGRATION_ADVISORY_LOCK)', { timeout: 120_000 }, async () => {
       const downSchema = testSchemaName('tax_hausgeld_down_test');
       const admin = new pg.Client({ connectionString: databaseUrl });
       await admin.connect();

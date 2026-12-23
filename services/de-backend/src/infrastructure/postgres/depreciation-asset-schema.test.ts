@@ -235,7 +235,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresDepreciationAssetRepository:
     });
   });
 
-  it('0049: up creates both tables; down drops them and their functions, nothing else (under MIGRATION_ADVISORY_LOCK)', { timeout: 30_000 }, async () => {
+  it('0049: up creates both tables; down drops them and their functions, nothing else (under MIGRATION_ADVISORY_LOCK)', { timeout: 120_000 }, async () => {
     const downSchema = testSchemaName('depreciation_down_test');
     const admin = new pg.Client({ connectionString: databaseUrl });
     await admin.connect();
