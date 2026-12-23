@@ -4597,7 +4597,7 @@ Stage 1 as implemented above stays in force until the follow-up lands; nothing h
 
 # 60B. Recorded Versions with a Purchase Part (VC-X-119, specified: a migration)
 
-**Status:** specified, open questions pending (2026-12-23). The project owner decided on the code PR of §59J (#574) that recording a run with a purchase part stays refused until a spec says how the part lies in a recorded version, and that this is a prerequisite of stage 3 (`docs/development/freigabe-afa-erfassung.md`, „Versionen mit Kaufpreisanteil erfassbar“; backlog VC-X-119). This section is that spec. It releases nothing: recording stays off, stage 3 stays locked, and no switch moves.
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-23: open questions 1–4 as proposed; see "Decided" below); not built yet, the code PR follows with its own go. The project owner decided on the code PR of §59J (#574) that recording a run with a purchase part stays refused until a spec says how the part lies in a recorded version, and that this is a prerequisite of stage 3 (`docs/development/freigabe-afa-erfassung.md`, „Versionen mit Kaufpreisanteil erfassbar“; backlog VC-X-119). This section is that spec. It releases nothing: recording stays off, stage 3 stays locked, and no switch moves.
 
 **What it amends:** §60 ("What a version stores", "Reproducible", the start check of the stored rows, "In the database"), §59J "As implemented" 9 (the refusal `PURCHASE_PART_NOT_RECORDABLE` goes). **Unchanged guarantees:** every figure of the schedule and of the view; the fingerprints of every asset without a purchase part; every stored version (none can hold a part, because none could be recorded); the stage of a part (stage 3, §59J decided question 6 and "As implemented" 8); the flags of a part (`PURCHASE_PART_TO_VERIFY` stays open, so a year with a part is still not final after recording: recording clears no flag, §60 "Flags"); Realm isolation; append-only versions.
 
@@ -4692,3 +4692,19 @@ None: recording stays off and stage 3 locked; nobody can record a part until the
    - **Alternative:** no; only the basis amount is an input. Smaller, and the live fingerprint of a part does not change now; but a cost change that keeps the rounded amount goes unseen.
 3. **`calculationVersion`:** stays 1 (proposal; no stored figure changes, given rule 9) or rises to 2 (alternative; marks every version recorded after the change, at the price that every stored version is then compared, never recomputed, §60).
 4. **When the code is built:** now, before stage 3 is due (proposal: so the prerequisite in `freigabe-afa-erfassung.md` is met when the owner looks at stage 3), or only when stage 3 is next considered (alternative: nothing records a part until then).
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-23)
+
+All four open questions as proposed. The owner's words, verbatim:
+
+> Die §60B-Spezifikation habe ich gelesen. Alle vier wie vorgeschlagen:
+>
+> 1. **Spalten auf der Komponentenzeile mit CHECK**, keine eigene Tabelle. So liegen heute auch die Posten- und Erwerbsfelder; eine zweite Tabelle brächte einen Join und eine zweite Vollständigkeitsprüfung ohne Gewinn.
+> 2. **Die gezählten Kosten werden Eingaben des Anteils**, mit Ids und Summen wie beim Erwerb. Eine Kostenänderung, die den gerundeten Betrag nicht bewegt, muss trotzdem sichtbar werden; das ist die Regel von §60 für den Erwerb, und der Anteil folgt derselben Formel.
+> 3. **`calculationVersion` bleibt 1.** Keine gespeicherte Zahl ändert sich, keine Version trägt einen Anteil. Regel 9, die Gebäuderegel des Startjahres als Regelbezug der Version zu speichern, ist richtig und notwendig; ohne sie wäre die Kostenpolitik des Anteils in der Version unsichtbar.
+> 4. **Jetzt bauen**, nicht erst bei Stufe 3. Die Live-Ableitung kennt den Anteil, die Nachrechnung lässt ihn fallen; dieser Zustand soll nicht liegen bleiben. Der Code-PR kommt nach dem Merge von #575 mit eigenem Go, wie üblich.
+
+1. As proposed: four columns on `depreciation_schedule_version_component` with a CHECK, no table of their own.
+2. As proposed: the counted and excluded cost ids and totals are inputs of the part, as on a purchase.
+3. As proposed: `calculationVersion` stays 1; rule 9 (the building rule of the part's start year as a rule of the version) is confirmed as necessary.
+4. As proposed: built now, not at stage 3. The code PR needs its own go after this spec is merged. Recording stays off and stage 3 stays locked; this decision releases nothing.
