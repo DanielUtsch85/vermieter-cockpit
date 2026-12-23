@@ -427,7 +427,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresWegRepository', () => {
     });
 
     // Down tests wait on each other's migration lock when run in parallel: more than the default 5 s.
-    it('down drops both tables and their functions', { timeout: 30_000 }, async () => {
+    it('down drops both tables and their functions', { timeout: 120_000 }, async () => {
       const downSchema = testSchemaName('weg_down_test');
       const admin = new pg.Client({ connectionString: databaseUrl });
       await admin.connect();

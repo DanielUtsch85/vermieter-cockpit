@@ -453,7 +453,7 @@ describe.skipIf(databaseUrl === undefined)('Sonderumlage (§51A)', () => {
       expect(await reverseWith(a.id)).toBe('accepted');
     });
 
-    it('down drops the table, the column and the triggers and restores 0043 (under MIGRATION_ADVISORY_LOCK)', { timeout: 30_000 }, async () => {
+    it('down drops the table, the column and the triggers and restores 0043 (under MIGRATION_ADVISORY_LOCK)', { timeout: 120_000 }, async () => {
       const downSchema = testSchemaName('weg_assessment_down_test');
       const admin = new pg.Client({ connectionString: databaseUrl });
       await admin.connect();

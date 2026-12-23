@@ -610,7 +610,7 @@ describe.skipIf(databaseUrl === undefined)('Jahresabrechnung (§50)', () => {
     });
 
     // Down tests wait on each other's migration lock when run in parallel: more than the default 5 s.
-    it('down drops both tables and the functions of 0042 (under MIGRATION_ADVISORY_LOCK)', { timeout: 30_000 }, async () => {
+    it('down drops both tables and the functions of 0042 (under MIGRATION_ADVISORY_LOCK)', { timeout: 120_000 }, async () => {
       const downSchema = testSchemaName('weg_statement_down_test');
       const admin = new pg.Client({ connectionString: databaseUrl });
       await admin.connect();

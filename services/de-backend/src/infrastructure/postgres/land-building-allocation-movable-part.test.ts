@@ -372,7 +372,7 @@ describe.skipIf(databaseUrl === undefined)('0086: the movable parts of a land/bu
     });
   });
 
-  it('down refuses while a part exists; without one it restores 0023’s CHECK verbatim, and up works again', { timeout: 30_000 }, async () => {
+  it('down refuses while a part exists; without one it restores 0023’s CHECK verbatim, and up works again', { timeout: 120_000 }, async () => {
     const downSchema = testSchemaName('movable_part_down_test');
     const admin = new pg.Client({ connectionString: databaseUrl });
     await admin.connect();

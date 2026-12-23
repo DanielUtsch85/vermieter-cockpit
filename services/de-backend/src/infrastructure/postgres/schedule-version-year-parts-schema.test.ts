@@ -16,7 +16,7 @@ import { databaseUrl, REALM, withMigrationLock } from './tax-weg.test-support.js
  * data only.
  */
 describe.skipIf(databaseUrl === undefined)('migration 0082: the year parts of a recorded item (§59F, VC-X-110)', () => {
-  it('the CHECKs with their counter-checks; down refused with stored year parts, then 0058 restored; up again', { timeout: 90_000 }, async () => {
+  it('the CHECKs with their counter-checks; down refused with stored year parts, then 0058 restored; up again', { timeout: 120_000 }, async () => {
     const schema = testSchemaName('schedule_version_year_parts_schema_test');
     const admin = new pg.Client({ connectionString: databaseUrl });
     await admin.connect();
