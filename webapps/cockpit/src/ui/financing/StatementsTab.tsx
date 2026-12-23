@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { newIdempotencyKey } from '../../api/client';
 import type { CreateLoanBalanceStatementInputDto, LoanBalanceStatementDto } from '../../api/loan-figures';
 import type { LoanDto } from '../../api/loans';
+import { changedBy } from '../../financing/loan-commands';
 import { checkStatement, EMPTY_STATEMENT_FORM, type StatementForm, type StatementProblem } from '../../financing/statement-draft';
 import { formatBusinessDate } from '../../format/dates';
 import { formatMoney } from '../../format/money';
@@ -14,6 +15,7 @@ import { TechnicalDetails } from '../technical';
 import { inputClass } from '../transactions/SplitRows';
 import { ACTUAL_SOURCE, figureRefusalText, STATEMENT_PROBLEM_TEXTS } from './figure-labels';
 import { entryStatusLabel, loanStatusLabel } from './financing-labels';
+import { VoidAction } from './command-parts';
 import { boundFieldErrors, CommandRefusal, DataRow, FormField, OptionalText, useIntentCommand } from './form-parts';
 
 type Control = 'statementDate' | 'balance' | 'source' | 'notes';
@@ -58,9 +60,13 @@ export function StatementsTab(props: {
   readonly onRetry: () => void;
   readonly create: (body: CreateLoanBalanceStatementInputDto, key: string) => Promise<LoanBalanceStatementDto>;
   readonly onCreated: () => void;
+  /** Step F4 (§41 amendment of 2026-12-23, rule 5): „Ungültig setzen“ of every `VALID` statement, also on a `CLOSED` Loan. */
+  readonly voidStatement?: (statement: LoanBalanceStatementDto, reason: string) => Promise<LoanBalanceStatementDto>;
+  readonly onVoided?: () => void;
   readonly newKey?: () => string;
 }) {
-  const { statements } = props;
+  const { statements, voidStatement } = props;
+  const voidable = (s: LoanBalanceStatementDto) => voidStatement !== undefined && props.loan.status !== 'VOID' && s.status === 'VALID';
   return (
     <>
       <section aria-labelledby="bestaetigungen" className="flex flex-col gap-4 rounded-card border border-border bg-surface p-6">
@@ -86,7 +92,21 @@ export function StatementsTab(props: {
         ) : (
           <ol aria-label="Bankbestätigungen" className="flex flex-col gap-4">
             {statements.data.map((statement) => (
-              <Statement key={statement.statementId} statement={statement} />
+              <Statement
+                key={statement.statementId}
+                statement={statement}
+                action={
+                  voidStatement !== undefined && voidable(statement) ? (
+                    <VoidAction
+                      id={`bestaetigung-${statement.statementId}-ungueltig`}
+                      title={`Bestätigung vom ${day(statement.statementDate)} ungültig setzen?`}
+                      warning={<p>Die Bestätigung zählt danach nicht mehr; sie bleibt mit dem Grund in der Liste. Das lässt sich nicht zurücknehmen.</p>}
+                      send={(reason) => voidStatement(statement, reason).then((answer) => changedBy(statement.version, answer.version))}
+                      onSettled={() => props.onVoided?.()}
+                    />
+                  ) : undefined
+                }
+              />
             ))}
           </ol>
         )}
@@ -109,7 +129,7 @@ export function StatementsTab(props: {
   );
 }
 
-function Statement({ statement: s }: { readonly statement: LoanBalanceStatementDto }) {
+function Statement({ statement: s, action }: { readonly statement: LoanBalanceStatementDto; readonly action?: ReactNode }) {
   const headingId = `bestaetigung-${s.statementId}`;
   return (
     <li aria-labelledby={headingId} className="rounded-card border border-border p-4">
@@ -145,6 +165,7 @@ function Statement({ statement: s }: { readonly statement: LoanBalanceStatementD
           </DataRow>
         )}
       </dl>
+      {action}
       <TechnicalDetails
         entries={[
           ['Bestätigungs-ID', s.statementId],

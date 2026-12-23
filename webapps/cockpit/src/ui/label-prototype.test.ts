@@ -72,7 +72,8 @@ const TABLES: readonly (readonly [table: string, actual: (key: string) => unknow
   [
     'financing CONFLICT_REASONS',
     (k) => financingRefusalText(new ApiError(409, 'CONFLICT', 'x', { reason: k }), 'Nichts'),
-    () => 'Nichts: derselbe Vorgang wurde schon mit anderen Angaben gesendet. Bitte die Liste prüfen und bei Bedarf neu erfassen.',
+    // Step F4 (§41 amendment of 2026-12-23, rule 8): an unknown reason is named neutrally.
+    (k) => `Nichts: Der Vorgang wurde abgelehnt (${k}). Bitte die Seite neu laden.`,
   ],
   ['financing END_REASON', (k) => endReasonText(k), (k) => `Unbekanntes Planende (${k}).`],
   ['financing plan flags', (k) => flagText({ code: k, details: { transactionId: k } }).text, (k) => `Hinweis des Servers ohne deutsche Beschreibung (${k}).`],

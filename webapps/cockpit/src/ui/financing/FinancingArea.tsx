@@ -14,6 +14,7 @@ import {
   type LoanRead,
 } from '../../api/loans';
 import { createBalanceStatement, getLoanPayments, getLoanSchedule, getRemainingDebt, listBalanceStatements } from '../../api/loan-figures';
+import { amendLoan, closeLoan, voidBalanceStatement, voidLoan, voidLoanAllocation, voidLoanTerms } from '../../api/loan-commands';
 import { getLettingEndedProposal } from '../../api/loan-reviews';
 import { createParty } from '../../api/parties';
 import { listPropertyReferences } from '../../api/transactions';
@@ -26,7 +27,8 @@ import { transactionKeys } from '../transactions/TransactionsArea';
 import { AllocationTab, setAnchor, type AllocationIntent } from './AllocationTab';
 import { LettingEndedReviews, type ReviewIntent } from './LettingEndedReviews';
 import { LoanCreatePage } from './LoanCreate';
-import { LoanDetailView, LoanOverview } from './LoanDetail';
+import { LoanActions } from './LoanActions';
+import { LoanDetailView, LoanOverview, loanTitle } from './LoanDetail';
 import { LoanListView } from './LoanList';
 import type { FinancingNames } from './names';
 import { PaymentsTab } from './PaymentsTab';
@@ -53,6 +55,8 @@ export const financingKeys = {
   payments: (realmId: string, epoch: number, loanId: string, year: string, perProperty: boolean) =>
     realmKey(realmId, epoch, 'loans', 'payments', loanId, year, perProperty),
   statements: (realmId: string, epoch: number, loanId: string) => realmKey(realmId, epoch, 'loans', 'statements', loanId),
+  /** Step F4: the Realm's `ACTIVE` Loans a close may name as successor (its own key: the list page's data is a page). */
+  successors: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'loans', 'successors'),
   /** The Buchungen area's key (Issue #420 point 3): one read of the Realm's Parties for both areas. */
   parties: transactionKeys.parties,
   acquisitions: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'acquisitions', 'picker'),
@@ -183,7 +187,8 @@ function LoanPage(props: LoanPageProps) {
           <StatementsPart {...props} read={loaded} />
         ) : (
           <>
-            <LoanOverview read={loaded} names={props.names} />
+            <OverviewPart {...props} read={loaded} />
+            <ActionsPart {...props} read={loaded} />
             <ReviewsPart {...props} read={loaded} onPrepare={prepare} />
             <DebtPart {...props} read={loaded} />
           </>
@@ -193,8 +198,68 @@ function LoanPage(props: LoanPageProps) {
   );
 }
 
+/** Step F4: after a command every read of the Realm's Loans is stale (status, plan, debt, lists). */
+const useSettle = (props: AreaProps) => {
+  const queryClient = useQueryClient();
+  return () => void queryClient.invalidateQueries({ queryKey: financingKeys.all(props.realmId, props.epoch) });
+};
+
+/** „Angaben zum Darlehen“; a closed Loan names its successor by the successor's lender (rule 3). */
+function OverviewPart(props: LoanPageProps & { readonly read: LoanRead }) {
+  const successorId = props.read.loan.status === 'CLOSED' ? props.read.loan.refinancedByLoanId : null;
+  const successor = useQuery({
+    queryKey: financingKeys.detail(props.realmId, props.epoch, successorId ?? ''),
+    queryFn: ({ signal }) => getLoan(props.client, successorId ?? '', signal),
+    enabled: successorId !== null,
+  });
+  return (
+    <LoanOverview
+      read={props.read}
+      names={props.names}
+      {...(successorId === null
+        ? {}
+        : {
+            successor: {
+              href: loanPath(props.realmId, successorId),
+              name: successor.status === 'success' ? loanTitle(successor.data.loan, props.names) : `Darlehen ${successorId.slice(0, 8)}`,
+            },
+          })}
+    />
+  );
+}
+
+/** Step F4 (§41 amendment of 2026-12-23, rule 3): „Korrigieren“, „Darlehen abschließen“, „Ungültig setzen“. */
+function ActionsPart(props: LoanPageProps & { readonly read: LoanRead }) {
+  const settle = useSettle(props);
+  const [wantSuccessors, setWantSuccessors] = useState(false);
+  const active = props.read.loan.status === 'ACTIVE';
+  const successors = useQuery({
+    queryKey: financingKeys.successors(props.realmId, props.epoch),
+    queryFn: ({ signal }) => listLoans(props.client, { status: 'ACTIVE', page: '1', pageSize: '200' }, signal).then((page) => page.items),
+    enabled: active && wantSuccessors,
+  });
+  return (
+    <LoanActions
+      loan={props.read.loan}
+      etag={props.read.etag}
+      names={props.names}
+      successors={wantSuccessors ? successors : undefined}
+      onNeedSuccessors={() => setWantSuccessors(true)}
+      createHref={newLoanPath(props.realmId)}
+      hrefs={{ transaction: (id) => transactionPath(props.realmId, id), loan: (id) => loanPath(props.realmId, id) }}
+      commands={{
+        amend: (body, ifMatch) => amendLoan(props.client, props.loanId, body, ifMatch),
+        close: (body, ifMatch) => closeLoan(props.client, props.loanId, body, ifMatch),
+        void: (body, ifMatch) => voidLoan(props.client, props.loanId, body, ifMatch),
+      }}
+      onSettled={settle}
+    />
+  );
+}
+
 function TermsPart(props: AreaProps & { readonly loanId: string; readonly read: LoanRead }) {
   const queryClient = useQueryClient();
+  const settle = useSettle(props);
   const key = financingKeys.terms(props.realmId, props.epoch, props.loanId);
   const terms = useQuery({ queryKey: key, queryFn: ({ signal }) => listLoanTerms(props.client, props.loanId, signal) });
   return (
@@ -204,6 +269,8 @@ function TermsPart(props: AreaProps & { readonly loanId: string; readonly read: 
       onRetry={() => void terms.refetch()}
       create={(body, idempotencyKey) => createLoanTerms(props.client, props.loanId, body, idempotencyKey)}
       onCreated={() => void queryClient.invalidateQueries({ queryKey: key })}
+      voidTerms={(period, reason) => voidLoanTerms(props.client, props.loanId, period, { reason })}
+      onVoided={settle}
       {...(props.newKey === undefined ? {} : { newKey: props.newKey })}
     />
   );
@@ -231,6 +298,7 @@ function ReviewsPart(props: AreaProps & { readonly loanId: string; readonly read
 
 function AllocationPart(props: AreaProps & { readonly loanId: string; readonly read: LoanRead; readonly intent: AllocationIntent | undefined }) {
   const queryClient = useQueryClient();
+  const settle = useSettle(props);
   const key = financingKeys.allocations(props.realmId, props.epoch, props.loanId);
   const sets = useQuery({ queryKey: key, queryFn: ({ signal }) => listLoanAllocations(props.client, props.loanId, signal) });
   // The linked objects of the Realm, the same list (and key) the Buchungen area names objects with.
@@ -254,6 +322,8 @@ function AllocationPart(props: AreaProps & { readonly loanId: string; readonly r
         void queryClient.invalidateQueries({ queryKey: financingKeys.detail(props.realmId, props.epoch, props.loanId) });
       }}
       intent={props.intent}
+      voidSet={(set, reason) => voidLoanAllocation(props.client, props.loanId, set, { reason })}
+      onVoided={settle}
       {...(props.newKey === undefined ? {} : { newKey: props.newKey })}
     />
   );
@@ -371,6 +441,7 @@ function PaymentsPart(props: LoanPageProps & { readonly read: LoanRead }) {
 
 function StatementsPart(props: LoanPageProps & { readonly read: LoanRead }) {
   const queryClient = useQueryClient();
+  const settle = useSettle(props);
   const voided = props.read.loan.status === 'VOID';
   const key = financingKeys.statements(props.realmId, props.epoch, props.loanId);
   const statements = useQuery({ queryKey: key, queryFn: ({ signal }) => listBalanceStatements(props.client, props.loanId, signal), enabled: !voided });
@@ -385,6 +456,8 @@ function StatementsPart(props: LoanPageProps & { readonly read: LoanRead }) {
         // The latest statement is part of the remaining debt (§41.6).
         void queryClient.invalidateQueries({ queryKey: financingKeys.debtOf(props.realmId, props.epoch, props.loanId) });
       }}
+      voidStatement={(statement, reason) => voidBalanceStatement(props.client, props.loanId, statement, { reason })}
+      onVoided={settle}
       {...(props.newKey === undefined ? {} : { newKey: props.newKey })}
     />
   );

@@ -416,7 +416,7 @@ Liste über /loans, Detail über /loans/{id}. Tabs: Überblick, Konditionen, Pla
 - Restschuld im Überblick (`GET /remaining-debt`, Stichtag in der URL als `?stichtag=`): `actual` („Aus bestätigten Buchungen“), `planned`, `difference`, `plannedAsContracted`, `differenceAsContracted`; `planned=null` als „Nicht verfügbar“. Die Verteilung je Objekt nur bei gültiger Objektzuordnung; sonst die Erklärung, bei `LOAN_NOT_ALLOCATED` mit Link auf die Zuordnung.
 - Zahlungen eines Jahres (`GET /payments?year=`, Jahr in der URL als `?jahr=`): gezahlte Zinsen und Tilgung, Zahl der bestätigten Buchungen, je Objekt wie bei der Restschuld; ein Jahr ohne Beträge je Objekt sagt „Keine Beträge je Objekt in diesem Jahr.“
 - Zinsraten laut Plan (api-design §58Y Teil C, VC-X-99; Go des Projektinhabers, 2026-12-14): unter „Zahlungen {Jahr}“ eine neutrale Zeile aus `instalments`, nur wenn der Status weder `AS_PLANNED` noch `NO_SCHEDULE` ist, z. B. „Zinsraten: 3 von 4 laut Plan gebucht (fehlt: 31.10.2027). Bitte prüfen.“; ohne Fehlerfarbe, nichts auf der Übersicht.
-- Bankbestätigungen (`balance-statements`): Liste mit dem Vergleich zur Ist-Restschuld des Tages („verändert keine Buchung“), Erfassen mit Tag, Saldo, Quelle und Notiz nach Rückfrage, ohne Datei. Ungültig setzen kommt mit Schritt F4.
+- Bankbestätigungen (`balance-statements`): Liste mit dem Vergleich zur Ist-Restschuld des Tages („verändert keine Buchung“), Erfassen mit Tag, Saldo, Quelle und Notiz nach Rückfrage, ohne Datei. Ungültig setzen mit Pflichtgrund an jeder gültigen Bankbestätigung, auch bei abgeschlossenem Darlehen (Schritt F4).
 
 **Darlehen nach dem Vermietungsende (VC-X-121; vorgeschlagen, api-design §58V, Ergänzung vom 2026-12-23; gilt mit dem Go des Projektinhabers auf dem Spec-PR):**
 

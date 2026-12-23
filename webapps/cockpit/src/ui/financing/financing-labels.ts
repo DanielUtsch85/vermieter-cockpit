@@ -161,6 +161,9 @@ const UNPROCESSABLE: Readonly<Record<string, (details: Readonly<Record<string, u
   STATEMENT_BEFORE_DEBT: (d) =>
     `Die Bankbestätigung liegt vor dem Schuldbeginn des Darlehens (${dateIn(d, 'debtFrom')}). Das Datum muss an diesem Tag oder danach liegen.`,
   STATEMENT_AFTER_CLOSING: (d) => `Das Darlehen ist zum ${dateIn(d, 'closingDate')} abgeschlossen; eine Bankbestätigung danach wird nicht angenommen.`,
+  // Step F4 (§41 amendment of 2026-12-23, rule 8): the close.
+  CLOSING_BEFORE_DEBT: (d) => `Der Abschlusstag liegt vor dem Schuldbeginn des Darlehens (${dateIn(d, 'debtFrom')}).`,
+  REFINANCING_LOAN_NOT_ACTIVE: () => 'Das gewählte Nachfolgedarlehen ist nicht aktiv. Bitte ein laufendes Darlehen wählen.',
 };
 
 /** What a `404` names (§41.1–§41.3: `details.partyId`, `details.acquisitionId`, `details.propertyReferenceId`, `details.loanId`). */
@@ -171,9 +174,32 @@ const NOT_FOUND: readonly (readonly [key: string, text: string])[] = [
   ['loanId', 'Das Darlehen ist in diesem Bestand nicht (mehr) vorhanden.'],
 ];
 
+const countIn = (details: Readonly<Record<string, unknown>> | undefined, key: string): number => {
+  const value = details?.[key];
+  return Array.isArray(value) ? value.length : 0;
+};
+
+const bookings = (n: number) => (n === 1 ? 'einer Buchung' : `${n} Buchungen`);
+
 const CONFLICT_REASONS: Readonly<Record<string, (details: Readonly<Record<string, unknown>> | undefined) => string>> = {
   LOAN_NOT_ACTIVE: (d) =>
     `Das Darlehen ist nicht mehr aktiv (${typeof d?.['status'] === 'string' ? loanStatusLabel(d['status']).text : 'Status unbekannt'}) und nimmt nichts Neues mehr an. Bitte die Seite neu laden.`,
+  // Step F4 (§41 amendment of 2026-12-23, rule 8); the links to the bookings and Loans are shown below the text (RefusalLinks).
+  LOAN_CLOSED: () => 'Das Darlehen ist abgeschlossen; ein abgeschlossenes Darlehen bleibt, wie es ist.',
+  LOAN_HAS_SPLITS: (d) =>
+    `Das Darlehen ist in ${bookings(countIn(d, 'transactionIds'))} zugeordnet. Zuerst die Zuordnung in diesen Buchungen ändern oder das Darlehen korrigieren.`,
+  LOAN_REFINANCES: () => 'Ein abgeschlossenes Darlehen nennt dieses als Nachfolgedarlehen; es bleibt deshalb gültig.',
+  TERMS_NOT_LAST: () => 'Inzwischen gibt es eine spätere Periode; nur die letzte gültige lässt sich ungültig setzen. Die Liste ist neu geladen.',
+  ALLOCATION_NOT_LAST: () => 'Inzwischen gibt es eine spätere Zuordnung; nur die letzte gültige lässt sich ungültig setzen. Die Liste ist neu geladen.',
+  SPLITS_AFTER_CLOSING: (d) =>
+    `Nach dem Abschlusstag ist das Darlehen noch in ${bookings(countIn(d, 'transactionIds'))} zugeordnet. Ein späterer Abschlusstag oder zuerst diese Buchungen ändern.`,
+  REMAINING_DEBT_NOT_ZERO: (d) => `Restschuld am Abschlusstag laut Buchungen: ${moneyIn(d, 'actual')}. Zurückgezahlt geht erst bei 0,00 €.`,
+};
+
+/** The field errors of step F4's commands (§41.1, §41.7) beyond the general texts of error-text.ts. */
+export const F4_FIELD_TEXTS: Readonly<Record<string, string>> = {
+  NOT_AMENDABLE: 'Nicht änderbar: Darlehen ungültig setzen und neu erfassen.',
+  SELF_REFERENCE: 'Das Darlehen kann nicht sein eigenes Nachfolgedarlehen sein.',
 };
 
 /**
@@ -197,7 +223,9 @@ export function financingRefusalText(error: unknown, what: string): string | und
     const reason = typeof d?.['reason'] === 'string' ? d['reason'] : '';
     const text = has(CONFLICT_REASONS, reason);
     if (text !== undefined) return `${what}. ${text(d)}`;
-    return `${what}: derselbe Vorgang wurde schon mit anderen Angaben gesendet. Bitte die Liste prüfen und bei Bedarf neu erfassen.`;
+    // An Idempotency-Key sent again with another body (a create of F1–F3) is a `409` without a reason (api-design.md §15).
+    if (reason === '') return `${what}: derselbe Vorgang wurde schon mit anderen Angaben gesendet. Bitte die Liste prüfen und bei Bedarf neu erfassen.`;
+    return `${what}: Der Vorgang wurde abgelehnt (${reason}). Bitte die Seite neu laden.`;
   }
   if (error.status === 403) return `${what}.`;
   return undefined;

@@ -64,6 +64,9 @@ export const WALK_CSV_NAME = 'e2e-umsaetze-oktober.csv';
 export const LETTING_END_PROPERTY_NAME = 'E2E Verkaufte Wohnung';
 export const LETTING_END_LENDER_NAME = 'E2E Bank Vermietungsende';
 export const LETTING_END_L = '2026-04-01';
+// Step F4 (VC-X-124): the Loan corrected, its last period voided, closed and a bank confirmation voided.
+export const CORRECTION_LENDER_NAME = 'E2E Korrekturbank eG';
+export const CORRECTION_CONTRACT = 'E2E-KORR-001';
 
 export interface Realm {
   readonly id: string;
@@ -90,6 +93,9 @@ export interface Seed {
   /** The Realm of the Loan after the end of letting (VC-X-121), whose financed object is sold (administrator: `admin`). */
   readonly realmL: Realm;
   readonly loanL: string;
+  /** The Realm of the F4 walk (VC-X-124): a Loan with two periods and one bank confirmation, no booking (administrator: `admin`). */
+  readonly realmK: Realm;
+  readonly loanK: string;
 }
 
 async function call(base: string, method: string, path: string, init: { token?: string; realm?: string; json?: unknown; form?: FormData } = {}) {
@@ -168,7 +174,8 @@ export async function seedStack(): Promise<Seed> {
 
   const { realmF, loanF, rateF } = await seedFigures(token, admin, realm);
   const { realmL, loanL } = await seedLettingEnded(token, admin, realm);
-  return { run, password, admin, renter, realmA, realmB, realmW, tenantId: idOf(tenant, '_id'), realmF, loanF, rateF, realmL, loanL };
+  const { realmK, loanK } = await seedCorrections(token, admin, realm);
+  return { run, password, admin, renter, realmA, realmB, realmW, tenantId: idOf(tenant, '_id'), realmF, loanF, rateF, realmL, loanL, realmK, loanK };
 }
 
 /**
@@ -235,6 +242,52 @@ async function seedLettingEnded(
   });
   await inL(DE, 'POST', `/acquisitions/${acquisition}/confirm`, {});
   return { realmL, loanL };
+}
+
+/**
+ * Realm K of the F4 walk (VC-X-124; financing amendment of 2026-12-23, test 8): a Loan of 20.000,00 from 2026-02-01 with
+ * two periods (the second from 2027-02-01, the one to void) and one bank confirmation, and no booking, so „Zurückgezahlt“
+ * is refused with the whole principal as remaining debt.
+ */
+async function seedCorrections(
+  token: (address: string) => Promise<string>,
+  admin: string,
+  realm: (owner: string, name: string, members: unknown[]) => Promise<Realm>,
+): Promise<{ realmK: Realm; loanK: string }> {
+  const realmK = await realm(admin, `E2E Korrektur ${Date.now()}`, [{ name: 'Admin', email: admin, role: 'administrator', registered: true }]);
+  const inK = async (method: string, path: string, json?: unknown) => call(DE, method, path, { json, token: await token(admin), realm: realmK.id });
+  const lender = idOf(
+    await inK('POST', '/parties', { partyType: 'ORGANIZATION', displayName: CORRECTION_LENDER_NAME, legalName: CORRECTION_LENDER_NAME }),
+    'partyId',
+  );
+  const borrower = idOf(
+    await inK('POST', '/parties', { partyType: 'PERSON', displayName: 'E2E Korrektur', firstName: 'E2E', lastName: 'Korrektur' }),
+    'partyId',
+  );
+  const eur = (amount: string) => ({ amount, currency: 'EUR' });
+  const loanK = idOf(
+    await inK('POST', '/loans', {
+      lenderPartyId: lender,
+      borrowerPartyIds: [borrower],
+      principalOriginal: eur('20000.00'),
+      startDate: '2026-01-15',
+      disbursementDate: '2026-02-01',
+      contractNumber: CORRECTION_CONTRACT,
+    }),
+    'loanId',
+  );
+  const period = (validFrom: string, firstPaymentDate: string) => ({
+    validFrom,
+    interestRate: '4',
+    repaymentModel: 'ANNUITY',
+    scheduledPayment: eur('500.00'),
+    firstPaymentDate,
+    paymentIntervalMonths: 1,
+  });
+  await inK('POST', `/loans/${loanK}/terms`, period('2026-02-01', '2026-02-28'));
+  await inK('POST', `/loans/${loanK}/terms`, period('2027-02-01', '2027-02-28'));
+  await inK('POST', `/loans/${loanK}/balance-statements`, { statementDate: '2026-12-31', balance: eur('20000.00'), source: 'E2E Jahresauszug (synthetisch)' });
+  return { realmK, loanK };
 }
 
 /** Realm F with its Loan, terms, allocation set, one confirmed payment and one unconfirmed rate (the constants above). */
