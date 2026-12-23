@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { recordFingerprint } from './application/index.js';
 import { createDatabase } from './infrastructure/postgres/database.js';
 import { PostgresConstructionPeriodInterestRepository } from './infrastructure/postgres/construction-period-interest-repository.js';
 import { day } from './infrastructure/postgres/construction-period.test-support.js';
@@ -119,22 +120,33 @@ describe.skipIf(databaseUrl === undefined)('capitalised Loan interest in the AfA
         { reason: 'LOAN_INTEREST_CAPITALIZATION_EXCLUDED' },
       ]);
       expect(await count('construction_period_interest')).toBe(recordsBefore);
-      // R as created before the lock.
-      const made = await records().create(
-        {
-          ...facts,
-          mreRealmId: REALM_A,
-          herstellungFrom: day('2026-08-01'),
-          herstellungUntil: day('2028-10-31'),
-          buildingFundsShare: { numerator: 1n, denominator: 1n },
-          notes: null,
-        },
-        actor,
-      );
+      // R as created before the lock, with an Idempotency-Key.
+      const stored = {
+        ...facts,
+        herstellungFrom: day('2026-08-01'),
+        herstellungUntil: day('2028-10-31'),
+        buildingFundsShare: { numerator: 1n, denominator: 1n },
+        notes: null,
+      };
+      const made = await records().create({ ...stored, mreRealmId: REALM_A }, actor, { key: 'r-before-lock', fingerprint: recordFingerprint(stored) });
       if (made.kind !== 'CREATED') throw new Error(made.kind);
       const created = await get(`/construction-period-interest/${made.record.id}`);
       const R = created.constructionPeriodInterestId as string;
       expect([created.reviewState, created.version]).toEqual(['UNREVIEWED', 1]);
+      // "As implemented (VC-X-36 follow-up)" 3 (Entscheidung des Projektinhabers, 2026-12-21): the key is checked before the
+      // lock, so the retry of that create gets its stored answer; another payload under the key 409; a new key the lock.
+      const retry = await call('POST', '/construction-period-interest', facts, { headers: { 'idempotency-key': 'r-before-lock' } });
+      expect([retry.status, retry.headers.get('idempotent-replayed'), ((await retry.json()) as Json).constructionPeriodInterestId]).toEqual([201, 'true', R]);
+      const other = await call(
+        'POST',
+        '/construction-period-interest',
+        { ...facts, measure: 'Anderes Vorhaben (synthetisch)' },
+        { headers: { 'idempotency-key': 'r-before-lock' } },
+      );
+      expect([other.status, ((await other.json()) as Json).error.code]).toEqual([409, 'CONFLICT']);
+      const fresh = await call('POST', '/construction-period-interest', facts, { headers: { 'idempotency-key': 'r-after-lock' } });
+      expect([fresh.status, ((await fresh.json()) as Json).error.details]).toEqual([422, { reason: 'LOAN_INTEREST_CAPITALIZATION_EXCLUDED' }]);
+      expect(await count('construction_period_interest')).toBe(recordsBefore + 1);
       const account = await api.account();
       const interest = (amount: string) => ({ amount: eur(amount), financialCategoryCode: 'LOAN_INTEREST', loanId });
 

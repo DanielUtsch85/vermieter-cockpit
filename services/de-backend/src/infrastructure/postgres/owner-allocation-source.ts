@@ -8,7 +8,7 @@ import type { Database } from './schema.js';
 /**
  * The inputs of the owner-level allocation (api-design.md §27.4): the Acquisition, its `VALID` Ownerships, the buyers'
  * `VALID` Ownerships covering the transfer date and the day before (§28.1A), the sums of its `ACTIVE` costs per
- * category and its current land/building allocation, in one `REPEATABLE READ READ ONLY` snapshot, so the parts always
+ * category and its current land/building allocation with its movable parts (§59J), in one `REPEATABLE READ READ ONLY` snapshot, so the parts always
  * come from one state.
  */
 export class PostgresOwnerAllocationSource implements OwnerAllocationSource {
@@ -47,6 +47,17 @@ export class PostgresOwnerAllocationSource implements OwnerAllocationSource {
           .where('acquisition_id', '=', acquisitionId)
           .where('superseded_at', 'is', null)
           .executeTakeFirst();
+        // §27.4 amendment rule 1 (VC-X-120): the current allocation's movable parts, in the same snapshot, by position.
+        const parts =
+          allocation === undefined
+            ? []
+            : await trx
+                .selectFrom('land_building_allocation_movable_part')
+                .select(['position', 'depreciation_asset_id', 'currency', sql<string>`amount::text`.as('amount')])
+                .where('allocation_id', '=', allocation.id)
+                .where('mre_realm_id', '=', mreRealmId)
+                .orderBy('position')
+                .execute();
         return {
           acquisition,
           own: own.map(toConfirmationOwnership),
@@ -60,6 +71,11 @@ export class PostgresOwnerAllocationSource implements OwnerAllocationSource {
                   id: allocation.id,
                   landAmount: fromNumericAmount(allocation.land, allocation.currency),
                   buildingAmount: fromNumericAmount(allocation.building, allocation.currency),
+                  movableParts: parts.map((p) => ({
+                    position: p.position,
+                    depreciationAssetId: p.depreciation_asset_id,
+                    amount: fromNumericAmount(p.amount, p.currency),
+                  })),
                 },
         };
       });
