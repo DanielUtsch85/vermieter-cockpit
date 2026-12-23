@@ -1930,7 +1930,7 @@ Cockpit (`webapps/cockpit/src/`):
 #### The rule (proposal)
 
 1. **The review at the Loan (open question 1).** The Überblick shows, above the remaining debt, one notice per review of `GET /loans/{loanId}`'s `reviews`:
-   - **open:** a notice (role `status`, the hint colour, no error colour) with the backend's text „Vermietung des finanzierten Objekts beendet; Satz ab dem Vermietungsende prüfen (Erlösverwendung, Ablösbarkeit).“, the object's name and „Vermietungsende: {lettingEndedOn}“ (German date), and two actions: „Vorschlag zur Zinsquote“ (rule 2) and „Satz ab {Datum} erfassen“ (rule 3, the Zuordnung tab with `validFrom` = `lettingEndedOn`);
+   - **open:** a notice (role `status`, the hint colour, no error colour) with the text „Vermietung des finanzierten Objekts beendet; Satz ab dem Vermietungsende prüfen (Erlösverwendung, Ablösbarkeit).“ (§58V rule 6; the review's DTO carries no text, so the cockpit keeps it by the code `LOAN_LETTING_ENDED_REVIEW` in `financing-labels.ts`, as it does for other codes; a review with an unknown code shows the neutral „Prüfhinweis {code}“ instead), the object's name and „Vermietungsende: {lettingEndedOn}“ (German date), and two actions: „Vorschlag zur Zinsquote“ (rule 2) and „Satz ab {Datum} erfassen“ (rule 3, the Zuordnung tab with `validFrom` = `lettingEndedOn`);
    - **resolved:** one neutral line „Vermietungsende {Datum} ({Objekt}): geprüft, Satz ab {Datum}“ with a link to that set in the Zuordnung tab (`resolvedBySetId`);
    - none: nothing. The list of Loans shows nothing (its read carries no `reviews`; no request per Loan).
 2. **The proposal of a ratio (open questions 2 and 3).** „Vorschlag zur Zinsquote“ opens a panel in the notice with two inputs: „Einsetzbarer Erlös“ (EUR, ≥ 0, required for a number) and „Tag der Verwendung“ (`asOf`, default the end of letting, not before it). „Vorschlag lesen“ calls the proposal read. The panel shows `remainingDebtAtEnd` („Restschuld am Tag vor dem Vermietungsende“), `salePrice` („Kaufpreis laut Erwerb, nur zur Information“; „nicht erfasst“ when `null`), `notRepayableDebt` („Nicht ablösbar“), `continuedDebt` („Restschuld am Tag der Verwendung“) and `ratio` as a fraction with its percentage to two places („1/6 (16,67 %)“), or „vollständig ablösbar: kein vermietungsbezogener Anteil“ when `notRepayableDebt` is 0, or „keine Quote“ otherwise when `ratio` is `null`. Beside it the sentence „Der Vorschlag wird nicht übernommen. Erfassen Sie den Satz selbst; DE speichert nichts.“ The inputs are not stored and not put in the URL. Then „Als Satz ab {Datum} vorbereiten“ opens the form of rule 3 **prefilled** (open question 3): ratio `1/1` → the object `1/1`; a ratio `r` < 1 → the object `r`, „Außerhalb der Vermietung“ `1 − r`; fully repayable → „Ganz außerhalb der Vermietung“; in every case only when the set before the end of letting names this object alone and nothing outside letting; otherwise no prefill, with the sentence „Die Quote betrifft den Anteil dieses Objekts; bitte den Satz von Hand aufteilen.“ Nothing is sent without the user's confirmation.
@@ -1957,7 +1957,7 @@ Cockpit (`webapps/cockpit/src/`):
 
 #### Tests the implementation needs
 
-1. Überblick: an open review → the notice with its text, object, date and both actions; a resolved one → the neutral line with the link; none → nothing (component tests with fixtures).
+1. Überblick: an open review → the notice with its text (taken from the code `LOAN_LETTING_ENDED_REVIEW` by the cockpit's label, not from the answer), object, date and both actions; a review with another code → the neutral „Prüfhinweis {code}“, without the text and without the actions; a resolved one → the neutral line with the link; none → nothing (component tests with fixtures).
 2. The proposal panel: the request carries exactly `propertyReferenceId`, `usableProceeds`, `asOf` (no other parameter); the three answers (Case A `1/1`, Case B `1/6`, Case C fully repayable) render as rule 2; `400` at the field; `404` as edge case 3; nothing is stored (no write request).
 3. The prefill: Case B → object `1/6`, outside `5/6`; Case A → `1/1`; Case C → wholly outside; a previous set with two objects → no prefill and the sentence.
 4. The set wholly outside letting: the body is exactly `wholeOutsideBody`'s (no `allocations` rows, `outsideLetting` `1/1`, `lettingEnd` only with the checkbox), with an Idempotency-Key, reused on „Erneut senden“; `422 LETTING_NOT_ENDED` with and without `lettingEndedOn`.
@@ -1975,6 +1975,7 @@ Each applied alone must turn a test red:
 4. `lettingEnd: "SELF_USE"` sent without the checkbox;
 5. a set wholly outside letting sent with an empty property row instead of `allocations: []`;
 6. the ratio applied (a set written) without the user's confirmation.
+7. the text of `LOAN_LETTING_ENDED_REVIEW` shown for a review with any other code;
 
 #### Migration
 
