@@ -32,6 +32,7 @@ export function ownerAllocationRoutes(commands: OwnerAllocationCommands): Router
             costsTotal: plan.totals.costsTotal.toJSON(),
             landAmount: plan.totals.landAmount?.toJSON() ?? null,
             buildingAmount: plan.totals.buildingAmount?.toJSON() ?? null,
+            movableParts: plan.totals.movableParts.map(movablePartDto),
             totalAllocableAmount: plan.totals.totalAllocableAmount?.toJSON() ?? null,
           },
         }),
@@ -44,6 +45,11 @@ export function ownerAllocationRoutes(commands: OwnerAllocationCommands): Router
 
 function costsDto(costs: ReadonlyMap<string, Money>) {
   return Object.fromEntries([...costs].map(([category, amount]) => [category, amount.toJSON()]));
+}
+
+/** §27.4 amendment (VC-X-120): `{ position, depreciationAssetId, amount }`, always a list (`[]` without a part). */
+function movablePartDto(p: OwnerPart['movableParts'][number]) {
+  return { position: p.position, depreciationAssetId: p.depreciationAssetId, amount: p.amount.toJSON() };
 }
 
 function ownerDto(o: OwnerPart) {
@@ -59,6 +65,7 @@ function ownerDto(o: OwnerPart) {
     costsTotal: o.costsTotal.toJSON(),
     landAmount: o.landAmount?.toJSON() ?? null,
     buildingAmount: o.buildingAmount?.toJSON() ?? null,
+    movableParts: o.movableParts.map(movablePartDto),
     totalAllocableAmount: o.totalAllocableAmount?.toJSON() ?? null,
   };
 }

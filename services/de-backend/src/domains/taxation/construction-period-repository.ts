@@ -37,6 +37,15 @@ export interface ConstructionPeriodInterestRepository {
     actor: AuditActor,
     idempotency?: { readonly key: string; readonly fingerprint: string },
   ): Promise<CreateRecordOutcome>;
+  /**
+   * The create's `Idempotency-Key` as a read-only lookup (§59E amendment, "As implemented (VC-X-36 follow-up)" 3, VC-X-120
+   * PR): the stored answer of an earlier create with the same key and payload, a conflict for another payload, or
+   * `undefined` when the key is unknown or expired. It claims nothing.
+   */
+  peekCreate(
+    mreRealmId: string,
+    idempotency: { readonly key: string; readonly fingerprint: string },
+  ): Promise<{ readonly kind: 'REPLAYED'; readonly record: ConstructionPeriodInterest } | { readonly kind: 'IDEMPOTENCY_CONFLICT' } | undefined>;
   amend(
     id: string,
     mreRealmId: string,
