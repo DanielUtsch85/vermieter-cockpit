@@ -14,7 +14,7 @@ import type { createBody as createLoanAllocationBody, toDto as toLoanAllocationS
 import type { toProposalDto as toLettingEndedProposalDto, toReviewDto as toLettingEndedReviewDto } from './loan-reviews.js';
 import type { createBody as createBalanceStatementBody, toDebtDto, toPaymentsDto, toStatementDto } from './loan-debt.js';
 import type { createBody as createLoanTermsBody, toDto as toLoanTermsDto, toProposalDto, toScheduleDto } from './loan-terms.js';
-import type { createBody as createLoanBody, toDto as toLoanDto } from './loans.js';
+import type { amendBody as amendLoanBody, closeBody as closeLoanBody, createBody as createLoanBody, toDto as toLoanDto, voidBody } from './loans.js';
 import type { createBody as createPartyBody, toDto as toPartyDto } from './parties.js';
 import type { linkBody, toDto as toPropertyReferenceDto } from './property-references.js';
 import type { amendMrePropertyBody } from './mre-properties.js';
@@ -172,6 +172,17 @@ export type LoanAllocationSetDto = Wire<ReturnType<typeof toLoanAllocationSetDto
 export type CreateLoanAllocationInputDto = z.input<typeof createLoanAllocationBody>;
 /** The request of `POST /loans/{id}/allocations` for a set wholly outside letting (§58V amendment of 2026-12-22, rule 3), as `wholeOutsideBody` reads it. */
 export type CreateWhollyOutsideAllocationInputDto = z.input<typeof wholeOutsideBody>;
+
+/**
+ * The bodies of the Loan's corrections (§41 amendment of 2026-12-23, step F4, rule 7): `POST /loans/{loanId}/amend` without
+ * the fixed fields (they are `400 NOT_AMENDABLE`, never sent), `…/close`, and the reason of every void (the void bodies of
+ * the Loan, a terms period, an allocation set and a bank confirmation are equal).
+ */
+export type AmendLoanInputDto = Omit<z.input<typeof amendLoanBody>, 'principalOriginal' | 'startDate' | 'disbursementDate' | 'acquisitionId'>;
+
+export type CloseLoanInputDto = z.input<typeof closeLoanBody>;
+
+export type VoidInputDto = z.input<typeof voidBody>;
 /** `GET /loans/{id}/schedule` (api-design.md §41.4): the plan derived from the terms, rebased on the booked payments. */
 export type LoanScheduleDto = Wire<ReturnType<typeof toScheduleDto>>;
 /** One entry of the plan (§41.4), with its flags (`BOOKED_SPLIT_DIFFERS_FROM_PLAN`, §58O question 12 (c)). */

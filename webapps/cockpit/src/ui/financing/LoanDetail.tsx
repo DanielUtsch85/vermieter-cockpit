@@ -92,7 +92,16 @@ export function LoanDetailView(props: {
 }
 
 /** The tab „Überblick“: the contract as stored, its status, and the technical details collapsed at the end. */
-export function LoanOverview({ read, names }: { readonly read: LoanRead; readonly names: FinancingNames }) {
+export function LoanOverview({
+  read,
+  names,
+  successor,
+}: {
+  readonly read: LoanRead;
+  readonly names: FinancingNames;
+  /** A closed Loan's successor (step F4, rule 3): a link with its name, not the id. */
+  readonly successor?: { readonly href: string; readonly name: string };
+}) {
   const { loan, etag } = read;
   return (
     <section aria-labelledby="darlehen-angaben" className="rounded-card border border-border bg-surface p-6">
@@ -162,6 +171,11 @@ export function LoanOverview({ read, names }: { readonly read: LoanRead; readonl
             {loan.closingNote !== null && <span className="block">{loan.closingNote}</span>}
           </DataRow>
         )}
+        {successor !== undefined && (
+          <DataRow label="Nachfolgedarlehen">
+            <Link href={successor.href}>{successor.name}</Link>
+          </DataRow>
+        )}
         <DataRow label="Angelegt">
           <TimestampText value={loan.createdAt} />
         </DataRow>
@@ -173,7 +187,7 @@ export function LoanOverview({ read, names }: { readonly read: LoanRead; readonl
           ['Kreditgeber-ID', loan.lenderPartyId],
           ['Darlehensnehmer-IDs', loan.borrowerPartyIds.join(', ')],
           ...(loan.acquisitionId === null ? [] : [['Erwerbs-ID', loan.acquisitionId] as const]),
-          ...(loan.refinancedByLoanId === null ? [] : [['Nachfolgedarlehen-ID', loan.refinancedByLoanId] as const]),
+          ...(loan.refinancedByLoanId === null || successor !== undefined ? [] : [['Nachfolgedarlehen-ID', loan.refinancedByLoanId] as const]),
         ]}
       />
     </section>

@@ -93,7 +93,7 @@ export const createBody = z
 /** Fields fixed after creation (P3-D1): named in an amend, they are `400 NOT_AMENDABLE`, not unknown keys. */
 const FIXED = ['principalOriginal', 'startDate', 'disbursementDate', 'acquisitionId'] as const;
 
-const amendBody = z
+export const amendBody = z
   .object({
     lenderPartyId: uuid.optional(),
     borrowerPartyIds: borrowers.optional(),
@@ -109,9 +109,9 @@ const amendBody = z
     }
   });
 
-const voidBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
+export const voidBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
 
-const closeBody = z
+export const closeBody = z
   .object({
     closingDate: businessDate,
     reason: z.enum(CLOSING_REASONS),

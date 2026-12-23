@@ -12,6 +12,7 @@ import {
   loan,
   NORA,
   PARTIES,
+  statement,
   terms,
 } from '../financing/fixtures.test-support';
 import { page, PROPERTY, REALM_A, REALM_B } from '../transactions/fixtures.test-support';
@@ -32,6 +33,7 @@ import {
   type CreateLoanInputDto,
   type CreateLoanTermsInputDto,
 } from './loans';
+import { amendLoan, closeLoan, voidBalanceStatement, voidLoan, voidLoanAllocation, voidLoanTerms } from './loan-commands';
 import { getLettingEndedProposal } from './loan-reviews';
 import { createParty } from './parties';
 
@@ -236,6 +238,12 @@ describe('integration gate: F1 calls only routes of the pinned inventory (gate/b
       json(200, page([])),
       json(201, PARTIES[0]),
       json(200, lettingEndedProposal()),
+      json(200, loan({ version: 2 })),
+      json(200, loan({ version: 3 })),
+      json(200, loan({ version: 4 })),
+      json(200, terms({ version: 2 })),
+      json(200, allocationSet({ version: 2 })),
+      json(200, statement({ version: 2 })),
     );
     await listLoans(de, {});
     await getLoan(de, LOAN);
@@ -250,6 +258,13 @@ describe('integration gate: F1 calls only routes of the pinned inventory (gate/b
     await createParty(de, { partyType: 'ORGANIZATION', displayName: 'Testbank Nord eG', legalName: 'Testbank Nord eG' }, 'k4');
     // VC-X-121: the proposal of a ratio after the end of letting.
     await getLettingEndedProposal(de, LOAN, { propertyReferenceId: PROPERTY });
+    // Step F4, code PR 1 (VC-X-124): the corrections and the closing, each with If-Match.
+    await amendLoan(de, LOAN, { notes: 'Korrigiert' }, '"1"');
+    await closeLoan(de, LOAN, { closingDate: '2030-01-31', reason: 'REPAID' }, '"2"');
+    await voidLoan(de, LOAN, { reason: 'Falsch erfasst' }, '"3"');
+    await voidLoanTerms(de, LOAN, terms(), { reason: 'Falsch erfasst' });
+    await voidLoanAllocation(de, LOAN, allocationSet(), { reason: 'Falsch erfasst' });
+    await voidBalanceStatement(de, LOAN, statement(), { reason: 'Falsch erfasst' });
     const reached = calls.map(routeOf);
     expect(reached).not.toContain(undefined);
     // The F2 and F3 routes are the figures' (loan-figures.test.ts checks them the same way).
@@ -261,12 +276,22 @@ describe('integration gate: F1 calls only routes of the pinned inventory (gate/b
     expect(new Set(reached)).toEqual(new Set(financing.map(([method, path]) => `${method} ${path}`)));
   });
 
-  it('counter-check: the F4 routes are not used yet', () => {
+  it('the F4 commands of code PR 1 are used; the tax confirmations (code PR 2) and the property read are not yet', () => {
+    // Step F4 (§41 amendment of 2026-12-23, rule 7): the positive list replaces the earlier counter-check.
     for (const [method, path] of [
-      ['POST', `/api/v1/loans/${LOAN}/balance-statements/x/void`],
-      ['POST', `/api/v1/loans/${LOAN}/void`],
       ['POST', `/api/v1/loans/${LOAN}/amend`],
+      ['POST', `/api/v1/loans/${LOAN}/close`],
+      ['POST', `/api/v1/loans/${LOAN}/void`],
       ['POST', `/api/v1/loans/${LOAN}/terms/x/void`],
+      ['POST', `/api/v1/loans/${LOAN}/allocations/x/void`],
+      ['POST', `/api/v1/loans/${LOAN}/balance-statements/x/void`],
+    ] as const) {
+      expect(routeOf({ method, url: path }), `${method} ${path}`).toBeDefined();
+    }
+    for (const [method, path] of [
+      ['GET', `/api/v1/loans/${LOAN}/allocations/x/tax-confirmations`],
+      ['POST', `/api/v1/loans/${LOAN}/allocations/x/tax-confirmations`],
+      ['POST', `/api/v1/loans/${LOAN}/allocations/x/tax-confirmations/y/withdraw`],
       ['GET', `/api/v1/property-references/${PROPERTY}/loans`],
     ] as const) {
       expect(routeOf({ method, url: path }), `${method} ${path}`).toBeUndefined();

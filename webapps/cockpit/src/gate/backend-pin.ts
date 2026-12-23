@@ -124,6 +124,16 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   // a read only, applied by nobody (§58V amendment of 2026-12-22, rule 7). The single read above carries `reviews`; a set
   // wholly outside letting is the same `POST …/allocations` with `wholeOutsideBody`.
   ['GET', '/api/v1/loans/:loanId/reviews/letting-ended'],
+  // Finanzierung, step F4, code PR 1 (VC-X-124; financing amendment of 2026-12-23, rules 1–5 and 7): correct, close and
+  // void a Loan, void its last period and last set and a bank confirmation, each with `If-Match`. All six are in the
+  // pinned inventory and unchanged since the pin; the backend only exports `amendBody`, `closeBody` and `voidBody` of
+  // api/loans.ts for types (the void bodies of terms, sets and statements are equal): the pin stays.
+  ['POST', '/api/v1/loans/:loanId/amend'],
+  ['POST', '/api/v1/loans/:loanId/close'],
+  ['POST', '/api/v1/loans/:loanId/void'],
+  ['POST', '/api/v1/loans/:loanId/terms/:termsId/void'],
+  ['POST', '/api/v1/loans/:loanId/allocations/:allocationSetId/void'],
+  ['POST', '/api/v1/loans/:loanId/balance-statements/:statementId/void'],
   // „Person anlegen“ in „Darlehen anlegen“ (Issue #409; Entscheidung des Projektinhabers, 2026-12-06): a Party with type and
   // name only, with an `Idempotency-Key` of the intent (api-design.md §19.1). In the pinned inventory; its schema and DTO
   // are unchanged since the pin (only `createBody` is exported for client-contract.ts): the pin stays.

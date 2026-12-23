@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { newIdempotencyKey } from '../../api/client';
 import type { AllocationBody, LoanAllocationSetDto, LoanDto, PageDto } from '../../api/loans';
 import type { PropertyReferenceDto } from '../../api/transactions';
+import { changedBy, lastValid } from '../../financing/loan-commands';
 import { prefillDate, prefillFrom, type AllocationPrefill } from '../../financing/letting-ended';
 import { checkAllocation, EMPTY_ALLOCATION_FORM, MAX_ALLOCATIONS, type AllocationForm, type AllocationProblem } from '../../financing/loan-draft';
 import { formatBusinessDate } from '../../format/dates';
@@ -15,6 +16,7 @@ import { buttonClass, LoadingState, Notice, ReadProblem, secondaryButtonClass } 
 import { TechnicalDetails } from '../technical';
 import { inputClass } from '../transactions/SplitRows';
 import { ALLOCATION_PROBLEM_TEXTS, basisText, entryStatusLabel, loanStatusLabel } from './financing-labels';
+import { VoidAction } from './command-parts';
 import { boundFieldErrors, CommandRefusal, DataRow, FormField, OptionalText, TextList, useIntentCommand } from './form-parts';
 import type { ReviewIntent } from './LettingEndedReviews';
 import { pickerNote, propertyNameIn, propertyText } from './names';
@@ -87,10 +89,14 @@ export function AllocationTab(props: {
   readonly onRetry: () => void;
   readonly create: (body: AllocationBody, key: string) => Promise<LoanAllocationSetDto>;
   readonly onCreated: () => void;
+  /** Step F4 (§41 amendment of 2026-12-23, rule 4): „Ungültig setzen“ of the last `VALID` set, only while `ACTIVE`. */
+  readonly voidSet?: (set: LoanAllocationSetDto, reason: string) => Promise<LoanAllocationSetDto>;
+  readonly onVoided?: () => void;
   readonly newKey?: () => string;
   readonly intent?: AllocationIntent | undefined;
 }) {
-  const { sets, properties } = props;
+  const { sets, properties, voidSet } = props;
+  const voidable = props.loan.status === 'ACTIVE' && sets.status === 'success' ? lastValid(sets.data) : undefined;
   return (
     <>
       <section aria-labelledby="zuordnung" className="flex flex-col gap-4 rounded-card border border-border bg-surface p-6">
@@ -106,7 +112,22 @@ export function AllocationTab(props: {
         ) : (
           <ol aria-label="Zuordnungen" className="flex flex-col gap-4">
             {sets.data.map((set) => (
-              <AllocationSet key={set.allocationSetId} set={set} properties={properties} />
+              <AllocationSet
+                key={set.allocationSetId}
+                set={set}
+                properties={properties}
+                action={
+                  voidSet !== undefined && set.allocationSetId === voidable?.allocationSetId ? (
+                    <VoidAction
+                      id={`satz-${set.allocationSetId}-ungueltig`}
+                      title={`Zuordnung ab ${day(set.validFrom)} ungültig setzen?`}
+                      warning={<p>Die Zuordnung zählt danach nicht mehr; die vorige gilt wieder weiter. Das lässt sich nicht zurücknehmen.</p>}
+                      send={(reason) => voidSet(set, reason).then((answer) => changedBy(set.version, answer.version))}
+                      onSettled={() => props.onVoided?.()}
+                    />
+                  ) : undefined
+                }
+              />
             ))}
           </ol>
         )}
@@ -146,7 +167,15 @@ export function AllocationTab(props: {
   );
 }
 
-function AllocationSet({ set: s, properties }: { readonly set: LoanAllocationSetDto; readonly properties: Loadable<PageDto<PropertyReferenceDto>> }) {
+function AllocationSet({
+  set: s,
+  properties,
+  action,
+}: {
+  readonly set: LoanAllocationSetDto;
+  readonly properties: Loadable<PageDto<PropertyReferenceDto>>;
+  readonly action?: ReactNode;
+}) {
   const headingId = `zuordnung-${s.allocationSetId}`;
   return (
     <li id={setAnchor(s.allocationSetId)} aria-labelledby={headingId} className="rounded-card border border-border p-4">
@@ -196,6 +225,7 @@ function AllocationSet({ set: s, properties }: { readonly set: LoanAllocationSet
           </DataRow>
         )}
       </dl>
+      {action}
       <TechnicalDetails
         entries={[
           ['Zuordnungs-ID', s.allocationSetId],

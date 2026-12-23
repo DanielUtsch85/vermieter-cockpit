@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { newIdempotencyKey } from '../../api/client';
 import type { CreateLoanTermsInputDto, LoanDto, LoanTermsDto } from '../../api/loans';
+import { changedBy, lastValid } from '../../financing/loan-commands';
 import { checkTerms, EMPTY_TERMS_FORM, PAYMENT_INTERVALS, REPAYMENT_MODELS, type TermsForm, type TermsProblem } from '../../financing/loan-draft';
 import { formatBusinessDate } from '../../format/dates';
 import { formatMoney } from '../../format/money';
@@ -12,6 +13,7 @@ import { buttonClass, LoadingState, Notice, ReadProblem } from '../states';
 import { TechnicalDetails } from '../technical';
 import { inputClass } from '../transactions/SplitRows';
 import { entryStatusLabel, intervalText, loanStatusLabel, rateText, repaymentModelText, TERMS_PROBLEM_TEXTS } from './financing-labels';
+import { VoidAction } from './command-parts';
 import { boundFieldErrors, CommandRefusal, DataRow, FormField, NO_ENTRY, OptionalText, useIntentCommand } from './form-parts';
 
 type Control =
@@ -82,9 +84,14 @@ export function TermsTab(props: {
   readonly onRetry: () => void;
   readonly create: (body: CreateLoanTermsInputDto, key: string) => Promise<LoanTermsDto>;
   readonly onCreated: () => void;
+  /** Step F4 (§41 amendment of 2026-12-23, rule 4): „Ungültig setzen“ of the last `VALID` period, only while `ACTIVE`. */
+  readonly voidTerms?: (period: LoanTermsDto, reason: string) => Promise<LoanTermsDto>;
+  readonly onVoided?: () => void;
   readonly newKey?: () => string;
 }) {
   const { terms } = props;
+  const voidable = props.loan.status === 'ACTIVE' && terms.status === 'success' ? lastValid(terms.data) : undefined;
+  const { voidTerms } = props;
   return (
     <>
       <section aria-labelledby="konditionen" className="flex flex-col gap-4 rounded-card border border-border bg-surface p-6">
@@ -100,7 +107,21 @@ export function TermsTab(props: {
         ) : (
           <ol aria-label="Perioden" className="flex flex-col gap-4">
             {terms.data.map((period) => (
-              <Period key={period.termsId} period={period} />
+              <Period
+                key={period.termsId}
+                period={period}
+                action={
+                  voidTerms !== undefined && period.termsId === voidable?.termsId ? (
+                    <VoidAction
+                      id={`periode-${period.termsId}-ungueltig`}
+                      title={`Periode ab ${day(period.validFrom)} ungültig setzen?`}
+                      warning={<p>Die Periode zählt danach nicht mehr für den Plan; eine neue wird angehängt. Das lässt sich nicht zurücknehmen.</p>}
+                      send={(reason) => voidTerms(period, reason).then((answer) => changedBy(period.version, answer.version))}
+                      onSettled={() => props.onVoided?.()}
+                    />
+                  ) : undefined
+                }
+              />
             ))}
           </ol>
         )}
@@ -128,7 +149,7 @@ export function TermsTab(props: {
   );
 }
 
-function Period({ period: p }: { readonly period: LoanTermsDto }) {
+function Period({ period: p, action }: { readonly period: LoanTermsDto; readonly action?: ReactNode }) {
   const headingId = `periode-${p.termsId}`;
   return (
     <li aria-labelledby={headingId} className="rounded-card border border-border p-4">
@@ -176,6 +197,7 @@ function Period({ period: p }: { readonly period: LoanTermsDto }) {
           </DataRow>
         )}
       </dl>
+      {action}
       <TechnicalDetails
         entries={[
           ['Perioden-ID', p.termsId],
