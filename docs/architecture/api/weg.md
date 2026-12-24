@@ -8,6 +8,7 @@ Part of the API design, split out of [`api-design.md`](../api-design.md) (Etappe
 | [§50](#50-weg-annual-statement-jahresabrechnung-vc-6-03-implemented-migration-0042) | WEG Annual Statement (Jahresabrechnung) (VC-6-03, implemented: migration 0042) |
 | [§51](#51-weg-statement-ledger-effects-vc-6-04-implemented-migration-0043) | WEG Statement Ledger Effects (VC-6-04, implemented: migration 0043) |
 | [§51A](#51a-weg-special-assessment-sonderumlage-vc-6-05-implemented-migration-0044) | WEG Special Assessment (Sonderumlage) (VC-6-05, implemented: migration 0044) |
+| [§51A, amendment of 2026-12-24](#amendment-of-2026-12-24-the-cockpits-area-weg-vc-x-127-decided-no-migration) | The cockpit's area „WEG“ (VC-X-127, decided) |
 
 ---
 
@@ -620,3 +621,185 @@ PUT  /api/v1/transactions/{id}/splits                     (wegSpecialAssessmentI
 - **Concurrency**, RC and RR, each with a counter-check: a split write against a void of the assessment, both orders.
 - **API:** every `400` (`INSTALMENTS_DO_NOT_SUM`, `NOT_ALLOWED_WITH_WEG_ASSESSMENT` …); the error mapping; the DTOs.
 - **End to end:** a Sonderumlage in three instalments, two paid by imported debits split with the assessment, the third overdue at `asOf`, then paid: `SETTLED`; a use added later; the §51 comparison of the year unchanged by the payments; Realm isolation on every route.
+
+---
+
+## Amendment of 2026-12-24: the cockpit's area „WEG“ (VC-X-127, decided: no migration)
+
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-24: questions 1–8 as proposed, with three additions to questions 4, 5 and 6, and the go for the ui-guide §6.10 passage in the version of 27a4cac; below). Three code PRs as question 2, each starting with the owner's go: code PR 1 (WEGs, memberships, Wirtschaftspläne, the menu entry hidden) has its go, beginning after the merge of this specification; code PRs 2 and 3 each need their own. A cockpit specification: the backend of §49 to §51A is built and unchanged; this section says how the cockpit offers it as the P1 area „WEG“ (ui-guide §3, row „WEG | WEG, Mitgliedschaften, Wirtschaftsplan, Jahresabrechnung, Sonderumlagen | P1“; §6.10). The passage for `docs/development/ui-guide.md` §6.10 („Wie gebaut“) is part of this pull request and needs the project owner's go here (question 8).
+
+**What it adds:** in the cockpit only: the area „WEG“ with the list of WEGs, a WEG's detail with the tabs Mitgliedschaften, Wirtschaftsplan, Jahresabrechnung and Sonderumlagen; creating, correcting and voiding a WEG; adding, correcting, ending and voiding a membership; entering and voiding a Wirtschaftsplan; entering, replacing, confirming, superseding and voiding a Jahresabrechnung and reading its comparison; entering, correcting, voiding a Sonderumlage and recording its uses; in a booking's split editor, choosing a Jahresabrechnung or Sonderumlage and applying the Hausgeld and settlement proposals. **Unchanged guarantees:** every route, field, status, flag and error answer of §49–§51A (only the type contract `client-contract.ts` gains the WEG types by exporting the existing schemas and DTO functions, which Issue #409 allows: „Keine Backend-Änderung außer `export` für Typen“); no figure is computed in the cockpit (the derived plan components, the statement's sums and flags, the comparison, the proposals, `paid`, `outstanding`, `covered` and `overdue` come from the backend, ui-guide §12); a Wirtschaftsplan never creates a booking and a use never creates one (ui-guide §6.10); nothing is deleted (void and append; a confirmed statement is superseded, never voided); the tax meaning of reserve withdrawals and of uses (`GET …/tax-meaning`, taxation.md §58B) and the texts of ui-guide §6.11 stay with the tax year and are **not** part of this area (question 3); Realm isolation.
+
+#### The decided basis (verbatim)
+
+The project owner on 2026-12-24:
+
+> **Gos vom 2026-12-24:** F4 Teil 2 (Steuerbestätigung, Regel 6 von #582): Go. Spec-PR WEG als nächster P1-Bereich: Go, Beginn nach Merge von F4 Teil 2. AfA-Oberfläche: kein Spec-PR, zurückgestellt.
+
+ui-guide §3, „Entscheidung (30.10.2026)“: „Die P1-Zeilen folgen danach in der Reihenfolge Finanzierung, Kautionen, WEG, Erwerbe, Personen, Objekte. Menüpunkte für P1 erscheinen erst, wenn ihr Bereich fertig ist.“
+
+#### As the code stands (main b4d4067)
+
+Backend (`services/de-backend/src/api/`, unchanged since Phase 6 and VC-7-03; within the cockpit's pin 5c0bbee): 31 routes in four files, each of §49–§51A as specified above.
+
+| File | Routes | Commands with `Idempotency-Key` | Commands with `If-Match` |
+|---|---|---|---|
+| `wegs.ts` | WEGs (create, list, read, amend, void), memberships (create, list per WEG, read, amend, end, void), `GET /property-references/{id}/weg-memberships` (`asOf` or history) | WEG create, membership create | WEG amend and void, membership amend, end, void |
+| `weg-economic-plans.ts` | plans per membership (create, list), read, void; `GET /transactions/{id}/hausgeld-proposal` | plan create | plan void |
+| `weg-annual-statements.ts` | statements per membership (create, list), read, `PUT` (replace while `DRAFT`), confirm (`supersedes`), void (`DRAFT` only), comparison; `GET /transactions/{id}/settlement-proposal?statementId=` | statement create | replace, confirm, void |
+| `weg-special-assessments.ts` | assessments per membership (create, list), read (`?asOf=`), amend, `PUT …/uses`, void | assessment create | amend, uses, void |
+
+- `wegDto` and `membershipDto` are exported; `planDto`, `proposalDto`, `statementDto`, `comparisonDto`, `settlementDto`, `assessmentDto` and every body schema (`wegBody`, `wegAmendBody`, `membershipBody`, `membershipAmendBody`, `endBody`, `voidBody`, `planBody`, `statementBody`, `createBody`, `amendBody`, `usesBody`) are module-private.
+- The split write (`PUT /transactions/{id}/splits`, §49.3, §51, §51A) already takes `wegAnnualStatementId` and `wegSpecialAssessmentId`; its refusals (`NO_WEG_MEMBERSHIP` with `NO_UNIT`/`NO_MEMBERSHIP`, `INVALID_WEG_STATEMENT_SPLIT`, `STATEMENT_NOT_CURRENT`, `INVALID_WEG_ASSESSMENT_SPLIT`, `ASSESSMENT_NOT_ACTIVE`, `NOT_ALLOWED_WITH_WEG_STATEMENT`, `NOT_ALLOWED_WITH_WEG_ASSESSMENT`) are built.
+- The two `tax-meaning` reads (`…/reserve-withdrawals/{position}/tax-meaning`, `…/uses/{position}/tax-meaning`) belong to taxation.md §58B.
+
+Cockpit (`webapps/cockpit/src/`):
+
+- No area „WEG“ (`routing.ts` `AREAS` ends with „Kautionen“); no WEG route in `USED_ROUTES` (`gate/backend-pin.ts`); no WEG type in `client-contract.ts`.
+- The split editor keeps a stored statement or assessment reference but offers none (`transactions/split-draft.ts:45-46`, „WEG references are kept and can be removed, but not chosen anew: their lists belong to the WEG area (§10)“; the kinds `wegAnnualStatement` and `wegSpecialAssessment` :32-33, written back :270-273); `ui/transactions/SplitRows.tsx:67-68` labels them „WEG-Jahresabrechnung (bestehender Bezug)“ and „Sonderumlage (bestehender Bezug)“ and shows the raw id (:305-321); `TransactionDetail.tsx:214-215` shows the raw id.
+- The WEG categories (`WEG_RECOVERABLE`, `WEG_NON_RECOVERABLE`, `WEG_RESERVE_CONTRIBUTION`, `WEG_SPECIAL_ASSESSMENT`) are choosable in the split editor today, with the unit; a Hausgeld proposal is not offered.
+- „Kein WEG-Objekt“ for a property of MRE type `house` (`rent/properties.ts` `isNoWegProperty`, VC-X-91; shown in `ui/properties/PropertiesArea.tsx`).
+- `GET /parties` is used by „Finanzierung“ (`api/loans.ts`), `GET /property-references` by several areas.
+- The structure to follow is the area „Kautionen“ (`ui/deposits/*`: list, detail, create, commands in the pattern of step F4) and „Finanzierung“ for tabs (`ui/financing/*`, routes per tab in `routing.ts`).
+
+#### The rule (proposal)
+
+1. **The area and its menu entry (question 2).** „WEG“ after „Kautionen“ in `AREAS`, paths `/weg`, `/weg/neu`, `/weg/{wegId}` with the tabs `/weg/{wegId}/mitgliedschaften` (default), `…/wirtschaftsplan`, `…/jahresabrechnung`, `…/sonderumlagen`, and the detail pages `/weg/{wegId}/jahresabrechnung/{statementId}` and `/weg/{wegId}/sonderumlagen/{assessmentId}`; the menu entry appears with the code PR that completes the area (ui-guide §3), its `available` text naming what it offers.
+2. **List of WEGs.** Columns: Name, Verwalter (the Party's name, „–“ without one), Wirtschaftsjahr ab (month), Status („Aktiv“, „Ungültig“). Filters in the URL: Status (default „Aktiv“, `VOID` only on request), Verwalter, Objekt (`propertyReferenceId`); 50 per page. „WEG anlegen“: Name (required, 1–200), Verwalter (from `GET /parties`, only `ACTIVE` ones choosable, optional), Wirtschaftsjahr beginnt im Monat (default Januar), Notizen; one Idempotency-Key per intent (`useIntentCommand`).
+3. **WEG detail, header.** Name, Verwalter, Wirtschaftsjahr („Januar bis Dezember“ or „{Monat} bis {Vormonat}“), Notizen, Status; „Korrigieren“ (Name, Verwalter, Wirtschaftsjahr, Notizen; `WEG_HAS_YEARS` „Der Beginn des Wirtschaftsjahrs ist fest, sobald ein Wirtschaftsplan oder eine Jahresabrechnung erfasst ist.“; `PARTY_INACTIVE` at the field) and „Ungültig setzen“ (Grund 1–500; `WEG_HAS_MEMBERSHIPS` names the memberships with links: „Zuerst die Mitgliedschaften ungültig setzen.“).
+4. **Tab „Mitgliedschaften“.** Rows: Wohnung (the PropertyReference's name from MRE, with a link to „Objekte“; „Kein WEG-Objekt“ beside a house, as VC-X-91, nothing hidden), Miteigentumsanteil as printed („125,5/10.000“ in German notation of the stored `"n/d"`), von, bis („offen“), Status. „Mitgliedschaft hinzufügen“: Wohnung (from `GET /property-references`), Miteigentumsanteil (question 5), von, bis (optional), Quellen (up to 10), Notizen; `OVERLAPPING_WEG_MEMBERSHIP` names the other membership and its WEG with a link and the dates. Per row: „Korrigieren“ (Quellen and Notizen only; the rest read-only with „Nicht änderbar: Mitgliedschaft ungültig setzen und neu anlegen.“), „Mitgliedschaft beenden“ (bis), „Ungültig setzen“ (Grund). `MEMBERSHIP_HAS_SPLITS`, `…_HAS_PLANS`, `…_HAS_STATEMENTS`, `…_HAS_ASSESSMENTS` name what holds the membership, with links; `INVALID_MEMBERSHIP` `STARTS_AFTER_END` and `ALREADY_ENDED` their texts.
+5. **The membership chooser.** Plans, statements and assessments hang off a membership. The tabs 2–4 show them for one membership at a time; with more than one membership a chooser „Wohnung“ above the tab (default: the one valid today, else the latest), kept in the URL (`?mitgliedschaft=`).
+6. **Tab „Wirtschaftsplan“.** The membership's plans by `effectiveFrom`: Wirtschaftsjahr (with its period, ui-guide §6.10 „Perioden ausdrücklich anzeigen“), gilt ab, Beschluss vom, Hausgeld monatlich, Rücklage monatlich, and the derived components „davon umlagefähig“, „davon nicht umlagefähig“ with the source „aus dem Wirtschaftsplan abgeleitet“; every flag with its details. „Wirtschaftsplan erfassen“: the fields of §49.5 with the two cost groups, income and reserve section, and the cost lines (optional, up to 100: Position, Bezeichnung, Verteilerschlüssel as printed, Gesamtbetrag, Anteil der Wohnung, Gruppe); one Idempotency-Key per intent; `PLAN_OUTSIDE_MEMBERSHIP` and `PLAN_EXISTS` (link) with their texts. A plan has no correction: „Ungültig setzen“ (Grund) and enter it again, said in the form („Ein Wirtschaftsplan wird nicht geändert: ungültig setzen und neu erfassen. Ein späterer Beschluss ist ein neuer Plan mit späterem Beginn.“). Nothing in this tab creates a booking.
+7. **Tab „Jahresabrechnung“.** The membership's statements by financial year: Wirtschaftsjahr, Zeitraum, Status („Entwurf“, „Bestätigt“, „Ersetzt“, „Ungültig“), Abrechnungsspitze (signed: „Nachzahlung“ / „Guthaben“), Hinweise (number of flags). The detail shows the header fields, the cost lines grouped as printed with their classification and its source („von Ihnen“, „wie im Vorjahr“, „wie gedruckt“), the totals as printed beside the flags (ui-guide §6.10 „Gedruckte Werte und Prüfhinweise nebeneinander“), the reserve section, and for `CONFIRMED` and `SUPERSEDED` the comparison (rule 8).
+   - **„Jahresabrechnung erfassen“** and, while `DRAFT`, **„Entwurf bearbeiten“**: the whole content of §50 (header, 1–200 cost lines, totals, optional reserve section); create with one Idempotency-Key per intent; the edit sends the whole content with `PUT` and If-Match (ui-guide §6.10 „DRAFT editierbar über vollständigen PUT“); question 6 on prefilling lines.
+   - **„Bestätigen“** (`DRAFT`): the Rückfrage names the flags still present („Die Hinweise verhindern das Bestätigen nicht.“); with a `CONFIRMED` statement of the same year, the choice „ersetzt die bestätigte Abrechnung vom {Datum}“ (`supersedes`); `STATEMENT_EXISTS` links the other statement and offers the choice; `INVALID_SUPERSEDES` its text.
+   - **„Ungültig setzen“** only on a `DRAFT` (Grund); a `CONFIRMED` one offers „Korrektur erfassen“ instead (a new draft whose confirm supersedes it, ui-guide §6.10).
+   - A `SUPERSEDED` statement stays readable with „Ersetzt durch {Link}“.
+8. **The comparison** (`GET …/comparison`, on the statement's detail): per class Umlagefähig, Nicht umlagefähig, Rücklage the columns „bezahlt (aus bestätigten Buchungen)“, „tatsächlich (laut Abrechnung)“, „Differenz“; the advances (angefordert, gezählt, „nicht bezahlte Vorschüsse“); the Abrechnungsspitze and its settlement (`settledBy` with links, „ausgeglichen“, „offen“); the reserve withdrawals as printed with the unit's share; every flag with its details and links (`UNCOUNTED_WEG_SPLITS`, `PAID_DIFFERS_FROM_PRINTED`, `SETTLED_AGAINST_SUPERSEDED`, `SUPERSEDED`). The texts keep Abrechnungsspitze, unpaid advances and payments on a predecessor apart (ui-guide §6.10).
+9. **Tab „Sonderumlagen“.** The membership's assessments: Beschluss vom, Bezeichnung, Zweck („Erhaltung“, „Modernisierung“, „Liquidität“, „Sonstiges“, as resolved, with „Zweck laut Beschluss, keine steuerliche Einordnung.“), Anteil der Wohnung, bezahlt, offen (signed), Status („Laufend“, „Beglichen“, „Ungültig“), Hinweise. The detail: the instalments with Fälligkeit, Betrag, „gedeckt“ and „überfällig“ (from the backend at today's date in Europe/Berlin), the payments with links, the uses, every flag. „Sonderumlage erfassen“ (one Idempotency-Key per intent; `ASSESSMENT_OUTSIDE_MEMBERSHIP`, `INSTALMENTS_DO_NOT_SUM` at the instalments), „Korrigieren“ (Bezeichnung, Zweck, Gesamtbetrag, Anteil, Raten, Quellen, Notizen; Beschlussdatum and Wohnung read-only), „Verwendungen erfassen“ (the whole list, `PUT …/uses`; „Verwendungen sind Angaben zur Verwendung durch die WEG und erzeugen keine Buchung.“), „Ungültig setzen“ (Grund; `ASSESSMENT_HAS_SPLITS` names the bookings with links).
+10. **Commands** in the pattern of F4 (financing.md, amendment of 2026-12-23, rule 1) and Kautionen: the form in place, the Rückfrage (`ConfirmStep`) quoting what is sent, If-Match from the resource's ETag on every command that takes one (rules 3–9), 412 keeps the draft with „Aktuellen Stand laden“, `200` no-op „Bereits so erfasst.“, every other refusal read again with its text; „Erneut senden“ reuses the Idempotency-Key; a void always with a required reason (1–500). Never „Löschen“.
+11. **The split editor and the proposals (questions 1 and 4).** In a booking's split editor:
+    - for a split in `WEG_RECOVERABLE`, `WEG_NON_RECOVERABLE` or `WEG_RESERVE_CONTRIBUTION` with a unit, „Jahresabrechnung“ becomes choosable: the `CONFIRMED` statements of the unit's memberships (`GET /property-references/{id}/weg-memberships`, then each membership's statements), shown as „Jahresabrechnung {Jahr} ({WEG})“; for `WEG_SPECIAL_ASSESSMENT` with a unit, „Sonderumlage“ with the unit's assessments that are not `VOID`; the label „(bestehender Bezug)“ goes, and `TransactionDetail` shows the statement or assessment by name with a link instead of the id;
+    - on an unconfirmed `OUTFLOW` with a unit, „Hausgeld-Vorschlag“ reads `GET …/hausgeld-proposal` and, after the Rückfrage showing `case`, the splits and the flags (`AMOUNT_DIFFERS_FROM_PLAN`, `PLAN_OF_EARLIER_YEAR`, `ALREADY_SPLIT`), fills the editor's draft; the user still saves with the normal split write. With `case` `AMBIGUOUS` (§49.6: H = R > 0 and the amount equals one of them; no splits, flag `AMBIGUOUS_AMOUNT` with `details.cases`) the cockpit fills **nothing**: it says „Der Betrag passt zu mehreren Fällen ({Fälle}). Bitte von Hand aufteilen.“ with each case named in words („nur Hausgeld“, „nur Rücklage“, …), and the user splits by hand; it offers no choice of case, because §49.6 leaves the decision to the user and the route returns no splits for it. The refusals of the route get their texts: `NOT_PROPOSABLE` („Nur eine unbestätigte Ausgabe bekommt einen Hausgeld-Vorschlag.“, with `direction` and `status` in words), `NO_WEG_MEMBERSHIP` with `NO_UNIT` („Zuerst die Wohnung angeben.“) and `NO_MEMBERSHIP` („Die Wohnung gehört am {Buchungstag} zu keiner WEG.“, with a link to „WEG“), `NO_ECONOMIC_PLAN` („Am {Buchungstag} gilt kein Wirtschaftsplan dieser Mitgliedschaft.“, with a link to the tab „Wirtschaftsplan“);
+    - on an unconfirmed Transaction, „Abrechnung ausgleichen“ with a chosen `CONFIRMED` statement reads `GET …/settlement-proposal` and fills the draft the same way (flags `AMOUNT_DIFFERS_FROM_PEAK`, `MIXED_DIFFERENCES`, `NO_MATCHING_DIFFERENCE`, `ALREADY_SPLIT`, and `ALREADY_SETTLED` with `details.transactionIds`: „Diese Abrechnung ist schon mit {n} Buchung(en) ausgeglichen.“ with links; the Rückfrage names it, filling stays possible); a confirmed booking is never re-split (ui-guide §6.10). The refusals of the route get their texts: `NOT_PROPOSABLE` („Nur eine unbestätigte Buchung bekommt einen Abrechnungsausgleich.“, with `status`), `STATEMENT_NOT_CURRENT` („Nur eine bestätigte, nicht ersetzte Abrechnung lässt sich ausgleichen.“), `NOTHING_TO_SETTLE` („Diese Abrechnung hat keine Abrechnungsspitze.“), `SETTLEMENT_DIRECTION_MISMATCH` with `details.expected` („Eine Nachzahlung ist eine Ausgabe, ein Guthaben eine Einnahme.“, naming the expected direction);
+    - the refusals of the split write named above get their texts.
+12. **Contract and pin.** `client-contract.ts` gains the DTO and input types of the 31 routes (`WegDto`, `WegMembershipDto`, `WegEconomicPlanDto`, `HausgeldProposalDto`, `WegAnnualStatementDto`, `WegStatementComparisonDto`, `SettlementProposalDto`, `WegSpecialAssessmentDto` and the create, amend, replace, end, uses and void inputs); the backend exports the existing schemas and DTO functions, nothing else. The pin stays (no backend change since 5c0bbee); `USED_ROUTES` gains the routes each code PR calls (never the two `tax-meaning` reads).
+13. **Words** (ui-guide §4.4): „WEG anlegen“, „Mitgliedschaft hinzufügen“, „Mitgliedschaft beenden“, „Wirtschaftsplan erfassen“, „Jahresabrechnung erfassen“, „Entwurf bearbeiten“, „Bestätigen“, „Korrektur erfassen“, „Sonderumlage erfassen“, „Verwendungen erfassen“, „Korrigieren“, „Ungültig setzen“, „Hausgeld-Vorschlag“, „Abrechnung ausgleichen“; „Wohnung“ for the unit in the user's language, the technical reference stays `propertyReferenceId` (ui-guide §6.10).
+
+#### Edge cases (proposal)
+
+1. A WEG without memberships: the tabs 2–4 say „Zuerst eine Mitgliedschaft hinzufügen.“ and offer nothing else.
+2. A unit that left the WEG (ended membership): its plans, statements and assessments stay readable; new ones are refused by the backend where the period does not fit, and the cockpit shows the dates.
+3. A Wirtschaftsjahr that is not the calendar year: every period is written out („01.07.2026–30.06.2027“), never only the year.
+4. A statement with a credit line (negative `unitShare`) and a negative Abrechnungsspitze: shown signed with „Guthaben“; nothing is turned positive.
+5. A statement confirmed while flags remain: allowed, the flags stay visible.
+6. A superseded statement with settlements booked against it: the comparison of its successor shows `SETTLED_AGAINST_SUPERSEDED` with the bookings.
+7. An assessment paid more than its share: `outstanding` negative with `OVERPAID`; the status from the backend.
+8. A split in a WEG category on a booking date without membership: the split write's `NO_MEMBERSHIP` names the unit and date with a link to the WEG's memberships.
+9. 390 px: lists as cards, forms in one column, the cost-line table of a statement scrolls inside its own box, the page never scrolls sideways.
+
+#### Effect on existing clients and tests
+
+- Backend: only `export` of schemas and DTO functions; no behaviour, no golden moves.
+- Cockpit: the split editor's tests that pin the kept-only WEG references and „(bestehender Bezug)“ change with rule 11; the overview lists the new area when its menu entry appears.
+
+#### Tests the implementation needs
+
+1. List of WEGs: the filters in the URL and the request; `VOID` only on request; the Verwalter's name, „–“ without one.
+2. WEG create, amend, void: the Idempotency-Key reused on „Erneut senden“; only changed fields sent on amend; `WEG_HAS_YEARS`, `PARTY_INACTIVE`, `WEG_HAS_MEMBERSHIPS` with their texts and links.
+3. Memberships: the MEA shown in German notation and sent as `"n/d"` with a decimal point (question 5); `OVERLAPPING_WEG_MEMBERSHIP` with its link; end and void with each `MEMBERSHIP_HAS_*` refusal and its links; „Kein WEG-Objekt“ beside a house.
+4. The membership chooser: the default, the URL parameter, the tabs reading the chosen membership only.
+5. Wirtschaftsplan: the derived components shown as the backend sends them; every flag; create with its refusals; no correction offered.
+6. Jahresabrechnung: create and replace send the whole content, replace with If-Match; confirm with and without `supersedes`; `STATEMENT_EXISTS` offers superseding; void only on a `DRAFT`; a `SUPERSEDED` one links its successor; each line's classification source.
+7. Comparison: every figure as sent, signed; every flag with its links; not read for a `DRAFT`.
+8. Sonderumlagen: instalments with `covered` and `overdue` as sent; uses replaced as a whole; `ASSESSMENT_HAS_SPLITS` with links; `INSTALMENTS_DO_NOT_SUM` at the instalments.
+9. Every command: the exact request with If-Match where the route takes one, nothing sent before „Ja“, the void's reason required, the `200` no-op text, 412 keeps the draft.
+10. Split editor: „Jahresabrechnung“ choosable only for the three Hausgeld categories with a unit and only `CONFIRMED` statements of the unit; „Sonderumlage“ only for `WEG_SPECIAL_ASSESSMENT` and only assessments not `VOID`; the Hausgeld and settlement proposals fill the draft only after „Ja“ and are not offered on a confirmed booking; `AMBIGUOUS` fills nothing and names the cases; `ALREADY_SETTLED` is named in the Rückfrage with links; each refusal of the two proposal routes (`NOT_PROPOSABLE`, `NO_UNIT`, `NO_MEMBERSHIP`, `NO_ECONOMIC_PLAN`, `STATEMENT_NOT_CURRENT`, `NOTHING_TO_SETTLE`, `SETTLEMENT_DIRECTION_MISMATCH`) shows its text and leaves the draft unchanged; the detail shows names with links.
+11. The browser walk (`browser-e2e`, a new file): create a WEG, add a membership, enter a plan, split an imported Hausgeld debit by proposal and confirm it, enter and confirm a statement, read the comparison, settle the Abrechnungsspitze by proposal.
+
+#### Mutations
+
+Each applied alone must turn a test red:
+
+1. a command sent without If-Match where the route takes one;
+2. a `VOID` WEG listed by default;
+3. the MEA sent with a comma or reduced;
+4. a negative Abrechnungsspitze shown positive;
+5. the comparison read for a `DRAFT`;
+6. a `SUPERSEDED` statement offered in the split editor;
+7. „Sonderumlage“ offered for a split in `WEG_RECOVERABLE`;
+8. a proposal applied without the Rückfrage, or offered on a confirmed booking;
+9. a void sent with an empty reason;
+10. a flag dropped from a plan, statement or assessment;
+11. an `AMBIGUOUS` Hausgeld proposal filling the draft (with the first case, or with nothing but clearing the draft);
+12. a refusal of a proposal route changing the draft.
+
+#### Migration
+
+None (cockpit only; the backend exports types).
+
+#### Release note
+
+With the code, one line under "Added" in `CHANGELOG.md`: Das Cockpit hat den Bereich „WEG“: WEGs, Mitgliedschaften, Wirtschaftspläne, Jahresabrechnungen mit Abgleich und Sonderumlagen erfassen und lesen, Hausgeld und Abrechnungen in Buchungen zuordnen.
+
+#### Open questions
+
+1. **The split editor.**
+   - **Proposal:** „Jahresabrechnung“ and „Sonderumlage“ become choosable in the split editor (rule 11), part of this area, as decided for the deposit in VC-X-125 question 2.
+   - **Alternative:** keep the kept-only rule of #333 and #409 („Kaution und WEG bleiben, wie sie sind“) and link statements and assessments only through the API.
+2. **Scope and code PRs.**
+   - **Proposal:** three code PRs, since the area is larger than „Kautionen“ (31 routes): (1) WEGs, memberships and Wirtschaftspläne (rules 1–6, 10, 12, 13), the menu entry not yet shown; (2) Jahresabrechnung with the comparison and Sonderumlagen (rules 7–9); (3) the split editor with the proposals (rule 11), after which the menu entry appears.
+   - **Alternative A:** two code PRs, as Kautionen: (1) the whole area, (2) the split editor and the menu entry; the first would be very large.
+   - **Alternative B:** one code PR for all.
+3. **Tax meanings.**
+   - **Proposal:** the two `tax-meaning` reads (§58B) and the texts of ui-guide §6.11 are not part of this area; they come with the cockpit's tax year (as the deposit's `tax-meaning` in VC-X-125). The area shows `purpose` with „Zweck laut Beschluss, keine steuerliche Einordnung.“
+   - **Alternative:** show the tax meaning of withdrawals and uses read-only in this area now.
+4. **The proposals.**
+   - **Proposal:** the Hausgeld and settlement proposals are offered in the booking's split editor (rule 11) and fill the draft after a Rückfrage; the user saves as usual.
+   - **Alternative A:** offer them from the WEG area (choose a booking there).
+   - **Alternative B:** leave them out; the user splits by hand.
+5. **Entering the Miteigentumsanteil.**
+   - **Proposal:** two fields „Anteil“ and „Gesamt“ in German notation with a decimal comma and optional thousands points („125,5“ / „10.000“), sent as `"125.5/10000"`; shown as printed in German notation. The cockpit converts the notation only and computes no figure.
+   - **Alternative:** one field in the backend's form (`125.5/10000`, decimal point, no thousands separator), with that hint.
+6. **Entering a Jahresabrechnung.**
+   - **Proposal:** the full form of §50 by hand; „Zeilen aus dem Vorjahr übernehmen“ copies the previous year's confirmed statement's accounts, allocation keys, groups and classifications (no amounts) into a new draft, which the user completes. A CSV import and OCR stay out of scope (WF-OPEN-005).
+   - **Alternative:** the full form without the copy.
+7. **Words.**
+   - **Proposal:** the words of rule 13 and the status words of rules 2, 7 and 9; „Wohnung“ for the unit.
+   - **Alternative:** other wording given by the owner.
+8. **Texts and the ui-guide passage.**
+   - **Proposal:** the texts as written and the passage „Wie gebaut“ in ui-guide §6.10 of this pull request, with the owner's go here.
+   - **Alternative:** other wording given by the owner.
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-24)
+
+Questions 1–8 as proposed, with three additions (questions 4, 5 and 6). The project owner, verbatim:
+
+> Gelesen: die 13 Regeln, 9 Randfälle, Tests, Mutationen, die 8 Fragen und den §6.10-Abschnitt.
+>
+> **Entscheidung des Projektinhabers, 2026-12-24, zu #592 (VC-X-127, WEG): alle acht Fragen wie vorgeschlagen**, mit drei Ergänzungen.
+>
+> 1. **Aufteilungs-Editor:** wie vorgeschlagen, Jahresabrechnung und Sonderumlage wählbar; die Nur-Behalten-Regel aus #333/#409 endet mit Code-PR 3.
+> 2. **Code-PRs:** drei wie vorgeschlagen. **Start-Go für Code-PR 1 (WEGs, Mitgliedschaften, Wirtschaftspläne, Menüpunkt verborgen) hiermit**, Beginn nach Merge von #592. Code-PRs 2 und 3 mit eigenem Go.
+> 3. **Steuerliche Bedeutung:** wie vorgeschlagen, nicht in diesem Bereich; `purpose` mit „Zweck laut Beschluss, keine steuerliche Einordnung.“
+> 4. **Vorschläge:** wie vorgeschlagen im Aufteilungs-Editor. Ergänzung: Die Rückfrage zeigt die Zahlen des Backends und die Herkunft („aus dem Wirtschaftsplan vom …“ bzw. „aus der Jahresabrechnung …“); nichts aus dem Vorschlag steht in der URL; bei `AMBIGUOUS` wird nichts gefüllt, wie in Regel 11.
+> 5. **Miteigentumsanteil:** wie vorgeschlagen, zwei Felder in deutscher Schreibweise. Ergänzung: Die Rückfrage zeigt zusätzlich die gesendete Form („gesendet als 125.5/10000“), damit die Umrechnung sichtbar bleibt; Test dafür.
+> 6. **Jahresabrechnung erfassen:** wie vorgeschlagen, mit „Zeilen aus dem Vorjahr übernehmen“ ohne Beträge. Ergänzung: Der Entwurf nennt die Quelle der übernommenen Einordnung als „wie im Vorjahr“, wie Regel 7 es vorsieht; CSV und OCR bleiben WF-OPEN-005.
+> 7. **Wörter:** wie in Regel 13; „Wohnung“ für die Einheit.
+> 8. **Texte und ui-guide §6.10:** Go für den Abschnitt in der Fassung von 27a4cac. „vorgeschlagen“ im Kopf wird mit dem Merge zu „entschieden“.
+>
+> Zu meinem Punkt „Namen“ aus der Vorabnachricht: erledigt, da der PR nur das Cockpit betrifft und der Verwaltername allein im Browser aus den Parties erscheint; Hinweise, Prüfprotokolle und Exporte des Backends ändern sich nicht.
+>
+> Merge von #592 nach Einarbeitung und „Gut zum Merge“ der Review-Session.
+
+What this fixes for the code PRs:
+
+1. **Question 1:** rule 11 as written; the kept-only rule of #333 and #409 („Kaution und WEG bleiben, wie sie sind“) ends with code PR 3.
+2. **Question 2:** three code PRs as proposed. Code PR 1 (rules 1–6, 10, 12, 13; the menu entry not yet shown) has its go to start, beginning after the merge of this pull request; code PRs 2 and 3 each need their own go.
+3. **Question 3:** as proposed (rule 9's text for `purpose`).
+4. **Question 4, addition:** the Rückfrage of both proposals shows the figures exactly as the backend sends them and their origin: for the Hausgeld proposal „aus dem Wirtschaftsplan vom {Beschluss vom}“ (the plan named by the answer), for the settlement proposal „aus der Jahresabrechnung {Jahr} ({WEG})“. Nothing of a proposal is put in the URL, neither its figures nor its case. With `AMBIGUOUS` nothing is filled, as in rule 11. Test 10 covers the origin text and that the URL does not change by a proposal.
+5. **Question 5, addition:** the Rückfrage of „Mitgliedschaft hinzufügen“ shows beside the German notation the form sent: „gesendet als 125.5/10000“. Test 3 covers it.
+6. **Question 6, addition:** each line taken over by „Zeilen aus dem Vorjahr übernehmen“ shows its classification's source as „wie im Vorjahr“ (rule 7's source words). CSV import and OCR stay WF-OPEN-005. Test 6 covers it.
+7. **Question 7:** as proposed.
+8. **Question 8:** the ui-guide §6.10 passage in the version of 27a4cac, unchanged; its head reads „entschieden“ instead of „vorgeschlagen“ with this pull request.
+9. **The owner's point „Namen“:** settled, no rule changes: the pull request touches the cockpit only, and the Verwalter's name appears only in the browser, read from the Parties; the backend's flags, audit records and exports do not change.

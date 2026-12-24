@@ -469,6 +469,17 @@ Tabs: Mitgliedschaften, Wirtschaftsplan, Jahresabrechnung, Sonderumlagen.
 - Sonderumlage: Beschluss, Wohnungsanteil, Raten, Fälligkeiten, Verwendungen. Verwendungen sind Fachinformationen und erzeugen keine Bankbuchungen.
 - Überschneidungs-/Mitgliedschaftsfehler mit Datum und referenziertem Objekt zeigen.
 
+**Wie gebaut (entschieden, api-design §51A, Ergänzung vom 2026-12-24, VC-X-127; Go des Projektinhabers vom 2026-12-24 auf dem Spec-PR):**
+
+- Liste der WEGs mit Name, Verwalter, Beginn des Wirtschaftsjahrs und Status; Filter in der Adresse; ungültige WEGs nur auf Wunsch. „WEG anlegen“ mit Name, Verwalter (aktive Personen), Wirtschaftsjahr und Notizen.
+- Detail mit den Tabs Mitgliedschaften, Wirtschaftsplan, Jahresabrechnung, Sonderumlagen; bei mehreren Mitgliedschaften wählt „Wohnung“ über den Tabs, welche gezeigt wird (in der Adresse). „Kein WEG-Objekt“ neben einem Haus, nichts wird ausgeblendet.
+- Mitgliedschaft: Wohnung, Miteigentumsanteil wie gedruckt in deutscher Schreibweise, von, bis; „Mitgliedschaft beenden“ und „Ungültig setzen“ nennen, was die Mitgliedschaft hält, mit Links.
+- Wirtschaftsplan: gedruckte Gruppen, Beträge und Zeilen; die abgeleiteten Anteile „umlagefähig“ und „nicht umlagefähig“ mit Quelle; keine Korrektur, sondern ungültig setzen und neu erfassen; nie eine Buchung.
+- Jahresabrechnung: Entwurf über den vollständigen Inhalt bearbeiten; „Bestätigen“ trotz Hinweisen, mit „ersetzt die bestätigte Abrechnung“ als Korrektur; ungültig nur als Entwurf; ersetzte Abrechnungen bleiben lesbar. Der Abgleich zeigt bezahlt, tatsächlich und Differenz je Klasse, die nicht bezahlten Vorschüsse und den Ausgleich der Abrechnungsspitze getrennt.
+- Sonderumlage: Beschluss, Zweck laut Beschluss („keine steuerliche Einordnung“), Anteil, Raten mit gedeckt und überfällig, Zahlungen, Verwendungen („erzeugen keine Buchung“).
+- Befehle wie in Schritt F4 der Finanzierung (Rückfrage, If-Match, 412 behält den Entwurf, Pflichtgrund beim Ungültigsetzen). Nie „Löschen“.
+- In der Aufteilung einer Buchung sind „Jahresabrechnung“ (nur bestätigte, der Wohnung) und „Sonderumlage“ wählbar; „Hausgeld-Vorschlag“ und „Abrechnung ausgleichen“ füllen den Entwurf nach einer Rückfrage, nie bei einer bestätigten Buchung.
+
 ### 6.11 Steuern: Hinweise zur 15 %-Prüfung mit Hausgeld (VC-X-56, api-design §58M)
 
 Die Texte gelten, sobald das Cockpit die Steuerjahressicht und die 15 %-Prüfung zeigt; heute zeigt es beide noch nicht (Go des Projektinhabers für diese Texte, 2026-12-20). Je Hinweis ein Satz, was DE festgestellt hat, und ein Satz, was der Nutzer tun kann. Die Texte beraten nicht: Fragen zum Einzelfall gehen an die Kanzlei. Werte in geschweiften Klammern kommen aus `details` und werden nie im Browser berechnet (§5.2); Beträge in Beispielen sind erfunden.
