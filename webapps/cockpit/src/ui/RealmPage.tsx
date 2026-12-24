@@ -15,6 +15,7 @@ import { AppShell } from './AppShell';
 import { OverviewPage } from './OverviewPage';
 import { useRealms } from './RealmChoice';
 import { ErrorState, LoadingState, secondaryButtonClass } from './states';
+import { DepositsArea } from './deposits/DepositsArea';
 import { FinancingArea } from './financing/FinancingArea';
 import { ImportArea } from './imports/ImportArea';
 import { RentArea } from './rent/RentArea';
@@ -56,6 +57,9 @@ export function RealmPage(props: {
   readonly loanTab?: LoanTab | undefined;
   /** „Darlehen anlegen“ (`…/finanzierung/neu`). */
   readonly newLoan?: boolean | undefined;
+  /** A security deposit (`…/kautionen/<depositId>`) and „Kaution anlegen“ (`…/kautionen/neu`; VC-X-125). */
+  readonly depositId?: string | undefined;
+  readonly newDeposit?: boolean | undefined;
   /** The URL's search part: the list's filters and page, the import's „Alle Zeilen“. */
   readonly search?: string;
   /** The URL's path: the focus moves to the page title when it changes (AppShell). */
@@ -107,6 +111,8 @@ function AreaContent(props: {
   readonly loanId?: string | undefined;
   readonly loanTab?: LoanTab | undefined;
   readonly newLoan?: boolean | undefined;
+  readonly depositId?: string | undefined;
+  readonly newDeposit?: boolean | undefined;
   readonly search?: string;
   readonly epoch: number;
   readonly health: HealthDto;
@@ -188,6 +194,18 @@ function AreaContent(props: {
           loanTab={props.loanTab}
           newLoan={props.newLoan === true}
           search={props.search ?? ''}
+        />
+      );
+    case 'kautionen':
+      return (
+        <DepositsArea
+          client={props.client}
+          realmId={props.realmId}
+          epoch={props.epoch}
+          depositId={props.depositId}
+          newDeposit={props.newDeposit === true}
+          search={props.search ?? ''}
+          readTenants={(signal) => listMreTenants(session, props.realmId, undefined, signal)}
         />
       );
   }

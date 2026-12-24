@@ -19,8 +19,12 @@ import { financingRefusalText } from './financing-labels';
 /** The hrefs a refusal's details link to (`transactionIds`, `loanIds`; rule 8). */
 export interface RefusalHrefs {
   readonly transaction: (transactionId: string) => string;
-  readonly loan: (loanId: string) => string;
+  /** Only where a refusal can name Loans (step F4). */
+  readonly loan?: (loanId: string) => string;
 }
+
+/** The text a refusal adds beyond the general one; the financing area's by default, the deposits' in „Kautionen“. */
+export type RefusalText = (error: unknown, what: string) => string | undefined;
 
 export const REASON_TEXTS: Readonly<Record<ReasonProblem, string>> = {
   REASON_MISSING: 'Ein Grund ist Pflicht.',
@@ -79,7 +83,8 @@ const idsIn = (error: ApiError, key: string): readonly string[] => {
 function RefusalLinks({ error, hrefs }: { readonly error: unknown; readonly hrefs: RefusalHrefs | undefined }) {
   if (hrefs === undefined || !(error instanceof ApiError) || error.status !== 409) return null;
   const transactions = idsIn(error, 'transactionIds');
-  const loans = idsIn(error, 'loanIds');
+  const loan = hrefs.loan;
+  const loans = loan === undefined ? [] : idsIn(error, 'loanIds');
   if (transactions.length === 0 && loans.length === 0) return null;
   return (
     <ul aria-label="Betroffene Einträge" className="mt-2 flex flex-col gap-1">
@@ -90,7 +95,7 @@ function RefusalLinks({ error, hrefs }: { readonly error: unknown; readonly href
       ))}
       {loans.map((id) => (
         <li key={id}>
-          <Link href={hrefs.loan(id)}>{`Darlehen ${id.slice(0, 8)}`}</Link>
+          <Link href={loan?.(id) ?? ''}>{`Darlehen ${id.slice(0, 8)}`}</Link>
         </li>
       ))}
     </ul>
@@ -103,6 +108,7 @@ export function CommandAnswer<A extends string>(props: {
   /** „Nicht ungültig gesetzt“, „Nicht abgeschlossen“, … */
   readonly what: string;
   readonly hrefs?: RefusalHrefs;
+  readonly refusalText?: RefusalText;
   readonly onReload: () => void;
 }) {
   const { stage } = props;
@@ -132,7 +138,7 @@ export function CommandAnswer<A extends string>(props: {
       </div>
     );
   }
-  const text = financingRefusalText(stage.error, props.what);
+  const text = (props.refusalText ?? financingRefusalText)(stage.error, props.what);
   return (
     <div ref={box} tabIndex={-1}>
       <ErrorState error={stage.error}>
@@ -191,6 +197,7 @@ export function VoidAction(props: {
   readonly send: (reason: string) => Promise<boolean>;
   readonly onSettled: () => void;
   readonly hrefs?: RefusalHrefs;
+  readonly refusalText?: RefusalText;
   /** Every refusal, for what the view shows beyond this action (the later entry of rule 4, once the list is read again). */
   readonly onRefused?: (error: unknown) => void;
 }) {
@@ -210,7 +217,13 @@ export function VoidAction(props: {
   });
   const { stage } = command;
   const answer = (
-    <CommandAnswer stage={stage} what="Nicht ungültig gesetzt" onReload={props.onSettled} {...(props.hrefs === undefined ? {} : { hrefs: props.hrefs })} />
+    <CommandAnswer
+      stage={stage}
+      what="Nicht ungültig gesetzt"
+      onReload={props.onSettled}
+      {...(props.hrefs === undefined ? {} : { hrefs: props.hrefs })}
+      {...(props.refusalText === undefined ? {} : { refusalText: props.refusalText })}
+    />
   );
   if (!open) {
     return (

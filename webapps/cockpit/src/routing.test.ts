@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   AREAS,
+  depositPath,
+  MENU_AREAS,
+  newDepositPath,
   areaPath,
   createRealmLock,
   forwardedPath,
@@ -41,8 +44,22 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
   });
 
   it('the navigation is the overview, the three P0 areas, „Mieter“ and „Objekte“ after „Mieten“ (§37.10) and Finanzierung, the first P1 area, done with F1 (ui-guide.md §3.1, #409); „Mietabgleich“ is „Mieten“ (§37.10)', () => {
-    expect(AREAS.map((area) => area.label)).toEqual(['Übersicht', 'Buchungen', 'Import', 'Mieten', 'Mieter', 'Objekte', 'Finanzierung']);
-    expect(AREAS.map((area) => area.segment)).toEqual(['', 'buchungen', 'import', 'mieten', 'mieter', 'objekte', 'finanzierung']);
+    expect(MENU_AREAS.map((area) => area.label)).toEqual(['Übersicht', 'Buchungen', 'Import', 'Mieten', 'Mieter', 'Objekte', 'Finanzierung']);
+    expect(MENU_AREAS.map((area) => area.segment)).toEqual(['', 'buchungen', 'import', 'mieten', 'mieter', 'objekte', 'finanzierung']);
+  });
+
+  it('„Kautionen“ comes after „Finanzierung“ and answers its paths, but is not in the menu yet (VC-X-125 rule 1, decided question 1)', () => {
+    expect(AREAS.map((area) => area.segment)).toEqual(['', 'buchungen', 'import', 'mieten', 'mieter', 'objekte', 'finanzierung', 'kautionen']);
+    const deposits = AREAS.find((area) => area.id === 'kautionen');
+    expect(deposits?.menu).toBe(false);
+    expect(MENU_AREAS.some((area) => area.id === 'kautionen')).toBe(false);
+    if (deposits === undefined) throw new Error('kautionen missing');
+    expect(parseRoute(`/cockpit/r/${REALM}/kautionen/neu`)).toEqual({ kind: 'area', realmId: REALM, area: deposits, newDeposit: true });
+    expect(parseRoute(depositPath(REALM, TX.toUpperCase()))).toEqual({ kind: 'area', realmId: REALM, area: deposits, depositId: TX });
+    expect(newDepositPath(REALM, 't 1')).toBe(`/cockpit/r/${REALM}/kautionen/neu?mieter=t%201`);
+    for (const path of [`/cockpit/r/${REALM}/kautionen/${TX}/x`, `/cockpit/r/${REALM}/kautionen/abc`, `/cockpit/r/${REALM}/kautionen/neu/x`]) {
+      expect(parseRoute(path), path).toEqual({ kind: 'notFound' });
+    }
   });
 
   it('anything else is not found, never another Realm', () => {
@@ -51,7 +68,6 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
       '/cockpit/r',
       '/cockpit/r/',
       `/cockpit/x/${REALM}/`,
-      `/cockpit/r/${REALM}/kautionen`,
       `/cockpit/r/${REALM}/buchungen/x`,
       `/cockpit/r/${REALM}/buchungen/${TX}/splits`,
       `/cockpit/r/${REALM}/import/${TX}/review-items`,
@@ -83,6 +99,7 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
       `/cockpit/r/${REALM}/finanzierung/${TX}/konditionen/x`,
       `/cockpit/r/${REALM}/finanzierung/termin/64b7f0c2a1b2c3d4e5f60720/2026030100`,
       `/cockpit/r/${REALM}/buchungen/neu`,
+      `/cockpit/r/${REALM}/kaution`,
       `/cockpit/r/${REALM}/buchungen/${TX}/konditionen`,
       `/cockpit/r/${REALM}/${TX}`,
       `/cockpit/r/${REALM}//${TX}`,
@@ -90,7 +107,7 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
       '/cockpit/r/a%2Fb/',
       '/cockpit/r/../',
     ]) {
-      expect(parseRoute(path)).toEqual({ kind: 'notFound' });
+      expect(parseRoute(path), path).toEqual({ kind: 'notFound' });
     }
   });
 });
@@ -203,7 +220,7 @@ describe('the Realm lock reloads the page (review of #322, hint 1)', () => {
   it('counter-check: the document Realm, the choice and a page not found never reload', () => {
     const lock = createRealmLock();
     let reloads = 0;
-    for (const path of [`/cockpit/r/${REALM}/`, '/cockpit/', `/cockpit/r/${OTHER}/kautionen`, `/cockpit/r/${REALM}/buchungen/${TX}`]) {
+    for (const path of [`/cockpit/r/${REALM}/`, '/cockpit/', `/cockpit/r/${OTHER}/kaution`, `/cockpit/r/${REALM}/buchungen/${TX}`]) {
       realmSwitchEffect(realmSwitching(parseRoute(path), lock), () => (reloads += 1))();
     }
     realmSwitchEffect(realmSwitching(undefined, lock), () => (reloads += 1))();
@@ -231,7 +248,7 @@ describe('the setup pages of a Realm (Issue #365): sub-pages of the overview, no
       `/cockpit/r/${REALM}/einrichtung/Konto`,
       `/cockpit/r/${REALM}/buchungen/einrichtung/konto`,
     ]) {
-      expect(parseRoute(path)).toEqual({ kind: 'notFound' });
+      expect(parseRoute(path), path).toEqual({ kind: 'notFound' });
     }
   });
 });

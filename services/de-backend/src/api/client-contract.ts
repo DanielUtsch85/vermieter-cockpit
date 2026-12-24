@@ -16,6 +16,13 @@ import type { createBody as createBalanceStatementBody, toDebtDto, toPaymentsDto
 import type { createBody as createLoanTermsBody, toDto as toLoanTermsDto, toProposalDto, toScheduleDto } from './loan-terms.js';
 import type { amendBody as amendLoanBody, closeBody as closeLoanBody, createBody as createLoanBody, toDto as toLoanDto, voidBody } from './loans.js';
 import type { createBody as createPartyBody, toDto as toPartyDto } from './parties.js';
+import type {
+  amendBody as amendDepositBody,
+  closeBody as closeDepositBody,
+  createBody as createDepositBody,
+  toDto as toSecurityDepositDto,
+  voidBody as voidDepositBody,
+} from './security-deposits.js';
 import type { linkBody, toDto as toPropertyReferenceDto } from './property-references.js';
 import type { amendMrePropertyBody } from './mre-properties.js';
 import type { sendRentNoticeBody } from './mre-rent-notices.js';
@@ -183,6 +190,21 @@ export type AmendLoanInputDto = Omit<z.input<typeof amendLoanBody>, 'principalOr
 export type CloseLoanInputDto = z.input<typeof closeLoanBody>;
 
 export type VoidInputDto = z.input<typeof voidBody>;
+
+/**
+ * A security deposit as `GET /security-deposits`, `GET /security-deposits/{id}` and every command answer it (api-design.md
+ * §47.1, §47.3, §47.4; the cockpit's area „Kautionen“, VC-X-125 rule 7). `cash` only on the single read, `mre` only with
+ * `checkMre=true`.
+ */
+export type SecurityDepositDto = Wire<ReturnType<typeof toSecurityDepositDto>>;
+/** The body of `POST /security-deposits` (§47.1). */
+export type CreateSecurityDepositInputDto = z.input<typeof createDepositBody>;
+/** The body of `POST /security-deposits/{id}/amend` (§47.1), without the fixed `mreTenantId`. */
+export type AmendSecurityDepositInputDto = Omit<z.input<typeof amendDepositBody>, 'mreTenantId'>;
+/** The body of `POST /security-deposits/{id}/close` (§47.4). */
+export type CloseSecurityDepositInputDto = z.input<typeof closeDepositBody>;
+/** The body of `POST /security-deposits/{id}/void` (§47.1): the reason, 1–500 characters. */
+export type VoidSecurityDepositInputDto = z.input<typeof voidDepositBody>;
 /** `GET /loans/{id}/schedule` (api-design.md §41.4): the plan derived from the terms, rebased on the booked payments. */
 export type LoanScheduleDto = Wire<ReturnType<typeof toScheduleDto>>;
 /** One entry of the plan (§41.4), with its flags (`BOOKED_SPLIT_DIFFERS_FROM_PLAN`, §58O question 12 (c)). */

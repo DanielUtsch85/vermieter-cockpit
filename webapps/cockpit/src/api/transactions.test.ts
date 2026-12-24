@@ -257,6 +257,7 @@ describe('integration gate: steps 2 to 4 call only routes of the pinned inventor
         !setup.has(`${method} ${path}`) &&
         !financing(path) &&
         !path.startsWith('/api/v1/exports') &&
+        !path.startsWith('/api/v1/security-deposits') &&
         !path.startsWith('/api/v1/mre-properties') &&
         !path.startsWith('/api/v1/mre-rent-notices') &&
         !path.startsWith('/api/v1/mre-tenants') &&

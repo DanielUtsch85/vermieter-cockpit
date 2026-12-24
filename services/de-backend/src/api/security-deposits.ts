@@ -38,7 +38,7 @@ const uuid = zod3.transform(z.string().regex(RESOURCE_ID), (id) => id.toLowerCas
 const mreTenantId = z.string().regex(MRE_EXTERNAL_ID);
 
 /** Data-model §26's fields that P5-D1 dropped or P5-D2 derives: unknown keys, refused as any other (§47.1). */
-const createBody = z
+export const createBody = z
   .object({
     mreTenantId,
     expectedAmount: money.optional(),
@@ -57,7 +57,7 @@ const createBody = z
 /** Fixed after creation (§47.1): named in an amend, it is `400 NOT_AMENDABLE`, not an unknown key. */
 const FIXED = ['mreTenantId'] as const;
 
-const amendBody = z
+export const amendBody = z
   .object({
     expectedAmount: money.optional(),
     holdingFinancialAccountId: uuid.nullable().optional(),
@@ -76,9 +76,9 @@ const amendBody = z
     }
   });
 
-const voidBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
+export const voidBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
 
-const closeBody = z
+export const closeBody = z
   .object({
     closingDate: businessDate,
     reason: z.enum(DEPOSIT_CLOSING_REASONS),

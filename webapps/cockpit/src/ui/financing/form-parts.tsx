@@ -108,14 +108,19 @@ export function CommandRefusal(props: {
   readonly retryText: string;
   readonly sending: boolean;
   readonly onRetry: () => void;
+  /** The area's own texts (the deposits' in „Kautionen“); the financing area's by default. */
+  readonly refusalText?: (error: unknown, what: string) => string | undefined;
+  /** Below the text: what the refusal links to (an existing deposit). */
+  readonly children?: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => box.current?.focus(), [props.refusal]);
-  const text = financingRefusalText(props.refusal.error, props.what);
+  const text = (props.refusalText ?? financingRefusalText)(props.refusal.error, props.what);
   return (
     <div ref={box} tabIndex={-1}>
       <ErrorState error={props.refusal.error}>
         {text !== undefined && <p className="mt-2">{text}</p>}
+        {props.children}
         {props.refusal.retry && (
           <div className="mt-3 flex flex-wrap items-center gap-4">
             <p>{props.retryText}</p>
