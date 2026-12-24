@@ -8,7 +8,7 @@ Part of the API design, split out of [`api-design.md`](../api-design.md) (Etappe
 | [§50](#50-weg-annual-statement-jahresabrechnung-vc-6-03-implemented-migration-0042) | WEG Annual Statement (Jahresabrechnung) (VC-6-03, implemented: migration 0042) |
 | [§51](#51-weg-statement-ledger-effects-vc-6-04-implemented-migration-0043) | WEG Statement Ledger Effects (VC-6-04, implemented: migration 0043) |
 | [§51A](#51a-weg-special-assessment-sonderumlage-vc-6-05-implemented-migration-0044) | WEG Special Assessment (Sonderumlage) (VC-6-05, implemented: migration 0044) |
-| [§51A, amendment of 2026-12-24](#amendment-of-2026-12-24-the-cockpits-area-weg-vc-x-127-specified-no-migration) | The cockpit's area „WEG“ (VC-X-127, specified) |
+| [§51A, amendment of 2026-12-24](#amendment-of-2026-12-24-the-cockpits-area-weg-vc-x-127-decided-no-migration) | The cockpit's area „WEG“ (VC-X-127, decided) |
 
 ---
 
@@ -624,9 +624,9 @@ PUT  /api/v1/transactions/{id}/splits                     (wegSpecialAssessmentI
 
 ---
 
-## Amendment of 2026-12-24: the cockpit's area „WEG“ (VC-X-127, specified: no migration)
+## Amendment of 2026-12-24: the cockpit's area „WEG“ (VC-X-127, decided: no migration)
 
-**Status:** specified, open questions pending (questions 1–8, below). No code before the project owner has decided them; each code PR starts with his go. A cockpit specification: the backend of §49 to §51A is built and unchanged; this section says how the cockpit offers it as the P1 area „WEG“ (ui-guide §3, row „WEG | WEG, Mitgliedschaften, Wirtschaftsplan, Jahresabrechnung, Sonderumlagen | P1“; §6.10). The passage for `docs/development/ui-guide.md` §6.10 („Wie gebaut“) is part of this pull request and needs the project owner's go here (question 8).
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-24: questions 1–8 as proposed, with three additions to questions 4, 5 and 6, and the go for the ui-guide §6.10 passage in the version of 27a4cac; below). Three code PRs as question 2, each starting with the owner's go: code PR 1 (WEGs, memberships, Wirtschaftspläne, the menu entry hidden) has its go, beginning after the merge of this specification; code PRs 2 and 3 each need their own. A cockpit specification: the backend of §49 to §51A is built and unchanged; this section says how the cockpit offers it as the P1 area „WEG“ (ui-guide §3, row „WEG | WEG, Mitgliedschaften, Wirtschaftsplan, Jahresabrechnung, Sonderumlagen | P1“; §6.10). The passage for `docs/development/ui-guide.md` §6.10 („Wie gebaut“) is part of this pull request and needs the project owner's go here (question 8).
 
 **What it adds:** in the cockpit only: the area „WEG“ with the list of WEGs, a WEG's detail with the tabs Mitgliedschaften, Wirtschaftsplan, Jahresabrechnung and Sonderumlagen; creating, correcting and voiding a WEG; adding, correcting, ending and voiding a membership; entering and voiding a Wirtschaftsplan; entering, replacing, confirming, superseding and voiding a Jahresabrechnung and reading its comparison; entering, correcting, voiding a Sonderumlage and recording its uses; in a booking's split editor, choosing a Jahresabrechnung or Sonderumlage and applying the Hausgeld and settlement proposals. **Unchanged guarantees:** every route, field, status, flag and error answer of §49–§51A (only the type contract `client-contract.ts` gains the WEG types by exporting the existing schemas and DTO functions, which Issue #409 allows: „Keine Backend-Änderung außer `export` für Typen“); no figure is computed in the cockpit (the derived plan components, the statement's sums and flags, the comparison, the proposals, `paid`, `outstanding`, `covered` and `overdue` come from the backend, ui-guide §12); a Wirtschaftsplan never creates a booking and a use never creates one (ui-guide §6.10); nothing is deleted (void and append; a confirmed statement is superseded, never voided); the tax meaning of reserve withdrawals and of uses (`GET …/tax-meaning`, taxation.md §58B) and the texts of ui-guide §6.11 stay with the tax year and are **not** part of this area (question 3); Realm isolation.
 
@@ -770,3 +770,36 @@ With the code, one line under "Added" in `CHANGELOG.md`: Das Cockpit hat den Ber
 8. **Texts and the ui-guide passage.**
    - **Proposal:** the texts as written and the passage „Wie gebaut“ in ui-guide §6.10 of this pull request, with the owner's go here.
    - **Alternative:** other wording given by the owner.
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-24)
+
+Questions 1–8 as proposed, with three additions (questions 4, 5 and 6). The project owner, verbatim:
+
+> Gelesen: die 13 Regeln, 9 Randfälle, Tests, Mutationen, die 8 Fragen und den §6.10-Abschnitt.
+>
+> **Entscheidung des Projektinhabers, 2026-12-24, zu #592 (VC-X-127, WEG): alle acht Fragen wie vorgeschlagen**, mit drei Ergänzungen.
+>
+> 1. **Aufteilungs-Editor:** wie vorgeschlagen, Jahresabrechnung und Sonderumlage wählbar; die Nur-Behalten-Regel aus #333/#409 endet mit Code-PR 3.
+> 2. **Code-PRs:** drei wie vorgeschlagen. **Start-Go für Code-PR 1 (WEGs, Mitgliedschaften, Wirtschaftspläne, Menüpunkt verborgen) hiermit**, Beginn nach Merge von #592. Code-PRs 2 und 3 mit eigenem Go.
+> 3. **Steuerliche Bedeutung:** wie vorgeschlagen, nicht in diesem Bereich; `purpose` mit „Zweck laut Beschluss, keine steuerliche Einordnung.“
+> 4. **Vorschläge:** wie vorgeschlagen im Aufteilungs-Editor. Ergänzung: Die Rückfrage zeigt die Zahlen des Backends und die Herkunft („aus dem Wirtschaftsplan vom …“ bzw. „aus der Jahresabrechnung …“); nichts aus dem Vorschlag steht in der URL; bei `AMBIGUOUS` wird nichts gefüllt, wie in Regel 11.
+> 5. **Miteigentumsanteil:** wie vorgeschlagen, zwei Felder in deutscher Schreibweise. Ergänzung: Die Rückfrage zeigt zusätzlich die gesendete Form („gesendet als 125.5/10000“), damit die Umrechnung sichtbar bleibt; Test dafür.
+> 6. **Jahresabrechnung erfassen:** wie vorgeschlagen, mit „Zeilen aus dem Vorjahr übernehmen“ ohne Beträge. Ergänzung: Der Entwurf nennt die Quelle der übernommenen Einordnung als „wie im Vorjahr“, wie Regel 7 es vorsieht; CSV und OCR bleiben WF-OPEN-005.
+> 7. **Wörter:** wie in Regel 13; „Wohnung“ für die Einheit.
+> 8. **Texte und ui-guide §6.10:** Go für den Abschnitt in der Fassung von 27a4cac. „vorgeschlagen“ im Kopf wird mit dem Merge zu „entschieden“.
+>
+> Zu meinem Punkt „Namen“ aus der Vorabnachricht: erledigt, da der PR nur das Cockpit betrifft und der Verwaltername allein im Browser aus den Parties erscheint; Hinweise, Prüfprotokolle und Exporte des Backends ändern sich nicht.
+>
+> Merge von #592 nach Einarbeitung und „Gut zum Merge“ der Review-Session.
+
+What this fixes for the code PRs:
+
+1. **Question 1:** rule 11 as written; the kept-only rule of #333 and #409 („Kaution und WEG bleiben, wie sie sind“) ends with code PR 3.
+2. **Question 2:** three code PRs as proposed. Code PR 1 (rules 1–6, 10, 12, 13; the menu entry not yet shown) has its go to start, beginning after the merge of this pull request; code PRs 2 and 3 each need their own go.
+3. **Question 3:** as proposed (rule 9's text for `purpose`).
+4. **Question 4, addition:** the Rückfrage of both proposals shows the figures exactly as the backend sends them and their origin: for the Hausgeld proposal „aus dem Wirtschaftsplan vom {Beschluss vom}“ (the plan named by the answer), for the settlement proposal „aus der Jahresabrechnung {Jahr} ({WEG})“. Nothing of a proposal is put in the URL, neither its figures nor its case. With `AMBIGUOUS` nothing is filled, as in rule 11. Test 10 covers the origin text and that the URL does not change by a proposal.
+5. **Question 5, addition:** the Rückfrage of „Mitgliedschaft hinzufügen“ shows beside the German notation the form sent: „gesendet als 125.5/10000“. Test 3 covers it.
+6. **Question 6, addition:** each line taken over by „Zeilen aus dem Vorjahr übernehmen“ shows its classification's source as „wie im Vorjahr“ (rule 7's source words). CSV import and OCR stay WF-OPEN-005. Test 6 covers it.
+7. **Question 7:** as proposed.
+8. **Question 8:** the ui-guide §6.10 passage in the version of 27a4cac, unchanged; its head reads „entschieden“ instead of „vorgeschlagen“ with this pull request.
+9. **The owner's point „Namen“:** settled, no rule changes: the pull request touches the cockpit only, and the Verwalter's name appears only in the browser, read from the Parties; the backend's flags, audit records and exports do not change.

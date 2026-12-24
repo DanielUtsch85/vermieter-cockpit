@@ -469,7 +469,7 @@ Tabs: Mitgliedschaften, Wirtschaftsplan, Jahresabrechnung, Sonderumlagen.
 - Sonderumlage: Beschluss, Wohnungsanteil, Raten, Fälligkeiten, Verwendungen. Verwendungen sind Fachinformationen und erzeugen keine Bankbuchungen.
 - Überschneidungs-/Mitgliedschaftsfehler mit Datum und referenziertem Objekt zeigen.
 
-**Wie gebaut (vorgeschlagen, api-design §51A, Ergänzung vom 2026-12-24, VC-X-127; gilt mit dem Go des Projektinhabers auf dem Spec-PR):**
+**Wie gebaut (entschieden, api-design §51A, Ergänzung vom 2026-12-24, VC-X-127; Go des Projektinhabers vom 2026-12-24 auf dem Spec-PR):**
 
 - Liste der WEGs mit Name, Verwalter, Beginn des Wirtschaftsjahrs und Status; Filter in der Adresse; ungültige WEGs nur auf Wunsch. „WEG anlegen“ mit Name, Verwalter (aktive Personen), Wirtschaftsjahr und Notizen.
 - Detail mit den Tabs Mitgliedschaften, Wirtschaftsplan, Jahresabrechnung, Sonderumlagen; bei mehreren Mitgliedschaften wählt „Wohnung“ über den Tabs, welche gezeigt wird (in der Adresse). „Kein WEG-Objekt“ neben einem Haus, nichts wird ausgeblendet.
