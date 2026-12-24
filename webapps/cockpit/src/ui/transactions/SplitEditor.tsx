@@ -16,12 +16,13 @@ import {
   splitsEditable,
   toSplitsRequest,
   type DraftRow,
+  type SplitDirection,
 } from '../../transactions/split-draft';
 import { decimalToCents } from '../../transactions/split-amount';
 import { buttonClass, ErrorState, isRetryable, Notice, secondaryButtonClass } from '../states';
 import { TechnicalDetails, versionText } from '../technical';
 import { statusLabel } from './labels';
-import { loanSplitRefusalText, type References } from './references';
+import { depositSplitRefusalText, loanSplitRefusalText, type References } from './references';
 import { SplitConflict, type ConflictState } from './SplitConflict';
 import { ReferenceNotes, SplitRow, Totals } from './SplitRows';
 
@@ -100,7 +101,10 @@ export function SplitEditor(props: SplitEditorProps) {
   }, []);
 
   const currency = transaction.amount.currency;
-  const check = useMemo(() => checkDraft(rows, transaction.amount.amount), [rows, transaction.amount.amount]);
+  // VC-X-125 rule 6: with the Realm's deposits a deposit is chosen, for the categories its direction allows (§47.2).
+  const depositsFor: SplitDirection | undefined =
+    props.references.deposits !== undefined && (transaction.direction === 'INFLOW' || transaction.direction === 'OUTFLOW') ? transaction.direction : undefined;
+  const check = useMemo(() => checkDraft(rows, transaction.amount.amount, depositsFor), [rows, transaction.amount.amount, depositsFor]);
   const editable = splitsEditable(transaction.status);
   const bound = refusal?.bound ?? NO_BINDING;
   const blocked = sending || (conflict !== undefined && conflict.stage !== 'kept');
@@ -274,6 +278,7 @@ export function SplitEditor(props: SplitEditorProps) {
             problems={check.problems[index] ?? []}
             bound={bound}
             references={props.references}
+            {...(depositsFor === undefined ? {} : { depositsFor })}
             canRemove={rows.length > 1}
             onChange={(update) => change(row.key, update)}
             onRemove={() => restructure(removeRow(rows, row.key))}
@@ -336,7 +341,7 @@ const REASONS: Readonly<Record<string, string>> = {
 
 function ConflictReason({ error }: { readonly error: unknown }) {
   const reason = error instanceof ApiError ? error.details?.['reason'] : undefined;
-  const loan = loanSplitRefusalText(error);
+  const loan = loanSplitRefusalText(error) ?? depositSplitRefusalText(error);
   if (loan !== undefined) return <p className="mt-2">{loan}</p>;
   if (typeof reason !== 'string') return null;
   return <p className="mt-2">{Object.hasOwn(REASONS, reason) ? REASONS[reason] : `Grund ${reason}.`}</p>;
