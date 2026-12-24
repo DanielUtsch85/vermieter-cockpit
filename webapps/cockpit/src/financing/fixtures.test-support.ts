@@ -7,6 +7,7 @@ import type {
   RemainingDebtDto,
 } from '../api/loan-figures';
 import type { LoanLettingEndedProposalDto } from '../api/loan-reviews';
+import type { TaxConfirmationDto } from '../api/tax-confirmations';
 import type { AcquisitionDto, LoanAllocationSetDto, LoanDetailDto, LoanLettingEndedReviewDto, LoanTermsDto, PartyDto } from '../api/loans';
 import { PROPERTY, REALM_A, TX } from '../transactions/fixtures.test-support';
 
@@ -367,6 +368,35 @@ export function lettingEndedProposal(overrides: Partial<LoanLettingEndedProposal
       continuedDebt: { amount: '180000.00', currency: 'EUR' },
       ratio: '1/6',
     },
+    ...overrides,
+  };
+}
+
+/** Step F4, code PR 2 (rule 6): a tax confirmation of the set `SET`, ACTIVE, without an advisor. */
+export const CONFIRMATION = '27a54830-56bc-47de-a90f-91a2b3c4d5e6';
+
+export function taxConfirmation(overrides: Partial<TaxConfirmationDto> = {}): TaxConfirmationDto {
+  return {
+    confirmationId: CONFIRMATION,
+    loanId: LOAN,
+    allocationSetId: SET,
+    status: 'ACTIVE',
+    set: {
+      validFrom: '2026-02-01',
+      basis: 'PURCHASE_PRICE',
+      allocations: [
+        { propertyReferenceId: PROPERTY, share: '3/5', acquisitionId: ACQUISITION },
+        { propertyReferenceId: PROPERTY_2, share: '2/5', acquisitionId: null },
+      ],
+    },
+    reason: 'Schlüssel nach Kaufpreisen geprüft',
+    advisorPartyId: null,
+    confirmedAt: '2026-03-10T09:00:00.000Z',
+    confirmedBy: 'user-1',
+    withdrawnAt: null,
+    withdrawnBy: null,
+    withdrawReason: null,
+    version: 1,
     ...overrides,
   };
 }

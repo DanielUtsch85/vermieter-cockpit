@@ -134,6 +134,12 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   ['POST', '/api/v1/loans/:loanId/terms/:termsId/void'],
   ['POST', '/api/v1/loans/:loanId/allocations/:allocationSetId/void'],
   ['POST', '/api/v1/loans/:loanId/balance-statements/:statementId/void'],
+  // Step F4, code PR 2 (VC-X-124, rule 6): the tax confirmation of a multi-entry `PURCHASE_PRICE` set, read, recorded with
+  // an `Idempotency-Key` and withdrawn with `If-Match` (taxation.md §58E Part 3). All three are in the pinned inventory and
+  // unchanged since the pin; the backend only exports `confirmBody` of api/tax-statements.ts for types: the pin stays.
+  ['GET', '/api/v1/loans/:loanId/allocations/:allocationSetId/tax-confirmations'],
+  ['POST', '/api/v1/loans/:loanId/allocations/:allocationSetId/tax-confirmations'],
+  ['POST', '/api/v1/loans/:loanId/allocations/:allocationSetId/tax-confirmations/:confirmationId/withdraw'],
   // „Kautionen“, code PR 1 (VC-X-125; security-deposit.md amendment of 2026-12-23, rule 7): the seven routes of §47 but
   // `tax-meaning`. All are in the pinned inventory and unchanged since the pin; the backend only exports `createBody`,
   // `amendBody`, `closeBody` and `toDto` of api/security-deposits.ts for types: the pin stays.
