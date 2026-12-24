@@ -183,6 +183,21 @@ export function ReasonField(props: { readonly id: string; readonly value: string
   );
 }
 
+/** The words of a reason-only command: its button, the Rückfrage's „Ja, …“, while sending, and a refusal's lead. */
+export interface VoidLabels {
+  readonly open: string;
+  readonly confirm: string;
+  readonly sending: string;
+  readonly what: string;
+}
+
+const VOID_LABELS: VoidLabels = {
+  open: 'Ungültig setzen',
+  confirm: 'Ja, ungültig setzen',
+  sending: 'Wird ungültig gesetzt …',
+  what: 'Nicht ungültig gesetzt',
+};
+
 /**
  * „Ungültig setzen“ of one entry (rules 3–5): the button opens the reason in place, „Weiter“ the Rückfrage quoting it,
  * and only „Ja, ungültig setzen“ sends. After a `412` the reason stays; after the answer the view is read again.
@@ -200,7 +215,10 @@ export function VoidAction(props: {
   readonly refusalText?: RefusalText;
   /** Every refusal, for what the view shows beyond this action (the later entry of rule 4, once the list is read again). */
   readonly onRefused?: (error: unknown) => void;
+  /** The words of another reason-only command (rule 6: „Bestätigung zurückziehen“); „Ungültig setzen“ by default. */
+  readonly labels?: VoidLabels;
 }) {
+  const labels = props.labels ?? VOID_LABELS;
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [tried, setTried] = useState(false);
@@ -219,7 +237,7 @@ export function VoidAction(props: {
   const answer = (
     <CommandAnswer
       stage={stage}
-      what="Nicht ungültig gesetzt"
+      what={labels.what}
       onReload={props.onSettled}
       {...(props.hrefs === undefined ? {} : { hrefs: props.hrefs })}
       {...(props.refusalText === undefined ? {} : { refusalText: props.refusalText })}
@@ -231,7 +249,7 @@ export function VoidAction(props: {
         {answer}
         <div>
           <button type="button" className={secondaryButtonClass} onClick={() => setOpen(true)}>
-            Ungültig setzen
+            {labels.open}
           </button>
         </div>
       </div>
@@ -248,8 +266,8 @@ export function VoidAction(props: {
           id={`${props.id}-frage`}
           level={4}
           title={props.title}
-          confirmLabel="Ja, ungültig setzen"
-          sendingLabel="Wird ungültig gesetzt …"
+          confirmLabel={labels.confirm}
+          sendingLabel={labels.sending}
           sending={command.sending}
           disabled={false}
           onConfirm={() => command.run('void', () => props.send(trimmed))}

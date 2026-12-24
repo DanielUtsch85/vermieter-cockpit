@@ -181,6 +181,14 @@ const countIn = (details: Readonly<Record<string, unknown>> | undefined, key: st
 
 const bookings = (n: number) => (n === 1 ? 'einer Buchung' : `${n} Buchungen`);
 
+/** `NOTHING_TO_CONFIRM` by its `cause` (taxation.md §58E Part 3): why the set takes no tax confirmation. */
+const NOTHING_TO_CONFIRM: Readonly<Record<string, string>> = {
+  LOAN_VOID: 'Das Darlehen ist ungültig gesetzt; seine Zuordnungen brauchen keine steuerliche Bestätigung mehr.',
+  SET_VOID: 'Die Zuordnung ist inzwischen ungültig gesetzt und braucht keine steuerliche Bestätigung mehr.',
+  NOT_PURCHASE_PRICE: 'Nur eine Zuordnung nach Kaufpreisen braucht eine steuerliche Bestätigung.',
+  SINGLE_ENTRY: 'Eine Zuordnung zu einem einzigen Objekt braucht keine steuerliche Bestätigung.',
+};
+
 const CONFLICT_REASONS: Readonly<Record<string, (details: Readonly<Record<string, unknown>> | undefined) => string>> = {
   LOAN_NOT_ACTIVE: (d) =>
     `Das Darlehen ist nicht mehr aktiv (${typeof d?.['status'] === 'string' ? loanStatusLabel(d['status']).text : 'Status unbekannt'}) und nimmt nichts Neues mehr an. Bitte die Seite neu laden.`,
@@ -194,6 +202,13 @@ const CONFLICT_REASONS: Readonly<Record<string, (details: Readonly<Record<string
   SPLITS_AFTER_CLOSING: (d) =>
     `Nach dem Abschlusstag ist das Darlehen noch in ${bookings(countIn(d, 'transactionIds'))} zugeordnet. Ein späterer Abschlusstag oder zuerst diese Buchungen ändern.`,
   REMAINING_DEBT_NOT_ZERO: (d) => `Restschuld am Abschlusstag laut Buchungen: ${moneyIn(d, 'actual')}. Zurückgezahlt geht erst bei 0,00 €.`,
+  // Step F4, code PR 2 (rule 6, rule 8): the set takes no tax confirmation, by its `cause` (taxation.md §58E Part 3).
+  NOTHING_TO_CONFIRM: (d) => {
+    const cause = typeof d?.['cause'] === 'string' ? d['cause'] : '';
+    return Object.hasOwn(NOTHING_TO_CONFIRM, cause)
+      ? (NOTHING_TO_CONFIRM[cause] as string)
+      : `Diese Zuordnung braucht keine steuerliche Bestätigung (${cause === '' ? 'ohne Angabe' : cause}). Bitte die Seite neu laden.`;
+  },
 };
 
 /** The field errors of step F4's commands (§41.1, §41.7) beyond the general texts of error-text.ts. */

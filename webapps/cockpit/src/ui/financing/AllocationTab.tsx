@@ -94,6 +94,8 @@ export function AllocationTab(props: {
   readonly onVoided?: () => void;
   readonly newKey?: () => string;
   readonly intent?: AllocationIntent | undefined;
+  /** Step F4, rule 6: the tax confirmation below a set (the area decides for which sets; nothing for the others). */
+  readonly taxConfirmation?: (set: LoanAllocationSetDto) => ReactNode;
 }) {
   const { sets, properties, voidSet } = props;
   const voidable = props.loan.status === 'ACTIVE' && sets.status === 'success' ? lastValid(sets.data) : undefined;
@@ -129,6 +131,7 @@ export function AllocationTab(props: {
                 key={set.allocationSetId}
                 set={set}
                 properties={properties}
+                tax={props.taxConfirmation?.(set)}
                 action={
                   voidSet !== undefined && set.allocationSetId === voidable?.allocationSetId ? (
                     <VoidAction
@@ -184,10 +187,12 @@ export function AllocationTab(props: {
 function AllocationSet({
   set: s,
   properties,
+  tax,
   action,
 }: {
   readonly set: LoanAllocationSetDto;
   readonly properties: Loadable<PageDto<PropertyReferenceDto>>;
+  readonly tax?: ReactNode;
   readonly action?: ReactNode;
 }) {
   const headingId = `zuordnung-${s.allocationSetId}`;
@@ -239,6 +244,7 @@ function AllocationSet({
           </DataRow>
         )}
       </dl>
+      {tax}
       {action}
       <TechnicalDetails
         entries={[

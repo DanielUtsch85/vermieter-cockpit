@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { DeClient } from '../../api/client';
+import { newIdempotencyKey, type DeClient } from '../../api/client';
 import {
   createLoan,
   createLoanAllocation,
@@ -11,11 +11,13 @@ import {
   listLoans,
   listLoanTerms,
   listParties,
+  type LoanAllocationSetDto,
   type LoanRead,
 } from '../../api/loans';
 import { createBalanceStatement, getLoanPayments, getLoanSchedule, getRemainingDebt, listBalanceStatements } from '../../api/loan-figures';
 import { amendLoan, closeLoan, voidBalanceStatement, voidLoan, voidLoanAllocation, voidLoanTerms } from '../../api/loan-commands';
 import { getLettingEndedProposal } from '../../api/loan-reviews';
+import { confirmAllocationSet, listTaxConfirmations, withdrawTaxConfirmation } from '../../api/tax-confirmations';
 import { createParty } from '../../api/parties';
 import { listPropertyReferences } from '../../api/transactions';
 import { asOfSearch, readAsOf, readPlanYear, readYear, yearSearch } from '../../financing/figure-params';
@@ -30,11 +32,12 @@ import { LoanCreatePage } from './LoanCreate';
 import { LoanActions } from './LoanActions';
 import { LoanDetailView, LoanOverview, loanTitle } from './LoanDetail';
 import { LoanListView } from './LoanList';
-import type { FinancingNames } from './names';
+import { partiesOf, type FinancingNames } from './names';
 import { PaymentsTab } from './PaymentsTab';
 import { PlanTab } from './PlanTab';
 import { RemainingDebtSection, type PerPropertyRead } from './RemainingDebt';
 import { StatementsTab } from './StatementsTab';
+import { needsTaxConfirmation, TaxConfirmation } from './TaxConfirmation';
 import { TermsTab } from './TermsTab';
 
 /**
@@ -55,6 +58,9 @@ export const financingKeys = {
   payments: (realmId: string, epoch: number, loanId: string, year: string, perProperty: boolean) =>
     realmKey(realmId, epoch, 'loans', 'payments', loanId, year, perProperty),
   statements: (realmId: string, epoch: number, loanId: string) => realmKey(realmId, epoch, 'loans', 'statements', loanId),
+  /** Step F4, rule 6: the tax confirmations of one allocation set. */
+  taxConfirmations: (realmId: string, epoch: number, loanId: string, allocationSetId: string) =>
+    realmKey(realmId, epoch, 'loans', 'tax-confirmations', loanId, allocationSetId),
   /** Step F4: the Realm's `ACTIVE` Loans a close may name as successor (its own key: the list page's data is a page). */
   successors: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'loans', 'successors'),
   /** The Buchungen area's key (Issue #420 point 3): one read of the Realm's Parties for both areas. */
@@ -296,7 +302,9 @@ function ReviewsPart(props: AreaProps & { readonly loanId: string; readonly read
   );
 }
 
-function AllocationPart(props: AreaProps & { readonly loanId: string; readonly read: LoanRead; readonly intent: AllocationIntent | undefined }) {
+function AllocationPart(
+  props: AreaProps & { readonly loanId: string; readonly read: LoanRead; readonly intent: AllocationIntent | undefined; readonly names: FinancingNames },
+) {
   const queryClient = useQueryClient();
   const settle = useSettle(props);
   const key = financingKeys.allocations(props.realmId, props.epoch, props.loanId);
@@ -325,6 +333,32 @@ function AllocationPart(props: AreaProps & { readonly loanId: string; readonly r
       voidSet={(set, reason) => voidLoanAllocation(props.client, props.loanId, set, { reason })}
       onVoided={settle}
       {...(props.newKey === undefined ? {} : { newKey: props.newKey })}
+      // Rule 6: only a multi-entry `PURCHASE_PRICE` set; for every other set nothing is shown.
+      taxConfirmation={(set) => (needsTaxConfirmation(set) ? <TaxConfirmationPart {...props} set={set} /> : null)}
+    />
+  );
+}
+
+/** Step F4, rule 6: the confirmations of one set, read when the set is shown. */
+function TaxConfirmationPart(props: AreaProps & { readonly read: LoanRead; readonly names: FinancingNames; readonly set: LoanAllocationSetDto }) {
+  const settle = useSettle(props);
+  const { loanId } = props.read.loan;
+  const { allocationSetId } = props.set;
+  const confirmations = useQuery({
+    queryKey: financingKeys.taxConfirmations(props.realmId, props.epoch, loanId, allocationSetId),
+    queryFn: ({ signal }) => listTaxConfirmations(props.client, loanId, allocationSetId, signal),
+  });
+  return (
+    <TaxConfirmation
+      loan={props.read.loan}
+      set={props.set}
+      confirmations={confirmations}
+      onRetry={() => void confirmations.refetch()}
+      parties={partiesOf(props.names)}
+      confirm={(body, key) => confirmAllocationSet(props.client, loanId, allocationSetId, body, key)}
+      withdraw={(confirmation, reason) => withdrawTaxConfirmation(props.client, confirmation, { reason })}
+      onSettled={settle}
+      newKey={props.newKey ?? newIdempotencyKey}
     />
   );
 }

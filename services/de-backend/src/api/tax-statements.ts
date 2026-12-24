@@ -56,7 +56,8 @@ const uuid = z.string().regex(RESOURCE_ID);
 // §58Q: and OWNERSHIP_EXTENDED_TO_ECONOMIC_TRANSFER (Entscheidung des Projektinhabers, 2026-11-05, Frage 7).
 const kind = z.enum([...CHANGE_KINDS, ...PART_CHANGE_KINDS, OWNERSHIP_START_FLAG, OWNERSHIP_EXTENDED_FLAG]);
 const acknowledgeBody = z.object({ auditRecordId: uuid, kind: kind.optional(), expectedFingerprint: z.string().regex(FINGERPRINT), reason }).strict();
-const confirmBody = z.object({ reason, advisorPartyId: uuid.nullish() }).strict();
+// Exported for the client contract's type only (§41 amendment of 2026-12-23, step F4, rule 7).
+export const confirmBody = z.object({ reason, advisorPartyId: uuid.nullish() }).strict();
 const withdrawBody = z.object({ reason }).strict();
 const listQuery = z.object({
   status: zod3

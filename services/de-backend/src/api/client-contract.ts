@@ -24,6 +24,7 @@ import type {
   voidBody as voidDepositBody,
 } from './security-deposits.js';
 import type { linkBody, toDto as toPropertyReferenceDto } from './property-references.js';
+import type { confirmBody as createTaxConfirmationBody, confirmationDto } from './tax-statements.js';
 import type { amendMrePropertyBody } from './mre-properties.js';
 import type { sendRentNoticeBody } from './mre-rent-notices.js';
 import type { toMrePropertyDto } from './mre-property-dto.js';
@@ -190,6 +191,15 @@ export type AmendLoanInputDto = Omit<z.input<typeof amendLoanBody>, 'principalOr
 export type CloseLoanInputDto = z.input<typeof closeLoanBody>;
 
 export type VoidInputDto = z.input<typeof voidBody>;
+
+/**
+ * The tax confirmation of a multi-entry `PURCHASE_PRICE` allocation set (taxation.md §58E Part 3; §41 amendment of
+ * 2026-12-23, step F4, rule 6) as `GET …/tax-confirmations` lists it and every command answers it, and the body that
+ * records one (`POST …/tax-confirmations`; its withdraw takes the reason of `VoidInputDto`).
+ */
+export type TaxConfirmationDto = Wire<ReturnType<typeof confirmationDto>>;
+
+export type CreateTaxConfirmationInputDto = z.input<typeof createTaxConfirmationBody>;
 
 /**
  * A security deposit as `GET /security-deposits`, `GET /security-deposits/{id}` and every command answer it (api-design.md
