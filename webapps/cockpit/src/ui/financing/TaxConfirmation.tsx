@@ -79,8 +79,16 @@ function Confirmations(props: TaxConfirmationProps & { readonly items: readonly 
   const active = props.items.find((c) => c.status === 'ACTIVE');
   const earlier = props.items.filter((c) => c.status !== 'ACTIVE');
   const offered = active === undefined && props.set.status === 'VALID' && props.loan.status !== 'VOID';
+  // Rule 1, edge case 7: a `200` means „Bereits so erfasst.“. The re-read then shows the ACTIVE confirmation and the form
+  // disappears, so the message lives here, above the condition.
+  const [unchanged, setUnchanged] = useState(false);
   return (
     <>
+      {unchanged && (
+        <div role="status">
+          <Notice tone="info">Bereits so erfasst.</Notice>
+        </div>
+      )}
       {active === undefined ? (
         <p className="text-muted">Noch nicht steuerlich bestätigt.</p>
       ) : (
@@ -97,7 +105,7 @@ function Confirmations(props: TaxConfirmationProps & { readonly items: readonly 
           />
         </div>
       )}
-      {offered && <ConfirmForm {...props} />}
+      {offered && <ConfirmForm {...props} onUnchanged={setUnchanged} />}
       {earlier.length > 0 && (
         <div>
           <h5 className="font-semibold">Frühere Bestätigungen</h5>
@@ -117,13 +125,12 @@ function Confirmations(props: TaxConfirmationProps & { readonly items: readonly 
 }
 
 /** „Steuerlich bestätigen“: Grund (required), optional Steuerberater, the Rückfrage, one `Idempotency-Key` per intent. */
-function ConfirmForm(props: TaxConfirmationProps & { readonly nameOf: (partyId: string) => string }) {
+function ConfirmForm(props: TaxConfirmationProps & { readonly nameOf: (partyId: string) => string; readonly onUnchanged: (unchanged: boolean) => void }) {
   const id = `steuer-${props.set.allocationSetId}`;
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [advisor, setAdvisor] = useState('');
   const [tried, setTried] = useState(false);
-  const [unchanged, setUnchanged] = useState(false);
   const step = useConfirmStep<'confirm'>();
   const command = useIntentCommand({
     run: props.confirm,
@@ -134,7 +141,7 @@ function ConfirmForm(props: TaxConfirmationProps & { readonly nameOf: (partyId: 
       setReason('');
       setAdvisor('');
       setTried(false);
-      setUnchanged(!answer.created);
+      props.onUnchanged(!answer.created);
       props.onSettled();
     },
     onRefused: () => {
@@ -157,18 +164,13 @@ function ConfirmForm(props: TaxConfirmationProps & { readonly nameOf: (partyId: 
   if (!open) {
     return (
       <div className="flex flex-col gap-3">
-        {unchanged && (
-          <div role="status">
-            <Notice tone="info">Bereits so erfasst.</Notice>
-          </div>
-        )}
         {refusal}
         <div>
           <button
             type="button"
             className={secondaryButtonClass}
             onClick={() => {
-              setUnchanged(false);
+              props.onUnchanged(false);
               setOpen(true);
             }}
           >

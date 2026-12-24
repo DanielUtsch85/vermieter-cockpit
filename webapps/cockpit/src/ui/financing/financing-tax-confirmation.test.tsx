@@ -163,21 +163,32 @@ describe('„Steuerlich bestätigen“ (rule 6, tests 1 and 7)', () => {
     expect(within(region()).getByText('Steuerlich bestätigt am 10.03.2026: Schlüssel nach Kaufpreisen geprüft')).toBeTruthy();
   });
 
-  it('an ACTIVE one already there (200): „Bereits so erfasst.“; NOTHING_TO_CONFIRM explains its cause', async () => {
+  it('an ACTIVE one already there (200): „Bereits so erfasst.“ stays next to the re-read ACTIVE confirmation', async () => {
     await allocations({
       [SETS_GET]: seq(() => json(200, { items: [byPrice()] })),
-      [confirmations(SET)]: seq(() => json(200, { items: [] })),
-      [CONFIRM]: [
-        () => json(200, taxConfirmation()),
-        () => envelope(409, 'CONFLICT', { reason: 'NOTHING_TO_CONFIRM', allocationSetId: SET, cause: 'SET_VOID' }),
-      ],
+      [confirmations(SET)]: seq(
+        () => json(200, { items: [] }),
+        () => json(200, { items: [taxConfirmation()] }),
+      ),
+      [CONFIRM]: [() => json(200, taxConfirmation())],
     });
     click('Steuerlich bestätigen');
     type('Grund', 'Geprüft');
     click('Weiter');
     click('Ja, steuerlich bestätigen');
     await settle();
-    expect(screen.getByText('Bereits so erfasst.')).toBeTruthy();
+    await settle();
+    expect(within(region()).getByText(/^Steuerlich bestätigt am /)).toBeTruthy();
+    expect(within(region()).queryByRole('button', { name: 'Steuerlich bestätigen' })).toBeNull();
+    expect(within(region()).getByText('Bereits so erfasst.')).toBeTruthy();
+  });
+
+  it('NOTHING_TO_CONFIRM explains its cause', async () => {
+    await allocations({
+      [SETS_GET]: seq(() => json(200, { items: [byPrice()] })),
+      [confirmations(SET)]: seq(() => json(200, { items: [] })),
+      [CONFIRM]: [() => envelope(409, 'CONFLICT', { reason: 'NOTHING_TO_CONFIRM', allocationSetId: SET, cause: 'SET_VOID' })],
+    });
     click('Steuerlich bestätigen');
     type('Grund', 'Geprüft');
     click('Weiter');
