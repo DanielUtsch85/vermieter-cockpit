@@ -30,23 +30,25 @@ describe('app shell (ui-guide.md §3.2)', () => {
   const transactions = AREAS[1];
   if (overview === undefined || transactions === undefined) throw new Error('areas missing');
 
-  it('shows the navigation (version 1 and Finanzierung, #409) with Realm links, the Realm and the session', () => {
+  it('shows the navigation (version 1, Finanzierung, #409, and Kautionen, VC-X-125) with Realm links, the Realm and the session', () => {
     const html = render(
       <AppShell realmId={REALM} realmName="Bestand Nord" area={transactions} email="admin1@example.com" access={null}>
         <p>Inhalt</p>
       </AppShell>,
     );
     for (const area of MENU_AREAS) expect(html).toContain(`>${area.label}</a>`);
-    // VC-X-125 decided question 1: „Kautionen“ gets its menu entry with its second code PR.
-    expect(html).not.toContain('>Kautionen</a>');
+    // VC-X-125 decided question 1: „Kautionen“ has its menu entry since its second code PR, after „Finanzierung“.
+    expect(html).toContain(`href="/cockpit/r/${REALM}/kautionen"`);
+    expect(html).toContain('>Kautionen</a>');
+    expect(html.indexOf('>Finanzierung</a>')).toBeLessThan(html.indexOf('>Kautionen</a>'));
     expect(html).toContain(`href="/cockpit/r/${REALM}/buchungen" aria-current="page"`);
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
     expect(html).toContain('Bestand Nord');
     expect(html).toContain('Angemeldet als admin1@example.com');
     expect(html).toContain('<h1 tabindex="-1" class="text-title font-semibold">Buchungen</h1>');
     expect(html).toContain(`href="/cockpit/r/${REALM}/finanzierung"`);
-    // The P1 areas after Finanzierung appear when they are done (ui-guide.md §3.1); Steuern and Investment are not planned.
-    for (const later of ['Kautionen', 'WEG', 'Personen', 'Erwerbe', 'Steuern', 'Investment']) expect(html).not.toContain(later);
+    // The P1 areas after Kautionen appear when they are done (ui-guide.md §3.1); Steuern and Investment are not planned.
+    for (const later of ['WEG', 'Personen', 'Erwerbe', 'Steuern', 'Investment']) expect(html).not.toContain(later);
   });
 
   it('a Realm page waits for the access check of DE before it shows content', () => {

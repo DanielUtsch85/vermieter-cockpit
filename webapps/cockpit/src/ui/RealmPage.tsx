@@ -136,7 +136,14 @@ function AreaContent(props: {
       );
     case 'buchungen':
       return (
-        <TransactionsArea client={props.client} realmId={props.realmId} epoch={props.epoch} transactionId={props.transactionId} search={props.search ?? ''} />
+        <TransactionsArea
+          client={props.client}
+          realmId={props.realmId}
+          epoch={props.epoch}
+          transactionId={props.transactionId}
+          search={props.search ?? ''}
+          readTenants={(signal) => listMreTenants(session, props.realmId, undefined, signal)}
+        />
       );
     case 'import':
       return <ImportArea client={props.client} realmId={props.realmId} epoch={props.epoch} importBatchId={props.importBatchId} search={props.search ?? ''} />;

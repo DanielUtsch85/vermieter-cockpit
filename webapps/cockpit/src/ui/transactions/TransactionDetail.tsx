@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { ApiError } from '../../api/errors';
 import type { TransactionRead, TransactionSplitDto } from '../../api/transactions';
 import { formatBusinessDate } from '../../format/dates';
-import { transactionPath } from '../../routing';
+import { depositPath, transactionPath } from '../../routing';
 import { DateText, MoneyText, TimestampText } from '../format';
 import type { Loadable } from '../RealmChoice';
 import { LoadingState, ReadProblem } from '../states';
@@ -11,7 +11,7 @@ import { Link } from '../Link';
 import { PageTitle } from '../PageTitle';
 import { TechnicalDetails, versionText } from '../technical';
 import { correctionRoleLabel, directionLabel, provenanceLabel } from './labels';
-import { accountName, categoryName, loanName, propertyName, type References } from './references';
+import { accountName, categoryName, depositName, loanName, propertyName, type References } from './references';
 import { StatusBadge } from './TransactionList';
 
 function Row({ label, children }: { readonly label: string; readonly children: ReactNode }) {
@@ -135,7 +135,7 @@ export function TransactionDetailView(props: {
         />
       </section>
       <CorrectionChain realmId={props.realmId} transaction={t} />
-      <Splits splits={read.data.transaction.splits} references={references} />
+      <Splits realmId={props.realmId} splits={read.data.transaction.splits} references={references} />
     </>
   );
 }
@@ -182,7 +182,7 @@ function CorrectionChain({ realmId, transaction: t }: { readonly realmId: string
 }
 
 /** The references a split names (api-design.md §33.2); each id with the name where the client has one. */
-function SplitReferences({ split, references }: { readonly split: TransactionSplitDto; readonly references: References }) {
+function SplitReferences({ realmId, split, references }: { readonly realmId: string; readonly split: TransactionSplitDto; readonly references: References }) {
   const entries: ReactNode[] = [];
   if (split.propertyReferenceId !== null) {
     entries.push(
@@ -199,8 +199,18 @@ function SplitReferences({ split, references }: { readonly split: TransactionSpl
       </li>,
     );
   }
+  // A deposit by its Tenant's name from MRE, linked to it in „Kautionen“ (VC-X-125 rule 6), the id in the `title`.
+  if (split.securityDepositId !== null) {
+    entries.push(
+      <li key="deposit">
+        Kaution:{' '}
+        <Link href={depositPath(realmId, split.securityDepositId)}>
+          <IdText name={depositName(references, split.securityDepositId)} id={split.securityDepositId} />
+        </Link>
+      </li>,
+    );
+  }
   const ids = [
-    ['deposit', 'Kaution', split.securityDepositId],
     ['statement', 'WEG-Jahresabrechnung', split.wegAnnualStatementId],
     ['assessment', 'Sonderumlage', split.wegSpecialAssessmentId],
   ] as const;
@@ -232,7 +242,15 @@ function Cell({ label, className = '', children }: { readonly label: string; rea
   );
 }
 
-function Splits({ splits, references }: { readonly splits: readonly TransactionSplitDto[]; readonly references: References }) {
+function Splits({
+  realmId,
+  splits,
+  references,
+}: {
+  readonly realmId: string;
+  readonly splits: readonly TransactionSplitDto[];
+  readonly references: References;
+}) {
   return (
     <section aria-labelledby="aufteilung" className="rounded-card border border-border bg-surface p-6">
       <h2 id="aufteilung" className="mb-2 text-section font-semibold">
@@ -276,7 +294,7 @@ function Splits({ splits, references }: { readonly splits: readonly TransactionS
                     <MoneyText money={split.amount} />
                   </Cell>
                   <Cell label="Bezug">
-                    <SplitReferences split={split} references={references} />
+                    <SplitReferences realmId={realmId} split={split} references={references} />
                   </Cell>
                   <Cell label="Beschreibung">{split.description ?? <span className="text-muted">Ohne Beschreibung</span>}</Cell>
                 </tr>

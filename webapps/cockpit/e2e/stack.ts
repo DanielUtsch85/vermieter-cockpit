@@ -67,6 +67,8 @@ export const LETTING_END_L = '2026-04-01';
 // Step F4 (VC-X-124): the Loan corrected, its last period voided, closed and a bank confirmation voided.
 export const CORRECTION_LENDER_NAME = 'E2E Korrekturbank eG';
 export const CORRECTION_CONTRACT = 'E2E-KORR-001';
+// Kautionen code PR 2 (VC-X-125, test 7): the Tenant of Realm D, whose deposit the browser creates, links and closes.
+export const DEPOSIT_TENANT_NAME = 'E2E Kautionsmieterin';
 
 export interface Realm {
   readonly id: string;
@@ -96,6 +98,11 @@ export interface Seed {
   /** The Realm of the F4 walk (VC-X-124): a Loan with two periods and one bank confirmation, no booking (administrator: `admin`). */
   readonly realmK: Realm;
   readonly loanK: string;
+  /** The Realm of the Kautionen walk (VC-X-125): an MRE Tenant with a deposit in MRE, none in DE, and two open bookings. */
+  readonly realmD: Realm;
+  readonly tenantD: string;
+  readonly receiptD: string;
+  readonly repaymentD: string;
 }
 
 async function call(base: string, method: string, path: string, init: { token?: string; realm?: string; json?: unknown; form?: FormData } = {}) {
@@ -175,7 +182,71 @@ export async function seedStack(): Promise<Seed> {
   const { realmF, loanF, rateF } = await seedFigures(token, admin, realm);
   const { realmL, loanL } = await seedLettingEnded(token, admin, realm);
   const { realmK, loanK } = await seedCorrections(token, admin, realm);
-  return { run, password, admin, renter, realmA, realmB, realmW, tenantId: idOf(tenant, '_id'), realmF, loanF, rateF, realmL, loanL, realmK, loanK };
+  const deposits = await seedDeposits(token, admin, realm);
+  return {
+    run,
+    password,
+    admin,
+    renter,
+    realmA,
+    realmB,
+    realmW,
+    tenantId: idOf(tenant, '_id'),
+    realmF,
+    loanF,
+    rateF,
+    realmL,
+    loanL,
+    realmK,
+    loanK,
+    ...deposits,
+  };
+}
+
+/**
+ * Realm D of the Kautionen walk (VC-X-125; api-design.md §47 amendment of 2026-12-23, test 7): an MRE Tenant with 900,00
+ * „Kaution laut MRE“ and no deposit in DE, a Kautionskonto, and two unconfirmed bookings on it: the receipt of 900,00 on
+ * 01.03.2026 and the repayment of 900,00 on 30.09.2026. Made-up name and amounts, a published example IBAN.
+ */
+async function seedDeposits(
+  token: (address: string) => Promise<string>,
+  admin: string,
+  realm: (owner: string, name: string, members: unknown[]) => Promise<Realm>,
+): Promise<{ realmD: Realm; tenantD: string; receiptD: string; repaymentD: string }> {
+  const realmD = await realm(admin, `E2E Kautionen ${Date.now()}`, [{ name: 'Admin', email: admin, role: 'administrator', registered: true }]);
+  const inD = async (base: string, method: string, path: string, json?: unknown) =>
+    call(base, method, path, { json, token: await token(admin), realm: realmD.id });
+  const property = idOf(await inD(MRE, 'POST', '/properties', { type: 'apartment', name: 'E2E Kautionswohnung', surface: 40, price: 450 }), '_id');
+  const tenant = await inD(MRE, 'POST', '/tenants', {
+    name: DEPOSIT_TENANT_NAME,
+    beginDate: '01/03/2026',
+    endDate: '30/09/2026',
+    guaranty: 900,
+    properties: [{ propertyId: property, rent: 450, expenses: [] }],
+  });
+  const account = idOf(
+    await inD(DE, 'POST', '/financial-accounts', {
+      accountType: 'SECURITY_DEPOSIT',
+      displayName: 'E2E Kautionskonto D',
+      currency: 'EUR',
+      iban: 'DE12500105170648489890',
+    }),
+    'financialAccountId',
+  );
+  const booking = async (direction: 'INFLOW' | 'OUTFLOW', bookingDate: string, description: string) =>
+    idOf(
+      await inD(DE, 'POST', '/transactions', {
+        financialAccountId: account,
+        amount: { amount: '900.00', currency: 'EUR' },
+        direction,
+        bookingDate,
+        description,
+      }),
+      'transactionId',
+    );
+  const receiptD = await booking('INFLOW', '2026-03-01', 'E2E Kaution Eingang (synthetisch)');
+  const repaymentD = await booking('OUTFLOW', '2026-09-30', 'E2E Kaution Rueckzahlung (synthetisch)');
+  return { realmD, tenantD: idOf(tenant, '_id'), receiptD, repaymentD };
 }
 
 /**

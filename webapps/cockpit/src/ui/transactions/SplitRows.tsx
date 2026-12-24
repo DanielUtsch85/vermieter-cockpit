@@ -9,13 +9,24 @@ import {
   type ReferenceKind,
   type RowControl,
   type RowProblem,
+  type SplitDirection,
 } from '../../transactions/split-draft';
 import { describeFieldError } from '../error-text';
 import { MoneyText } from '../format';
 import { secondaryButtonClass } from '../states';
 import { IdText } from '../IdText';
 import { NoLinkedProperties } from '../setup/setup-links';
-import { categoryName, choosableLoans, loanChoiceText, loanName, propertyName, type References } from './references';
+import {
+  categoryName,
+  choosableDeposits,
+  choosableLoans,
+  depositChoiceText,
+  depositName,
+  loanChoiceText,
+  loanName,
+  propertyName,
+  type References,
+} from './references';
 
 /**
  * The rows of a split set and their sum (ui-guide.md §6.4): shared by the split editor (step 3) and the replacement's
@@ -35,6 +46,8 @@ export const AMOUNT_TEXTS: Readonly<Record<RowProblem, string>> = {
   PROPERTY_MISSING: 'Objekt wählen.',
   LOAN_MISSING: 'Darlehen wählen.',
   LOAN_CATEGORY: 'Ein Darlehen passt nur zu den Kategorien Darlehenszinsen und Darlehenstilgung.',
+  DEPOSIT_MISSING: 'Kaution wählen.',
+  DEPOSIT_CATEGORY: 'Eine Kaution passt nur zur Kategorie Kaution (Ein- und Ausgang) und zu Kautionszinsen (nur Eingang).',
 };
 
 /** The problems each row control shows; the amount control shows every other one (split-amount.ts). */
@@ -42,6 +55,7 @@ const CONTROL_PROBLEMS: Readonly<Partial<Record<RowControl, readonly RowProblem[
   category: ['CATEGORY_MISSING'],
   property: ['PROPERTY_MISSING'],
   loan: ['LOAN_MISSING', 'LOAN_CATEGORY'],
+  deposit: ['DEPOSIT_MISSING', 'DEPOSIT_CATEGORY'],
 };
 const NOT_AMOUNT: readonly RowProblem[] = Object.values(CONTROL_PROBLEMS).flat();
 
@@ -110,6 +124,11 @@ export function SplitRow(props: {
    * Loan keeps its choice, so it can be changed or removed, and a refusal names the direction.
    */
   readonly loansOffered?: boolean;
+  /**
+   * The Transaction's direction where a deposit can be chosen (the split editor with the Realm's deposits, VC-X-125 rule
+   * 6); undefined elsewhere, where a stored deposit is kept, never chosen anew.
+   */
+  readonly depositsFor?: SplitDirection;
   readonly canRemove: boolean;
   readonly onChange: (update: (row: DraftRow) => DraftRow) => void;
   readonly onRemove: () => void;
@@ -130,6 +149,8 @@ export function SplitRow(props: {
   const loansChoosable = references.loans !== undefined;
   const offerLoan = loansChoosable && (props.loansOffered !== false || reference.kind === 'loan');
   const loans = choosableLoans(references);
+  const depositsChoosable = props.depositsFor !== undefined && references.deposits !== undefined;
+  const deposits = choosableDeposits(references);
 
   return (
     <fieldset className="grid gap-3 rounded-card border border-border p-4 md:grid-cols-2">
@@ -173,9 +194,9 @@ export function SplitRow(props: {
           onChange={(event) => props.onChange((r) => withReferenceKind(r, event.target.value as ReferenceKind))}
           {...aria}
         >
-          {referenceKinds(row, offerLoan).map((kind) => (
+          {referenceKinds(row, offerLoan, depositsChoosable ? props.depositsFor : undefined).map((kind) => (
             <option key={kind} value={kind}>
-              {kind === 'loan' && loansChoosable ? 'Darlehen' : REFERENCE_LABELS[kind]}
+              {kind === 'loan' && loansChoosable ? 'Darlehen' : kind === 'securityDeposit' && depositsChoosable ? 'Kaution' : REFERENCE_LABELS[kind]}
             </option>
           ))}
         </select>
@@ -229,9 +250,38 @@ export function SplitRow(props: {
       {reference.kind === 'loan' && loansChoosable && references.loans?.status === 'success' && loans.length === 0 && (
         <p className="text-label text-muted md:col-span-2">Im Bestand gibt es kein wählbares Darlehen; Darlehen entstehen im Bereich „Finanzierung“.</p>
       )}
-      {reference.kind !== 'none' && reference.kind !== 'property' && !(reference.kind === 'loan' && loansChoosable) && (
-        <KeptReference idPrefix={prefix} index={index} reference={reference} references={references} bound={props.bound} />
+      {reference.kind === 'securityDeposit' &&
+        depositsChoosable &&
+        field('deposit', 'Kaution', (aria) => (
+          <select
+            id={prefix + controlId(index, 'deposit')}
+            value={reference.securityDepositId}
+            className={inputClass}
+            onChange={(event) => props.onChange((r) => ({ ...r, reference: { kind: 'securityDeposit', securityDepositId: event.target.value } }))}
+            {...aria}
+          >
+            <option value="">Kaution wählen</option>
+            {deposits.map((deposit) => (
+              <option key={deposit.securityDepositId} value={deposit.securityDepositId}>
+                {depositChoiceText(deposit, references)}
+              </option>
+            ))}
+            {reference.securityDepositId !== '' && !deposits.some((d) => d.securityDepositId === reference.securityDepositId) && (
+              <option value={reference.securityDepositId}>
+                {depositName(references, reference.securityDepositId) ?? `Kaution ${reference.securityDepositId}`}
+              </option>
+            )}
+          </select>
+        ))}
+      {reference.kind === 'securityDeposit' && depositsChoosable && references.deposits?.status === 'success' && deposits.length === 0 && (
+        <p className="text-label text-muted md:col-span-2">Im Bestand gibt es keine laufende Kaution; Kautionen entstehen im Bereich „Kautionen“.</p>
       )}
+      {reference.kind !== 'none' &&
+        reference.kind !== 'property' &&
+        !(reference.kind === 'loan' && loansChoosable) &&
+        !(reference.kind === 'securityDeposit' && depositsChoosable) && (
+          <KeptReference idPrefix={prefix} index={index} reference={reference} references={references} bound={props.bound} />
+        )}
       {field('description', 'Beschreibung (optional)', (aria) => (
         <input
           id={prefix + controlId(index, 'description')}
@@ -321,6 +371,7 @@ export function ReferenceNotes({ references }: { readonly references: References
     ['Objekte', references.properties],
     ['Kategorien', references.categories],
     ...(references.loans === undefined ? [] : ([['Darlehen', references.loans]] as const)),
+    ...(references.deposits === undefined ? [] : ([['Kautionen', references.deposits]] as const)),
   ] as const;
   for (const [label, list] of lists) {
     if (list.status === 'pending') notes.push(`${label} werden geladen …`);

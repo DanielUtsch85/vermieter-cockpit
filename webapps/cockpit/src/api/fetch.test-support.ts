@@ -83,6 +83,8 @@ function defaultAnswer(key: string): (() => Response) | undefined {
   if (key === 'GET /api/v1/loans') return () => json(200, { items: [], page: 1, pageSize: 200, total: 0 });
   // Issue #420: the lender's name of a Loan; unscripted, the Realm has no Parties (the Loan is named without one).
   if (key === 'GET /api/v1/parties') return () => json(200, { items: [], page: 1, pageSize: 200, total: 0 });
+  // VC-X-125 rule 6: the split editor reads the Realm's deposits; unscripted, the Realm has none.
+  if (key === 'GET /api/v1/security-deposits') return () => json(200, { items: [], page: 1, pageSize: 200, total: 0 });
   const rent = RENT_OF_TRANSACTION.exec(key);
   if (rent === null) return undefined;
   const coverage: TransactionRentCoverageDto = {
