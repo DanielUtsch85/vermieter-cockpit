@@ -26,7 +26,7 @@ const sent = (calls: Call[], route: string) =>
     key: call.headers.get('idempotency-key'),
     body: JSON.parse(call.body ?? 'null') as unknown,
   }));
-const many = (body: unknown, n = 6) => Array.from({ length: n }, () => () => json(200, body));
+const many = (body: unknown, n = 12) => Array.from({ length: n }, () => () => json(200, body));
 
 beforeEach(() => window.history.pushState(null, '', '/'));
 afterEach(cleanup);
