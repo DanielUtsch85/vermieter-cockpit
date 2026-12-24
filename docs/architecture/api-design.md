@@ -514,7 +514,7 @@ Four of them also send the **same** `ETag` for different bodies of different que
 
 - **The cockpit:** none. It already sends `cache: 'no-store'` and so no conditional request; its `If-Match` reads the same `ETag`.
 - **Other clients:** a client that sent `If-None-Match` now gets `200` with the body where it got `304`; a browser or proxy no longer keeps API answers.
-- **`express-behaviour-unchanged.test.ts`:** its golden file gains `cache-control: no-store` on every recorded answer; the conditional GETs on `/health/live` keep their `304`, those on `/api/v1/health` (under `/api/v1`) change from `304` to `200`. That file records the behaviour Express 4 had (VC-X-66) and changes only explicitly: the code PR re-records it and names every changed line.
+- **`express-behaviour-unchanged.test.ts`:** its golden file gains `cache-control: no-store` on every recorded answer; the conditional GETs on `/health/live` keep their `304`, the four on `/api/v1/health` (under `/api/v1`) that answer `304` today (own tag, `*`, strong form, `HEAD`) change to `200`. That file records the behaviour Express 4 had (VC-X-66) and changes only explicitly: the code PR re-records it and names every changed line.
 
 ### Tests the implementation needs
 
@@ -568,7 +568,7 @@ Questions 1–3 as proposed. The project owner (chat, verbatim):
 >
 > **Code-PR VC-X-126: Go.** Backend-only, klein; er kann zwischen oder parallel zu den Cockpit-PRs laufen. Die goldene Datei `before-vc-x-66.json` wird neu aufgezeichnet, und der PR-Text nennt jede geänderte Zeile.
 
-Recorded in the rules above: rule 2 (every `GET` and `HEAD` under `/api/v1`, the `fresh` middleware; `/health/live` and `/health/ready` outside `/api/v1` keep their `304`), rule 4 (a new read needs no entry), test 1 and mutation 2 (the middleware checked over the inventory), and the golden file (only `cache-control: no-store` on the routes outside `/api/v1`). `GET /api/v1/health` lies under `/api/v1` and so gives up its `304` by question 1; its two conditional lines in the golden file change from `304` to `200`, and the code pull request names them.
+Recorded in the rules above: rule 2 (every `GET` and `HEAD` under `/api/v1`, the `fresh` middleware; `/health/live` and `/health/ready` outside `/api/v1` keep their `304`), rule 4 (a new read needs no entry), test 1 and mutation 2 (the middleware checked over the inventory), and the golden file (only `cache-control: no-store` on the routes outside `/api/v1`). `GET /api/v1/health` lies under `/api/v1` and so gives up its `304` by question 1; its four conditional lines in the golden file that answer `304` today (`If-None-Match` with its own tag, with `*` and with the strong form of the tag, and `HEAD` with its own tag) change to `200`, and the code pull request names them; the fifth (`If-None-Match: W/"x"`) answers `200` already.
 
 ---
 
