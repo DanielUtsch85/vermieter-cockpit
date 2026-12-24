@@ -26,6 +26,7 @@ import {
 import { Money, type BusinessDate } from '../shared/index.js';
 import { createApp } from './app.js';
 import { commandsWith, type CommandOverrides } from './app.test-support.js';
+import { conditionalReadAnswers } from './conditional-read.test-support.js';
 
 /** VC-3-01 HTTP contract (api-design.md §41.1). */
 const REALM = '64b0c0ffee0000000000000a';
@@ -364,6 +365,13 @@ describe('reads', () => {
     ]);
     expect((await call(base, 'GET', '/loans/x')).status).toBe(400);
     expect((await call(base, 'GET', `/loans/${BEN}`)).status).toBe(404);
+  });
+
+  it('VC-X-126 (§16.2 test 2): GET /loans/{id} (R1) answers If-None-Match (its tag, *) with 200, the body and the same ETag, also HEAD; no-store', async () => {
+    const base = await start({ loans: { get: async () => loan, reviews: async () => [] } });
+    const { first, answers, expected } = await conditionalReadAnswers((method, extra) => call(base, method, `/loans/${ID}`, undefined, extra));
+    expect(first.slice(1, 4)).toEqual([200, '"1"', 'no-store']);
+    expect(answers).toEqual(expected);
   });
 
   it('GET /loans: the filters and paging reach the read; unknown parameters are 400', async () => {

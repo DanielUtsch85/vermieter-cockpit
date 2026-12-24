@@ -24,6 +24,7 @@ import {
 import type { BusinessDate } from '../shared/index.js';
 import { createApp } from './app.js';
 import { commandsWith, type CommandOverrides } from './app.test-support.js';
+import { conditionalReadAnswers } from './conditional-read.test-support.js';
 
 /**
  * VC-8-01 HTTP contract of the DepreciationAsset (api-design.md §59): every 400 with its field code, the error mapping
@@ -479,6 +480,15 @@ describe('reads (§59)', () => {
     expect(await fields(await get(base, `/depreciation-assets/${ASSET}?year=20x6`))).toEqual([{ field: 'year', code: 'INVALID_FORMAT' }]);
     expect(await fields(await get(base, `/depreciation-assets/${ASSET}?yaer=2026`))).toEqual([{ field: 'yaer', code: 'INVALID_FORMAT' }]);
     expect(await fields(await get(base, '/depreciation-assets/x'))).toEqual([{ field: 'assetId', code: 'INVALID_FORMAT' }]);
+  });
+
+  it('VC-X-126 (§16.2 test 2): GET /depreciation-assets/{id} (R5) answers If-None-Match (its tag, *) with 200, the body and the same ETag, also HEAD; no-store', async () => {
+    const base = await start({ depreciationAssets: { get: async () => ({ asset, rate, methods }) } });
+    const { first, answers, expected } = await conditionalReadAnswers((method, extra) =>
+      fetch(`${base}/api/v1/depreciation-assets/${ASSET}`, { method, headers: { ...headers, ...extra } }),
+    );
+    expect(first.slice(1, 4)).toEqual([200, '"3"', 'no-store']);
+    expect(answers).toEqual(expected);
   });
 
   it('GET the per-property list: { items } with rates; ?status= as a comma list, ?year=; unknown parameters 400', async () => {

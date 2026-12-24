@@ -16,6 +16,7 @@ import {
 import { Money, type BusinessDate } from '../shared/index.js';
 import { createApp } from './app.js';
 import { commandsWith, type CommandOverrides } from './app.test-support.js';
+import { conditionalReadAnswers } from './conditional-read.test-support.js';
 
 /** VC-6-05 HTTP contract (api-design.md §51A). Figures are invented. */
 const REALM = '64b0c0ffee0000000000000c';
@@ -205,6 +206,15 @@ describe('§51A: the Sonderumlage', () => {
     });
     expect(res.status).toBe(status);
     expect(await errorOf(res)).toMatchObject({ code, details });
+  });
+
+  it('VC-X-126 (§16.2 test 2): GET /weg-special-assessments/{id} (R8) answers If-None-Match (its tag, *) with 200, the body and the same ETag, also HEAD; no-store', async () => {
+    const base = await start({ wegSpecialAssessments: { get: async () => assessment } });
+    const { first, answers, expected } = await conditionalReadAnswers((method, extra) =>
+      call(base, method, `/weg-special-assessments/${ASSESSMENT}`, undefined, extra),
+    );
+    expect(first.slice(1, 4)).toEqual([200, '"2"', 'no-store']);
+    expect(answers).toEqual(expected);
   });
 
   it('end: MEMBERSHIP_HAS_ASSESSMENTS → 409 with the assessment ids', async () => {
