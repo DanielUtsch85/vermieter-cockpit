@@ -4,6 +4,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
 import { commandsWith } from './api/app.test-support.js';
+import { conditional } from './api/conditional-read.test-support.js';
 import {
   amendDeposit,
   confirmTransaction,
@@ -348,12 +349,17 @@ describe.skipIf(databaseUrl === undefined)('SecurityDeposit (VC-5-01) end to end
     ]);
     // An unconfirmed instalment does not count yet.
     await pay(kaution, '2027-03-01', [{ amount: '800.00', code: 'SECURITY_DEPOSIT', deposit: true }], false);
-    let read = await json<Figures>(await A('GET', `/security-deposits/${deposit.securityDepositId}`), 200);
+    const first = await A('GET', `/security-deposits/${deposit.securityDepositId}`);
+    // VC-X-126 (§16.2 test 4): the tag of this read; the splits below leave it, and a read with it is no 304.
+    const etag = first.headers.get('etag') ?? '';
+    let read = await json<Figures>(first, 200);
     expect([read.received.amount, read.outstanding.amount, read.state]).toEqual(['800.00', '1600.00', 'PARTIALLY_RECEIVED']);
     expect(read.flags.map((f) => f.code)).toEqual(['RECEIVED_OUTSIDE_HOLDING_ACCOUNT']);
     await pay(kaution, '2027-04-01', [{ amount: '800.00', code: 'SECURITY_DEPOSIT', deposit: true }]);
     await pay(kaution, '2027-05-01', [{ amount: '800.00', code: 'SECURITY_DEPOSIT', deposit: true }]);
-    read = await json<Figures>(await A('GET', `/security-deposits/${deposit.securityDepositId}`), 200);
+    const again = await A('GET', `/security-deposits/${deposit.securityDepositId}`, undefined, conditional(etag));
+    expect([again.status, again.headers.get('etag'), again.headers.get('cache-control')]).toEqual([200, etag, 'no-store']);
+    read = await json<Figures>(again, 200);
     expect([read.received.amount, read.outstanding.amount, read.state]).toEqual(['2400.00', '0.00', 'RECEIVED']);
     expect(read.cash?.map((c) => [c.kind, c.amount.amount])).toEqual([
       ['RECEIPT', '800.00'],
