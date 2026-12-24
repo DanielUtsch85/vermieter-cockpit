@@ -29,6 +29,9 @@ import { databaseUrl, REALM_A, REALM_B, usePhase2App } from './phase-2-acceptanc
  * `lettingEnd` to every set of §41.3's reads: the record was written again the same way and differs only by
  * `,"lettingEnd":null` after each set's `useEvidence` and each property Loan's `outsideLettingShare` (4 answers; no set of
  * the fixture is wholly outside letting); the payments answer was kept as recorded (its `instalments` are removed above).
+ * VC-X-123 (§58T amendment of 2026-12-23) added `allocationRegime` to the Acquisition DTO: the record differs only by
+ * `,"allocationRegime":"BFH_CASE_LAW"` after `contractDate` in the three answers with ACQ1 (its contract of 2020), and
+ * its `/tax-rules` answer by the new rule `DE_LAND_BUILDING_ALLOCATION_REGIME` (`@1`, `@2`), every other rule unchanged.
  */
 const golden = join(dirname(fileURLToPath(import.meta.url)), 'query-parameters-golden', 'before-vc-x-61.json');
 const RECORD = process.env['VC_X61_RECORD_BEFORE'] === '1';

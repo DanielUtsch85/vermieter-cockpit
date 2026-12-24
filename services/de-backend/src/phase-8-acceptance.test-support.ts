@@ -37,6 +37,8 @@ import {
   createTaxClassification,
   createWeg,
   getAcquisition,
+  listAcquisitions,
+  listPropertyAcquisitions,
   getAnschaffungsnaheCheck,
   getTaxYearView,
   linkPropertyReference,
@@ -168,6 +170,9 @@ export function useAcc8(name: `${string}_e2e`) {
           acquisitions: {
             create: createAcquisition({ repository: acquisitions }),
             get: getAcquisition({ repository: acquisitions }),
+            // VC-X-123: both lists, for `allocationRegime` on every read of the Acquisition DTO.
+            list: listAcquisitions({ repository: acquisitions }),
+            listForPropertyReference: listPropertyAcquisitions({ repository: acquisitions, propertyReferences: propertyReferences.repository }),
             cancel: cancelAcquisition({ repository: acquisitions, now }),
             confirm: confirmAcquisition({ repository: acquisitions, now }),
             // §58N (VC-X-52): recording the transfer of economic ownership later.

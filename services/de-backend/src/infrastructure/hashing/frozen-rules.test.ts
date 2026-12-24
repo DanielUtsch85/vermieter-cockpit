@@ -3,6 +3,8 @@ import {
   DE_AFA_BUILDING_LINEAR_V1,
   DE_AFA_BUILDING_LINEAR_V2,
   DE_AFA_MOVABLE_LINEAR_V1,
+  DE_LAND_BUILDING_ALLOCATION_REGIME_V1,
+  DE_LAND_BUILDING_ALLOCATION_REGIME_V2,
   DE_LAND_BUILDING_PLAUSIBILITY_V1,
   ruleVersionHash,
 } from '../../domains/depreciation/index.js';
@@ -134,6 +136,10 @@ const PINNED: readonly (readonly [string, number, string])[] = [
   // legal tolerance; the change note in its `source`. The threshold itself is unchanged. Before: 7d8049fd…cef5 (the
   // counter-check below recomputes it).
   ['DE_LAND_BUILDING_PLAUSIBILITY', 1, 'eec408d299f26f190f9bd98904b426e438468fbc1d777188b77a47d7f4e23a2c'],
+  // §58T amendment of 2026-12-23 (VC-X-123; Entscheidung des Projektinhabers, 2026-12-23, question 1; the owner's go of
+  // 2026-12-24): the allocation regime by the contract date, both versions pinned. It decides no figure.
+  ['DE_LAND_BUILDING_ALLOCATION_REGIME', 1, '87d239b79d289b8ad9b3709bd8e2274bb9df6d30c37136de9af65c430674ed0b'],
+  ['DE_LAND_BUILDING_ALLOCATION_REGIME', 2, 'a3f840b6a78b35e1465acd2ac686d6653a7c0bd36690c775ccd39569f48072dc'],
 ];
 
 /** The change note VC-X-38 Part 2 added to `DE_ANSCHAFFUNGSNAHE@1`'s `source`. */
@@ -209,6 +215,23 @@ describe('the frozen rule versions (§60)', () => {
     expect(hash({ ...v, source: `${v.source} ` })).not.toBe(hash(v));
     expect(hash({ ...v, effectiveTo: '2040-01-01' as BusinessDate })).toBe(hash(v));
   });
+
+  it.each([
+    [DE_LAND_BUILDING_ALLOCATION_REGIME_V1, '87d239b79d289b8ad9b3709bd8e2274bb9df6d30c37136de9af65c430674ed0b', 'ESTG_6F'],
+    [DE_LAND_BUILDING_ALLOCATION_REGIME_V2, 'a3f840b6a78b35e1465acd2ac686d6653a7c0bd36690c775ccd39569f48072dc', 'BFH_CASE_LAW'],
+  ] as const)(
+    'counter-checks on a copy of the regime rule @%#(VC-X-123): the regime, effectiveFrom, legalBasis and source move the hash; effectiveTo does not',
+    (v, pinned, other) => {
+      const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
+      expect(hash(v)).toBe(pinned);
+      expect(hash({ ...v, parameters: { regime: other } })).not.toBe(pinned);
+      expect(hash({ ...v, effectiveFrom: '2026-12-22' as BusinessDate })).not.toBe(pinned);
+      expect(hash({ ...v, legalBasis: `${v.legalBasis} ` })).not.toBe(pinned);
+      expect(hash({ ...v, title: `${v.title} ` })).not.toBe(pinned);
+      expect(hash({ ...v, source: `${v.source} ` })).not.toBe(pinned);
+      expect(hash({ ...v, effectiveTo: '2040-01-01' as BusinessDate })).toBe(pinned);
+    },
+  );
 
   it('counter-checks on a copy of the building rule: shorterThanYears, title or legalBasis change the hash; effectiveTo does not', () => {
     const v = DE_AFA_BUILDING_LINEAR_V2;

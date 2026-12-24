@@ -4,7 +4,7 @@ import { continuousOwners } from '../ownership/index.js';
 import { yearOf } from './cash-timing.js';
 import type { TaxListItem, TaxMeaning } from './classification.js';
 import { distribute } from './distribution-82b.js';
-import { DISTRIBUTION_82B_PERIOD_DIFFERS, distributionPeriodFlags } from './distribution-period-flag.js';
+import { DISTRIBUTION_82B_PERIOD_DIFFERS, byKey, distributionPeriodFlags, type SourceKey } from './distribution-period-flag.js';
 import { testFingerprinter as fingerprinter } from './fingerprinter.test-support.js';
 import { TAXATION_RULE_VERSIONS } from './rules/versions.js';
 import { PHASE_7_DEPRECIATION } from './tax-year-depreciation.test-support.js';
@@ -212,5 +212,23 @@ describe('DISTRIBUTION_82B_PERIOD_DIFFERS (§58B amendment, VC-X-113)', () => {
     expect(differs.review.info.find((i) => i.code === DISTRIBUTION_82B_PERIOD_DIFFERS)).toEqual({ code: DISTRIBUTION_82B_PERIOD_DIFFERS, count: 1 });
     expect([differs.review.open, differs.review.final]).toEqual([same.review.open, same.review.final]);
     expect(flagIsOpen(DISTRIBUTION_82B_PERIOD_DIFFERS, { treatment: null, origin: 'DEFAULT', reviewState: 'SUGGESTED' })).toBe(false);
+  });
+});
+
+describe('the order of the source keys (§58B rule 1: type, then id, then position, `null` first)', () => {
+  // Review on #548, nit 1: through the flag a `null` and a number never meet on one type and id (the type fixes the
+  // position), so the `null`-first branch is checked on the comparator itself.
+  it('on one type and id, a `null` position sorts before every number, 0 and 1 included', () => {
+    const key = (sourcePosition: number | null): SourceKey => ({ sourceType: 'WEG_ASSESSMENT_USE', sourceId: sid(1), sourcePosition });
+    expect([key(2), key(null), key(1), key(0)].sort(byKey).map((k) => k.sourcePosition)).toEqual([null, 0, 1, 2]);
+    expect(byKey(key(null), key(1))).toBeLessThan(0);
+    expect(byKey(key(1), key(null))).toBeGreaterThan(0);
+    expect(byKey(key(null), key(null))).toBe(0);
+  });
+
+  it('type before id before position', () => {
+    const k = (sourceType: string, n: number, sourcePosition: number | null): SourceKey => ({ sourceType, sourceId: sid(n), sourcePosition });
+    const sorted = [k('WEG_ASSESSMENT_USE', 1, null), k('TRANSACTION_SPLIT', 2, 5), k('TRANSACTION_SPLIT', 1, 9), k('TRANSACTION_SPLIT', 1, null)].sort(byKey);
+    expect(sorted).toEqual([k('TRANSACTION_SPLIT', 1, null), k('TRANSACTION_SPLIT', 1, 9), k('TRANSACTION_SPLIT', 2, 5), k('WEG_ASSESSMENT_USE', 1, null)]);
   });
 });

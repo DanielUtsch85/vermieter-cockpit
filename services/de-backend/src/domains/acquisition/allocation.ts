@@ -70,6 +70,11 @@ export interface LandBuildingAllocation extends Omit<AllocationData, 'effectiveD
   readonly supersededById: string | null;
   readonly current: boolean;
   readonly createdAt: Date;
+  /**
+   * Derived: the `contractDate` of the allocation's Acquisition, read with it (§58T amendment of 2026-12-23, VC-X-123,
+   * rule 2). It selects the regime and never changes, since `contractDate` never does.
+   */
+  readonly contractDate: BusinessDate;
 }
 
 /** `part / total` as a §87 decimal string, rounded half-even to four places; for display only. */

@@ -671,6 +671,8 @@ The allocation must preserve provenance.
 
 A **movable part** (Kaufpreisanteil einer beweglichen Anlage, VC-X-114, api-design §59J) is a share of the price that the allocation assigns to the buyer's part of an existing separate asset, for example a fitted kitchen, with its remaining useful life in months. Land, building and the movable parts sum to the total exactly. The part lowers the building basis and gives the asset a **purchase part** (`PURCHASE_PART`): the buyers' own component of that asset, depreciated over the remaining useful life from the buyer's month of acquisition.
 
+The **allocation regime** (Aufteilungsregime, VC-X-123, api-design §58T amendment of 2026-12-23) says which law governs the allocation of an Acquisition, by its contract date only (§ 52 Abs. 14b EStG): `BFH_CASE_LAW` for a contract up to 2026-12-22, `ESTG_6F` (§ 6f EStG) for one from 2026-12-23. It is derived on read from the rule `DE_LAND_BUILDING_ALLOCATION_REGIME`, decides no figure and only adds two informative hints to the allocation.
+
 ---
 
 # 45. Lease Definition

@@ -8,7 +8,7 @@ import type { ViewFlag } from './tax-year-response.js';
  */
 export const DISTRIBUTION_82B_PERIOD_DIFFERS = 'DISTRIBUTION_82B_PERIOD_DIFFERS';
 
-interface SourceKey {
+export interface SourceKey {
   readonly sourceType: string;
   readonly sourceId: string;
   readonly sourcePosition: number | null;
@@ -17,8 +17,11 @@ interface SourceKey {
 const positionOf = (m: TaxListItem): number | null =>
   m.sourceType === 'WEG_RESERVE_WITHDRAWAL' || m.sourceType === 'WEG_ASSESSMENT_USE' || m.sourceType === 'WEG_STATEMENT_COST_LINE' ? m.sourcePosition : null;
 
-/** By `sourceType`, then `sourceId`, then `sourcePosition` (`null` first), as the view's items are keyed. */
-const byKey = (a: SourceKey, b: SourceKey): number =>
+/**
+ * By `sourceType`, then `sourceId`, then `sourcePosition` (`null` first), as the view's items are keyed. Exported for its
+ * own test (review on #548, nit 1): through the flag a `null` and a number never meet on one type and id.
+ */
+export const byKey = (a: SourceKey, b: SourceKey): number =>
   a.sourceType !== b.sourceType
     ? a.sourceType < b.sourceType
       ? -1

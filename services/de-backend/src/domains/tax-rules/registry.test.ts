@@ -24,7 +24,7 @@ import {
 import { TAX_RULES } from './index.js';
 
 /**
- * The registry of the backend (api-design.md §58, §59, §59B, §59E, §58T; P8-D11): the nine rules of both domains, none overlapping, each
+ * The registry of the backend (api-design.md §58, §59, §59B, §59E, §58T; P8-D11): the ten rules of both domains (DE_LAND_BUILDING_ALLOCATION_REGIME since VC-X-123), none overlapping, each
  * exported by its own domain; `DE_AFA_BUILDING_LINEAR@2` (today's rule, `@1` until VC-8-02) with its bands and
  * thresholds, and `@1` for 2006–2022 (§59A "The rule versions"), read from `TAX_RULES`.
  */
@@ -32,7 +32,7 @@ const day = (value: string) => value as BusinessDate;
 const today = day('2026-10-30');
 
 describe('TAX_RULES (§58, §59)', () => {
-  it('nine rules, none overlapping (DE_AFA_MOVABLE_LINEAR since VC-8-03, §59B; DE_CONSTRUCTION_PERIOD_INTEREST since VC-X-36, §59E; DE_LAND_BUILDING_PLAUSIBILITY since VC-X-44, §58T)', () => {
+  it('ten rules, none overlapping (DE_AFA_MOVABLE_LINEAR since VC-8-03, §59B; DE_CONSTRUCTION_PERIOD_INTEREST since VC-X-36, §59E; DE_LAND_BUILDING_PLAUSIBILITY since VC-X-44, §58T; DE_LAND_BUILDING_ALLOCATION_REGIME since VC-X-123, §58T amendment of 2026-12-23)', () => {
     expect(() => new RuleRegistry(TAX_RULES.codes().flatMap((code) => TAX_RULES.versions(code)))).not.toThrow();
     expect(TAX_RULES.codes()).toEqual([
       'DE_82B_DISTRIBUTION',
@@ -42,12 +42,13 @@ describe('TAX_RULES (§58, §59)', () => {
       CASH_TIMING,
       CATEGORY_DEFAULTS,
       'DE_CONSTRUCTION_PERIOD_INTEREST',
+      'DE_LAND_BUILDING_ALLOCATION_REGIME',
       'DE_LAND_BUILDING_PLAUSIBILITY',
       'DE_WEG_SPENDING',
     ]);
   });
 
-  it("Taxation's six versions and Depreciation's four, each from its domain's index, make up TAX_RULES: none twice, none left out", () => {
+  it("Taxation's six versions and Depreciation's six (the regime @1 and @2 since VC-X-123), each from its domain's index, make up TAX_RULES: none twice, none left out", () => {
     expect(TAXATION_RULE_VERSIONS.map(ruleKey).sort()).toEqual([
       'DE_82B_DISTRIBUTION@1',
       'DE_ANSCHAFFUNGSNAHE@1',
@@ -61,6 +62,8 @@ describe('TAX_RULES (§58, §59)', () => {
       'DE_AFA_BUILDING_LINEAR@2',
       'DE_AFA_MOVABLE_LINEAR@1',
       'DE_LAND_BUILDING_PLAUSIBILITY@1',
+      'DE_LAND_BUILDING_ALLOCATION_REGIME@1',
+      'DE_LAND_BUILDING_ALLOCATION_REGIME@2',
     ]);
     const registered = TAX_RULES.codes().flatMap((code) => TAX_RULES.versions(code));
     expect(registered.map(ruleKey).sort()).toEqual([...TAXATION_RULE_VERSIONS, ...DEPRECIATION_RULE_VERSIONS].map(ruleKey).sort());

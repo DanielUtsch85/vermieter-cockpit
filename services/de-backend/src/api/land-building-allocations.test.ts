@@ -38,6 +38,8 @@ const allocation: LandBuildingAllocation = {
   supersededById: null,
   current: true,
   createdAt: new Date('2026-10-26T15:00:00Z'),
+  // §58T amendment of 2026-12-23 (VC-X-123): the Acquisition's contract date, read with the allocation.
+  contractDate: '2026-07-01' as BusinessDate,
 };
 
 const admin: PrincipalVerifier = async (_auth, mreRealmId) => ({ email: 'anna@example.com', mreRealmId: mreRealmId ?? '', mreRole: 'administrator' });
@@ -84,6 +86,8 @@ describe('POST /api/v1/acquisitions/{id}/land-building-allocation', () => {
     expect(await res.json()).toEqual({
       allocationId: NEW,
       acquisitionId: ACQ,
+      // VC-X-123 (§58T amendment of 2026-12-23): additive, from the Acquisition's `contractDate` (before 2026-12-23).
+      allocationRegime: 'BFH_CASE_LAW',
       totalAllocableAmount: { amount: '330500.00', currency: 'EUR' },
       landAmount: { amount: '66100.00', currency: 'EUR' },
       buildingAmount: { amount: '264400.00', currency: 'EUR' },
