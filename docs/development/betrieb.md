@@ -271,6 +271,7 @@ Zum MRE-Gateway: Es erwartet die vollen Pfade und entfernt seine Präfixe selbst
 Weitere Punkte:
 
 - `/health/live` und `/health/ready` von DE werden nicht über den Proxy geroutet. Sie bleiben auf dem Loopback-Port `127.0.0.1:8090` des Hosts, wie in `docker-compose.yml`. `/health` über den Proxy ist der Health-Check des MRE-Gateways.
+- Caddy schreibt kein Zugriffsprotokoll (`deploy/caddy/Caddyfile` hat keine `log`-Direktive); wer eines einschaltet, muss Query-Strings ausnehmen oder maskieren, weil Anfragen an `/api/v1` Beträge als Parameter tragen (etwa der einsetzbare Erlös beim Vorschlag zur Zinsquote) und jede API-Antwort personenbezogene Daten enthält.
 - `/api/reset` des Gateways gibt es nur außerhalb von `NODE_ENV=production`. Der Stack setzt `production`, die Route existiert also nicht.
 - Das Gateway läuft mit `EXPOSE_FRONTENDS: 'true'` und liefert unter `/landlord` die Vermieteroberfläche von MRE aus (Abschnitt 9.1.2). Unter `/` und `/tenant` antwortet weiter nur das Gateway selbst mit `404`: Eine Mieteroberfläche gibt es im Stack nicht.
 - Die Oberfläche läuft als Dienst `cockpit-ui` in `docker-compose.proxy.yml` (Entscheidung des Projektinhabers, 2026-11-10, zu #319 F3 (a): „`cockpit-ui`-Dienst in `docker-compose.proxy.yml` mit gepinntem Caddy-Image, eigenem Dockerfile und Dependabot-Docker-Eintrag. Ohne ihn antwortet `/cockpit` produktiv weiter 502, der Dienst ist also sowieso Go-live-Voraussetzung.“). Abschnitt 9.1.1.
