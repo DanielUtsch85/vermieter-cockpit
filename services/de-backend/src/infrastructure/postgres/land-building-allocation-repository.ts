@@ -71,7 +71,11 @@ export class PostgresLandBuildingAllocationRepository implements LandBuildingAll
           if (idempotency !== undefined) {
             const claim = await claimIdempotencyKey(trx, ref, idempotency.fingerprint);
             if (claim.kind === 'CONFLICT') return { kind: 'IDEMPOTENCY_CONFLICT' };
-            if (claim.kind === 'REPLAY') return { kind: 'REPLAYED', allocation: fromSnapshot(claim.result) };
+            if (claim.kind === 'REPLAY') {
+              // The recorded answer, with its Acquisition's contract date read now (it never changes; VC-X-123 rule 2).
+              const replayed = fromSnapshot(claim.result);
+              return { kind: 'REPLAYED', allocation: { ...replayed, contractDate: await contractDateOf(trx, replayed.acquisitionId, allocation.mreRealmId) } };
+            }
           }
           // The serialising no-op of §27.2: cancel, confirm, cost and payment writes and other allocations wait here.
           const acquisition = await trx
@@ -241,6 +245,17 @@ export class PostgresLandBuildingAllocationRepository implements LandBuildingAll
   }
 }
 
+/** The `contractDate` of an Acquisition of the Realm (a recorded allocation names one that exists: the FK). */
+async function contractDateOf(trx: Transaction<Database>, acquisitionId: string, mreRealmId: string): Promise<BusinessDate> {
+  const row = await trx
+    .selectFrom('acquisition')
+    .select(sql<string>`to_char(contract_date, 'YYYY-MM-DD')`.as('contract_date'))
+    .where('id', '=', acquisitionId)
+    .where('mre_realm_id', '=', mreRealmId)
+    .executeTakeFirstOrThrow();
+  return row.contract_date as BusinessDate;
+}
+
 /** The Acquisition's allocations (or the one with `onlyId`), newest first, with the derived successor. */
 async function allocationsOf(trx: Transaction<Database>, acquisitionId: string, onlyId?: string): Promise<LandBuildingAllocation[]> {
   let query = trx
@@ -268,6 +283,10 @@ async function allocationsOf(trx: Transaction<Database>, acquisitionId: string, 
       'a.comparison_source_references',
       'a.deviation_reason',
       sql<string | null>`(SELECT s.id FROM land_building_allocation s WHERE s.supersedes_id = a.id)`.as('superseded_by_id'),
+      // §58T amendment of 2026-12-23 (VC-X-123): the Acquisition's contract date selects the regime (derived, rule 2).
+      sql<string>`(SELECT to_char(q.contract_date, 'YYYY-MM-DD') FROM acquisition q WHERE q.id = a.acquisition_id AND q.mre_realm_id = a.mre_realm_id)`.as(
+        'contract_date',
+      ),
     ])
     .where('a.acquisition_id', '=', acquisitionId);
   if (onlyId !== undefined) query = query.where('a.id', '=', onlyId);
@@ -301,6 +320,7 @@ async function allocationsOf(trx: Transaction<Database>, acquisitionId: string, 
       comparison: comparisonOf(row),
       deviationReason: row.deviation_reason,
       movableParts: partsOf.get(row.id) ?? [],
+      contractDate: row.contract_date as BusinessDate,
     };
   });
 }

@@ -311,6 +311,8 @@ export {
   MovablePartAssetRefusedError,
   ReviewStateNotAllowedError,
   allocationFlagsOf,
+  allocationRegimeHintsOf,
+  allocationRegimeOf,
   createLandBuildingAllocation,
   listLandBuildingAllocations,
 } from './land-building-allocations.js';

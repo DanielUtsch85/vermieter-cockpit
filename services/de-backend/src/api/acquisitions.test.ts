@@ -107,6 +107,8 @@ describe('POST /api/v1/acquisitions', () => {
       purchasePrice: { amount: '350000.00', currency: 'EUR' },
       acquiredShare: '1/2',
       contractDate: '2026-06-15',
+      // VC-X-123 (§58T amendment of 2026-12-23): additive, derived from `contractDate` (before 2026-12-23).
+      allocationRegime: 'BFH_CASE_LAW',
       economicTransferDate: null,
       landRegistryTransferDate: null,
       transferDate: '2026-06-15',

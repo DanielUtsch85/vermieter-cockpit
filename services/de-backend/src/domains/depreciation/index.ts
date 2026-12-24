@@ -148,6 +148,7 @@ export type { ItemComponent, ItemComponentRate, ItemOwner, ItemSourceView } from
 export { DEPRECIATION_RULE_VERSIONS } from './rules/versions.js';
 // §58T (VC-X-44): pinned on its own, decides no figure.
 export { DE_LAND_BUILDING_PLAUSIBILITY_V1 } from './rules/de-land-building-plausibility.js';
+export { DE_LAND_BUILDING_ALLOCATION_REGIME_V1, DE_LAND_BUILDING_ALLOCATION_REGIME_V2 } from './rules/de-land-building-allocation-regime.js';
 export { checkConfirmedReleases, namesConfirmedRelease, type ReleaseCheck, type ReleaseVerifier } from './release-check.js';
 export {
   germanAmount,

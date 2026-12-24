@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   ACQUISITION_STATUSES,
   checkBusinessDate,
+  allocationRegimeOf,
   formatShare,
   ownershipStart,
   parseShare,
@@ -352,6 +353,8 @@ export function toDto(a: Acquisition) {
     purchasePrice: { amount: a.purchasePrice.amount, currency: a.purchasePrice.currency },
     acquiredShare: formatShare(a.acquiredShare),
     contractDate: a.contractDate,
+    // §58T amendment of 2026-12-23 (VC-X-123, rule 2): `BFH_CASE_LAW` | `ESTG_6F` by `contractDate`, derived, never stored.
+    allocationRegime: allocationRegimeOf(a.contractDate),
     economicTransferDate: a.economicTransferDate,
     landRegistryTransferDate: a.landRegistryTransferDate,
     // §58N (b), §58Q: `transferDate` is `ownershipStart`, the day the buyers' Ownerships begin (the transfer once aligned).

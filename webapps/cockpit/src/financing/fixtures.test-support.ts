@@ -162,6 +162,8 @@ export function acquisition(overrides: Partial<AcquisitionDto> = {}): Acquisitio
     purchasePrice: { amount: '300000.00', currency: 'EUR' },
     acquiredShare: '1/1',
     contractDate: '2025-11-20',
+    // VC-X-123 (backend, api-design §58T amendment of 2026-12-23): derived from `contractDate`; the cockpit reads it nowhere.
+    allocationRegime: 'BFH_CASE_LAW',
     economicTransferDate: '2026-01-01',
     landRegistryTransferDate: null,
     transferDate: '2026-01-01',

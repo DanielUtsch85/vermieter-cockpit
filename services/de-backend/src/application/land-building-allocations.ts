@@ -1,13 +1,17 @@
 import {
   allocationFingerprint,
+  allocationRegimeHints,
+  allocationRegimeOn,
   plausibilityFlags,
   type AllocationData,
+  type AllocationRegime,
+  type AllocationRegimeHint,
   type PlausibilityFlag,
   type LandBuildingAllocation,
   type LandBuildingAllocationRepository,
 } from '../domains/acquisition/index.js';
 import { TAX_RULES } from '../domains/tax-rules/index.js';
-import type { RuleRegistry } from '../shared/index.js';
+import type { BusinessDate, RuleRegistry } from '../shared/index.js';
 import type { RealmPrincipal } from './access.js';
 import { AcquisitionCancelledError } from './acquisition-costs.js';
 import { DepreciationAssetNotFoundError } from './depreciation-assets.js';
@@ -115,4 +119,21 @@ export function listLandBuildingAllocations(deps: { readonly repository: LandBui
  */
 export function allocationFlagsOf(a: LandBuildingAllocation, registry: RuleRegistry = TAX_RULES): PlausibilityFlag[] {
   return plausibilityFlags({ ...a, comparison: a.comparison ?? null, deviationReason: a.deviationReason ?? null }, registry);
+}
+
+/**
+ * §58T amendment of 2026-12-23 (VC-X-123, rule 2): the allocation regime of an Acquisition by its `contractDate`
+ * (`DE_LAND_BUILDING_ALLOCATION_REGIME`), derived on read and never stored; also for a `CANCELLED` one.
+ */
+export function allocationRegimeOf(contractDate: BusinessDate, registry: RuleRegistry = TAX_RULES): AllocationRegime {
+  return allocationRegimeOn(registry, contractDate);
+}
+
+/**
+ * Rules 3 and 4: the two § 6f hints of one allocation, by its own data and its Acquisition's `contractDate`. Called only
+ * by §27.3's allocation DTO (and so by `export.json`), never through `allocationFlagsOf`: that list also reaches §59A's
+ * component, where an unknown code counts as open.
+ */
+export function allocationRegimeHintsOf(a: LandBuildingAllocation, registry: RuleRegistry = TAX_RULES): AllocationRegimeHint[] {
+  return allocationRegimeHints({ ...a, comparison: a.comparison ?? null, deviationReason: a.deviationReason ?? null }, a.contractDate, registry);
 }

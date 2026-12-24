@@ -12,6 +12,8 @@ import {
   REMAINING_LIFE_MIN_MONTHS,
   allocatedSum,
   allocationFlagsOf,
+  allocationRegimeHintsOf,
+  allocationRegimeOf,
   comparisonDeviation,
   comparisonLandShare,
   shareOf,
@@ -204,6 +206,8 @@ export function toDto(a: LandBuildingAllocation) {
   return {
     allocationId: a.id,
     acquisitionId: a.acquisitionId,
+    // §58T amendment of 2026-12-23 (VC-X-123, rule 2): the regime of the Acquisition's `contractDate`, derived.
+    allocationRegime: allocationRegimeOf(a.contractDate),
     totalAllocableAmount: a.totalAllocableAmount.toJSON(),
     landAmount: a.landAmount.toJSON(),
     buildingAmount: a.buildingAmount.toJSON(),
@@ -234,7 +238,9 @@ export function toDto(a: LandBuildingAllocation) {
             ...comparisonDeviation(a.landAmount.add(a.buildingAmount), a.landAmount, c),
           },
     deviationReason,
-    flags: allocationFlagsOf(a),
+    // Rule 4 (VC-X-123): §58T's flags, then the § 6f hints of their own function (never through `allocationFlagsOf`,
+    // which also feeds §59A's component). `export.json` builds each allocation with this DTO, so it carries both.
+    flags: [...allocationFlagsOf(a), ...allocationRegimeHintsOf(a)],
     // §59J (VC-X-114): `[]` on every allocation without parts.
     movableParts: (a.movableParts ?? []).map((p) => ({
       depreciationAssetId: p.depreciationAssetId,

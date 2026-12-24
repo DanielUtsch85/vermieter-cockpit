@@ -26,6 +26,9 @@ const RECORD = process.env['VC_X43_RECORD_BEFORE'] === '1';
 // VC-X-115 (0085, §58V amendment of 2026-12-22): `lettingEnd`, null on every set of the fixture (none is wholly outside
 // letting), on the sets, the property's Loans and the export, additive as the three of 0077.
 const NEW_KEYS = new Set(['outsideLetting', 'useEvidence', 'outsideLettingShare', 'lettingEnd']);
+// VC-X-123 (§58T amendment of 2026-12-23): `allocationRegime` on the export's Acquisitions, derived from `contractDate`;
+// removed where it is `BFH_CASE_LAW` (every Acquisition of the fixture has a contract before 2026-12-23) and counted.
+const NEW_REGIME = 'allocationRegime';
 
 const P1 = '0000a043-0000-4000-8000-000000000001';
 const P2 = '0000a043-0000-4000-8000-000000000002';
@@ -105,13 +108,13 @@ function withoutInstalments(body: unknown, seen: { count: number }): unknown {
   return rest;
 }
 
-/** Removes the new keys where they are `null`; counts them, so the test can show they were answered. */
+/** Removes the new keys where they are `null` (and `allocationRegime` where it is `BFH_CASE_LAW`); counts them, so the test can show they were answered. */
 function withoutNewNulls(value: unknown, seen: { count: number }): unknown {
   if (Array.isArray(value)) return value.map((x) => withoutNewNulls(x, seen));
   if (value !== null && typeof value === 'object') {
     return Object.fromEntries(
       Object.entries(value).flatMap(([k, x]) => {
-        if (NEW_KEYS.has(k) && x === null) {
+        if ((NEW_KEYS.has(k) && x === null) || (k === NEW_REGIME && x === 'BFH_CASE_LAW')) {
           seen.count += 1;
           return [];
         }

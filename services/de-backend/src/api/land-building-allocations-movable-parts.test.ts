@@ -70,6 +70,8 @@ const stored: LandBuildingAllocation = {
   supersededById: null,
   current: true,
   createdAt: new Date('2026-10-26T15:00:00Z'),
+  // §58T amendment of 2026-12-23 (VC-X-123): the Acquisition's contract date, read with the allocation.
+  contractDate: '2026-07-01' as BusinessDate,
   movableParts: [{ depreciationAssetId: KITCHEN, amount: eur('5000.00'), remainingUsefulLifeMonths: 54, remainingUsefulLifeBasis: 'x' }],
 };
 

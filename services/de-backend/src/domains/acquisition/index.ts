@@ -102,6 +102,17 @@ export type {
   MovablePartAssetReason,
   NewAllocation,
 } from './allocation.js';
+// §58T amendment of 2026-12-23 (VC-X-123): the allocation regime by the contract date (§ 6f EStG) and its two hints.
+export {
+  ALLOCATION_CONTRACT_SPLIT_ESTG_6F,
+  ALLOCATION_DEVIATION_NEEDS_APPRAISAL_ESTG_6F,
+  ALLOCATION_REGIMES,
+  LAND_BUILDING_ALLOCATION_REGIME,
+  allocationRegimeHints,
+  allocationRegimeOn,
+  allocationRegimeRuleOn,
+} from './allocation-regime.js';
+export type { AllocationRegime, AllocationRegimeHint, LandBuildingAllocationRegimeParameters } from './allocation-regime.js';
 // §58T (VC-X-44): the plausibility warning on the allocation.
 export {
   ALLOCATION_DEVIATES_FROM_COMPARISON,
