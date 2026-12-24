@@ -447,6 +447,113 @@ Conflict should return `VERSION_CONFLICT`: `412 Precondition Failed` when the ve
 - **Optional for now:** there is no UI yet. A client that lets people edit should always send `If-Match`. Making it required (`428 Precondition Required`) is a later decision, and it applies to **all** changing commands at once, not per endpoint.
 - **A command that writes to MRE requires `If-Match` from the start**, because MRE keeps no version of its own and a write without it would overwrite blindly; the decision for DE's own commands stays as it is (Entscheidung des Projektinhabers, 2026-12-13, §37.11 question 2). Its tag is not a version but a hash of the state read (`"mp-…"`); a missing header or `*` is `428 PRECONDITION_REQUIRED`. Today this is §37.11's amend (VC-X-98).
 
+## 16.2 Caching and Conditional Reads (VC-X-126)
+
+**Status:** **specified, open questions pending** (VC-X-126; no migration). The direction is the owner's decision (below, verbatim). Only **how** the backend stops answering `304` while it keeps the `ETag` header, and **which** reads that covers, are open (questions 1–3 at the end of this section). No code before the owner's answers.
+
+**What it amends:** the answers of the whole DE API (every route of `docs/development/api-inventory.md`): a header on every answer, and no `304 Not Modified` on the reads listed below. §16.1's `ETag` and `If-Match` stay as they are.
+
+**Unchanged guarantees:**
+- The `ETag` of a single resource stays its **version** (`"<version>"`, §16.1), the value for the next `If-Match`. Every route that sends one today keeps sending it, with the same value.
+- `If-Match`, `VERSION_CONFLICT`, `428 PRECONDITION_REQUIRED` (§16.1, §37.11) are untouched.
+- Every status, body, error code, money sum and figure of every answer stays as it is. Only the header `Cache-Control` is added, and a request with `If-None-Match` gets `200` with the body where it got `304` before.
+- The two exports ([§58S](#58s-data-export-the-kassenbuch-as-csv-and-a-property-as-json-vc-x-04-implemented)) keep `Cache-Control: no-store` and no `ETag`.
+
+### The decided basis (verbatim)
+
+The owner's decision on #584 (chat; Entscheidung des Projektinhabers, 2026-12-23):
+
+> VC-X-126 (ETag deckt `reviews` nicht ab): Spec-Entscheidung hiermit. Der ETag behält seine Bedeutung als Versionsstempel für If-Match; die Clients hängen daran. Ein ETag über die Darstellung scheidet deshalb aus. Stattdessen: `Cache-Control: no-store` auf jeder API-Antwort (es sind durchweg personenbezogene Daten, kein Zwischenspeicher darf sie halten), und kein `304` mehr auf Lesepfaden, deren Antwort abgeleitete Felder trägt, die sich ohne neue Version ändern. Wie das Backend das `304` unterdrückt, ohne den ETag-Header zu verlieren, schlägt der Spec-PR vor; dazu die verlangte Prüfung der anderen Lesepfade mit abgeleiteten Feldern (Darlehen mit Restschuld, Kautionen mit Beträgen). Go für diesen Spec-PR, ohne Eile, nach den drei Cockpit-PRs.
+
+The finding behind it: [financing §41, "As implemented (VC-X-121)" item 10](api/financing.md) (the cockpit's Überblick kept an open review after a `304`); backlog [VC-X-126](../development/backlog.md).
+
+### As the code stands (main `0e53ce2`; paths relative to `services/de-backend/src/`)
+
+- **Where a `304` comes from.** No route sends one itself. Express 5 (`express` `^5.3`) answers it in `res.send`/`res.json`: `node_modules/express/lib/response.js` sets status `304` and drops the body whenever `req.fresh` is true, that is, for a `GET` or `HEAD` with a `2xx` answer whose `ETag` matches the request's `If-None-Match` (weak comparison, `*` matches any). That holds for the explicit version tags of §16.1 as well as for Express's own tags.
+- **Express's own `ETag`.** `api/app.ts` only disables `x-powered-by`; the setting `etag` keeps its default (weak). Every answer sent with `send`/`json` without an explicit `ETag` (lists, derived reads, errors) gets `W/"<length>-<hash of the body>"`. A `304` on such a tag is correct: the tag is computed from the body sent.
+- **`Cache-Control`.** Only the two exports set it (`api/exports.ts`, `no-store`); they answer with `res.end`, so no `ETag` and no `304`. No other answer carries a `Cache-Control`.
+- **The proxy.** Caddy (`deploy/caddy/Caddyfile`) caches nothing and adds no cache header to `/api/v1`. The cockpit sends every request with `cache: 'no-store'` (`webapps/cockpit/src/api/transport.ts`, VC-X-121), so it sends no `If-None-Match` today; another client, or a browser without that option, does.
+- **The tests.** `express-behaviour-unchanged.test.ts` records the conditional GET on `/health/live` and `/api/v1/health` (golden file `express-behaviour-golden/before-vc-x-66.json`: `304` for the own tag, for `*` and for its strong form, `200` for `W/"x"`, `304` for the `HEAD`) and that `HEAD /api/v1/health` carries `etag: W/…`. No test sends `If-None-Match` to a route with a version tag.
+
+**The reads with a version `ETag` and fields that change without a new version** (read from the code; each with the trigger that changes the body but not the version):
+
+| # | Read | Fields that change without a new version | Trigger (examples) |
+|---|---|---|---|
+| R1 | `GET /loans/{loanId}` ([§41.1](api/financing.md)) | `reviews` (`application/loan-reviews.ts`, from allocation sets and Ownership tenures) | an allocation set created or voided; an Ownership of a named property created, closed or voided |
+| R2 | `GET /security-deposits/{id}` ([§47](api/security-deposit.md)) | `received`, `interestCredited`, `returned`, `outstanding`, `held`, `state`, `flags`, `cash` (`security-deposit-store.ts`, from the splits naming the deposit and their Transactions' status); with `?checkMre=true` also `mre` and its flags | a split naming the deposit written, its Transaction confirmed, corrected or reversed (the split write locks the deposit row without raising its version); a change in MRE |
+| R3 | `GET /property-references/{id}` ([§23.3](api/property-reference.md)) | `lastObservedAt`, `lastRefreshedAt` | a refresh that finds no changed content (`domains/property-reference/property-reference.ts`, `planRefresh`, keeps the version) |
+| R4 | `GET /acquisitions/{id}` ([§27](api/acquisition.md)) | `flags[].level` (`OPEN` or `INFORMATIVE`, from the seller's Ownerships out of another Acquisition) | that other Acquisition cancelled; the seller's Ownership created or voided |
+| R5 | `GET /depreciation-assets/{id}` ([§59](api/depreciation.md)) | `rate`, `purchaseMethods[].methodStatus` and `causes`; without `?year`, the current year (Europe/Berlin) | the year turns; a referenced Acquisition cancelled or its economic transfer date recorded; a new rule version |
+| R6 | `GET /depreciation-assets/{id}/schedule-versions/{versionId}` ([§60](api/depreciation.md)) | `comparison` (live schedule against the stored one, `computedOn` = today, `notRecordedYears`), `reproduction` | any input of the schedule changes; the day changes; a new rule version |
+| R7 | `GET /construction-period-interest/{id}` ([§59E](api/depreciation.md)) | `classifications` (from the tax classifications naming the record) | a classification created or superseded (the store locks the record with `version = version`) |
+| R8 | `GET /weg-special-assessments/{id}` ([§51A](api/weg.md)) | `paid`, `outstanding`, `payments`, `instalments[].covered` and `overdue`, `status`, `flags`; `asOf` defaults to today | a split naming the assessment written, its Transaction confirmed or reversed; the day changes |
+| R9 | `GET /rent-reconciliations/{id}` ([§37.1](api/rent-reconciliation.md)) | `mrePresence` (a live MRE read with `?checkMre=true`, otherwise `null`) | the payment added or removed in MRE; MRE unavailable |
+
+Four of them also send the **same** `ETag` for different bodies of different query variants: R2 and R9 (`checkMre`), R5 (`year`), R8 (`asOf`). A tag taken from one variant gets a `304` on another.
+
+**The reads with a version `ETag` and no such field** (checked the same way): `GET /financial-accounts/{id}`, `/parties/{id}`, `/rental-contract-references/{id}` (`evidenceRecommended` is a pure function of its own row), `/ownerships/{id}`, `/wegs/{id}`, `/weg-memberships/{id}`, `/weg-annual-statements/{id}`, `/weg-economic-plans/{id}`, `/tax-classifications/{id}`, `/transactions/{id}` (every change of its splits or its correction raises its version; migration 0013 freezes it otherwise). `GET /mre-properties/{id}` and `GET /mre-tenants/{id}/lease` carry a hash of exactly the fields they answer (`"mp-…"`, `"ml-…"`), not a version.
+
+**Loans with their remaining debt** (asked for in the decision): `GET /loans/{loanId}` carries no debt figure beyond its own terms (`debtFrom` is computed from the Loan alone); the debt statements, payments and remaining debt (`GET …/remaining-debt`, `…/payments`, `…/balance-statements`, [§41.6](api/financing.md)) are lists or derived reads **without** a version tag, so Express's body hash covers them. Their command answers (`sendStatement`, `loan-debt.ts`) carry a version and a derived `comparison`; they are never `304`, which only `GET` and `HEAD` can get.
+
+### The rule (proposal)
+
+1. **`Cache-Control: no-store` on every answer** of the DE backend: every status, success and error, every route including `OPTIONS`, `HEAD`, the routing answers (`404`, `405`), `/health/live` and `/health/ready`. One middleware, registered first in `createApp` (`api/app.ts`), sets it before any route runs, so an answer that fails early carries it too. The exports keep setting it themselves; the value is the same.
+2. **No `304` on the reads of the table (R1–R9)**: such a read answers `200` with the full body and its version `ETag`, whatever `If-None-Match` or `If-Modified-Since` the request sends. Question 1 asks whether this holds for these nine or for every read; question 2 asks how.
+3. **The `ETag` stays.** No route loses or changes its `ETag` header; `If-Match` reads it as today (§16.1).
+4. **A new read with a version `ETag` and a derived field** is covered by rule 2 (question 1 decides whether it has to be listed or is covered anyway); its spec section says so.
+
+### Edge cases (proposal)
+
+1. **`HEAD`** answers like `GET` without a body: `200`, never `304`, on the reads of rule 2.
+2. **`If-None-Match: *`** on such a read: `200` (today `304`).
+3. **An error answer** (`4xx`, `5xx`) is never `304` today either (Express checks freshness only for `2xx`); it gains `Cache-Control: no-store`.
+4. **A replayed command answer** (`Idempotency-Key`, §15) gains `no-store` too; it is never `304` (only `GET`/`HEAD`).
+5. **The cockpit's UI files** (`/cockpit`, served by `cockpit-ui`) are not DE API answers: their own cache rule (`no-store` on `index.html`, `webapps/cockpit/Caddyfile`) stays.
+
+### Effect on existing clients and tests
+
+- **The cockpit:** none. It already sends `cache: 'no-store'` and so no conditional request; its `If-Match` reads the same `ETag`.
+- **Other clients:** a client that sent `If-None-Match` now gets `200` with the body where it got `304`; a browser or proxy no longer keeps API answers.
+- **`express-behaviour-unchanged.test.ts`:** its golden file gains `cache-control: no-store` on every recorded answer, and (depending on question 1) the conditional GETs on the two health routes change from `304` to `200`. That file records the behaviour Express 4 had (VC-X-66) and changes only explicitly: the code PR re-records it and names every changed line.
+
+### Tests the implementation needs
+
+1. Every answer carries `Cache-Control: no-store`: one test over the routes of the api inventory (each route once, with commands rejecting as in `app.test-support.ts`), plus a `401`, a `404` of an unknown path, an `OPTIONS` and both health routes.
+2. For each of R1–R9: a `GET` with `If-None-Match` equal to the `ETag` of the previous answer answers `200` with the body and the same `ETag`; the same with `*` and with `HEAD`.
+3. The end-to-end case of R1 against the database: read the Loan, create an allocation set that resolves its review, read again with the old `ETag` in `If-None-Match`: `200`, the review gone, the `ETag` unchanged.
+4. The same for R2: read the deposit, write a split naming it, read again with the old tag: `200` with the new figures.
+5. `If-Match` unchanged: a command with the `ETag` of a read succeeds; with an older one it answers `412 VERSION_CONFLICT` (an existing test, run again).
+6. The exports still carry `no-store` and no `ETag`.
+
+### Mutations (each applied alone, each must turn a test red)
+
+1. The `no-store` middleware registered after the routes, or only on `/api/v1` (test 1, the health routes and the early `401`).
+2. The `304` suppression left out for one of R1–R9 (test 2 for that read; tests 3–4 for R1 and R2).
+3. The `ETag` header removed from a read of the table to "fix" the `304` (test 2 expects the same `ETag`).
+
+### Migration
+
+None.
+
+### Release note
+
+Changed: every answer of the DE API carries `Cache-Control: no-store`, so no browser or proxy keeps personal data from it; reads whose figures change without a new version (Loans with their reviews, deposits with their figures and others, api-design §16.2) never answer `304 Not Modified` any more. The `ETag` stays the version for `If-Match`.
+
+### Open questions
+
+1. **Which reads give up `304`?**
+   - **Proposal: every `GET` and `HEAD` of `/api/v1`.** With `no-store` no browser or proxy keeps an answer it could revalidate, so a `304` saves nothing in practice. One rule for all leaves nothing to forget: a later read that gains a derived field cannot bring the bug back, and nobody has to keep the table above current. The weak tags Express computes over the body stay (rule 3); only the `304` goes.
+   - **Alternative A: only R1–R9** (the decision's minimum). Every other read keeps its `304`. Each new derived field then needs its read added to the list, and a forgotten one brings the bug back unseen; a test can check the list only against the routes it knows.
+   - **Alternative B: every read with a version `ETag`** (R1–R9 and the ten without a derived field today). Lists keep their `304` on Express's body hash. A version tag that gains a derived field later is covered, a list is not affected.
+2. **How is the `304` suppressed while the `ETag` stays?**
+   - **Proposal: the conditional request headers are not read.** A middleware (with rule 1's, before the routes) makes the request unconditional for Express: it sets the request's `fresh` to `false` (`Object.defineProperty(req, 'fresh', { value: false })`), so `res.send` never turns a `200` into a `304`. The `ETag` is set and sent as today; no route changes. Under question 1's alternatives the middleware does this only for the listed routes (A) or only when the route sets a version tag (B: it checks the `ETag` when the answer is sent, before `send`).
+   - **Alternative C: drop `If-None-Match` and `If-Modified-Since` from the request headers** in the same middleware. Same effect; but the headers then disappear for every later reader of the request (logs, tests), and it relies on Express reading the headers only at send.
+   - **Alternative D: each listed route answers with `res.end` like the exports** (no freshness check, no automatic tag). The version `ETag` is set by hand as today, but every route of the list changes, and a new read must remember it; with question 1's proposal it would be every read.
+   - Ruled out by the decision: a tag over the representation; a route without `ETag`.
+3. **Where is `no-store` set?**
+   - **Proposal: in the backend** (rule 1), for every answer including the health routes. The backend is the only place that sees every answer, also without the proxy (local development, the loopback port of the health routes).
+   - **Alternative: in Caddy** (`header /api/v1* Cache-Control no-store`). One line, but a stack without the proxy answers without it, and the backend's tests cannot check it.
+
 ---
 
 <a id="17-audit-context"></a>
