@@ -16,6 +16,7 @@ import {
 import type { BusinessDate } from '../shared/index.js';
 import { createApp } from './app.js';
 import { commandsWith, type CommandOverrides } from './app.test-support.js';
+import { conditionalReadAnswers } from './conditional-read.test-support.js';
 
 /**
  * VC-X-36 HTTP contract (api-design.md §59E "Routes", "Order of checks on create"): the record's six routes, their
@@ -118,6 +119,15 @@ describe('the construction-period record’s routes (§59E)', () => {
     expect(((await one.json()) as { classifications: unknown }).classifications).toEqual([
       { classificationId: PARTY, sourceType: 'TRANSACTION_SPLIT', sourceId: SPLIT, treatment: 'CAPITALIZED', reviewState: 'USER_CONFIRMED', current: true },
     ]);
+  });
+
+  it('VC-X-126 (§16.2 test 2): GET /construction-period-interest/{id} (R7) answers If-None-Match (its tag, *) with 200, the body and the same ETag, also HEAD; no-store', async () => {
+    const base = await start({ constructionPeriodInterest: { get: async () => ({ record, classifications: [] }) } });
+    const { first, answers, expected } = await conditionalReadAnswers((method, extra) =>
+      call(base, method, `/construction-period-interest/${R}`, undefined, extra),
+    );
+    expect(first.slice(1, 4)).toEqual([200, '"1"', 'no-store']);
+    expect(answers).toEqual(expected);
   });
 
   it('400, field errors: the share, duplicates, the period, the counts, unknown fields; the Loan never in an amend; the advisor only with ADVISOR_CONFIRMED', async () => {

@@ -19,6 +19,9 @@ import { REALM } from './api/transactions.test-support.js';
  * `VC_X66_RECORD_BEFORE=1`. The probes `Content-Encoding: BR` and `Br` (hint E1 of the review on #325) were added before
  * the Vitest 5 upgrade (VC-X-67): recorded on main b4f06c7 (Express 5.3.0 with `jsonBody`, Vitest 2) and on 7910da2
  * (Express 4.22.3), both byte-identical but for the `express` label, every other line unchanged.
+ * Re-recorded for VC-X-126 (api-design.md §16.2, Entscheidung des Projektinhabers, 2026-12-24) on Express 5 with the
+ * label kept: every answer gains `cache-control: no-store`, and the four conditional requests on `/api/v1/health` that
+ * matched its `ETag` answer `200` with the body instead of `304`; nothing else changed, `/health/live` keeps its `304`.
  * Every answer is kept as a line (request, status, every response header but `Date`, the raw body and the commands
  * reached), grouped by section, so a difference names the request. Synthetic values only.
  */
@@ -210,7 +213,8 @@ async function section(name: string): Promise<string[]> {
       for (const method of METHODS) await add({ method, path, ...(method === 'POST' || method === 'PUT' ? { headers: JSON_TYPE, body: '{}' } : {}) });
     for (const path of ['/health/live', '/api/v1/health', '/nope'])
       for (const auth of [false, true]) for (const method of ['GET', 'HEAD', 'OPTIONS']) await add({ method, path, auth });
-    // Conditional GET: Express's ETag and freshness (304) on the two answers that succeed without a command.
+    // Conditional GET: Express's ETag and freshness on the two answers that succeed without a command (304 on
+    // /health/live; none under /api/v1 since VC-X-126).
     for (const path of ['/health/live', '/api/v1/health']) {
       const etag = / etag: ([^;}]+)/.exec(await send({ method: 'GET', path }))?.[1] ?? '';
       for (const value of [etag, `W/"x"`, '*', etag.replace('W/', '')]) await add({ method: 'GET', path, headers: { 'if-none-match': value } });

@@ -3,6 +3,7 @@ import type { PrincipalVerifier } from '../application/index.js';
 import { principalOf, requireDeAccess } from './access-middleware.js';
 import { acquisitionCostRoutes, type AcquisitionCostCommands } from './acquisition-costs.js';
 import { acquisitionRoutes, type AcquisitionCommands } from './acquisitions.js';
+import { noStore, unconditionalReads } from './caching.js';
 import { depreciationAssetRoutes, type DepreciationAssetCommandsWithVersions } from './depreciation-assets.js';
 import { errorHandler } from './errors.js';
 import { optionsAsExpress4, slashAfterMountAsExpress4 } from './express-compat.js';
@@ -116,6 +117,8 @@ export interface AppDependencies extends AppCommands {
 export function createApp(deps: AppDependencies): Express {
   const app = express();
   app.disable('x-powered-by');
+  // VC-X-126 (api-design §16.2): no answer of the app may be kept by a browser or proxy.
+  app.use(noStore);
 
   // Liveness: the process is up. Unauthenticated and free of data, for orchestrators.
   app.get('/health/live', (_req, res) => {
@@ -134,6 +137,8 @@ export function createApp(deps: AppDependencies): Express {
 
   // Business API: every route below requires a verified principal with DE access.
   const api = express.Router();
+  // VC-X-126 (api-design §16.2): no `304` under /api/v1; the ETag stays the version for If-Match.
+  api.use(unconditionalReads);
   // VC-X-66: two routing answers of Express 4 kept on Express 5 (express-compat.ts).
   api.use(slashAfterMountAsExpress4);
   api.use(requireDeAccess(deps.verifyPrincipal));

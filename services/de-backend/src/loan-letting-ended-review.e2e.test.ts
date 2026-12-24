@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { conditional } from './api/conditional-read.test-support.js';
 import { databaseUrl, REALM_A, REALM_B, usePhase2App } from './phase-2-acceptance.test-support.js';
 
 /**
@@ -130,6 +131,17 @@ describe.skipIf(databaseUrl === undefined)('the review LOAN_LETTING_ENDED_REVIEW
       const list = await json<{ items: Json[] }>(await call(REALM_A, 'GET', `/loans?partyId=${A}`), 200);
       expect(list.items.length).toBeGreaterThan(0);
       for (const item of list.items) expect(item).not.toHaveProperty('reviews');
+    });
+
+    it('VC-X-126 (§16.2 test 3): the set resolving the review leaves the ETag; read with the old tag: 200 with the review resolved', async () => {
+      const l = await loan();
+      const before = await call(REALM_A, 'GET', `/loans/${l}`);
+      const etag = before.headers.get('etag') ?? '';
+      expect((await json<Json & { reviews: Json[] }>(before, 200)).reviews).toEqual([review(E, true, null)]);
+      const onE = await outside(l, E);
+      const after = await call(REALM_A, 'GET', `/loans/${l}`, undefined, conditional(etag));
+      expect([after.status, after.headers.get('etag'), after.headers.get('cache-control')]).toEqual([200, etag, 'no-store']);
+      expect((await json<Json & { reviews: Json[] }>(after, 200)).reviews).toEqual([review(E, false, onE)]);
     });
 
     it('none while the borrower keeps P, on a partial sale, for self-use; Realm isolation', async () => {
