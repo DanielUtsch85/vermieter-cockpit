@@ -58,7 +58,7 @@ const notSupported = (fields: readonly string[]) => (body: Record<string, unknow
   for (const field of fields) if (body[field] !== undefined) ctx.addIssue({ code: 'custom', path: [field], params: { code: 'NOT_SUPPORTED' } });
 };
 
-const wegBody = z
+export const wegBody = z
   .object({
     displayName,
     administratorPartyId: uuid.nullish(),
@@ -69,7 +69,7 @@ const wegBody = z
   .strict()
   .superRefine(notSupported(['administratorContractDocumentId']));
 
-const wegAmendBody = z
+export const wegAmendBody = z
   .object({
     displayName: displayName.optional(),
     administratorPartyId: uuid.nullable().optional(),
@@ -81,7 +81,7 @@ const wegAmendBody = z
     if (Object.keys(body).length === 0) ctx.addIssue({ code: 'custom', params: { code: 'REQUIRED' } });
   });
 
-const membershipBody = z
+export const membershipBody = z
   .object({
     propertyReferenceId: uuid,
     miteigentumsanteil: mea,
@@ -103,7 +103,7 @@ const membershipBody = z
 /** Fixed after creation (§49.2): named in an amend, it is `400 NOT_AMENDABLE`, not an unknown key. */
 const FIXED = ['wegId', 'propertyReferenceId', 'miteigentumsanteil', 'validFrom', 'validUntil'] as const;
 
-const membershipAmendBody = z
+export const membershipAmendBody = z
   .object({
     sourceReferences: sourceReferences.nullable().optional(),
     notes: optionalText(2000).nullish(),
@@ -117,8 +117,8 @@ const membershipAmendBody = z
     }
   });
 
-const endBody = z.object({ validUntil: businessDate }).strict();
-const voidBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
+export const endBody = z.object({ validUntil: businessDate }).strict();
+export const voidBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
 
 /** A comma-separated list of the given values, any of them. */
 const commaList = <T extends readonly [string, ...string[]]>(values: T) =>

@@ -43,7 +43,7 @@ const costLine = z
   })
   .strict();
 
-const planBody = z
+export const planBody = z
   .object({
     financialYear: zod3.integer(1900, 2200),
     effectiveFrom: businessDate,
@@ -211,7 +211,7 @@ const detailsDto = (details: Record<string, unknown>) =>
 
 const flagDto = (flag: { readonly code: string; readonly details: Record<string, unknown> }) => ({ code: flag.code, details: detailsDto(flag.details) });
 
-function planDto(plan: PlanView) {
+export function planDto(plan: PlanView) {
   return {
     economicPlanId: plan.id,
     mreRealmId: plan.mreRealmId,

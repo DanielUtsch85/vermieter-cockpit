@@ -95,6 +95,9 @@ export function App({
           newLoan={route.newLoan}
           depositId={route.depositId}
           newDeposit={route.newDeposit}
+          wegId={route.wegId}
+          wegTab={route.wegTab}
+          newWeg={route.newWeg}
           search={search}
           path={path}
           epoch={state.epoch}

@@ -150,6 +150,24 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   ['POST', '/api/v1/security-deposits/:securityDepositId/close'],
   ['POST', '/api/v1/security-deposits/:securityDepositId/reopen'],
   ['POST', '/api/v1/security-deposits/:securityDepositId/void'],
+  // „WEG“, code PR 1 (VC-X-127; weg.md amendment of 2026-12-24, rule 12): WEGs, memberships and Wirtschaftspläne (§49.1,
+  // §49.2, §49.5). All are in the pinned inventory and unchanged since the pin; the backend only exports the body schemas
+  // of api/wegs.ts and `planBody`/`planDto` of api/weg-economic-plans.ts for types: the pin stays. Never the `tax-meaning`
+  // reads; the statements, assessments and proposals follow with code PRs 2 and 3.
+  ['GET', '/api/v1/wegs'],
+  ['POST', '/api/v1/wegs'],
+  ['GET', '/api/v1/wegs/:wegId'],
+  ['POST', '/api/v1/wegs/:wegId/amend'],
+  ['POST', '/api/v1/wegs/:wegId/void'],
+  ['GET', '/api/v1/wegs/:wegId/memberships'],
+  ['POST', '/api/v1/wegs/:wegId/memberships'],
+  ['GET', '/api/v1/weg-memberships/:membershipId'],
+  ['POST', '/api/v1/weg-memberships/:membershipId/amend'],
+  ['POST', '/api/v1/weg-memberships/:membershipId/end'],
+  ['POST', '/api/v1/weg-memberships/:membershipId/void'],
+  ['GET', '/api/v1/weg-memberships/:membershipId/economic-plans'],
+  ['POST', '/api/v1/weg-memberships/:membershipId/economic-plans'],
+  ['POST', '/api/v1/weg-economic-plans/:planId/void'],
   // „Person anlegen“ in „Darlehen anlegen“ (Issue #409; Entscheidung des Projektinhabers, 2026-12-06): a Party with type and
   // name only, with an `Idempotency-Key` of the intent (api-design.md §19.1). In the pinned inventory; its schema and DTO
   // are unchanged since the pin (only `createBody` is exported for client-contract.ts): the pin stays.

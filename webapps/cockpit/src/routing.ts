@@ -20,6 +20,10 @@
  *   /cockpit/r/<realmId>/kautionen               „Kautionen“: the security deposits (api-design.md §47 amendment of 2026-12-23, VC-X-125)
  *   /cockpit/r/<realmId>/kautionen/neu           „Kaution anlegen“ (`?mieter=<mreTenantId>` preselects the Tenant)
  *   /cockpit/r/<realmId>/kautionen/<depositId>   one security deposit
+ *   /cockpit/r/<realmId>/weg                     „WEG“: the WEGs (weg.md amendment of 2026-12-24, VC-X-127; not in the menu yet)
+ *   /cockpit/r/<realmId>/weg/neu                 „WEG anlegen“
+ *   /cockpit/r/<realmId>/weg/<wegId>             one WEG, tab „Mitgliedschaften“ (also `…/mitgliedschaften`; `?mitgliedschaft=` chooses the Wohnung)
+ *   /cockpit/r/<realmId>/weg/<wegId>/wirtschaftsplan  its tab „Wirtschaftsplan“ (code PR 1; the other tabs follow in code PR 2)
  *   /cockpit/r/<realmId>/einrichtung/konto     „Konto anlegen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/einrichtung/objekte   „Objekte verknüpfen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/finanzierung/neu                    „Darlehen anlegen“ (Issue #409, step F1)
@@ -36,7 +40,7 @@
  */
 export const BASE_PATH = '/cockpit/';
 
-export type AreaId = 'uebersicht' | 'buchungen' | 'import' | 'mieten' | 'mieter' | 'objekte' | 'finanzierung' | 'kautionen';
+export type AreaId = 'uebersicht' | 'buchungen' | 'import' | 'mieten' | 'mieter' | 'objekte' | 'finanzierung' | 'kautionen' | 'weg';
 
 export interface Area {
   readonly id: AreaId;
@@ -91,6 +95,14 @@ export const AREAS: readonly Area[] = [
     label: 'Kautionen',
     segment: 'kautionen',
     available: 'Kautionen anlegen, lesen, korrigieren, abschließen, wiedereröffnen und ungültig setzen, mit MRE vergleichen und in Buchungen zuordnen',
+  },
+  // VC-X-127 rule 1: after „Kautionen“; the menu entry comes with the code PR that completes the area (code PR 3).
+  {
+    id: 'weg',
+    label: 'WEG',
+    segment: 'weg',
+    available: 'WEGs, Mitgliedschaften und Wirtschaftspläne erfassen, lesen, korrigieren und ungültig setzen',
+    menu: false,
   },
 ];
 
@@ -149,6 +161,24 @@ const NEW_LOAN_SEGMENT = 'neu';
 /** „Kaution anlegen“: the same literal segment under „Kautionen“. */
 const NEW_DEPOSIT_SEGMENT = 'neu';
 
+/**
+ * The tabs of a WEG built so far (VC-X-127 rule 1, code PR 1): „Mitgliedschaften“ (the WEG's own URL) and
+ * „Wirtschaftsplan“; „Jahresabrechnung“ and „Sonderumlagen“ follow in code PR 2 and are not found until then.
+ */
+export const WEG_TABS = ['mitgliedschaften', 'wirtschaftsplan'] as const;
+export type WegTab = (typeof WEG_TABS)[number];
+
+function wegRoute(realmId: string, area: Area, rest: readonly string[]): Route {
+  const [id, tab, ...extra] = rest;
+  if (id === undefined || extra.length > 0) return { kind: 'notFound' };
+  if (id === NEW_DEPOSIT_SEGMENT) return tab === undefined ? { kind: 'area', realmId, area, newWeg: true } : { kind: 'notFound' };
+  if (!RESOURCE_ID.test(id)) return { kind: 'notFound' };
+  // `/weg/{wegId}` shows the default tab „Mitgliedschaften“ (rule 1).
+  if (tab === undefined) return { kind: 'area', realmId, area, wegId: id.toLowerCase(), wegTab: 'mitgliedschaften' };
+  const wegTab = WEG_TABS.find((candidate) => candidate === tab);
+  return wegTab === undefined ? { kind: 'notFound' } : { kind: 'area', realmId, area, wegId: id.toLowerCase(), wegTab };
+}
+
 export type Route =
   | { readonly kind: 'realmChoice' }
   | {
@@ -177,6 +207,11 @@ export type Route =
       readonly depositId?: string;
       /** „Kaution anlegen“ of the area „Kautionen“. */
       readonly newDeposit?: true;
+      /** A WEG of the area „WEG“ and the tab shown (VC-X-127 rule 1). */
+      readonly wegId?: string;
+      readonly wegTab?: WegTab;
+      /** „WEG anlegen“ of the area „WEG“. */
+      readonly newWeg?: true;
     }
   | { readonly kind: 'notFound' };
 
@@ -216,6 +251,7 @@ export function parseRoute(pathname: string): Route {
     if (id === NEW_DEPOSIT_SEGMENT) return { kind: 'area', realmId, area, newDeposit: true };
     return RESOURCE_ID.test(id) ? { kind: 'area', realmId, area, depositId: id.toLowerCase() } : { kind: 'notFound' };
   }
+  if (area.id === 'weg') return wegRoute(realmId, area, rest);
   if (area.id === 'mieter') {
     // §37.10 edge case 4: a malformed id is not found without a request.
     const [mreTenantId, ...extra] = rest;
@@ -302,6 +338,17 @@ export function depositPath(realmId: string, depositId: string): string {
 export function newDepositPath(realmId: string, mreTenantId?: string): string {
   const base = `${BASE_PATH}r/${encodeURIComponent(realmId)}/kautionen/${NEW_DEPOSIT_SEGMENT}`;
   return mreTenantId === undefined ? base : `${base}?mieter=${encodeURIComponent(mreTenantId)}`;
+}
+
+/** One WEG of the Realm (VC-X-127 rule 1), at a tab where given. */
+export function wegPath(realmId: string, wegId: string, tab?: WegTab): string {
+  const base = `${BASE_PATH}r/${encodeURIComponent(realmId)}/weg/${encodeURIComponent(wegId)}`;
+  return tab === undefined ? base : `${base}/${tab}`;
+}
+
+/** „WEG anlegen“ (VC-X-127 rule 2). */
+export function newWegPath(realmId: string): string {
+  return `${BASE_PATH}r/${encodeURIComponent(realmId)}/weg/${NEW_DEPOSIT_SEGMENT}`;
 }
 
 /** A setup page of the Realm: „Konto anlegen“ or „Objekte verknüpfen“ (Issue #365). */
