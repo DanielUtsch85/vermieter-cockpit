@@ -449,9 +449,9 @@ Conflict should return `VERSION_CONFLICT`: `412 Precondition Failed` when the ve
 
 ## 16.2 Caching and Conditional Reads (VC-X-126)
 
-**Status:** **specified, open questions pending** (VC-X-126; no migration). The direction is the owner's decision (below, verbatim). Only **how** the backend stops answering `304` while it keeps the `ETag` header, and **which** reads that covers, are open (questions 1–3 at the end of this section). No code before the owner's answers.
+**Status:** **decided** (VC-X-126; no migration). The direction is the owner's decision of 2026-12-23 (below, verbatim); questions 1–3 were decided **as proposed** (Entscheidung des Projektinhabers, 2026-12-24; "Decided" at the end of this section), with the go for the code pull request. Every rule marked **Proposal** below is the rule as the decision words it.
 
-**What it amends:** the answers of the whole DE API (every route of `docs/development/api-inventory.md`): a header on every answer, and no `304 Not Modified` on the reads listed below. §16.1's `ETag` and `If-Match` stay as they are.
+**What it amends:** the answers of the whole DE API (every route of `docs/development/api-inventory.md`): a header on every answer, and no `304 Not Modified` on any `GET` or `HEAD` under `/api/v1` (question 1). §16.1's `ETag` and `If-Match` stay as they are.
 
 **Unchanged guarantees:**
 - The `ETag` of a single resource stays its **version** (`"<version>"`, §16.1), the value for the next `If-Match`. Every route that sends one today keeps sending it, with the same value.
@@ -498,9 +498,9 @@ Four of them also send the **same** `ETag` for different bodies of different que
 ### The rule (proposal)
 
 1. **`Cache-Control: no-store` on every answer** of the DE backend: every status, success and error, every route including `OPTIONS`, `HEAD`, the routing answers (`404`, `405`), `/health/live` and `/health/ready`. One middleware, registered first in `createApp` (`api/app.ts`), sets it before any route runs, so an answer that fails early carries it too. The exports keep setting it themselves; the value is the same.
-2. **No `304` on the reads of the table (R1–R9)**: such a read answers `200` with the full body and its version `ETag`, whatever `If-None-Match` or `If-Modified-Since` the request sends. Question 1 asks whether this holds for these nine or for every read; question 2 asks how.
+2. **No `304` on any `GET` or `HEAD` under `/api/v1`** (question 1): every such read answers `200` with the full body and its `ETag` (the version tag of §16.1, or Express's tag over the body), whatever `If-None-Match` or `If-Modified-Since` the request sends. One middleware before the routes sets the request's `fresh` to `false` (`Object.defineProperty(req, 'fresh', { value: false })`, question 2), so `res.send` never turns a `200` into a `304`; no route changes. The table R1–R9 stays as the finding that made the rule. The health routes outside `/api/v1` (`/health/live`, `/health/ready`) keep Express's `304`; `GET /api/v1/health` is under `/api/v1` and gives it up.
 3. **The `ETag` stays.** No route loses or changes its `ETag` header; `If-Match` reads it as today (§16.1).
-4. **A new read with a version `ETag` and a derived field** is covered by rule 2 (question 1 decides whether it has to be listed or is covered anyway); its spec section says so.
+4. **A new read** under `/api/v1` needs no entry anywhere: rule 2 covers it, whatever its `ETag` and its fields.
 
 ### Edge cases (proposal)
 
@@ -514,11 +514,11 @@ Four of them also send the **same** `ETag` for different bodies of different que
 
 - **The cockpit:** none. It already sends `cache: 'no-store'` and so no conditional request; its `If-Match` reads the same `ETag`.
 - **Other clients:** a client that sent `If-None-Match` now gets `200` with the body where it got `304`; a browser or proxy no longer keeps API answers.
-- **`express-behaviour-unchanged.test.ts`:** its golden file gains `cache-control: no-store` on every recorded answer, and (depending on question 1) the conditional GETs on the two health routes change from `304` to `200`. That file records the behaviour Express 4 had (VC-X-66) and changes only explicitly: the code PR re-records it and names every changed line.
+- **`express-behaviour-unchanged.test.ts`:** its golden file gains `cache-control: no-store` on every recorded answer; the conditional GETs on `/health/live` keep their `304`, those on `/api/v1/health` (under `/api/v1`) change from `304` to `200`. That file records the behaviour Express 4 had (VC-X-66) and changes only explicitly: the code PR re-records it and names every changed line.
 
 ### Tests the implementation needs
 
-1. Every answer carries `Cache-Control: no-store`: one test over the routes of the api inventory (each route once, with commands rejecting as in `app.test-support.ts`), plus a `401`, a `404` of an unknown path, an `OPTIONS` and both health routes.
+1. Every answer carries `Cache-Control: no-store`, and no `GET` or `HEAD` under `/api/v1` answers `304`: one test over the routes of the api inventory (each route once, with commands rejecting as in `app.test-support.ts`; each `GET` route also with `If-None-Match: *` and with an answering stub that sets an `ETag`), plus a `401`, a `404` of an unknown path, an `OPTIONS` and both health routes (`/health/live` with its own tag still `304`).
 2. For each of R1–R9: a `GET` with `If-None-Match` equal to the `ETag` of the previous answer answers `200` with the body and the same `ETag`; the same with `*` and with `HEAD`.
 3. The end-to-end case of R1 against the database: read the Loan, create an allocation set that resolves its review, read again with the old `ETag` in `If-None-Match`: `200`, the review gone, the `ETag` unchanged.
 4. The same for R2: read the deposit, write a split naming it, read again with the old tag: `200` with the new figures.
@@ -528,7 +528,7 @@ Four of them also send the **same** `ETag` for different bodies of different que
 ### Mutations (each applied alone, each must turn a test red)
 
 1. The `no-store` middleware registered after the routes, or only on `/api/v1` (test 1, the health routes and the early `401`).
-2. The `304` suppression left out for one of R1–R9 (test 2 for that read; tests 3–4 for R1 and R2).
+2. The `fresh` middleware put on one route only (test 1 over the inventory; tests 2–4 for R1–R9).
 3. The `ETag` header removed from a read of the table to "fix" the `304` (test 2 expects the same `ETag`).
 
 ### Migration
@@ -539,7 +539,7 @@ None.
 
 Changed: every answer of the DE API carries `Cache-Control: no-store`, so no browser or proxy keeps personal data from it; reads whose figures change without a new version (Loans with their reviews, deposits with their figures and others, api-design §16.2) never answer `304 Not Modified` any more. The `ETag` stays the version for `If-Match`.
 
-### Open questions
+### Open questions (decided below)
 
 1. **Which reads give up `304`?**
    - **Proposal: every `GET` and `HEAD` of `/api/v1`.** With `no-store` no browser or proxy keeps an answer it could revalidate, so a `304` saves nothing in practice. One rule for all leaves nothing to forget: a later read that gains a derived field cannot bring the bug back, and nobody has to keep the table above current. The weak tags Express computes over the body stay (rule 3); only the `304` goes.
@@ -553,6 +553,22 @@ Changed: every answer of the DE API carries `Cache-Control: no-store`, so no bro
 3. **Where is `no-store` set?**
    - **Proposal: in the backend** (rule 1), for every answer including the health routes. The backend is the only place that sees every answer, also without the proxy (local development, the loopback port of the health routes).
    - **Alternative: in Caddy** (`header /api/v1* Cache-Control no-store`). One line, but a stack without the proxy answers without it, and the backend's tests cannot check it.
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-24)
+
+Questions 1–3 as proposed. The project owner (chat, verbatim):
+
+> **Entscheidung des Projektinhabers, 2026-12-24, zu #587 (VC-X-126, §16.2):**
+>
+> 1. **Welche Lesepfade geben das `304` auf:** wie vorgeschlagen, **jeder `GET` und `HEAD` unter `/api/v1`**. Begründung: Mit `no-store` hält niemand eine Antwort, die er revalidieren könnte; eine Liste zu pflegen schafft nur eine Stelle zum Vergessen. Die Tabelle R1–R9 bleibt als Befund im Abschnitt stehen, Regel 4 wird damit gegenstandslos und sagt nur noch, dass ein neuer Lesepfad nichts eintragen muss. Die Health-Routen außerhalb von `/api/v1` behalten ihr `304`; die goldene Datei ändert sich dort nur um `cache-control: no-store`.
+> 2. **Wie das `304` unterdrückt wird:** wie vorgeschlagen, **eine Middleware vor den Routen setzt `req.fresh` auf `false`** per `Object.defineProperty`. Keine Route ändert sich, der `ETag` bleibt. Alternative C scheidet aus, weil sie die Anfrage für spätere Leser verfälscht; D, weil sie jede Route anfasst. Test dazu: die Middleware wird im selben Test wie Regel 1 über das Inventar geprüft (Mutation 2 dann: die Middleware nur auf eine Route gelegt).
+> 3. **Wo `no-store` gesetzt wird:** wie vorgeschlagen, **im Backend**, als erste Middleware in `createApp`, auf jeder Antwort einschließlich Fehlern, `OPTIONS` und beiden Health-Routen. Caddy setzt nichts; ein Stack ohne Proxy antwortet gleich.
+>
+> Der Caddy-Satz in `betrieb.md` §9.1 ist wie gewünscht. Merge von #587 nach Einarbeitung der drei Antworten und „Gut zum Merge“ der Review-Session; mein Lese-Go dafür gebe ich jetzt mit, sofern sich außer den drei Antworten nichts ändert.
+>
+> **Code-PR VC-X-126: Go.** Backend-only, klein; er kann zwischen oder parallel zu den Cockpit-PRs laufen. Die goldene Datei `before-vc-x-66.json` wird neu aufgezeichnet, und der PR-Text nennt jede geänderte Zeile.
+
+Recorded in the rules above: rule 2 (every `GET` and `HEAD` under `/api/v1`, the `fresh` middleware; `/health/live` and `/health/ready` outside `/api/v1` keep their `304`), rule 4 (a new read needs no entry), test 1 and mutation 2 (the middleware checked over the inventory), and the golden file (only `cache-control: no-store` on the routes outside `/api/v1`). `GET /api/v1/health` lies under `/api/v1` and so gives up its `304` by question 1; its two conditional lines in the golden file change from `304` to `200`, and the code pull request names them.
 
 ---
 
