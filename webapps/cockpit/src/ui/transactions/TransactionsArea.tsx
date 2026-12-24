@@ -16,6 +16,8 @@ import {
 import { downloadKassenbuch } from '../../api/exports';
 import { listLoanChoices, listParties } from '../../api/loans';
 import { getPaymentProposal } from '../../api/loan-figures';
+import { listDeposits } from '../../api/security-deposits';
+import type { MreTenant } from '../../api/tenants';
 import { createReconciliation, getSplitProposal, getTenantTerms, getTransactionRentCoverage, listRentTenants } from '../../api/rent-reconciliations';
 import { navigate } from '../../navigation';
 import { realmKey } from '../../query';
@@ -24,6 +26,7 @@ import { hasFilters, readListParams, toApiQuery, toFilterQuery, toSearch, type L
 import { correctable } from '../../transactions/correction-draft';
 import { splitsEditable } from '../../transactions/split-draft';
 import { rentKeys } from '../rent/rent-keys';
+import { tenantKeys } from '../tenants/tenant-keys';
 import { SplitProposal } from '../rent/SplitProposal';
 import type { RentChoiceSource } from '../rent/TenantTermChoice';
 import { TransactionRentSection } from '../rent/TransactionRent';
@@ -58,7 +61,17 @@ export const transactionKeys = {
   parties: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'parties', 'picker'),
   /** Every read of the financing area (`financingKeys.all`): a saved or confirmed Loan split changes its figures. */
   financing: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'loans'),
+  /**
+   * The deposits the split editor offers and the detail names (VC-X-125 rule 6); under the prefix of „Kautionen“
+   * (`depositKeys.all`), so a command there reaches it.
+   */
+  deposits: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'security-deposits', 'picker'),
+  /** Every read of „Kautionen“ (`depositKeys.all`): a saved or confirmed deposit split changes its figures. */
+  allDeposits: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'security-deposits'),
 };
+
+/** The deposits a split may name or names: `ACTIVE` and `CLOSED`, the first page of 200 (the pageSize the backend allows at most). */
+const DEPOSIT_CHOICES = { status: 'ACTIVE,CLOSED', page: '1', pageSize: '200' } as const;
 
 function useReferences(client: DeClient, realmId: string, epoch: number): References {
   const accounts = useQuery({ queryKey: transactionKeys.accounts(realmId, epoch), queryFn: ({ signal }) => listFinancialAccounts(client, signal) });
@@ -76,6 +89,8 @@ export function TransactionsArea(props: {
   readonly epoch: number;
   readonly transactionId: string | undefined;
   readonly search: string;
+  /** MRE's Tenant list with the session's token, read in the browser only: it names a deposit (VC-X-125 rule 6). */
+  readonly readTenants?: (signal: AbortSignal) => Promise<readonly MreTenant[]>;
 }) {
   const references = useReferences(props.client, props.realmId, props.epoch);
   const listHref = transactionsArea === undefined ? '' : areaPath(props.realmId, transactionsArea);
@@ -136,6 +151,7 @@ function TransactionDetailPage(props: {
   readonly transactionId: string;
   readonly references: References;
   readonly listHref: string;
+  readonly readTenants?: (signal: AbortSignal) => Promise<readonly MreTenant[]>;
 }) {
   const queryClient = useQueryClient();
   const read = useQuery({
@@ -185,13 +201,33 @@ function TransactionDetailPage(props: {
     queryFn: ({ signal }) => listParties(props.client, signal),
     enabled: loans.status === 'success' && loans.data.items.length > 0,
   });
-  const withLoans: References = loanSplits || correctionLoans || namesLoan ? { ...props.references, loans, parties } : props.references;
-  const editorReferences = loanSplits ? withLoans : props.references;
+  // VC-X-125 rule 6: the split editor offers the Realm's ACTIVE deposits, by the Tenant's name from MRE; the detail names
+  // the deposits its stored splits name. The Tenants are read only when there is a deposit to name.
+  const namesDeposit = t !== undefined && t.splits.some((split) => split.securityDepositId !== null);
+  const deposits = useQuery({
+    queryKey: transactionKeys.deposits(props.realmId, props.epoch),
+    queryFn: ({ signal }) => listDeposits(props.client, DEPOSIT_CHOICES, signal),
+    enabled: editorShown || namesDeposit,
+  });
+  const readTenants = props.readTenants;
+  const tenants = useQuery({
+    queryKey: tenantKeys.list(props.realmId, props.epoch),
+    queryFn: ({ signal }) => (readTenants === undefined ? Promise.resolve([]) : readTenants(signal)),
+    enabled: readTenants !== undefined && deposits.status === 'success' && deposits.data.items.length > 0,
+    retry: false,
+  });
+  const depositNames = editorShown || namesDeposit ? { deposits, tenants } : {};
+  const withLoans: References = {
+    ...(loanSplits || correctionLoans || namesLoan ? { ...props.references, loans, parties } : props.references),
+    ...depositNames,
+  };
+  const editorReferences: References = { ...(loanSplits ? withLoans : props.references), ...(editorShown ? { deposits, tenants } : {}) };
   // A confirm or a correction changes what counts as rent cash and as a Loan's payment: both are read again too (§7.3).
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: transactionKeys.all(props.realmId, props.epoch) });
     void queryClient.invalidateQueries({ queryKey: rentKeys.all(props.realmId, props.epoch) });
     void queryClient.invalidateQueries({ queryKey: transactionKeys.financing(props.realmId, props.epoch), refetchType: 'none' });
+    void queryClient.invalidateQueries({ queryKey: transactionKeys.allDeposits(props.realmId, props.epoch), refetchType: 'none' });
   };
   // #364: the Tenant and the term chosen from lists in both rent forms (api-design.md §37.7).
   const choiceSource: RentChoiceSource = {

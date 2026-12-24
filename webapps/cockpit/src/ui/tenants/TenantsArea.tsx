@@ -31,6 +31,7 @@ import { TechnicalDetails } from '../technical';
 import { LeaseDriftTask } from './LeaseDriftTask';
 import { LeaseEditor, type LeaseEditorProps } from './LeaseEditor';
 import { tenantKeys } from './tenant-keys';
+import { TenantDeposit } from './TenantDeposit';
 
 interface AreaProps {
   readonly client: DeClient;
@@ -246,6 +247,7 @@ function LeaseCard({
         <Field label="Stand">{standText(tenant.status)}</Field>
         <Field label="Kaution laut MRE">
           <MoneyText money={tenant.guaranty} missing="–" />
+          <TenantDeposit client={editor.client} realmId={realmId} epoch={editor.epoch} mreTenantId={tenant.id} mreNamesDeposit={tenant.guaranty !== null} />
         </Field>
         {tenant.discount !== null && (
           <Field label="Nachlass laut MRE">

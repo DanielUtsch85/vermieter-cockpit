@@ -50,8 +50,8 @@ export interface Area {
   readonly available?: string;
   /**
    * `false`: the area answers its URLs but has no menu entry and is not listed on the overview yet (ui-guide.md §3:
-   * „Menüpunkte für P1 erscheinen erst, wenn ihr Bereich fertig ist“). „Kautionen“ until its second code PR (VC-X-125,
-   * decided question 1).
+   * „Menüpunkte für P1 erscheinen erst, wenn ihr Bereich fertig ist“). No area is hidden now; „Kautionen“ was until its
+   * second code PR (VC-X-125, decided question 1).
    */
   readonly menu?: false;
 }
@@ -85,13 +85,12 @@ export const AREAS: readonly Area[] = [
     segment: 'finanzierung',
     available: 'Darlehen anlegen und lesen, Konditionen erfassen, Zuordnung zu Objekten',
   },
-  // VC-X-125 rule 1: after „Finanzierung“; the menu entry comes with the split editor (code PR 2, decided question 1).
+  // VC-X-125 rule 1: after „Finanzierung“; in the menu since its second code PR, with the split editor (decided question 1).
   {
     id: 'kautionen',
     label: 'Kautionen',
     segment: 'kautionen',
-    available: 'Kautionen anlegen, lesen, korrigieren, abschließen, wiedereröffnen und ungültig setzen, mit MRE vergleichen',
-    menu: false,
+    available: 'Kautionen anlegen, lesen, korrigieren, abschließen, wiedereröffnen und ungültig setzen, mit MRE vergleichen und in Buchungen zuordnen',
   },
 ];
 

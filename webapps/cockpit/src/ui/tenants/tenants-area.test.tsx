@@ -8,6 +8,7 @@ import { listMreProperties } from '../../api/setup';
 import { listMreTenants } from '../../api/tenants';
 import { fetchRentDocument } from '../../api/rent-documents';
 import { useLocationPath, useLocationSearch } from '../../navigation';
+import { deposit } from '../../deposits/fixtures.test-support';
 import { createQueryClient } from '../../query';
 import { TENANT, TERM, tenantHistory } from '../../rent/fixtures.test-support';
 import { parseRoute } from '../../routing';
@@ -33,6 +34,8 @@ const TENANTS = 'GET /api/v2/tenants';
 const PROPERTIES = 'GET /api/v2/properties';
 const HISTORY = (id: string) => `GET /api/v1/rent-reconciliations/tenants/${id}/history`;
 const DRIFTS = 'GET /api/v1/mre-lease-drifts';
+const DEPOSITS = 'GET /api/v1/security-deposits';
+const depositPage = (items: unknown[]) => () => json(200, { items, page: 1, pageSize: 20, total: items.length });
 const noDrifts = () => json(200, { items: [], page: 1, pageSize: 50, total: 0 });
 const routeOf = (call: Call) => `${call.method} ${new URL(call.url, 'https://cockpit.internal').pathname}`;
 const plain = (text: string | null | undefined) => (text ?? '').replace(/\u00a0/g, ' ');
@@ -217,12 +220,13 @@ describe('the Tenant detail (§37.10 rules 3, 4 and 8)', () => {
     vi.setSystemTime(new Date('2026-03-15T12:00:00Z'));
   });
 
-  function detail(history = tenantHistory()) {
+  function detail(history = tenantHistory(), deposits?: (() => Response)[]) {
     return area(
       {
         [TENANTS]: [() => json(200, mreList())],
         [PROPERTIES]: [() => json(200, [{ _id: PROPERTY, name: 'Wohnung 1' }])],
         [HISTORY(TENANT)]: [() => json(200, history)],
+        ...(deposits === undefined ? {} : { [DEPOSITS]: deposits }),
       },
       `${BASE}/${TENANT}`,
     );
@@ -259,8 +263,30 @@ describe('the Tenant detail (§37.10 rules 3, 4 and 8)', () => {
     await screen.findByText('2026');
     await settle();
     expectNoPersonalDataSentToDe(calls);
-    expect(calls.map(routeOf).sort()).toEqual([DRIFTS, HISTORY(TENANT), PROPERTIES, TENANTS].sort());
+    expect(calls.map(routeOf).sort()).toEqual([DEPOSITS, DRIFTS, HISTORY(TENANT), PROPERTIES, TENANTS].sort());
     expect(calls.map(routeOf)).not.toContain(`GET /api/v2/tenants/${TENANT}`);
+  });
+
+  it('the way to the deposit (VC-X-125 rule 3, edge case 5): „Kaution in DE“ where one exists, „Kaution in DE anlegen“ where only MRE names one', async () => {
+    const held = detail(tenantHistory(), [depositPage([deposit({ mreTenantId: TENANT })])]);
+    const lease = await screen.findByRole('region', { name: 'Mietvertrag' });
+    const link = await within(lease).findByRole('link', { name: 'Kaution in DE' });
+    expect(link.getAttribute('href')).toBe(`/cockpit/r/${REALM_A}/kautionen?mreTenantId=${TENANT}`);
+    expect(within(lease).queryByRole('link', { name: 'Kaution in DE anlegen' })).toBeNull();
+    // The read asks by the Tenant's id for deposits that are not VOID, never by a name.
+    const read = new URL(held.calls.find((c) => routeOf(c) === DEPOSITS)?.url ?? '', 'https://cockpit.internal');
+    expect(Object.fromEntries(read.searchParams)).toEqual({ mreTenantId: TENANT, status: 'ACTIVE,CLOSED', page: '1', pageSize: '20' });
+    cleanup();
+    detail(tenantHistory(), [depositPage([])]);
+    const create = await within(await screen.findByRole('region', { name: 'Mietvertrag' })).findByRole('link', { name: 'Kaution in DE anlegen' });
+    expect(create.getAttribute('href')).toBe(`/cockpit/r/${REALM_A}/kautionen/neu?mieter=${TENANT}`);
+    expect(screen.queryByRole('link', { name: 'Kaution in DE' })).toBeNull();
+    cleanup();
+    // DE not readable: MRE's deposit stays, with the note and no link.
+    detail(tenantHistory(), [() => json(503, { error: { code: 'SERVICE_UNAVAILABLE', message: 'down' } })]);
+    expect(await screen.findByText('Die Kaution in DE ist gerade nicht lesbar.')).toBeTruthy();
+    expect(plain(screen.getByRole('region', { name: 'Mietvertrag' }).textContent)).toContain('Kaution laut MRE1.500,00 €');
+    expect(screen.queryByRole('link', { name: /Kaution in DE/ })).toBeNull();
   });
 
   it('the history: by year, „Deckung“ and „Stand laut MRE“ apart; the future terms folded behind a button', async () => {

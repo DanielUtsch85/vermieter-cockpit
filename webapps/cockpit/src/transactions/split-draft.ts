@@ -42,9 +42,10 @@ export interface DraftRow {
   readonly financialCategoryCode: string;
   readonly reference: SplitReference;
   /**
-   * The Loan, deposit or WEG reference the stored split had. Deposit and WEG references are kept and can be removed, but
-   * not chosen anew: their lists belong to the Kautionen and WEG areas (§10). A Loan can be chosen in the split editor
-   * from Finanzierung F3 on (Issue #409; `referenceKinds` with `loansChoosable`); elsewhere it is kept as the others.
+   * The Loan, deposit or WEG reference the stored split had. WEG references are kept and can be removed, but not chosen
+   * anew: their lists belong to the WEG area (§10). A Loan can be chosen in the split editor from Finanzierung F3 on
+   * (Issue #409; `referenceKinds` with `loansChoosable`), a deposit from Kautionen code PR 2 on (VC-X-125 rule 6;
+   * `depositsFor`); elsewhere both are kept as the others.
    */
   readonly kept: SplitReference | undefined;
   readonly description: string;
@@ -94,15 +95,32 @@ export const draftFromDetail = (t: TransactionDetailDto, newKey: () => string): 
 export const LOAN_CATEGORIES: readonly string[] = ['LOAN_INTEREST', 'LOAN_PRINCIPAL'];
 export const isLoanCategory = (code: string): boolean => LOAN_CATEGORIES.includes(code);
 
+/** The direction of a Transaction, as the deposit rule of §47.2 reads it. */
+export type SplitDirection = 'INFLOW' | 'OUTFLOW';
+
+/**
+ * Whether a split of this category on a Transaction of this direction may name a deposit (api-design.md §47.2, VC-X-125
+ * rule 6): `SECURITY_DEPOSIT` on an inflow (receipt) or an outflow (repayment), `SECURITY_DEPOSIT_INTEREST` on an inflow
+ * only (interest credit). Anything else is `422 INVALID_SECURITY_DEPOSIT_SPLIT` (`CATEGORY` or `DIRECTION`).
+ */
+export function isDepositCategory(code: string, direction: SplitDirection): boolean {
+  return code === 'SECURITY_DEPOSIT' || (code === 'SECURITY_DEPOSIT_INTEREST' && direction === 'INFLOW');
+}
+
 /**
  * The kinds a row offers: none, an object, and the kept reference of its stored split. With `loansChoosable` (the split
  * editor of an outflow, Finanzierung F3, Issue #409) a Loan is offered too, but only where the backend takes it: for the
  * categories `LOAN_INTEREST` and `LOAN_PRINCIPAL` (§41.5), or where the row has a Loan already (its category is then
- * named as a problem, `LOAN_CATEGORY`, rather than the Loan dropped silently).
+ * named as a problem, `LOAN_CATEGORY`, rather than the Loan dropped silently). With `depositsFor` (the split editor, the
+ * Transaction's direction; VC-X-125 rule 6) a deposit is offered the same way: for the categories and directions of
+ * `isDepositCategory`, or where the row has a deposit already (`DEPOSIT_CATEGORY`).
  */
-export function referenceKinds(row: DraftRow, loansChoosable = false): readonly ReferenceKind[] {
+export function referenceKinds(row: DraftRow, loansChoosable = false, depositsFor?: SplitDirection): readonly ReferenceKind[] {
   const kinds: ReferenceKind[] = ['none', 'property'];
   if (loansChoosable && (isLoanCategory(row.financialCategoryCode) || row.reference.kind === 'loan')) kinds.push('loan');
+  if (depositsFor !== undefined && (isDepositCategory(row.financialCategoryCode, depositsFor) || row.reference.kind === 'securityDeposit')) {
+    kinds.push('securityDeposit');
+  }
   if (row.kept !== undefined && !kinds.includes(row.kept.kind)) kinds.push(row.kept.kind);
   return kinds;
 }
@@ -117,6 +135,9 @@ export function withReferenceKind(row: DraftRow, kind: ReferenceKind): DraftRow 
   if (row.kept?.kind === kind) return { ...row, reference: row.kept };
   // A Loan chosen anew (F3): its id comes from the Loan list of the row.
   if (kind === 'loan') return row.reference.kind === 'loan' ? row : { ...row, reference: { kind: 'loan', loanId: '' } };
+  // A deposit chosen anew (VC-X-125 rule 6): its id comes from the deposit list of the row.
+  if (kind === 'securityDeposit')
+    return row.reference.kind === 'securityDeposit' ? row : { ...row, reference: { kind: 'securityDeposit', securityDepositId: '' } };
   return row;
 }
 
@@ -129,7 +150,7 @@ export function removeRow(rows: readonly DraftRow[], key: string): readonly Draf
   return rows.length <= MIN_SPLITS ? rows : rows.filter((row) => row.key !== key);
 }
 
-export type RowProblem = AmountProblem | 'CATEGORY_MISSING' | 'PROPERTY_MISSING' | 'LOAN_MISSING' | 'LOAN_CATEGORY';
+export type RowProblem = AmountProblem | 'CATEGORY_MISSING' | 'PROPERTY_MISSING' | 'LOAN_MISSING' | 'LOAN_CATEGORY' | 'DEPOSIT_MISSING' | 'DEPOSIT_CATEGORY';
 
 export interface DraftCheck {
   /** Per row, in order: what keeps it from being sent. */
@@ -144,8 +165,12 @@ export interface DraftCheck {
   readonly complete: boolean;
 }
 
-/** The draft against the Transaction's amount. An unreadable Transaction amount is never covered. */
-export function checkDraft(rows: readonly DraftRow[], transactionAmount: string): DraftCheck {
+/**
+ * The draft against the Transaction's amount. An unreadable Transaction amount is never covered. With `direction` a
+ * deposit's category is checked against it (§47.2); without it (a correction, whose direction may change) only that a
+ * deposit is chosen.
+ */
+export function checkDraft(rows: readonly DraftRow[], transactionAmount: string, direction?: SplitDirection): DraftCheck {
   let sum = '0';
   const problems = rows.map((row) => {
     const found: RowProblem[] = [];
@@ -156,6 +181,15 @@ export function checkDraft(rows: readonly DraftRow[], transactionAmount: string)
     if ('propertyReferenceId' in row.reference && row.reference.propertyReferenceId === '') found.push('PROPERTY_MISSING');
     if (row.reference.kind === 'loan' && row.reference.loanId === '') found.push('LOAN_MISSING');
     if (row.reference.kind === 'loan' && row.financialCategoryCode !== '' && !isLoanCategory(row.financialCategoryCode)) found.push('LOAN_CATEGORY');
+    if (row.reference.kind === 'securityDeposit' && row.reference.securityDepositId === '') found.push('DEPOSIT_MISSING');
+    if (
+      row.reference.kind === 'securityDeposit' &&
+      direction !== undefined &&
+      row.financialCategoryCode !== '' &&
+      !isDepositCategory(row.financialCategoryCode, direction)
+    ) {
+      found.push('DEPOSIT_CATEGORY');
+    }
     return found;
   });
   const total = decimalToCents(transactionAmount);
@@ -241,7 +275,7 @@ function referenceIds(reference: SplitReference): Partial<SplitInputDto> {
 }
 
 /** The controls of one row, in screen order. */
-export const ROW_CONTROLS = ['category', 'amount', 'reference', 'property', 'loan', 'description'] as const;
+export const ROW_CONTROLS = ['category', 'amount', 'reference', 'property', 'loan', 'deposit', 'description'] as const;
 export type RowControl = (typeof ROW_CONTROLS)[number];
 
 export const controlId = (index: number, control: RowControl): string => `split-${index}-${control}`;

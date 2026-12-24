@@ -45,8 +45,8 @@ interface AreaProps {
 
 /**
  * „Kautionen“ (api-design.md §47 amendment of 2026-12-23, VC-X-125; ui-guide.md §6.9): the list at `…/kautionen?…`,
- * „Kaution anlegen“ at `…/kautionen/neu`, one deposit at `…/kautionen/<id>` with its commands. Not in the menu until its
- * second code PR (decided question 1).
+ * „Kaution anlegen“ at `…/kautionen/neu`, one deposit at `…/kautionen/<id>` with its commands. In the menu since its
+ * second code PR, with the split editor (decided question 1).
  */
 export function DepositsArea(props: AreaProps & { readonly depositId: string | undefined; readonly newDeposit: boolean; readonly search: string }) {
   const queryClient = useQueryClient();

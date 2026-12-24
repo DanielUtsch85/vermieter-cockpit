@@ -43,16 +43,19 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
     }
   });
 
-  it('the navigation is the overview, the three P0 areas, „Mieter“ and „Objekte“ after „Mieten“ (§37.10) and Finanzierung, the first P1 area, done with F1 (ui-guide.md §3.1, #409); „Mietabgleich“ is „Mieten“ (§37.10)', () => {
-    expect(MENU_AREAS.map((area) => area.label)).toEqual(['Übersicht', 'Buchungen', 'Import', 'Mieten', 'Mieter', 'Objekte', 'Finanzierung']);
-    expect(MENU_AREAS.map((area) => area.segment)).toEqual(['', 'buchungen', 'import', 'mieten', 'mieter', 'objekte', 'finanzierung']);
+  it('the navigation is the overview, the three P0 areas, „Mieter“ and „Objekte“ after „Mieten“ (§37.10), Finanzierung, the first P1 area, done with F1 (ui-guide.md §3.1, #409), and „Kautionen“ (VC-X-125 rule 1); „Mietabgleich“ is „Mieten“ (§37.10)', () => {
+    expect(MENU_AREAS.map((area) => area.label)).toEqual(['Übersicht', 'Buchungen', 'Import', 'Mieten', 'Mieter', 'Objekte', 'Finanzierung', 'Kautionen']);
+    expect(MENU_AREAS.map((area) => area.segment)).toEqual(['', 'buchungen', 'import', 'mieten', 'mieter', 'objekte', 'finanzierung', 'kautionen']);
   });
 
-  it('„Kautionen“ comes after „Finanzierung“ and answers its paths, but is not in the menu yet (VC-X-125 rule 1, decided question 1)', () => {
+  it('„Kautionen“ comes after „Finanzierung“, answers its paths and is in the menu since its second code PR, naming what it offers (VC-X-125 rule 1, decided question 1)', () => {
     expect(AREAS.map((area) => area.segment)).toEqual(['', 'buchungen', 'import', 'mieten', 'mieter', 'objekte', 'finanzierung', 'kautionen']);
     const deposits = AREAS.find((area) => area.id === 'kautionen');
-    expect(deposits?.menu).toBe(false);
-    expect(MENU_AREAS.some((area) => area.id === 'kautionen')).toBe(false);
+    expect(deposits?.menu).toBeUndefined();
+    expect(MENU_AREAS.some((area) => area.id === 'kautionen')).toBe(true);
+    expect(deposits?.available).toBe(
+      'Kautionen anlegen, lesen, korrigieren, abschließen, wiedereröffnen und ungültig setzen, mit MRE vergleichen und in Buchungen zuordnen',
+    );
     if (deposits === undefined) throw new Error('kautionen missing');
     expect(parseRoute(`/cockpit/r/${REALM}/kautionen/neu`)).toEqual({ kind: 'area', realmId: REALM, area: deposits, newDeposit: true });
     expect(parseRoute(depositPath(REALM, TX.toUpperCase()))).toEqual({ kind: 'area', realmId: REALM, area: deposits, depositId: TX });
