@@ -3,6 +3,7 @@ import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
 import { commandsWith } from './api/app.test-support.js';
+import { conditionalReadAnswers } from './api/conditional-read.test-support.js';
 import { depreciationCommands } from './depreciation-commands.test-support.js';
 import { createDatabase } from './infrastructure/postgres/index.js';
 import {
@@ -170,6 +171,12 @@ describe.skipIf(databaseUrl === undefined)('recorded schedule versions (VC-8-04)
     expect(list.body['items'].map((v: { versionId: string; versionNumber: number }) => [v.versionId, v.versionNumber])).toEqual([[versionId, 1]]);
     const one = await call(bases.off, 'GET', `/depreciation-assets/${assetId}/schedule-versions/${versionId}`);
     expect([one.status, one.headers.get('etag'), one.body['reproduction']]).toEqual([200, '"1"', { reproducible: true, causes: [], years: [] }]);
+    // VC-X-126 (§16.2 test 2, R6): the stored version read again with its tag (and *): 200, the body and the same ETag, also HEAD.
+    const conditional = await conditionalReadAnswers((method, extra) =>
+      fetch(`${bases.off}/depreciation-assets/${assetId}/schedule-versions/${versionId}`, { method, headers: headers(REALM, extra) }),
+    );
+    expect(conditional.first.slice(1, 4)).toEqual([200, '"1"', 'no-store']);
+    expect(conditional.answers).toEqual(conditional.expected);
     expect(one.body['comparison']).toEqual({
       computedOn: '2028-01-20',
       years: [

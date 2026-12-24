@@ -16,6 +16,7 @@ import {
 import { ExactDecimal } from '../shared/index.js';
 import { createApp } from './app.js';
 import { commandsWith } from './app.test-support.js';
+import { conditionalReadAnswers } from './conditional-read.test-support.js';
 
 const REALM = '64b0c0ffee0000000000000a';
 const PROPERTY = '6512f0c2a1b2c3d4e5f60718';
@@ -230,5 +231,24 @@ describe('POST /api/v1/property-references/{id}/refresh', () => {
       async () => reference,
     );
     expect((await call(base, 'not-a-uuid')).status).toBe(401);
+  });
+});
+
+describe('GET /api/v1/property-references/{id}', () => {
+  it('VC-X-126 (§16.2 test 2): GET /property-references/{id} (R3) answers If-None-Match (its tag, *) with 200, the body and the same ETag, also HEAD; no-store', async () => {
+    const listening = createApp({
+      isReady: async () => true,
+      verifyPrincipal: admin,
+      ...commandsWith({ propertyReferences: { get: async () => reference } }),
+    }).listen(0, '127.0.0.1');
+    server = listening;
+    await new Promise<void>((resolve) => listening.once('listening', () => resolve()));
+    const base = `http://127.0.0.1:${(listening.address() as AddressInfo).port}/api/v1`;
+    const headers = { authorization: 'Bearer a.b.c', organizationid: REALM };
+    const { first, answers, expected } = await conditionalReadAnswers((method, extra) =>
+      fetch(`${base}/property-references/${reference.id}`, { method, headers: { ...headers, ...extra } }),
+    );
+    expect(first.slice(1, 4)).toEqual([200, '"1"', 'no-store']);
+    expect(answers).toEqual(expected);
   });
 });

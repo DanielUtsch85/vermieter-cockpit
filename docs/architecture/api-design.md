@@ -449,7 +449,7 @@ Conflict should return `VERSION_CONFLICT`: `412 Precondition Failed` when the ve
 
 ## 16.2 Caching and Conditional Reads (VC-X-126)
 
-**Status:** **decided** (VC-X-126; no migration). The direction is the owner's decision of 2026-12-23 (below, verbatim); questions 1–3 were decided **as proposed** (Entscheidung des Projektinhabers, 2026-12-24; "Decided" at the end of this section), with the go for the code pull request. Every rule marked **Proposal** below is the rule as the decision words it.
+**Status:** **implemented** (VC-X-126; no migration; "As implemented (VC-X-126)" at the end of this section). The direction is the owner's decision of 2026-12-23 (below, verbatim); questions 1–3 were decided **as proposed** (Entscheidung des Projektinhabers, 2026-12-24; "Decided" at the end of this section), with the go for the code pull request. Every rule marked **Proposal** below is the rule as the decision words it.
 
 **What it amends:** the answers of the whole DE API (every route of `docs/development/api-inventory.md`): a header on every answer, and no `304 Not Modified` on any `GET` or `HEAD` under `/api/v1` (question 1). §16.1's `ETag` and `If-Match` stay as they are.
 
@@ -569,6 +569,19 @@ Questions 1–3 as proposed. The project owner (chat, verbatim):
 > **Code-PR VC-X-126: Go.** Backend-only, klein; er kann zwischen oder parallel zu den Cockpit-PRs laufen. Die goldene Datei `before-vc-x-66.json` wird neu aufgezeichnet, und der PR-Text nennt jede geänderte Zeile.
 
 Recorded in the rules above: rule 2 (every `GET` and `HEAD` under `/api/v1`, the `fresh` middleware; `/health/live` and `/health/ready` outside `/api/v1` keep their `304`), rule 4 (a new read needs no entry), test 1 and mutation 2 (the middleware checked over the inventory), and the golden file (only `cache-control: no-store` on the routes outside `/api/v1`). `GET /api/v1/health` lies under `/api/v1` and so gives up its `304` by question 1; its two conditional lines in the golden file change from `304` to `200`, and the code pull request names them.
+
+### As implemented (VC-X-126)
+
+1. `services/de-backend/src/api/caching.ts`: `noStore` sets `Cache-Control: no-store`; `createApp` registers it as the app's first layer, before the parsers, the routers and every refusal (question 3). `unconditionalReads` shadows `req.fresh` with `false` (`Object.defineProperty`); it is the first layer of the API router mounted on `/api/v1` (`api.use`), so every `GET` and `HEAD` under `/api/v1` answers `200` with its `ETag`, and no route changed (questions 1 and 2). The request's headers stay as they came.
+2. `/health/live` and `/health/ready` keep Express's `304`; `GET /api/v1/health` gives it up.
+3. The golden file `express-behaviour-golden/before-vc-x-66.json` was re-recorded (label `4.22.3` kept): every recorded answer gains `cache-control: no-store` (the 450 lines of the sections `paths`, `bodies` and `upload`, and the hashed lines of all 148 route paths, whose hashes therefore all change), and the four conditional requests on `/api/v1/health` that matched its `ETag` (`If-None-Match` with the weak tag, `*`, the strong form, and `HEAD`) answer `200` with the body instead of `304`. Nothing else changed. The route section was compared line by line, with and without the two middlewares, and differs only by the header.
+4. Tests: `api/caching.test.ts` (test 1). It walks every route of the inventory with `If-None-Match: *` and checks `no-store` on each, and that no `GET` under `/api/v1` answers `304`. It checks the early answers (a `401` of a refusing verifier, two `404`s, an `OPTIONS`, both health routes, `HEAD`). It checks that the `fresh` middleware is the API router's first layer, mounted on the whole router. A stub with a version `ETag` answers `200` behind the middleware and `304` without it, as a counter-check. And `/api/v1/health` against `/health/live`. Test 2 is one case per read in its route's test file (R1–R5, R7–R9, through `api/conditional-read.test-support.ts`); R6 is in `depreciation-schedule-versions.e2e.test.ts`, against the database, because no route test builds a schedule-version view. Test 3 is in `loan-letting-ended-review.e2e.test.ts`, and test 4 extends test VC-5-03 of `security-deposit.e2e.test.ts`. One deviation: in test 3 the review is not gone after the set but marked resolved (`open: false`, `resolvedBySetId`), as §58V rule 6 keeps it; the answer is `200` with that state and the old `ETag`. Test 5 is the existing `If-Match` tests, run unchanged; test 6 is the existing header test of `api/exports.test.ts`.
+5. Mutations, each applied alone from a backup copy:
+   - `noStore` after the routes: four tests of `api/caching.test.ts` red.
+   - `noStore` only on `/api/v1`: four tests of `api/caching.test.ts` red.
+   - `unconditionalReads` only on `GET /api/v1/health`: the layer test red.
+   - `unconditionalReads` left out: test 2 red for R1–R9, and tests 3–4 red.
+   - Mutation 3 (the `ETag` removed) was not run separately; every case of test 2 asserts the exact `ETag`.
 
 ---
 
