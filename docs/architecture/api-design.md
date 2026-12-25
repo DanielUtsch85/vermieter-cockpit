@@ -2930,7 +2930,7 @@ Do not leak secrets.
 
 # 93A. Request Logging and a Rate Limit for `/api/v1` (VC-X-10, implemented: no migration)
 
-**Status:** **implemented** (VC-X-10, code PR #PRNUM; no migration; "As implemented (VC-X-10)" at the end of this section). The project owner decided on 2026-12-25 that VC-X-10 comes before the go-live, first as this spec, with the requirements quoted below ("The decided basis"), and on the same day decided questions 1–8 (section "Decided" at the end): as proposed, with deviations in question 2 (a `403` for a foreign Realm counts as a failed sign-in) and question 4 (with one shared address, limit (b) is switched on at 1 800 a minute and limit (a) stays log-only). The rules below are written in their decided form. Migration: none.
+**Status:** **implemented** (VC-X-10, code PR #599; no migration; "As implemented (VC-X-10)" at the end of this section). The project owner decided on 2026-12-25 that VC-X-10 comes before the go-live, first as this spec, with the requirements quoted below ("The decided basis"), and on the same day decided questions 1–8 (section "Decided" at the end): as proposed, with deviations in question 2 (a `403` for a foreign Realm counts as a failed sign-in) and question 4 (with one shared address, limit (b) is switched on at 1 800 a minute and limit (a) stays log-only). The rules below are written in their decided form. Migration: none.
 
 **What it amends:** every answer of the DE backend (one header, `X-Request-Id`, question 3), the backend's output on stdout (one JSON line per request, start and background lines as JSON too), the error handler of `api/errors.ts` (a `500` is logged), and a new middleware in front of the access guard of `/api/v1` (`429` when a limit is exceeded). It replaces the open line of [mre-integration §47.1](mre-integration.md#471-resolved-mechanism-spike-vc-0-06-pinned-baseline-479d0ad) ("rate limiting remains open (VC-X-10)") and of `betrieb.md` §9.8 ("VC-X-10 (Logging, Rate-Limit): offen"), and it gives the request id that the owner tied to VC-X-10 on 2026-11-06 (§58S, #290 question 4).
 
@@ -3107,7 +3107,7 @@ Per question:
 
 ### As implemented (VC-X-10)
 
-Code PR #PRNUM, backend only, no migration, no new dependency. Paths relative to `services/de-backend/src/`.
+Code PR #599, backend only, no migration, no new dependency. Paths relative to `services/de-backend/src/`.
 
 - **The request line and the request id (rules 1–3):** `api/request-log.ts`, the second middleware of `createApp`, right after `noStore` (which stays the first layer, §16.2, `caching.test.ts`) and before the health routes: a fresh `crypto.randomUUID()` per request (`globalThis.crypto`, no import), the header `X-Request-Id`, and one line on `finish` (or `close` with status `0`, or the status already sent when an export breaks off) with the keys of rule 1 in that order. `path` is `originalUrl` cut at the first `?` or `#`, at most 200 characters (199 and `…`). `realmId` comes from `res.locals.principal`. An incoming `X-Request-Id` and `traceparent` are never read.
 - **The error line (rule 4):** `logUnhandled` in `api/request-log.ts`, called by `errorHandler` (`api/errors.ts`) before its `500` and by the CSV export after its first byte (`api/exports.ts`; a `ClientGoneError` stays unlogged, as before). `name` is the constructor name, `code` a string `code` property or `null`, `stack` the trimmed lines starting with `at `. The export's own `logError` command and its plain-text line are gone; `exports.test.ts` now checks the JSON line.
