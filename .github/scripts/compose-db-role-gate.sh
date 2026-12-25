@@ -45,7 +45,8 @@ out=$(timeout 120 docker compose run --rm --no-deps -e "DATABASE_URL=postgres://
 [ "$status" = 1 ] || fail "de-backend as $owner: exit $status, expected 1: $out"
 echo "$out" | grep -qF "database role $owner must not be a superuser or own the schema (api-design §58Z); start refused" ||
   fail "no refusal line: $out"
-echo "$out" | grep -qxF 'DE_DB_APP_USER setzen, siehe betrieb.md §9.5' || fail "no remedy line: $out"
+# Since VC-X-10 (api-design §93A rule 12) the start lines are JSON on stdout: the remedy is the whole "msg" of its own line.
+echo "$out" | grep -qF '"msg":"DE_DB_APP_USER setzen, siehe betrieb.md §9.5"}' || fail "no remedy line: $out"
 echo "de-backend as $owner: refused (exit 1) with the remedy"
 
 # Gate case 2: the audit is out of the service's reach.
