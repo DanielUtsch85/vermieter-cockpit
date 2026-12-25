@@ -5,7 +5,8 @@ import { AccessError, type PrincipalVerifier } from '../application/index.js';
 import { createApp } from './app.js';
 import { commandsWith } from './app.test-support.js';
 import { createRateLimiter } from './rate-limit.js';
-import { clientAddressOf, loggedPath, normalizeAddress, processLine } from './request-log.js';
+import type { NextFunction, Request, Response } from 'express';
+import { clientAddressOf, loggedPath, normalizeAddress, processLine, requestLog } from './request-log.js';
 
 /**
  * VC-X-10 (api-design.md §93A rules 1–5 and 8): the request line, the request id, the error line and the client address,
@@ -113,6 +114,51 @@ describe('the request line (§93A rule 1, test 1)', () => {
       level: 'info',
       msg: 'de-backend listening on port 8090',
     });
+  });
+});
+
+/** A request and an answer without a socket: the clock and the end of the connection are in the test's hand. */
+function direct(clock: number[]) {
+  const written: Record<string, unknown>[] = [];
+  const listeners = new Map<string, (() => void)[]>();
+  const res = {
+    locals: {},
+    statusCode: 200,
+    headersSent: false,
+    setHeader: () => undefined,
+    on: (event: string, listener: () => void) => listeners.set(event, [...(listeners.get(event) ?? []), listener]),
+    emit: (event: string) => listeners.get(event)?.forEach((listener) => listener()),
+  };
+  const req = { method: 'GET', originalUrl: '/api/v1/transactions', headers: {}, socket: { remoteAddress: '127.0.0.1' } };
+  const handler = requestLog({
+    write: (line) => written.push(JSON.parse(line) as Record<string, unknown>),
+    clientKey: () => 'abcdef01',
+    now: () => clock.shift() ?? Number.NaN,
+    newRequestId: () => 'id-1',
+  });
+  handler(req as unknown as Request, res as unknown as Response, (() => undefined) as NextFunction);
+  return { res, written };
+}
+
+describe('the request line of a connection that ended first (§93A rule 1, edge cases 7 and 10)', () => {
+  it('closed before the answer: status 0, even though Express still holds its default 200', () => {
+    const { res, written } = direct([Date.UTC(2026, 11, 25, 10, 0, 0, 0), Date.UTC(2026, 11, 25, 10, 0, 0, 40)]);
+    res.emit('close');
+    expect(written).toEqual([expect.objectContaining({ status: 0, level: 'info', durationMs: 40 })]);
+  });
+
+  it('closed after the header was sent: the status sent; finish then writes no second line', () => {
+    const { res, written } = direct([0, 5]);
+    Object.assign(res, { statusCode: 206, headersSent: true });
+    res.emit('close');
+    res.emit('finish');
+    expect(written).toEqual([expect.objectContaining({ status: 206 })]);
+  });
+
+  it('ts is the arrival of the request, not the end of the answer', () => {
+    const { res, written } = direct([Date.UTC(2026, 11, 25, 10, 0, 0, 0), Date.UTC(2026, 11, 25, 10, 0, 3, 500)]);
+    res.emit('finish');
+    expect(written).toEqual([expect.objectContaining({ ts: '2026-12-25T10:00:00.000Z', status: 200, durationMs: 3500 })]);
   });
 });
 

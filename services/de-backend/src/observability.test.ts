@@ -60,13 +60,19 @@ describe('the compose files (§93A rules 9 and 12, test 9c)', () => {
     expect(block).not.toContain('DE_TRUSTED_PROXY');
   });
 
-  it('net has a fixed private subnet; caddy has a fixed address in it, the one DE_TRUSTED_PROXY names', () => {
+  it('net has a fixed private subnet; caddy has a fixed address in it outside ip_range, the one DE_TRUSTED_PROXY names', () => {
     const base = readFileSync(join(root, 'docker-compose.yml'), 'utf8');
-    const subnet = /\nnetworks:\n {2}net:\n(?:.*\n)*? {8}- subnet: (10\.\d+\.\d+)\.0\/24\n/.exec(base)?.[1];
+    const net = /\nnetworks:\n {2}net:\n(?:.*\n)*? {8}- subnet: (10\.\d+\.\d+)\.0\/24\n {10}ip_range: (\S+)\n/.exec(base);
+    const subnet = net?.[1];
     expect(subnet).toBeDefined();
     expect(subnet?.startsWith('10.8.')).toBe(false);
+    // Docker hands out only addresses of ip_range (the lower half); a container started first never takes Caddy's.
+    expect(net?.[2]).toBe(`${subnet}.0/25`);
     const caddy = /ipv4_address: (\S+)/.exec(serviceBlock('docker-compose.proxy.yml', 'caddy'))?.[1];
     expect(caddy?.startsWith(`${subnet}.`)).toBe(true);
+    const host = Number(caddy?.split('.').at(-1));
+    expect(host).toBeGreaterThanOrEqual(128);
+    expect(host).toBeLessThanOrEqual(254);
     expect(serviceBlock('docker-compose.proxy.yml', 'de-backend')).toContain(`DE_TRUSTED_PROXY: ${caddy}\n`);
   });
 });
