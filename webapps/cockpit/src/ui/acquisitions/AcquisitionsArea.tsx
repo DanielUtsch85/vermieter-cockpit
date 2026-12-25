@@ -12,6 +12,7 @@ import {
 import {
   createAllocation,
   createCost,
+  getOwnerAllocation,
   linkPayment,
   listAllocations,
   listCosts,
@@ -50,6 +51,7 @@ import { OwnershipTab, rowsOf } from './AcquisitionOwnership';
 import { AllocationTab } from './AllocationTab';
 import { CostsTab } from './CostsTab';
 import { refusalNames, type AcquisitionNames } from './names';
+import { SplitTab } from './SplitTab';
 import type { OwnershipHrefs, RowCommands } from './OwnershipParts';
 import { OWNERSHIP_PAGE_SIZE, OwnershipPageView, readOwnershipParams } from './OwnershipPage';
 
@@ -68,6 +70,7 @@ export const acquisitionKeys = {
   costs: (realmId: string, epoch: number, id: string) => realmKey(realmId, epoch, 'erwerbe', 'costs', id),
   payments: (realmId: string, epoch: number, id: string) => realmKey(realmId, epoch, 'erwerbe', 'payments', id),
   allocations: (realmId: string, epoch: number, id: string) => realmKey(realmId, epoch, 'erwerbe', 'allocations', id),
+  split: (realmId: string, epoch: number, id: string) => realmKey(realmId, epoch, 'erwerbe', 'split', id),
   bookings: (realmId: string, epoch: number, propertyId: string, from: string, to: string) =>
     realmKey(realmId, epoch, 'erwerbe', 'bookings', propertyId, from, to),
 };
@@ -96,8 +99,8 @@ function useNames(props: AreaProps): AcquisitionNames {
 /**
  * „Erwerbe“ (acquisition.md amendment of 2026-12-25, VC-X-128, code PR 1; ui-guide.md §6.12): the list at `…/erwerbe?…`,
  * „Erwerb anlegen“ at `…/erwerbe/neu`, one Acquisition at `…/erwerbe/<id>` with the tabs „Überblick“, „Eigentum“,
- * „Kosten und Zahlungen“ and „Aufteilung“ (code PR 2), and the ownership of a property at
- * `…/erwerbe/eigentum/<propertyReferenceId>`. Not in the menu yet (rule 1: the entry comes with code PR 3).
+ * „Kosten und Zahlungen“ and „Aufteilung“ (code PR 2) and „Verteilung je Eigentümer“ (code PR 3), and the ownership of a
+ * property at `…/erwerbe/eigentum/<propertyReferenceId>`. In the menu since code PR 3 (rule 1).
  */
 export function AcquisitionsArea(
   props: AreaProps & {
@@ -229,6 +232,11 @@ function AcquisitionPart(
     queryFn: ({ signal }) => listAllocations(client, props.acquisitionId, signal),
     enabled: props.acquisitionTab === 'aufteilung',
   });
+  const split = useQuery({
+    queryKey: acquisitionKeys.split(realmId, epoch, props.acquisitionId),
+    queryFn: ({ signal }) => getOwnerAllocation(client, props.acquisitionId, signal),
+    enabled: props.acquisitionTab === 'verteilung',
+  });
   const rows = history.status === 'success' ? history.data : [];
   const refusal = refusalNames(props.names, rows);
   const hrefs: OwnershipHrefs = {
@@ -293,6 +301,15 @@ function AcquisitionPart(
             }}
             onSettled={props.onSettled}
             newKey={newKey}
+          />
+        ) : props.acquisitionTab === 'verteilung' ? (
+          <SplitTab
+            split={split}
+            names={props.names}
+            refusal={refusal}
+            hrefs={hrefs}
+            ownershipTabHref={acquisitionPath(realmId, a.acquisitionId, 'eigentum')}
+            onRetry={() => void split.refetch()}
           />
         ) : props.acquisitionTab === 'aufteilung' ? (
           <AllocationTab

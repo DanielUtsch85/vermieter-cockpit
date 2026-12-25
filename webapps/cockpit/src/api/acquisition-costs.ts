@@ -8,6 +8,7 @@ import type {
   LandBuildingAllocationDto,
   LandBuildingAllocationInputDto,
   LandBuildingAllocationsDto,
+  OwnerAllocationDto,
   PageDto,
   TransactionListItemDto,
 } from '@vermieter-cockpit/de-backend/client-contract';
@@ -26,6 +27,7 @@ export type {
   LandBuildingAllocationDto,
   LandBuildingAllocationInputDto,
   LandBuildingAllocationsDto,
+  OwnerAllocationDto,
 };
 
 /**
@@ -33,7 +35,7 @@ export type {
  * costs (§27.2: create with the `Idempotency-Key` of the intent, void with `If-Match`, the list), the payment links (link
  * with the key, unlink with `If-Match`, the list with the price's figures), the land/building allocations (§27.3: create
  * with the key and `supersedes`, no `If-Match`; the list with `current` and the history) and the bookings a payment can
- * link (`GET /transactions`, decided question 5). No route outside `USED_ROUTES` (gate/backend-pin.ts) is called; no tax
+ * link (`GET /transactions`, decided question 5); code PR 3 adds the split per owner (§27.4, rule 9). No route outside `USED_ROUTES` (gate/backend-pin.ts) is called; no tax
  * or depreciation read.
  *
  * These answers carry no `mreRealmId`: each names its Acquisition, and an answer for another Acquisition than the one
@@ -151,4 +153,14 @@ export async function listPayableBookings(
     },
     signal,
   );
+}
+
+/**
+ * `GET …/owner-allocation` (§27.4, VC-X-128 rule 9, code PR 3): the split per owner with `basis`, every figure and the
+ * movable parts as sent; nothing is redistributed in the cockpit. `409` `ACQUISITION_CANCELLED` and
+ * `OWNERSHIP_BASIS_INCOMPLETE` reach the tab as `ApiError`s.
+ */
+export async function getOwnerAllocation(client: DeClient, acquisitionId: string, signal?: AbortSignal): Promise<OwnerAllocationDto> {
+  const { data } = await client.get<OwnerAllocationDto>(apiPath`/acquisitions/${acquisitionId}/owner-allocation`, withSignal(signal));
+  return ofAcquisition(acquisitionId, [data])[0] ?? data;
 }

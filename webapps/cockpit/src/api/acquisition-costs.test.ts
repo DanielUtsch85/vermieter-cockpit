@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ACQ, ACQ_2, ALLOC, allocationDto, ASSET, cost, COST, payment, PAYMENT, paymentsOf } from '../erwerbe/fixtures.test-support';
+import { ACQ, ACQ_2, ALLOC, allocationDto, ASSET, cost, COST, payment, PAYMENT, paymentsOf, splitDto } from '../erwerbe/fixtures.test-support';
 import { USED_ROUTES } from '../gate/backend-pin';
 import { listItem, page, PROPERTY, REALM_A, REALM_B, TX } from '../transactions/fixtures.test-support';
 import {
   BOOKING_CHOOSER_PAGE_SIZE,
   createAllocation,
   createCost,
+  getOwnerAllocation,
   linkPayment,
   listAllocations,
   listCosts,
@@ -19,7 +20,7 @@ import { CLIENT_CODES } from './errors';
 import { countingTokens, json, scriptedFetch, type Call } from './fetch.test-support';
 
 /**
- * The client contract of „Erwerbe“, code PR 2 (VC-X-128 rules 7, 8 and 13; tests 9 and 10; mutations 1 and 3): path,
+ * The client contract of „Erwerbe“, code PRs 2 and 3 (VC-X-128 rules 7, 8, 9 and 13; tests 9 and 10; mutations 1 and 3): path,
  * query, `If-Match` and `Idempotency-Key` as they leave the browser, the answers the client refuses, and the integration
  * gate for the costs, payments and allocations: every request is a route of `USED_ROUTES` and every such route is used.
  * Synthetic data.
@@ -48,7 +49,8 @@ function routeOf(call: Call): string | undefined {
   return used === undefined ? undefined : `${used[0]} ${used[1]}`;
 }
 
-const isCodePr2Route = (path: string) => /^\/api\/v1\/acquisitions\/:acquisitionId\/(costs|payments|land-building-allocations?)(\/|$)/.test(path);
+const isCostsRoute = (path: string) =>
+  /^\/api\/v1\/acquisitions\/:acquisitionId\/(costs|payments|land-building-allocations?|owner-allocation)(\/|$)/.test(path);
 const reached: Call[] = [];
 const base = `/api/v1/acquisitions/${ACQ}`;
 
@@ -122,11 +124,19 @@ describe('the requests of „Kosten und Zahlungen“ and „Aufteilung“ (rules
     expect(calls.map((c) => request(c).path)).toEqual(['/api/v1/transactions', '/api/v1/transactions']);
   });
 
-  it('the integration gate (rule 13, test 10): every request reaches a route of USED_ROUTES, and every route of code PR 2 there is used', () => {
+  it('the split per owner (rule 9, code PR 3): one read without query, If-Match or key; the answer as sent', async () => {
+    const answer = splitDto();
+    const { client: de, calls } = client(json(200, answer));
+    expect(await getOwnerAllocation(de, ACQ)).toEqual(answer);
+    reached.push(...calls);
+    expect(calls.map(request)).toEqual([{ method: 'GET', path: `${base}/owner-allocation`, search: '', ifMatch: null, key: null, body: null }]);
+  });
+
+  it('the integration gate (rule 13, test 10): every request reaches a route of USED_ROUTES, and every route of code PRs 2 and 3 there is used', () => {
     const routes = reached.map(routeOf);
     expect(routes).not.toContain(undefined);
-    expect(new Set(routes)).toEqual(new Set(USED_ROUTES.filter(([, path]) => isCodePr2Route(path)).map(([method, path]) => `${method} ${path}`)));
-    expect(new Set(routes).size).toBe(8);
+    expect(new Set(routes)).toEqual(new Set(USED_ROUTES.filter(([, path]) => isCostsRoute(path)).map(([method, path]) => `${method} ${path}`)));
+    expect(new Set(routes).size).toBe(9);
     // Never §58B, §59D or a depreciation route (VC-X-128 rule 13, question 1 variant B).
     expect(USED_ROUTES.filter(([, path]) => /depreciation|afa|anschaffungsnahe|building-value|cost-classif/i.test(path))).toEqual([]);
   });
@@ -144,6 +154,7 @@ describe('the requests of „Kosten und Zahlungen“ and „Aufteilung“ (rules
       json(200, payment({ paymentId: ACQ_2 })),
       json(201, allocationDto(other)),
       json(200, page([listItem({ mreRealmId: REALM_B, direction: 'OUTFLOW' })])),
+      json(200, splitDto(other)),
     );
     await refused(listCosts(de, ACQ));
     await refused(listPayments(de, ACQ));
@@ -167,5 +178,6 @@ describe('the requests of „Kosten und Zahlungen“ and „Aufteilung“ (rules
       ),
     );
     await refused(listPayableBookings(de, PROPERTY, { from: '', to: '' }), CLIENT_CODES.realmMismatch);
+    await refused(getOwnerAllocation(de, ACQ));
   });
 });

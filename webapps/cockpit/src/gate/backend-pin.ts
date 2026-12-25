@@ -210,8 +210,8 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   // with create, cancel, confirm (§28.1), the economic transfer (§58N) and the alignment (§58Q); the Ownerships (§25–§26)
   // with create, close, void, the ownership change and the reads of a day and of the history. `GET /acquisitions`,
   // `GET /loans` (with `acquisitionId`), `GET /parties`, `POST /parties` and `GET /property-references` are above. The pin
-  // moved to b04aa8e with this code PR (above). Never §58B, §59D or a depreciation route; the split per owner follows
-  // with code PR 3.
+  // moved to b04aa8e with this code PR (above). Never §58B, §59D or a depreciation route; the split per owner came
+  // with code PR 3 (below).
   ['POST', '/api/v1/acquisitions'],
   ['GET', '/api/v1/acquisitions/:acquisitionId'],
   ['POST', '/api/v1/acquisitions/:acquisitionId/cancel'],
@@ -236,6 +236,11 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   ['POST', '/api/v1/acquisitions/:acquisitionId/payments/:paymentId/unlink'],
   ['POST', '/api/v1/acquisitions/:acquisitionId/land-building-allocation'],
   ['GET', '/api/v1/acquisitions/:acquisitionId/land-building-allocations'],
+  // „Erwerbe“, code PR 3 (VC-X-128; rule 9): the split per owner (§27.4 with the movable parts of VC-X-120, read only under
+  // decided question 1 variant B). In the pinned inventory; its answer is the one of b04aa8e: since then code PR 1 only
+  // lifted it into the exported `ownerAllocationDto` with the same output (`api/owner-allocation.test.ts` unchanged), and
+  // VC-X-10 changed no route and no DTO: the pin stays. Never §58B, §59D or a depreciation route.
+  ['GET', '/api/v1/acquisitions/:acquisitionId/owner-allocation'],
   // Finanzierung, step F2 (Issue #409; ui-guide.md §6.8): the plan (api-design.md §41.4), the remaining debt on a day and
   // the payments of a year, each also per property, and the lender's statements read and recorded with an
   // `Idempotency-Key` of the intent (§41.6). All routes are in the pinned inventory; their DTOs did not change since the
