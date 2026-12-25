@@ -8,7 +8,7 @@ Part of the API design, split out of [`api-design.md`](../api-design.md) (Etappe
 | [§26](#26-ownership) | Ownership |
 | [§58Q](#58q-extending-a-sellers-ownership-up-to-the-economic-transfer-vc-x-55-implemented-migration-0072) | Extending a Seller's Ownership up to the Economic Transfer (VC-X-55, implemented: migration 0072) |
 | [§58R](#58r-ownerships-from-the-economic-transfer-on-confirm-vc-x-57-implemented-migration-0073) | Ownerships from the Economic Transfer on Confirm (VC-X-57, implemented: migration 0073) |
-| [§58T, amendment of 2026-12-25](acquisition.md#amendment-of-2026-12-25-the-cockpits-area-erwerbe-vc-x-128-decided-no-migration) | The cockpit's area „Erwerbe“, with the ownership of a property (VC-X-128, specified; in `acquisition.md`) |
+| [§58T, amendment of 2026-12-25](acquisition.md#amendment-of-2026-12-25-the-cockpits-area-erwerbe-vc-x-128-decided-no-migration) | The cockpit's area „Erwerbe“, with the ownership of a property (VC-X-128, decided; in `acquisition.md`) |
 
 ---
 
