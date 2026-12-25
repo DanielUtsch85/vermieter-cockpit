@@ -217,6 +217,28 @@ req -H "organizationid: $realm" "$base/api/v1/health"
 expect_code "GET /api/v1/health without a token" 401
 req -H "authorization: Bearer $token" -H "organizationid: $realm" "$base/api/v1/health"
 expect_code "GET /api/v1/health with the token, own realm" 200
+# VC-X-10 (api-design.md §93A rules 3, 1 and 8, test 11): the answer through Caddy carries a fresh X-Request-Id, the
+# backend wrote one JSON request line with that id and without any header value, and it keys by Caddy's X-Forwarded-For
+# (DE_TRUSTED_PROXY of docker-compose.proxy.yml). That two clients get two keys is not provable here: every request of
+# the runner reaches Caddy from the same address.
+request_id=$(header x-request-id)
+[[ "$request_id" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ ]] ||
+  fail "GET /api/v1/health through Caddy: X-Request-Id '${request_id:-<none>}' is not a UUID"
+line=
+for _ in $(seq 1 20); do # the line is written when the answer is finished; Docker's log may trail by a moment
+  backend_log=$(docker compose "${files[@]}" logs --no-color --no-log-prefix de-backend)
+  line=$(grep -F "\"requestId\":\"$request_id\"" <<<"$backend_log" | grep -F '"msg":"request"' || true)
+  [ -n "$line" ] && break
+  sleep 0.5
+done
+[ "$(jq -r '[.path, .status, (.clientKey | test("^[0-9a-f]{8}$"))] | @tsv' <<<"$line")" = $'/api/v1/health\t200\ttrue' ] ||
+  fail "no request line for $request_id with path, status and clientKey in the de-backend log"
+if grep -qF "$token" <<<"$line" || grep -qiE 'authorization|organizationid|bearer' <<<"$line"; then
+  fail "the request line holds a header value"
+fi
+grep -qF 'rate limit: client address from X-Forwarded-For of the trusted proxy' <<<"$backend_log" ||
+  fail "de-backend behind Caddy does not read the client address from the trusted proxy"
+echo "X-Request-Id through Caddy and the request line: OK"
 
 # The landlord UI with a session: its server side renews the token with the refresh cookie over the compose network
 # (DOCKER_GATEWAY_URL) and renders the account's Realm into the start page. A fresh sign-in gives an unused cookie.

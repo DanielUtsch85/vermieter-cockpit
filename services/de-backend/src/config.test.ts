@@ -12,6 +12,9 @@ describe('loadConfig', () => {
       DEPRECIATION_RECORDING_ENABLED: false,
       DE_ALLOW_SENDING_EMAILS: false,
       DEPRECIATION_RECORDING_STAGE: 1,
+      DE_RATE_LIMIT_SIGNIN: 'on',
+      DE_RATE_LIMIT_REQUESTS: 'on',
+      DE_RATE_LIMIT_REQUESTS_PER_MINUTE: 600,
     });
     expect(loadConfig({ ...base, PORT: '9000', MRE_TIMEOUT_MS: '1500' })).toMatchObject({ PORT: 9000, MRE_TIMEOUT_MS: 1500 });
   });
@@ -73,6 +76,40 @@ describe('loadConfig', () => {
       expect(() => loadConfig({ ...base, DEPRECIATION_RECORDING_ENABLED: 'yes', DEPRECIATION_RECORDING_STAGE: '9' })).toThrow(
         /^Invalid configuration: DEPRECIATION_RECORDING_ENABLED, DEPRECIATION_RECORDING_STAGE$/,
       );
+    });
+  });
+
+  describe('VC-X-10 (api-design.md §93A rules 8 and 10, tests 7 and 9a)', () => {
+    it('DE_TRUSTED_PROXY is one IPv4 or IPv6 address, or unset', () => {
+      expect(loadConfig(base).DE_TRUSTED_PROXY).toBeUndefined();
+      expect(loadConfig({ ...base, DE_TRUSTED_PROXY: '172.30.0.10' }).DE_TRUSTED_PROXY).toBe('172.30.0.10');
+      expect(loadConfig({ ...base, DE_TRUSTED_PROXY: 'fd00::10' }).DE_TRUSTED_PROXY).toBe('fd00::10');
+    });
+
+    it.each(['', 'caddy', '172.30.0.0/24', '172.30.0.10,172.30.0.11', '300.1.1.1', 'true'])('DE_TRUSTED_PROXY %j stops the start', (value) => {
+      expect(() => loadConfig({ ...base, DE_TRUSTED_PROXY: value })).toThrow(/^Invalid configuration: DE_TRUSTED_PROXY$/);
+    });
+
+    it('each limit is on or log-only on its own; the number of (b) is read', () => {
+      expect(loadConfig({ ...base, DE_RATE_LIMIT_SIGNIN: 'log-only', DE_RATE_LIMIT_REQUESTS_PER_MINUTE: '1800' })).toMatchObject({
+        DE_RATE_LIMIT_SIGNIN: 'log-only',
+        DE_RATE_LIMIT_REQUESTS: 'on',
+        DE_RATE_LIMIT_REQUESTS_PER_MINUTE: 1800,
+      });
+      expect(loadConfig({ ...base, DE_RATE_LIMIT_REQUESTS: 'log-only' })).toMatchObject({ DE_RATE_LIMIT_SIGNIN: 'on', DE_RATE_LIMIT_REQUESTS: 'log-only' });
+    });
+
+    it.each([
+      ['DE_RATE_LIMIT_SIGNIN', 'off'],
+      ['DE_RATE_LIMIT_SIGNIN', 'ON'],
+      ['DE_RATE_LIMIT_REQUESTS', 'off'],
+      ['DE_RATE_LIMIT_REQUESTS', ''],
+      ['DE_RATE_LIMIT_REQUESTS_PER_MINUTE', '0'],
+      ['DE_RATE_LIMIT_REQUESTS_PER_MINUTE', '1.5'],
+      ['DE_RATE_LIMIT_REQUESTS_PER_MINUTE', 'abc'],
+      ['DE_RATE_LIMIT_REQUESTS_PER_MINUTE', '100001'],
+    ])('%s=%j stops the start, naming it without the value', (name, value) => {
+      expect(() => loadConfig({ ...base, [name]: value })).toThrow(new RegExp(`^Invalid configuration: ${name}$`));
     });
   });
 });

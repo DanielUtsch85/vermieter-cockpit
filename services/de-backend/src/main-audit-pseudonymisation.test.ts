@@ -14,7 +14,7 @@ const MAIN = join(dirname(fileURLToPath(import.meta.url)), 'main.ts');
 export function pseudonymisationWiringProblems(source: string): string[] {
   const problems: string[] = [];
   const at = (needle: string) => source.indexOf(needle);
-  const migrate = at('await exitUnlessFitToStart(pool);');
+  const migrate = at('await exitUnlessFitToStart(pool, processLog.error);');
   const start = at('const auditPseudonymisation = startAuditPseudonymisation({');
   const first = at('await auditPseudonymisation.firstRun;');
   const listen = at('app.listen(');

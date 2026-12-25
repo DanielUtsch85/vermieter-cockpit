@@ -12,6 +12,7 @@ import { toDto as loanDto } from './loans.js';
 import { toDto as ownershipDto } from './ownerships.js';
 import { toDto as partyDto } from './parties.js';
 import { toDto as propertyReferenceDto } from './property-references.js';
+import { logUnhandled } from './request-log.js';
 import { toDto as depositDto } from './security-deposits.js';
 import { CSV_DIALECTS, CSV_ROWS, csvHead, csvRecords, type CsvDialect, type CsvRows } from './transaction-csv.js';
 import { checkDateRange, filterFields, listFilter } from './transaction-dto.js';
@@ -26,8 +27,6 @@ import { membershipDto, wegDto } from './wegs.js';
 export interface ExportCommands {
   readonly transactions: ExportTransactions;
   readonly property: ExportProperty;
-  /** Where an export broken off after its first byte is logged (default `console.error`); no personal data. */
-  readonly logError?: (line: string) => void;
 }
 
 /**
@@ -110,7 +109,6 @@ export function propertyExportDto(doc: PropertyExport) {
 
 export function exportRoutes(commands: ExportCommands): Router {
   const router = express.Router();
-  const logError = commands.logError ?? ((line: string) => console.error(line));
 
   router.get('/exports/transactions.csv', (req: Request, res: Response, next) => {
     const query = readQuery(csvQuery, req);
@@ -137,8 +135,8 @@ export function exportRoutes(commands: ExportCommands): Router {
           return;
         }
         // After the first byte the status cannot change: no closing chunk, so the client sees a broken transfer.
-        if (!(error instanceof ClientGoneError))
-          logError(`export aborted after the first byte: GET /api/v1/exports/transactions.csv (${String((error as Error).name)})`);
+        // §93A rule 4 and edge case 10: the error line of the request, with its id; no data, no message.
+        if (!(error instanceof ClientGoneError)) logUnhandled(res, error);
         res.destroy();
       });
   });

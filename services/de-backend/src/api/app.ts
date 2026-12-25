@@ -29,6 +29,8 @@ import { mrePropertyRoutes, type MrePropertyCommands } from './mre-properties.js
 import { mreTenantLeaseRoutes, type MreTenantLeaseCommands } from './mre-tenant-lease.js';
 import { rentNoticeRoutes, type RentNoticeCommands } from './mre-rent-notices.js';
 import { propertyReferenceRoutes, type PropertyReferenceCommands } from './property-references.js';
+import type { RateLimiter } from './rate-limit.js';
+import { requestLog, type RequestLogOptions } from './request-log.js';
 import { rentReconciliationRoutes, type RentReconciliationCommands } from './rent-reconciliations.js';
 import { rentalContractReferenceRoutes, type RentalContractReferenceCommands } from './rental-contract-references.js';
 import { transactionRoutes, type TransactionCommands } from './transactions.js';
@@ -112,13 +114,27 @@ export interface AppDependencies extends AppCommands {
   readonly isReady: () => Promise<boolean>;
   /** Verifies MRE identity and Realm membership (VC-0-08). */
   readonly verifyPrincipal: PrincipalVerifier;
+  /**
+   * VC-X-10 (api-design.md §93A): where the request lines go and how the client address is tagged and found. `main.ts`
+   * writes to stdout; without it (tests) the lines are dropped, the request id is still sent.
+   */
+  readonly requestLog?: RequestLogOptions;
+  /** VC-X-10 (§93A rule 6): the limiter in front of the access guard; `main.ts` always passes it, a test may leave it out. */
+  readonly rateLimiter?: RateLimiter;
 }
+
+const DROPPED: RequestLogOptions = { write: () => undefined, clientKey: () => '00000000' };
 
 export function createApp(deps: AppDependencies): Express {
   const app = express();
   app.disable('x-powered-by');
+  const log = deps.requestLog ?? DROPPED;
+  // §93A rule 8: Express trusts exactly the one proxy address, nothing else (no `true`, no hop count, no subnet).
+  if (log.trustedProxy !== undefined) app.set('trust proxy', log.trustedProxy);
   // VC-X-126 (api-design §16.2): no answer of the app may be kept by a browser or proxy.
   app.use(noStore);
+  // §93A rules 1 and 3: right after noStore (which only sets a header), so every answer carries the id and is logged.
+  app.use(requestLog(log));
 
   // Liveness: the process is up. Unauthenticated and free of data, for orchestrators.
   app.get('/health/live', (_req, res) => {
@@ -137,6 +153,8 @@ export function createApp(deps: AppDependencies): Express {
 
   // Business API: every route below requires a verified principal with DE access.
   const api = express.Router();
+  // VC-X-10 (§93A rule 6): the limiter before the access guard, so a blocked address never reaches MRE.
+  if (deps.rateLimiter !== undefined) api.use(deps.rateLimiter.middleware);
   // VC-X-126 (api-design §16.2): no `304` under /api/v1; the ETag stays the version for If-Match.
   api.use(unconditionalReads);
   // VC-X-66: two routing answers of Express 4 kept on Express 5 (express-compat.ts).

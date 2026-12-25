@@ -17,12 +17,20 @@ export type AccessErrorCode =
   /** The identity provider (MRE) could not be asked (→ 503). */
   | 'AUTH_UNAVAILABLE';
 
+/**
+ * Why a `FORBIDDEN` was given, where the rate limit needs to know it (api-design.md §93A rule 6 (a), Entscheidung des
+ * Projektinhabers, 2026-12-25, question 2): `FOREIGN_REALM` only when the caller is not a member of the Realm named. Never
+ * sent to the client and never logged; the answer's body is the same with and without it.
+ */
+export type AccessErrorReason = 'FOREIGN_REALM';
+
 export class AccessError extends Error {
   override readonly name = 'AccessError';
 
   constructor(
     readonly code: AccessErrorCode,
     message: string,
+    readonly reason?: AccessErrorReason,
   ) {
     super(message);
   }

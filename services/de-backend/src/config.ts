@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { z } from 'zod';
 import { zod3 } from './shared/index.js';
 
@@ -26,6 +27,19 @@ const configSchema = z.object({
    */
   DE_ALLOW_SENDING_EMAILS: zod3.transform(z.enum(['true', 'false']).default('false'), (value) => value === 'true'),
   DEPRECIATION_RECORDING_STAGE: zod3.transform(z.enum(['1', '2', '3']).default('1'), (value) => Number(value) as 1 | 2 | 3),
+  /**
+   * VC-X-10 (api-design.md §93A rule 8): the one proxy address (Caddy's) whose last `X-Forwarded-For` entry is the
+   * client address; exactly one IPv4 or IPv6 address, unset means the socket address is used and the header ignored.
+   */
+  DE_TRUSTED_PROXY: z
+    .string()
+    .refine((value) => isIP(value) !== 0)
+    .optional(),
+  /** §93A rule 10: each limit `on` (the default) or `log-only`, on its own (Entscheidung des Projektinhabers, 2026-12-25). */
+  DE_RATE_LIMIT_SIGNIN: z.enum(['on', 'log-only']).default('on'),
+  DE_RATE_LIMIT_REQUESTS: z.enum(['on', 'log-only']).default('on'),
+  /** §93A rule 10: the number of limit (b) per address and minute; 1 800 with one address shared by every device. */
+  DE_RATE_LIMIT_REQUESTS_PER_MINUTE: zod3.coercedInteger(1, 100_000).default(600),
 });
 
 export type Config = z.infer<typeof configSchema>;

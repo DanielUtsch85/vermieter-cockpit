@@ -83,7 +83,8 @@ function send(p: Probe): Promise<string> {
       res.on('data', (c: Buffer) => chunks.push(c));
       res.on('end', () => {
         const shown = Object.entries(res.headers)
-          .filter(([name]) => name !== 'date')
+          // The date, and the request id of §93A rule 3 (VC-X-10), new on every answer: neither is part of the record.
+          .filter(([name]) => name !== 'date' && name !== 'x-request-id')
           .map(([name, value]) => `${name}: ${String(value)}`)
           .join('; ');
         const text = Buffer.concat(chunks).toString('utf8');

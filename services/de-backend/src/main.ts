@@ -1,4 +1,4 @@
-import { createApp } from './api/index.js';
+import { createApp, createRateLimiter } from './api/index.js';
 import { loadConfig } from './config.js';
 import {
   closeFinancialAccount,
@@ -235,6 +235,7 @@ import {
   rentNoticeCommands,
   loanCommands,
 } from './wiring.js';
+import { clientTagger, processLog, writeStdout } from './observability.js';
 
 /** Composition root: wires configuration, infrastructure and the HTTP app. */
 const config = loadConfig(process.env);
@@ -273,7 +274,15 @@ const imports = new PostgresImportRepository(db);
 const transactions = new PostgresTransactionRepository(db);
 const unconfirmed = new PostgresUnconfirmedTransactionRepository(db);
 const categories = new PostgresFinancialCategoryRepository(db);
+// VC-X-10 (api-design.md §93A): a JSON line per request on stdout, the limiter before the guard; start line without address.
+const rateLimiter = createRateLimiter({
+  signin: config.DE_RATE_LIMIT_SIGNIN,
+  requests: config.DE_RATE_LIMIT_REQUESTS,
+  requestsPerMinute: config.DE_RATE_LIMIT_REQUESTS_PER_MINUTE,
+});
 const app = createApp({
+  requestLog: { write: writeStdout, clientKey: clientTagger(), trustedProxy: config.DE_TRUSTED_PROXY },
+  rateLimiter,
   isReady: () => isDatabaseReachable(pool),
   verifyPrincipal: cachingPrincipalVerifier(mrePrincipalVerifier(mreClient)),
   propertyReferences: {
@@ -534,14 +543,14 @@ const app = createApp({
 
 // VC-X-63 (api-design.md §58Z rule 5): no migration here (`de-migrate` runs them as the owner); exits 1 as a superuser,
 // an owner of the schema or on an unmigrated database, naming the remedy.
-await exitUnlessFitToStart(pool);
+await exitUnlessFitToStart(pool, processLog.error);
 // Every stored rule reference (Taxation's and Depreciation's, §59) resolves against the registry, or the start aborts
 // naming the missing ones (§58).
 try {
   const rules = await checkStoredRuleReferences(db);
-  console.log(`tax rule references resolved: ${rules.length === 0 ? 'none stored' : rules.map((r) => `${r.ruleCode}@${r.version}`).join(', ')}`);
+  processLog.info(`tax rule references resolved: ${rules.length === 0 ? 'none stored' : rules.map((r) => `${r.ruleCode}@${r.version}`).join(', ')}`);
 } catch (error) {
-  console.error(String(error));
+  processLog.error(String(error));
   await pool.end();
   process.exit(1);
 }
@@ -550,16 +559,16 @@ try {
 // scheduler; the interval is unref()'d and cleared on shutdown. The claim treats an expired key as new even before this.
 const idempotencyCleanup = startIdempotencyKeyCleanup({
   purge: (now) => purgeExpiredIdempotencyKeys(db, now),
-  log: (line) => console.log(line),
-  logError: (line) => console.error(line),
+  log: processLog.info,
+  logError: processLog.error,
 });
 await idempotencyCleanup.firstRun;
 // VC-X-24 (api-design.md §58U): personal values in AMENDED history past ten years replaced by the marker, once now (also
 // after a restore of an older copy, before the first response) and once a day; unref()'d, cleared on shutdown.
 const auditPseudonymisation = startAuditPseudonymisation({
   pseudonymise: (now) => pseudonymiseDueAuditRecords(db, now),
-  log: (line) => console.log(line),
-  logError: (line) => console.error(line),
+  log: processLog.info,
+  logError: processLog.error,
 });
 await auditPseudonymisation.firstRun;
 
@@ -567,16 +576,20 @@ const server = app.listen(config.PORT, (error?: Error) => {
   // Express 5 hands a listen error (a port in use) to this callback, where Express 4 left it unhandled and the process
   // stopped: thrown here, the start fails as before instead of logging "listening" without a server (VC-X-66).
   if (error !== undefined) throw error;
-  console.log(`de-backend listening on port ${config.PORT}`);
-  console.log(
+  processLog.info(`de-backend listening on port ${config.PORT}`);
+  processLog.info(
     `depreciation schedule recording: ${config.DEPRECIATION_RECORDING_ENABLED ? 'enabled' : 'disabled'}, released stage ${config.DEPRECIATION_RECORDING_STAGE}`,
   );
-  console.log(`sending rent notices: ${config.DE_ALLOW_SENDING_EMAILS ? 'enabled' : 'disabled'}`);
+  processLog.info(`sending rent notices: ${config.DE_ALLOW_SENDING_EMAILS ? 'enabled' : 'disabled'}`);
+  processLog.info(
+    `rate limit: client address from ${config.DE_TRUSTED_PROXY === undefined ? 'socket address' : 'X-Forwarded-For of the trusted proxy'}, sign-in ${config.DE_RATE_LIMIT_SIGNIN}, requests ${config.DE_RATE_LIMIT_REQUESTS} at ${config.DE_RATE_LIMIT_REQUESTS_PER_MINUTE} a minute`,
+  );
 });
 
 function shutdown(signal: string): void {
-  console.log(`${signal} received, shutting down`);
+  processLog.info(`${signal} received, shutting down`);
   idempotencyCleanup.stop();
+  rateLimiter.stop();
   auditPseudonymisation.stop();
   server.close(() => {
     void pool.end().finally(() => process.exit(0));

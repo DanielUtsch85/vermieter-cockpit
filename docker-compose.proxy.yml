@@ -34,7 +34,11 @@ services:
         condition: service_started
       cockpit-ui:
         condition: service_healthy
-    networks: [net]
+    networks:
+      # VC-X-10 (api-design.md §93A rule 9): a fixed address in the subnet of docker-compose.yml, named by
+      # DE_TRUSTED_PROXY of de-backend below; keep the two equal.
+      net:
+        ipv4_address: 10.203.0.250
 
   # The cockpit UI behind /cockpit (ui-guide.md §7.1; Entscheidung des Projektinhabers, 2026-11-10, zu #319 F3 (a)): the
   # built webapps/cockpit, served by the same pinned Caddy image as above (webapps/cockpit/Dockerfile and Caddyfile),
@@ -56,6 +60,16 @@ services:
       # Self sign-up stays closed. For the first landlord account set MRE_SIGNUP=true once in .env, recreate the
       # authenticator, then set it back to false and recreate it again (docs/development/betrieb.md §9.4).
       SIGNUP: ${MRE_SIGNUP:-false}
+
+  # VC-X-10 (api-design.md §93A rule 8): behind Caddy the client address is the last X-Forwarded-For entry of exactly
+  # Caddy's address; every other sender's header is ignored. The limits ship `on`, (b) at 600 a minute; after the
+  # two-device check of betrieb.md §9.8 the owner may set the three DE_RATE_LIMIT_* values in .env.
+  de-backend:
+    environment:
+      DE_TRUSTED_PROXY: 10.203.0.250
+      DE_RATE_LIMIT_SIGNIN: ${DE_RATE_LIMIT_SIGNIN:-on}
+      DE_RATE_LIMIT_REQUESTS: ${DE_RATE_LIMIT_REQUESTS:-on}
+      DE_RATE_LIMIT_REQUESTS_PER_MINUTE: ${DE_RATE_LIMIT_REQUESTS_PER_MINUTE:-600}
 
   gateway:
     environment:
