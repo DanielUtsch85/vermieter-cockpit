@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   AREAS,
+  acquisitionPath,
   depositPath,
   MENU_AREAS,
+  newAcquisitionPath,
+  ownershipPath,
   newDepositPath,
   newWegPath,
   wegEntryPath,
@@ -62,7 +65,18 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
   });
 
   it('„Kautionen“ comes after „Finanzierung“, answers its paths and is in the menu since its second code PR, naming what it offers (VC-X-125 rule 1, decided question 1)', () => {
-    expect(AREAS.map((area) => area.segment)).toEqual(['', 'buchungen', 'import', 'mieten', 'mieter', 'objekte', 'finanzierung', 'kautionen', 'weg']);
+    expect(AREAS.map((area) => area.segment)).toEqual([
+      '',
+      'buchungen',
+      'import',
+      'mieten',
+      'mieter',
+      'objekte',
+      'finanzierung',
+      'kautionen',
+      'weg',
+      'erwerbe',
+    ]);
     const deposits = AREAS.find((area) => area.id === 'kautionen');
     expect(deposits?.menu).toBeUndefined();
     expect(MENU_AREAS.some((area) => area.id === 'kautionen')).toBe(true);
@@ -80,7 +94,7 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
 
   it('„WEG“ comes after „Kautionen“, answers its paths and is in the menu since code PR 3, naming what it offers (VC-X-127 rules 1 and 11)', () => {
     const weg = AREAS.find((area) => area.id === 'weg');
-    expect(AREAS.at(-1)?.id).toBe('weg');
+    expect(AREAS.at(-2)?.id).toBe('weg');
     expect(weg?.label).toBe('WEG');
     expect(weg?.menu).toBeUndefined();
     expect(MENU_AREAS.at(-1)?.id).toBe('weg');
@@ -121,6 +135,55 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
       `/cockpit/r/${REALM}/weg/${TX}/wirtschaftsplan/x`,
       `/cockpit/r/${REALM}/weg/abc`,
       `/cockpit/r/${REALM}/weg/neu/x`,
+    ]) {
+      expect(parseRoute(path), path).toEqual({ kind: 'notFound' });
+    }
+  });
+
+  it('„Erwerbe“ comes after „WEG“, answers its paths and has no menu entry before code PR 3 (VC-X-128 rule 1, decided question 2)', () => {
+    const erwerbe = AREAS.find((area) => area.id === 'erwerbe');
+    expect(AREAS.at(-1)?.id).toBe('erwerbe');
+    expect(erwerbe?.label).toBe('Erwerbe');
+    expect(erwerbe?.menu).toBe(false);
+    expect(MENU_AREAS.some((area) => area.id === 'erwerbe')).toBe(false);
+    if (erwerbe === undefined) throw new Error('erwerbe missing');
+    expect(parseRoute(`/cockpit/r/${REALM}/erwerbe`)).toEqual({ kind: 'area', realmId: REALM, area: erwerbe });
+    expect(parseRoute(newAcquisitionPath(REALM))).toEqual({ kind: 'area', realmId: REALM, area: erwerbe, newAcquisition: true });
+    expect(parseRoute(acquisitionPath(REALM, TX.toUpperCase()))).toEqual({
+      kind: 'area',
+      realmId: REALM,
+      area: erwerbe,
+      acquisitionId: TX,
+      acquisitionTab: 'ueberblick',
+    });
+    expect(parseRoute(`/cockpit/r/${REALM}/erwerbe/${TX}/ueberblick`)).toEqual({
+      kind: 'area',
+      realmId: REALM,
+      area: erwerbe,
+      acquisitionId: TX,
+      acquisitionTab: 'ueberblick',
+    });
+    expect(parseRoute(acquisitionPath(REALM, TX, 'eigentum'))).toEqual({
+      kind: 'area',
+      realmId: REALM,
+      area: erwerbe,
+      acquisitionId: TX,
+      acquisitionTab: 'eigentum',
+    });
+    // `eigentum` right after `/erwerbe` is the ownership page of a property, never an Acquisition id (ids are UUIDs).
+    expect(parseRoute(ownershipPath(REALM, TX.toUpperCase()))).toEqual({ kind: 'area', realmId: REALM, area: erwerbe, ownershipPropertyId: TX });
+    expect(ownershipPath(REALM, TX, '2026-06-15')).toBe(`/cockpit/r/${REALM}/erwerbe/eigentum/${TX}?stichtag=2026-06-15`);
+    expect(acquisitionPath(REALM, TX)).toBe(`/cockpit/r/${REALM}/erwerbe/${TX}`);
+    // The tabs of code PRs 2 and 3 are not found until then.
+    for (const path of [
+      `/cockpit/r/${REALM}/erwerbe/${TX}/kosten`,
+      `/cockpit/r/${REALM}/erwerbe/${TX}/aufteilung`,
+      `/cockpit/r/${REALM}/erwerbe/${TX}/verteilung`,
+      `/cockpit/r/${REALM}/erwerbe/${TX}/eigentum/x`,
+      `/cockpit/r/${REALM}/erwerbe/eigentum`,
+      `/cockpit/r/${REALM}/erwerbe/eigentum/abc`,
+      `/cockpit/r/${REALM}/erwerbe/abc`,
+      `/cockpit/r/${REALM}/erwerbe/neu/x`,
     ]) {
       expect(parseRoute(path), path).toEqual({ kind: 'notFound' });
     }

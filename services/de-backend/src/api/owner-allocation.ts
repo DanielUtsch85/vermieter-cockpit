@@ -20,27 +20,30 @@ export function ownerAllocationRoutes(commands: OwnerAllocationCommands): Router
     if (refuseQuery(res, query)) return;
     commands
       .get({ principal: principalOf(res), acquisitionId })
-      .then((plan) =>
-        res.json({
-          acquisitionId,
-          basis: plan.basis,
-          allocationId: plan.allocationId,
-          owners: plan.owners.map(ownerDto),
-          totals: {
-            purchasePrice: plan.totals.purchasePrice.toJSON(),
-            costs: costsDto(plan.totals.costs),
-            costsTotal: plan.totals.costsTotal.toJSON(),
-            landAmount: plan.totals.landAmount?.toJSON() ?? null,
-            buildingAmount: plan.totals.buildingAmount?.toJSON() ?? null,
-            movableParts: plan.totals.movableParts.map(movablePartDto),
-            totalAllocableAmount: plan.totals.totalAllocableAmount?.toJSON() ?? null,
-          },
-        }),
-      )
+      .then((plan) => res.json(ownerAllocationDto(acquisitionId, plan)))
       .catch(next);
   });
 
   return router;
+}
+
+/** The answer of `GET …/owner-allocation` (§27.4), lifted out of the route for the type contract (VC-X-128 rule 13); the output is unchanged. */
+export function ownerAllocationDto(acquisitionId: string, plan: Awaited<ReturnType<GetOwnerAllocation>>) {
+  return {
+    acquisitionId,
+    basis: plan.basis,
+    allocationId: plan.allocationId,
+    owners: plan.owners.map(ownerDto),
+    totals: {
+      purchasePrice: plan.totals.purchasePrice.toJSON(),
+      costs: costsDto(plan.totals.costs),
+      costsTotal: plan.totals.costsTotal.toJSON(),
+      landAmount: plan.totals.landAmount?.toJSON() ?? null,
+      buildingAmount: plan.totals.buildingAmount?.toJSON() ?? null,
+      movableParts: plan.totals.movableParts.map(movablePartDto),
+      totalAllocableAmount: plan.totals.totalAllocableAmount?.toJSON() ?? null,
+    },
+  };
 }
 
 function costsDto(costs: ReadonlyMap<string, Money>) {

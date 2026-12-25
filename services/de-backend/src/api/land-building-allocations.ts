@@ -32,7 +32,7 @@ const uuid = zod3.transform(z.string().regex(RESOURCE_ID), (id) => id.toLowerCas
  * §58T rule 1 (VC-X-44): the values of land and building by another method, with at least one source; only their ratio
  * is compared, so they need not sum to the total.
  */
-const comparison = z
+export const comparison = z
   .object({
     method: z.enum(COMPARISON_METHODS),
     landValue: money,
@@ -54,7 +54,7 @@ const comparison = z
  * §59J rule 1 (VC-X-114; Entscheidung des Projektinhabers, 2026-12-22): a share of the price assigned to the buyers' part
  * of a separate asset, with its remaining useful life in whole months (question 2) and where that estimate comes from.
  */
-const movablePart = z
+export const movablePart = z
   .object({
     depreciationAssetId: uuid,
     amount: money,
@@ -69,7 +69,7 @@ const movablePart = z
 /** 0–10 parts; each asset once is checked on the body (`DUPLICATE` at the later position). */
 const movableParts = zod3.array(movablePart).max(MAX_MOVABLE_PARTS);
 
-const body = z
+export const body = z
   .object({
     totalAllocableAmount: money,
     landAmount: money,

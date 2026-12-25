@@ -5,7 +5,14 @@
  * route the cockpit calls is missing, so a new backend state is checked (routes and DTOs, ui-guide.md §2) before the pin
  * moves. Moving the pin is a change of this file with that check, never a side effect.
  *
- * The pin is 5c0bbee, the `main` commit the cockpit for a Loan after the end of letting is built on (VC-X-121;
+ * The pin is b04aa8e, the `main` commit the area „Erwerbe“ is built on (VC-X-128, code PR 1; acquisition.md amendment of
+ * 2026-12-25, rule 13), with the check of ui-guide.md §2: the inventory is byte for byte the one of 5c0bbee (188 routes,
+ * no route added); since 5c0bbee the backend changed two DTOs the cockpit reads, both additively: VC-X-123 (#590) added
+ * `allocationRegime` to §27.1's Acquisition (read by the loan picker and now by „Erwerbe“) and to §27.3's allocation,
+ * with the two § 6f hints in its `flags`; VC-X-126 (#588) set `Cache-Control: no-store` and no `304` under `/api/v1`,
+ * which the cockpit's reads never relied on. `git log 5c0bbee..b04aa8e` over services/de-backend/src/api names no other
+ * change of a route the cockpit calls than the `export`s for types of the cockpit's own code PRs. Before it the pin was
+ * 5c0bbee, the `main` commit the cockpit for a Loan after the end of letting is built on (VC-X-121;
  * api-design financing amendment of 2026-12-23, rule 5): the inventory is byte for byte the one of 5814835 (188 routes);
  * the cockpit now calls `GET /loans/{loanId}/reviews/letting-ended` and shows `reviews` of the single Loan read and
  * `lettingEnd` of the allocation sets; their DTOs are unchanged since 5814835 (`git log 5814835..5c0bbee` over
@@ -34,7 +41,7 @@
  * route more, `GET /rent-reconciliations/tenants/{mreTenantId}/history`, with its DTO `TenantHistoryDto`, 179 routes).
  */
 export const BACKEND_PIN = {
-  commit: '5c0bbeead48157fd145bfea910239c8dc0817e06',
+  commit: 'b04aa8e06e383bc3bc5cdb1be57acb98d5522c56',
   /** `Routes: 188.` in the inventory. */
   routes: 188,
   /** SHA-256 of `docs/development/api-inventory.md` at the pinned commit. */
@@ -199,6 +206,23 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   ['POST', '/api/v1/parties'],
   ['GET', '/api/v1/parties'],
   ['GET', '/api/v1/acquisitions'],
+  // „Erwerbe“, code PR 1 (VC-X-128; acquisition.md amendment of 2026-12-25, rules 2–6 and 13): the Acquisitions (§27.1)
+  // with create, cancel, confirm (§28.1), the economic transfer (§58N) and the alignment (§58Q); the Ownerships (§25–§26)
+  // with create, close, void, the ownership change and the reads of a day and of the history. `GET /acquisitions`,
+  // `GET /loans` (with `acquisitionId`), `GET /parties`, `POST /parties` and `GET /property-references` are above. The pin
+  // moved to b04aa8e with this code PR (above). Never §58B, §59D or a depreciation route; costs, payments, allocations and
+  // the split per owner follow with code PRs 2 and 3.
+  ['POST', '/api/v1/acquisitions'],
+  ['GET', '/api/v1/acquisitions/:acquisitionId'],
+  ['POST', '/api/v1/acquisitions/:acquisitionId/cancel'],
+  ['POST', '/api/v1/acquisitions/:acquisitionId/confirm'],
+  ['POST', '/api/v1/acquisitions/:acquisitionId/economic-transfer-date'],
+  ['POST', '/api/v1/acquisitions/:acquisitionId/align-ownerships-to-transfer'],
+  ['POST', '/api/v1/ownerships'],
+  ['POST', '/api/v1/ownerships/:ownershipId/close'],
+  ['POST', '/api/v1/ownerships/:ownershipId/void'],
+  ['GET', '/api/v1/property-references/:propertyReferenceId/ownerships'],
+  ['POST', '/api/v1/property-references/:propertyReferenceId/ownership-changes'],
   // Finanzierung, step F2 (Issue #409; ui-guide.md §6.8): the plan (api-design.md §41.4), the remaining debt on a day and
   // the payments of a year, each also per property, and the lender's statements read and recorded with an
   // `Idempotency-Key` of the intent (§41.6). All routes are in the pinned inventory; their DTOs did not change since the
