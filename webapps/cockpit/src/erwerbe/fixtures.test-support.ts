@@ -1,7 +1,8 @@
+import type { AcquisitionCostDto, AcquisitionPaymentDto, AcquisitionPaymentsDto, LandBuildingAllocationDto } from '../api/acquisition-costs';
 import type { AcquisitionDto } from '../api/acquisitions';
 import type { OwnershipDto, OwnershipsOnDayDto } from '../api/ownerships';
 import { acquisition as financingAcquisition, KAI, NORA } from '../financing/fixtures.test-support';
-import { PROPERTY, REALM_A } from '../transactions/fixtures.test-support';
+import { PROPERTY, REALM_A, TX } from '../transactions/fixtures.test-support';
 
 /** Synthetic Acquisitions and Ownerships for the area „Erwerbe“ (VC-X-128); no real names, addresses or amounts. */
 
@@ -63,6 +64,92 @@ export function dayOf(asOf: string, items: readonly OwnershipDto[], overrides: P
     completeness: items.length === 0 ? 'NONE' : 'COMPLETE',
     shareSum: items.length === 0 ? '0/1' : '1/1',
     items,
+    ...overrides,
+  };
+}
+
+/* ------------------------------------------------------------------ code PR 2: costs, payments, allocations */
+
+export const COST = 'f6a7b8c9-d0e1-4f2a-9b3c-5d6e7f8091a3';
+export const COST_2 = 'a7b8c9d0-e1f2-4a3b-8c4d-6e7f8091a2b4';
+export const PAYMENT = 'b8c9d0e1-f2a3-4b4c-9d5e-7f8091a2b3c5';
+export const PAYMENT_2 = 'c9d0e1f2-a3b4-4c5d-8e6f-8091a2b3c4d6';
+export const ALLOC = 'd0e1f2a3-b4c5-4d6e-9f70-91a2b3c4d5e7';
+export const ALLOC_OLD = 'e1f2a3b4-c5d6-4e7f-8a81-a2b3c4d5e6f8';
+export const ASSET = 'f2a3b4c5-d6e7-4f80-9b92-b3c4d5e6f709';
+
+const eur = (amount: string) => ({ amount, currency: 'EUR' });
+
+export function cost(overrides: Partial<AcquisitionCostDto> = {}): AcquisitionCostDto {
+  return {
+    costId: COST,
+    acquisitionId: ACQ,
+    category: 'NOTARY',
+    amount: eur('1500.00'),
+    incurredDate: '2026-03-05',
+    counterpartyPartyId: null,
+    sourceReferences: ['Notarrechnung (synthetisch)'],
+    notes: null,
+    status: 'ACTIVE',
+    voidedAt: null,
+    voidReason: null,
+    paidAmount: eur('0.00'),
+    paymentStatus: 'EXPECTED',
+    classification: null,
+    createdAt: '2026-03-05T09:00:00.000Z',
+    version: 1,
+    ...overrides,
+  };
+}
+
+export function payment(overrides: Partial<AcquisitionPaymentDto> = {}): AcquisitionPaymentDto {
+  return {
+    paymentId: PAYMENT,
+    acquisitionId: ACQ,
+    acquisitionCostId: null,
+    transactionId: TX,
+    amount: eur('1000.00'),
+    counting: true,
+    notCountingReason: null,
+    transactionStatus: 'CONFIRMED',
+    replacementTransactionId: null,
+    unlinkedAt: null,
+    unlinkReason: null,
+    createdAt: '2026-04-02T09:00:00.000Z',
+    version: 1,
+    ...overrides,
+  };
+}
+
+export function paymentsOf(items: readonly AcquisitionPaymentDto[], price: Partial<AcquisitionPaymentsDto['purchasePrice']> = {}): AcquisitionPaymentsDto {
+  return { purchasePrice: { amount: eur('250000.00'), paidAmount: eur('0.00'), paymentStatus: 'EXPECTED', ...price }, items };
+}
+
+export function allocationDto(overrides: Partial<LandBuildingAllocationDto> = {}): LandBuildingAllocationDto {
+  return {
+    allocationId: ALLOC,
+    acquisitionId: ACQ,
+    allocationRegime: 'BFH_CASE_LAW',
+    totalAllocableAmount: eur('250000.00'),
+    landAmount: eur('50000.00'),
+    buildingAmount: eur('200000.00'),
+    landShare: '0.2000',
+    buildingShare: '0.8000',
+    method: 'PURCHASE_CONTRACT',
+    reviewState: 'UNREVIEWED',
+    effectiveDate: '2026-04-01',
+    advisorPartyId: null,
+    sourceReferences: ['Kaufvertrag (synthetisch)'],
+    notes: null,
+    supersedesId: null,
+    supersededAt: null,
+    supersededById: null,
+    current: true,
+    createdAt: '2026-04-03T09:00:00.000Z',
+    comparison: null,
+    deviationReason: null,
+    flags: [],
+    movableParts: [],
     ...overrides,
   };
 }
