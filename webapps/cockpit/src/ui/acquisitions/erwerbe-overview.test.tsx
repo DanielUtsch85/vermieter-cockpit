@@ -74,7 +74,7 @@ describe('the header (rules 4 and 12, test 3)', () => {
     expect(within(screen.getByRole('list', { name: 'Hinweise' })).getByText(/01\.03\.2026.*01\.04\.2026/)).toBeTruthy();
     expect(value('Aufteilung')).toBe('Aufteilung nach der Rechtsprechung des BFH (Kaufvertrag bis 22.12.2026)');
     cleanup();
-    await overview(reads(draft({ status: 'CANCELLED', cancelledAt: '2026-05-01T09:00:00.000Z', cancellationReason: 'Doppelt' })));
+    await overview(reads(draft({ status: 'CANCELLED', economicTransferDate: null, cancelledAt: '2026-05-01T09:00:00.000Z', cancellationReason: 'Doppelt' })));
     expect(screen.getByText('Storniert: Dieser Erwerb ist nur noch lesbar.')).toBeTruthy();
     for (const name of ['Bestätigen', 'Stornieren', 'Übergang erfassen', 'Eigentum an den Übergang angleichen'])
       expect(screen.queryByRole('button', { name })).toBeNull();
