@@ -16,7 +16,12 @@ import { LoadingState, Notice, ReadProblem } from '../states';
 import { acquisitionStatusLabel, dayText, levelText, regimeText } from './acquisition-labels';
 import { partiesText, propertyText, type AcquisitionNames } from './names';
 
-const TAB_LABELS: Readonly<Record<AcquisitionTab, string>> = { ueberblick: 'Überblick', eigentum: 'Eigentum' };
+const TAB_LABELS: Readonly<Record<AcquisitionTab, string>> = {
+  ueberblick: 'Überblick',
+  eigentum: 'Eigentum',
+  kosten: 'Kosten und Zahlungen',
+  aufteilung: 'Aufteilung',
+};
 
 const when = (value: string | null) => (value === null ? 'nicht erfasst' : (formatTimestamp(value) ?? value));
 
@@ -30,7 +35,7 @@ function flagText(flag: AcquisitionDto['flags'][number]): string {
 
 /**
  * One Acquisition (acquisition.md amendment of 2026-12-25, VC-X-128 rules 1 and 4): its name, the tabs as links (each its
- * own URL; code PR 1 has „Überblick“ and „Eigentum“), and the tab's content. A cancelled Acquisition is read-only
+ * own URL; „Überblick“ and „Eigentum“ of code PR 1, „Kosten und Zahlungen“ and „Aufteilung“ of code PR 2), and the tab's content. A cancelled Acquisition is read-only
  * throughout (edge case 10).
  */
 export function AcquisitionDetailView(props: {

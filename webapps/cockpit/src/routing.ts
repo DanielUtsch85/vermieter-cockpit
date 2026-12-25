@@ -201,10 +201,11 @@ function wegRoute(realmId: string, area: Area, rest: readonly string[]): Route {
 }
 
 /**
- * The tabs of an Acquisition (VC-X-128 rule 1): „Überblick“ (the Acquisition's own URL) and „Eigentum“ (code PR 1);
- * „Kosten und Zahlungen“, „Aufteilung“ and „Verteilung je Eigentümer“ follow with code PRs 2 and 3, not found until then.
+ * The tabs of an Acquisition (VC-X-128 rule 1): „Überblick“ (the Acquisition's own URL) and „Eigentum“ (code PR 1),
+ * „Kosten und Zahlungen“ (`kosten`) and „Aufteilung“ (code PR 2); „Verteilung je Eigentümer“ follows with code PR 3,
+ * not found until then.
  */
-export const ACQUISITION_TABS = ['ueberblick', 'eigentum'] as const;
+export const ACQUISITION_TABS = ['ueberblick', 'eigentum', 'kosten', 'aufteilung'] as const;
 export type AcquisitionTab = (typeof ACQUISITION_TABS)[number];
 /** „Erwerb anlegen“ and the ownership page: literal segments, never an Acquisition id (ids are UUIDs). */
 const NEW_ACQUISITION_SEGMENT = 'neu';

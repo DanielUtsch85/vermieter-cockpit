@@ -80,6 +80,8 @@ const FIELD_CODE_TEXTS: Readonly<Record<string, string>> = {
   // Acquisitions (api-design.md §27.1; the area „Erwerbe“, VC-X-128 rule 3: at their fields).
   BUYER_IS_SELLER: 'diese Person ist schon Käufer und kann nicht zugleich Verkäufer sein',
   BEFORE_CONTRACT_DATE: 'liegt vor dem Vertrag',
+  // Allocations (api-design.md §27.3, §59J; VC-X-128 rule 8: the sum is the backend's, shown at the field).
+  ALLOCATION_SUM_MISMATCH: 'Boden, Gebäude und bewegliche Anteile ergeben zusammen nicht den Gesamtbetrag',
 };
 
 /** The names that are no input of the request: the whole body, the whole query, the empty name of `?=1` or `{"":1}`. */

@@ -174,11 +174,14 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
     expect(parseRoute(ownershipPath(REALM, TX.toUpperCase()))).toEqual({ kind: 'area', realmId: REALM, area: erwerbe, ownershipPropertyId: TX });
     expect(ownershipPath(REALM, TX, '2026-06-15')).toBe(`/cockpit/r/${REALM}/erwerbe/eigentum/${TX}?stichtag=2026-06-15`);
     expect(acquisitionPath(REALM, TX)).toBe(`/cockpit/r/${REALM}/erwerbe/${TX}`);
-    // The tabs of code PRs 2 and 3 are not found until then.
+    for (const tab of ['kosten', 'aufteilung'] as const) {
+      expect(acquisitionPath(REALM, TX, tab)).toBe(`/cockpit/r/${REALM}/erwerbe/${TX}/${tab}`);
+      expect(parseRoute(acquisitionPath(REALM, TX, tab))).toEqual({ kind: 'area', realmId: REALM, area: erwerbe, acquisitionId: TX, acquisitionTab: tab });
+    }
+    // The tab of code PR 3 is not found until then.
     for (const path of [
-      `/cockpit/r/${REALM}/erwerbe/${TX}/kosten`,
-      `/cockpit/r/${REALM}/erwerbe/${TX}/aufteilung`,
       `/cockpit/r/${REALM}/erwerbe/${TX}/verteilung`,
+      `/cockpit/r/${REALM}/erwerbe/${TX}/kosten/x`,
       `/cockpit/r/${REALM}/erwerbe/${TX}/eigentum/x`,
       `/cockpit/r/${REALM}/erwerbe/eigentum`,
       `/cockpit/r/${REALM}/erwerbe/eigentum/abc`,

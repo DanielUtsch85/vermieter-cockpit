@@ -49,9 +49,13 @@ function routeOf(call: Call): string | undefined {
   return used === undefined ? undefined : `${used[0]} ${used[1]}`;
 }
 
-/** The routes of „Erwerbe“ of code PR 1 (the Parties, Loans and PropertyReferences are the financing area's and step 2's). */
+/**
+ * The routes of „Erwerbe“ of code PR 1 (the Parties, Loans and PropertyReferences are the financing area's and step 2's;
+ * code PR 2's costs, payments and allocations are gated in acquisition-costs.test.ts).
+ */
 const isErwerbeRoute = (path: string) =>
-  path.startsWith('/api/v1/acquisitions') || path.startsWith('/api/v1/ownerships') || /\/ownership(s|-changes)$/.test(path);
+  (path.startsWith('/api/v1/acquisitions') || path.startsWith('/api/v1/ownerships') || /\/ownership(s|-changes)$/.test(path)) &&
+  !/\/(costs|payments|land-building-allocations?)(\/|$)/.test(path);
 const aligned = { acquisition: draft({ version: 4 }), extended: [sellerRow()], moved: [ownership()], completeness: 'COMPLETE', shareSum: '1/1' };
 const changed = {
   propertyReferenceId: PROPERTY,
