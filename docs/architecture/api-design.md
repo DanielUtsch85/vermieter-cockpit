@@ -344,6 +344,7 @@ Recommended categories:
 - `VERSION_CONFLICT`
 - `PRECONDITION_REQUIRED`: a command that requires `If-Match` was sent without it (`428`, RFC 6585 §3). Today only §37.11's amend of an MRE property, which writes to MRE (§16.1's last point; VC-X-98, Entscheidung des Projektinhabers, 2026-12-13, question 2).
 - `IMPORT_ERROR`
+- `RATE_LIMITED`: too many requests from one client address (`429`, RFC 6585 §4); **proposed** in [§93A](#93a-request-logging-and-a-rate-limit-for-apiv1-vc-x-10-specified-no-migration) (VC-X-10), not built yet.
 
 ---
 
@@ -365,6 +366,7 @@ Recommended mapping:
 | Stale `If-Match` (§16.1) | 412 |
 | Required `If-Match` missing (§16.1, §37.11) | 428 |
 | Validation/review issue | 422 |
+| Too many requests (§93A, proposed) | 429 |
 | External dependency unavailable | 502/503 |
 
 ---
@@ -2923,6 +2925,131 @@ May expose dependency status such as:
 - document storage
 
 Do not leak secrets.
+
+---
+
+# 93A. Request Logging and a Rate Limit for `/api/v1` (VC-X-10, specified: no migration)
+
+**Status:** **specified, open questions pending** (VC-X-10). The project owner decided on 2026-12-25 that VC-X-10 comes before the go-live, first as this spec, with the requirements quoted below ("The decided basis"). Questions 1–8 at the end of this section are his to decide; nothing here is built yet. Migration: none.
+
+**What it amends:** every answer of the DE backend (one header, `X-Request-Id`, question 3), the backend's output on stdout (one JSON line per request, start and background lines as JSON too), the error handler of `api/errors.ts` (a `500` is logged), and a new middleware in front of the access guard of `/api/v1` (`429` when a limit is exceeded). It replaces the open line of [mre-integration §47.1](mre-integration.md#471-resolved-mechanism-spike-vc-0-06-pinned-baseline-479d0ad) ("rate limiting remains open (VC-X-10)") and of `betrieb.md` §9.8 ("VC-X-10 (Logging, Rate-Limit): offen"), and it gives the request id that the owner tied to VC-X-10 on 2026-11-06 (§58S, #290 question 4).
+
+**Unchanged guarantees:**
+- Every status, body, error code and figure of every answer that is not a `429` stays as it is. The error bodies of `error-answers-golden/` stay byte for byte; only a header is added.
+- §16.2 (`Cache-Control: no-store`, no `304` under `/api/v1`) and §47.1 (delegated verification, the bounded cache) stay as they are.
+- DE writes no file: no log file, no limiter state on disk, nothing in the database. No migration.
+- No personal value reaches the log: no body, no query string, no name, address, email, IBAN, no `Authorization` or cookie header, no token, no token hash.
+- The MRE authenticator's sign-in (`/api/v2/authenticator/landlord/signin`) is not touched by DE: it runs through Caddy to the MRE gateway (§47.2 point 1) and never reaches the DE backend (question 2).
+
+### The decided basis (verbatim)
+
+Entscheidung des Projektinhabers, 2026-12-25, nächste Arbeiten, Punkt 4:
+
+> „4. VC-X-10, Logging und Ratenbegrenzung: ja, vor dem Go-live. Zuerst ein Spec-PR mit diesen Vorgaben: • Logging strukturiert als JSON auf stdout, je Anfrage: Zeitstempel, Request-ID, Methode, Pfad ohne Query-String, Status, Dauer, Realm-ID. Nie: Body, Query-Parameter, Namen, Adressen, Header mit Anmeldedaten. Fehler mit Stack nur ohne Anfrageinhalt. Die Request-ID geht als Header an den Client zurück. • Ratenbegrenzung an einer Stelle, bevorzugt im Backend als Middleware vor der Authentifizierung, damit sie auch ohne Proxy wirkt: ein Limit je Client-Adresse für fehlgeschlagene Anmeldungen (streng) und eines für alle Anfragen unter /api/v1 (großzügig). Antwort 429 mit Retry-After, ohne Body-Details. Die Zahlen schlägt die Spec vor; die Adresse kommt aus dem Proxy-Header nur, wenn der Proxy sie setzt (trust proxy nur für die Caddy-Adresse). • Keine Protokolldatei auf Platte durch das Backend; Aufbewahrung regelt der Betrieb (betrieb.md).“
+
+Earlier, on the request id (Entscheidung des Projektinhabers, 2026-11-06, #290 question 4, §58S): „Ja, als Teil von VC-X-10.“
+
+### As the code stands (main `ecea3df`; paths relative to `services/de-backend/src/`)
+
+- **Server:** Express 5 (`package.json`: `express ^5.3`; runtime dependencies are only `busboy`, `csv-parse`, `decimal.js`, `express`, `kysely`, `pg`, `zod`). `api/app.ts` `createApp`: `x-powered-by` off, `noStore` (§16.2), `/health/live` and `/health/ready` without access check, then the router under `/api/v1`: `unconditionalReads`, `slashAfterMountAsExpress4`, `requireDeAccess(verifyPrincipal)`, `optionsAsExpress4`, `/api/v1/health`, the domain routers; at the end a JSON `404` and `errorHandler`. No `trust proxy` setting (Express default: `req.ip` is the socket address).
+- **Logging today:** plain `console.log` / `console.error` lines: start lines in `main.ts` (tax rule references, `de-backend listening on port …`, the switches), the daily jobs (idempotency cleanup, audit pseudonymisation, `log`/`logError` injected), shutdown, and one line in `api/exports.ts` for an export broken off after its first byte (§58S edge case (e), without request id). **No line per request, and a `500` is not logged at all**: `errorHandler` answers `INTERNAL_ERROR` and drops the error.
+- **Authentication:** there is **no sign-in route in DE**. `requireDeAccess` (`api/access-middleware.ts`) reads `Authorization` and the `organizationid` header and calls the verifier (§47.1: MRE `GET /api/v2/realms`, cached per token and Realm for at most 30 s). Its outcomes are `AccessError` codes `UNAUTHENTICATED` (`401`), `FORBIDDEN` (`403`), `AUTH_UNAVAILABLE` (`503`), answered by `sendAccessError` through the central table `api/error-answers.ts`. A token that is not a formally valid JWT is refused before any MRE call; every formally valid one costs one MRE call unless cached.
+- **The cockpit's session** (`webapps/cockpit/src/session/session.ts`) renews the 30-s token 5 s before `exp` and retries once after a `401`. A working cockpit therefore produces a `401` only rarely (a renewal that lost the race, a sleeping device).
+- **The proxy:** `deploy/caddy/Caddyfile` sends `/api/v1` and `/api/v1/*` to `de-backend:8090` with `reverse_proxy`, which sets `X-Forwarded-For` to the address the request came from (Caddy trusts no incoming `X-Forwarded-For`: no `trusted_proxies` is configured). Caddy runs in `docker-compose.proxy.yml` on the network `net`, which has no fixed subnet and no fixed address (`docker-compose.yml`, `networks: net:`). `de-backend` also publishes `127.0.0.1:8090` on the host; such a request arrives without Caddy, from the bridge's address.
+- **Error envelope:** `api/error-envelope.ts` `sendError`: `{ "error": { "code", "message", "details"? } }`. §13 has no category for a rate limit; §14 has no row for `429`.
+
+### The rule (proposal)
+
+1. **One JSON line per request on stdout.** When the answer is finished (`res` `finish`, or `close` for a connection that ended first), the backend writes exactly one line, `JSON.stringify` of an object with these keys, in this order:
+   - `ts`: the time the request arrived, ISO 8601 in UTC with milliseconds (`2026-12-25T10:15:30.123Z`);
+   - `level`: `"info"` for a status below 500, `"error"` for 500 and above;
+   - `msg`: `"request"`;
+   - `requestId`: the id of rule 3;
+   - `method`: the HTTP method;
+   - `path`: the path as received, **without** the query string (everything from the first `?` cut off) and without the fragment, at most 200 characters (longer ones cut, ending in `…`);
+   - `status`: the status sent, or `0` when the connection closed before an answer;
+   - `durationMs`: whole milliseconds from arrival to finish;
+   - `realmId`: the `mreRealmId` of the **verified** principal (`res.locals.principal`), or `null` when the request was not verified (health routes, `401`, `403`, `429`, `404` outside `/api/v1`). The raw `organizationid` header is never logged.
+2. **Never logged, by any line:** a request or response body; the query string or any query parameter; any header (in particular `Authorization`, `Cookie`, `organizationid`); a token, its claims or its hash; an email, name, address or IBAN; the client address (question 6). The client address is used by the limiter in memory only.
+3. **Request id:** for every request the backend generates a new id (`crypto.randomUUID()`), keeps it in `res.locals`, writes it into the line of rule 1 and sends it back as the response header **`X-Request-Id`** on every answer, including the health routes, `404`, `429` and `500`. An incoming `X-Request-Id` is ignored, never echoed (question 3).
+4. **Errors:** a `500` from `errorHandler` (and an error after the first byte of an export, §58S edge case (e)) writes one more line with `level: "error"`, `msg: "unhandled error"`, `requestId`, `name` (the error's constructor name), `code` (a PostgreSQL `SQLSTATE` or Node error code if present, else `null`) and `stack`: the stack **frames only** (the lines starting with `at `), never the first line with the message, never `detail`, `where`, `hint` or other fields of a `pg` error (question 5). The answer to the client stays `500 INTERNAL_ERROR` as today. §58S's export line moves to this form and gets the request id.
+5. **Process lines as JSON too:** the start lines, the daily jobs and shutdown write `{ "ts", "level", "msg" }` with the same text as today in `msg` (e.g. `"de-backend listening on port 8090"`), so stdout is JSON line by line. Their content does not change.
+6. **The limiter sits in one place:** a middleware on `/api/v1`, **before** `requireDeAccess`, so it works with or without a proxy and protects the MRE call of §47.1. `/health/live` and `/health/ready` are not limited (question 7). Two limits per client address (rule 8), both in memory of the one process:
+   - **(a) failed sign-ins, strict:** every answer `401 UNAUTHENTICATED` from `requireDeAccess` counts one failure for the address (question 2). With **10 failures within 5 minutes** the address is blocked: every request under `/api/v1` from it is answered `429` until the 5-minute window that holds the tenth failure has passed since that failure (fixed window per address, started by the first failure).
+   - **(b) all requests, generous:** **600 requests per minute** per address under `/api/v1` (fixed window of 60 s per address, started by its first request). The 601st and later in that window get `429`. A request answered `429` does not count.
+   The numbers are question 1.
+7. **The `429` answer:** status `429`, header `Retry-After` with the whole seconds until the window ends (at least `1`), `X-Request-Id`, `Cache-Control: no-store` (§16.2), and the body of the error envelope without details: `{ "error": { "code": "RATE_LIMITED", "message": "Too many requests." } }`. Neither the limit, the count nor which of (a)/(b) applied is told. §13 gains the category `RATE_LIMITED` and §14 the row "Too many requests (§93A) | 429". The access guard and the MRE call are not reached.
+8. **The client address:** with **`DE_TRUSTED_PROXY`** unset, the address is the socket address (`req.socket.remoteAddress`) and every `X-Forwarded-For` is ignored. With `DE_TRUSTED_PROXY` set to one IP address, a request **whose socket address equals it** is keyed by the **last** entry of its `X-Forwarded-For` (the one Caddy appended); a request from any other address is keyed by its socket address and its `X-Forwarded-For` is ignored. Express's `trust proxy` is set to exactly that one address, nothing else (no `true`, no hop count, no subnet). An IPv4-mapped IPv6 address (`::ffff:10.0.0.5`) counts as the IPv4 address. A missing or unparsable `X-Forwarded-For` from the proxy falls back to the socket address. `DE_TRUSTED_PROXY` is read once at start by `config.ts`; a value that is not one IPv4 or IPv6 address stops the start with `Invalid configuration: DE_TRUSTED_PROXY`. The start writes one line `rate limit: client address from …` (`socket address` or `X-Forwarded-For of the trusted proxy`), without the address itself.
+9. **Caddy gets a fixed address** so that rule 8 can name it: `docker-compose.yml` gives `net` a fixed private subnet and `docker-compose.proxy.yml` gives `caddy` a fixed address in it and sets `DE_TRUSTED_PROXY` for `de-backend` to that address (question 4). The base stack without the proxy leaves `DE_TRUSTED_PROXY` unset.
+10. **Memory bounds:** at most 10 000 addresses per limit; an entry whose window has passed is removed when next read and by a sweep once a minute (`unref()`'d, cleared on shutdown). When the table is full, the oldest entry is dropped first. A restart empties both limits (the state is per process, like §47.1's cache; with more than one instance each counts alone, VC-X-11).
+11. **No file on disk:** the backend writes only to stdout and stderr (stderr only for a crash before the logger exists). Keeping, rotating and deleting the lines is the operator's job through Docker's log driver; `betrieb.md` gets a paragraph (§9.8) on where the lines are (`docker compose logs de-backend`), that they hold no personal values by rule 2, and that the default `json-file` driver keeps everything unless `max-size`/`max-file` are set, with the proposal of question 8.
+12. **No new dependency:** the logger and the limiter are plain TypeScript in `api/` (`request-log.ts`, `rate-limit.ts`) and `config.ts`; no `pino`, no `express-rate-limit` (question 5).
+
+### Edge cases (proposal)
+
+1. **Behind Caddy without `DE_TRUSTED_PROXY`:** every request has Caddy's address, so all clients share one bucket; ten `401`s of anyone block everyone for 5 minutes. That is why rule 9 sets it in the proxy stack, and the start line of rule 8 says which way is used.
+2. **A forged `X-Forwarded-For`** from a client: Caddy replaces it (no `trusted_proxies`), and the backend reads only the last entry and only from the trusted address. A request on the host port `127.0.0.1:8090` comes from the bridge, not from Caddy, so its header is ignored.
+3. **A `401` because MRE was slow:** MRE down gives `503 AUTH_UNAVAILABLE`, which does not count; only `401` counts.
+4. **`403` (renter, foreign Realm)** does not count as a failed sign-in (question 2), but counts in (b).
+5. **A blocked address that sends a valid token** stays blocked until the window ends (the limiter runs before the guard; rule 6).
+6. **Parallel first requests** of one address: the counter is updated synchronously in one process, so no request slips past the limit.
+7. **A connection closed before the answer** is logged with `status: 0`; it counts in (b).
+8. **A path with personal-looking text** (a client calls `/api/v1/<anything>`): logged as received, cut at 200 characters; the routes of `api-inventory.md` carry only ids in their paths.
+9. **`OPTIONS` and `HEAD`** under `/api/v1` are counted in (b) and logged like any request.
+10. **An error after the first byte** (§58S): the request line has the status already sent (`200`) and the error line of rule 4 follows with the same `requestId`.
+
+### Effect on existing clients and tests
+
+- **Clients:** every answer gains `X-Request-Id`; the cockpit ignores it (it may show it in a later error text, not in this change). A client above the limits gets `429`; the cockpit treats an unknown status as an error today. Nothing else changes.
+- **`express-behaviour-unchanged.test.ts`** records response headers (all but `date`); it must leave out `x-request-id` as it leaves out `date`, and the golden file stays unchanged. **`error-answers-unchanged.test.ts`** compares bodies only: unchanged.
+- **`main-listen.test.ts`** finds the source line `console.log(`de-backend listening on port ${config.PORT}`);` in `main.ts`; it follows the line to its new form (the order "throw before listening is logged" stays what it checks).
+- **`api-inventory.md`:** no route is added or removed; the inventory and its hash stay. `client-contract.ts` gains nothing (no route, no DTO).
+- **CI's `compose-smoke` and the cockpit's browser run** make far fewer than 600 requests a minute per address and few `401`s; the scripts send two deliberate `401`s (`compose-auth-smoke.sh`, `compose-cockpit-gate.sh`: no token), far below 10.
+
+### Tests the implementation needs
+
+1. One request writes exactly one line that `JSON.parse` reads, with the keys of rule 1 in that order; `path` without the query (`/api/v1/transactions?status=OPEN&x=1` → `/api/v1/transactions`); `realmId` set for a verified request and `null` for `401`, health and `404`.
+2. A request with a body, a query string, `Authorization`, `Cookie` and `organizationid` (synthetic values, e.g. the marker `SECRET-MARKER-93A`): no line contains the marker, the token or the header names' values.
+3. `X-Request-Id` is a fresh UUID on `200`, `404`, `401`, `429`, `500` and `/health/live`; an incoming `X-Request-Id: abc` is not echoed; two requests get two ids; the logged id equals the header.
+4. A `500` (a stubbed command throwing an error with a message holding the marker and a `pg`-like `detail`): the answer stays `500 INTERNAL_ERROR`; one error line with `name`, `code`, frames only; the marker and `detail` are not in any line.
+5. Limit (a): nine `401`s pass, the tenth `401` is answered `401`, the eleventh request (with a valid token) gets `429` with `Retry-After` and the body of rule 7; after the window (fake clock) the address is free again; `403` and `503` do not count.
+6. Limit (b): 600 requests pass, the 601st gets `429`; a second address is not affected; after 60 s (fake clock) it passes again; a `429` does not count.
+7. Address: without `DE_TRUSTED_PROXY` a forged `X-Forwarded-For` does not change the key; with it, a request from the trusted address is keyed by the last entry, one from another address by its socket address; `::ffff:` mapping; an invalid value stops the start.
+8. The limiter runs before the guard: a blocked address never reaches the verifier (a counting stub stays at zero).
+9. Memory: 10 001 addresses keep at most 10 000 entries; expired entries are swept.
+10. No file: the logger writes through an injected `write` (stdout in `main.ts`); a test asserts nothing opens a file (no `fs` import in the two modules, as an architecture test).
+11. In CI's `compose-smoke`, over Caddy: `X-Request-Id` on `/api/v1/health`, and the limiter keyed by the client, not by Caddy (two clients with different addresses are not blocked together), as far as the CI network allows; otherwise stated as not proven there.
+
+### Mutations (each applied alone, each must turn a test red)
+
+1. Log the full `originalUrl` instead of the path without query (test 1).
+2. Add `req.headers` or the body to the line (test 2).
+3. Echo an incoming `X-Request-Id` (test 3).
+4. Log `error.message` or the whole `stack` (test 4).
+5. Count `403` as a failed sign-in (test 5).
+6. Move the limiter after `requireDeAccess` (test 8).
+7. Set `trust proxy` to `true` (test 7).
+8. Take the first instead of the last `X-Forwarded-For` entry (test 7).
+9. Send the count or the limit in the `429` body (test 5).
+
+### Migration
+
+None.
+
+### Release note
+
+„Das DE-Backend schreibt je Anfrage eine JSON-Zeile auf stdout (Zeit, Request-ID, Methode, Pfad ohne Query, Status, Dauer, Realm) und nie Inhalte, Header oder Anmeldedaten. Jede Antwort trägt `X-Request-Id`. Zu viele fehlgeschlagene Anmeldungen oder Anfragen von einer Adresse werden mit `429` und `Retry-After` beantwortet. Behind Caddy setzt der Proxy-Stack `DE_TRUSTED_PROXY`.“
+
+### Open questions
+
+1. **The numbers.** **Proposal:** (a) 10 failed sign-ins (`401`) per address within 5 minutes, then blocked for the rest of that window; (b) 600 requests per address per minute. A cockpit page sends a handful to a few dozen reads; 600 a minute is ten a second, far above one person, far below a loop. **Alternatives:** (a) 5 per 15 minutes (stricter; a sleeping laptop with several tabs could hit it); (b) 300 per minute or 3 000 per 5 minutes (smoother for bursts).
+2. **What counts as a failed sign-in.** DE has no sign-in route; the sign-in with password runs at the MRE authenticator, which DE never sees (§47.2). **Proposal:** in DE, every `401 UNAUTHENTICATED` from the access guard counts (missing, malformed, invalid or expired token); `403` and `503` do not. Password guessing at `/api/v2/authenticator/landlord/signin` is then **not** limited by this change (question 6 of the alternatives below). **Alternatives:** count `401` and `403` (also catches probing of foreign Realms); or count nothing in DE and limit only MRE's sign-in in Caddy (question 6).
+3. **The header name.** **Proposal:** `X-Request-Id`, always generated, an incoming one ignored. **Alternatives:** accept an incoming id when it is a UUID (useful only with a proxy that generates one; Caddy does not); the W3C `traceparent` (more than needed); also put `requestId` into the body of a `500` (§12 shows a `traceId`; this changes the golden bodies, so not proposed).
+4. **The trusted proxy address.** **Proposal:** `DE_TRUSTED_PROXY` with one IP address; the proxy stack fixes Caddy's address in a fixed private subnet of `net` (rule 9). **Alternatives:** trust a subnet (`net` as a whole; simpler, but then any container on `net`, e.g. the MRE gateway, could set `X-Forwarded-For`); resolve the name `caddy` at start (the address can change on a container restart, so not proposed).
+5. **Dependencies and the error line.** **Proposal:** no new dependency (rule 12), and the error line with name, code and stack frames only, without the message (a `pg` message can quote input, e.g. an invalid id). **Alternatives:** `pino` and `express-rate-limit` (well known, but two dependencies for about 150 lines); log the message too (easier to read, risks request content in the log).
+6. **MRE's own paths behind Caddy** (sign-in, refresh, the landlord API). **Proposal:** out of scope here; DE limits only `/api/v1`, as the decision says „an einer Stelle“. A limit for the MRE sign-in would need a Caddy rate-limit module (not in the pinned `caddy:2.11.9` image, so a custom build) or MRE itself (excluded: no MRE code changes), and becomes a backlog row of its own. **Alternatives:** take it into this change with a Caddy build that has a rate-limit module (the limit would then sit at two places); or accept the gap while the installation is reachable only in the home network (`betrieb.md` §9.2.1).
+7. **Health routes.** **Proposal:** `/health/live` and `/health/ready` are logged (one line each, as every request) but not limited; `/api/v1/health` is under `/api/v1` and limited like every route there. **Alternatives:** do not log health calls with status `200` (less noise if a monitor polls often); limit them too.
+8. **Retention in `betrieb.md`.** **Proposal:** recommend Docker's `json-file` driver with `max-size: 10m` and `max-file: 5` for `de-backend` in `docker-compose.yml` (about 50 MB, rotated by Docker), and say that the lines hold no personal values. **Alternatives:** leave the driver as it is and only document it; set it for every service of the stack, not only `de-backend`.
 
 ---
 
