@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
 import type { DeClient } from '../../api/client';
+import { downloadPropertyExport } from '../../api/exports';
 import type { MreRealmProperty } from '../../api/properties';
 import { listPropertyReferences } from '../../api/transactions';
 import { realmKey } from '../../query';
@@ -24,6 +25,7 @@ import { TechnicalDetails } from '../technical';
 import { Cell, Field } from '../tenants/TenantsArea';
 import { transactionKeys } from '../transactions/TransactionsArea';
 import { PropertyEditor } from './PropertyEditor';
+import { PropertyExport } from './PropertyExport';
 
 /** Query keys of „Objekte“; MRE's list lives in the page's memory only (§37.10 rule 8), never in storage. */
 export const propertyKeys = {
@@ -83,12 +85,20 @@ function useLinked(props: AreaProps, enabled: boolean) {
  */
 interface Linked {
   readonly ids: ReadonlySet<string>;
+  /** The PropertyReference of each linked MRE id (for the JSON export, §58S). */
+  readonly references: ReadonlyMap<string, string>;
   readonly complete: boolean;
 }
 
-function linkedOf(data: { readonly items: readonly { readonly mrePropertyId: string }[]; readonly total: number } | undefined): Linked | undefined {
+function linkedOf(
+  data: { readonly items: readonly { readonly mrePropertyId: string; readonly propertyReferenceId: string }[]; readonly total: number } | undefined,
+): Linked | undefined {
   if (data === undefined) return undefined;
-  return { ids: new Set(data.items.map((r) => r.mrePropertyId)), complete: data.total <= data.items.length };
+  return {
+    ids: new Set(data.items.map((r) => r.mrePropertyId)),
+    references: new Map(data.items.map((r) => [r.mrePropertyId, r.propertyReferenceId])),
+    complete: data.total <= data.items.length,
+  };
 }
 
 /** „Nicht verknüpft“ only when DE's references are read in full; otherwise not known. */
@@ -297,6 +307,8 @@ function PropertyDetailPage(props: AreaProps & { readonly mrePropertyId: string 
     );
   }
   const linked = linkedOf(references.data);
+  // The JSON export (§58S) needs DE's PropertyReference; an MRE property not linked in the cockpit has none.
+  const referenceId = linked?.references.get(property.id);
   return (
     <>
       {title}
@@ -369,9 +381,19 @@ function PropertyDetailPage(props: AreaProps & { readonly mrePropertyId: string 
             </button>
           </p>
         )}
+        {referenceId !== undefined && (
+          <PropertyExport
+            realmId={props.realmId}
+            epoch={props.epoch}
+            propertyReferenceId={referenceId}
+            download={() => downloadPropertyExport(props.client, referenceId)}
+          />
+        )}
         {notLinked(linked, property.id) && (
           <p className="mt-2">
-            {'Nicht verknüpft: Ohne Verknüpfung steht das Objekt in der Aufteilung einer Buchung nicht zur Wahl. '}
+            {
+              'Nicht verknüpft: Ohne Verknüpfung steht das Objekt in der Aufteilung einer Buchung nicht zur Wahl, und seine Daten lassen sich nicht exportieren. '
+            }
             <Link href={setupPath(props.realmId, 'objekte')}>{`Einrichtung → ${SETUP_LABELS.objekte}`}</Link>
           </p>
         )}
