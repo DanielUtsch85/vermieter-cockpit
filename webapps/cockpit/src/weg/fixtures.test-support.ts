@@ -1,5 +1,6 @@
 import type { MreRealmProperty } from '../api/properties';
 import type { PropertyReferenceDto } from '../api/transactions';
+import type { WegAnnualStatementDto, WegSpecialAssessmentDto, WegStatementComparisonDto } from '../api/weg-statements';
 import type { WegDto, WegEconomicPlanDto, WegMembershipDto } from '../api/wegs';
 import { NORA, PROPERTY_2 } from '../financing/fixtures.test-support';
 import { property, PROPERTY, REALM_A } from '../transactions/fixtures.test-support';
@@ -106,3 +107,122 @@ export const MRE_PROPERTIES: readonly MreRealmProperty[] = [
   mreProperty('64b7f0c2a1b2c3d4e5f60720', 'Testhaus Wohnung 1', 'apartment'),
   mreProperty('64b7f0c2a1b2c3d4e5f60721', 'Testhaus Einfamilienhaus', 'house'),
 ];
+
+/* ------------------------------------------------------------------ code PR 2: Jahresabrechnungen and Sonderumlagen */
+
+/** Overrides whose flags may carry a code the contract does not know yet (an unknown flag is named, never dropped). */
+type WithFlags<T extends { readonly flags: unknown }> = Partial<Omit<T, 'flags'>> & {
+  readonly flags?: readonly { readonly code: string; readonly details: Readonly<Record<string, unknown>> }[];
+};
+const flagsOf = <T extends { readonly flags: unknown }>(flags: WithFlags<T>['flags']) => (flags ?? []) as unknown as T['flags'];
+
+export const STATEMENT = '9c0d1e2f-3a4b-4c5d-8e7f-8091a2b3c4d5';
+export const STATEMENT_2 = 'a0d1e2f3-4b5c-4d6e-9f80-91a2b3c4d5e6';
+export const STATEMENT_PREV = 'b1e2f3a4-5c6d-4e7f-8091-a2b3c4d5e6f7';
+export const ASSESSMENT = 'c2f3a4b5-6d7e-4f80-91a2-b3c4d5e6f708';
+export const SETTLE_TX = 'd3a4b5c6-7e8f-4091-a2b3-c4d5e6f70819';
+
+export function statement({ flags, ...overrides }: WithFlags<WegAnnualStatementDto> = {}): WegAnnualStatementDto {
+  return {
+    statementId: STATEMENT,
+    mreRealmId: REALM_A,
+    membershipId: MEMBERSHIP,
+    financialYear: 2026,
+    periodFrom: '2026-01-01',
+    periodUntil: '2026-12-31',
+    documentDate: null,
+    resolutionDate: null,
+    dueDate: null,
+    supersedes: null,
+    supersededBy: null,
+    costLines: [
+      {
+        position: 1,
+        account: 'Hausmeister',
+        group: 'RECOVERABLE',
+        allocationKey: 'MEA',
+        allocationTotal: '10000',
+        allocationShare: '125.5',
+        totalAmount: eur('12000.00'),
+        unitShare: eur('150.60'),
+        classification: 'RECOVERABLE',
+        classificationSource: 'PRINTED_GROUP',
+      },
+    ],
+    recoverableSubtotal: eur('150.60'),
+    nonRecoverableSubtotal: eur('0.00'),
+    totalCosts: eur('150.60'),
+    hausgeldRequested: eur('120.00'),
+    hausgeldPaid: eur('120.00'),
+    reserveRequested: null,
+    reservePaid: null,
+    settlementPeak: eur('30.60'),
+    settlementResult: null,
+    reserve: null,
+    byClassification: { RECOVERABLE: eur('150.60'), NON_RECOVERABLE: eur('0.00'), RESERVE: eur('0.00') },
+    status: 'DRAFT',
+    confirmedAt: null,
+    voidedAt: null,
+    voidReason: null,
+    sourceReferences: [],
+    notes: null,
+    createdAt: '2027-02-10T09:00:00.000Z',
+    version: 4,
+    ...overrides,
+    flags: flagsOf<WegAnnualStatementDto>(flags),
+  };
+}
+
+export function comparison({ flags, ...overrides }: WithFlags<WegStatementComparisonDto> = {}): WegStatementComparisonDto {
+  const figures = (paid: string, actual: string, difference: string) => ({ paid: eur(paid), actual: eur(actual), difference: eur(difference) });
+  return {
+    statementId: STATEMENT,
+    membershipId: MEMBERSHIP,
+    propertyReferenceId: PROPERTY,
+    financialYear: 2026,
+    periodFrom: '2026-01-01',
+    periodUntil: '2026-12-31',
+    status: 'CONFIRMED',
+    classes: {
+      RECOVERABLE: figures('100.00', '150.60', '50.60'),
+      NON_RECOVERABLE: figures('20.00', '0.00', '-20.00'),
+      RESERVE: figures('0.00', '0.00', '0.00'),
+    },
+    advances: { requested: eur('120.00'), counted: eur('120.00'), unpaidAdvances: eur('0.00') },
+    settlementPeak: eur('30.60'),
+    settlement: { settledBy: [], settled: eur('0.00'), open: eur('30.60') },
+    reserveWithdrawals: [],
+    ...overrides,
+    flags: flagsOf<WegStatementComparisonDto>(flags),
+  };
+}
+
+export function assessment({ flags, ...overrides }: WithFlags<WegSpecialAssessmentDto> = {}): WegSpecialAssessmentDto {
+  return {
+    assessmentId: ASSESSMENT,
+    mreRealmId: REALM_A,
+    membershipId: MEMBERSHIP,
+    description: 'Dachsanierung',
+    resolutionDate: '2026-03-10',
+    purpose: 'MAINTENANCE',
+    totalAmount: eur('80000.00'),
+    unitShare: eur('1000.00'),
+    instalments: [
+      { position: 1, dueDate: '2026-04-01', amount: eur('500.00'), covered: eur('500.00'), overdue: false },
+      { position: 2, dueDate: '2026-05-01', amount: eur('500.00'), covered: eur('200.00'), overdue: true },
+    ],
+    uses: [],
+    paid: eur('700.00'),
+    outstanding: eur('300.00'),
+    payments: [{ transactionId: SPLIT_TX, bookingDate: '2026-04-02', amount: eur('700.00') }],
+    status: 'ACTIVE',
+    voidedAt: null,
+    voidReason: null,
+    sourceReferences: [],
+    notes: null,
+    createdAt: '2026-03-12T09:00:00.000Z',
+    version: 2,
+    ...overrides,
+    flags: flagsOf<WegSpecialAssessmentDto>(flags),
+  };
+}

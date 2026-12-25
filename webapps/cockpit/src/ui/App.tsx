@@ -97,6 +97,7 @@ export function App({
           newDeposit={route.newDeposit}
           wegId={route.wegId}
           wegTab={route.wegTab}
+          wegEntryId={route.wegEntryId}
           newWeg={route.newWeg}
           search={search}
           path={path}

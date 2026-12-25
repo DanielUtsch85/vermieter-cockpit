@@ -5,6 +5,7 @@ import {
   MENU_AREAS,
   newDepositPath,
   newWegPath,
+  wegEntryPath,
   wegPath,
   areaPath,
   createRealmLock,
@@ -67,23 +68,46 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
     }
   });
 
-  it('„WEG“ comes after „Kautionen“, answers its paths and has no menu entry yet, naming what it offers (VC-X-127 rule 1, code PR 1)', () => {
+  it('„WEG“ comes after „Kautionen“, answers its paths and has no menu entry yet, naming what it offers (VC-X-127 rule 1, code PRs 1 and 2)', () => {
     const weg = AREAS.find((area) => area.id === 'weg');
     expect(AREAS.at(-1)?.id).toBe('weg');
     expect(weg?.label).toBe('WEG');
     expect(weg?.menu).toBe(false);
     expect(MENU_AREAS.some((area) => area.id === 'weg')).toBe(false);
-    expect(weg?.available).toBe('WEGs, Mitgliedschaften und Wirtschaftspläne erfassen, lesen, korrigieren und ungültig setzen');
+    expect(weg?.available).toBe(
+      'WEGs, Mitgliedschaften, Wirtschaftspläne, Jahresabrechnungen mit Abgleich und Sonderumlagen erfassen, lesen, korrigieren und ungültig setzen',
+    );
     if (weg === undefined) throw new Error('weg missing');
     expect(parseRoute(`/cockpit/r/${REALM}/weg`)).toEqual({ kind: 'area', realmId: REALM, area: weg });
     expect(parseRoute(newWegPath(REALM))).toEqual({ kind: 'area', realmId: REALM, area: weg, newWeg: true });
     expect(parseRoute(wegPath(REALM, TX.toUpperCase()))).toEqual({ kind: 'area', realmId: REALM, area: weg, wegId: TX, wegTab: 'mitgliedschaften' });
     expect(parseRoute(wegPath(REALM, TX, 'mitgliedschaften'))).toEqual({ kind: 'area', realmId: REALM, area: weg, wegId: TX, wegTab: 'mitgliedschaften' });
     expect(parseRoute(wegPath(REALM, TX, 'wirtschaftsplan'))).toEqual({ kind: 'area', realmId: REALM, area: weg, wegId: TX, wegTab: 'wirtschaftsplan' });
-    // The tabs of code PR 2 are not found until they are built.
+    expect(parseRoute(wegPath(REALM, TX, 'jahresabrechnung'))).toEqual({ kind: 'area', realmId: REALM, area: weg, wegId: TX, wegTab: 'jahresabrechnung' });
+    expect(parseRoute(wegPath(REALM, TX, 'sonderumlagen'))).toEqual({ kind: 'area', realmId: REALM, area: weg, wegId: TX, wegTab: 'sonderumlagen' });
+    // The entries of code PR 2 have their own page below their tab, the id lower-cased.
+    expect(parseRoute(wegEntryPath(REALM, TX, 'jahresabrechnung', TX.toUpperCase()))).toEqual({
+      kind: 'area',
+      realmId: REALM,
+      area: weg,
+      wegId: TX,
+      wegTab: 'jahresabrechnung',
+      wegEntryId: TX,
+    });
+    expect(parseRoute(wegEntryPath(REALM, TX, 'sonderumlagen', TX))).toEqual({
+      kind: 'area',
+      realmId: REALM,
+      area: weg,
+      wegId: TX,
+      wegTab: 'sonderumlagen',
+      wegEntryId: TX,
+    });
     for (const path of [
-      `/cockpit/r/${REALM}/weg/${TX}/jahresabrechnung`,
-      `/cockpit/r/${REALM}/weg/${TX}/sonderumlagen`,
+      `/cockpit/r/${REALM}/weg/${TX}/wirtschaftsplan/${TX}`,
+      `/cockpit/r/${REALM}/weg/${TX}/mitgliedschaften/${TX}`,
+      `/cockpit/r/${REALM}/weg/${TX}/jahresabrechnung/abc`,
+      `/cockpit/r/${REALM}/weg/${TX}/sonderumlagen/${TX}/x`,
+      `/cockpit/r/${REALM}/weg/${TX}/abrechnung`,
       `/cockpit/r/${REALM}/weg/${TX}/wirtschaftsplan/x`,
       `/cockpit/r/${REALM}/weg/abc`,
       `/cockpit/r/${REALM}/weg/neu/x`,

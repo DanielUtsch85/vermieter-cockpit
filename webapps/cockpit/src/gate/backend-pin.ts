@@ -153,7 +153,7 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   // „WEG“, code PR 1 (VC-X-127; weg.md amendment of 2026-12-24, rule 12): WEGs, memberships and Wirtschaftspläne (§49.1,
   // §49.2, §49.5). All are in the pinned inventory and unchanged since the pin; the backend only exports the body schemas
   // of api/wegs.ts and `planBody`/`planDto` of api/weg-economic-plans.ts for types: the pin stays. Never the `tax-meaning`
-  // reads; the statements, assessments and proposals follow with code PRs 2 and 3.
+  // reads; the statements and assessments follow below (code PR 2), the proposals with code PR 3.
   ['GET', '/api/v1/wegs'],
   ['POST', '/api/v1/wegs'],
   ['GET', '/api/v1/wegs/:wegId'],
@@ -168,6 +168,24 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   ['GET', '/api/v1/weg-memberships/:membershipId/economic-plans'],
   ['POST', '/api/v1/weg-memberships/:membershipId/economic-plans'],
   ['POST', '/api/v1/weg-economic-plans/:planId/void'],
+  // „WEG“, code PR 2 (VC-X-127 rules 7–9): Jahresabrechnungen with their comparison (§50, §51) and Sonderumlagen (§51A).
+  // In the pinned inventory and unchanged since the pin; the backend only exports `statementBody`, `statementDto`,
+  // `comparisonDto` (api/weg-annual-statements.ts) and `createBody`, `amendBody`, `usesBody`, `assessmentDto`
+  // (api/weg-special-assessments.ts) for types: the pin stays. Never the `settlement-proposal` (code PR 3) nor a
+  // `tax-meaning` read.
+  ['GET', '/api/v1/weg-memberships/:membershipId/annual-statements'],
+  ['POST', '/api/v1/weg-memberships/:membershipId/annual-statements'],
+  ['GET', '/api/v1/weg-annual-statements/:statementId'],
+  ['PUT', '/api/v1/weg-annual-statements/:statementId'],
+  ['POST', '/api/v1/weg-annual-statements/:statementId/confirm'],
+  ['POST', '/api/v1/weg-annual-statements/:statementId/void'],
+  ['GET', '/api/v1/weg-annual-statements/:statementId/comparison'],
+  ['GET', '/api/v1/weg-memberships/:membershipId/special-assessments'],
+  ['POST', '/api/v1/weg-memberships/:membershipId/special-assessments'],
+  ['GET', '/api/v1/weg-special-assessments/:assessmentId'],
+  ['POST', '/api/v1/weg-special-assessments/:assessmentId/amend'],
+  ['PUT', '/api/v1/weg-special-assessments/:assessmentId/uses'],
+  ['POST', '/api/v1/weg-special-assessments/:assessmentId/void'],
   // „Person anlegen“ in „Darlehen anlegen“ (Issue #409; Entscheidung des Projektinhabers, 2026-12-06): a Party with type and
   // name only, with an `Idempotency-Key` of the intent (api-design.md §19.1). In the pinned inventory; its schema and DTO
   // are unchanged since the pin (only `createBody` is exported for client-contract.ts): the pin stays.

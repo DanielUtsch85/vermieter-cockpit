@@ -23,7 +23,9 @@
  *   /cockpit/r/<realmId>/weg                     „WEG“: the WEGs (weg.md amendment of 2026-12-24, VC-X-127; not in the menu yet)
  *   /cockpit/r/<realmId>/weg/neu                 „WEG anlegen“
  *   /cockpit/r/<realmId>/weg/<wegId>             one WEG, tab „Mitgliedschaften“ (also `…/mitgliedschaften`; `?mitgliedschaft=` chooses the Wohnung)
- *   /cockpit/r/<realmId>/weg/<wegId>/wirtschaftsplan  its tab „Wirtschaftsplan“ (code PR 1; the other tabs follow in code PR 2)
+ *   /cockpit/r/<realmId>/weg/<wegId>/wirtschaftsplan  its tab „Wirtschaftsplan“ (also `…/jahresabrechnung`, `…/sonderumlagen`)
+ *   /cockpit/r/<realmId>/weg/<wegId>/jahresabrechnung/<statementId>  one Jahresabrechnung (code PR 2)
+ *   /cockpit/r/<realmId>/weg/<wegId>/sonderumlagen/<assessmentId>    one Sonderumlage (code PR 2)
  *   /cockpit/r/<realmId>/einrichtung/konto     „Konto anlegen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/einrichtung/objekte   „Objekte verknüpfen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/finanzierung/neu                    „Darlehen anlegen“ (Issue #409, step F1)
@@ -101,7 +103,7 @@ export const AREAS: readonly Area[] = [
     id: 'weg',
     label: 'WEG',
     segment: 'weg',
-    available: 'WEGs, Mitgliedschaften und Wirtschaftspläne erfassen, lesen, korrigieren und ungültig setzen',
+    available: 'WEGs, Mitgliedschaften, Wirtschaftspläne, Jahresabrechnungen mit Abgleich und Sonderumlagen erfassen, lesen, korrigieren und ungültig setzen',
     menu: false,
   },
 ];
@@ -162,21 +164,28 @@ const NEW_LOAN_SEGMENT = 'neu';
 const NEW_DEPOSIT_SEGMENT = 'neu';
 
 /**
- * The tabs of a WEG built so far (VC-X-127 rule 1, code PR 1): „Mitgliedschaften“ (the WEG's own URL) and
- * „Wirtschaftsplan“; „Jahresabrechnung“ and „Sonderumlagen“ follow in code PR 2 and are not found until then.
+ * The tabs of a WEG (VC-X-127 rule 1): „Mitgliedschaften“ (the WEG's own URL), „Wirtschaftsplan“ (code PR 1),
+ * „Jahresabrechnung“ and „Sonderumlagen“ (code PR 2), the last two with a detail page per entry.
  */
-export const WEG_TABS = ['mitgliedschaften', 'wirtschaftsplan'] as const;
+export const WEG_TABS = ['mitgliedschaften', 'wirtschaftsplan', 'jahresabrechnung', 'sonderumlagen'] as const;
 export type WegTab = (typeof WEG_TABS)[number];
+/** The tabs whose entries have their own page (`…/jahresabrechnung/{statementId}`, `…/sonderumlagen/{assessmentId}`). */
+export type WegEntryTab = 'jahresabrechnung' | 'sonderumlagen';
+const hasEntries = (tab: WegTab): tab is WegEntryTab => tab === 'jahresabrechnung' || tab === 'sonderumlagen';
 
 function wegRoute(realmId: string, area: Area, rest: readonly string[]): Route {
-  const [id, tab, ...extra] = rest;
+  const [id, tab, entry, ...extra] = rest;
   if (id === undefined || extra.length > 0) return { kind: 'notFound' };
   if (id === NEW_DEPOSIT_SEGMENT) return tab === undefined ? { kind: 'area', realmId, area, newWeg: true } : { kind: 'notFound' };
   if (!RESOURCE_ID.test(id)) return { kind: 'notFound' };
   // `/weg/{wegId}` shows the default tab „Mitgliedschaften“ (rule 1).
   if (tab === undefined) return { kind: 'area', realmId, area, wegId: id.toLowerCase(), wegTab: 'mitgliedschaften' };
   const wegTab = WEG_TABS.find((candidate) => candidate === tab);
-  return wegTab === undefined ? { kind: 'notFound' } : { kind: 'area', realmId, area, wegId: id.toLowerCase(), wegTab };
+  if (wegTab === undefined) return { kind: 'notFound' };
+  if (entry === undefined) return { kind: 'area', realmId, area, wegId: id.toLowerCase(), wegTab };
+  // Edge case: a malformed entry id is not found without a request.
+  if (!hasEntries(wegTab) || !RESOURCE_ID.test(entry)) return { kind: 'notFound' };
+  return { kind: 'area', realmId, area, wegId: id.toLowerCase(), wegTab, wegEntryId: entry.toLowerCase() };
 }
 
 export type Route =
@@ -210,6 +219,8 @@ export type Route =
       /** A WEG of the area „WEG“ and the tab shown (VC-X-127 rule 1). */
       readonly wegId?: string;
       readonly wegTab?: WegTab;
+      /** One Jahresabrechnung or Sonderumlage of the tab (code PR 2). */
+      readonly wegEntryId?: string;
       /** „WEG anlegen“ of the area „WEG“. */
       readonly newWeg?: true;
     }
@@ -344,6 +355,11 @@ export function newDepositPath(realmId: string, mreTenantId?: string): string {
 export function wegPath(realmId: string, wegId: string, tab?: WegTab): string {
   const base = `${BASE_PATH}r/${encodeURIComponent(realmId)}/weg/${encodeURIComponent(wegId)}`;
   return tab === undefined ? base : `${base}/${tab}`;
+}
+
+/** One Jahresabrechnung or Sonderumlage of a WEG (VC-X-127 rule 1, code PR 2). */
+export function wegEntryPath(realmId: string, wegId: string, tab: WegEntryTab, entryId: string): string {
+  return `${wegPath(realmId, wegId, tab)}/${encodeURIComponent(entryId)}`;
 }
 
 /** „WEG anlegen“ (VC-X-127 rule 2). */

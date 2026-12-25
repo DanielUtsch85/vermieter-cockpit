@@ -12,6 +12,12 @@ export interface WegHrefs {
   readonly membership: (wegId: string, membershipId: string) => string;
   /** The tab „Wirtschaftsplan“ of a membership. */
   readonly plans: (wegId: string, membershipId: string) => string;
+  /** One Jahresabrechnung and one Sonderumlage, with their membership chosen (code PR 2). */
+  readonly statement: (wegId: string, membershipId: string, statementId: string) => string;
+  readonly assessment: (wegId: string, membershipId: string, assessmentId: string) => string;
+  /** The tabs „Jahresabrechnung“ and „Sonderumlagen“ of a membership. */
+  readonly statements: (wegId: string, membershipId: string) => string;
+  readonly assessments: (wegId: string, membershipId: string) => string;
   readonly transaction: (transactionId: string) => string;
   /** One property of „Objekte“ (the Wohnung's MRE property). */
   readonly property: (mrePropertyId: string) => string;
@@ -36,8 +42,8 @@ const conflict = (error: unknown): { reason: string; details: Readonly<Record<st
 /**
  * What holds a WEG or a membership, as links (rules 3 and 4): the memberships of `WEG_HAS_MEMBERSHIPS` (each by its
  * Wohnung), the plans of `MEMBERSHIP_HAS_PLANS` (the tab „Wirtschaftsplan“ of the membership). The bookings of
- * `MEMBERSHIP_HAS_SPLITS` are linked by CommandAnswer itself; statements and assessments are named by the text and get
- * their links with their pages (code PR 2).
+ * `MEMBERSHIP_HAS_SPLITS` are linked by CommandAnswer itself; the statements of `MEMBERSHIP_HAS_STATEMENTS` and the
+ * assessments of `MEMBERSHIP_HAS_ASSESSMENTS` link their pages (code PR 2).
  */
 export function WegRefusalLinks(props: {
   readonly error: unknown;
@@ -72,6 +78,21 @@ export function WegRefusalLinks(props: {
         {idsIn(found.details, 'economicPlanIds').map((id) => (
           <li key={id}>
             <Link href={props.hrefs.plans(props.weg.wegId, membershipId)}>{`Wirtschaftsplan ${id.slice(0, 8)}`}</Link>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  if (found.reason === 'MEMBERSHIP_HAS_STATEMENTS' || found.reason === 'MEMBERSHIP_HAS_ASSESSMENTS') {
+    const membershipId = typeof found.details['membershipId'] === 'string' ? found.details['membershipId'] : '';
+    const statements = found.reason === 'MEMBERSHIP_HAS_STATEMENTS';
+    return (
+      <ul aria-label={statements ? 'Jahresabrechnungen der Mitgliedschaft' : 'Sonderumlagen der Mitgliedschaft'} className="mt-2 flex flex-col gap-1">
+        {idsIn(found.details, statements ? 'statementIds' : 'assessmentIds').map((id) => (
+          <li key={id}>
+            <Link href={statements ? props.hrefs.statement(props.weg.wegId, membershipId, id) : props.hrefs.assessment(props.weg.wegId, membershipId, id)}>
+              {`${statements ? 'Jahresabrechnung' : 'Sonderumlage'} ${id.slice(0, 8)}`}
+            </Link>
           </li>
         ))}
       </ul>

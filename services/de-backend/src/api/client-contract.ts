@@ -35,6 +35,17 @@ import type {
   wegDto as toWegDto,
 } from './wegs.js';
 import type { planBody as createWegEconomicPlanBody, planDto as toWegEconomicPlanDto } from './weg-economic-plans.js';
+import type {
+  comparisonDto as toWegStatementComparisonDto,
+  statementBody as wegAnnualStatementBody,
+  statementDto as toWegAnnualStatementDto,
+} from './weg-annual-statements.js';
+import type {
+  amendBody as amendWegSpecialAssessmentBody,
+  assessmentDto as toWegSpecialAssessmentDto,
+  createBody as createWegSpecialAssessmentBody,
+  usesBody as wegAssessmentUsesBody,
+} from './weg-special-assessments.js';
 import type { confirmBody as createTaxConfirmationBody, confirmationDto } from './tax-statements.js';
 import type { amendMrePropertyBody } from './mre-properties.js';
 import type { sendRentNoticeBody } from './mre-rent-notices.js';
@@ -249,6 +260,27 @@ export type EndWegMembershipInputDto = z.input<typeof endWegMembershipBody>;
 export type WegEconomicPlanDto = Wire<ReturnType<typeof toWegEconomicPlanDto>>;
 /** The body of `POST /weg-memberships/{id}/economic-plans` (§49.5), without `documentId` (refused). */
 export type CreateWegEconomicPlanInputDto = Omit<z.input<typeof createWegEconomicPlanBody>, 'documentId'>;
+/**
+ * A Jahresabrechnung as `GET /weg-annual-statements/{id}` and its commands answer it (§50; VC-X-127 code PR 2), with its
+ * cost lines, the flags and `byClassification`.
+ */
+export type WegAnnualStatementDto = Wire<ReturnType<typeof toWegAnnualStatementDto>>;
+/** One entry of `GET /weg-memberships/{id}/annual-statements` (§50): the statement without its cost lines. */
+export type WegAnnualStatementListItemDto = Omit<WegAnnualStatementDto, 'costLines'>;
+/** The body of `POST /weg-memberships/{id}/annual-statements` and of `PUT /weg-annual-statements/{id}` (§50): the whole content, without `documentId` (refused). */
+export type WegAnnualStatementInputDto = Omit<z.input<typeof wegAnnualStatementBody>, 'documentId'>;
+/** `GET /weg-annual-statements/{id}/comparison` (§51): paid, actual and difference per class, the advances and the settlement. */
+export type WegStatementComparisonDto = Wire<ReturnType<typeof toWegStatementComparisonDto>>;
+/** A Sonderumlage as `GET /weg-special-assessments/{id}` and its commands answer it (§51A), with uses and payments. */
+export type WegSpecialAssessmentDto = Wire<ReturnType<typeof toWegSpecialAssessmentDto>>;
+/** One entry of `GET /weg-memberships/{id}/special-assessments` (§51A): without uses and payments. */
+export type WegSpecialAssessmentListItemDto = Omit<WegSpecialAssessmentDto, 'uses' | 'payments'>;
+/** The body of `POST /weg-memberships/{id}/special-assessments` (§51A), without `documentId` (refused). */
+export type CreateWegSpecialAssessmentInputDto = Omit<z.input<typeof createWegSpecialAssessmentBody>, 'documentId'>;
+/** The body of `POST /weg-special-assessments/{id}/amend` (§51A): the content without `resolutionDate`. */
+export type AmendWegSpecialAssessmentInputDto = z.input<typeof amendWegSpecialAssessmentBody>;
+/** The body of `PUT /weg-special-assessments/{id}/uses` (§51A): the whole list of uses. */
+export type WegAssessmentUsesInputDto = z.input<typeof wegAssessmentUsesBody>;
 /** `GET /loans/{id}/schedule` (api-design.md §41.4): the plan derived from the terms, rebased on the booked payments. */
 export type LoanScheduleDto = Wire<ReturnType<typeof toScheduleDto>>;
 /** One entry of the plan (§41.4), with its flags (`BOOKED_SPLIT_DIFFERS_FROM_PLAN`, §58O question 12 (c)). */

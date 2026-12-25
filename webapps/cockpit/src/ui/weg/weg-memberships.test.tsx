@@ -3,9 +3,24 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { envelope, json, type Call } from '../../api/fetch.test-support';
 import { PROPERTY_2 } from '../../financing/fixtures.test-support';
-import { propertyPath, transactionPath, wegPath } from '../../routing';
+import { propertyPath, transactionPath, wegEntryPath, wegPath } from '../../routing';
 import { page, PROPERTY, REALM_A } from '../../transactions/fixtures.test-support';
-import { membership, MEMBERSHIP, MEMBERSHIP_2, MEMBERSHIP_OTHER, plan, PLAN, PLAN_2, SPLIT_TX, weg, WEG, WEG_OTHER } from '../../weg/fixtures.test-support';
+import {
+  ASSESSMENT,
+  membership,
+  MEMBERSHIP,
+  MEMBERSHIP_2,
+  MEMBERSHIP_OTHER,
+  plan,
+  PLAN,
+  PLAN_2,
+  SPLIT_TX,
+  STATEMENT,
+  STATEMENT_2,
+  weg,
+  WEG,
+  WEG_OTHER,
+} from '../../weg/fixtures.test-support';
 import { callsOf, settle } from '../financing/financing.test-support';
 import { wegArea } from './weg.test-support';
 
@@ -184,15 +199,15 @@ describe('per row: „Korrigieren“, „Mitgliedschaft beenden“, „Ungültig
     expect(sent(calls, cmd(MEMBERSHIP, 'amend'))).toEqual([{ ifMatch: '"5"', key: null, body: { sourceReferences: [], notes: 'Neu' } }]);
   });
 
-  it('„Mitgliedschaft beenden“: bis with If-Match; MEMBERSHIP_HAS_SPLITS and _HAS_PLANS link what holds it; STARTS_AFTER_END and ALREADY_ENDED their texts', async () => {
+  it('„Mitgliedschaft beenden“: bis with If-Match; MEMBERSHIP_HAS_SPLITS, _HAS_PLANS, _HAS_STATEMENTS and _HAS_ASSESSMENTS link what holds it (code PR 2: deviation (b) of code PR 1 lifted); STARTS_AFTER_END and ALREADY_ENDED their texts', async () => {
     const { calls } = await tab({
       [cmd(MEMBERSHIP, 'end')]: [
         () => envelope(409, 'CONFLICT', { reason: 'MEMBERSHIP_HAS_SPLITS', membershipId: MEMBERSHIP, transactionIds: [SPLIT_TX] }),
         () => envelope(409, 'CONFLICT', { reason: 'MEMBERSHIP_HAS_PLANS', membershipId: MEMBERSHIP, economicPlanIds: [PLAN, PLAN_2] }),
         () => envelope(422, 'INVALID_MEMBERSHIP', { membershipId: MEMBERSHIP, reason: 'STARTS_AFTER_END' }),
         () => envelope(422, 'INVALID_MEMBERSHIP', { membershipId: MEMBERSHIP, reason: 'ALREADY_ENDED' }),
-        () => envelope(409, 'CONFLICT', { reason: 'MEMBERSHIP_HAS_STATEMENTS', membershipId: MEMBERSHIP, statementIds: ['s1', 's2'] }),
-        () => envelope(409, 'CONFLICT', { reason: 'MEMBERSHIP_HAS_ASSESSMENTS', membershipId: MEMBERSHIP, assessmentIds: ['a1'] }),
+        () => envelope(409, 'CONFLICT', { reason: 'MEMBERSHIP_HAS_STATEMENTS', membershipId: MEMBERSHIP, statementIds: [STATEMENT, STATEMENT_2] }),
+        () => envelope(409, 'CONFLICT', { reason: 'MEMBERSHIP_HAS_ASSESSMENTS', membershipId: MEMBERSHIP, assessmentIds: [ASSESSMENT] }),
       ],
     });
     click('Testhaus Wohnung 1: Mitgliedschaft beenden');
@@ -227,9 +242,20 @@ describe('per row: „Korrigieren“, „Mitgliedschaft beenden“, „Ungültig
     expect((await send()).textContent).toContain('Der letzte Tag liegt vor dem Beginn der Mitgliedschaft.');
     expect((await send()).textContent).toContain('Die Mitgliedschaft endet schon früher; ein späteres Ende geht nicht.');
     expect((await send()).textContent).toContain('Zur Mitgliedschaft gibt es 2 Jahresabrechnungen außerhalb des verbleibenden Zeitraums.');
+    const statementLinks = within(screen.getByRole('list', { name: 'Jahresabrechnungen der Mitgliedschaft' })).getAllByRole('link');
+    expect(statementLinks.map((a) => [a.textContent, a.getAttribute('href')])).toEqual(
+      [STATEMENT, STATEMENT_2].map((id) => [
+        `Jahresabrechnung ${id.slice(0, 8)}`,
+        `${wegEntryPath(REALM_A, WEG, 'jahresabrechnung', id)}?mitgliedschaft=${MEMBERSHIP}`,
+      ]),
+    );
     expect((await send()).textContent).toContain(
       'Zur Mitgliedschaft gibt es eine Sonderumlage außerhalb des verbleibenden Zeitraums. Zuerst diese ungültig setzen.',
     );
+    const assessmentLinks = within(screen.getByRole('list', { name: 'Sonderumlagen der Mitgliedschaft' })).getAllByRole('link');
+    expect(assessmentLinks.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      [`Sonderumlage ${ASSESSMENT.slice(0, 8)}`, `${wegEntryPath(REALM_A, WEG, 'sonderumlagen', ASSESSMENT)}?mitgliedschaft=${MEMBERSHIP}`],
+    ]);
   });
 
   it('„Ungültig setzen“: the reason required (mutation 9), sent with If-Match; MEMBERSHIP_HAS_PLANS links the plans', async () => {

@@ -90,7 +90,7 @@ const reserveSection = z
   })
   .strict();
 
-const statementBody = z
+export const statementBody = z
   .object({
     financialYear: zod3.integer(1900, 2200),
     periodFrom: businessDate,
@@ -372,7 +372,7 @@ export function wegAnnualStatementRoutes(commands: WegAnnualStatementCommands): 
 
 const settlementQuery = z.object({ statementId: uuid });
 
-function comparisonDto(comparison: StatementComparison) {
+export function comparisonDto(comparison: StatementComparison) {
   const figures = (c: StatementComparison['classes']['RECOVERABLE']) => ({
     paid: c.paid.toJSON(),
     actual: c.actual.toJSON(),
@@ -435,7 +435,7 @@ const json = (m: Money | null) => m?.toJSON() ?? null;
 const detailsDto = (details: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(details).map(([key, value]) => [key, value instanceof Money ? value.toJSON() : value]));
 
-function statementDto(statement: AnnualStatementView) {
+export function statementDto(statement: AnnualStatementView) {
   return {
     statementId: statement.id,
     mreRealmId: statement.mreRealmId,

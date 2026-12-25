@@ -64,6 +64,8 @@ export function RealmPage(props: {
   /** A WEG and its tab (`…/weg/<wegId>[/wirtschaftsplan]`) and „WEG anlegen“ (`…/weg/neu`; VC-X-127). */
   readonly wegId?: string | undefined;
   readonly wegTab?: WegTab | undefined;
+  /** A Jahresabrechnung or Sonderumlage of the tab (`…/jahresabrechnung/<id>`, `…/sonderumlagen/<id>`). */
+  readonly wegEntryId?: string | undefined;
   readonly newWeg?: boolean | undefined;
   /** The URL's search part: the list's filters and page, the import's „Alle Zeilen“. */
   readonly search?: string;
@@ -120,6 +122,7 @@ function AreaContent(props: {
   readonly newDeposit?: boolean | undefined;
   readonly wegId?: string | undefined;
   readonly wegTab?: WegTab | undefined;
+  readonly wegEntryId?: string | undefined;
   readonly newWeg?: boolean | undefined;
   readonly search?: string;
   readonly epoch: number;
@@ -231,6 +234,7 @@ function AreaContent(props: {
           epoch={props.epoch}
           wegId={props.wegId}
           wegTab={props.wegTab ?? 'mitgliedschaften'}
+          wegEntryId={props.wegEntryId}
           newWeg={props.newWeg === true}
           search={props.search ?? ''}
           readProperties={(signal) => listMreRealmProperties(session, props.realmId, undefined, signal)}

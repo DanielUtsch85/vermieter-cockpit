@@ -19,7 +19,12 @@ import { WEG_SERVER_FIELDS, WegFields, wegProblemsOf } from './WegCreate';
 import { WegRefusalLinks, type WegHrefs } from './WegLinks';
 import { isHouse, partyText, unitText, type WegNames } from './names';
 
-const TAB_LABELS: Readonly<Record<WegTab, string>> = { mitgliedschaften: 'Mitgliedschaften', wirtschaftsplan: 'Wirtschaftsplan' };
+const TAB_LABELS: Readonly<Record<WegTab, string>> = {
+  mitgliedschaften: 'Mitgliedschaften',
+  wirtschaftsplan: 'Wirtschaftsplan',
+  jahresabrechnung: 'Jahresabrechnung',
+  sonderumlagen: 'Sonderumlagen',
+};
 
 export interface WegCommands {
   readonly amend: (body: AmendWegInputDto, ifMatch: string) => Promise<WegDto>;
@@ -28,9 +33,9 @@ export interface WegCommands {
 
 /**
  * One WEG (weg.md amendment of 2026-12-24, VC-X-127 rules 3 and 5): the header (Name, Verwalter, Wirtschaftsjahr, Notizen,
- * Status) with „Korrigieren“ and „Ungültig setzen“, the tabs as links (each its own URL), and above the tab
- * „Wirtschaftsplan“ the chooser „Wohnung“ when the WEG has more than one membership. The tabs „Jahresabrechnung“ and
- * „Sonderumlagen“ come with code PR 2.
+ * Status) with „Korrigieren“ and „Ungültig setzen“, the tabs as links (each its own URL), and above the tabs
+ * „Wirtschaftsplan“, „Jahresabrechnung“ and „Sonderumlagen“ the chooser „Wohnung“ when the WEG has more than one
+ * membership (code PR 2 shows the last two, rule 1).
  */
 export function WegDetailView(props: {
   readonly read: Loadable<Read<WegDto>>;
