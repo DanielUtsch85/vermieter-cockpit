@@ -5,11 +5,13 @@ import {
   ASSESSMENT,
   assessment,
   comparison,
+  hausgeldProposal,
   membership,
   MEMBERSHIP,
   MEMBERSHIP_OTHER,
   plan,
   PLAN,
+  settlementProposal,
   PLAN_2,
   statement,
   STATEMENT,
@@ -52,9 +54,11 @@ import {
   voidAssessment,
   voidStatement,
 } from './weg-statements';
+import { getHausgeldProposal, getSettlementProposal, listUnitMemberships } from './weg-proposals';
+import { TX } from '../transactions/fixtures.test-support';
 
 /**
- * The client contract of the area „WEG“, code PRs 1 and 2 (VC-X-127 rules 2–9 and 12): path, query, `If-Match` and
+ * The client contract of the area „WEG“, code PRs 1 to 3 (VC-X-127 rules 2–9, 11 and 12): path, query, `If-Match` and
  * `Idempotency-Key` as they leave the browser, the answers the client refuses, and the integration gate: every WEG
  * request is a route of `USED_ROUTES` and every WEG route of `USED_ROUTES` is used. Synthetic data only.
  */
@@ -75,7 +79,9 @@ function routeOf(call: Call): string | undefined {
   return used === undefined ? undefined : `${used[0]} ${used[1]}`;
 }
 
-const isWegRoute = (path: string) => path.startsWith('/api/v1/wegs') || path.startsWith('/api/v1/weg-');
+/** The routes of the area „WEG“, with the split editor's reads of code PR 3 (a Wohnung's memberships, the two proposals). */
+const isWegRoute = (path: string) =>
+  path.startsWith('/api/v1/wegs') || path.startsWith('/api/v1/weg-') || path.endsWith('/weg-memberships') || /(hausgeld|settlement)-proposal$/.test(path);
 const VOID = { reason: 'Test' };
 const PLAN_BODY = {
   financialYear: 2026,
@@ -238,9 +244,30 @@ describe('the requests (rules 2–9)', () => {
     reached.push(...calls);
   });
 
+  it('code PR 3: the memberships of a Wohnung and the two proposals, reads with their query and neither If-Match nor key', async () => {
+    const { client: de, calls } = client(
+      json(200, page([membership()])),
+      json(200, hausgeldProposal()),
+      json(200, hausgeldProposal()),
+      json(200, settlementProposal()),
+    );
+    await listUnitMemberships(de, PROPERTY);
+    await getHausgeldProposal(de, TX, PROPERTY);
+    await getHausgeldProposal(de, TX, undefined);
+    await getSettlementProposal(de, TX, STATEMENT);
+    expect(calls.map(request)).toEqual([
+      { method: 'GET', path: `/api/v1/property-references/${PROPERTY}/weg-memberships`, search: '?page=1&pageSize=200', ifMatch: null, key: null },
+      { method: 'GET', path: `/api/v1/transactions/${TX}/hausgeld-proposal`, search: `?propertyReferenceId=${PROPERTY}`, ifMatch: null, key: null },
+      // Without a chosen Wohnung the backend reads the booking's own (§49.6).
+      { method: 'GET', path: `/api/v1/transactions/${TX}/hausgeld-proposal`, search: '', ifMatch: null, key: null },
+      { method: 'GET', path: `/api/v1/transactions/${TX}/settlement-proposal`, search: `?statementId=${STATEMENT}`, ifMatch: null, key: null },
+    ]);
+    reached.push(...calls);
+  });
+
   it('the integration gate (rule 12): every request reaches a WEG route of USED_ROUTES, and every such route is used', () => {
     const routes = reached.map(routeOf);
-    expect(routes).toHaveLength(28);
+    expect(routes).toHaveLength(32);
     expect(routes).not.toContain(undefined);
     expect(new Set(routes)).toEqual(new Set(USED_ROUTES.filter(([, path]) => isWegRoute(path)).map(([method, path]) => `${method} ${path}`)));
   });
@@ -279,5 +306,23 @@ describe('the requests (rules 2–9)', () => {
     await refused(getComparison(de, STATEMENT));
     await refused(listAssessments(de, MEMBERSHIP));
     await refused(voidAssessment(de, ASSESSMENT, VOID, '"2"'));
+  });
+
+  it('code PR 3: an answer of another Realm, Wohnung, booking or statement is refused, never shown', async () => {
+    const refused = async (promise: Promise<unknown>, code: string = CLIENT_CODES.unexpected) => expect(promise).rejects.toMatchObject({ code });
+    const { client: de } = client(
+      json(200, page([membership({ mreRealmId: REALM_B })])),
+      json(200, page([membership({ propertyReferenceId: TX })])),
+      json(200, hausgeldProposal({ transactionId: STATEMENT })),
+      json(200, hausgeldProposal({ propertyReferenceId: TX })),
+      json(200, settlementProposal({ transactionId: STATEMENT })),
+      json(200, settlementProposal({ statementId: STATEMENT_2 })),
+    );
+    await refused(listUnitMemberships(de, PROPERTY), CLIENT_CODES.realmMismatch);
+    await refused(listUnitMemberships(de, PROPERTY));
+    await refused(getHausgeldProposal(de, TX, undefined));
+    await refused(getHausgeldProposal(de, TX, PROPERTY));
+    await refused(getSettlementProposal(de, TX, STATEMENT));
+    await refused(getSettlementProposal(de, TX, STATEMENT));
   });
 });

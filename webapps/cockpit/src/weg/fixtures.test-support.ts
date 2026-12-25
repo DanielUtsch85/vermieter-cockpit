@@ -2,8 +2,9 @@ import type { MreRealmProperty } from '../api/properties';
 import type { PropertyReferenceDto } from '../api/transactions';
 import type { WegAnnualStatementDto, WegSpecialAssessmentDto, WegStatementComparisonDto } from '../api/weg-statements';
 import type { WegDto, WegEconomicPlanDto, WegMembershipDto } from '../api/wegs';
+import type { HausgeldProposalDto, SettlementProposalDto } from '../api/weg-proposals';
 import { NORA, PROPERTY_2 } from '../financing/fixtures.test-support';
-import { property, PROPERTY, REALM_A } from '../transactions/fixtures.test-support';
+import { property, PROPERTY, REALM_A, TX } from '../transactions/fixtures.test-support';
 
 /** Synthetic WEGs, memberships and plans for the area „WEG“ (VC-X-127); no real names, addresses or amounts. */
 
@@ -224,5 +225,44 @@ export function assessment({ flags, ...overrides }: WithFlags<WegSpecialAssessme
     version: 2,
     ...overrides,
     flags: flagsOf<WegSpecialAssessmentDto>(flags),
+  };
+}
+
+/* ------------------------------------------------------------------ code PR 3: the proposals of the split editor */
+
+/** The Hausgeld proposal of §49.6 for TX (350,00 = H + R of `plan()`): the case `FULL` with the plan's three components. */
+export function hausgeldProposal({ flags, ...overrides }: WithFlags<HausgeldProposalDto> = {}): HausgeldProposalDto {
+  return {
+    transactionId: TX,
+    bookingDate: '2026-03-03',
+    amount: eur('350.00'),
+    propertyReferenceId: PROPERTY,
+    membershipId: MEMBERSHIP,
+    economicPlanId: PLAN,
+    case: 'FULL',
+    splits: [
+      { financialCategoryCode: 'WEG_RECOVERABLE', propertyReferenceId: PROPERTY, amount: eur('200.00') },
+      { financialCategoryCode: 'WEG_NON_RECOVERABLE', propertyReferenceId: PROPERTY, amount: eur('100.00') },
+      { financialCategoryCode: 'WEG_RESERVE_CONTRIBUTION', propertyReferenceId: PROPERTY, amount: eur('50.00') },
+    ],
+    ...overrides,
+    flags: flagsOf<HausgeldProposalDto>(flags),
+  };
+}
+
+/** The settlement proposal of §51 for TX against `STATEMENT` (a Nachzahlung of 30,60 over both Hausgeld classes). */
+export function settlementProposal({ flags, ...overrides }: WithFlags<SettlementProposalDto> = {}): SettlementProposalDto {
+  return {
+    transactionId: TX,
+    statementId: STATEMENT,
+    amount: eur('30.60'),
+    direction: 'OUTFLOW',
+    settlementPeak: eur('30.60'),
+    splits: [
+      { financialCategoryCode: 'WEG_RECOVERABLE', propertyReferenceId: PROPERTY, wegAnnualStatementId: STATEMENT, amount: eur('20.40') },
+      { financialCategoryCode: 'WEG_NON_RECOVERABLE', propertyReferenceId: PROPERTY, wegAnnualStatementId: STATEMENT, amount: eur('10.20') },
+    ],
+    ...overrides,
+    flags: flagsOf<SettlementProposalDto>(flags),
   };
 }

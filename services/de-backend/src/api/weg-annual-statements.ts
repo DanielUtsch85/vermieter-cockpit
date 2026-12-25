@@ -407,7 +407,7 @@ export function comparisonDto(comparison: StatementComparison) {
   };
 }
 
-function settlementDto(proposal: SettlementProposal) {
+export function settlementDto(proposal: SettlementProposal) {
   return {
     transactionId: proposal.transactionId,
     statementId: proposal.statementId,

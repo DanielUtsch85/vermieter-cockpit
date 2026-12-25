@@ -24,6 +24,9 @@ import { TechnicalDetails, versionText } from '../technical';
 import { statusLabel } from './labels';
 import { depositSplitRefusalText, loanSplitRefusalText, type References } from './references';
 import { SplitConflict, type ConflictState } from './SplitConflict';
+import { wegSplitRefusalText } from '../../weg/proposal-texts';
+import { Link } from '../Link';
+import { useWegUnits } from './weg-units';
 import { ReferenceNotes, SplitRow, Totals } from './SplitRows';
 
 /** What was sent last: a retry after a lost answer sends exactly this again (ui-guide.md §7.3, §11). */
@@ -341,8 +344,24 @@ const REASONS: Readonly<Record<string, string>> = {
 
 function ConflictReason({ error }: { readonly error: unknown }) {
   const reason = error instanceof ApiError ? error.details?.['reason'] : undefined;
+  const weg = useWegUnits();
   const loan = loanSplitRefusalText(error) ?? depositSplitRefusalText(error);
   if (loan !== undefined) return <p className="mt-2">{loan}</p>;
+  // VC-X-127 rule 11: the split write's WEG refusals (§49.3, §51, §51A); a Wohnung without a WEG links to „WEG“.
+  const wegText = wegSplitRefusalText(error);
+  if (wegText !== undefined) {
+    return (
+      <p className="mt-2">
+        {wegText.text}
+        {wegText.linkWeg && weg !== undefined && (
+          <>
+            {' '}
+            <Link href={weg.hrefs.area}>WEG</Link>
+          </>
+        )}
+      </p>
+    );
+  }
   if (typeof reason !== 'string') return null;
   return <p className="mt-2">{Object.hasOwn(REASONS, reason) ? REASONS[reason] : `Grund ${reason}.`}</p>;
 }

@@ -20,7 +20,7 @@
  *   /cockpit/r/<realmId>/kautionen               „Kautionen“: the security deposits (api-design.md §47 amendment of 2026-12-23, VC-X-125)
  *   /cockpit/r/<realmId>/kautionen/neu           „Kaution anlegen“ (`?mieter=<mreTenantId>` preselects the Tenant)
  *   /cockpit/r/<realmId>/kautionen/<depositId>   one security deposit
- *   /cockpit/r/<realmId>/weg                     „WEG“: the WEGs (weg.md amendment of 2026-12-24, VC-X-127; not in the menu yet)
+ *   /cockpit/r/<realmId>/weg                     „WEG“: the WEGs (weg.md amendment of 2026-12-24, VC-X-127)
  *   /cockpit/r/<realmId>/weg/neu                 „WEG anlegen“
  *   /cockpit/r/<realmId>/weg/<wegId>             one WEG, tab „Mitgliedschaften“ (also `…/mitgliedschaften`; `?mitgliedschaft=` chooses the Wohnung)
  *   /cockpit/r/<realmId>/weg/<wegId>/wirtschaftsplan  its tab „Wirtschaftsplan“ (also `…/jahresabrechnung`, `…/sonderumlagen`)
@@ -98,13 +98,13 @@ export const AREAS: readonly Area[] = [
     segment: 'kautionen',
     available: 'Kautionen anlegen, lesen, korrigieren, abschließen, wiedereröffnen und ungültig setzen, mit MRE vergleichen und in Buchungen zuordnen',
   },
-  // VC-X-127 rule 1: after „Kautionen“; the menu entry comes with the code PR that completes the area (code PR 3).
+  // VC-X-127 rule 1: after „Kautionen“; in the menu since code PR 3, which completes the area (rule 11).
   {
     id: 'weg',
     label: 'WEG',
     segment: 'weg',
-    available: 'WEGs, Mitgliedschaften, Wirtschaftspläne, Jahresabrechnungen mit Abgleich und Sonderumlagen erfassen, lesen, korrigieren und ungültig setzen',
-    menu: false,
+    available:
+      'WEGs, Mitgliedschaften, Wirtschaftspläne, Jahresabrechnungen mit Abgleich und Sonderumlagen erfassen, lesen, korrigieren, ungültig setzen und in Buchungen zuordnen',
   },
 ];
 

@@ -167,6 +167,8 @@ describe('heading order on every page of the walk (Issue #353 des Projektinhaber
       'h2 Bestätigen',
       'h2 Aufteilung bearbeiten',
       'h3 Aufteilungsvorschlag aus MRE',
+      // VC-X-127 rule 11: „Abrechnung ausgleichen“ on every unconfirmed booking (a Guthaben is an inflow).
+      'h3 Abrechnungsspitze',
     ]);
     fireEvent.click(screen.getByRole('button', { name: 'Buchung bestätigen' }));
     expect(screen.getByRole('dialog', { name: 'Buchung jetzt bestätigen?' })).toBeTruthy();

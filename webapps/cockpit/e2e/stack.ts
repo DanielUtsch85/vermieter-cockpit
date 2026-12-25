@@ -70,6 +70,21 @@ export const CORRECTION_CONTRACT = 'E2E-KORR-001';
 // Kautionen code PR 2 (VC-X-125, test 7): the Tenant of Realm D, whose deposit the browser creates, links and closes.
 export const DEPOSIT_TENANT_NAME = 'E2E Kautionsmieterin';
 
+// WEG code PR 3 (VC-X-127, test 11): the flat of Realm E and its WEG, made in the browser.
+export const WEG_UNIT_NAME = 'E2E WEG-Wohnung';
+export const WEG_NAME = 'E2E WEG Teststrasse';
+/**
+ * Realm E's bank file: the Hausgeld debit of 350,00 (300,00 Hausgeld + 50,00 Rücklage of the plan the browser enters) on
+ * 03.03.2026, and the debit of the Abrechnungsspitze 2026 of 30,60 on 15.03.2027. Synthetic payee and amounts.
+ */
+const wegRow = (date: string, purpose: string, amount: string, balance: string) =>
+  row(date, 'E2E Hausverwaltung GmbH', 'DE75512108001245126199', purpose, amount, balance);
+export const WEG_CSV = [
+  HEADER,
+  wegRow('03.03.2026', 'Hausgeld Maerz Testwohnung', '-350,00', '1.650,00'),
+  wegRow('15.03.2027', 'Nachzahlung Jahresabrechnung 2026 Testwohnung', '-30,60', '1.619,40'),
+].join('\n');
+
 export interface Realm {
   readonly id: string;
   readonly name: string;
@@ -103,6 +118,10 @@ export interface Seed {
   readonly tenantD: string;
   readonly receiptD: string;
   readonly repaymentD: string;
+  /** The Realm of the WEG walk (VC-X-127): a linked MRE flat and two imported debits, no WEG yet. */
+  readonly realmE: Realm;
+  readonly hausgeldE: string;
+  readonly settlementE: string;
 }
 
 async function call(base: string, method: string, path: string, init: { token?: string; realm?: string; json?: unknown; form?: FormData } = {}) {
@@ -183,6 +202,7 @@ export async function seedStack(): Promise<Seed> {
   const { realmL, loanL } = await seedLettingEnded(token, admin, realm);
   const { realmK, loanK } = await seedCorrections(token, admin, realm);
   const deposits = await seedDeposits(token, admin, realm);
+  const wegs = await seedWeg(token, admin, realm);
   return {
     run,
     password,
@@ -200,7 +220,41 @@ export async function seedStack(): Promise<Seed> {
     realmK,
     loanK,
     ...deposits,
+    ...wegs,
   };
+}
+
+/**
+ * Realm E of the WEG walk (VC-X-127; weg.md amendment of 2026-12-24, test 11): an MRE flat linked in DE, a bank account
+ * and `WEG_CSV` imported on it (two unconfirmed debits, no Wohnung set: the Hausgeld card names it). The WEG, the
+ * membership, the plan and the statement are made in the browser.
+ */
+async function seedWeg(
+  token: (address: string) => Promise<string>,
+  admin: string,
+  realm: (owner: string, name: string, members: unknown[]) => Promise<Realm>,
+): Promise<{ realmE: Realm; hausgeldE: string; settlementE: string }> {
+  const realmE = await realm(admin, `E2E WEG ${Date.now()}`, [{ name: 'Admin', email: admin, role: 'administrator', registered: true }]);
+  const inE = async (base: string, method: string, path: string, init: { json?: unknown; form?: FormData } = {}) =>
+    call(base, method, path, { ...init, token: await token(admin), realm: realmE.id });
+  const property = idOf(await inE(MRE, 'POST', '/properties', { json: { type: 'apartment', name: WEG_UNIT_NAME, surface: 55, price: 600 } }), '_id');
+  await inE(DE, 'POST', '/property-references/link', { json: { mreRealmId: realmE.id, mrePropertyId: property } });
+  const account = idOf(
+    await inE(DE, 'POST', '/financial-accounts', { json: { accountType: 'BANK', displayName: 'E2E Girokonto WEG', currency: 'EUR', iban: ACCOUNT_IBAN } }),
+    'financialAccountId',
+  );
+  const form = new FormData();
+  form.set('metadata', JSON.stringify({ financialAccountId: account, adapterId: 'generic-csv', adapterVersion: '2', preset: 'vr-banking' }));
+  form.set('file', new Blob([WEG_CSV], { type: 'text/csv' }), 'e2e-umsaetze-weg.csv');
+  await inE(DE, 'POST', '/imports/bank-transactions', { form });
+  const list = await inE(DE, 'GET', `/transactions?financialAccountId=${account}&page=1&pageSize=50`);
+  const items = (list?.['items'] ?? []) as { transactionId: string; amount: { amount: string } }[];
+  const byAmount = (amount: string) =>
+    idOf(
+      items.find((item) => item.amount.amount === amount),
+      'transactionId',
+    );
+  return { realmE, hausgeldE: byAmount('350.00'), settlementE: byAmount('30.60') };
 }
 
 /**

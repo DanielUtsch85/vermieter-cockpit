@@ -13,6 +13,8 @@ import { TechnicalDetails, versionText } from '../technical';
 import { correctionRoleLabel, directionLabel, provenanceLabel } from './labels';
 import { accountName, categoryName, depositName, loanName, propertyName, type References } from './references';
 import { StatusBadge } from './TransactionList';
+import { assessmentChoices, findChoice, statementChoices } from '../../weg/unit-weg';
+import { useUnitWeg, useWegUnits } from './weg-units';
 
 function Row({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
@@ -210,20 +212,41 @@ function SplitReferences({ realmId, split, references }: { readonly realmId: str
       </li>,
     );
   }
-  const ids = [
-    ['statement', 'WEG-Jahresabrechnung', split.wegAnnualStatementId],
-    ['assessment', 'Sonderumlage', split.wegSpecialAssessmentId],
-  ] as const;
-  for (const [key, label, id] of ids) {
-    if (id !== null) {
-      entries.push(
-        <li key={key}>
-          {label}: <IdText id={id} />
-        </li>,
-      );
-    }
+  // VC-X-127 rule 11: a Jahresabrechnung or Sonderumlage by its name, linked to it in „WEG“, the id in the `title`.
+  if (split.wegAnnualStatementId !== null) {
+    entries.push(<WegEntryName key="statement" kind="statement" id={split.wegAnnualStatementId} unit={split.propertyReferenceId} />);
+  }
+  if (split.wegSpecialAssessmentId !== null) {
+    entries.push(<WegEntryName key="assessment" kind="assessment" id={split.wegSpecialAssessmentId} unit={split.propertyReferenceId} />);
   }
   return entries.length === 0 ? <span className="text-muted">Kein Bezug</span> : <ul>{entries}</ul>;
+}
+
+/** A split's Jahresabrechnung or Sonderumlage: „Jahresabrechnung {Jahr} ({WEG})“ with its link, the id while it is not read. */
+function WegEntryName(props: { readonly kind: 'statement' | 'assessment'; readonly id: string; readonly unit: string | null }) {
+  const source = useWegUnits();
+  const unit = useUnitWeg(props.unit ?? undefined);
+  const label = props.kind === 'statement' ? 'Jahresabrechnung' : 'Sonderumlage';
+  const choice =
+    unit?.status === 'success' ? findChoice(props.kind === 'statement' ? statementChoices(unit.data) : assessmentChoices(unit.data), props.id) : undefined;
+  if (choice === undefined || source === undefined) {
+    return (
+      <li>
+        {label}: <IdText id={props.id} />
+      </li>
+    );
+  }
+  const href =
+    props.kind === 'statement'
+      ? source.hrefs.statement(choice.wegId, choice.membershipId, choice.id)
+      : source.hrefs.assessment(choice.wegId, choice.membershipId, choice.id);
+  return (
+    <li>
+      <Link href={href}>
+        <IdText name={choice.text} id={props.id} />
+      </Link>
+    </li>
+  );
 }
 
 /**
