@@ -13,7 +13,7 @@ const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'main.
 export function startCheckProblems(text: string): string[] {
   const problems: string[] = [];
   if (/migrateToLatest/.test(text)) problems.push('migrates at start');
-  const checks = text.indexOf('await exitUnlessFitToStart(pool);');
+  const checks = text.indexOf('await exitUnlessFitToStart(pool, processLog.error);');
   if (checks < 0) problems.push('no start checks');
   const firstJob = Math.min(
     ...['startIdempotencyKeyCleanup({', 'startAuditPseudonymisation({', 'checkStoredRuleReferences(db)', 'app.listen(']
@@ -31,8 +31,8 @@ describe('main.ts starts without migrating, after the start checks (§58Z rule 5
 
   it('counter-check: a migration at start, missing checks or checks after the first job are found', () => {
     expect(startCheckProblems(`${source}\nawait migrateToLatest(pool);`)).toEqual(['migrates at start']);
-    expect(startCheckProblems(source.replace('await exitUnlessFitToStart(pool);', ''))).toEqual(['no start checks']);
-    const line = 'await exitUnlessFitToStart(pool);\n';
+    expect(startCheckProblems(source.replace('await exitUnlessFitToStart(pool, processLog.error);', ''))).toEqual(['no start checks']);
+    const line = 'await exitUnlessFitToStart(pool, processLog.error);\n';
     expect(startCheckProblems(source.replace(line, '') + line)).toEqual(['checks after the start']);
   });
 });

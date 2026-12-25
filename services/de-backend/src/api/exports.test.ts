@@ -20,14 +20,18 @@ let server: Server | undefined;
 const GENERATED_AT = new Date('2026-11-06T23:59:59.999Z');
 
 async function start(commands: { transactions?: ExportTransactions; property?: ExportProperty; list?: ListTransactions; logError?: (line: string) => void }) {
+  const logError = commands.logError;
   server = createApp({
     isReady: async () => true,
     verifyPrincipal: admin,
+    // §93A rule 4 (VC-X-10): only the error lines, not the request lines, reach `logError`.
+    ...(logError === undefined
+      ? {}
+      : { requestLog: { write: (line: string) => (line.includes('"msg":"unhandled error"') ? logError(line) : undefined), clientKey: () => '00000000' } }),
     ...commandsWith({
       exports: {
         ...(commands.transactions === undefined ? {} : { transactions: commands.transactions }),
         ...(commands.property === undefined ? {} : { property: commands.property }),
-        ...(commands.logError === undefined ? {} : { logError: commands.logError }),
       },
       ...(commands.list === undefined ? {} : { transactions: { list: commands.list } }),
     }),
@@ -212,7 +216,7 @@ describe('GET /api/v1/exports/transactions.csv', () => {
     expect(batches).toBe(0);
   });
 
-  it('a failure after the first batch ends the response without the closing chunk; it is logged without data', async () => {
+  it('a failure after the first batch ends the response without the closing chunk; it is logged without data (§93A rule 4)', async () => {
     const logged: string[] = [];
     const base = await start({
       logError: (line) => logged.push(line),
@@ -226,7 +230,11 @@ describe('GET /api/v1/exports/transactions.csv', () => {
     expect(res.status).toBe(200);
     await expect(res.text()).rejects.toThrow();
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(logged).toEqual(['export aborted after the first byte: GET /api/v1/exports/transactions.csv (Error)']);
+    expect(logged).toHaveLength(1);
+    const line = JSON.parse(logged[0] ?? '') as Record<string, unknown>;
+    expect(Object.keys(line)).toEqual(['ts', 'level', 'msg', 'requestId', 'name', 'code', 'stack']);
+    expect(line).toMatchObject({ level: 'error', msg: 'unhandled error', requestId: res.headers.get('x-request-id'), name: 'Error', code: null });
+    expect(logged[0]).not.toContain('the database went away');
   });
 
   it('a client that disconnects ends the read: the next write rejects, and nothing is logged', async () => {

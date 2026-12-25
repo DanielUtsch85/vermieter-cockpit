@@ -24,12 +24,16 @@ export type MreAuthErrorCode =
   /** MRE could not be asked (→ 503); never treated as success. */
   | 'MRE_UNAVAILABLE';
 
+/** §93A rule 6 (a): set only when a landlord token's holder is not a member of the Realm named (a foreign Realm). */
+export type MreAuthErrorReason = 'FOREIGN_REALM';
+
 export class MreAuthError extends Error {
   override readonly name = 'MreAuthError';
 
   constructor(
     readonly code: MreAuthErrorCode,
     message: string,
+    readonly reason?: MreAuthErrorReason,
   ) {
     super(message);
   }
@@ -79,7 +83,7 @@ export async function verifyMrePrincipal(
   const realm = realms.find((r) => r.mreRealmId === mreRealmId);
   const member = realm?.members.find((m) => m.email === email);
   if (member === undefined) {
-    throw new MreAuthError('NOT_A_REALM_MEMBER', 'Caller is not a member of the Realm');
+    throw new MreAuthError('NOT_A_REALM_MEMBER', 'Caller is not a member of the Realm', 'FOREIGN_REALM');
   }
   return { email, mreRealmId, mreRole: member.role };
 }

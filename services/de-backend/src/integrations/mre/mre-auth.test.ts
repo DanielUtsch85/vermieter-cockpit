@@ -127,6 +127,25 @@ describe('verifyMrePrincipal', () => {
   });
 });
 
+describe('the reason FOREIGN_REALM (api-design.md §93A rule 6 (a), test 5a)', () => {
+  const reasonOf = async (promise: Promise<unknown>) => ((await promise.catch((error: unknown) => error)) as MreAuthError).reason;
+  const anna = bearer({ account: { email: 'anna@example.com' } });
+
+  it("is set when the Realm is not among the caller's Realms, or the caller is not among its members", async () => {
+    expect(await reasonOf(verifyMrePrincipal(fakeClient(), anna, 'realm-b'))).toBe('FOREIGN_REALM');
+    expect(await reasonOf(verifyMrePrincipal(fakeClient(), anna, 'realm-unknown'))).toBe('FOREIGN_REALM');
+    expect(await reasonOf(verifyMrePrincipal(fakeClient(), bearer({ account: { email: 'Anna@Example.com' } }), 'realm-a'))).toBe('FOREIGN_REALM');
+  });
+
+  it('is not set for the other NOT_A_REALM_MEMBER causes: no Realm, MRE FORBIDDEN, not a landlord user token', async () => {
+    expect(await reasonOf(verifyMrePrincipal(fakeClient(), anna, undefined))).toBeUndefined();
+    expect(await reasonOf(verifyMrePrincipal(fakeClient(), anna, ''))).toBeUndefined();
+    expect(await reasonOf(verifyMrePrincipal(fakeClient(new MreClientError('FORBIDDEN', 'x')), anna, 'realm-a'))).toBeUndefined();
+    expect(await reasonOf(verifyMrePrincipal(fakeClient(), bearer({ account: { email: 'anna@example.com', role: 'tenant' } }), 'realm-a'))).toBeUndefined();
+    expect(await reasonOf(verifyMrePrincipal(fakeClient(), bearer({ sub: 'service' }), 'realm-a'))).toBeUndefined();
+  });
+});
+
 describe('verifyMrePrincipal end-to-end with HttpMreClient and a fake MRE', () => {
   it('accepts a valid landlord token and rejects forged, expired and tenant tokens', async () => {
     const mre = await startFakeMre([

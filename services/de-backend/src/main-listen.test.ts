@@ -35,7 +35,7 @@ describe('the start fails on a listen error, as under Express 4 (VC-X-66)', () =
     const source = readFileSync(MAIN, 'utf8');
     const listen = source.indexOf('const server = app.listen(config.PORT, (error?: Error) => {');
     const thrown = source.indexOf('if (error !== undefined) throw error;', listen);
-    const logged = source.indexOf('console.log(`de-backend listening on port ${config.PORT}`);', listen);
+    const logged = source.indexOf('processLog.info(`de-backend listening on port ${config.PORT}`);', listen);
     expect(listen).toBeGreaterThan(-1);
     expect(thrown).toBeGreaterThan(listen);
     expect(logged).toBeGreaterThan(thrown);
