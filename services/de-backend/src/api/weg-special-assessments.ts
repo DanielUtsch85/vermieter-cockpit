@@ -54,15 +54,15 @@ const checkInstalments = (body: { unitShare?: unknown; instalments?: unknown }, 
   if (refusal !== undefined) ctx.addIssue({ code: 'custom', path: ['instalments'], params: { code: refusal } });
 };
 
-const createBody = z
+export const createBody = z
   .object({ ...content, resolutionDate: businessDate, documentId: z.unknown().optional() })
   .strict()
   .superRefine((body, ctx) => {
     if (body.documentId !== undefined) ctx.addIssue({ code: 'custom', path: ['documentId'], params: { code: 'NOT_SUPPORTED' } });
     checkInstalments(body, ctx);
   });
-const amendBody = z.object(content).strict().superRefine(checkInstalments);
-const usesBody = z
+export const amendBody = z.object(content).strict().superRefine(checkInstalments);
+export const usesBody = z
   .object({ uses: zod3.array(use).max(50) })
   .strict()
   .superRefine((body, ctx) => uniquePositions('uses', body.uses, ctx));
@@ -249,7 +249,7 @@ function sendAssessment(res: Response, assessment: AssessmentView): void {
 const detailsDto = (details: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(details).map(([key, value]) => [key, value instanceof Money ? value.toJSON() : value]));
 
-function assessmentDto(a: AssessmentView) {
+export function assessmentDto(a: AssessmentView) {
   return {
     assessmentId: a.id,
     mreRealmId: a.mreRealmId,

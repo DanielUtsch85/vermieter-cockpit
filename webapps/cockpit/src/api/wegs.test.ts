@@ -1,7 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { USED_ROUTES } from '../gate/backend-pin';
 import { page, PROPERTY, REALM_A, REALM_B } from '../transactions/fixtures.test-support';
-import { membership, MEMBERSHIP, MEMBERSHIP_OTHER, plan, PLAN, PLAN_2, weg, WEG, WEG_OTHER } from '../weg/fixtures.test-support';
+import {
+  ASSESSMENT,
+  assessment,
+  comparison,
+  membership,
+  MEMBERSHIP,
+  MEMBERSHIP_OTHER,
+  plan,
+  PLAN,
+  PLAN_2,
+  statement,
+  STATEMENT,
+  STATEMENT_2,
+  weg,
+  WEG,
+  WEG_OTHER,
+} from '../weg/fixtures.test-support';
 import { createDeClient } from './client';
 import { CLIENT_CODES } from './errors';
 import { countingTokens, json, scriptedFetch, type Call } from './fetch.test-support';
@@ -21,9 +37,24 @@ import {
   voidPlan,
   voidWeg,
 } from './wegs';
+import {
+  amendAssessment,
+  confirmStatement,
+  createAssessment,
+  createStatement,
+  getAssessment,
+  getComparison,
+  getStatement,
+  listAssessments,
+  listStatements,
+  replaceStatement,
+  replaceUses,
+  voidAssessment,
+  voidStatement,
+} from './weg-statements';
 
 /**
- * The client contract of the area „WEG“, code PR 1 (VC-X-127 rules 2–6 and 12): path, query, `If-Match` and
+ * The client contract of the area „WEG“, code PRs 1 and 2 (VC-X-127 rules 2–9 and 12): path, query, `If-Match` and
  * `Idempotency-Key` as they leave the browser, the answers the client refuses, and the integration gate: every WEG
  * request is a route of `USED_ROUTES` and every WEG route of `USED_ROUTES` is used. Synthetic data only.
  */
@@ -55,7 +86,37 @@ const PLAN_BODY = {
   nonRecoverableCosts: { amount: '1200.00', currency: 'EUR' as const },
 };
 
-describe('the requests (rules 2–6)', () => {
+const STATEMENT_BODY = {
+  financialYear: 2026,
+  periodFrom: '2026-01-01',
+  periodUntil: '2026-12-31',
+  costLines: [
+    {
+      position: 1,
+      account: 'Hausmeister',
+      group: 'RECOVERABLE' as const,
+      allocationKey: 'MEA',
+      totalAmount: { amount: '12000.00', currency: 'EUR' as const },
+      unitShare: { amount: '150.60', currency: 'EUR' as const },
+    },
+  ],
+  recoverableSubtotal: { amount: '150.60', currency: 'EUR' as const },
+  nonRecoverableSubtotal: { amount: '0.00', currency: 'EUR' as const },
+  totalCosts: { amount: '150.60', currency: 'EUR' as const },
+  hausgeldRequested: { amount: '120.00', currency: 'EUR' as const },
+  hausgeldPaid: { amount: '120.00', currency: 'EUR' as const },
+  settlementPeak: { amount: '30.60', currency: 'EUR' as const },
+};
+const ASSESSMENT_BODY = {
+  description: 'Dachsanierung',
+  purpose: 'MAINTENANCE' as const,
+  unitShare: { amount: '1000.00', currency: 'EUR' as const },
+  instalments: [{ position: 1, dueDate: '2026-04-01', amount: { amount: '1000.00', currency: 'EUR' as const } }],
+};
+/** The requests of the tests below, for the gate. */
+const reached: Call[] = [];
+
+describe('the requests (rules 2–9)', () => {
   it('reads with their query; the ETag of a read, else the version; commands with If-Match and no key, creates with the key and no If-Match', async () => {
     const { client: de, calls } = client(
       json(200, page([weg()])),
@@ -112,10 +173,76 @@ describe('the requests (rules 2–6)', () => {
       { method: 'POST', path: `/api/v1/weg-memberships/${MEMBERSHIP}/economic-plans`, search: '', ifMatch: null, key: 'key-3' },
       { method: 'POST', path: `/api/v1/weg-economic-plans/${PLAN}/void`, search: '', ifMatch: '"1"', key: null },
     ]);
-    // The integration gate (rule 12): every request reaches a WEG route of USED_ROUTES, and every such route is used.
-    const reached = calls.map(routeOf);
-    expect(reached).not.toContain(undefined);
-    expect(new Set(reached)).toEqual(new Set(USED_ROUTES.filter(([, path]) => isWegRoute(path)).map(([method, path]) => `${method} ${path}`)));
+    reached.push(...calls);
+  });
+
+  it('code PR 2: the statements and assessments with their query; replace, confirm, amend, uses and void with If-Match, the creates with the key', async () => {
+    const { client: de, calls } = client(
+      json(200, page([statement()])),
+      json(200, statement(), { etag: '"4"' }),
+      json(201, statement()),
+      json(200, statement({ version: 5 })),
+      json(200, statement({ status: 'CONFIRMED' })),
+      json(200, statement({ status: 'VOID' })),
+      json(200, comparison()),
+      json(200, page([assessment()])),
+      json(200, assessment()),
+      json(201, assessment()),
+      json(200, assessment()),
+      json(200, assessment()),
+      json(200, assessment()),
+    );
+    await listStatements(de, MEMBERSHIP);
+    expect((await getStatement(de, STATEMENT)).etag).toBe('"4"');
+    await createStatement(de, MEMBERSHIP, STATEMENT_BODY, 'key-4');
+    await replaceStatement(de, STATEMENT, STATEMENT_BODY, '"4"');
+    await confirmStatement(de, STATEMENT, '"5"');
+    await voidStatement(de, STATEMENT, VOID, '"4"');
+    await getComparison(de, STATEMENT);
+    await listAssessments(de, MEMBERSHIP);
+    expect((await getAssessment(de, ASSESSMENT)).etag).toBe('"2"');
+    await createAssessment(de, MEMBERSHIP, { ...ASSESSMENT_BODY, resolutionDate: '2026-03-10' }, 'key-5');
+    await amendAssessment(de, ASSESSMENT, ASSESSMENT_BODY, '"2"');
+    await replaceUses(de, ASSESSMENT, { uses: [] }, '"2"');
+    await voidAssessment(de, ASSESSMENT, VOID, '"2"');
+    expect(calls.map(request)).toEqual([
+      {
+        method: 'GET',
+        path: `/api/v1/weg-memberships/${MEMBERSHIP}/annual-statements`,
+        search: '?status=DRAFT%2CCONFIRMED%2CSUPERSEDED%2CVOID&page=1&pageSize=200',
+        ifMatch: null,
+        key: null,
+      },
+      { method: 'GET', path: `/api/v1/weg-annual-statements/${STATEMENT}`, search: '', ifMatch: null, key: null },
+      { method: 'POST', path: `/api/v1/weg-memberships/${MEMBERSHIP}/annual-statements`, search: '', ifMatch: null, key: 'key-4' },
+      { method: 'PUT', path: `/api/v1/weg-annual-statements/${STATEMENT}`, search: '', ifMatch: '"4"', key: null },
+      { method: 'POST', path: `/api/v1/weg-annual-statements/${STATEMENT}/confirm`, search: '', ifMatch: '"5"', key: null },
+      { method: 'POST', path: `/api/v1/weg-annual-statements/${STATEMENT}/void`, search: '', ifMatch: '"4"', key: null },
+      { method: 'GET', path: `/api/v1/weg-annual-statements/${STATEMENT}/comparison`, search: '', ifMatch: null, key: null },
+      {
+        method: 'GET',
+        path: `/api/v1/weg-memberships/${MEMBERSHIP}/special-assessments`,
+        search: '?status=ACTIVE%2CSETTLED%2CVOID&page=1&pageSize=200',
+        ifMatch: null,
+        key: null,
+      },
+      // No `asOf`: the backend derives at today in Europe/Berlin (rule 9).
+      { method: 'GET', path: `/api/v1/weg-special-assessments/${ASSESSMENT}`, search: '', ifMatch: null, key: null },
+      { method: 'POST', path: `/api/v1/weg-memberships/${MEMBERSHIP}/special-assessments`, search: '', ifMatch: null, key: 'key-5' },
+      { method: 'POST', path: `/api/v1/weg-special-assessments/${ASSESSMENT}/amend`, search: '', ifMatch: '"2"', key: null },
+      { method: 'PUT', path: `/api/v1/weg-special-assessments/${ASSESSMENT}/uses`, search: '', ifMatch: '"2"', key: null },
+      { method: 'POST', path: `/api/v1/weg-special-assessments/${ASSESSMENT}/void`, search: '', ifMatch: '"2"', key: null },
+    ]);
+    // The confirm sends an empty body (supersedes is part of the content, §50).
+    expect(calls[4]?.body).toBe('{}');
+    reached.push(...calls);
+  });
+
+  it('the integration gate (rule 12): every request reaches a WEG route of USED_ROUTES, and every such route is used', () => {
+    const routes = reached.map(routeOf);
+    expect(routes).toHaveLength(28);
+    expect(routes).not.toContain(undefined);
+    expect(new Set(routes)).toEqual(new Set(USED_ROUTES.filter(([, path]) => isWegRoute(path)).map(([method, path]) => `${method} ${path}`)));
   });
 
   it('an answer of another Realm, WEG, membership or plan is refused, never shown', async () => {
@@ -134,5 +261,23 @@ describe('the requests (rules 2–6)', () => {
     await refused(getMembership(de, MEMBERSHIP));
     await refused(listPlans(de, MEMBERSHIP));
     await refused(voidPlan(de, PLAN, VOID, '"1"'));
+  });
+
+  it('code PR 2: an answer of another Realm, statement, assessment or membership is refused, never shown', async () => {
+    const refused = async (promise: Promise<unknown>, code: string = CLIENT_CODES.unexpected) => expect(promise).rejects.toMatchObject({ code });
+    const { client: de } = client(
+      json(200, page([statement({ mreRealmId: REALM_B })])),
+      json(200, statement({ statementId: STATEMENT_2 })),
+      json(200, page([statement({ membershipId: MEMBERSHIP_OTHER })])),
+      json(200, comparison({ statementId: STATEMENT_2 })),
+      json(200, page([assessment({ membershipId: MEMBERSHIP_OTHER })])),
+      json(200, assessment({ assessmentId: STATEMENT_2 })),
+    );
+    await refused(listStatements(de, MEMBERSHIP), CLIENT_CODES.realmMismatch);
+    await refused(getStatement(de, STATEMENT));
+    await refused(listStatements(de, MEMBERSHIP));
+    await refused(getComparison(de, STATEMENT));
+    await refused(listAssessments(de, MEMBERSHIP));
+    await refused(voidAssessment(de, ASSESSMENT, VOID, '"2"'));
   });
 });

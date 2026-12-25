@@ -35,6 +35,7 @@ function Routed(props: {
       epoch={1}
       wegId={area?.wegId}
       wegTab={area?.wegTab ?? 'mitgliedschaften'}
+      wegEntryId={area?.wegEntryId}
       newWeg={area?.newWeg === true}
       search={search}
       newKey={props.newKey}

@@ -45,7 +45,7 @@ async function detail(routes: Record<string, (() => Response)[]>, path = wegPath
 const header = () => screen.getByRole('region', { name: 'Angaben zur WEG' });
 
 describe('the header (rule 3)', () => {
-  it('Name, Verwalter, Wirtschaftsjahr written out, Notizen, Status; the tabs as links; no tab of code PR 2', async () => {
+  it('Name, Verwalter, Wirtschaftsjahr written out, Notizen, Status; the four tabs as links (code PR 2: deviation (a) of code PR 1 lifted)', async () => {
     await detail(reads(weg({ financialYearStartMonth: 7, notes: 'Testnotiz' })));
     const rows = within(header())
       .getAllByRole('definition')
@@ -59,9 +59,9 @@ describe('the header (rule 3)', () => {
     ).toEqual([
       ['Mitgliedschaften', 'page'],
       ['Wirtschaftsplan', null],
+      ['Jahresabrechnung', null],
+      ['Sonderumlagen', null],
     ]);
-    expect(screen.queryByText('Jahresabrechnung')).toBeNull();
-    expect(screen.queryByText('Sonderumlagen')).toBeNull();
     expect(screen.queryByRole('button', { name: /Löschen/ })).toBeNull();
   });
 

@@ -19,10 +19,25 @@ import {
   voidPlan,
   voidWeg,
 } from '../../api/wegs';
+import {
+  amendAssessment,
+  confirmStatement,
+  createAssessment,
+  createStatement,
+  getAssessment,
+  getComparison,
+  getStatement,
+  listAssessments,
+  listStatements,
+  replaceStatement,
+  replaceUses,
+  voidAssessment,
+  voidStatement,
+} from '../../api/weg-statements';
 import { berlinToday } from '../../financing/figure-params';
 import { navigate } from '../../navigation';
 import { realmKey } from '../../query';
-import { AREAS, areaPath, newWegPath, propertyPath, transactionPath, wegPath, type WegTab } from '../../routing';
+import { AREAS, areaPath, newWegPath, propertyPath, transactionPath, wegEntryPath, wegPath, type WegTab } from '../../routing';
 import { chooseMembership, membershipSearch, readMembershipParam } from '../../weg/membership-choice';
 import { readWegListParams, toWegApiQuery, toWegSearch, type WegListParams } from '../../weg/weg-list-params';
 import { PageTitle } from '../PageTitle';
@@ -34,7 +49,10 @@ import { WegDetailView } from './WegDetail';
 import { WegListView } from './WegList';
 import { MembershipsTab } from './WegMemberships';
 import { PlansTab } from './WegPlans';
-import type { WegNames } from './names';
+import { AssessmentPage, AssessmentsTab } from './WegAssessments';
+import { StatementPage } from './WegStatementDetail';
+import { StatementsTab, type StatementReads } from './WegStatements';
+import { unitText, type WegNames } from './names';
 
 /**
  * The query keys of „WEG“, each starting with the Realm and the session's epoch (ui-guide.md §7.3). After a command every
@@ -47,6 +65,11 @@ export const wegKeys = {
   memberships: (realmId: string, epoch: number, wegId: string) => realmKey(realmId, epoch, 'wegs', 'memberships', wegId),
   membership: (realmId: string, epoch: number, id: string) => realmKey(realmId, epoch, 'wegs', 'membership', id),
   plans: (realmId: string, epoch: number, membershipId: string) => realmKey(realmId, epoch, 'wegs', 'plans', membershipId),
+  statements: (realmId: string, epoch: number, membershipId: string) => realmKey(realmId, epoch, 'wegs', 'statements', membershipId),
+  statement: (realmId: string, epoch: number, id: string) => realmKey(realmId, epoch, 'wegs', 'statement', id),
+  comparison: (realmId: string, epoch: number, id: string) => realmKey(realmId, epoch, 'wegs', 'comparison', id),
+  assessments: (realmId: string, epoch: number, membershipId: string) => realmKey(realmId, epoch, 'wegs', 'assessments', membershipId),
+  assessment: (realmId: string, epoch: number, id: string) => realmKey(realmId, epoch, 'wegs', 'assessment', id),
 };
 
 const wegArea = AREAS.find((area) => area.id === 'weg');
@@ -79,11 +102,20 @@ function useWegNames(props: AreaProps, withProperties: boolean): WegNames {
 }
 
 /**
- * „WEG“ (weg.md amendment of 2026-12-24, VC-X-127, code PR 1; ui-guide.md §6.10): the list at `…/weg?…`, „WEG anlegen“
- * at `…/weg/neu`, one WEG at `…/weg/<id>` with the tabs „Mitgliedschaften“ and „Wirtschaftsplan“. Not in the menu yet
- * (rule 1: the entry comes with the code PR that completes the area).
+ * „WEG“ (weg.md amendment of 2026-12-24, VC-X-127, code PRs 1 and 2; ui-guide.md §6.10): the list at `…/weg?…`, „WEG
+ * anlegen“ at `…/weg/neu`, one WEG at `…/weg/<id>` with the tabs „Mitgliedschaften“, „Wirtschaftsplan“,
+ * „Jahresabrechnung“ and „Sonderumlagen“, and a statement's or an assessment's own page below its tab. Not in the menu
+ * yet (rule 1: the entry comes with the code PR that completes the area, code PR 3).
  */
-export function WegArea(props: AreaProps & { readonly wegId: string | undefined; readonly wegTab: WegTab; readonly newWeg: boolean; readonly search: string }) {
+export function WegArea(
+  props: AreaProps & {
+    readonly wegId: string | undefined;
+    readonly wegTab: WegTab;
+    readonly wegEntryId?: string | undefined;
+    readonly newWeg: boolean;
+    readonly search: string;
+  },
+) {
   const queryClient = useQueryClient();
   const names = useWegNames(props, props.wegId !== undefined);
   const listHref = (params?: WegListParams) => (wegArea === undefined ? '' : areaPath(props.realmId, wegArea, params === undefined ? '' : toWegSearch(params)));
@@ -92,6 +124,10 @@ export function WegArea(props: AreaProps & { readonly wegId: string | undefined;
     weg: (id) => wegPath(props.realmId, id),
     membership: (wegId, membershipId) => `${wegPath(props.realmId, wegId, 'mitgliedschaften')}${membershipSearch(membershipId)}`,
     plans: (wegId, membershipId) => `${wegPath(props.realmId, wegId, 'wirtschaftsplan')}${membershipSearch(membershipId)}`,
+    statements: (wegId, membershipId) => `${wegPath(props.realmId, wegId, 'jahresabrechnung')}${membershipSearch(membershipId)}`,
+    assessments: (wegId, membershipId) => `${wegPath(props.realmId, wegId, 'sonderumlagen')}${membershipSearch(membershipId)}`,
+    statement: (wegId, membershipId, id) => `${wegEntryPath(props.realmId, wegId, 'jahresabrechnung', id)}${membershipSearch(membershipId)}`,
+    assessment: (wegId, membershipId, id) => `${wegEntryPath(props.realmId, wegId, 'sonderumlagen', id)}${membershipSearch(membershipId)}`,
     transaction: (id) => transactionPath(props.realmId, id),
     property: (mrePropertyId) => propertyPath(props.realmId, mrePropertyId),
   };
@@ -140,6 +176,7 @@ function WegPage(
   props: AreaProps & {
     readonly wegId: string;
     readonly wegTab: WegTab;
+    readonly wegEntryId?: string | undefined;
     readonly search: string;
     readonly names: WegNames;
     readonly hrefs: WegHrefs;
@@ -159,6 +196,12 @@ function WegPage(
   const chosen = memberships.status === 'success' ? chooseMembership(memberships.data.items, readMembershipParam(props.search), today) : undefined;
   const search = chosen === undefined ? '' : membershipSearch(chosen.membershipId);
   const client = props.client;
+  const newKey = props.newKey === undefined ? {} : { newKey: props.newKey };
+  const statementReads = (membershipId: string): StatementReads => ({
+    listKey: wegKeys.statements(props.realmId, props.epoch, membershipId),
+    list: (signal) => listStatements(client, membershipId, signal),
+    one: (statementId) => getStatement(client, statementId).then((r) => r.data),
+  });
   return (
     <WegDetailView
       read={read}
@@ -180,28 +223,32 @@ function WegPage(
       }}
       onSettled={props.onSettled}
     >
-      {(weg, items) =>
-        props.wegTab === 'mitgliedschaften' ? (
-          <MembershipsTab
-            weg={weg}
-            memberships={items}
-            names={props.names}
-            hrefs={props.hrefs}
-            commands={{
-              create: (body, key) => createMembership(client, props.wegId, body, key),
-              amend: (id, body, ifMatch) => amendMembership(client, id, body, ifMatch),
-              end: (id, body, ifMatch) => endMembership(client, id, body, ifMatch),
-              void: (id, body, ifMatch) => voidMembership(client, id, body, ifMatch),
-            }}
-            readOther={{
-              membership: { key: (id) => wegKeys.membership(props.realmId, props.epoch, id), read: (id, signal) => getMembership(client, id, signal) },
-              weg: { key: (id) => wegKeys.detail(props.realmId, props.epoch, id), read: (id, signal) => getWeg(client, id, signal).then((r) => r.data) },
-            }}
-            onSettled={props.onSettled}
-            {...(props.newKey === undefined ? {} : { newKey: props.newKey })}
-          />
-        ) : (
-          chosen !== undefined && (
+      {(weg, items) => {
+        if (props.wegTab === 'mitgliedschaften') {
+          return (
+            <MembershipsTab
+              weg={weg}
+              memberships={items}
+              names={props.names}
+              hrefs={props.hrefs}
+              commands={{
+                create: (body, key) => createMembership(client, props.wegId, body, key),
+                amend: (id, body, ifMatch) => amendMembership(client, id, body, ifMatch),
+                end: (id, body, ifMatch) => endMembership(client, id, body, ifMatch),
+                void: (id, body, ifMatch) => voidMembership(client, id, body, ifMatch),
+              }}
+              readOther={{
+                membership: { key: (id) => wegKeys.membership(props.realmId, props.epoch, id), read: (id, signal) => getMembership(client, id, signal) },
+                weg: { key: (id) => wegKeys.detail(props.realmId, props.epoch, id), read: (id, signal) => getWeg(client, id, signal).then((r) => r.data) },
+              }}
+              onSettled={props.onSettled}
+              {...newKey}
+            />
+          );
+        }
+        if (chosen === undefined) return null;
+        if (props.wegTab === 'wirtschaftsplan') {
+          return (
             <PlansTab
               key={chosen.membershipId}
               weg={weg}
@@ -214,11 +261,95 @@ function WegPage(
                 void: (id, body, ifMatch) => voidPlan(client, id, body, ifMatch),
               }}
               onSettled={props.onSettled}
-              {...(props.newKey === undefined ? {} : { newKey: props.newKey })}
+              {...newKey}
             />
-          )
-        )
-      }
+          );
+        }
+        const unit = (membershipId: string) => {
+          const membership = items.find((m) => m.membershipId.toLowerCase() === membershipId.toLowerCase());
+          return membership === undefined ? `Mitgliedschaft ${membershipId.slice(0, 8)}` : unitText(props.names, membership.propertyReferenceId);
+        };
+        if (props.wegTab === 'jahresabrechnung') {
+          const openStatement = (s: { readonly membershipId: string; readonly statementId: string }) =>
+            navigate(props.hrefs.statement(props.wegId, s.membershipId, s.statementId));
+          if (props.wegEntryId !== undefined) {
+            const statementId = props.wegEntryId;
+            return (
+              <StatementPage
+                key={statementId}
+                weg={weg}
+                statementId={statementId}
+                hrefs={props.hrefs}
+                statementKey={wegKeys.statement(props.realmId, props.epoch, statementId)}
+                comparisonKey={wegKeys.comparison(props.realmId, props.epoch, statementId)}
+                readStatement={(signal) => getStatement(client, statementId, signal)}
+                readComparison={(signal) => getComparison(client, statementId, signal)}
+                reads={statementReads}
+                commands={{
+                  create: (membershipId, body, key) => createStatement(client, membershipId, body, key),
+                  replace: (body, ifMatch) => replaceStatement(client, statementId, body, ifMatch),
+                  confirm: (ifMatch) => confirmStatement(client, statementId, ifMatch),
+                  void: (body, ifMatch) => voidStatement(client, statementId, body, ifMatch),
+                }}
+                onCreated={openStatement}
+                onSettled={props.onSettled}
+                {...newKey}
+              />
+            );
+          }
+          return (
+            <StatementsTab
+              key={chosen.membershipId}
+              weg={weg}
+              membership={chosen}
+              hrefs={props.hrefs}
+              reads={statementReads(chosen.membershipId)}
+              create={(body, key) => createStatement(client, chosen.membershipId, body, key)}
+              onCreated={openStatement}
+              onSettled={props.onSettled}
+              {...newKey}
+            />
+          );
+        }
+        const openAssessment = (a: { readonly membershipId: string; readonly assessmentId: string }) =>
+          navigate(props.hrefs.assessment(props.wegId, a.membershipId, a.assessmentId));
+        if (props.wegEntryId !== undefined) {
+          const assessmentId = props.wegEntryId;
+          return (
+            <AssessmentPage
+              key={assessmentId}
+              weg={weg}
+              memberships={items}
+              unit={unit}
+              hrefs={props.hrefs}
+              assessmentKey={wegKeys.assessment(props.realmId, props.epoch, assessmentId)}
+              read={(signal) => getAssessment(client, assessmentId, signal)}
+              commands={{
+                create: (body, key) => createAssessment(client, chosen.membershipId, body, key),
+                amend: (body, ifMatch) => amendAssessment(client, assessmentId, body, ifMatch),
+                uses: (body, ifMatch) => replaceUses(client, assessmentId, body, ifMatch),
+                void: (body, ifMatch) => voidAssessment(client, assessmentId, body, ifMatch),
+              }}
+              onSettled={props.onSettled}
+            />
+          );
+        }
+        return (
+          <AssessmentsTab
+            key={chosen.membershipId}
+            weg={weg}
+            membership={chosen}
+            unit={unit(chosen.membershipId)}
+            hrefs={props.hrefs}
+            listKey={wegKeys.assessments(props.realmId, props.epoch, chosen.membershipId)}
+            readList={(signal) => listAssessments(client, chosen.membershipId, signal)}
+            create={(body, key) => createAssessment(client, chosen.membershipId, body, key)}
+            onCreated={openAssessment}
+            onSettled={props.onSettled}
+            {...newKey}
+          />
+        );
+      }}
     </WegDetailView>
   );
 }

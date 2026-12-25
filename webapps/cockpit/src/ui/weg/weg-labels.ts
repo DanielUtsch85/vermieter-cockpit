@@ -5,7 +5,7 @@ import type { EndProblem, MembershipAmendProblem, MembershipProblem, PlanProblem
 import type { CodeLabel, Tone } from '../transactions/labels';
 
 /**
- * German texts of the area „WEG“, code PR 1 (weg.md amendment of 2026-12-24, VC-X-127 rules 2–6 and 13; ui-guide.md §4.4:
+ * German texts of the area „WEG“, code PRs 1 and 2 (weg.md amendment of 2026-12-24, VC-X-127 rules 2–9 and 13; ui-guide.md §4.4:
  * API keys unchanged in the client, the display translated; §7.4: refusals from status and code, never from the backend's
  * English message). Every table is read with `Object.hasOwn`, so a code that names an `Object.prototype` member is an
  * unknown code.
@@ -162,7 +162,7 @@ export const NO_MEMBERSHIP_TEXT = 'Zuerst eine Mitgliedschaft hinzufügen.';
 const plural = (n: number, one: string, many: string) => (n === 1 ? `einer ${one}` : `${n} ${many}`);
 const count = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
 
-/** The `409` reasons of §49.1, §49.2 and §49.5 (rules 3, 4 and 6); the links are shown below the text (WegRefusalLinks). */
+/** The `409` reasons of §49.1, §49.2, §49.5, §50 and §51A (rules 3, 4, 6–9); the links are shown below the text (WegRefusalLinks). */
 const CONFLICT_REASONS: Readonly<Record<string, (d: Details) => string>> = {
   PARTY_INACTIVE: () => 'Der gewählte Verwalter ist nicht aktiv. Bitte einen aktiven Verwalter wählen oder keinen.',
   WEG_HAS_MEMBERSHIPS: () => WEG_HAS_MEMBERSHIPS_TEXT,
@@ -179,6 +179,28 @@ const CONFLICT_REASONS: Readonly<Record<string, (d: Details) => string>> = {
   MEMBERSHIP_HAS_ASSESSMENTS: (d) =>
     `Zur Mitgliedschaft gibt es ${count(idsIn(d, 'assessmentIds').length, 'eine Sonderumlage', 'Sonderumlagen')} außerhalb des verbleibenden Zeitraums. Zuerst diese ungültig setzen.`,
   PLAN_EXISTS: () => 'Für diese Mitgliedschaft gibt es schon einen gültigen Wirtschaftsplan mit demselben Beginn. Zuerst diesen ungültig setzen.',
+  // Code PR 2 (rules 7–9).
+  STATEMENT_NOT_DRAFT: () => 'Die Jahresabrechnung ist kein Entwurf mehr. Bitte die Seite neu laden.',
+  STATEMENT_EXISTS: () => 'Für dieses Wirtschaftsjahr gibt es schon eine bestätigte Jahresabrechnung. Diese Abrechnung kann sie als Korrektur ersetzen.',
+  STATEMENT_NOT_CONFIRMED: () => 'Den Abgleich gibt es nur für eine bestätigte oder ersetzte Jahresabrechnung.',
+  ASSESSMENT_NOT_ACTIVE: () => 'Die Sonderumlage ist ungültig. Bitte die Seite neu laden.',
+  ASSESSMENT_HAS_SPLITS: (d) =>
+    `Die Sonderumlage ist in ${plural(idsIn(d, 'transactionIds').length, 'Buchung', 'Buchungen')} zugeordnet. Zuerst die Zuordnung in diesen Buchungen ändern.`,
+};
+
+const SUPERSEDES_REASONS: Readonly<Record<string, string>> = {
+  NOT_FOUND: 'Die zu ersetzende Jahresabrechnung gibt es in diesem Bestand nicht.',
+  OTHER_MEMBERSHIP: 'Die zu ersetzende Jahresabrechnung gehört zu einer anderen Mitgliedschaft.',
+  OTHER_YEAR: 'Die zu ersetzende Jahresabrechnung gehört zu einem anderen Wirtschaftsjahr.',
+  NOT_CONFIRMED: 'Die zu ersetzende Jahresabrechnung ist nicht (mehr) bestätigt.',
+};
+
+const outside = (what: string, d: Details) => {
+  const from = textIn(d, 'validFrom');
+  const until = textIn(d, 'validUntil');
+  return from === undefined
+    ? `${what} liegt außerhalb der Mitgliedschaft.`
+    : `${what} liegt außerhalb der Mitgliedschaft (${dayText(from)} bis ${until === undefined ? 'offen' : dayText(until)}).`;
 };
 
 const INVALID_MEMBERSHIP: Readonly<Record<string, string>> = {
@@ -195,6 +217,10 @@ const UNPROCESSABLE: Readonly<Record<string, (d: Details) => string>> = {
     const until = textIn(d, 'validUntil');
     return `Der Plan liegt außerhalb der Mitgliedschaft (${from === undefined ? 'unbekannt' : dayText(from)} bis ${until === undefined ? 'offen' : dayText(until)}).`;
   },
+  STATEMENT_OUTSIDE_MEMBERSHIP: (d) => outside('Der Zeitraum', d),
+  ASSESSMENT_OUTSIDE_MEMBERSHIP: (d) => outside('Der Beschluss', d),
+  INVALID_SUPERSEDES: (d) =>
+    has(SUPERSEDES_REASONS, textIn(d, 'reason') ?? '') ?? `Die zu ersetzende Jahresabrechnung passt nicht (${textIn(d, 'reason') ?? ''}).`,
 };
 
 /**
@@ -211,12 +237,18 @@ export function wegRefusalText(error: unknown, what: string): string | undefined
   if (error.status === 400) {
     if (error.fields.some((f) => f.code === 'NOT_AMENDABLE')) return `${what}. ${NOT_AMENDABLE_TEXT}`;
     if (error.fields.some((f) => f.field === 'effectiveFrom' && f.code === 'OUT_OF_RANGE')) return `${what}. „Gilt ab“ liegt nicht im Wirtschaftsjahr.`;
+    if (error.fields.some((f) => (f.field === 'periodFrom' || f.field === 'periodUntil') && f.code === 'OUT_OF_RANGE')) {
+      return `${what}. Der Zeitraum liegt nicht im Wirtschaftsjahr.`;
+    }
+    if (error.fields.some((f) => f.field === 'instalments')) return `${what}. Die Raten passen nicht; sie sind markiert.`;
     return `${what}: der Server hat die Angaben abgelehnt. Die betroffenen Felder sind markiert.`;
   }
   if (error.status === 404) {
     if (d !== undefined && Object.hasOwn(d, 'partyId')) return `${what}. Der gewählte Verwalter ist in diesem Bestand nicht (mehr) vorhanden.`;
     if (d !== undefined && Object.hasOwn(d, 'propertyReferenceId')) return `${what}. Die gewählte Wohnung ist in diesem Bestand nicht (mehr) vorhanden.`;
     if (d !== undefined && Object.hasOwn(d, 'economicPlanId')) return `${what}. Der Wirtschaftsplan ist in diesem Bestand nicht (mehr) vorhanden.`;
+    if (d !== undefined && Object.hasOwn(d, 'statementId')) return `${what}. Die Jahresabrechnung ist in diesem Bestand nicht (mehr) vorhanden.`;
+    if (d !== undefined && Object.hasOwn(d, 'assessmentId')) return `${what}. Die Sonderumlage ist in diesem Bestand nicht (mehr) vorhanden.`;
     if (d !== undefined && Object.hasOwn(d, 'membershipId')) return `${what}. Die Mitgliedschaft ist in diesem Bestand nicht (mehr) vorhanden.`;
     return `${what}. Die WEG ist in diesem Bestand nicht (mehr) vorhanden.`;
   }
