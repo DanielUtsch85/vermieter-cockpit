@@ -4,6 +4,8 @@ import {
   depositPath,
   MENU_AREAS,
   newDepositPath,
+  newWegPath,
+  wegPath,
   areaPath,
   createRealmLock,
   forwardedPath,
@@ -49,7 +51,7 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
   });
 
   it('„Kautionen“ comes after „Finanzierung“, answers its paths and is in the menu since its second code PR, naming what it offers (VC-X-125 rule 1, decided question 1)', () => {
-    expect(AREAS.map((area) => area.segment)).toEqual(['', 'buchungen', 'import', 'mieten', 'mieter', 'objekte', 'finanzierung', 'kautionen']);
+    expect(AREAS.map((area) => area.segment)).toEqual(['', 'buchungen', 'import', 'mieten', 'mieter', 'objekte', 'finanzierung', 'kautionen', 'weg']);
     const deposits = AREAS.find((area) => area.id === 'kautionen');
     expect(deposits?.menu).toBeUndefined();
     expect(MENU_AREAS.some((area) => area.id === 'kautionen')).toBe(true);
@@ -61,6 +63,31 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
     expect(parseRoute(depositPath(REALM, TX.toUpperCase()))).toEqual({ kind: 'area', realmId: REALM, area: deposits, depositId: TX });
     expect(newDepositPath(REALM, 't 1')).toBe(`/cockpit/r/${REALM}/kautionen/neu?mieter=t%201`);
     for (const path of [`/cockpit/r/${REALM}/kautionen/${TX}/x`, `/cockpit/r/${REALM}/kautionen/abc`, `/cockpit/r/${REALM}/kautionen/neu/x`]) {
+      expect(parseRoute(path), path).toEqual({ kind: 'notFound' });
+    }
+  });
+
+  it('„WEG“ comes after „Kautionen“, answers its paths and has no menu entry yet, naming what it offers (VC-X-127 rule 1, code PR 1)', () => {
+    const weg = AREAS.find((area) => area.id === 'weg');
+    expect(AREAS.at(-1)?.id).toBe('weg');
+    expect(weg?.label).toBe('WEG');
+    expect(weg?.menu).toBe(false);
+    expect(MENU_AREAS.some((area) => area.id === 'weg')).toBe(false);
+    expect(weg?.available).toBe('WEGs, Mitgliedschaften und Wirtschaftspläne erfassen, lesen, korrigieren und ungültig setzen');
+    if (weg === undefined) throw new Error('weg missing');
+    expect(parseRoute(`/cockpit/r/${REALM}/weg`)).toEqual({ kind: 'area', realmId: REALM, area: weg });
+    expect(parseRoute(newWegPath(REALM))).toEqual({ kind: 'area', realmId: REALM, area: weg, newWeg: true });
+    expect(parseRoute(wegPath(REALM, TX.toUpperCase()))).toEqual({ kind: 'area', realmId: REALM, area: weg, wegId: TX, wegTab: 'mitgliedschaften' });
+    expect(parseRoute(wegPath(REALM, TX, 'mitgliedschaften'))).toEqual({ kind: 'area', realmId: REALM, area: weg, wegId: TX, wegTab: 'mitgliedschaften' });
+    expect(parseRoute(wegPath(REALM, TX, 'wirtschaftsplan'))).toEqual({ kind: 'area', realmId: REALM, area: weg, wegId: TX, wegTab: 'wirtschaftsplan' });
+    // The tabs of code PR 2 are not found until they are built.
+    for (const path of [
+      `/cockpit/r/${REALM}/weg/${TX}/jahresabrechnung`,
+      `/cockpit/r/${REALM}/weg/${TX}/sonderumlagen`,
+      `/cockpit/r/${REALM}/weg/${TX}/wirtschaftsplan/x`,
+      `/cockpit/r/${REALM}/weg/abc`,
+      `/cockpit/r/${REALM}/weg/neu/x`,
+    ]) {
       expect(parseRoute(path), path).toEqual({ kind: 'notFound' });
     }
   });

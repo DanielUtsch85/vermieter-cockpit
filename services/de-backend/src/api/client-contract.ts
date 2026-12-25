@@ -24,6 +24,17 @@ import type {
   voidBody as voidDepositBody,
 } from './security-deposits.js';
 import type { linkBody, toDto as toPropertyReferenceDto } from './property-references.js';
+import type {
+  endBody as endWegMembershipBody,
+  membershipAmendBody as amendWegMembershipBody,
+  membershipBody as createWegMembershipBody,
+  membershipDto as toWegMembershipDto,
+  voidBody as voidWegBody,
+  wegAmendBody as amendWegBody,
+  wegBody as createWegBody,
+  wegDto as toWegDto,
+} from './wegs.js';
+import type { planBody as createWegEconomicPlanBody, planDto as toWegEconomicPlanDto } from './weg-economic-plans.js';
 import type { confirmBody as createTaxConfirmationBody, confirmationDto } from './tax-statements.js';
 import type { amendMrePropertyBody } from './mre-properties.js';
 import type { sendRentNoticeBody } from './mre-rent-notices.js';
@@ -215,6 +226,29 @@ export type AmendSecurityDepositInputDto = Omit<z.input<typeof amendDepositBody>
 export type CloseSecurityDepositInputDto = z.input<typeof closeDepositBody>;
 /** The body of `POST /security-deposits/{id}/void` (§47.1): the reason, 1–500 characters. */
 export type VoidSecurityDepositInputDto = z.input<typeof voidDepositBody>;
+/**
+ * A WEG as `GET /wegs`, `GET /wegs/{id}` and every WEG command answer it (api-design.md §49.1; the cockpit's area „WEG“,
+ * weg.md amendment of 2026-12-24, VC-X-127 rule 12).
+ */
+export type WegDto = Wire<ReturnType<typeof toWegDto>>;
+/** The body of `POST /wegs` (§49.1), without `administratorContractDocumentId` (documents do not exist yet: refused). */
+export type CreateWegInputDto = Omit<z.input<typeof createWegBody>, 'administratorContractDocumentId'>;
+/** The body of `POST /wegs/{id}/amend` (§49.1): only the changed fields. */
+export type AmendWegInputDto = z.input<typeof amendWegBody>;
+/** The body of every WEG void (`POST /wegs/{id}/void`, `/weg-memberships/{id}/void`, `/weg-economic-plans/{id}/void`): the reason, 1–500. */
+export type VoidWegInputDto = z.input<typeof voidWegBody>;
+/** A WEG membership as `GET /wegs/{id}/memberships`, `GET /weg-memberships/{id}` and every membership command answer it (§49.2). */
+export type WegMembershipDto = Wire<ReturnType<typeof toWegMembershipDto>>;
+/** The body of `POST /wegs/{id}/memberships` (§49.2): `miteigentumsanteil` as `"n/d"` with a decimal point; no `sourceDocumentId`. */
+export type CreateWegMembershipInputDto = Omit<z.input<typeof createWegMembershipBody>, 'sourceDocumentId'>;
+/** The body of `POST /weg-memberships/{id}/amend` (§49.2): only `sourceReferences` and `notes`; the rest is fixed. */
+export type AmendWegMembershipInputDto = Pick<z.input<typeof amendWegMembershipBody>, 'sourceReferences' | 'notes'>;
+/** The body of `POST /weg-memberships/{id}/end` (§49.2). */
+export type EndWegMembershipInputDto = z.input<typeof endWegMembershipBody>;
+/** A Wirtschaftsplan as `GET /weg-memberships/{id}/economic-plans`, `GET /weg-economic-plans/{id}` and its commands answer it (§49.5). */
+export type WegEconomicPlanDto = Wire<ReturnType<typeof toWegEconomicPlanDto>>;
+/** The body of `POST /weg-memberships/{id}/economic-plans` (§49.5), without `documentId` (refused). */
+export type CreateWegEconomicPlanInputDto = Omit<z.input<typeof createWegEconomicPlanBody>, 'documentId'>;
 /** `GET /loans/{id}/schedule` (api-design.md §41.4): the plan derived from the terms, rebased on the booked payments. */
 export type LoanScheduleDto = Wire<ReturnType<typeof toScheduleDto>>;
 /** One entry of the plan (§41.4), with its flags (`BOOKED_SPLIT_DIFFERS_FROM_PLAN`, §58O question 12 (c)). */

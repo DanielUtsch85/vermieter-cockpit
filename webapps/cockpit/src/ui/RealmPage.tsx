@@ -9,13 +9,14 @@ import { createDeClient } from '../api/client';
 import { ApiError } from '../api/errors';
 import { fetchHealth, type HealthDto } from '../api/health';
 import { realmKey } from '../query';
-import { leaveRealm, type Area, type LoanTab, type RentTermKey, type SetupPage } from '../routing';
+import { leaveRealm, type Area, type LoanTab, type RentTermKey, type SetupPage, type WegTab } from '../routing';
 import { useSession } from '../session/use-session';
 import { AppShell } from './AppShell';
 import { OverviewPage } from './OverviewPage';
 import { useRealms } from './RealmChoice';
 import { ErrorState, LoadingState, secondaryButtonClass } from './states';
 import { DepositsArea } from './deposits/DepositsArea';
+import { WegArea } from './weg/WegArea';
 import { FinancingArea } from './financing/FinancingArea';
 import { ImportArea } from './imports/ImportArea';
 import { RentArea } from './rent/RentArea';
@@ -60,6 +61,10 @@ export function RealmPage(props: {
   /** A security deposit (`…/kautionen/<depositId>`) and „Kaution anlegen“ (`…/kautionen/neu`; VC-X-125). */
   readonly depositId?: string | undefined;
   readonly newDeposit?: boolean | undefined;
+  /** A WEG and its tab (`…/weg/<wegId>[/wirtschaftsplan]`) and „WEG anlegen“ (`…/weg/neu`; VC-X-127). */
+  readonly wegId?: string | undefined;
+  readonly wegTab?: WegTab | undefined;
+  readonly newWeg?: boolean | undefined;
   /** The URL's search part: the list's filters and page, the import's „Alle Zeilen“. */
   readonly search?: string;
   /** The URL's path: the focus moves to the page title when it changes (AppShell). */
@@ -113,6 +118,9 @@ function AreaContent(props: {
   readonly newLoan?: boolean | undefined;
   readonly depositId?: string | undefined;
   readonly newDeposit?: boolean | undefined;
+  readonly wegId?: string | undefined;
+  readonly wegTab?: WegTab | undefined;
+  readonly newWeg?: boolean | undefined;
   readonly search?: string;
   readonly epoch: number;
   readonly health: HealthDto;
@@ -213,6 +221,19 @@ function AreaContent(props: {
           newDeposit={props.newDeposit === true}
           search={props.search ?? ''}
           readTenants={(signal) => listMreTenants(session, props.realmId, undefined, signal)}
+        />
+      );
+    case 'weg':
+      return (
+        <WegArea
+          client={props.client}
+          realmId={props.realmId}
+          epoch={props.epoch}
+          wegId={props.wegId}
+          wegTab={props.wegTab ?? 'mitgliedschaften'}
+          newWeg={props.newWeg === true}
+          search={props.search ?? ''}
+          readProperties={(signal) => listMreRealmProperties(session, props.realmId, undefined, signal)}
         />
       );
   }
