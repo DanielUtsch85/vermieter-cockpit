@@ -245,7 +245,7 @@ describe('integration gate: steps 2 to 4 call only routes of the pinned inventor
     expect(reached).not.toContain(undefined);
     // The import routes of step 5, the rent routes of step 6, the two setup commands (Issue #365) and the financing
     // routes of F1 (#409) have their own gate tests (imports.test.ts, rent-reconciliations.test.ts, setup.test.ts, loans.test.ts),
-    // and so has the Kassenbuch export of #441 (exports.test.ts), the property editor of §37.11 (mre-property-edit.test.ts), the sending of §37.12 (rent-notices.test.ts) and the lease
+    // and so have the Kassenbuch export of #441 and the property export (exports.test.ts), the property editor of §37.11 (mre-property-edit.test.ts), the sending of §37.12 (rent-notices.test.ts) and the lease
     // editor and drift task of §37.13 (mre-tenant-lease.test.ts) and the area „WEG“ of VC-X-127 with its split editor reads (wegs.test.ts).
     const setup = new Set(['POST /api/v1/financial-accounts', 'POST /api/v1/property-references/link']);
     const financing = (path: string) => path.startsWith('/api/v1/loans') || path === '/api/v1/parties' || path === '/api/v1/acquisitions';
@@ -257,6 +257,7 @@ describe('integration gate: steps 2 to 4 call only routes of the pinned inventor
         !setup.has(`${method} ${path}`) &&
         !financing(path) &&
         !path.startsWith('/api/v1/exports') &&
+        !path.endsWith('/export.json') &&
         !path.startsWith('/api/v1/security-deposits') &&
         !path.startsWith('/api/v1/wegs') &&
         !path.startsWith('/api/v1/weg-') &&

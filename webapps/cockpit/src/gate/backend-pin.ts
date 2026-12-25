@@ -219,6 +219,11 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   // its query and its file are unchanged since the pin (`git log c644974..` over api/exports.ts, api/transaction-csv.ts
   // and application/exports.ts is empty; VC-X-81's `rentAllocation` filter is in the pin): the pin stays.
   ['GET', '/api/v1/exports/transactions.csv'],
+  // „Daten exportieren (JSON)“ on the property detail in „Objekte“ (Entscheidung des Projektinhabers, 2026-12-25, point 3):
+  // the property export of api-design.md §58S, a file handed to the browser; the cockpit reads no field of it. In the
+  // pinned inventory since VC-X-04; the route and its answer headers are unchanged since the pin (`git log 5c0bbee..`
+  // over api/exports.ts and application/exports.ts is empty): the pin stays.
+  ['GET', '/api/v1/property-references/:propertyReferenceId/export.json'],
   // „Bearbeiten“ on the property detail (api-design.md §37.11 rule 6, VC-X-98, code PR (3)): the editable fields of one MRE
   // property with their `ETag`, and the change with `If-Match` and `Idempotency-Key`, which the DE backend writes to MRE
   // (rule 1: never from the browser). Both in the pinned inventory since #481: the pin stayed then.
