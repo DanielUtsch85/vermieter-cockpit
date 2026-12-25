@@ -9,7 +9,7 @@ Part of the API design, split out of [`api-design.md`](../api-design.md) (Etappe
 | [§58N](#58n-recording-the-transfer-of-economic-ownership-vc-x-52-implemented-migration-0067) | Recording the Transfer of Economic Ownership (VC-X-52, implemented: migration 0067) |
 | [§58T](#58t-a-plausibility-warning-on-the-landbuilding-allocation-vc-x-44-implemented-migration-0075) | A Plausibility Warning on the Land/Building Allocation (VC-X-44, implemented: migration 0075) |
 | [§58T, amendment of 2026-12-23](#amendment-of-2026-12-23--6f-estg-the-allocation-regime-by-the-contract-date-vc-x-123-decided-no-migration) | § 6f EStG: the allocation regime by the contract date (VC-X-123, decided) |
-| [§58T, amendment of 2026-12-25](#amendment-of-2026-12-25-the-cockpits-area-erwerbe-vc-x-128-specified-no-migration) | The cockpit's area „Erwerbe“ (VC-X-128, specified) |
+| [§58T, amendment of 2026-12-25](#amendment-of-2026-12-25-the-cockpits-area-erwerbe-vc-x-128-decided-no-migration) | The cockpit's area „Erwerbe“ (VC-X-128, specified) |
 
 ---
 
@@ -1256,9 +1256,9 @@ The code PR after the owner's go of 2026-12-24 („**Code-PR VC-X-123 (§ 6f ESt
 
 ---
 
-## Amendment of 2026-12-25: the cockpit's area „Erwerbe“ (VC-X-128, specified: no migration)
+## Amendment of 2026-12-25: the cockpit's area „Erwerbe“ (VC-X-128, decided: no migration)
 
-**Status:** specified, open questions pending (questions 1–9 below). A cockpit specification: the backend of §25–§28, §28.1A, §58N, §58Q, §58R, §58T and its amendment of 2026-12-23 (VC-X-123), and §27.4 with its movable parts (VC-X-120) is built; this section says how the cockpit offers it as the P1 area „Erwerbe“ (ui-guide §3, row „Erwerbe | Erwerb, Nebenkosten, Zahlungslinks, Eigentümerverteilung | P1“; §6.7), together with the ownership of a property that a purchase changes. VC-X-122 (the purchase-price allocation with movable parts, deferred on 2026-12-23) is question 1 of this section, with its variants A to C presented anew on the state of §59J (migration 0086). The split into code PRs is question 2; each code PR starts with the owner's go. The passage for `docs/development/ui-guide.md` §6.12 („Wie gebaut“) is part of this pull request and needs the project owner's go here (question 9).
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-25: questions 1–9 as proposed, with the go for the ui-guide §6.12 passage in the version of ac4cf39; below, „Decided“). Code PR 1 has its go to start after the merge of this pull request; code PRs 2 and 3 each need their own go. A cockpit specification: the backend of §25–§28, §28.1A, §58N, §58Q, §58R, §58T and its amendment of 2026-12-23 (VC-X-123), and §27.4 with its movable parts (VC-X-120) is built; this section says how the cockpit offers it as the P1 area „Erwerbe“ (ui-guide §3, row „Erwerbe | Erwerb, Nebenkosten, Zahlungslinks, Eigentümerverteilung | P1“; §6.7), together with the ownership of a property that a purchase changes. VC-X-122 (the purchase-price allocation with movable parts, deferred on 2026-12-23) is question 1 of this section, with its variants A to C presented anew on the state of §59J (migration 0086). The split into code PRs is question 2; each code PR starts with the owner's go. The passage for `docs/development/ui-guide.md` §6.12 („Wie gebaut“) is part of this pull request and needs the project owner's go here (question 9).
 
 **What it adds:** in the cockpit only: the area „Erwerbe“ with the list of Acquisitions and an Acquisition's detail with the tabs Überblick, Eigentum, Kosten und Zahlungen, Aufteilung and Verteilung je Eigentümer; creating, cancelling and confirming an Acquisition; recording the economic transfer (§58N) and aligning the Ownerships to it (§58Q); recording the ownership change of a purchase (§26.2 with `acquisitionId`, WF-002); costs (create, void), payment links (link a booking, unlink); a new land/building allocation that supersedes the current one, with its comparison, reason, flags and the § 6f hints; the split per owner; the ownership of a property on a day and its history, with create, close, void and an ownership change outside a purchase (question 3). **Unchanged guarantees:** every route, field, status, flag and error answer of §25–§28, §28.1A, §58N, §58Q, §58R, §58T and §59J (only the type contract `client-contract.ts` gains the types by exporting the existing schemas and DTO functions, which Issue #409 allows: „Keine Backend-Änderung außer `export` für Typen“; rule 13 names the one inline answer that is lifted into an exported function without a change of its output); no figure is computed in the cockpit (`paidAmount`, `paymentStatus`, `landShare`, `buildingShare`, the deviation, the weights and every part of §27.4, `transferDate`, `allocationRegime` and every flag come from the backend, ui-guide §12); nothing is deleted (cancel, void, unlink, supersede); an Acquisition's fixed fields get no general edit form (ui-guide §6.7); a payment is linked from an existing booking, never invented by „als bezahlt markieren“ (ui-guide §6.7); the AfA parts stay deferred (the owner, 2026-12-24, „AfA-Oberfläche: kein Spec-PR, zurückgestellt“): no depreciation route is called, nothing of §59–§60 is shown, and the tax reads of §58B and §59D are not part of this area (question 6); the tax confirmation of a loan's allocation set (VC-X-124) stays in „Finanzierung“, the area only links the loans that finance an Acquisition; Realm isolation.
 
@@ -1306,7 +1306,7 @@ Cockpit (`webapps/cockpit/src/`):
 4. **Tab „Überblick“.** The header fields of §27.1 with the derived `transferDate` as „Eigentum ab“, `allocationRegime` in words (rule 12), every flag with its level and details (`OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER`), `economicTransferSourceReferences` and `ownershipAlignmentSourceReferences` beside their dates, `confirmedAt` and `cancelledAt` with the reason; „Finanziert durch“: the loans with this `acquisitionId` (`GET /loans?acquisitionId=`), with links to „Finanzierung“, where the tax confirmation of an allocation set stays (VC-X-124). Commands:
    - **„Übergang erfassen“** while `economicTransferDate` is `null` (`DRAFT` and legacy `CONFIRMED`, §58N): the date and at least one source (`REQUIRED`), notes; If-Match and an Idempotency-Key; `TRANSFER_DATE_ALREADY_SET` and `BEFORE_CONTRACT_DATE` with their texts.
    - **„Bestätigen“** (`DRAFT`): the Rückfrage names the transfer date and the Ownerships it confirms; `422 CONFIRMATION_BLOCKED` lists every violation of §28.1, §28.1A and §58R in words with its details and links (rule 11); nothing is retried on its own.
-   - **„Eigentum an den Übergang angleichen“** (§58Q, only where it applies: a dated-later Acquisition whose rows began on the contract date): at least one source; If-Match and an Idempotency-Key; `409 OWNERSHIPS_ALREADY_ALIGNED` „Die Eigentumszeilen sind bereits an den Übergang angeglichen (Eigentum ab {ownershipStart}).“. `422 OWNERSHIP_EXTENSION_NOT_APPLICABLE` by `details.reason` (`NotApplicableReason`, `domains/acquisition/align-ownerships.ts:35`; ownership.md §58Q step 6 and §58R rule 8):
+   - **„Eigentum an den Übergang angleichen“** (§58Q, only where it applies: a dated-later Acquisition whose rows began on the contract date): at least one source; If-Match and an Idempotency-Key; `409 CONFLICT` with `details.reason: "OWNERSHIPS_ALREADY_ALIGNED"` „Die Eigentumszeilen sind bereits an den Übergang angeglichen (Eigentum ab {ownershipStart}).“. `422 OWNERSHIP_EXTENSION_NOT_APPLICABLE` by `details.reason` (`NotApplicableReason`, `domains/acquisition/align-ownerships.ts:35`; ownership.md §58Q step 6 and §58R rule 8):
      - `TRANSFER_DATE_NOT_RECORDED` „Angleichen gilt nur für einen nachträglich erfassten Übergang. Dieser Erwerb hat keinen: Seine Eigentumszeilen beginnen schon am Übergang, oder der Übergang fehlt.“;
      - `TRANSFER_ON_CONTRACT_DATE` „Der Übergang liegt am Tag des Vertrags; es gibt nichts anzugleichen.“;
      - `CONFIRMED_FROM_TRANSFER` „Der Erwerb ist bereits mit Eigentum ab dem Übergang bestätigt.“;
@@ -1395,7 +1395,7 @@ None (cockpit only; the backend exports types).
 
 With the code, one line under "Added" in `CHANGELOG.md`: Das Cockpit hat den Bereich „Erwerbe“: Erwerbe anlegen, bestätigen und stornieren, Übergang und Eigentumswechsel erfassen, Kosten und Zahlungen verknüpfen, Boden-/Gebäudeaufteilung erfassen und die Verteilung je Eigentümer lesen.
 
-#### Open questions
+#### Open questions (decided below)
 
 1. **VC-X-122: the purchase-price allocation with movable parts.** The state of §59J (migration 0086): an allocation carries 0–10 `movableParts`, each a `SEPARATE_ASSET` of the same property (`ACTIVE`), an amount > 0, the remaining useful life in months (1–1188) and its basis (1–500); the sum rule is land + building + Σ parts = total; §27.3 answers `movableParts` always (`[]` without), §27.4 splits each part per owner (VC-X-120). A part lowers the building's AfA basis and gives the asset a purchase part with `PURCHASE_PART_TO_VERIFY` open (§59J rules 2, 3, 6); productive AfA recording stays disabled and stage 3 locked. Choosing an asset needs the AfA read `GET /property-references/{id}/depreciation-assets`; creating one is `POST /depreciation-assets`. One fact is new against 2026-12-23: once the cockpit enters allocations, a correction made in the cockpit without the parts would remove them and raise the building's basis silently, so every variant has to say what happens to existing parts.
    - **Proposal: variant B, erst lesen, Anteile übernehmen.** The parts are shown read-only on the allocation and in the split per owner (position, Wirtschaftsgut by its id, amount, remaining life as „4 Jahre 6 Monate“ with its basis; the split per owner shows each owner's share of each part, as sent), with the line „Bewegliche Anteile werden über die API erfasst; die AfA-Oberfläche ist zurückgestellt.“ „Neue Aufteilung erfassen“ carries the current allocation's parts over unchanged in the body (shown in the form and named in the Rückfrage: „Die beweglichen Anteile werden unverändert übernommen.“), so a correction of land and building never drops one; adding, changing or removing a part stays with the API until the AfA surface is decided. No AfA route is called. A follow-up backlog row names variant A for that decision.
@@ -1429,3 +1429,35 @@ With the code, one line under "Added" in `CHANGELOG.md`: Das Cockpit hat den Ber
 9. **Texts and the ui-guide passage.**
    - **Proposal:** the texts as written and the passage „Wie gebaut“ in ui-guide §6.12 of this pull request, with the owner's go here.
    - **Alternative:** other wording given by the owner.
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-25)
+
+Questions 1–9 as proposed, with the go for the ui-guide §6.12 passage. The project owner, verbatim:
+
+> Entscheidung des Projektinhabers, 2026-12-25
+>
+> == #596 (VC-X-128, Bereich „Erwerbe“): alle neun Fragen wie vorgeschlagen ==
+>
+> 1. VC-X-122, bewegliche Anteile: Variante B. Die Anteile werden an der Aufteilung und in der Verteilung je Eigentümer nur gelesen. „Neue Aufteilung erfassen“ übernimmt sie unverändert in den Body, zeigt sie im Formular und nennt sie in der Rückfrage („Die beweglichen Anteile werden unverändert übernommen.“). Erfassen, Ändern und Entfernen bleiben bei der API. Keine AfA-Route wird aufgerufen. Neue Backlog-Zeile für Variante A, gekoppelt an die Entscheidung zur AfA-Oberfläche. VC-X-122 ist damit entschieden.
+> 2. Drei Code-PRs wie vorgeschlagen. Start-Go für Code-PR 1 (Liste, Anlegen, Überblick mit Befehlen, Eigentum, Eigentumsseite, Pin; Menüpunkt verborgen) hiermit, Beginn nach Merge von #596. Code-PRs 2 und 3 mit eigenem Go.
+> 3. Eigentum eines Objekts als Seite in „Erwerbe“ (/erwerbe/eigentum/{propertyReferenceId}); „Objekte“ verlinkt später.
+> 4. Anteile als Bruchfeld („1/2“), wie eingegeben gesendet, nie vorbelegt.
+> 5. Zahlung verknüpfen: Auswahl einer bestätigten, aktuellen Ausgabenbuchung des Objekts aus dem Erwerb heraus; Betrag mit dem Buchungsbetrag vorbelegt, das Backend deckelt. Buchungsseite unverändert.
+> 6. Keine Steuerlesepfade in diesem Bereich (§59D, §58B, §59–§60). Steuerbestätigung bleibt in „Finanzierung“.
+> 7. Liste voreingestellt „Alle“, stornierte Zeilen als „Storniert“ markiert.
+> 8. Wörter wie in Regel 15.
+> 9. Texte und ui-guide §6.12: Go für den Abschnitt in der Fassung von ac4cf39. „vorgeschlagen“ im Kopf wird mit dem Merge zu „entschieden“.
+>
+> Merge von #596 nach Einarbeitung und „Gut zum Merge“ der Review-Session.
+
+What this fixes for the code PRs:
+
+1. **Question 1 (VC-X-122):** variant B as proposed. The movable parts are read only, on the allocation and in the split per owner; „Neue Aufteilung erfassen“ carries them over unchanged in the body, shows them in the form and names them in the Rückfrage („Die beweglichen Anteile werden unverändert übernommen.“); recording, changing and removing parts stays with the API; no depreciation route is called. VC-X-122 is decided. Variant A (choosing an existing `SEPARATE_ASSET` in the cockpit) is the new backlog row VC-X-129, coupled to the decision on the AfA UI.
+2. **Question 2:** three code PRs as proposed. Code PR 1 (the list, create, the tab „Überblick“ with its commands, the tab „Eigentum“, the ownership page and the pin move; the menu entry not yet shown) has its go to start, beginning after the merge of this pull request; code PRs 2 and 3 each need their own go.
+3. **Question 3:** as proposed: the ownership of a property is a page in „Erwerbe“ (`/erwerbe/eigentum/{propertyReferenceId}`); „Objekte“ links it later.
+4. **Question 4:** as proposed: one fraction field per share („1/2“), sent as typed, never prefilled.
+5. **Question 5:** as proposed: a confirmed, current outflow booking of the property is chosen from the Acquisition; the amount is prefilled with the booking's amount and the backend caps it; the booking side is unchanged.
+6. **Question 6:** as proposed: no tax reads in this area (§59D, §58B, §59–§60); the tax confirmation stays in „Finanzierung“.
+7. **Question 7:** as proposed: the list defaults to „Alle“, a cancelled row marked „Storniert“; one read per view (rule 2).
+8. **Question 8:** as proposed: the words of rule 15.
+9. **Question 9:** as proposed: the texts as written; the owner's go for ui-guide §6.12 in the version of ac4cf39, whose heading changes from „vorgeschlagen“ to „entschieden“ with this merge.

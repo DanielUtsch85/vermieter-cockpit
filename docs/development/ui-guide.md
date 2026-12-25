@@ -495,7 +495,7 @@ Die Texte gelten, sobald das Cockpit die Steuerjahressicht und die 15 %-Prüfung
 
 Ergänzt §6.7 (Eigentum, Erwerb) für den P1-Bereich „Erwerbe“.
 
-**Wie gebaut (vorgeschlagen, api-design §27–§28, Ergänzung vom 2026-12-25, VC-X-128; gilt mit dem Go des Projektinhabers auf dem Spec-PR):**
+**Wie gebaut (entschieden, api-design §27–§28, Ergänzung vom 2026-12-25, VC-X-128; Go des Projektinhabers vom 2026-12-25 auf dem Spec-PR):**
 
 - Liste der Erwerbe mit Objekt, Käufern, Vertrag vom, Übergang, erworbenem Anteil, Kaufpreis und Status; Filter in der Adresse, je Ansicht genau ein Lesen; voreingestellt „Alle“, stornierte Erwerbe darin als „Storniert“ gekennzeichnet. „Erwerb anlegen“ mit Objekt, Kaufpreis, Anteil, Daten, Käufern (nur aktive Personen, „Person anlegen“ daneben) und Verkäufern; Kaufpreis, Anteil, Daten und Beteiligte sind danach fest, ein falscher Entwurf wird storniert und neu angelegt.
 - Detail mit den Tabs Überblick, Eigentum, Kosten und Zahlungen, Aufteilung, Verteilung je Eigentümer. Im Überblick „Eigentum ab“ und das Aufteilungsregime so, wie das Backend sie liefert; „Finanziert durch“ verlinkt die Darlehen, die Steuerbestätigung einer Zuordnung bleibt in „Finanzierung“.
