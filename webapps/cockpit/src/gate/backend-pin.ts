@@ -186,6 +186,13 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   ['POST', '/api/v1/weg-special-assessments/:assessmentId/amend'],
   ['PUT', '/api/v1/weg-special-assessments/:assessmentId/uses'],
   ['POST', '/api/v1/weg-special-assessments/:assessmentId/void'],
+  // „WEG“, code PR 3 (VC-X-127 rule 11): a Wohnung's memberships for the split editor's choice of a Jahresabrechnung or
+  // Sonderumlage (§49.2), and the Hausgeld and settlement proposals (§49.6, §51), reads applied only to the editor's
+  // draft. In the pinned inventory and unchanged since the pin; the backend only exports `proposalDto`
+  // (api/weg-economic-plans.ts) and `settlementDto` (api/weg-annual-statements.ts) for types: the pin stays.
+  ['GET', '/api/v1/property-references/:propertyReferenceId/weg-memberships'],
+  ['GET', '/api/v1/transactions/:transactionId/hausgeld-proposal'],
+  ['GET', '/api/v1/transactions/:transactionId/settlement-proposal'],
   // „Person anlegen“ in „Darlehen anlegen“ (Issue #409; Entscheidung des Projektinhabers, 2026-12-06): a Party with type and
   // name only, with an `Idempotency-Key` of the intent (api-design.md §19.1). In the pinned inventory; its schema and DTO
   // are unchanged since the pin (only `createBody` is exported for client-contract.ts): the pin stays.

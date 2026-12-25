@@ -34,9 +34,10 @@ import type {
   wegBody as createWegBody,
   wegDto as toWegDto,
 } from './wegs.js';
-import type { planBody as createWegEconomicPlanBody, planDto as toWegEconomicPlanDto } from './weg-economic-plans.js';
+import type { planBody as createWegEconomicPlanBody, planDto as toWegEconomicPlanDto, proposalDto as toHausgeldProposalDto } from './weg-economic-plans.js';
 import type {
   comparisonDto as toWegStatementComparisonDto,
+  settlementDto as toSettlementProposalDto,
   statementBody as wegAnnualStatementBody,
   statementDto as toWegAnnualStatementDto,
 } from './weg-annual-statements.js';
@@ -271,6 +272,13 @@ export type WegAnnualStatementListItemDto = Omit<WegAnnualStatementDto, 'costLin
 export type WegAnnualStatementInputDto = Omit<z.input<typeof wegAnnualStatementBody>, 'documentId'>;
 /** `GET /weg-annual-statements/{id}/comparison` (§51): paid, actual and difference per class, the advances and the settlement. */
 export type WegStatementComparisonDto = Wire<ReturnType<typeof toWegStatementComparisonDto>>;
+/**
+ * `GET /transactions/{id}/hausgeld-proposal` (§49.6; VC-X-127 code PR 3): the plan's split of an unconfirmed outflow,
+ * with `case` and the flags; a read, applied only through the split editor's draft.
+ */
+export type HausgeldProposalDto = Wire<ReturnType<typeof toHausgeldProposalDto>>;
+/** `GET /transactions/{id}/settlement-proposal?statementId=` (§51; code PR 3): the Abrechnungsspitze's split, with the flags. */
+export type SettlementProposalDto = Wire<ReturnType<typeof toSettlementProposalDto>>;
 /** A Sonderumlage as `GET /weg-special-assessments/{id}` and its commands answer it (§51A), with uses and payments. */
 export type WegSpecialAssessmentDto = Wire<ReturnType<typeof toWegSpecialAssessmentDto>>;
 /** One entry of `GET /weg-memberships/{id}/special-assessments` (§51A): without uses and payments. */

@@ -243,7 +243,7 @@ export function planDto(plan: PlanView) {
   };
 }
 
-function proposalDto(proposal: HausgeldProposal) {
+export function proposalDto(proposal: HausgeldProposal) {
   return {
     transactionId: proposal.transactionId,
     bookingDate: proposal.bookingDate,

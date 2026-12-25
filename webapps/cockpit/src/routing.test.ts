@@ -46,9 +46,19 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
     }
   });
 
-  it('the navigation is the overview, the three P0 areas, „Mieter“ and „Objekte“ after „Mieten“ (§37.10), Finanzierung, the first P1 area, done with F1 (ui-guide.md §3.1, #409), and „Kautionen“ (VC-X-125 rule 1); „Mietabgleich“ is „Mieten“ (§37.10)', () => {
-    expect(MENU_AREAS.map((area) => area.label)).toEqual(['Übersicht', 'Buchungen', 'Import', 'Mieten', 'Mieter', 'Objekte', 'Finanzierung', 'Kautionen']);
-    expect(MENU_AREAS.map((area) => area.segment)).toEqual(['', 'buchungen', 'import', 'mieten', 'mieter', 'objekte', 'finanzierung', 'kautionen']);
+  it('the navigation is the overview, the three P0 areas, „Mieter“ and „Objekte“ after „Mieten“ (§37.10), Finanzierung, the first P1 area, done with F1 (ui-guide.md §3.1, #409), „Kautionen“ (VC-X-125 rule 1) and „WEG“ (VC-X-127 rule 1, code PR 3); „Mietabgleich“ is „Mieten“ (§37.10)', () => {
+    expect(MENU_AREAS.map((area) => area.label)).toEqual([
+      'Übersicht',
+      'Buchungen',
+      'Import',
+      'Mieten',
+      'Mieter',
+      'Objekte',
+      'Finanzierung',
+      'Kautionen',
+      'WEG',
+    ]);
+    expect(MENU_AREAS.map((area) => area.segment)).toEqual(['', 'buchungen', 'import', 'mieten', 'mieter', 'objekte', 'finanzierung', 'kautionen', 'weg']);
   });
 
   it('„Kautionen“ comes after „Finanzierung“, answers its paths and is in the menu since its second code PR, naming what it offers (VC-X-125 rule 1, decided question 1)', () => {
@@ -68,14 +78,14 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
     }
   });
 
-  it('„WEG“ comes after „Kautionen“, answers its paths and has no menu entry yet, naming what it offers (VC-X-127 rule 1, code PRs 1 and 2)', () => {
+  it('„WEG“ comes after „Kautionen“, answers its paths and is in the menu since code PR 3, naming what it offers (VC-X-127 rules 1 and 11)', () => {
     const weg = AREAS.find((area) => area.id === 'weg');
     expect(AREAS.at(-1)?.id).toBe('weg');
     expect(weg?.label).toBe('WEG');
-    expect(weg?.menu).toBe(false);
-    expect(MENU_AREAS.some((area) => area.id === 'weg')).toBe(false);
+    expect(weg?.menu).toBeUndefined();
+    expect(MENU_AREAS.at(-1)?.id).toBe('weg');
     expect(weg?.available).toBe(
-      'WEGs, Mitgliedschaften, Wirtschaftspläne, Jahresabrechnungen mit Abgleich und Sonderumlagen erfassen, lesen, korrigieren und ungültig setzen',
+      'WEGs, Mitgliedschaften, Wirtschaftspläne, Jahresabrechnungen mit Abgleich und Sonderumlagen erfassen, lesen, korrigieren, ungültig setzen und in Buchungen zuordnen',
     );
     if (weg === undefined) throw new Error('weg missing');
     expect(parseRoute(`/cockpit/r/${REALM}/weg`)).toEqual({ kind: 'area', realmId: REALM, area: weg });

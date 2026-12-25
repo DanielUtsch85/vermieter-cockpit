@@ -42,10 +42,10 @@ export interface DraftRow {
   readonly financialCategoryCode: string;
   readonly reference: SplitReference;
   /**
-   * The Loan, deposit or WEG reference the stored split had. WEG references are kept and can be removed, but not chosen
-   * anew: their lists belong to the WEG area (§10). A Loan can be chosen in the split editor from Finanzierung F3 on
-   * (Issue #409; `referenceKinds` with `loansChoosable`), a deposit from Kautionen code PR 2 on (VC-X-125 rule 6;
-   * `depositsFor`); elsewhere both are kept as the others.
+   * The Loan, deposit or WEG reference the stored split had. A Loan can be chosen in the split editor from Finanzierung
+   * F3 on (Issue #409; `referenceKinds` with `loansChoosable`), a deposit from Kautionen code PR 2 on (VC-X-125 rule 6;
+   * `depositsFor`), a Jahresabrechnung or Sonderumlage from WEG code PR 3 on (VC-X-127 rule 11; `wegChoosable`: the
+   * kept-only rule of #333/#409 ends there); elsewhere each is kept and can be removed.
    */
   readonly kept: SplitReference | undefined;
   readonly description: string;
@@ -107,6 +107,17 @@ export function isDepositCategory(code: string, direction: SplitDirection): bool
   return code === 'SECURITY_DEPOSIT' || (code === 'SECURITY_DEPOSIT_INTEREST' && direction === 'INFLOW');
 }
 
+/** The Hausgeld categories a split naming a Jahresabrechnung may have (§51: else `422 INVALID_WEG_STATEMENT_SPLIT`, `CATEGORY`). */
+export const HAUSGELD_CATEGORIES: readonly string[] = ['WEG_RECOVERABLE', 'WEG_NON_RECOVERABLE', 'WEG_RESERVE_CONTRIBUTION'];
+/** The one category of a split naming a Sonderumlage (§51A: else `422 INVALID_WEG_ASSESSMENT_SPLIT`, `CATEGORY`). */
+export const ASSESSMENT_CATEGORY = 'WEG_SPECIAL_ASSESSMENT';
+
+/** The Wohnung a row names (its object, or the unit of its WEG reference); undefined without one. */
+export function unitOf(row: Pick<DraftRow, 'reference'>): string | undefined {
+  const reference = row.reference;
+  return 'propertyReferenceId' in reference && reference.propertyReferenceId !== '' ? reference.propertyReferenceId : undefined;
+}
+
 /**
  * The kinds a row offers: none, an object, and the kept reference of its stored split. With `loansChoosable` (the split
  * editor of an outflow, Finanzierung F3, Issue #409) a Loan is offered too, but only where the backend takes it: for the
@@ -115,11 +126,20 @@ export function isDepositCategory(code: string, direction: SplitDirection): bool
  * Transaction's direction; VC-X-125 rule 6) a deposit is offered the same way: for the categories and directions of
  * `isDepositCategory`, or where the row has a deposit already (`DEPOSIT_CATEGORY`).
  */
-export function referenceKinds(row: DraftRow, loansChoosable = false, depositsFor?: SplitDirection): readonly ReferenceKind[] {
+export function referenceKinds(row: DraftRow, loansChoosable = false, depositsFor?: SplitDirection, wegChoosable = false): readonly ReferenceKind[] {
   const kinds: ReferenceKind[] = ['none', 'property'];
   if (loansChoosable && (isLoanCategory(row.financialCategoryCode) || row.reference.kind === 'loan')) kinds.push('loan');
   if (depositsFor !== undefined && (isDepositCategory(row.financialCategoryCode, depositsFor) || row.reference.kind === 'securityDeposit')) {
     kinds.push('securityDeposit');
+  }
+  // VC-X-127 rule 11: a Jahresabrechnung for the three Hausgeld categories, a Sonderumlage for WEG_SPECIAL_ASSESSMENT,
+  // each only with a Wohnung (mutation 7); a row that names one keeps the choice, so it can be changed or removed.
+  const unit = unitOf(row) !== undefined;
+  if (wegChoosable && ((unit && HAUSGELD_CATEGORIES.includes(row.financialCategoryCode)) || row.reference.kind === 'wegAnnualStatement')) {
+    kinds.push('wegAnnualStatement');
+  }
+  if (wegChoosable && ((unit && row.financialCategoryCode === ASSESSMENT_CATEGORY) || row.reference.kind === 'wegSpecialAssessment')) {
+    kinds.push('wegSpecialAssessment');
   }
   if (row.kept !== undefined && !kinds.includes(row.kept.kind)) kinds.push(row.kept.kind);
   return kinds;
@@ -138,6 +158,12 @@ export function withReferenceKind(row: DraftRow, kind: ReferenceKind): DraftRow 
   // A deposit chosen anew (VC-X-125 rule 6): its id comes from the deposit list of the row.
   if (kind === 'securityDeposit')
     return row.reference.kind === 'securityDeposit' ? row : { ...row, reference: { kind: 'securityDeposit', securityDepositId: '' } };
+  // A Jahresabrechnung or Sonderumlage chosen anew (VC-X-127 rule 11): the row's Wohnung stays, the entry comes from its list.
+  const unit = unitOf(row) ?? '';
+  if (kind === 'wegAnnualStatement')
+    return row.reference.kind === kind ? row : { ...row, reference: { kind, wegAnnualStatementId: '', propertyReferenceId: unit } };
+  if (kind === 'wegSpecialAssessment')
+    return row.reference.kind === kind ? row : { ...row, reference: { kind, wegSpecialAssessmentId: '', propertyReferenceId: unit } };
   return row;
 }
 
@@ -150,7 +176,18 @@ export function removeRow(rows: readonly DraftRow[], key: string): readonly Draf
   return rows.length <= MIN_SPLITS ? rows : rows.filter((row) => row.key !== key);
 }
 
-export type RowProblem = AmountProblem | 'CATEGORY_MISSING' | 'PROPERTY_MISSING' | 'LOAN_MISSING' | 'LOAN_CATEGORY' | 'DEPOSIT_MISSING' | 'DEPOSIT_CATEGORY';
+export type RowProblem =
+  | AmountProblem
+  | 'CATEGORY_MISSING'
+  | 'PROPERTY_MISSING'
+  | 'LOAN_MISSING'
+  | 'LOAN_CATEGORY'
+  | 'DEPOSIT_MISSING'
+  | 'DEPOSIT_CATEGORY'
+  | 'STATEMENT_MISSING'
+  | 'STATEMENT_CATEGORY'
+  | 'ASSESSMENT_MISSING'
+  | 'ASSESSMENT_CATEGORY';
 
 export interface DraftCheck {
   /** Per row, in order: what keeps it from being sent. */
@@ -189,6 +226,15 @@ export function checkDraft(rows: readonly DraftRow[], transactionAmount: string,
       !isDepositCategory(row.financialCategoryCode, direction)
     ) {
       found.push('DEPOSIT_CATEGORY');
+    }
+    const category = row.financialCategoryCode;
+    if (row.reference.kind === 'wegAnnualStatement') {
+      if (row.reference.wegAnnualStatementId === '') found.push('STATEMENT_MISSING');
+      if (category !== '' && !HAUSGELD_CATEGORIES.includes(category)) found.push('STATEMENT_CATEGORY');
+    }
+    if (row.reference.kind === 'wegSpecialAssessment') {
+      if (row.reference.wegSpecialAssessmentId === '') found.push('ASSESSMENT_MISSING');
+      if (category !== '' && category !== ASSESSMENT_CATEGORY) found.push('ASSESSMENT_CATEGORY');
     }
     return found;
   });
@@ -275,7 +321,7 @@ function referenceIds(reference: SplitReference): Partial<SplitInputDto> {
 }
 
 /** The controls of one row, in screen order. */
-export const ROW_CONTROLS = ['category', 'amount', 'reference', 'property', 'loan', 'deposit', 'description'] as const;
+export const ROW_CONTROLS = ['category', 'amount', 'reference', 'property', 'loan', 'deposit', 'weg', 'description'] as const;
 export type RowControl = (typeof ROW_CONTROLS)[number];
 
 export const controlId = (index: number, control: RowControl): string => `split-${index}-${control}`;

@@ -21,7 +21,10 @@ import type { MreTenant } from '../../api/tenants';
 import { createReconciliation, getSplitProposal, getTenantTerms, getTransactionRentCoverage, listRentTenants } from '../../api/rent-reconciliations';
 import { navigate } from '../../navigation';
 import { realmKey } from '../../query';
-import { AREAS, areaPath } from '../../routing';
+import { AREAS, areaPath, transactionPath, wegEntryPath, wegPath } from '../../routing';
+import { getHausgeldProposal, getSettlementProposal } from '../../api/weg-proposals';
+import { membershipSearch } from '../../weg/membership-choice';
+import { loadPlans, loadUnitWeg } from '../../weg/unit-weg';
 import { hasFilters, readListParams, toApiQuery, toFilterQuery, toSearch, type ListParams } from '../../transactions/list-params';
 import { correctable } from '../../transactions/correction-draft';
 import { splitsEditable } from '../../transactions/split-draft';
@@ -39,6 +42,8 @@ import type { References } from './references';
 import { TransactionDetailView } from './TransactionDetail';
 import { TransactionListView } from './TransactionList';
 import { SplitEditor } from './SplitEditor';
+import { HausgeldProposal, SettlementProposal } from './WegProposals';
+import { WegUnitsContext, type WegUnitSource } from './weg-units';
 
 /**
  * The query keys of step 2. Each starts with the Realm and the session's epoch (ui-guide.md §7.3), so an answer of
@@ -68,6 +73,13 @@ export const transactionKeys = {
   deposits: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'security-deposits', 'picker'),
   /** Every read of „Kautionen“ (`depositKeys.all`): a saved or confirmed deposit split changes its figures. */
   allDeposits: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'security-deposits'),
+  /**
+   * The WEG of one Wohnung for the split editor and the detail (VC-X-127 rule 11), under the prefix of „WEG“
+   * (`wegKeys.all`), so a command there reaches it.
+   */
+  wegUnit: (realmId: string, epoch: number, propertyReferenceId: string) => realmKey(realmId, epoch, 'wegs', 'unit', propertyReferenceId.toLowerCase()),
+  /** Every read of „WEG“: a saved or confirmed WEG split changes a comparison and an assessment's `paid`. */
+  allWegs: (realmId: string, epoch: number) => realmKey(realmId, epoch, 'wegs'),
 };
 
 /** The deposits a split may name or names: `ACTIVE` and `CLOSED`, the first page of 200 (the pageSize the backend allows at most). */
@@ -81,6 +93,22 @@ function useReferences(client: DeClient, realmId: string, epoch: number): Refere
 }
 
 const transactionsArea = AREAS.find((area) => area.id === 'buchungen');
+const wegArea = AREAS.find((area) => area.id === 'weg');
+
+/** The WEG of the Wohnungen a booking names (VC-X-127 rule 11), read through the provider of weg-units.tsx. */
+function wegUnitSource(client: DeClient, realmId: string, epoch: number): WegUnitSource {
+  return {
+    key: (id) => transactionKeys.wegUnit(realmId, epoch, id),
+    load: (id, signal) => loadUnitWeg(client, id, signal),
+    hrefs: {
+      area: wegArea === undefined ? '' : areaPath(realmId, wegArea),
+      statement: (wegId, membershipId, id) => `${wegEntryPath(realmId, wegId, 'jahresabrechnung', id)}${membershipSearch(membershipId)}`,
+      assessment: (wegId, membershipId, id) => `${wegEntryPath(realmId, wegId, 'sonderumlagen', id)}${membershipSearch(membershipId)}`,
+      plans: (wegId, membershipId) => `${wegPath(realmId, wegId, 'wirtschaftsplan')}${membershipSearch(membershipId)}`,
+      transaction: (id) => transactionPath(realmId, id),
+    },
+  };
+}
 
 /** The Buchungen area of a Realm: the list at `…/buchungen?…`, one Transaction at `…/buchungen/<transactionId>`. */
 export function TransactionsArea(props: {
@@ -228,7 +256,9 @@ function TransactionDetailPage(props: {
     void queryClient.invalidateQueries({ queryKey: rentKeys.all(props.realmId, props.epoch) });
     void queryClient.invalidateQueries({ queryKey: transactionKeys.financing(props.realmId, props.epoch), refetchType: 'none' });
     void queryClient.invalidateQueries({ queryKey: transactionKeys.allDeposits(props.realmId, props.epoch), refetchType: 'none' });
+    void queryClient.invalidateQueries({ queryKey: transactionKeys.allWegs(props.realmId, props.epoch), refetchType: 'none' });
   };
+  const wegSource = wegUnitSource(props.client, props.realmId, props.epoch);
   // #364: the Tenant and the term chosen from lists in both rent forms (api-design.md §37.7).
   const choiceSource: RentChoiceSource = {
     tenantsKey: rentKeys.tenants(props.realmId, props.epoch),
@@ -243,7 +273,7 @@ function TransactionDetailPage(props: {
     return result.data;
   };
   return (
-    <>
+    <WegUnitsContext.Provider value={wegSource}>
       <TransactionDetailView realmId={props.realmId} read={read} references={withLoans} listHref={props.listHref} onRetry={() => void read.refetch()} />
       {read.status === 'success' && (
         <TransactionRentSection
@@ -297,6 +327,18 @@ function TransactionDetailPage(props: {
                 references={editorReferences}
                 load={(loanId, signal) => getPaymentProposal(props.client, loanId, props.transactionId, signal)}
               />
+              {/* VC-X-127 rule 11: the Hausgeld and settlement proposals fill the draft only, after the Rückfrage. */}
+              <HausgeldProposal
+                slot={slot}
+                references={props.references}
+                load={(unit, signal) => getHausgeldProposal(props.client, props.transactionId, unit, signal)}
+                loadPlans={(membershipId, signal) => loadPlans(props.client, membershipId, signal)}
+              />
+              <SettlementProposal
+                slot={slot}
+                references={props.references}
+                load={(statementId, signal) => getSettlementProposal(props.client, props.transactionId, statementId, signal)}
+              />
             </>
           )}
         />
@@ -330,6 +372,6 @@ function TransactionDetailPage(props: {
           reload={() => void read.refetch()}
         />
       )}
-    </>
+    </WegUnitsContext.Provider>
   );
 }

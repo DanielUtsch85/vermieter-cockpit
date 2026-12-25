@@ -2,8 +2,11 @@ import type { ReactNode } from 'react';
 import type { FieldError } from '../../api/errors';
 import { negateDecimal } from '../../format/money';
 import {
+  ASSESSMENT_CATEGORY,
   controlId,
+  HAUSGELD_CATEGORIES,
   referenceKinds,
+  unitOf,
   withReferenceKind,
   type DraftRow,
   type ReferenceKind,
@@ -27,6 +30,8 @@ import {
   propertyName,
   type References,
 } from './references';
+import { useUnitWeg, useWegUnits } from './weg-units';
+import { WegEntryNote, WegEntrySelect } from './WegSplitFields';
 
 /**
  * The rows of a split set and their sum (ui-guide.md §6.4): shared by the split editor (step 3) and the replacement's
@@ -48,6 +53,10 @@ export const AMOUNT_TEXTS: Readonly<Record<RowProblem, string>> = {
   LOAN_CATEGORY: 'Ein Darlehen passt nur zu den Kategorien Darlehenszinsen und Darlehenstilgung.',
   DEPOSIT_MISSING: 'Kaution wählen.',
   DEPOSIT_CATEGORY: 'Eine Kaution passt nur zur Kategorie Kaution (Ein- und Ausgang) und zu Kautionszinsen (nur Eingang).',
+  STATEMENT_MISSING: 'Jahresabrechnung wählen.',
+  STATEMENT_CATEGORY: 'Eine Jahresabrechnung passt nur zu den Hausgeld-Kategorien (umlagefähig, nicht umlagefähig, Rücklage).',
+  ASSESSMENT_MISSING: 'Sonderumlage wählen.',
+  ASSESSMENT_CATEGORY: 'Eine Sonderumlage passt nur zur Kategorie Sonderumlage.',
 };
 
 /** The problems each row control shows; the amount control shows every other one (split-amount.ts). */
@@ -56,6 +65,7 @@ const CONTROL_PROBLEMS: Readonly<Partial<Record<RowControl, readonly RowProblem[
   property: ['PROPERTY_MISSING'],
   loan: ['LOAN_MISSING', 'LOAN_CATEGORY'],
   deposit: ['DEPOSIT_MISSING', 'DEPOSIT_CATEGORY'],
+  weg: ['STATEMENT_MISSING', 'STATEMENT_CATEGORY', 'ASSESSMENT_MISSING', 'ASSESSMENT_CATEGORY'],
 };
 const NOT_AMOUNT: readonly RowProblem[] = Object.values(CONTROL_PROBLEMS).flat();
 
@@ -64,8 +74,8 @@ export const REFERENCE_LABELS: Readonly<Record<ReferenceKind, string>> = {
   property: 'Objekt',
   loan: 'Darlehen (bestehender Bezug)',
   securityDeposit: 'Kaution (bestehender Bezug)',
-  wegAnnualStatement: 'WEG-Jahresabrechnung (bestehender Bezug)',
-  wegSpecialAssessment: 'Sonderumlage (bestehender Bezug)',
+  wegAnnualStatement: 'Jahresabrechnung',
+  wegSpecialAssessment: 'Sonderumlage',
 };
 
 export const inputClass = 'min-h-touch w-full rounded-input border border-border bg-surface px-3 text-base';
@@ -151,6 +161,12 @@ export function SplitRow(props: {
   const loans = choosableLoans(references);
   const depositsChoosable = props.depositsFor !== undefined && references.deposits !== undefined;
   const deposits = choosableDeposits(references);
+  // VC-X-127 rule 11: inside the Buchungen area (its WEG provider) a Jahresabrechnung or Sonderumlage is chosen, read
+  // for the row's Wohnung only where the row is in a WEG category or names one.
+  const wegChoosable = useWegUnits() !== undefined;
+  const wegReference = reference.kind === 'wegAnnualStatement' || reference.kind === 'wegSpecialAssessment' ? reference : undefined;
+  const wegRow = wegReference !== undefined || HAUSGELD_CATEGORIES.includes(current) || current === ASSESSMENT_CATEGORY;
+  const unitWeg = useUnitWeg(wegChoosable && wegRow ? unitOf(row) : undefined);
 
   return (
     <fieldset className="grid gap-3 rounded-card border border-border p-4 md:grid-cols-2">
@@ -194,7 +210,7 @@ export function SplitRow(props: {
           onChange={(event) => props.onChange((r) => withReferenceKind(r, event.target.value as ReferenceKind))}
           {...aria}
         >
-          {referenceKinds(row, offerLoan, depositsChoosable ? props.depositsFor : undefined).map((kind) => (
+          {referenceKinds(row, offerLoan, depositsChoosable ? props.depositsFor : undefined, wegChoosable).map((kind) => (
             <option key={kind} value={kind}>
               {kind === 'loan' && loansChoosable ? 'Darlehen' : kind === 'securityDeposit' && depositsChoosable ? 'Kaution' : REFERENCE_LABELS[kind]}
             </option>
@@ -276,10 +292,59 @@ export function SplitRow(props: {
       {reference.kind === 'securityDeposit' && depositsChoosable && references.deposits?.status === 'success' && deposits.length === 0 && (
         <p className="text-label text-muted md:col-span-2">Im Bestand gibt es keine laufende Kaution; Kautionen entstehen im Bereich „Kautionen“.</p>
       )}
+      {wegReference !== undefined &&
+        wegChoosable &&
+        field('property', 'Wohnung', (aria) => (
+          <select
+            id={prefix + controlId(index, 'property')}
+            value={wegReference.propertyReferenceId}
+            className={inputClass}
+            onChange={(event) =>
+              props.onChange((r) => ({
+                ...r,
+                reference:
+                  wegReference.kind === 'wegAnnualStatement'
+                    ? { kind: 'wegAnnualStatement', wegAnnualStatementId: '', propertyReferenceId: event.target.value }
+                    : { kind: 'wegSpecialAssessment', wegSpecialAssessmentId: '', propertyReferenceId: event.target.value },
+              }))
+            }
+            {...aria}
+          >
+            <option value="">Wohnung wählen</option>
+            {properties.map((p) => (
+              <option key={p.propertyReferenceId} value={p.propertyReferenceId}>
+                {p.displayName ?? `Objekt ohne Namen (${p.propertyReferenceId})`}
+              </option>
+            ))}
+            {wegReference.propertyReferenceId !== '' && !properties.some((p) => p.propertyReferenceId === wegReference.propertyReferenceId) && (
+              <option value={wegReference.propertyReferenceId}>{`Wohnung ${wegReference.propertyReferenceId}`}</option>
+            )}
+          </select>
+        ))}
+      {wegReference !== undefined &&
+        wegChoosable &&
+        field('weg', REFERENCE_LABELS[wegReference.kind], (aria) => (
+          <WegEntrySelect
+            id={prefix + controlId(index, 'weg')}
+            reference={wegReference}
+            unit={unitWeg}
+            aria={aria}
+            className={inputClass}
+            onChange={(id) =>
+              props.onChange((r) => ({
+                ...r,
+                reference:
+                  wegReference.kind === 'wegAnnualStatement' ? { ...wegReference, wegAnnualStatementId: id } : { ...wegReference, wegSpecialAssessmentId: id },
+              }))
+            }
+          />
+        ))}
+      {wegReference !== undefined && wegChoosable && <WegEntryNote reference={wegReference} unit={unitWeg} />}
       {reference.kind !== 'none' &&
         reference.kind !== 'property' &&
         !(reference.kind === 'loan' && loansChoosable) &&
-        !(reference.kind === 'securityDeposit' && depositsChoosable) && (
+        !(reference.kind === 'securityDeposit' && depositsChoosable) &&
+        !(wegReference !== undefined && wegChoosable) && (
           <KeptReference idPrefix={prefix} index={index} reference={reference} references={references} bound={props.bound} />
         )}
       {field('description', 'Beschreibung (optional)', (aria) => (
@@ -302,7 +367,7 @@ export function SplitRow(props: {
   );
 }
 
-/** A Loan, deposit or WEG reference kept from the stored split: shown with its id, removable, not chosen here. */
+/** A Loan, deposit or WEG reference kept from the stored split where it is not chosen: shown with its id, removable. */
 function KeptReference(props: {
   readonly idPrefix: string;
   readonly index: number;
