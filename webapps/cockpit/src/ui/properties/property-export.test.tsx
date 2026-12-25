@@ -101,7 +101,7 @@ describe('„Daten exportieren (JSON)“ on the property detail (§58S, decision
     const { calls } = detail(LINKED);
     const dialog = await openStep();
     expect(dialog.textContent).toContain('Erwerbe mit Kosten, Zahlungen und der Aufteilung Grund/Gebäude');
-    expect(dialog.textContent).toContain('personenbezogene Daten');
+    expect(dialog.textContent).toContain('personenbezogene Daten (Namen, E-Mail-Adressen und Telefonnummern, Anschriften, Beträge)');
     expect(dialog.textContent).toContain('Das Cockpit speichert sie nicht');
     expect(exportCalls(calls)).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
@@ -177,7 +177,8 @@ describe('„Daten exportieren (JSON)“ on the property detail (§58S, decision
     fireEvent.click(screen.getByRole('button', { name: PROPERTY_EXPORT_CONFIRM }));
     expect(await screen.findByText(text, { exact: false })).toBeTruthy();
     expect(create).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: PROPERTY_EXPORT_LABEL })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: PROPERTY_EXPORT_LABEL }));
+    expect(screen.queryByText(text, { exact: false })).toBeNull();
   });
 
   it('an unlinked property: no button, no export request, the hint that its data cannot be exported', async () => {

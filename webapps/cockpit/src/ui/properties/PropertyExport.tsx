@@ -73,8 +73,8 @@ export function PropertyExport(props: {
             Grund/Gebäude, Darlehen, WEG-Mitgliedschaften, Kautionen und die beteiligten Personen.
           </p>
           <p className="mt-2">
-            Sie enthält personenbezogene Daten (Namen, Anschriften, Beträge). Das Cockpit speichert sie nicht; die Datei liegt danach nur dort, wo der Browser
-            sie ablegt.
+            Sie enthält personenbezogene Daten (Namen, E-Mail-Adressen und Telefonnummern, Anschriften, Beträge). Das Cockpit speichert sie nicht; die Datei
+            liegt danach nur dort, wo der Browser sie ablegt.
           </p>
         </ConfirmStep>
       ) : (
