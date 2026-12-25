@@ -279,9 +279,12 @@ describe('integration gate: F1 calls only routes of the pinned inventory (gate/b
     expect(reached).not.toContain(undefined);
     // The F2 and F3 routes are the figures' (loan-figures.test.ts checks them the same way).
     const F2 = ['schedule', 'remaining-debt', 'payments', 'balance-statements', 'payment-proposal'];
+    // `POST /acquisitions` is the area „Erwerbe“'s (acquisitions.test.ts); the picker only reads.
     const financing = USED_ROUTES.filter(
-      ([, path]) =>
-        (path.startsWith('/api/v1/loans') && !F2.some((tail) => path.endsWith(`/${tail}`))) || path === '/api/v1/parties' || path === '/api/v1/acquisitions',
+      ([method, path]) =>
+        (path.startsWith('/api/v1/loans') && !F2.some((tail) => path.endsWith(`/${tail}`))) ||
+        path === '/api/v1/parties' ||
+        (method === 'GET' && path === '/api/v1/acquisitions'),
     );
     expect(new Set(reached)).toEqual(new Set(financing.map(([method, path]) => `${method} ${path}`)));
   });

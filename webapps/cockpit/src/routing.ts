@@ -26,6 +26,10 @@
  *   /cockpit/r/<realmId>/weg/<wegId>/wirtschaftsplan  its tab „Wirtschaftsplan“ (also `…/jahresabrechnung`, `…/sonderumlagen`)
  *   /cockpit/r/<realmId>/weg/<wegId>/jahresabrechnung/<statementId>  one Jahresabrechnung (code PR 2)
  *   /cockpit/r/<realmId>/weg/<wegId>/sonderumlagen/<assessmentId>    one Sonderumlage (code PR 2)
+ *   /cockpit/r/<realmId>/erwerbe                 „Erwerbe“: the Acquisitions (acquisition.md amendment of 2026-12-25, VC-X-128)
+ *   /cockpit/r/<realmId>/erwerbe/neu             „Erwerb anlegen“
+ *   /cockpit/r/<realmId>/erwerbe/<acquisitionId> one Acquisition, tab „Überblick“ (also `…/ueberblick`; `…/eigentum` its tab „Eigentum“)
+ *   /cockpit/r/<realmId>/erwerbe/eigentum/<propertyReferenceId>  the ownership of a property (`?stichtag=`, rule 6)
  *   /cockpit/r/<realmId>/einrichtung/konto     „Konto anlegen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/einrichtung/objekte   „Objekte verknüpfen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/finanzierung/neu                    „Darlehen anlegen“ (Issue #409, step F1)
@@ -42,7 +46,7 @@
  */
 export const BASE_PATH = '/cockpit/';
 
-export type AreaId = 'uebersicht' | 'buchungen' | 'import' | 'mieten' | 'mieter' | 'objekte' | 'finanzierung' | 'kautionen' | 'weg';
+export type AreaId = 'uebersicht' | 'buchungen' | 'import' | 'mieten' | 'mieter' | 'objekte' | 'finanzierung' | 'kautionen' | 'weg' | 'erwerbe';
 
 export interface Area {
   readonly id: AreaId;
@@ -56,8 +60,8 @@ export interface Area {
   readonly available?: string;
   /**
    * `false`: the area answers its URLs but has no menu entry and is not listed on the overview yet (ui-guide.md §3:
-   * „Menüpunkte für P1 erscheinen erst, wenn ihr Bereich fertig ist“). No area is hidden now; „Kautionen“ was until its
-   * second code PR (VC-X-125, decided question 1).
+   * „Menüpunkte für P1 erscheinen erst, wenn ihr Bereich fertig ist“): „Erwerbe“ until its code PR 3 (VC-X-128 rule 1,
+   * decided question 2); „Kautionen“ was until its second code PR (VC-X-125, decided question 1).
    */
   readonly menu?: false;
 }
@@ -105,6 +109,14 @@ export const AREAS: readonly Area[] = [
     segment: 'weg',
     available:
       'WEGs, Mitgliedschaften, Wirtschaftspläne, Jahresabrechnungen mit Abgleich und Sonderumlagen erfassen, lesen, korrigieren, ungültig setzen und in Buchungen zuordnen',
+  },
+  // VC-X-128 rule 1: after „WEG“; not in the menu before code PR 3, which completes the area (decided question 2).
+  {
+    id: 'erwerbe',
+    label: 'Erwerbe',
+    segment: 'erwerbe',
+    available: 'Erwerbe anlegen, bestätigen und stornieren, Übergang und Eigentumswechsel erfassen, Eigentum eines Objekts lesen und pflegen',
+    menu: false,
   },
 ];
 
@@ -188,6 +200,28 @@ function wegRoute(realmId: string, area: Area, rest: readonly string[]): Route {
   return { kind: 'area', realmId, area, wegId: id.toLowerCase(), wegTab, wegEntryId: entry.toLowerCase() };
 }
 
+/**
+ * The tabs of an Acquisition (VC-X-128 rule 1): „Überblick“ (the Acquisition's own URL) and „Eigentum“ (code PR 1);
+ * „Kosten und Zahlungen“, „Aufteilung“ and „Verteilung je Eigentümer“ follow with code PRs 2 and 3, not found until then.
+ */
+export const ACQUISITION_TABS = ['ueberblick', 'eigentum'] as const;
+export type AcquisitionTab = (typeof ACQUISITION_TABS)[number];
+/** „Erwerb anlegen“ and the ownership page: literal segments, never an Acquisition id (ids are UUIDs). */
+const NEW_ACQUISITION_SEGMENT = 'neu';
+const OWNERSHIP_SEGMENT = 'eigentum';
+
+function acquisitionRoute(realmId: string, area: Area, rest: readonly string[]): Route {
+  const [id, tab, ...extra] = rest;
+  if (id === undefined || extra.length > 0) return { kind: 'notFound' };
+  if (id === NEW_ACQUISITION_SEGMENT) return tab === undefined ? { kind: 'area', realmId, area, newAcquisition: true } : { kind: 'notFound' };
+  if (id === OWNERSHIP_SEGMENT) {
+    return tab !== undefined && RESOURCE_ID.test(tab) ? { kind: 'area', realmId, area, ownershipPropertyId: tab.toLowerCase() } : { kind: 'notFound' };
+  }
+  if (!RESOURCE_ID.test(id)) return { kind: 'notFound' };
+  const acquisitionTab = tab === undefined ? 'ueberblick' : ACQUISITION_TABS.find((candidate) => candidate === tab);
+  return acquisitionTab === undefined ? { kind: 'notFound' } : { kind: 'area', realmId, area, acquisitionId: id.toLowerCase(), acquisitionTab };
+}
+
 export type Route =
   | { readonly kind: 'realmChoice' }
   | {
@@ -223,6 +257,13 @@ export type Route =
       readonly wegEntryId?: string;
       /** „WEG anlegen“ of the area „WEG“. */
       readonly newWeg?: true;
+      /** An Acquisition of the area „Erwerbe“ and the tab shown (VC-X-128 rule 1). */
+      readonly acquisitionId?: string;
+      readonly acquisitionTab?: AcquisitionTab;
+      /** „Erwerb anlegen“ of the area „Erwerbe“. */
+      readonly newAcquisition?: true;
+      /** The ownership page of a property (`…/erwerbe/eigentum/<propertyReferenceId>`, rule 6). */
+      readonly ownershipPropertyId?: string;
     }
   | { readonly kind: 'notFound' };
 
@@ -263,6 +304,7 @@ export function parseRoute(pathname: string): Route {
     return RESOURCE_ID.test(id) ? { kind: 'area', realmId, area, depositId: id.toLowerCase() } : { kind: 'notFound' };
   }
   if (area.id === 'weg') return wegRoute(realmId, area, rest);
+  if (area.id === 'erwerbe') return acquisitionRoute(realmId, area, rest);
   if (area.id === 'mieter') {
     // §37.10 edge case 4: a malformed id is not found without a request.
     const [mreTenantId, ...extra] = rest;
@@ -365,6 +407,23 @@ export function wegEntryPath(realmId: string, wegId: string, tab: WegEntryTab, e
 /** „WEG anlegen“ (VC-X-127 rule 2). */
 export function newWegPath(realmId: string): string {
   return `${BASE_PATH}r/${encodeURIComponent(realmId)}/weg/${NEW_DEPOSIT_SEGMENT}`;
+}
+
+/** One Acquisition of the Realm (VC-X-128 rule 1); „Überblick“ is its own path. */
+export function acquisitionPath(realmId: string, acquisitionId: string, tab: AcquisitionTab = 'ueberblick'): string {
+  const base = `${BASE_PATH}r/${encodeURIComponent(realmId)}/erwerbe/${encodeURIComponent(acquisitionId)}`;
+  return tab === 'ueberblick' ? base : `${base}/${tab}`;
+}
+
+/** „Erwerb anlegen“ (VC-X-128 rule 3). */
+export function newAcquisitionPath(realmId: string): string {
+  return `${BASE_PATH}r/${encodeURIComponent(realmId)}/erwerbe/${NEW_ACQUISITION_SEGMENT}`;
+}
+
+/** The ownership of a property (rule 6), on a Stichtag where given (`?stichtag=YYYY-MM-DD`). */
+export function ownershipPath(realmId: string, propertyReferenceId: string, stichtag?: string): string {
+  const base = `${BASE_PATH}r/${encodeURIComponent(realmId)}/erwerbe/${OWNERSHIP_SEGMENT}/${encodeURIComponent(propertyReferenceId)}`;
+  return stichtag === undefined ? base : `${base}?stichtag=${encodeURIComponent(stichtag)}`;
 }
 
 /** A setup page of the Realm: „Konto anlegen“ or „Objekte verknüpfen“ (Issue #365). */

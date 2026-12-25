@@ -77,6 +77,9 @@ const FIELD_CODE_TEXTS: Readonly<Record<string, string>> = {
   NOT_ALLOWED_FOR_TYPE: 'bei dieser Art (Person oder Organisation) nicht vorgesehen',
   // A split with a Loan names no object (api-design.md §41.5: the Loan reaches its objects through its allocation; F3).
   NOT_ALLOWED_WITH_LOAN: 'neben einem Darlehen nicht vorgesehen (ein Darlehen erreicht seine Objekte über die Zuordnung)',
+  // Acquisitions (api-design.md §27.1; the area „Erwerbe“, VC-X-128 rule 3: at their fields).
+  BUYER_IS_SELLER: 'diese Person ist schon Käufer und kann nicht zugleich Verkäufer sein',
+  BEFORE_CONTRACT_DATE: 'liegt vor dem Vertrag',
 };
 
 /** The names that are no input of the request: the whole body, the whole query, the empty name of `?=1` or `{"":1}`. */

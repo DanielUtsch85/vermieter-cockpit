@@ -38,7 +38,7 @@ const positive = (field: string) => (value: { [key: string]: unknown }, ctx: z.R
   if (amount instanceof Money && !amount.isPositive()) ctx.addIssue({ code: 'custom', path: [field, 'amount'], params: { code: 'NOT_POSITIVE' } });
 };
 
-const costBody = z
+export const costBody = z
   .object({
     category: z.enum(COST_CATEGORIES),
     amount: money,
@@ -58,12 +58,12 @@ const costBody = z
     positive('amount')(body, ctx);
   });
 
-const paymentBody = z
+export const paymentBody = z
   .object({ transactionId: uuid, acquisitionCostId: uuid.nullish(), amount: money })
   .strict()
   .superRefine((body, ctx) => positive('amount')(body, ctx));
 
-const reasonBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
+export const reasonBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
 
 const costQuery = z.object({ status: z.enum(COST_STATUSES).optional() });
 const paymentQuery = z.object({
@@ -268,6 +268,6 @@ export function paymentDto(p: AcquisitionPayment) {
   };
 }
 
-function priceDto(p: PurchasePricePayments) {
+export function priceDto(p: PurchasePricePayments) {
   return { amount: p.amount.toJSON(), paidAmount: p.paidAmount.toJSON(), paymentStatus: p.paymentStatus };
 }

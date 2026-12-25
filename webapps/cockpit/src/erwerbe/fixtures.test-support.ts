@@ -1,0 +1,68 @@
+import type { AcquisitionDto } from '../api/acquisitions';
+import type { OwnershipDto, OwnershipsOnDayDto } from '../api/ownerships';
+import { acquisition as financingAcquisition, KAI, NORA } from '../financing/fixtures.test-support';
+import { PROPERTY, REALM_A } from '../transactions/fixtures.test-support';
+
+/** Synthetic Acquisitions and Ownerships for the area „Erwerbe“ (VC-X-128); no real names, addresses or amounts. */
+
+export const ACQ = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5e';
+export const ACQ_2 = 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6f';
+export const OWN_SELLER = 'c3d4e5f6-a7b8-4c9d-8e0f-2a3b4c5d6e70';
+export const OWN_BUYER = 'd4e5f6a7-b8c9-4d0e-9f1a-3b4c5d6e7f81';
+export const OWN_OTHER = 'e5f6a7b8-c9d0-4e1f-8a2b-4c5d6e7f8092';
+
+/** A `DRAFT` bought by Nora from Kai, contract 2026-03-01, transfer 2026-04-01. */
+export function draft(overrides: Partial<AcquisitionDto> = {}): AcquisitionDto {
+  return financingAcquisition({
+    acquisitionId: ACQ,
+    status: 'DRAFT',
+    purchasePrice: { amount: '250000.00', currency: 'EUR' },
+    contractDate: '2026-03-01',
+    economicTransferDate: '2026-04-01',
+    transferDate: '2026-04-01',
+    allocationRegime: 'BFH_CASE_LAW',
+    buyerPartyIds: [NORA],
+    sellerPartyIds: [KAI],
+    sourceReferences: ['Kaufvertrag (synthetisch)'],
+    confirmedAt: null,
+    createdAt: '2026-03-01T09:00:00.000Z',
+    version: 3,
+    ...overrides,
+  });
+}
+
+export function ownership(overrides: Partial<OwnershipDto> = {}): OwnershipDto {
+  return {
+    ownershipId: OWN_BUYER,
+    mreRealmId: REALM_A,
+    propertyReferenceId: PROPERTY,
+    ownerPartyId: NORA,
+    share: '1/1',
+    validFrom: '2026-04-01',
+    validUntil: null,
+    status: 'VALID',
+    voidedAt: null,
+    voidReason: null,
+    acquisitionId: ACQ,
+    sourceReferences: [],
+    notes: null,
+    createdAt: '2026-04-01T09:00:00.000Z',
+    version: 2,
+    ...overrides,
+  };
+}
+
+/** Kai's row before the sale, without an Acquisition. */
+export const sellerRow = (overrides: Partial<OwnershipDto> = {}) =>
+  ownership({ ownershipId: OWN_SELLER, ownerPartyId: KAI, validFrom: '2020-01-01', acquisitionId: null, version: 1, ...overrides });
+
+export function dayOf(asOf: string, items: readonly OwnershipDto[], overrides: Partial<OwnershipsOnDayDto> = {}): OwnershipsOnDayDto {
+  return {
+    propertyReferenceId: PROPERTY,
+    asOf,
+    completeness: items.length === 0 ? 'NONE' : 'COMPLETE',
+    shareSum: items.length === 0 ? '0/1' : '1/1',
+    items,
+    ...overrides,
+  };
+}

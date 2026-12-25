@@ -9,7 +9,7 @@ import { createDeClient } from '../api/client';
 import { ApiError } from '../api/errors';
 import { fetchHealth, type HealthDto } from '../api/health';
 import { realmKey } from '../query';
-import { leaveRealm, type Area, type LoanTab, type RentTermKey, type SetupPage, type WegTab } from '../routing';
+import { leaveRealm, type Area, type LoanTab, type RentTermKey, type SetupPage, type WegTab, type AcquisitionTab } from '../routing';
 import { useSession } from '../session/use-session';
 import { AppShell } from './AppShell';
 import { OverviewPage } from './OverviewPage';
@@ -17,6 +17,7 @@ import { useRealms } from './RealmChoice';
 import { ErrorState, LoadingState, secondaryButtonClass } from './states';
 import { DepositsArea } from './deposits/DepositsArea';
 import { WegArea } from './weg/WegArea';
+import { AcquisitionsArea } from './acquisitions/AcquisitionsArea';
 import { FinancingArea } from './financing/FinancingArea';
 import { ImportArea } from './imports/ImportArea';
 import { RentArea } from './rent/RentArea';
@@ -67,6 +68,11 @@ export function RealmPage(props: {
   /** A Jahresabrechnung or Sonderumlage of the tab (`…/jahresabrechnung/<id>`, `…/sonderumlagen/<id>`). */
   readonly wegEntryId?: string | undefined;
   readonly newWeg?: boolean | undefined;
+  /** An Acquisition and its tab, „Erwerb anlegen“ and the ownership of a property (`…/erwerbe/…`; VC-X-128). */
+  readonly acquisitionId?: string | undefined;
+  readonly acquisitionTab?: AcquisitionTab | undefined;
+  readonly newAcquisition?: boolean | undefined;
+  readonly ownershipPropertyId?: string | undefined;
   /** The URL's search part: the list's filters and page, the import's „Alle Zeilen“. */
   readonly search?: string;
   /** The URL's path: the focus moves to the page title when it changes (AppShell). */
@@ -124,6 +130,10 @@ function AreaContent(props: {
   readonly wegTab?: WegTab | undefined;
   readonly wegEntryId?: string | undefined;
   readonly newWeg?: boolean | undefined;
+  readonly acquisitionId?: string | undefined;
+  readonly acquisitionTab?: AcquisitionTab | undefined;
+  readonly newAcquisition?: boolean | undefined;
+  readonly ownershipPropertyId?: string | undefined;
   readonly search?: string;
   readonly epoch: number;
   readonly health: HealthDto;
@@ -238,6 +248,19 @@ function AreaContent(props: {
           newWeg={props.newWeg === true}
           search={props.search ?? ''}
           readProperties={(signal) => listMreRealmProperties(session, props.realmId, undefined, signal)}
+        />
+      );
+    case 'erwerbe':
+      return (
+        <AcquisitionsArea
+          client={props.client}
+          realmId={props.realmId}
+          epoch={props.epoch}
+          acquisitionId={props.acquisitionId}
+          acquisitionTab={props.acquisitionTab ?? 'ueberblick'}
+          newAcquisition={props.newAcquisition === true}
+          ownershipPropertyId={props.ownershipPropertyId}
+          search={props.search ?? ''}
         />
       );
   }

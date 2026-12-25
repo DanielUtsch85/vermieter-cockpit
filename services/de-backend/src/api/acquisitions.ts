@@ -56,7 +56,7 @@ const partyIds = (min: number) =>
     .min(min)
     .max(20);
 
-const createBody = z
+export const createBody = z
   .object({
     propertyReferenceId: z.string().regex(RESOURCE_ID),
     purchasePrice: money,
@@ -94,9 +94,9 @@ const createBody = z
     });
   });
 
-const cancelBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
+export const cancelBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
 /** §58N: the evidence is required (the tax review's „Eingabe mit Belegquelle“): an empty list is `REQUIRED`. */
-const transferDateBody = z
+export const transferDateBody = z
   .object({
     economicTransferDate: businessDate,
     sourceReferences: zod3.array(z.string().trim().min(1).max(500)).max(10),
@@ -107,9 +107,9 @@ const transferDateBody = z
     if (Array.isArray(body.sourceReferences) && body.sourceReferences.length === 0)
       ctx.addIssue({ code: 'custom', path: ['sourceReferences'], params: { code: 'REQUIRED' } });
   });
-const confirmBody = z.object({}).strict();
+export const confirmBody = z.object({}).strict();
 /** §58Q: no date (every new date follows from X); the evidence is new and required (open question 5). */
-const alignBody = z
+export const alignBody = z
   .object({
     sourceReferences: zod3.array(z.string().trim().min(1).max(500)).max(10),
     notes: optionalText(2000).nullish(),

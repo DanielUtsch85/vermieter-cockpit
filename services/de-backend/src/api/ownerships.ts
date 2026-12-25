@@ -46,7 +46,7 @@ const share = zod3.transform(z.string(), (value, ctx) => {
 /** Trimmed; empty becomes absent. */
 const optionalText = (max: number) => zod3.transform(z.string().trim().max(max), (value) => (value === '' ? null : value));
 
-const createBody = z
+export const createBody = z
   .object({
     propertyReferenceId: z.string().regex(RESOURCE_ID),
     ownerPartyId: z.string().regex(RESOURCE_ID),
@@ -65,7 +65,7 @@ const createBody = z
     }
   });
 
-const changeBody = z
+export const changeBody = z
   .object({
     effectiveDate: businessDate,
     reason: z.string().trim().min(1).max(500),
@@ -102,8 +102,8 @@ const changeBody = z
     });
   });
 
-const closeBody = z.object({ validUntil: businessDate }).strict();
-const voidBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
+export const closeBody = z.object({ validUntil: businessDate }).strict();
+export const voidBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
 
 const ownershipQuery = z
   .object({

@@ -99,6 +99,10 @@ export function App({
           wegTab={route.wegTab}
           wegEntryId={route.wegEntryId}
           newWeg={route.newWeg}
+          acquisitionId={route.acquisitionId}
+          acquisitionTab={route.acquisitionTab}
+          newAcquisition={route.newAcquisition}
+          ownershipPropertyId={route.ownershipPropertyId}
           search={search}
           path={path}
           epoch={state.epoch}

@@ -9,7 +9,23 @@
 import type { createBody as createAccountBody, toDto as toFinancialAccountDto } from './financial-accounts.js';
 import type { toDto as toFinancialCategoryDto } from './financial-categories.js';
 import type { metadataSchema, resolveBody, toConflictDto, toDto as toImportBatchDto, toItemDto, toSummaryDto as toImportBatchSummaryDto } from './imports.js';
-import type { toDto as toAcquisitionDto } from './acquisitions.js';
+import type {
+  alignBody as alignAcquisitionBody,
+  cancelBody as cancelAcquisitionBody,
+  createBody as createAcquisitionBody,
+  toDto as toAcquisitionDto,
+  transferDateBody as acquisitionTransferDateBody,
+} from './acquisitions.js';
+import type { costBody as acquisitionCostBody, costDto, paymentBody as acquisitionPaymentBody, paymentDto, priceDto, reasonBody } from './acquisition-costs.js';
+import type { body as allocationBody, toDto as toLandBuildingAllocationDto } from './land-building-allocations.js';
+import type { ownerAllocationDto } from './owner-allocation.js';
+import type {
+  changeBody as ownershipChangeBody,
+  closeBody as closeOwnershipBody,
+  createBody as createOwnershipBody,
+  toDto as toOwnershipDto,
+  voidBody as voidOwnershipBody,
+} from './ownerships.js';
 import type { createBody as createLoanAllocationBody, toDto as toLoanAllocationSetDto, wholeOutsideBody } from './loan-allocations.js';
 import type { toProposalDto as toLettingEndedProposalDto, toReviewDto as toLettingEndedReviewDto } from './loan-reviews.js';
 import type { createBody as createBalanceStatementBody, toDebtDto, toPaymentsDto, toStatementDto } from './loan-debt.js';
@@ -322,6 +338,68 @@ export type PartyDto = Wire<ReturnType<typeof toPartyDto>>;
 export type CreatePartyInputDto = z.output<typeof createPartyBody>;
 /** `GET /acquisitions` items (api-design.md §27.1). */
 export type AcquisitionDto = Wire<ReturnType<typeof toAcquisitionDto>>;
+/**
+ * The requests of the area „Erwerbe“ (acquisition.md amendment of 2026-12-25, VC-X-128 rule 13): `POST /acquisitions`
+ * (§27.1, without `notarialDocumentId`, which is refused), cancel, the economic transfer date (§58N) and the alignment
+ * (§58Q); confirm takes `{}`.
+ */
+export type CreateAcquisitionInputDto = Omit<z.input<typeof createAcquisitionBody>, 'notarialDocumentId'>;
+export type CancelAcquisitionInputDto = z.input<typeof cancelAcquisitionBody>;
+export type AcquisitionTransferDateInputDto = z.input<typeof acquisitionTransferDateBody>;
+export type AlignAcquisitionInputDto = z.input<typeof alignAcquisitionBody>;
+/** An Ownership (§26.1) as every Ownership read and command answers it. */
+export type OwnershipDto = Wire<ReturnType<typeof toOwnershipDto>>;
+/** `GET /property-references/{id}/ownerships?asOf=` (§26.1): the rows of one day, not paged. */
+export interface OwnershipsOnDayDto {
+  readonly propertyReferenceId: string;
+  readonly asOf: string;
+  readonly completeness: 'COMPLETE' | 'INCOMPLETE' | 'NONE';
+  readonly shareSum: string;
+  readonly items: readonly OwnershipDto[];
+}
+/** The answer of `POST /property-references/{id}/ownership-changes` (§26.2). */
+export interface OwnershipChangeDto {
+  readonly propertyReferenceId: string;
+  readonly effectiveDate: string;
+  readonly reason: string;
+  readonly closed: readonly OwnershipDto[];
+  readonly created: readonly OwnershipDto[];
+  readonly completeness: 'COMPLETE' | 'INCOMPLETE' | 'NONE';
+  readonly shareSum: string;
+}
+/** The answer of `POST /acquisitions/{id}/align-ownerships-to-transfer` (§58Q). */
+export interface AlignedOwnershipsDto {
+  readonly acquisition: AcquisitionDto;
+  readonly extended: readonly OwnershipDto[];
+  readonly moved: readonly OwnershipDto[];
+  readonly completeness: 'COMPLETE' | 'INCOMPLETE' | 'NONE';
+  readonly shareSum: string;
+}
+/** The requests of §25–§26: create (`POST /ownerships`), the ownership change, close and void. */
+export type CreateOwnershipInputDto = z.input<typeof createOwnershipBody>;
+export type OwnershipChangeInputDto = z.input<typeof ownershipChangeBody>;
+export type CloseOwnershipInputDto = z.input<typeof closeOwnershipBody>;
+export type VoidOwnershipInputDto = z.input<typeof voidOwnershipBody>;
+/** A cost and a payment of an Acquisition (§27.2), and `GET …/payments` with the purchase price's own row. */
+export type AcquisitionCostDto = Wire<ReturnType<typeof costDto>>;
+export type AcquisitionPaymentDto = Wire<ReturnType<typeof paymentDto>>;
+export interface AcquisitionPaymentsDto {
+  readonly purchasePrice: Wire<ReturnType<typeof priceDto>>;
+  readonly items: readonly AcquisitionPaymentDto[];
+}
+/** The requests of §27.2: a cost (without `documentId` and `taxClassificationId`, which are refused), a payment link, the reason of a void or unlink. */
+export type AcquisitionCostInputDto = Omit<z.input<typeof acquisitionCostBody>, 'documentId' | 'taxClassificationId'>;
+export type AcquisitionPaymentInputDto = z.input<typeof acquisitionPaymentBody>;
+export type AcquisitionReasonInputDto = z.input<typeof reasonBody>;
+/** A land/building allocation (§27.3) and `GET …/land-building-allocations` with `current` and the history. */
+export type LandBuildingAllocationDto = Wire<ReturnType<typeof toLandBuildingAllocationDto>>;
+export interface LandBuildingAllocationsDto {
+  readonly current: LandBuildingAllocationDto | null;
+  readonly items: readonly LandBuildingAllocationDto[];
+}
+export type LandBuildingAllocationInputDto = Omit<z.input<typeof allocationBody>, 'documentIds'>;
+/** `GET /acquisitions/{id}/owner-allocation` (§27.4). */
+export type OwnerAllocationDto = Wire<ReturnType<typeof ownerAllocationDto>>;
 /** `GET /rent-reconciliations/months/{month}` (api-design.md §37.8): every rent term of a month, open terms first. */
 export type MonthTermsDto = Wire<ReturnType<typeof toMonthTermsDto>>;
 /** `GET /rent-reconciliations/tenants/{mreTenantId}/history` (api-design.md §37.10 rule 4): a Tenant's every term, newest first. */

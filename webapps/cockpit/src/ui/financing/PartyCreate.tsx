@@ -16,7 +16,7 @@ import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from '.
  * submits the Loan.
  */
 
-export type PartyRole = 'Kreditgeber' | 'Darlehensnehmer';
+export type PartyRole = 'Kreditgeber' | 'Darlehensnehmer' | 'Käufer';
 
 type Control = 'type' | 'name';
 
