@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { REALM_A } from '../transactions/fixtures.test-support';
+import { PROPERTY, REALM_A } from '../transactions/fixtures.test-support';
 import { contentDispositionFilename, createDeClient } from './client';
 import { ApiError, CLIENT_CODES } from './errors';
-import { downloadKassenbuch } from './exports';
+import { downloadKassenbuch, downloadPropertyExport, PROPERTY_EXPORT_FALLBACK_FILENAME } from './exports';
 import { countingTokens, envelope, json, scriptedFetch, type Call } from './fetch.test-support';
 import { USED_ROUTES } from '../gate/backend-pin';
 
@@ -124,22 +124,69 @@ describe('contentDispositionFilename', () => {
 /** The inventory route a call reached: its path matched against the `:parameter` templates of `USED_ROUTES`. */
 function routeOf(call: Pick<Call, 'url' | 'method'>): string | undefined {
   const path = new URL(call.url, 'https://cockpit.internal').pathname;
-  const used = USED_ROUTES.find(([method, template]) => method === call.method && template === path);
+  const used = USED_ROUTES.find(([method, template]) => method === call.method && new RegExp(`^${template.replace(/:[A-Za-z]+/g, '[^/]+')}$`).test(path));
   return used === undefined ? undefined : `${used[0]} ${used[1]}`;
 }
 
-describe('integration gate: the Kassenbuch download calls only the export route of the pinned inventory', () => {
-  it('both dialects reach GET /api/v1/exports/transactions.csv, the one export route of USED_ROUTES', async () => {
-    const { fetch, calls } = scriptedFetch(csv(CSV_HEAD), csv(CSV_HEAD));
-    await downloadKassenbuch(client(fetch), { current: 'true' }, 'rfc4180');
-    await downloadKassenbuch(client(fetch), { current: 'true' }, 'excel-de');
-    expect(calls.map(routeOf)).toEqual(['GET /api/v1/exports/transactions.csv', 'GET /api/v1/exports/transactions.csv']);
-    const exports = USED_ROUTES.filter(([, path]) => path.startsWith('/api/v1/exports') || path.endsWith('/export.json'));
-    expect(exports).toEqual([['GET', '/api/v1/exports/transactions.csv']]);
+const PROPERTY_EXPORT_ROUTE = 'GET /api/v1/property-references/:propertyReferenceId/export.json';
+
+/** A `200` of the property route as §58S sends it (`objekt-<id>-<day>.json`, `no-store`). */
+function propertyFile(headers: Record<string, string> = { 'content-disposition': `attachment; filename="objekt-${PROPERTY}-2026-12-25.json"` }): Response {
+  return new Response('{"exportFormat":"vermieter-cockpit.property-export","exportFormatVersion":1}', {
+    status: 200,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers },
+  });
+}
+
+describe('downloadPropertyExport (§58S; decision of 2026-12-25, point 3)', () => {
+  it('sends token and organizationid to the property route, no query; reads the file under the server’s name', async () => {
+    const { fetch, calls } = scriptedFetch(propertyFile());
+    const file = await downloadPropertyExport(client(fetch), PROPERTY);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.method).toBe('GET');
+    expect(calls[0]?.url).toBe(`/api/v1/property-references/${PROPERTY}/export.json`);
+    expect(calls[0]?.headers.get('authorization')).toBe('Bearer token-1');
+    expect(calls[0]?.headers.get('organizationid')).toBe(REALM_A);
+    expect(calls[0]?.headers.get('accept')).toBe('application/json, application/json');
+    expect(file.filename).toBe(`objekt-${PROPERTY}-2026-12-25.json`);
+    expect(await file.blob.text()).toContain('vermieter-cockpit.property-export');
   });
 
-  it('counter-check: the property export and another method are not used routes', () => {
-    expect(routeOf({ url: '/api/v1/property-references/1c9a3d2f-4e5b-4c6d-9e7f-8091a2b3c4d5/export.json', method: 'GET' })).toBeUndefined();
+  it('without Content-Disposition: the fixed name, which carries no personal data', async () => {
+    const { fetch } = scriptedFetch(propertyFile({}));
+    expect((await downloadPropertyExport(client(fetch), PROPERTY)).filename).toBe(PROPERTY_EXPORT_FALLBACK_FILENAME);
+    expect(PROPERTY_EXPORT_FALLBACK_FILENAME).toBe('objekt-export.json');
+  });
+
+  it('a refusal is the backend’s ApiError: 404 for an unknown reference, 409 EXPORT_TOO_LARGE above the limit', async () => {
+    const { fetch } = scriptedFetch(envelope(404, 'NOT_FOUND'), envelope(409, 'CONFLICT', { reason: 'EXPORT_TOO_LARGE', total: 5001, limit: 5000 }));
+    await expect(downloadPropertyExport(client(fetch), PROPERTY)).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+    await expect(downloadPropertyExport(client(fetch), PROPERTY)).rejects.toMatchObject({ status: 409, details: { reason: 'EXPORT_TOO_LARGE' } });
+  });
+
+  it('a 200 that is not JSON is never offered as the file', async () => {
+    const { fetch } = scriptedFetch(new Response('<html></html>', { status: 200, headers: { 'content-type': 'text/html' } }));
+    await expect(downloadPropertyExport(client(fetch), PROPERTY)).rejects.toMatchObject({ code: CLIENT_CODES.unexpected });
+  });
+});
+
+describe('integration gate: the downloads call only the export routes of the pinned inventory', () => {
+  it('both dialects and the property export reach their routes, the two export routes of USED_ROUTES', async () => {
+    const { fetch, calls } = scriptedFetch(csv(CSV_HEAD), csv(CSV_HEAD), propertyFile());
+    await downloadKassenbuch(client(fetch), { current: 'true' }, 'rfc4180');
+    await downloadKassenbuch(client(fetch), { current: 'true' }, 'excel-de');
+    await downloadPropertyExport(client(fetch), PROPERTY);
+    expect(calls.map(routeOf)).toEqual(['GET /api/v1/exports/transactions.csv', 'GET /api/v1/exports/transactions.csv', PROPERTY_EXPORT_ROUTE]);
+    const exports = USED_ROUTES.filter(([, path]) => path.startsWith('/api/v1/exports') || path.endsWith('/export.json'));
+    expect(exports).toEqual([
+      ['GET', '/api/v1/exports/transactions.csv'],
+      ['GET', '/api/v1/property-references/:propertyReferenceId/export.json'],
+    ]);
+  });
+
+  it('counter-check: another method and another path are not used routes', () => {
+    expect(routeOf({ url: `/api/v1/property-references/${PROPERTY}/export.json`, method: 'POST' })).toBeUndefined();
+    expect(routeOf({ url: `/api/v1/property-references/${PROPERTY}/export.csv`, method: 'GET' })).toBeUndefined();
     expect(routeOf({ url: '/api/v1/exports/transactions.csv', method: 'POST' })).toBeUndefined();
   });
 });
