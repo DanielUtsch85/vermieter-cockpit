@@ -191,6 +191,18 @@ describe('the commands (rules 7 and 10, test 9; mutations 1 and 9)', () => {
     expect(sent(calls, cmd(`costs/${COST}/void`))).toEqual([{ ifMatch: '"1"', key: null, body: { reason: 'Doppelt erfasst' } }]);
   });
 
+  it('an unlinked payment stays readable and offers no „Lösen“', async () => {
+    await tab(
+      reads({
+        payments: paymentsOf([
+          payment({ counting: false, notCountingReason: 'UNLINKED', unlinkedAt: '2026-04-03T09:00:00.000Z', unlinkReason: 'Falsche Buchung' }),
+        ]),
+      }),
+    );
+    expect(screen.getByText(`Buchung ${TX.slice(0, 8)}`)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Lösen' })).toBeNull();
+  });
+
   it('„Lösen“: If-Match from the payment and the reason; a 200 without a change says „Bereits so erfasst.“', async () => {
     const { calls } = await tab({
       ...reads({ payments: paymentsOf([payment({ version: 4 })]) }),
