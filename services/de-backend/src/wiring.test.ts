@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AccessError, type PrincipalVerifier } from './application/index.js';
-import { cachingPrincipalVerifier } from './wiring.js';
+import { MreClientError, type MreClient } from './integrations/mre/index.js';
+import { cachingPrincipalVerifier, mrePrincipalVerifier } from './wiring.js';
 
 /** Issue #161: the bounded verification cache in front of MRE. */
 describe('cachingPrincipalVerifier', () => {
@@ -118,5 +119,37 @@ describe('cachingPrincipalVerifier', () => {
     expect(calls).toHaveLength(3);
     await verify(b, 'r');
     expect(calls).toHaveLength(4);
+  });
+});
+
+/** VC-X-10 (api-design.md §93A rule 6 (a), test 5a): the reason of a foreign Realm travels to the AccessError, no other. */
+describe('mrePrincipalVerifier carries the reason FOREIGN_REALM', () => {
+  const bearer = (payload: object) => `Bearer h.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.s`;
+  const client = (fail?: MreClientError) =>
+    ({
+      listRealms: async () => {
+        if (fail !== undefined) throw fail;
+        return [{ mreRealmId: 'realm-a', name: 'A', members: [{ email: 'anna@example.com', role: 'administrator' }] }];
+      },
+    }) as unknown as MreClient;
+  const rejection = async (verify: PrincipalVerifier, header: string, realm: string | undefined) =>
+    (await verify(header, realm).catch((error: unknown) => error)) as AccessError;
+  const anna = bearer({ account: { email: 'anna@example.com' } });
+
+  it('a foreign Realm is FORBIDDEN with the reason', async () => {
+    expect(await rejection(mrePrincipalVerifier(client()), anna, 'realm-b')).toMatchObject({ code: 'FORBIDDEN', reason: 'FOREIGN_REALM' });
+  });
+
+  it('no Realm, MRE FORBIDDEN, a non-landlord token and a 401 carry no reason', async () => {
+    for (const [verify, header, realm] of [
+      [mrePrincipalVerifier(client()), anna, undefined],
+      [mrePrincipalVerifier(client(new MreClientError('FORBIDDEN', 'x'))), anna, 'realm-a'],
+      [mrePrincipalVerifier(client()), bearer({ sub: 'service' }), 'realm-a'],
+      [mrePrincipalVerifier(client()), 'Bearer nope', 'realm-a'],
+    ] as const) {
+      const error = await rejection(verify, header, realm);
+      expect(error).toBeInstanceOf(AccessError);
+      expect(error.reason).toBeUndefined();
+    }
   });
 });

@@ -2,6 +2,7 @@ import type { ErrorRequestHandler, Response } from 'express';
 import type { AccessError } from '../application/index.js';
 import { access, answerFor, type ErrorAnswer } from './error-answers.js';
 import { sendError } from './error-envelope.js';
+import { logUnhandled } from './request-log.js';
 import { NO_QUERY, readQuery, refuseQuery } from './validation.js';
 
 export { sendError };
@@ -38,5 +39,7 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, req, res, _nex
     sendAnswer(res, answer);
     return;
   }
+  // §93A rule 4: logged by name, code and frames only; the answer stays as it was.
+  logUnhandled(res, error);
   sendError(res, 500, 'INTERNAL_ERROR', 'Internal error.');
 };

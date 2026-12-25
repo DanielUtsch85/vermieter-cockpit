@@ -63,7 +63,8 @@ export function mrePrincipalVerifier(client: MreClient): PrincipalVerifier {
     } catch (error) {
       if (error instanceof MreAuthError) {
         const code = error.code === 'UNAUTHENTICATED' ? 'UNAUTHENTICATED' : error.code === 'NOT_A_REALM_MEMBER' ? 'FORBIDDEN' : 'AUTH_UNAVAILABLE';
-        throw new AccessError(code, error.message);
+        // §93A rule 6 (a): the reason travels with the FORBIDDEN of a foreign Realm only.
+        throw new AccessError(code, error.message, code === 'FORBIDDEN' ? error.reason : undefined);
       }
       throw error;
     }

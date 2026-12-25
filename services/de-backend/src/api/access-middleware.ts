@@ -22,10 +22,25 @@ export function requireDeAccess(verify: PrincipalVerifier): RequestHandler {
         next();
       })
       .catch((error: unknown) => {
+        // §93A rule 6 (a): the outcome that counts as a failed sign-in, for the rate limit only (never in the body).
+        const failure = signInFailure(error);
+        if (failure !== undefined) res.locals[SIGN_IN_FAILURE] = failure;
         // Anything that is not a recognised access outcome fails closed as 503.
         sendAccessError(res, error instanceof AccessError ? error.code : 'AUTH_UNAVAILABLE');
       });
   };
+}
+
+/** Where `requireDeAccess` leaves a failed sign-in for the rate limit (api-design.md §93A rule 6 (a)). */
+export const SIGN_IN_FAILURE = 'signInFailure';
+
+/** A `401`, or the `403` of a foreign Realm (Entscheidung des Projektinhabers, 2026-12-25, question 2); nothing else. */
+export type SignInFailure = 'UNAUTHENTICATED' | 'FOREIGN_REALM';
+
+function signInFailure(error: unknown): SignInFailure | undefined {
+  if (!(error instanceof AccessError)) return undefined;
+  if (error.code === 'UNAUTHENTICATED') return 'UNAUTHENTICATED';
+  return error.code === 'FORBIDDEN' && error.reason === 'FOREIGN_REALM' ? 'FOREIGN_REALM' : undefined;
 }
 
 /** The principal `requireDeAccess` stored for this request; only called behind that middleware. */
