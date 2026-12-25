@@ -95,7 +95,8 @@ test('Erwerbe: create, ownership change, confirm; cost and price payment; alloca
   await expect(page.getByRole('article', { name: 'Aktuelle Aufteilung von Boden und Gebäude', exact: true })).toContainText('40.000,00');
   await enterAllocation(page, '50000,00', '150000,00');
   await expect(page.getByRole('article', { name: 'Aktuelle Aufteilung von Boden und Gebäude', exact: true })).toContainText('50.000,00');
-  await expect(page.getByRole('list', { name: 'Frühere Aufteilungen', exact: true }).getByRole('listitem')).toHaveCount(1);
+  // Only the list's own items: each card holds a nested list „Hinweise“ whose items getByRole('listitem') would count too.
+  await expect(page.getByRole('list', { name: 'Frühere Aufteilungen', exact: true }).locator(':scope > li')).toHaveCount(1);
   await expectNoSideScroll(page, 'the tab „Aufteilung“ with its history');
 
   // The split per owner: the buyer carries everything, confirmed, no preview label; the table scrolls in its own box.
