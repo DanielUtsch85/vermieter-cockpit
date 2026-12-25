@@ -40,7 +40,7 @@ test('WEG: create, membership, plan; Hausgeld by proposal; statement with compar
   const E = s.realmE.id;
   await page.goto(realmPath(E, 'weg'));
   await signIn(page, s.admin);
-  await expect(page.getByRole('navigation').getByRole('link', { name: 'WEG', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: 'WEG', exact: true })).toBeVisible();
 
   // The WEG.
   await page.getByRole('link', { name: 'WEG anlegen', exact: true }).click();
