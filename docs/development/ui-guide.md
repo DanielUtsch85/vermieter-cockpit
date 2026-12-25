@@ -491,6 +491,21 @@ Die Texte gelten, sobald das Cockpit die Steuerjahressicht und die 15 %-Prüfung
 - **`PREDECESSOR_CLASSIFIED`** (an einer Position einer berichtigten Jahresabrechnung, auch in der Liste von `WEG_HAUSGELD_MAINTENANCE_NOT_COUNTED`): „Diese Jahresabrechnung ersetzt eine frühere Fassung, deren Positionen schon eingeordnet waren; DE übernimmt diese Einordnung nicht. Ordnen Sie die Position in dieser Fassung erneut ein.“ Mit Link auf die frühere Fassung (`details.statementId`).
 - **Vorwarnung `ANSCHAFFUNGSNAHE_APPROACHING_THRESHOLD`** (Information, ab 12 %; angeglichen an `note`, api-design §58M Amendment Punkt 16): „Die Instandhaltungskosten seit dem Erwerb liegen bei {percentOfBasis} % der Vergleichsbasis; bis zur Grenze von 15 % fehlen noch {remainingToThreshold}, der Zeitraum endet am {windowUntil}. Liegen sie in diesem Zeitraum über 15 %, werden alle Instandhaltungskosten des Zeitraums, auch der aus dem Hausgeld gezahlte Anteil, zu anschaffungsnahen Herstellungskosten: der Abzug in schon veranlagten Jahren wird nach § 175 Abs. 1 S. 1 Nr. 2 AO rückgängig gemacht, und die AfA der Folgejahre wird neu berechnet.“ Ist `percentOfBasisUpper` gesetzt und verschieden, steht „{percentOfBasis} bis {percentOfBasisUpper} %“. Keine Zahl ändert sich durch die Vorwarnung.
 
+### 6.12 Erwerbe und Eigentum
+
+Ergänzt §6.7 (Eigentum, Erwerb) für den P1-Bereich „Erwerbe“.
+
+**Wie gebaut (vorgeschlagen, api-design §27–§28, Ergänzung vom 2026-12-25, VC-X-128; gilt mit dem Go des Projektinhabers auf dem Spec-PR):**
+
+- Liste der Erwerbe mit Objekt, Käufern, Vertrag vom, Übergang, erworbenem Anteil, Kaufpreis und Status; Filter in der Adresse; stornierte Erwerbe nur auf Wunsch. „Erwerb anlegen“ mit Objekt, Kaufpreis, Anteil, Daten, Käufern (nur aktive Personen, „Person anlegen“ daneben) und Verkäufern; Kaufpreis, Anteil, Daten und Beteiligte sind danach fest, ein falscher Entwurf wird storniert und neu angelegt.
+- Detail mit den Tabs Überblick, Eigentum, Kosten und Zahlungen, Aufteilung, Verteilung je Eigentümer. Im Überblick „Eigentum ab“ und das Aufteilungsregime so, wie das Backend sie liefert; „Finanziert durch“ verlinkt die Darlehen, die Steuerbestätigung einer Zuordnung bleibt in „Finanzierung“.
+- „Übergang erfassen“ nur ohne Datum, mit mindestens einer Quelle. „Bestätigen“ nennt jede Verletzung in Worten, mit Links; „Eigentum an den Übergang angleichen“ nur, wo es greift. „Stornieren“ nur als Entwurf, mit Pflichtgrund.
+- Eigentum: „Eigentumswechsel erfassen“ am Tag des Übergangs mit dem Erwerb, die Zeilen der Verkäufer vom Vortag zum Beenden vorgeschlagen, die Anteile der Käufer eingegeben, nie berechnet. Eigentum eines Objekts mit Stichtag in der Adresse und getrennter Historie.
+- Kosten und Zahlungen: der Kaufpreis als erste Zeile, dann die Kosten; bezahlt und Zahlungsstand vom Backend. „Zahlung verknüpfen“ wählt eine bestehende Buchung des Objekts; eine korrigierte Buchung zählt nicht und verlinkt ihre Ersatzbuchung. Nie „als bezahlt markieren“.
+- Aufteilung: „Neue Aufteilung erfassen“ ersetzt die aktuelle (supersedes), mit Vergleich und Begründung; das Cockpit rechnet keine Summe nach. Hinweise nach § 6f EStG nur als Information, nie in Fehlerfarbe; ersetzte Aufteilungen bleiben lesbar.
+- Verteilung je Eigentümer wie geliefert; „Vorläufig“ beschriftet, solange der Erwerb nicht bestätigt ist.
+- Befehle wie in Schritt F4 der Finanzierung (Rückfrage, If-Match, 412 behält den Entwurf, Pflichtgrund beim Stornieren, Ungültigsetzen und Lösen). Nie „Löschen“. Keine AfA, keine steuerliche Einordnung der Kosten, keine 15 %-Prüfung in diesem Bereich.
+
 ## 7. Client-Architektur und Authentifizierung
 
 ### 7.1 Framework und Module
