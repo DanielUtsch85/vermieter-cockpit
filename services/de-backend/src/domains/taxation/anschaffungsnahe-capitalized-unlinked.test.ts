@@ -54,6 +54,7 @@ const RAISE = source('RAISE', '2027-05-20', '24000.00', { treatment: 'CAPITALIZE
 const PAINT = source('PAINT', '2027-06-10', '10000.00', { treatment: 'DEDUCTIBLE', ...performedIn });
 const check = (sources: CheckSource[]) =>
   checkAnschaffungsnahe({ acquisition, costs, allocation, sources, statements: [], today: day('2029-08-01') }, TAX_RULES);
+/** Every list of today's check (the raise is in none of them on main). */
 const listedIds = (c: ReturnType<typeof check>) =>
   [...c.sources, ...c.excluded, ...c.unclassified, ...c.undetermined, ...c.outsideSearchRange].map((e) => e.sourceId);
 
@@ -68,9 +69,14 @@ describe('a capitalised source in the window without a link to the Acquisition (
     expect([c.status, c.sum.amount]).toEqual(['ABOVE_THRESHOLD', '34000.00']);
   });
 
-  it.fails('expected (#619): unlinked, the raise is listed in the check and keeps the result open (final false)', () => {
-    const c = check([RAISE, PAINT]);
-    expect(listedIds(c)).toContain('RAISE');
+  it.fails('expected (#619, edge case 1 of the spec): listed in unlinkedCapitalized, only in the upper bound, NOT_COMPUTABLE and not final', () => {
+    // The fields are new (spec rules 2, 3, 5), so they are read through a wider type until the code PR.
+    const c = check([RAISE, PAINT]) as ReturnType<typeof check> & {
+      readonly unlinkedCapitalized?: readonly { readonly sourceId: string; readonly reason?: string }[];
+    };
+    expect(c.unlinkedCapitalized?.map((e) => [e.sourceId, e.reason])).toEqual([['RAISE', 'CAPITALIZED_NOT_LINKED']]);
+    expect([c.sum.amount, c.sumUpper.amount]).toEqual(['10000.00', '34000.00']);
+    expect([c.status, c.notComputableReason as string | null]).toEqual(['NOT_COMPUTABLE', 'CAPITALIZED_NOT_LINKED']);
     expect(c.final).toBe(false);
   });
 });
