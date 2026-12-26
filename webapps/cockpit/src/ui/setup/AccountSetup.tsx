@@ -10,7 +10,7 @@ import { describeFieldError } from '../error-text';
 import { Link } from '../Link';
 import { PageTitle } from '../PageTitle';
 import { buttonClass, ErrorState, isRetryable, LoadingState, Notice, ReadProblem, secondaryButtonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { transactionKeys } from '../transactions/TransactionsArea';
 import { accountStatusLabel } from '../transactions/labels';
 import { ACCOUNT_PROBLEM_TEXTS, accountRefusalText } from './setup-labels';

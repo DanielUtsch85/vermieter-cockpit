@@ -4,11 +4,11 @@ import type { FieldError } from '../../api/errors';
 import type { CreateWegInputDto, WegDto } from '../../api/wegs';
 import { checkCreateWeg, EMPTY_WEG_FORM, type WegForm, type WegProblem } from '../../weg/weg-draft';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
-import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from '../financing/form-parts';
+import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from '../forms/form-parts';
 import { Link } from '../Link';
 import { PageTitle } from '../PageTitle';
 import { buttonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { conflictReason, financialYearText, MONTHS, WEG_PROBLEM_TEXTS, wegRefusalText } from './weg-labels';
 import { choosableParties, partyText, type WegNames } from './names';
 

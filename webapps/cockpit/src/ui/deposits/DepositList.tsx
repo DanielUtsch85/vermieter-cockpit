@@ -17,7 +17,7 @@ import { MoneyText } from '../format';
 import { Link } from '../Link';
 import type { Loadable } from '../RealmChoice';
 import { buttonClass, LoadingState, Notice, ReadProblem } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { DEPOSIT_STATE_CODES, DEPOSIT_STATUS_CODES, depositRowState, depositStateLabel, depositStatusLabel } from './deposit-labels';
 import { depositAccounts, tenantText, type DepositNames } from './names';
 

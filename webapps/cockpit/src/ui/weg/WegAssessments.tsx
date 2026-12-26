@@ -13,8 +13,8 @@ import type { Read, VoidWegInputDto, WegDto, WegMembershipDto } from '../../api/
 import { assessmentFormOf, EMPTY_ASSESSMENT_FORM, usesFormOf } from '../../weg/assessment-draft';
 import { versionMoved } from '../../weg/weg-draft';
 import { Badge } from '../Badge';
-import { VoidAction } from '../financing/command-parts';
-import { DataRow, OptionalText, TextList } from '../financing/form-parts';
+import { VoidAction } from '../forms/command-parts';
+import { DataRow, OptionalText, TextList } from '../forms/form-parts';
 import { DateText, MoneyText } from '../format';
 import { Link } from '../Link';
 import { LoadingState, Notice, ReadProblem, secondaryButtonClass } from '../states';

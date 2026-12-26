@@ -22,10 +22,10 @@ import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
 import { Link } from '../Link';
 import type { Loadable } from '../RealmChoice';
 import { buttonClass, Notice, secondaryButtonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
-import { CommandAnswer, useF4Command, VoidAction, type RefusalHrefs } from './command-parts';
-import { closingReasonText, F4_FIELD_TEXTS, LOAN_PROBLEM_TEXTS } from './financing-labels';
-import { boundFieldErrors, FormField } from './form-parts';
+import { inputClass } from '../forms/input-class';
+import { CommandAnswer, useF4Command, VoidAction, type RefusalHrefs } from '../forms/command-parts';
+import { closingReasonText, F4_FIELD_TEXTS, LOAN_PROBLEM_TEXTS, financingRefusalText } from './financing-labels';
+import { boundFieldErrors, FormField } from '../forms/form-parts';
 import { partiesOf, partyName, type FinancingNames } from './names';
 
 /**
@@ -110,6 +110,7 @@ export function LoanActions(props: {
       )}
       {panel === undefined && (
         <VoidAction
+          refusalText={financingRefusalText}
           id="darlehen-ungueltig"
           title="Darlehen ungültig setzen?"
           warning={<p>Ein ungültiges Darlehen zählt nirgends mehr. Es lässt sich nicht zurücknehmen.</p>}
@@ -263,7 +264,7 @@ function AmendPanel(props: {
       <h3 id="korrektur-titel" className="font-semibold">
         Korrigieren
       </h3>
-      <CommandAnswer stage={command.stage} what="Nicht korrigiert" hrefs={props.hrefs} onReload={props.onSettled} />
+      <CommandAnswer refusalText={financingRefusalText} stage={command.stage} what="Nicht korrigiert" hrefs={props.hrefs} onReload={props.onSettled} />
       {nothing && (
         <div role="status">
           <Notice tone="info">Nichts geändert.</Notice>
@@ -426,7 +427,7 @@ function ClosePanel(props: {
       <h3 id="abschluss-titel" className="font-semibold">
         Darlehen abschließen
       </h3>
-      <CommandAnswer stage={command.stage} what="Nicht abgeschlossen" hrefs={props.hrefs} onReload={props.onSettled} />
+      <CommandAnswer refusalText={financingRefusalText} stage={command.stage} what="Nicht abgeschlossen" hrefs={props.hrefs} onReload={props.onSettled} />
       <fieldset disabled={command.sending} className="flex min-w-0 flex-col gap-4">
         <FormField
           id="abschluss-tag"

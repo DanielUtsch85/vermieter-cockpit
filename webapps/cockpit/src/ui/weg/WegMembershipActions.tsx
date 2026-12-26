@@ -4,10 +4,10 @@ import type { AmendWegMembershipInputDto, EndWegMembershipInputDto, WegDto, WegM
 import { meaText } from '../../weg/mea';
 import { checkAmendMembership, checkEndMembership, membershipAmendFormOf, versionMoved, type MembershipAmendForm } from '../../weg/weg-draft';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
-import { CommandAnswer, useF4Command, VoidAction } from '../financing/command-parts';
-import { boundFieldErrors, FormField, TextList } from '../financing/form-parts';
+import { CommandAnswer, useF4Command, VoidAction } from '../forms/command-parts';
+import { boundFieldErrors, FormField, TextList } from '../forms/form-parts';
 import { Notice, secondaryButtonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { dayText, END_PROBLEM_TEXTS, MEMBERSHIP_AMEND_PROBLEM_TEXTS, NOT_AMENDABLE_TEXT, wegRefusalText } from './weg-labels';
 import { WegRefusalLinks, type WegHrefs } from './WegLinks';
 import { PanelButtons, SourcesAndNotes, untilText, type MembershipCommands } from './WegMemberships';
