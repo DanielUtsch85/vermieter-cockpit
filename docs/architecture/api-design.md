@@ -3125,11 +3125,11 @@ Code PR #599, backend only, no migration, no new dependency. Paths relative to `
   4. The process lines go to stdout, the error ones too (`level: "error"`); before, `console.error` wrote them to stderr. Rule 12 allows stderr only for a crash before the logger exists.
 ---
 
-# 93C. A Healthcheck of the `pdfgenerator` that Covers Chromium (VC-X-95, specified: no migration)
+# 93C. A Healthcheck of the `pdfgenerator` that Covers Chromium (VC-X-95, decided: no migration)
 
-**Status:** **specified, open questions pending.** The project owner deferred VC-X-95 on 2026-12-25 until after „Erwerbe“ and VC-X-10, and on the same day gave the go for this spec (chat, „Go für alle vier“, point 3 of the list put to him). No code yet; the open questions at the end are his.
+**Status:** **decided.** The project owner deferred VC-X-95 on 2026-12-25 until after „Erwerbe“ and VC-X-10, and on the same day gave the go for this spec (chat, „Go für alle vier“, point 3 of the list put to him). He decided the open questions on 2026-12-26 (section „Decided“ at the end): all as proposed except question 5, and gave the start go for the code pull request after this spec is merged. No code yet.
 
-**What it amends:** the compose definition of the `pdfgenerator` (`docker-compose.yml`) gets a healthcheck, which the service does not have today. Through it, `docker compose up --wait` (CI and `scripts/ops/update.sh`) and the service check of `update.sh` (step 6) also see whether Chromium runs in the `pdfgenerator`. `betrieb.md` §9.6.1 and §9.6.2 lose the manual log check after every update, or keep it as a fallback (question 5). The CI job `compose-smoke` gets a test for it.
+**What it amends:** the compose definition of the `pdfgenerator` (`docker-compose.yml`) gets a healthcheck, which the service does not have today. Through it, `docker compose up --wait` (CI and `scripts/ops/update.sh`) and the service check of `update.sh` (step 6) also see whether Chromium runs in the `pdfgenerator`. `betrieb.md` §9.6.1 keeps the manual log check after every update until the first update on the Mac mini with the healthcheck has run, and loses it then (question 5, decided); §9.6.2 says what the script now sees. The CI job `compose-smoke` gets a test for it.
 
 **Unchanged guarantees:**
 - The `pdfgenerator` image stays as it is: the overlay `deploy/mre-pdfgenerator` (FROM the pinned image of 479d0ad, only patched files) is not changed by the proposal. An overlay change is only an alternative in question 1 and would need the owner's decision. MRE stays on 479d0ad (VC-X-06).
@@ -3161,7 +3161,7 @@ Code PR #599, backend only, no migration, no new dependency. Paths relative to `
 4. **Update and status:** `update.sh` needs no new line: `compose up -d --build --wait` fails when the `pdfgenerator` turns unhealthy, and step 6 already reports every service that is not `running` with health `healthy` or empty. An update after which Chromium does not start therefore ends as „Start nach dem Update fehlgeschlagen“ and prints the way back of §9.6.2 (question 3). `update.sh --status` shows the service as „nicht in Ordnung“ while it is unhealthy.
 5. **Backup and restore stay:** `backup.sh` reads the volumes through `docker compose exec`, which works on an unhealthy container; restore step 7 of §6 starts the service alone with `--no-deps` and does not wait for its health. A backup must run even when PDFs do not.
 6. **No restart on unhealthy:** Docker Compose does not restart an unhealthy container; the check is a signal for `--wait`, `update.sh` and `docker compose ps`, not a repair (question 7). The remedy stays the owner's: read the log, then `docker compose restart pdfgenerator`; under the Mac mini's VM see §9.6.1 (Rosetta).
-7. **Documents:** §9.6.1 replaces the bullet „Nach jedem Update prüfen …“ by a sentence on the healthcheck and what it proves (question 5); §9.6.2 replaces „Die Prüfung aus Abschnitt 9.6.1 … macht das Skript nicht“ by what `--wait` and step 6 now see; the compose comment above the service names VC-X-95 and this section.
+7. **Documents:** §9.6.1 keeps the bullet „Nach jedem Update prüfen …“ and adds a sentence on the healthcheck and what it proves; once the first update on the Mac mini with the healthcheck has run, the bullet is replaced by the sentence on what to read in the log when the service is unhealthy (question 5, decided 2026-12-26; the code pull request adds that step as a follow-up row in the backlog); §9.6.2 replaces „Die Prüfung aus Abschnitt 9.6.1 … macht das Skript nicht“ by what `--wait` and step 6 now see; the compose comment above the service names VC-X-95 and this section.
 
 ### Edge cases (proposal)
 
@@ -3202,7 +3202,7 @@ None.
 
 ### Release note
 
-„Der `pdfgenerator` meldet jetzt `unhealthy`, wenn sein Chromium nicht läuft. `docker compose up --wait` und `scripts/ops/update.sh` sehen das: Ein Update, nach dem Chromium nicht startet, gilt als fehlgeschlagen und zeigt den Weg zurück. Die Prüfung von Hand im Log nach jedem Update entfällt.“ (wording of the last sentence by question 5)
+„Der `pdfgenerator` meldet jetzt `unhealthy`, wenn sein Chromium nicht läuft. `docker compose up --wait` und `scripts/ops/update.sh` sehen das: Ein Update, nach dem Chromium nicht startet, gilt als fehlgeschlagen und zeigt den Weg zurück. Die Prüfung von Hand im Log nach jedem Update bleibt, bis das erste Update auf dem Mac mini mit dem Healthcheck durchgelaufen ist.“ (wording of the last sentence by question 5, decided 2026-12-26)
 
 ### Open questions
 
@@ -3227,6 +3227,39 @@ None.
 7. **Restart when unhealthy.**
    - **Proposal:** none (rule 6); Compose has no such function, and an automatic restart would hide a cause such as the VM's emulation.
    - **Alternative:** a small watcher service that restarts an unhealthy `pdfgenerator` (one more container with access to the Docker socket, which the project has avoided so far).
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-26)
+
+The project owner's words (chat, 2026-12-26), verbatim:
+
+> Entscheidung des Projektinhabers, 2026-12-26
+>
+> == #602 (VC-X-95, §93C Healthcheck pdfgenerator): wie vorgeschlagen, Abweichung bei Frage 5 ==
+> 1. Prüfung: Browserprozess läuft plus /health antwortet 200 (Vorschlag a).
+> 2. Zeiten: gemeinsamer Anker (5 s, 3 s, 30 Versuche, Startphase 10 s).
+> 3. Unhealthy nach Update: das Update gilt als fehlgeschlagen, update.sh nennt den Rückweg.
+> 4. depends_on unverändert.
+> 5. ABWEICHUNG: Die manuelle Log-Prüfung in betrieb.md §9.6.1 bleibt, bis das erste Update auf dem Mac mini mit dem Healthcheck durchgelaufen ist; danach wird sie durch den Satz ersetzt, was im Log zu lesen ist. Der Code-PR trägt das als Folgeaufgabe im Backlog ein.
+> 6. Negativtest in compose-smoke mit nicht vorhandenem CHROMIUM_BIN, wie vorgeschlagen.
+> 7. Kein automatischer Neustart.
+> Start-Go für den Code-PR VC-X-95 nach Merge von #602.
+>
+> […]
+>
+> Merge aller drei nach Einarbeitung und „Gut zum Merge“ der Review-Session.
+> Reihenfolge der Code-PRs, wenn frei: VC-X-130, VC-X-95, dann Steuern Code-PR 1.
+
+Per question:
+
+1. **As proposed:** (a), the browser process the service launched runs, plus `/health` answers `200` (rule 1).
+2. **As proposed:** the shared anchor, 5 s interval, 3 s timeout, 30 retries, 10 s start period (rule 2).
+3. **As proposed:** an unhealthy `pdfgenerator` after an update makes the update fail; `update.sh` prints the way back (rule 4).
+4. **As proposed:** `depends_on` unchanged (`service_started`).
+5. **Differs from the proposal** (it is the alternative): the manual log check of `betrieb.md` §9.6.1 stays after every update until the first update on the Mac mini with the healthcheck has run; then it is replaced by the sentence on what to read in the log. The code pull request adds that replacement as a follow-up row in the backlog. Rule 7, the paragraph „What it amends“ and the release note are changed to match.
+6. **As proposed:** the negative test in `compose-smoke` with a `CHROMIUM_BIN` that does not exist.
+7. **As proposed:** no automatic restart (rule 6).
+
+Start go for the code pull request of VC-X-95 after this spec is merged; of the three code pull requests decided on that day it comes second, after VC-X-130 (§93B), when free.
 
 ---
 
