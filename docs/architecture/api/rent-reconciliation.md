@@ -268,6 +268,8 @@ Decision P4-D5 of `docs/development/phase-4-plan.md`, BR-RENT-006/007. Two deriv
 
 ## 37.3 Suggestions: suggest, confirm, reject (VC-4-03, implemented: migration 0031)
 
+**Amendment specified (VC-X-136, open questions pending):** a late rent and the month in the purpose text, [§37.14](#3714-a-late-rent-and-the-month-in-the-purpose-text-vc-x-136-specified-open-questions-pending-migration-depends-on-question-4).
+
 Decisions P4-D4 and P4-D5 of `docs/development/phase-4-plan.md`, BR-RENT-004. A suggestion is a stored `SUGGESTED` reconciliation: it never counts, never consumes cash and never changes MRE. A human confirms or rejects it. Confirmation runs the checks of §37.1 again, so a stale suggestion can never confirm wrong cash.
 
 - **Domain owner and authorization:** as §37.1.
@@ -2765,6 +2767,63 @@ Code PR (3): the Cockpit. No backend change but the client types (`client-contra
 14. **Tests:** client (`api/mre-tenant-lease.test.ts`), the counter (`api/open-tasks.test.ts`, and on the overview with the stateful fake in `durchstich-offene-aufgaben.test.tsx`: hidden at zero, one links the Tenant, two the list, a failed read shown), the pure preview (`rent/lease-change.test.ts`), and the components (`ui/tenants/lease-editor.test.tsx`: each dialog, the counts, the terms one by one, the `ConfirmStep`, `412` and „Neu laden“, the drift `Notice`, refusals with the same key for a retry, the termination sentence, an incomplete lease, „Geprüft“ with its `409`, and no name in any DE request). Mutations run, each red: the preview's range without its first month, a new key on every send, `409 NEWER_DRIFT` not read, the overview never linking the single Tenant, any `ETag` accepted, the termination sentence dropped, a `412` not read as a conflict, the drift `Notice` not kept, and the match taken from `reconciliationCount`; after the review of #508: `disabled={false}` put back (red), the `leaseTypeId` row dropped (red), the property left out of the line text (red); the send's own guard removed alone stays green, because the disabled button already stops the send (a second guard, kept on purpose).
 
 ---
+
+## 37.14 A late rent and the month in the purpose text (VC-X-136, specified, open questions pending: migration depends on question 4)
+
+**Status:** specified, open questions 1–5 with the project owner. No code until he has decided them and given the start go (Anweisung des Projektinhabers, 2026-12-26, Grundsatz 2). Reported in #615.
+
+**What it amends:** §37.3, step 3 ("The month in the purpose text", "`confidence`"). **Unchanged guarantees:** a suggestion is never authoritative and needs the user's confirm (§37.3); only exact amounts; the pairs already handled; the neighbouring months only for the uniqueness check, with one exception: rule 1 may suggest the term of the month before `from` when the purpose text names exactly that month (below); the walk in order from an anchor; Realm isolation; nothing is written to MRE by a suggestion.
+
+**The decided basis (verbatim):** „B2. #615 Mietabgleich. Vorgaben: Nennt der Verwendungszweck genau einen offenen Monat, gewinnt er, auch außerhalb des Fensters. Widerspricht der Text allen Treffern: kein Vorschlag. Nennt der Text keinen Monat und ist beim selben Mieter ein älterer Monat offen: höchstens MEDIUM mit Hinweis. Kein Bezug auf § 366 BGB in Texten oder Doku. Offene Fragen: welche Monatsschreibweisen erkannt werden, Verhalten bei zwei genannten Monaten.“ (Anweisung des Projektinhabers, 2026-12-26)
+
+**Reproduced (Grundsatz 1):** `services/de-backend/src/domains/rent-reconciliation/suggestion-late-payer.test.ts`, with `suggestPairs` directly. One Tenant with a known IBAN, January and February 2027 each open with 800.00 €, one payment of 800.00 € on 2 February 2027:
+
+| Purpose text | Today | Expected |
+|---|---|---|
+| empty | February, `HIGH` | February, at most `MEDIUM`, with a hint (January is open) |
+| „Miete Januar 2027“ | February, `HIGH` | January |
+
+The two expected rows are `it.fails` in that file: they pass while the wrong answer lasts. The code PR turns them into `it`.
+
+**As the code stands** (main `8f15712`, `domains/rent-reconciliation/suggestion.ts`):
+
+- A pair fits only inside the term's booking window (`bookingWindow`: the 15th of the month before to the last day of the month). For a payment on 2 February the January term is outside, so it is never a fit.
+- The month of the text is applied after the fits are built, and only to them (`kept.length === 0 … continue`). A text that names a month outside every fit's month is therefore ignored, and the other fits stand.
+- `confidence` is `HIGH` for every history fit, whatever else is open for the Tenant.
+
+**The rule (proposal):**
+
+1. **One named open month wins.** If the purpose text names exactly one month M (`monthsInText`, question 1), and the Transaction's available rent cash equals the open amount of a term of month M of a Tenant with whom the Transaction could fit by amount, the candidate's only fit is that term, also when the booking date lies outside M's booking window. "With whom it could fit" means a Tenant the Transaction fits by amount in some term of the run, or a history fit for its IBAN (question 3). Its `suggestionReason` is `EXACT_AMOUNT_PURPOSE_MONTH`; `confidence` as §37.3. Then the uniqueness check runs as today, so two candidates naming the same month still suggest nothing.
+2. **A text against every fit: no suggestion.** If the text names one or more months, and none of them is the month of a fit or an open term reachable by rule 1, the candidate gets no suggestion at all (today its fits stand). Its edges still block in the graph, so it does not make another pair unique.
+3. **No month named, an older month open: at most `MEDIUM`, with a hint.** If the text names no month and the suggested term's Tenant has an open term (open amount > 0) of an earlier month, inside the run or the month before `from` (question 5), the suggestion's `confidence` is `MEDIUM` even for a history fit, and it carries the hint `OLDER_TERM_OPEN` with that month (question 4). The walk in order is unchanged: it starts only where the month before is done, so this applies to it only for months further back.
+4. **No legal reference** in a text, a code or this document about which debt a payment settles.
+5. **The months read** stay those of §37.3 unless question 1 decides otherwise.
+
+**Edge cases (proposal):**
+
+- The named month is settled (open ≤ 0) or handled for this pair: rule 1 does not apply; rule 2 applies (the text names no open month), so no suggestion.
+- The named month's term has a different open amount (a partial payment): no exact fit, so rule 2, no suggestion; the user matches by hand.
+- The named month lies after the booking window (a payment far ahead): rule 1 applies as well, within the range of question 5.
+- **The month before `from` named** (`inWindow: false`), the case of #615 in a run for February alone: rule 1 applies, and its term **is** suggested (the one exception to „never suggested“ of §37.3). Without it, a run for February would leave the January rent of #615 without a suggestion. The month after `to` named: no suggestion; the candidate blocks (question 5 keeps rule 1 to the window and the month before `from`).
+- Two Tenants with the same open amount for the named month: not unique, nothing suggested (as today).
+
+**Effect on existing clients and tests:** answers of `POST /rent-reconciliations/suggest` change in the three cases above. Existing tests in `suggestion.test.ts` that expect `HIGH` with an older open month, or a suggestion against the text, change explicitly (listed in the code PR). A stored `SUGGESTED` reconciliation is not rewritten.
+
+**Tests the implementation needs:** the two `it.fails` cases as `it`; rule 1 with the named month inside and outside the window, with history and without; rule 1 with two candidates naming the same month (nothing); rule 1 with the named month as the month before `from` (`inWindow: false`, suggested) and as the month after `to` (not suggested); rule 2 with a text naming a settled month, a month without a term, a neighbouring month; rule 3 with and without history, with the older month settled (no cap), with the hint's month; the walk unchanged (the existing #125 cases); the hint in the DTO, the database (if question 4 takes a column) and the cockpit text.
+
+**Mutations (each alone, each turns a test red):** rule 1 only inside the window (today); rule 2 back to "text ignored"; rule 3 without the cap; the hint dropped; rule 1 taking a month the text names twice as two months; the `inWindow` filter left as it is (the month before `from` not suggested).
+
+**Migration:** none, unless question 4 takes a column (then the next free number at implementation).
+
+**Release note:** „Nennt der Verwendungszweck einer Mietzahlung genau einen offenen Monat, schlägt DE diesen Monat vor, auch wenn die Zahlung erst im Folgemonat kam. Ist bei demselben Mieter ein älterer Monat offen, ist der Vorschlag höchstens „mittel“ und nennt diesen Monat.“
+
+**Open questions:**
+
+1. **Which spellings of a month are read?** **Proposal:** those of §37.3 (`MM.YYYY`, `MM/YYYY`, `YYYY-MM`, a German month name with a four-digit year), plus `MM.YY` and `MM/YY` with a two-digit year from 20 to 99 read as 20YY. A name without a year stays unread (first names), a full date stays unread (execution date). **Alternatives:** (a) unchanged; (b) also a German month name without a year, the year taken from the booking date (wrong around the year's end, and `Jan`, `August` are names).
+2. **Two months named.** **Proposal:** a text naming two or more months never picks one: if exactly one of them is the month of a fit (or an open term reachable by rule 1), that one is taken, as today's rule keeps the fits whose month is named; if more than one is, nothing is suggested for the candidate; if none, rule 2. **Alternatives:** (a) two named months always mean "no suggestion" (simpler; also drops „Miete Februar 2027, Nachzahlung Januar 2027“ where only one fits); (b) the earliest named open month wins.
+3. **Which Tenant rule 1 may reach.** **Proposal:** only a Tenant the Transaction already fits by amount in some term of the run, or whose IBAN history names the Transaction's IBAN. **Alternative:** any Tenant of the Realm with that open amount in month M (wider; more chances for a wrong Tenant).
+4. **How the hint is carried.** **Proposal:** a nullable column `suggestion_hint` on the reconciliation (code `OLDER_TERM_OPEN`) and `olderOpenTerm` (the term key) in the DTO; the cockpit shows „Beim selben Mieter ist ein älterer Monat offen: {Monat}.“ (a ui-guide line, which needs the owner's go). Needs a migration. **Alternative:** no stored hint; the cockpit derives it from the month overview (§37.8) on display (no migration, but the suggestion alone does not say why it is `MEDIUM`).
+5. **How far back an older month counts, and how far rule 1 reaches.** **Proposal:** the months of the run's window and the month before `from` (as the neighbouring months today), for both; rule 1 suggests the month before `from` (edge cases), the month after `to` never. **Alternative (c):** rule 1 only inside the run's window: then a run for February alone does not solve #615, only a run for January and February does. **Alternatives:** (a) twelve months back; (b) every open term of the Tenant (more reads from MRE).
 
 # 38. Rent Match Suggestion
 
