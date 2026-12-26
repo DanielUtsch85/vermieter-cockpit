@@ -37,6 +37,10 @@ services:
       - '${PROXY_BIND_ADDRESS:-127.0.0.1}:443:443'
     volumes:
       - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # VC-X-135 (betrieb.md §9.6.3, Frage 1): the write stop of scripts/ops/update.sh; the file `aktiv` in this directory
+      # turns every request but GET, HEAD, sign-in and session renewal into a 503 (deploy/caddy/Caddyfile). Read-only here;
+      # only update.sh on the host writes it. Keep UPDATE_SCHREIBSTOPP_DIR the same for compose and update.sh.
+      - ${UPDATE_SCHREIBSTOPP_DIR:-./deploy/schreibstopp}:/srv/schreibstopp:ro
       # Holds Caddy's local CA and certificates: keep it, or every client has to trust a new root again.
       - caddy-data:/data
       - caddy-config:/config
