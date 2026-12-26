@@ -4492,3 +4492,9 @@ What this fixes for the code PRs:
 10. **Question 10:** as proposed: the pin stays.
 11. **Question 11:** as proposed: the previous year as the default year.
 12. **Question 12:** the go for §6.13 in the wording of 006176b with the changes of questions 3 and 7 (the third and the second bullet); `ui-guide.md` carries it, marked „entschieden“. The opening sentence of §6.11 changes with the last code PR.
+
+Two points the decision above did not name explicitly were put to the owner after it was recorded (the guard of rule 5 for a `result.basis` the cockpit does not know, and the status line above ui-guide §6.13). The owner's words, verbatim:
+
+> #604: Ja, beides bleibt. Dass eine unbekannte `basis` keinen Betrag zeigt, ist die sichere Richtung und entspricht meiner Entscheidung zu Frage 3. Die Statuszeile „Wie zu bauen (entschieden …, Go des Projektinhabers vom 2026-12-26 auf dem Spec-PR)“ ist richtig. #604 hat „Gut zum Merge“ auf b4a311c und kann gemergt werden; danach gilt das Start-Go für Code-PR 1 „Steuern“.
+
+Both stay as written: an unknown `result.basis` shows no amount at either place and names its code (rule 5), and §6.13 keeps its status line.
