@@ -11,10 +11,11 @@ import { DateText, MoneyText, TimestampText } from '../format';
 import type { Loadable } from '../RealmChoice';
 import { buttonClass, LoadingState, Notice, ReadProblem } from '../states';
 import { TechnicalDetails } from '../technical';
-import { inputClass } from '../transactions/SplitRows';
-import { entryStatusLabel, intervalText, loanStatusLabel, rateText, repaymentModelText, TERMS_PROBLEM_TEXTS } from './financing-labels';
-import { laterIdOf, VoidAction } from './command-parts';
-import { boundFieldErrors, CommandRefusal, DataRow, FormField, NO_ENTRY, OptionalText, useIntentCommand } from './form-parts';
+import { inputClass } from '../forms/input-class';
+import { entryStatusLabel, intervalText, loanStatusLabel, rateText, repaymentModelText, TERMS_PROBLEM_TEXTS, financingRefusalText } from './financing-labels';
+import { VoidAction } from '../forms/command-parts';
+import { laterIdOf } from './later-id';
+import { boundFieldErrors, CommandRefusal, DataRow, FormField, NO_ENTRY, OptionalText, useIntentCommand } from '../forms/form-parts';
 
 type Control =
   'validFrom' | 'rate' | 'model' | 'payment' | 'interval' | 'firstPayment' | 'atStart' | 'fixedRateUntil' | 'initialRate' | 'specialLimit' | 'notes';
@@ -126,6 +127,7 @@ export function TermsTab(props: {
                 action={
                   voidTerms !== undefined && period.termsId === voidable?.termsId ? (
                     <VoidAction
+                      refusalText={financingRefusalText}
                       id={`periode-${period.termsId}-ungueltig`}
                       title={`Periode ab ${day(period.validFrom)} ungültig setzen?`}
                       warning={<p>Die Periode zählt danach nicht mehr für den Plan; eine neue wird angehängt. Das lässt sich nicht zurücknehmen.</p>}
@@ -293,6 +295,7 @@ function TermsFormView(props: {
       )}
       {command.refusal !== undefined && (
         <CommandRefusal
+          refusalText={financingRefusalText}
           refusal={command.refusal}
           what="Keine Periode angehängt"
           retryText="Ob die Periode angehängt wurde, ist unklar. „Erneut senden“ schickt dieselben Angaben mit demselben Schlüssel; die Periode entsteht nie doppelt."

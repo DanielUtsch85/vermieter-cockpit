@@ -12,7 +12,7 @@ import { AREAS, areaPath, OWNER_PARAM, taxYearPath } from '../../routing';
 import { Link } from '../Link';
 import { PageTitle } from '../PageTitle';
 import { LoadingState, ReadProblem, buttonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { transactionKeys } from '../transactions/TransactionsArea';
 import type { TaxCommands } from './tax-commands';
 import { TaxYearPage, type ViewNames } from './TaxYearView';

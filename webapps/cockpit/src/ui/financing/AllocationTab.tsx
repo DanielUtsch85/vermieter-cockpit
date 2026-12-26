@@ -14,10 +14,11 @@ import { IdText } from '../IdText';
 import type { Loadable } from '../RealmChoice';
 import { buttonClass, LoadingState, Notice, ReadProblem, secondaryButtonClass } from '../states';
 import { TechnicalDetails } from '../technical';
-import { inputClass } from '../transactions/SplitRows';
-import { ALLOCATION_PROBLEM_TEXTS, basisText, entryStatusLabel, loanStatusLabel } from './financing-labels';
-import { laterIdOf, VoidAction } from './command-parts';
-import { boundFieldErrors, CommandRefusal, DataRow, FormField, OptionalText, TextList, useIntentCommand } from './form-parts';
+import { inputClass } from '../forms/input-class';
+import { ALLOCATION_PROBLEM_TEXTS, basisText, entryStatusLabel, loanStatusLabel, financingRefusalText } from './financing-labels';
+import { VoidAction } from '../forms/command-parts';
+import { laterIdOf } from './later-id';
+import { boundFieldErrors, CommandRefusal, DataRow, FormField, OptionalText, TextList, useIntentCommand } from '../forms/form-parts';
 import type { ReviewIntent } from './LettingEndedReviews';
 import { pickerNote, propertyNameIn, propertyText } from './names';
 
@@ -135,6 +136,7 @@ export function AllocationTab(props: {
                 action={
                   voidSet !== undefined && set.allocationSetId === voidable?.allocationSetId ? (
                     <VoidAction
+                      refusalText={financingRefusalText}
                       id={`satz-${set.allocationSetId}-ungueltig`}
                       title={`Zuordnung ab ${day(set.validFrom)} ungültig setzen?`}
                       warning={<p>Die Zuordnung zählt danach nicht mehr; die vorige gilt wieder weiter. Das lässt sich nicht zurücknehmen.</p>}
@@ -327,6 +329,7 @@ function AllocationFormView(props: {
       )}
       {command.refusal !== undefined && (
         <CommandRefusal
+          refusalText={financingRefusalText}
           refusal={command.refusal}
           what="Keine Zuordnung angehängt"
           retryText="Ob die Zuordnung angehängt wurde, ist unklar. „Erneut senden“ schickt dieselben Angaben mit demselben Schlüssel; sie entsteht nie doppelt."

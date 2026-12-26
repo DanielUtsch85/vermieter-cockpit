@@ -22,7 +22,8 @@ import { buttonClass, ErrorState, isRetryable, Notice, secondaryButtonClass } fr
 import { CorrectionRefusal, CorrectionResult } from './CorrectionResult';
 import { directionLabel, statusLabel } from './labels';
 import type { References } from './references';
-import { AMOUNT_TEXTS, Field, inputClass, ReferenceNotes, SplitRow, Totals } from './SplitRows';
+import { AMOUNT_TEXTS, Field, ReferenceNotes, SplitRow, Totals } from './SplitRows';
+import { inputClass } from '../forms/input-class';
 
 /** What was sent: „Erneut senden“ sends exactly this again, body, `If-Match` and key (ui-guide.md §7.3, §11). */
 interface Sent {

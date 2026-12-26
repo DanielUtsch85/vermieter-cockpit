@@ -6,9 +6,10 @@ import { formatBusinessDate } from '../../format/dates';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
 import type { Loadable } from '../RealmChoice';
 import { buttonClass, LoadingState, Notice, ReadProblem, secondaryButtonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
-import { ReasonField, VoidAction, type VoidLabels } from './command-parts';
-import { CommandRefusal, useIntentCommand } from './form-parts';
+import { inputClass } from '../forms/input-class';
+import { ReasonField, VoidAction, type VoidLabels } from '../forms/command-parts';
+import { CommandRefusal, useIntentCommand } from '../forms/form-parts';
+import { financingRefusalText } from './financing-labels';
 
 /**
  * The tax confirmation of an allocation set (Issue #409, step F4; api-design.md §41 amendment of 2026-12-23, rule 6;
@@ -96,6 +97,7 @@ function Confirmations(props: TaxConfirmationProps & { readonly items: readonly 
           <p>{`Steuerlich bestätigt am ${dayOf(active.confirmedAt)}: ${active.reason}`}</p>
           {active.advisorPartyId !== null && <p>{`Steuerberater: ${props.nameOf(active.advisorPartyId)}`}</p>}
           <VoidAction
+            refusalText={financingRefusalText}
             id={`steuer-${active.confirmationId}-zurueck`}
             title={`Steuerliche Bestätigung der Zuordnung ab ${setDay(props.set)} zurückziehen?`}
             warning={<p>Die Zuordnung gilt danach wieder als steuerlich zu prüfen. Die Bestätigung bleibt unter „Frühere Bestätigungen“ sichtbar.</p>}
@@ -154,6 +156,7 @@ function ConfirmForm(props: TaxConfirmationProps & { readonly nameOf: (partyId: 
   const choosable = props.parties.filter((p) => p.status === 'ACTIVE');
   const refusal = command.refusal !== undefined && (
     <CommandRefusal
+      refusalText={financingRefusalText}
       refusal={command.refusal}
       what="Nicht bestätigt"
       retryText="Ob die Bestätigung angekommen ist, ist unklar. „Erneut senden“ schickt dieselben Angaben mit demselben Schlüssel; sie entsteht nie doppelt."

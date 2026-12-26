@@ -2,8 +2,8 @@ import { createContext, useContext, useEffect, useRef, type ReactNode } from 're
 import type { DeClient } from '../../api/client';
 import { ApiError } from '../../api/errors';
 import type { PartyDto } from '../../api/loans';
-import { useF4Command } from '../financing/command-parts';
-import type { CommandStage } from '../rent/use-command';
+import { useF4Command } from '../forms/command-parts';
+import type { CommandStage } from '../forms/use-command';
 import { ErrorState, Notice, secondaryButtonClass } from '../states';
 
 /**

@@ -12,11 +12,11 @@ import { MoneyText, TimestampText } from '../format';
 import type { Loadable } from '../RealmChoice';
 import { buttonClass, LoadingState, Notice, ReadProblem } from '../states';
 import { TechnicalDetails } from '../technical';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { ACTUAL_SOURCE, figureRefusalText, STATEMENT_PROBLEM_TEXTS } from './figure-labels';
-import { entryStatusLabel, loanStatusLabel } from './financing-labels';
-import { VoidAction } from './command-parts';
-import { boundFieldErrors, CommandRefusal, DataRow, FormField, OptionalText, useIntentCommand } from './form-parts';
+import { entryStatusLabel, loanStatusLabel, financingRefusalText } from './financing-labels';
+import { VoidAction } from '../forms/command-parts';
+import { boundFieldErrors, CommandRefusal, DataRow, FormField, OptionalText, useIntentCommand } from '../forms/form-parts';
 
 type Control = 'statementDate' | 'balance' | 'source' | 'notes';
 
@@ -98,6 +98,7 @@ export function StatementsTab(props: {
                 action={
                   voidStatement !== undefined && voidable(statement) ? (
                     <VoidAction
+                      refusalText={financingRefusalText}
                       id={`bestaetigung-${statement.statementId}-ungueltig`}
                       title={`Bestätigung vom ${day(statement.statementDate)} ungültig setzen?`}
                       warning={<p>Die Bestätigung zählt danach nicht mehr; sie bleibt mit dem Grund in der Liste. Das lässt sich nicht zurücknehmen.</p>}
@@ -249,6 +250,7 @@ function StatementFormView(props: {
       )}
       {command.refusal !== undefined && (
         <CommandRefusal
+          refusalText={financingRefusalText}
           refusal={command.refusal}
           what="Keine Bankbestätigung erfasst"
           retryText="Ob die Bankbestätigung erfasst wurde, ist unklar. „Erneut senden“ schickt dieselben Angaben mit demselben Schlüssel; sie entsteht nie doppelt."

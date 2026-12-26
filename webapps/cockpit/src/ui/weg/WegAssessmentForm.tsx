@@ -22,10 +22,10 @@ import {
   type UseForm,
 } from '../../weg/assessment-draft';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
-import { CommandAnswer, useF4Command } from '../financing/command-parts';
-import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from '../financing/form-parts';
+import { CommandAnswer, useF4Command } from '../forms/command-parts';
+import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from '../forms/form-parts';
 import { buttonClass, Notice, secondaryButtonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { dayText, wegRefusalText } from './weg-labels';
 import { instalmentCodeText, PURPOSE_NOTE, purposeText, USES_NOTE } from './weg-statement-labels';
 import { StatementInput } from './WegStatementLines';

@@ -7,7 +7,7 @@ import { TimestampText } from '../format';
 import { buttonClass, ErrorState, Notice, secondaryButtonClass } from '../states';
 import { PAIR_NOT_SUGGESTED_AGAIN, rentRefusalText } from './rent-labels';
 import { TransactionLink } from './RentParts';
-import { useCommand } from './use-command';
+import { useCommand } from '../forms/use-command';
 
 type Action = 'writeBack' | 'release' | 'remove';
 

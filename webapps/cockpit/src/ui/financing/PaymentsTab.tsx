@@ -9,7 +9,7 @@ import type { Loadable } from '../RealmChoice';
 import { LoadingState, Notice, ReadProblem } from '../states';
 import { ACTUAL_SOURCE, figureRefusalText } from './figure-labels';
 import { amountCellClass, FigureCell, FigureTable, figureRowClass, PropertyName, SourceNote, YearChoice } from './figure-parts';
-import { DataRow } from './form-parts';
+import { DataRow } from '../forms/form-parts';
 import { InstalmentHint } from './InstalmentHint';
 import type { PerPropertyRead } from './RemainingDebt';
 
