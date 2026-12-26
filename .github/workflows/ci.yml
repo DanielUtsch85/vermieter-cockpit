@@ -37,6 +37,8 @@ jobs:
           persist-credentials: false
       - name: Images pinned by digest, actions by commit SHA (VC-X-09; betrieb.md §11)
         run: .github/scripts/image-pin-check.sh
+      - name: The pin check fails on each broken pin of the proxy's own Caddy image (builder, final stage, go.mod; VC-X-130, api-design §93B test 2)
+        run: .github/scripts/image-pin-check-fixtures.sh
       - name: MRE pdfgenerator overlay = originals of 479d0ad + realm-396.patch, nothing else (issue 396; betrieb.md §11.7)
         run: .github/scripts/mre-overlay-check.sh
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -57,6 +59,11 @@ jobs:
   # VC-0-07: the full local stack (DE + pinned MRE images) starts and is healthy.
   compose-smoke:
     runs-on: ubuntu-latest
+    # VC-X-130 (api-design.md §93B, Entscheidung des Projektinhabers, 2026-12-26, Frage 8): the gates sign in through Caddy
+    # from the one runner address far more than 10 times, so the job raises the sign-in limit; the last gate,
+    # compose-signin-limit-gate.sh, re-creates Caddy with the default of docker-compose.proxy.yml and tests the limit.
+    env:
+      MRE_SIGNIN_RATE_LIMIT_EVENTS: '1000'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -162,6 +169,10 @@ jobs:
           echo '127.0.0.1 cockpit.internal' | sudo tee -a /etc/hosts
           # --status itself fails when a count cannot be read (owner decision 2026-12-18); no second check here.
           UPDATE_LOG_DIR="$RUNNER_TEMP/update-status" scripts/ops/update.sh --status
+      # VC-X-130 (api-design.md §93B tests 3 to 5): last, because it re-creates Caddy with the default limit of 10 and
+      # with the switch off; at its end Caddy runs again with this job's setting and sign-up is closed.
+      - name: Sign-in limit of MRE in Caddy (10 wrong sign-ins 401, the 11th with the right password 429 with Retry-After and no-store and never at the authenticator; refresh, /api/v1/health and GET unaffected; the log line without address, headers or secrets; off limits nothing; VC-X-130)
+        run: .github/scripts/compose-signin-limit-gate.sh
       # Only the base stack (docker-compose.yml). The cockpit gate prints the logs of caddy, cockpit-ui and the
       # authenticator itself when it fails (trap in .github/scripts/compose-cockpit-gate.sh).
       - name: Logs on failure
@@ -178,12 +189,15 @@ jobs:
   # docker-compose.proxy.yml, MRE_SIGNUP=true for the synthetic accounts.
   browser-e2e:
     runs-on: ubuntu-latest
+    # VC-X-130: the browser run signs in through Caddy more often than the default limit allows (see compose-smoke).
+    env:
+      MRE_SIGNIN_RATE_LIMIT_EVENTS: '1000'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build the images of this checkout (de-backend of docker-compose.yml, cockpit-ui of docker-compose.proxy.yml)
-        run: docker compose -f docker-compose.yml -f docker-compose.proxy.yml build de-backend cockpit-ui
+      - name: Build the images of this checkout (de-backend of docker-compose.yml, cockpit-ui and caddy of docker-compose.proxy.yml)
+        run: docker compose -f docker-compose.yml -f docker-compose.proxy.yml build de-backend cockpit-ui caddy
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc

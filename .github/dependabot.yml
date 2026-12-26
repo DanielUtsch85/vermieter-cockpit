@@ -108,9 +108,9 @@ updates:
   # Projektinhabers, 2026-11-10, zu #319 F3 (a): "eigenem Dockerfile und Dependabot-Docker-Eintrag"). One entry with
   # both directories and one group with group-by: dependency-name, so the Node pin of both Dockerfiles moves in one PR
   # across both directories (without group-by, Dependabot opens one PR per directory, each red alone, because
-  # image-pin-check.sh requires one Node). caddy is left out here: the proxy's Caddy in docker-compose.proxy.yml leads (docker-compose entry below), and
-  # that PR moves the FROM of webapps/cockpit/Dockerfile along by hand, which image-pin-check.sh enforces (one Caddy);
-  # two Caddy PRs would each be red alone (betrieb.md §11.4, §11.6).
+  # image-pin-check.sh requires one Node). caddy is left out here: the proxy's Caddy in deploy/caddy leads (its own
+  # entry below, VC-X-130), and that PR moves the FROM of webapps/cockpit/Dockerfile along by hand, which
+  # image-pin-check.sh enforces (one Caddy); two Caddy PRs would each be red alone (betrieb.md §11.4, §11.6).
   - package-ecosystem: docker
     directories:
       - /services/de-backend
@@ -131,7 +131,39 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: caddy
 
-  # docker-compose.yml (postgres, redis, mongo) and docker-compose.proxy.yml (caddy).
+  # The proxy's own Caddy image (VC-X-130, api-design.md §93B rule 2; Entscheidung des Projektinhabers, 2026-12-26,
+  # Frage 4): deploy/caddy/Dockerfile (the builder caddy:<x.y.z>-builder and the final caddy:<x.y.z>) and its go.mod
+  # (Caddy and github.com/mholt/caddy-ratelimit). Since VC-X-130 this is where the Caddy of the proxy leads; a Caddy
+  # release moves the builder, the final stage, go.mod and the FROM of webapps/cockpit/Dockerfile in one PR, by hand
+  # where Dependabot proposes them apart, which image-pin-check.sh enforces (one Caddy, betrieb.md §11.4, §11.6).
+  - package-ecosystem: docker
+    directory: /deploy/caddy
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    cooldown:
+      default-days: 4
+    groups:
+      caddy-image:
+        patterns: ['*']
+
+  - package-ecosystem: gomod
+    directory: /deploy/caddy
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    cooldown:
+      default-days: 4
+    groups:
+      caddy-modules:
+        patterns: ['*']
+
+  # docker-compose.yml (postgres, redis, mongo) and docker-compose.proxy.yml (since VC-X-130 no image there: Caddy is
+  # built from deploy/caddy, the entry above).
   - package-ecosystem: docker-compose
     directory: /
     schedule:

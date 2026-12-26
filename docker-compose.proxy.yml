@@ -13,11 +13,24 @@
 
 services:
   caddy:
-    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+    # VC-X-130 (api-design.md §93B rule 1): the pinned caddy:2.11.9 with the rate-limit module for the MRE sign-in,
+    # built here from deploy/caddy (Dockerfile, main.go, go.mod, go.sum) and never pushed to a registry.
+    build: deploy/caddy
     restart: unless-stopped
     environment:
       COCKPIT_HOSTNAME: ${COCKPIT_HOSTNAME:-cockpit.internal}
       COCKPIT_UI_UPSTREAM: ${COCKPIT_UI_UPSTREAM:-cockpit-ui:80}
+      # VC-X-130 (§93B rule 6; Entscheidung des Projektinhabers, 2026-12-26, Fragen 2, 5 und 8): at most this many
+      # sign-in requests per client address in 5 minutes (CI raises it for the gates that sign in often), and the switch,
+      # `on` or `off`; only the project owner sets `off` (betrieb.md §9.8). Any other value stops Caddy's start.
+      MRE_SIGNIN_RATE_LIMIT_EVENTS: ${MRE_SIGNIN_RATE_LIMIT_EVENTS:-10}
+      MRE_SIGNIN_RATE_LIMIT: ${MRE_SIGNIN_RATE_LIMIT:-on}
+    # The JSON line per request of the limited sign-in route goes to stdout (§93B rule 7); kept like de-backend's log.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '5'
     ports:
       # Only the VPN interface address of the host (WireGuard e.g. 10.8.0.1, Tailscale 100.x.y.z). The default
       # 127.0.0.1 is safe but reachable only from the host itself. Never 0.0.0.0.
@@ -41,7 +54,8 @@ services:
         ipv4_address: 10.203.0.250
 
   # The cockpit UI behind /cockpit (ui-guide.md §7.1; Entscheidung des Projektinhabers, 2026-11-10, zu #319 F3 (a)): the
-  # built webapps/cockpit, served by the same pinned Caddy image as above (webapps/cockpit/Dockerfile and Caddyfile),
+  # built webapps/cockpit, served by the same pinned Caddy image as the proxy's (the final stage of deploy/caddy/Dockerfile;
+  # webapps/cockpit/Dockerfile and Caddyfile),
   # with the SPA fallback for deep links and `Cache-Control: no-store` on index.html (same day, zu #322 F3). Reached
   # only by the proxy over the compose network as cockpit-ui:80 (COCKPIT_UI_UPSTREAM); no published port.
   cockpit-ui:

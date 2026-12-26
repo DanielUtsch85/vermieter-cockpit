@@ -25,6 +25,7 @@ Workflow [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), on every 
 | State | Check | Command / script | Proves |
 |---|---|---|---|
 | [x] | Image and action pins | `.github/scripts/image-pin-check.sh` | every image by digest, every action by commit SHA with version comment (VC-X-09, `betrieb.md` §11) |
+| [ ] | Pin check of the proxy's Caddy image | `.github/scripts/image-pin-check-fixtures.sh` | `image-pin-check.sh` passes on the checkout and fails on each copy with one broken pin of `deploy/caddy`: the builder without digest, the builder of another Caddy, the final stage not the Caddy of `webapps/cockpit/Dockerfile`, `go.mod` with another Caddy (api-design §93B test 2, VC-X-130); waiting for its first run |
 | [x] | MRE overlay integrity | `.github/scripts/mre-overlay-check.sh` | the MRE overlays are the pinned originals plus the documented patches, nothing else (`betrieb.md` §11.7, §11.8) |
 | [x] | Build | `yarn build` | every workspace compiles |
 | [x] | Typecheck | `yarn typecheck` | strict TypeScript in backend and UI |
@@ -38,7 +39,7 @@ Workflow [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), on every 
 
 | State | Check | Command / script | Proves |
 |---|---|---|---|
-| [x] | Proxy configuration | `compose-proxy-check.sh` | the proxy override renders, Caddy binds no wildcard, sign-up off, restart policies, `caddy validate` (`betrieb.md` §9) |
+| [x] | Proxy configuration | `compose-proxy-check.sh` | the proxy override renders, Caddy binds no wildcard, sign-up off, restart policies, `caddy validate` (`betrieb.md` §9); since VC-X-130 (api-design §93B test 1) Caddy built from `deploy/caddy` with `http.handlers.rate_limit`, the sign-in limit `on` with 10 by default, `caddy validate` with `off` and refused with an unknown value, the key `{remote_host}` and no `trusted_proxies` (the VC-X-130 part waits for its first run) |
 | [x] | Stack start and health | `docker compose up --wait`, health endpoints | DE, MRE and the databases start; migrations applied; unauthenticated calls refused |
 | [x] | Service role of the DE backend | `compose-db-role-gate.sh` | `de-migrate` exited 0; `de-backend` connects as `de_app` only; as the owner it refuses to start with the remedy; `de_app` cannot delete or truncate the audit, change its triggers or create a temporary table (api-design §58Z, gate cases 1 and 2) |
 | [x] | DE against real MRE | `compose-auth-smoke.sh` | sign-up, sign-in, Realm, property link, account, transaction through the real MRE; the sending switch of the DE backend unset: `GET /mre-rent-notices/sending` false, `POST /mre-rent-notices/send` 409 `SENDING_DISABLED` (VC-X-100) |
@@ -50,6 +51,7 @@ Workflow [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), on every 
 | [x] | Cockpit gate | `compose-cockpit-gate.sh` | UI, sign-in, refresh cookie attributes, sign-up closed through Caddy; `X-Request-Id` on `/api/v1/health` through Caddy with its JSON request line in the `de-backend` log, and the client address read from the trusted proxy (api-design §93A test 11, VC-X-10; two clients with two keys not provable on the runner) |
 | [x] | Automatic restart | `compose-restart-check.sh` | every service comes back after a Docker daemon restart (`betrieb.md` §9.9) |
 | [x] | Status as the installation checks it | `scripts/ops/update.sh --status`, after the restart check, with both Compose files, the cockpit hostname on loopback and Caddy's local CA trusted by the runner | the eight checks the Mac mini runs (`betrieb.md` §9.6.2) pass through Caddy unchanged, and the data count is read as the owner `de`; red on any failure, an unreadable count included, which the script itself reports (VC-X-107, Entscheidungen des Projektinhabers, 2026-12-17 and 2026-12-18) |
+| [ ] | Sign-in limit of MRE in Caddy | `compose-signin-limit-gate.sh`, last; the job sets `MRE_SIGNIN_RATE_LIMIT_EVENTS=1000` for the other gates, this one re-creates Caddy with the default | 10 sign-ins with a wrong password `401`, the 11th with the correct one `429` without a body, with `Retry-After` ≥ 1 and `Cache-Control: no-store`, and not at the authenticator (its log has the 10 calls); during the block refresh and `/api/v1/health` `200`, a `GET` on the path not `429`; Caddy's log has the lines with `401` and `429` and no address, header, e-mail, password, cookie or token; with `off` 12 sign-ins, none `429` (api-design §93B tests 3 to 5, VC-X-130; two addresses with two counters not provable on the runner); waiting for its first run |
 
 ### Job `browser-e2e`
 

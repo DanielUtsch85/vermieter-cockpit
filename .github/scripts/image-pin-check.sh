@@ -54,20 +54,38 @@ elif [ "$pg_compose" != "$pg_ci" ]; then
 fi
 
 # One Caddy and one Node (Entscheidung des Projektinhabers, 2026-11-10, zu #319 F3 (a): the cockpit-ui service with the
-# pinned Caddy image). The final stage of webapps/cockpit/Dockerfile is the Caddy of docker-compose.proxy.yml, and its
-# build stage the Node of services/de-backend/Dockerfile; Dependabot proposes the compose file and the Dockerfiles in
-# separate PRs, and the Dockerfile entry leaves caddy out (.github/dependabot.yml), so a Caddy bump of the proxy stays
-# red here until the same PR moves webapps/cockpit/Dockerfile too (betrieb.md §11.4).
+# pinned Caddy image). The final stage of webapps/cockpit/Dockerfile is the Caddy of the proxy, and its build stage the
+# Node of services/de-backend/Dockerfile. Since VC-X-130 (api-design.md §93B rules 1 and 2) the proxy's Caddy is the
+# final stage of deploy/caddy/Dockerfile (built with the rate-limit module); its build stage is the official builder of
+# the same Caddy version, and go.mod there compiles that same Caddy release. Dependabot proposes the Dockerfiles in
+# separate PRs and its entry for webapps/cockpit leaves caddy out (.github/dependabot.yml), so a Caddy bump stays red
+# here until the same PR moves the builder, the final stage, go.mod and webapps/cockpit/Dockerfile together
+# (betrieb.md §11.4).
 from_refs() { # file image -> the distinct references of that image in the file's FROM lines
   grep -hiE '^\s*FROM\s' "$1" | sed -E 's/^\s*FROM\s+(--platform=\S+\s+)?(\S+).*/\2/I' | { grep -E "^$2[:@]" || true; } | sort -u
 }
-caddy_proxy=$(grep -hoE "image:\s*[\"']?caddy:[^[:space:]#\"']+" docker-compose.proxy.yml | head -n1 | sed -E "s/^image:\s*[\"']?//" || true)
+caddy_dockerfile=deploy/caddy/Dockerfile
+caddy_proxy=$(grep -hiE '^\s*FROM\s' "$caddy_dockerfile" 2>/dev/null | tail -n1 | sed -E 's/^\s*FROM\s+(--platform=\S+\s+)?(\S+).*/\2/I' || true)
 caddy_ui=$(from_refs webapps/cockpit/Dockerfile caddy)
-if [ -z "$caddy_proxy" ] || [ -z "$caddy_ui" ]; then
-  echo "caddy image not found in docker-compose.proxy.yml or as a FROM of webapps/cockpit/Dockerfile" >&2
+if [[ "$caddy_proxy" != caddy:* ]] || [ -z "$caddy_ui" ]; then
+  echo "caddy image not found as the final FROM of $caddy_dockerfile or as a FROM of webapps/cockpit/Dockerfile" >&2
   fail=1
 elif [ "$caddy_proxy" != "$caddy_ui" ]; then
-  echo "caddy image differs: docker-compose.proxy.yml has $caddy_proxy, webapps/cockpit/Dockerfile has $(tr '\n' ' ' <<<"$caddy_ui"); update webapps/cockpit/Dockerfile to the image in docker-compose.proxy.yml" >&2
+  echo "caddy image differs: $caddy_dockerfile has $caddy_proxy, webapps/cockpit/Dockerfile has $(tr '\n' ' ' <<<"$caddy_ui"); update webapps/cockpit/Dockerfile to the final stage of $caddy_dockerfile" >&2
+  fail=1
+fi
+caddy_version=$(sed -nE 's/^caddy:([0-9]+\.[0-9]+\.[0-9]+)@sha256:.*/\1/p' <<<"$caddy_proxy")
+caddy_builders=$(from_refs "$caddy_dockerfile" caddy | grep -E '^caddy:[^@]*-builder[@]' || true)
+if [ -z "$caddy_version" ]; then
+  echo "the final stage of $caddy_dockerfile is not caddy:<x.y.z>@sha256:…: $caddy_proxy" >&2
+  fail=1
+elif [ "$caddy_builders" != "caddy:$caddy_version-builder@${caddy_builders#*@}" ] || [ "$(grep -c . <<<"$caddy_builders")" != 1 ]; then
+  echo "the build stage of $caddy_dockerfile must be caddy:$caddy_version-builder (the same Caddy as its final stage): $(tr '\n' ' ' <<<"${caddy_builders:-<none>}")" >&2
+  fail=1
+fi
+caddy_gomod=$(sed -nE 's/^\s*(require\s+)?github\.com\/caddyserver\/caddy\/v2\s+v(\S+).*/\2/p' deploy/caddy/go.mod 2>/dev/null | head -n1)
+if [ -n "$caddy_version" ] && [ "$caddy_gomod" != "$caddy_version" ]; then
+  echo "deploy/caddy/go.mod builds github.com/caddyserver/caddy/v2 ${caddy_gomod:-<none>}, the image is caddy:$caddy_version; move go.mod (go get github.com/caddyserver/caddy/v2@v$caddy_version) or the Dockerfile" >&2
   fail=1
 fi
 node_refs=$(cat services/de-backend/Dockerfile webapps/cockpit/Dockerfile | from_refs /dev/stdin node)
@@ -112,4 +130,4 @@ for dir in deploy/mre-*/; do
 done
 
 [ "$fail" = 0 ] || exit 1
-echo "images pinned by digest, actions by commit SHA, postgres in CI as in compose, one caddy, one node and one MRE commit: OK"
+echo "images pinned by digest, actions by commit SHA, postgres in CI as in compose, one caddy (builder, image, go.mod), one node and one MRE commit: OK"
