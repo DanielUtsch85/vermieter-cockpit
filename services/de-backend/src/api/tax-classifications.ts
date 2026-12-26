@@ -51,7 +51,8 @@ const position = integerIn(1, 1000);
 /** `netAmount` (§58B): Money in EUR, > 0, at most two decimals (`INVALID_FORMAT`). */
 const netAmount = positiveEur;
 
-const createBody = z
+// Exported for the client contract's type only (taxation.md amendment of 2026-12-25, VC-X-131 code PR 2, rule 7).
+export const createBody = z
   .object({
     sourceType: z.enum(SOURCE_TYPES),
     sourceId: uuid,
@@ -153,11 +154,11 @@ const createBody = z
   });
 
 const emptyBody = z.object({}).strict().optional();
-const advisorBody = z
+export const advisorBody = z
   .object({ advisorPartyId: uuid.nullish(), note: optionalText(2000).nullish() })
   .strict()
   .optional();
-const markBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
+export const markBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
 const queryPosition = zod3.coercedInteger(1, 1000);
 const historyQuery = z.object({ sourceType: z.enum(SOURCE_TYPES), sourceId: uuid, sourcePosition: queryPosition.optional() }).superRefine((query, ctx) => {
   if (query.sourceType === undefined) return;
@@ -310,7 +311,8 @@ function sendClassification(res: Response, classification: TaxClassification): v
   res.json(classificationDto(classification));
 }
 
-function classificationDto(c: TaxClassification) {
+/** §56's response of one classification; exported for the client contract's type only (VC-X-131 code PR 2). */
+export function classificationDto(c: TaxClassification) {
   return {
     classificationId: c.id,
     sourceType: c.sourceType,
