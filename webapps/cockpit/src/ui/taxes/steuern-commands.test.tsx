@@ -10,6 +10,7 @@ import {
   changeFlag,
   classification,
   CLASSIFICATION,
+  CLASSIFICATION_OLD,
   FINGERPRINT,
   loadTaxFixtures,
   NORA,
@@ -188,10 +189,68 @@ describe('„Neu einordnen“ (rule 7, question 5; test 6)', () => {
     expect(sent.map((c) => c.headers.get('if-match'))).toEqual([null, null, null]);
   });
 
-  it('a classification with a field the cockpit does not offer: no „Neu einordnen“, the text of question 5', async () => {
-    await openRepair(classification(f, { sourceReferences: ['Beleg 1'] }));
+  it('the draft starts with the current classification: a changed line carries its tax year, note and § 82b on (review K1)', async () => {
+    const current = classification(f, { treatment: 'DISTRIBUTED_82B', taxYear: 2024, notes: 'Dach', distributionYears: 4, mostlyResidentialConfirmed: true });
+    const { calls } = await openRepair(current, { [create]: [() => json(201, current)] });
+    click('Neu einordnen', repairCard());
+    fireEvent.change(within(repairCard()).getByLabelText('Zeile'), { target: { value: 'OTHER_EXPENSE' } });
+    click('Weiter');
+    click('Ja, neu einordnen');
+    await waitFor(() => expect(posts(calls, '/tax-classifications')).toHaveLength(1));
+    expect(JSON.parse(posts(calls, '/tax-classifications')[0]?.body ?? '')).toEqual({
+      sourceType: 'TRANSACTION_SPLIT',
+      sourceId: SPLIT_REPAIR,
+      taxCategory: 'OTHER_EXPENSE',
+      treatment: 'DISTRIBUTED_82B',
+      supersedes: CLASSIFICATION,
+      taxYear: 2024,
+      notes: 'Dach',
+      distributionYears: 4,
+      mostlyResidentialConfirmed: true,
+    });
+  });
+
+  it('an item with a position: its sourcePosition is in the body (§58B; review K2 c)', async () => {
+    const current = classification(f, { sourcePosition: 2 });
+    const { calls } = await show(
+      {
+        [`GET ${ONE}`]: repeat(3, () => json(200, current, { etag: '"3"' })),
+        [HISTORY]: repeat(3, () => json(200, { items: [current] })),
+        [create]: [() => json(201, current)],
+      },
+      { repair: { classificationId: CLASSIFICATION, origin: 'CLASSIFICATION', sourcePosition: 2 } },
+    );
+    click('Einordnen', repairCard());
+    await screen.findByRole('list', { name: 'Verlauf der Einordnung' });
+    await settle();
+    click('Neu einordnen', repairCard());
+    click('Weiter');
+    click('Ja, neu einordnen');
+    await waitFor(() => expect(posts(calls, '/tax-classifications')).toHaveLength(1));
+    expect(JSON.parse(posts(calls, '/tax-classifications')[0]?.body ?? '')).toMatchObject({ sourceId: SPLIT_REPAIR, sourcePosition: 2 });
+  });
+
+  it.each([
+    ['sourceReferences', ['Beleg 1']],
+    ['costLine', { unitShare: '1/2', itemized: false }],
+    ['netAmount', { amount: '100.00', currency: 'EUR' }],
+    ['performance', { from: '2025-01-01', until: '2025-12-31' }],
+    ['treatmentParts', [{ treatment: 'DEDUCTIBLE', amount: { amount: '1.00', currency: 'EUR' } }]],
+    ['interestPeriod', { from: '2025-01-01', until: '2025-12-31' }],
+    ['annuallyRecurring', true],
+    ['anschaffungsnaheAcquisitionId', '6e7f8091-a2b3-4c4d-8e5f-6a7b8c9d0e1f'],
+    ['constructionPeriodInterestId', '6e7f8091-a2b3-4c4d-8e5f-6a7b8c9d0e1f'],
+  ])('a classification with %s, a field the cockpit does not offer: no „Neu einordnen“, the text of question 5', async (field, value) => {
+    await openRepair({ ...classification(f), [field]: value });
     expect(screen.getByText(API_ONLY_TEXT)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Neu einordnen' })).toBeNull();
+  });
+
+  it('a superseded classification offers no review step (review K2 b)', async () => {
+    await openRepair(classification(f, { reviewState: 'NEEDS_REVIEW', supersededBy: CLASSIFICATION_OLD, supersededAt: new Date('2026-03-01T09:00:00Z') }));
+    for (const name of ['Einordnung bestätigen', 'Als vom Steuerberater bestätigt erfassen', 'Zur Prüfung markieren']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
   });
 });
 

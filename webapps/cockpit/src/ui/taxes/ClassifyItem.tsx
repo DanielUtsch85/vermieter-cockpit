@@ -116,11 +116,11 @@ function Panel({ item, commands, onClose }: { readonly item: TaxYearItemDto; rea
         </>
       )}
       {classificationId === null ? (
-        <CreateForm item={item} commands={commands} supersedes={null} id={id} />
+        <CreateForm item={item} commands={commands} previous={null} id={id} />
       ) : read === undefined ? null : usesApiOnlyFields(read.classification) ? (
         <p className="text-muted">{API_ONLY_TEXT}</p>
       ) : (
-        <CreateForm item={item} commands={commands} supersedes={read.classification.classificationId} id={id} />
+        <CreateForm item={item} commands={commands} previous={read.classification} id={id} />
       )}
       <History history={history} />
       <div>
@@ -216,18 +216,45 @@ function summaryOf(body: CreateTaxClassificationInputDto): string {
   return parts.join(', ');
 }
 
-/** „Neu einordnen“: a new classification replacing the current one whole (§56), one `Idempotency-Key` per intent. */
-function CreateForm(props: { readonly item: TaxYearItemDto; readonly commands: TaxCommands; readonly supersedes: string | null; readonly id: string }) {
-  const { item, commands, id } = props;
-  const initial: Draft = {
-    taxCategory: item.taxCategory,
-    treatment: item.treatment ?? NO_TREATMENT,
-    taxYear: '',
-    refundOfYear: '',
-    notes: '',
-    distributionYears: '',
-    mostlyResidential: false,
+const yearDraft = (year: number | null | undefined) => (year === null || year === undefined ? '' : String(year));
+
+/**
+ * The draft of „Neu einordnen“: with a current classification its values (§56 replaces it whole, so a field left out
+ * would be lost silently; review of #614, K1), else the item's line and treatment.
+ */
+function draftOf(item: TaxYearItemDto, previous: TaxClassificationDto | null): Draft {
+  if (previous === null) {
+    return {
+      taxCategory: item.taxCategory,
+      treatment: item.treatment ?? NO_TREATMENT,
+      taxYear: '',
+      refundOfYear: '',
+      notes: '',
+      distributionYears: '',
+      mostlyResidential: false,
+    };
+  }
+  return {
+    taxCategory: previous.taxCategory,
+    treatment: previous.treatment ?? NO_TREATMENT,
+    taxYear: yearDraft(previous.taxYear),
+    refundOfYear: yearDraft(previous.refundOfYear),
+    notes: previous.notes ?? '',
+    distributionYears: yearDraft(previous.distributionYears),
+    mostlyResidential: previous.mostlyResidentialConfirmed === true,
   };
+}
+
+/** „Neu einordnen“: a new classification replacing the current one whole (§56), one `Idempotency-Key` per intent. */
+function CreateForm(props: {
+  readonly item: TaxYearItemDto;
+  readonly commands: TaxCommands;
+  readonly previous: TaxClassificationDto | null;
+  readonly id: string;
+}) {
+  const { item, commands, id, previous } = props;
+  const supersedes = previous === null ? null : previous.classificationId;
+  const initial = draftOf(item, previous);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(initial);
   const [tried, setTried] = useState(false);
@@ -251,7 +278,7 @@ function CreateForm(props: { readonly item: TaxYearItemDto; readonly commands: T
     setDraft((current) => ({ ...current, ...patch }));
     command.changed();
   };
-  const { body, problems } = bodyOf(item, draft, props.supersedes);
+  const { body, problems } = bodyOf(item, draft, supersedes);
   const refusal = command.refusal !== undefined && (
     <CommandRefusal
       refusal={command.refusal}
@@ -387,7 +414,7 @@ function CreateForm(props: { readonly item: TaxYearItemDto; readonly commands: T
         >
           <p>{`Neue Einordnung: ${summaryOf(body)}.`}</p>
           <p className="mt-1">
-            {props.supersedes === null
+            {supersedes === null
               ? 'Sie gilt danach als von Ihnen bestätigt.'
               : 'Sie ersetzt die bisherige Einordnung ganz und gilt als von Ihnen bestätigt; die bisherige bleibt im Verlauf sichtbar.'}
           </p>
