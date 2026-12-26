@@ -268,7 +268,7 @@ Decision P4-D5 of `docs/development/phase-4-plan.md`, BR-RENT-006/007. Two deriv
 
 ## 37.3 Suggestions: suggest, confirm, reject (VC-4-03, implemented: migration 0031)
 
-**Amendment specified (VC-X-136, open questions pending):** a late rent and the month in the purpose text, [§37.14](#3714-a-late-rent-and-the-month-in-the-purpose-text-vc-x-136-specified-open-questions-pending-migration-depends-on-question-4).
+**Amendment decided (VC-X-136, Entscheidung des Projektinhabers, 2026-12-27):** a late rent and the month in the purpose text, [§37.14](#3714-a-late-rent-and-the-month-in-the-purpose-text-vc-x-136-decided-migration-for-the-hint-column).
 
 Decisions P4-D4 and P4-D5 of `docs/development/phase-4-plan.md`, BR-RENT-004. A suggestion is a stored `SUGGESTED` reconciliation: it never counts, never consumes cash and never changes MRE. A human confirms or rejects it. Confirmation runs the checks of §37.1 again, so a stale suggestion can never confirm wrong cash.
 
@@ -2768,9 +2768,9 @@ Code PR (3): the Cockpit. No backend change but the client types (`client-contra
 
 ---
 
-## 37.14 A late rent and the month in the purpose text (VC-X-136, specified, open questions pending: migration depends on question 4)
+## 37.14 A late rent and the month in the purpose text (VC-X-136, decided: migration for the hint column)
 
-**Status:** specified, open questions 1–5 with the project owner. No code until he has decided them and given the start go (Anweisung des Projektinhabers, 2026-12-26, Grundsatz 2). Reported in #615.
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-27, below): questions 1–5 as proposed. Question 4 takes the column `suggestion_hint` (a migration, the next free number at implementation) and `olderOpenTerm` in the DTO; the owner gave the go for the ui-guide line, which the code PR adds. Start go for the code PR after this spec is merged. Reported in #615.
 
 **What it amends:** §37.3, step 3 ("The month in the purpose text", "`confidence`"). **Unchanged guarantees:** a suggestion is never authoritative and needs the user's confirm (§37.3); only exact amounts; the pairs already handled; the neighbouring months only for the uniqueness check, with one exception: rule 1 may suggest the term of the month before `from` when the purpose text names exactly that month (below); the walk in order from an anchor; Realm isolation; nothing is written to MRE by a suggestion.
 
@@ -2824,6 +2824,17 @@ The two expected rows are `it.fails` in that file: they pass while the wrong ans
 3. **Which Tenant rule 1 may reach.** **Proposal:** only a Tenant the Transaction already fits by amount in some term of the run, or whose IBAN history names the Transaction's IBAN. **Alternative:** any Tenant of the Realm with that open amount in month M (wider; more chances for a wrong Tenant).
 4. **How the hint is carried.** **Proposal:** a nullable column `suggestion_hint` on the reconciliation (code `OLDER_TERM_OPEN`) and `olderOpenTerm` (the term key) in the DTO; the cockpit shows „Beim selben Mieter ist ein älterer Monat offen: {Monat}.“ (a ui-guide line, which needs the owner's go). Needs a migration. **Alternative:** no stored hint; the cockpit derives it from the month overview (§37.8) on display (no migration, but the suggestion alone does not say why it is `MEDIUM`).
 5. **How far back an older month counts, and how far rule 1 reaches.** **Proposal:** the months of the run's window and the month before `from` (as the neighbouring months today), for both; rule 1 suggests the month before `from` (edge cases), the month after `to` never. **Alternative (c):** rule 1 only inside the run's window: then a run for February alone does not solve #615, only a run for January and February does. **Alternatives:** (a) twelve months back; (b) every open term of the Tenant (more reads from MRE).
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-27)
+
+„== #634 (B2, Monat im Verwendungszweck, VC-X-136): alle fünf wie vorgeschlagen ==
+1. Heutige Schreibweisen plus MM.YY und MM/YY; Monatsname ohne Jahr und volles Datum bleiben ungelesen.
+2. Zwei Monate: genau ein passender gilt; mehrere passende oder keiner: kein Vorschlag.
+3. Regel 1 erreicht nur einen Mieter, zu dem die Buchung im Lauf passt oder dessen IBAN-Historie passt.
+4. Spalte suggestion_hint mit Migration, olderOpenTerm im DTO. Go für die ui-guide-Zeile mit dem Text „Beim selben Mieter ist ein älterer Monat offen: {Monat}.“
+5. Fenster des Laufs plus der Monat davor.“
+
+Questions 1–5 as proposed. The ui-guide line with the text „Beim selben Mieter ist ein älterer Monat offen: {Monat}.“ is added by the code PR (the owner's go is above).
 
 # 38. Rent Match Suggestion
 
