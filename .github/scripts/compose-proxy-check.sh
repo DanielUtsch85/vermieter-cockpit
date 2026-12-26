@@ -62,6 +62,16 @@ echo "$defaults" | jq -e '.services.caddy.environment | .MRE_SIGNIN_RATE_LIMIT =
   exit 1
 }
 
+# VC-X-135 (betrieb.md §9.6.3, Frage 1): the write stop's directory is in the proxy, read-only, where the Caddyfile looks.
+echo "$defaults" | jq -e '[.services.caddy.volumes[] | select(.target == "/srv/schreibstopp" and .read_only == true and (.source | test("/deploy/schreibstopp$")))] | length == 1' >/dev/null || {
+  echo "caddy does not mount deploy/schreibstopp read-only at /srv/schreibstopp (the write stop of update.sh)" >&2
+  exit 1
+}
+grep -qE '^\s*root /srv/schreibstopp\s*$' deploy/caddy/Caddyfile || {
+  echo "deploy/caddy/Caddyfile does not look for the write stop in /srv/schreibstopp" >&2
+  exit 1
+}
+
 docker compose "${files[@]}" build caddy
 image="$(echo "$rendered" | jq -r '.name')-caddy"
 docker run --rm "$image" caddy list-modules | grep -qx 'http.handlers.rate_limit' || {
