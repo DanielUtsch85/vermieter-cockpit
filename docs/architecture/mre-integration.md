@@ -1014,9 +1014,9 @@ What a DE client (the cockpit interface) must do with the MRE session, from the 
 4. **Answers:** `401` means renew the token and retry once (a second `401` means sign in again); `403` means the caller has no DE role in this Realm. The client must not switch to another Realm on its own. `503` means MRE cannot be reached; show it, do not retry in a loop.
 5. **What DE never does:** hold MRE secrets, issue tokens, or read refresh tokens. DE sees only the access token in the `Authorization` header and verifies it per §47.1.
 
-## 47.3 The cockpit: an open draft across a page change and an expired session (VC-X-140, specified: no migration)
+## 47.3 The cockpit: an open draft across a page change and an expired session (VC-X-140, decided: no migration)
 
-**Status:** specified, open questions pending (spec PR for Issue #621, B6). No code before the project owner has decided the questions below and given the start go.
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-27, below): questions 1–5 as proposed, question 6 go for the ui-guide.md edits, which the code PR makes. Start go for the code PR after this spec is merged (#625 step 1 is done in #640).
 
 **What it amends.**
 - §47.2: the client's behaviour when the session ends without a sign-out.
@@ -1178,6 +1178,18 @@ None.
    - **Proposal:** as above, on `LoanCreate.tsx` in the same code PR; other forms only when touched.
    - **Alternative:** a separate small PR after this one; or no field list at all, if the two maps stay manageable.
 6. **ui-guide.md (needs the owner's go).** Proposal for §7.2, replacing the sentence quoted under „What it amends“: „Ein ungespeicherter Entwurf (Aufteilung, Korrektur, jedes Formular) lebt nur im Speicher der Seite. Vor dem Verlassen der Seite fragt das Cockpit nach (mre-integration.md §47.3); läuft die Sitzung ab, liegt die Anmeldung über der Seite, und nach der Anmeldung mit demselben Konto ist der Entwurf noch da. Meldet sich ein anderes Konto an, wird die Seite verworfen.“ A new line in §7.4 names the Rückfrage's texts (question 2). The edit is made in the code PR, only with the go.
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-27)
+
+„== #641 (B6, offener Entwurf, VC-X-140): 1–5 wie vorgeschlagen, Frage 6 Go ==
+1. Entwurf: geänderte Eingabe, offene Rückfrage mit Entwurf, laufende Anfrage.
+2. Texte „Entwurf verwerfen?“, „Auf dieser Seite sind Eingaben nicht gespeichert. Sie gehen verloren, wenn Sie die Seite verlassen.“, „Weiter bearbeiten“, „Verwerfen“.
+3. Zurück: Adresse zurücksetzen und fragen.
+4. Dasselbe Konto: E-Mail im Token; fehlende oder abweichende E-Mail gilt als anderes Konto (sichere Richtung).
+5. Feldliste an LoanCreate.tsx im selben Code-PR; andere Formulare, wenn sie ohnehin angefasst werden.
+6. Go für den Ersatzsatz in ui-guide §7.2 wie in §47.3 Frage 6 vorgeschlagen und für die Zeile mit den Texten aus Frage 2 in §7.4.“
+
+Questions 1–5 as proposed (question 4 with rule 5's definition: a missing or differing e-mail is another account). Question 6: the code PR replaces the sentence in ui-guide.md §7.2 by the text of question 6 and adds the line with the texts of question 2 to §7.4.
 
 ---
 
