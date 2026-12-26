@@ -3495,9 +3495,9 @@ Integration endpoints additionally require MRE contract tests.
 
 ---
 
-# 96A. One Wiring for the Server and the Acceptance Tests (VC-X-141, specified: no migration)
+# 96A. One Wiring for the Server and the Acceptance Tests (VC-X-141, decided: no migration)
 
-**Status:** specified, open questions pending (spec PR for Issue #622, B7). No code before the project owner has decided the questions below and given the start go. The work comes after B1–B6 and before the go-live.
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-27, below): questions 1–6 as proposed. Start go for the first code PR (the whole wiring and the tests of the rent area) after this spec is merged and after B1–B6; the follow-up PRs per area need no go of their own as long as they only switch tests. Before the go-live.
 
 **What it amends.**
 - §96 (API Test Strategy): the end-to-end and acceptance tests run the commands as the server wires them, not a copy of that wiring.
@@ -3637,6 +3637,20 @@ None; nothing changes for users or operators. `CHANGELOG.md` gets a line under �
 6. **One PR or one per area.**
    - **Proposal:** the first PR moves all the wiring and switches the rent area's tests. One further PR per area switches its tests.
    - **Alternative:** one PR for everything (about 50 test files).
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-27)
+
+„== #642 (B7, eine Verdrahtung, VC-X-141): alle sechs wie vorgeschlagen ==
+1. createCommands(inputs): AppCommands; main.ts ruft createApp selbst.
+2. Nur die Einstellungen, die die Befehle lesen.
+3. Zwischenspeicher der Anmeldeprüfung bleibt in main.ts.
+4. Die vier Texttests zur Startreihenfolge bleiben.
+5. Jedes Paar mit gleicher Signatur in einer Gruppe, im Code-PR einzeln aufgelistet.
+6. Erster PR: ganze Verdrahtung plus Tests des Mietbereichs; danach ein PR je Bereich.“
+
+and, from the same decision: „Die Folge-PRs je Bereich zu B7 brauchen kein eigenes Go, solange sie nur Tests umstellen.“
+
+Questions 1–6 as proposed.
 
 ---
 
