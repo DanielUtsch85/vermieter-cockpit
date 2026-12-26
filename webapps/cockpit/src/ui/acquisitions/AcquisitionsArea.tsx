@@ -9,6 +9,18 @@ import {
   listFinancingLoans,
   recordTransferDate,
 } from '../../api/acquisitions';
+import {
+  createAllocation,
+  createCost,
+  getOwnerAllocation,
+  linkPayment,
+  listAllocations,
+  listCosts,
+  listPayableBookings,
+  listPayments,
+  unlinkPayment,
+  voidCost,
+} from '../../api/acquisition-costs';
 import type { DeClient } from '../../api/client';
 import { ifMatchForVersion } from '../../api/client';
 import { listParties } from '../../api/loans';
@@ -28,7 +40,7 @@ import { readAcquisitionListParams, toAcquisitionApiQuery, toAcquisitionSearch, 
 import { berlinToday } from '../../financing/figure-params';
 import { navigate } from '../../navigation';
 import { realmKey } from '../../query';
-import { acquisitionPath, AREAS, areaPath, loanPath, newAcquisitionPath, ownershipPath, type AcquisitionTab } from '../../routing';
+import { acquisitionPath, AREAS, areaPath, loanPath, newAcquisitionPath, ownershipPath, transactionPath, type AcquisitionTab } from '../../routing';
 import { PageTitle } from '../PageTitle';
 import { transactionKeys } from '../transactions/TransactionsArea';
 import { AcquisitionActions } from './AcquisitionCommands';
@@ -36,7 +48,10 @@ import { AcquisitionCreatePage } from './AcquisitionCreate';
 import { AcquisitionDetailView, OverviewTab } from './AcquisitionDetail';
 import { AcquisitionListView } from './AcquisitionList';
 import { OwnershipTab, rowsOf } from './AcquisitionOwnership';
+import { AllocationTab } from './AllocationTab';
+import { CostsTab } from './CostsTab';
 import { refusalNames, type AcquisitionNames } from './names';
+import { SplitTab } from './SplitTab';
 import type { OwnershipHrefs, RowCommands } from './OwnershipParts';
 import { OWNERSHIP_PAGE_SIZE, OwnershipPageView, readOwnershipParams } from './OwnershipPage';
 
@@ -52,6 +67,12 @@ export const acquisitionKeys = {
   history: (realmId: string, epoch: number, propertyId: string) => realmKey(realmId, epoch, 'erwerbe', 'history', propertyId),
   historyPage: (realmId: string, epoch: number, propertyId: string, page: number) => realmKey(realmId, epoch, 'erwerbe', 'history-page', propertyId, page),
   day: (realmId: string, epoch: number, propertyId: string, asOf: string) => realmKey(realmId, epoch, 'erwerbe', 'day', propertyId, asOf),
+  costs: (realmId: string, epoch: number, id: string) => realmKey(realmId, epoch, 'erwerbe', 'costs', id),
+  payments: (realmId: string, epoch: number, id: string) => realmKey(realmId, epoch, 'erwerbe', 'payments', id),
+  allocations: (realmId: string, epoch: number, id: string) => realmKey(realmId, epoch, 'erwerbe', 'allocations', id),
+  split: (realmId: string, epoch: number, id: string) => realmKey(realmId, epoch, 'erwerbe', 'split', id),
+  bookings: (realmId: string, epoch: number, propertyId: string, from: string, to: string) =>
+    realmKey(realmId, epoch, 'erwerbe', 'bookings', propertyId, from, to),
 };
 
 const area = AREAS.find((candidate) => candidate.id === 'erwerbe');
@@ -77,9 +98,9 @@ function useNames(props: AreaProps): AcquisitionNames {
 
 /**
  * „Erwerbe“ (acquisition.md amendment of 2026-12-25, VC-X-128, code PR 1; ui-guide.md §6.12): the list at `…/erwerbe?…`,
- * „Erwerb anlegen“ at `…/erwerbe/neu`, one Acquisition at `…/erwerbe/<id>` with the tabs „Überblick“ and „Eigentum“, and
- * the ownership of a property at `…/erwerbe/eigentum/<propertyReferenceId>`. Not in the menu yet (rule 1: the entry
- * comes with code PR 3).
+ * „Erwerb anlegen“ at `…/erwerbe/neu`, one Acquisition at `…/erwerbe/<id>` with the tabs „Überblick“, „Eigentum“,
+ * „Kosten und Zahlungen“ and „Aufteilung“ (code PR 2) and „Verteilung je Eigentümer“ (code PR 3), and the ownership of a
+ * property at `…/erwerbe/eigentum/<propertyReferenceId>`. In the menu since code PR 3 (rule 1).
  */
 export function AcquisitionsArea(
   props: AreaProps & {
@@ -195,6 +216,27 @@ function AcquisitionPart(
     queryFn: ({ signal }) => readOwnershipsOn(client, propertyId ?? '', transfer ?? '', signal),
     enabled: onEigentum,
   });
+  const onKosten = props.acquisitionTab === 'kosten';
+  const costs = useQuery({
+    queryKey: acquisitionKeys.costs(realmId, epoch, props.acquisitionId),
+    queryFn: ({ signal }) => listCosts(client, props.acquisitionId, signal),
+    enabled: onKosten,
+  });
+  const payments = useQuery({
+    queryKey: acquisitionKeys.payments(realmId, epoch, props.acquisitionId),
+    queryFn: ({ signal }) => listPayments(client, props.acquisitionId, signal),
+    enabled: onKosten,
+  });
+  const allocations = useQuery({
+    queryKey: acquisitionKeys.allocations(realmId, epoch, props.acquisitionId),
+    queryFn: ({ signal }) => listAllocations(client, props.acquisitionId, signal),
+    enabled: props.acquisitionTab === 'aufteilung',
+  });
+  const split = useQuery({
+    queryKey: acquisitionKeys.split(realmId, epoch, props.acquisitionId),
+    queryFn: ({ signal }) => getOwnerAllocation(client, props.acquisitionId, signal),
+    enabled: props.acquisitionTab === 'verteilung',
+  });
   const rows = history.status === 'success' ? history.data : [];
   const refusal = refusalNames(props.names, rows);
   const hrefs: OwnershipHrefs = {
@@ -238,6 +280,47 @@ function AcquisitionPart(
               newKey={newKey}
             />
           </OverviewTab>
+        ) : props.acquisitionTab === 'kosten' ? (
+          <CostsTab
+            acquisition={a}
+            costs={costs}
+            payments={payments}
+            names={props.names}
+            transactionHref={(id) => transactionPath(realmId, id)}
+            calls={{
+              createCost: (body, key) => createCost(client, a.acquisitionId, body, key),
+              voidCost: (cost, reason) => voidCost(client, cost, { reason }, ifMatchForVersion(cost.version)),
+              linkPayment: (body, key) => linkPayment(client, a.acquisitionId, body, key),
+              unlinkPayment: (payment, reason) => unlinkPayment(client, payment, { reason }, ifMatchForVersion(payment.version)),
+              bookingsKey: (range) => acquisitionKeys.bookings(realmId, epoch, a.propertyReferenceId, range.from, range.to),
+              bookings: (range, signal) => listPayableBookings(client, a.propertyReferenceId, range, signal),
+            }}
+            onRetry={() => {
+              void costs.refetch();
+              void payments.refetch();
+            }}
+            onSettled={props.onSettled}
+            newKey={newKey}
+          />
+        ) : props.acquisitionTab === 'verteilung' ? (
+          <SplitTab
+            split={split}
+            names={props.names}
+            refusal={refusal}
+            hrefs={hrefs}
+            ownershipTabHref={acquisitionPath(realmId, a.acquisitionId, 'eigentum')}
+            onRetry={() => void split.refetch()}
+          />
+        ) : props.acquisitionTab === 'aufteilung' ? (
+          <AllocationTab
+            acquisition={a}
+            allocations={allocations}
+            names={props.names}
+            create={(body, key) => createAllocation(client, a.acquisitionId, body, key)}
+            onRetry={() => void allocations.refetch()}
+            onSettled={props.onSettled}
+            newKey={newKey}
+          />
         ) : (
           <OwnershipTab
             acquisition={a}

@@ -5,8 +5,8 @@
  * amount is made up; nothing here is real personal data.
  */
 
-const MRE = process.env['E2E_MRE_URL'] ?? 'http://127.0.0.1:8080/api/v2';
-const DE = process.env['E2E_DE_URL'] ?? 'http://127.0.0.1:8090/api/v1';
+export const MRE = process.env['E2E_MRE_URL'] ?? 'http://127.0.0.1:8080/api/v2';
+export const DE = process.env['E2E_DE_URL'] ?? 'http://127.0.0.1:8090/api/v1';
 
 /** The account and IBAN of the walk's bank account (the standard German example IBAN, no real account). */
 export const ACCOUNT_IBAN = 'DE89370400440532013000';
@@ -41,9 +41,9 @@ export const FIGURES_PROPERTY_NAME = 'E2E Darlehenswohnung';
 /** The October 2026 term of the synthetic Tenant (MRE's key `YYYYMMDDHH`). */
 export const TERM_OCT = '2026100100';
 
-const HEADER =
+export const HEADER =
   'Bezeichnung Auftragskonto;IBAN Auftragskonto;Buchungstag;Valutadatum;Name Zahlungsbeteiligter;IBAN Zahlungsbeteiligter;Verwendungszweck;Betrag;Waehrung;Saldo nach Buchung';
-const row = (date: string, who: string, iban: string, purpose: string, amount: string, balance: string) =>
+export const row = (date: string, who: string, iban: string, purpose: string, amount: string, balance: string) =>
   `E2E Giro;${ACCOUNT_IBAN};${date};${date};${who};${iban};${purpose};${amount};EUR;${balance}`;
 const utility = (balance: string) => row('05.10.2026', 'Muster Versorgung GmbH', 'DE02120300000000202051', 'Abschlag Testzaehler', '-120,50', balance);
 const insurance = (balance: string) =>
@@ -124,7 +124,7 @@ export interface Seed {
   readonly settlementE: string;
 }
 
-async function call(base: string, method: string, path: string, init: { token?: string; realm?: string; json?: unknown; form?: FormData } = {}) {
+export async function call(base: string, method: string, path: string, init: { token?: string; realm?: string; json?: unknown; form?: FormData } = {}) {
   const headers: Record<string, string> = {};
   if (init.token !== undefined) headers['authorization'] = `Bearer ${init.token}`;
   if (init.realm !== undefined) headers['organizationid'] = init.realm;
@@ -140,7 +140,7 @@ async function call(base: string, method: string, path: string, init: { token?: 
   return response.headers.get('content-type')?.includes('application/json') === true ? (JSON.parse(text) as Record<string, unknown>) : undefined;
 }
 
-const idOf = (body: Record<string, unknown> | undefined, key: string): string => {
+export const idOf = (body: Record<string, unknown> | undefined, key: string): string => {
   const value = body?.[key];
   if (typeof value !== 'string' || value === '') throw new Error(`seed: no ${key} in the answer`);
   return value;

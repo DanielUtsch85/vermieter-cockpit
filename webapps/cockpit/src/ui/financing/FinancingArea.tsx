@@ -24,7 +24,7 @@ import { asOfSearch, readAsOf, readPlanYear, readYear, yearSearch } from '../../
 import { readLoanListParams, toLoanApiQuery, toLoanSearch, type LoanListParams } from '../../financing/loan-list-params';
 import { navigate } from '../../navigation';
 import { realmKey } from '../../query';
-import { AREAS, areaPath, loanPath, newLoanPath, transactionPath, type LoanTab } from '../../routing';
+import { acquisitionPath, AREAS, areaPath, loanPath, newLoanPath, transactionPath, type LoanTab } from '../../routing';
 import { transactionKeys } from '../transactions/TransactionsArea';
 import { AllocationTab, setAnchor, type AllocationIntent } from './AllocationTab';
 import { LettingEndedReviews, type ReviewIntent } from './LettingEndedReviews';
@@ -222,6 +222,7 @@ function OverviewPart(props: LoanPageProps & { readonly read: LoanRead }) {
     <LoanOverview
       read={props.read}
       names={props.names}
+      acquisitionHref={(acquisitionId) => acquisitionPath(props.realmId, acquisitionId)}
       {...(successorId === null
         ? {}
         : {
