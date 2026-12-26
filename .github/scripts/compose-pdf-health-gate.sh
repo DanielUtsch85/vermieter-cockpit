@@ -56,16 +56,14 @@ while :; do
 done
 docker exec "$probe" node -e 'fetch("http://127.0.0.1:8300/health").then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))' \
   || fail "the /health of the container without a browser does not answer, so the browser part of the check is not proven"
-# The line is read for up to 60 s more, and on failure the gate prints the probe's own log, not only the main
-# container's (twice on 2026-12-26 the line was missing while the check had already turned unhealthy).
-named=false
-for _ in $(seq 12); do
-  if docker logs "$probe" 2>&1 | grep -qF 'something went wrong when starting chromium'; then named=true; break; fi
-  sleep 5
-done
-if [ "$named" != true ]; then
+# The probe's whole log is read first and grep reads it from a variable: `docker logs … | grep -q` under pipefail is
+# false whenever grep stops at the match and docker logs is still writing (SIGPIPE, status 141). The probe writes on
+# with each failed check for about 160 s, so that pipe was false at random although the line was there. On failure the
+# gate prints the probe's own log, not only the main container's.
+probe_log=$(docker logs "$probe" 2>&1 || true)
+if ! grep -qF 'something went wrong when starting chromium' <<<"$probe_log"; then
   echo "pdf health gate: log of the container without a browser:" >&2
-  docker logs --tail=80 "$probe" >&2 2>&1 || true
+  tail -n 80 <<<"$probe_log" >&2
   fail "the log of the container without a browser does not name the failed start"
 fi
 echo "ok: without a browser the pdfgenerator turns unhealthy (its /health answers, its log names the failed start)"
