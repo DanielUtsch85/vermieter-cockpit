@@ -292,3 +292,15 @@
 **Was die Software tut:** Sie zieht die Werbungskosten einer Einheit voll ab und prüft die Grenze nicht. Neben „Keine offenen Punkte nach den Regeln von DE“ steht im Cockpit der Satz „Nicht von DE geprüft: verbilligte oder unentgeltliche Überlassung (§ 21 Abs. 2 EStG).“ (Anweisung des Projektinhabers, 2026-12-26, A2).
 
 **Offen: für die nächste Runde mit dem Steuerberater.**
+
+---
+
+## 15. Schuldzinsen bei Miteigentum, wenn nicht alle Eigentümer Darlehensnehmer sind (Stand 26.12.2026; #620, VC-X-139)
+
+**Frage:** Ein Haus gehört A und B je zur Hälfte. Nur A nimmt ein Darlehen auf, für den eigenen Anteil, und zahlt die Zinsen (Beispiel mit erfundenen Werten: 6.000 € Zinsen im Jahr). (a) Sind die Zinsen dann allein Werbungskosten von A, oder werden sie nach den Eigentumsanteilen verteilt? (b) Was gilt, wenn A und B das Darlehen gemeinsam aufnehmen, es aber nur A bedient? (c) Gilt für Ehegatten etwas anderes, etwa wenn nur einer Eigentümer und beide Darlehensnehmer sind? (d) Was folgt aus BFH 03.12.2024, IX R 2/24 (Zinsen als Werbungskosten des Darlehensnehmers; nicht abziehbar, soweit sie auf einen verschenkten Miteigentumsanteil entfallen) für den Fall ohne Schenkung?
+
+**Stand der Spezifikation:** [`api/taxation.md`](../architecture/api/taxation.md) §58D, „Amendment of 2026-12-26: interest when not every owner is a borrower“ (offene Fragen beim Projektinhaber). §58D Entscheidung 3 bleibt vorerst (Anweisung des Projektinhabers, 2026-12-26, B5). „Bestätigt durch“: Recherche.
+
+**Was die Software tut:** Sie verteilt die Zinsen nach den Eigentumsanteilen am Buchungstag, auch auf Miteigentümer ohne Darlehen (im Beispiel A und B je 3.000 €). Nach der Spezifikation trägt sie dabei den offenen Punkt „Zurechnung der Zinsen zu prüfen“, und das Jahr ist nicht abgeschlossen. Die Verteilung ändert sich erst nach der Antwort der Kanzlei.
+
+**Offen: für die nächste Runde mit dem Steuerberater.**

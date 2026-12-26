@@ -1662,7 +1662,7 @@ Product decisions, written here in their meaning (AGENTS.md §13: the basis for 
 
 1. **Amended by the owner on 2026-11-04** (§58L open question 1; Entscheidung des Projektinhabers, 2026-11-04; reason: Prüfbericht 2026-11-01, Frage 22, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01): „The allocation follows the periods of use: each interest split over its interest period by the sets valid on each day (§58L); the payment decides the year (§58A).“ Implemented by VC-X-40 (§58L "As implemented (VC-X-40)"). *The decision of 2026-10-31, as amended:* „**The allocation that counts is the `LoanAllocation` set valid on the booking date** of the interest split. A later change never re-distributes earlier interest retroactively.“
 2. **The allocation must reflect the Loan's actual use** (taxation.md §5, checklist A1: Schuldzinsen count "soweit sie wirtschaftlich der Vermietung zuzuordnen sind"). No automatic equal split, and no derivation from purchase prices. **Refined by the owner on 2026-10-31 (third set; open question 1):** a recorded `PURCHASE_PRICE` set is not a derivation by the view but the Loan's recorded key (ADR-038), so it is applied like any complete set. With more than one property it is flagged open for review (`LOAN_ALLOCATION_BY_PURCHASE_PRICE_TO_VERIFY`) until its economic use and tax attribution are confirmed. The view itself still derives nothing from purchase prices where no set covers the booking date.
-3. **The distribution to owners follows the ownership shares on the booking date**: §58C's existing per-owner logic.
+3. **The distribution to owners follows the ownership shares on the booking date**: §58C's existing per-owner logic. **Amended (specified 2026-12-26, VC-X-139, open questions pending):** the distribution stays; when not every owner is a borrower, the item carries an open point (see „Amendment of 2026-12-26: interest when not every owner is a borrower“ below).
 4. **The tax year follows the existing tax-year logic** (§58A): the booking year, the 10-day rule where it applies (`LOAN_INTEREST` is a regularly recurring category of `DE_CASH_TIMING@1`, its due date taken from the Loan's schedule) and the classification's `taxYear` override.
 5. **Without a valid allocation on the booking date, the interest stays visible as not attributed.** The view shows no estimated property amounts and never looks complete. `LOAN_INTEREST_NOT_ATTRIBUTED` stays, narrowed to exactly the unallocated interest, at its open level.
 6. **Cents are distributed by the existing method**, largest remainder, as the codebase does. The property shares sum exactly to the original amount, and nothing is counted twice.
@@ -1913,6 +1913,91 @@ No route, parameter, status code or order of checks changes. The response of §5
 - **Mutations run** (each applied alone, the §58D tests, `tax-year-view.test.ts` and ACC7 run, the code restored), all red: the set chosen by the tax year's 31 December, by today, or as the latest `VALID` set; a `VOID` set used; the interest distributed as one total per set (red in the domain test's "rounding" and the repository test's two properties of one set); ties between properties by the larger share (the domain test's "rounding" and the example); the owners' parts from split × allocation × ownership in one step; the owners taken on the tax year's first or last day; a missing set replaced by the next set, the previous set or an equal split; a multi-entry `PURCHASE_PRICE` set left not attributed, or applied without its flag; the flag raised on a `MANUAL` or a one-entry set, made informative, or made confirmable by a `USER_CONFIRMED` classification; `LOAN_INTEREST_NOT_ATTRIBUTED` raised for all the Loans' interest (#171's scope), not raised, or made informative; `LOAN_INTEREST_CAPITALIZED_NOT_IN_BASIS` dropped; not attributed interest counted in `UNATTRIBUTED_ITEMS`; Loan items not counted toward the cap; the sets read in their own transaction (the repository test's "one snapshot"). **The Realm filter dropped from the set read** turns only the repository test's "the plans" red, which asserts the filter on the statement: 0026's composite keys keep another Realm's set from naming the Loan, so no data can tell the difference (an equivalent mutant by behaviour).
 
 ---
+
+### Amendment of 2026-12-26: interest when not every owner is a borrower (VC-X-139, #620, specified: open questions pending; no migration)
+
+**Status:** specified, open questions pending (B5 of the owner's instruction of 2026-12-26).
+
+**What it amends:** §58D "Flags and levels" and "The effect on `final`": a new open item flag. **Decision 3 stays**: the distribution to the owners by their ownership shares on the booking date, also to co-owners without a Loan, is unchanged, and so is §58V's rule 10 for the days from the end of letting.
+
+**Unchanged guarantees:**
+- No figure moves. The property part, the owners' parts, the cents (largest remainder) and every total are as today.
+- Neither a Loan nor an Ownership nor a classification is changed.
+- Interest not attributed, interest attributed elsewhere, and the other flags of an interest item (§58D, §58L, §58V, §59E) are unchanged.
+- Realm isolation: the borrowers are read from the same snapshot and Realm as the Loan's sets (`loanBorrowers`, §58V).
+
+#### The decided basis (verbatim)
+
+Anweisung des Projektinhabers, 2026-12-26, B5:
+
+> B5. #620 Zinsen bei Miteigentum. §58D Entscheidung 3 bleibt vorerst. Vorgabe: offener Punkt auf Eigentümerebene „Zurechnung der Zinsen zu prüfen“, wenn nicht alle Eigentümer des Objekts Darlehensnehmer sind; das Jahr wird damit nicht final. Keine Änderung der Verteilung ohne Antwort der Kanzlei. Frage an den Steuerberater in beratungsfragen.md mit BFH IX R 2/24.
+
+#### As the code stands (main 8d930aa; paths relative to `services/de-backend/src/`)
+
+- `domains/taxation/tax-year-view.ts`: the read carries `loanBorrowers` (the borrowers of each Loan of `loanAllocationSets`, §58V). Only the end of letting (`tax-year-letting-end.ts`) reads it; the attributed interest items do not.
+- An attributed interest item goes to P's `VALID` Ownerships on its booking date by `shareOut` (§58D "Per owner"), whoever the borrowers are.
+- **Reproduced on main** (`domains/taxation/tax-year-loan-interest-borrowers.test.ts`, invented figures): P1 owned by A and B at 1/2 each; Loan L with borrower A only; a `MANUAL` set 1/1 on P1; 6,000.00 interest in June 2027. Today: A 3,000.00, B 3,000.00. The view's open points are the same as with A and B both borrowers, so nothing names the attribution. The expected outcome is in two `it.fails` until the code PR. **At the owner level** (decided by B5), in the views of A and of B, there is a new open point only when B is not a borrower, and each keeps 3,000.00. **At the property level**, the same point appears only if open question 1 is decided as proposed; otherwise that case is dropped. Result: 1 passed, 2 expected fail.
+
+#### The legal basis (research, not confirmed by a professional)
+
+- BFH 03.12.2024, IX R 2/24: interest on a Loan taken up by one co-owner is that co-owner's Werbungskosten; the court did not allow it as far as it falls on a co-ownership share given away. The judgment decides the case of a gift, not every case of a single borrower.
+- Whether interest of a Loan taken up by one co-owner for the own share is that co-owner's alone, and what holds for spouses and for a jointly used Loan, is the question for the advisor (`beratungsfragen.md` §15). „Bestätigt durch“: Recherche.
+
+#### The rule (proposal)
+
+1. **When.** An attributed interest item of Loan L in P's view (§58D, the case „Attributed“) whose participants (P's `VALID` Ownerships on its share date, the date §58D and §58L use) include an owner who is **not** among L's `borrowerPartyIds`.
+2. **The flag.** The item carries the new **open** item flag `LOAN_INTEREST_ATTRIBUTION_TO_VERIFY` with `details: { loanId, ownersNotBorrowers }` (the Party ids, sorted). The cockpit text is „Zurechnung der Zinsen zu prüfen“ (code PR, with the owner's go on `ui-guide.md`).
+3. **Levels.** At the owner level (`?ownerPartyId=`), the item carries it in **every** owner's view, the borrowers' and the others'. Both figures depend on the same open attribution. At the property level, it carries it too (open question 1).
+4. **Not final.** As an open item flag, it enters `review.open` and keeps the year from being final at the levels where it stands (VC-8-05: `final` only when `review.open` is empty).
+5. **No change of the distribution** and no confirmation in this step. The flag disappears only when its condition is gone: every owner is a borrower, by an amend of the Loan or of the Ownerships (open question 3).
+6. **Without `loanBorrowers`** (a read that does not carry them): no flag, as §58V's end of letting. The view's read carries them since VC-X-115, so in practice always.
+
+#### Edge cases (proposal)
+
+1. **The issue's example:** A 3,000.00 and B 3,000.00 as today, each with the flag; the year not final at both levels.
+2. **All owners are borrowers**, plus a borrower who is no owner (a spouse, for example): no flag (rule 1 asks only whether every owner is a borrower).
+3. **One owner, and the Loan's borrower is someone else** (for example the spouse): the flag, `ownersNotBorrowers` = the owner.
+4. **An owner change in the year:** each item is judged by its own participants (its share date), so a split before the change can carry the flag and one after it not.
+5. **`NOT_OWNED`** (no Ownership on the share date) is no owner: it never puts the flag on its own. With `OWNERSHIP_INCOMPLETE` already open, both stand.
+6. **The days from the end of letting** (§58V rule 10): the receivers on `E − 1` are judged the same way, by the participants of that part.
+7. **Interest not attributed, or attributed elsewhere:** no flag. The first already holds the year open; the second is not in P's view.
+8. **A `CAPITALIZED` interest item** (Bauzeitzinsen): the flag stands beside `LOAN_INTEREST_CAPITALIZED_NOT_IN_BASIS`.
+9. **An acknowledgement of the year (§58E)** does not clear the flag. An open flag stays open, as for every other open flag.
+
+#### Effect on existing clients and tests
+
+- A new code in item flags, in `review.open` and in the review table of §58C (level open). Additive.
+- Years with a Loan whose borrowers are not all owners become not final. Existing tests whose fixtures have such a Loan are reviewed in the code PR and their expectations changed explicitly. ACC7's and ACC8's Loans are checked there; the code PR states whether a figure or a `final` moves.
+
+#### Tests the implementation needs
+
+- The reproduction turns from `it.fails` into `it`; the edge cases 1–9 each as a test of `buildTaxYearView`, at both levels.
+- The flag's `details` and its count in `review.open`; its row in the review table.
+- The distribution unchanged to the cent in every case (the same figures with and without the flag).
+- A read without `loanBorrowers`: no flag.
+
+#### Mutations (each alone must turn a test red)
+
+1. The flag raised when every owner is a borrower.
+2. The flag only on the non-borrower's view (rule 3).
+3. The flag informative instead of open (the year final).
+4. The distribution changed to the borrowers only.
+5. `NOT_OWNED` counted as an owner who is not a borrower.
+
+#### Migration
+
+None.
+
+#### Release note
+
+„Zinsen eines Darlehens, das nicht alle Eigentümer aufgenommen haben, tragen den offenen Punkt „Zurechnung der Zinsen zu prüfen“. Die Verteilung nach Eigentumsanteilen bleibt, bis die Kanzlei geantwortet hat; das Jahr ist bis dahin nicht abgeschlossen.“
+
+#### Open questions (for the owner)
+
+1. **Also at the property level?** **Proposal:** yes (rule 3). The property's figure itself is right, but its owners' lines rest on the same open attribution, and the property view shows them. **Alternative:** only at the owner level, as the instruction's words „auf Eigentümerebene“ can also be read; the property year could then be final while its owners' years are not.
+2. **All owners' views or only the non-borrowers'?** **Proposal:** all (rule 3), since the borrower's figure is too low by the same amount if the attribution changes. **Alternative:** only the views of `ownersNotBorrowers`.
+3. **How the flag ends.** **Proposal:** only when the condition is gone (rule 5), until the firm has answered; then a spec of its own (for example a recorded confirmation per Loan, as §58E). **Alternatives:** (a) a confirmation per Loan and year now (with a migration); (b) the year acknowledgement of §58E clears it.
+4. **Spouses.** **Proposal:** no special case before the advisor's answer; spouses are owners and borrowers like anyone else. **Alternative:** none proposed, because DE does not record marriage.
 
 # 58E. Acknowledgements in the Tax-Year View (VC-X-28, implemented: migration 0060)
 
