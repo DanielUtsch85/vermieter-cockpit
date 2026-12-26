@@ -3125,9 +3125,9 @@ Code PR #599, backend only, no migration, no new dependency. Paths relative to `
   4. The process lines go to stdout, the error ones too (`level: "error"`); before, `console.error` wrote them to stderr. Rule 12 allows stderr only for a crash before the logger exists.
 ---
 
-# 93B. A Rate Limit for the MRE Sign-in in Caddy (VC-X-130, specified: no migration)
+# 93B. A Rate Limit for the MRE Sign-in in Caddy (VC-X-130, decided: no migration)
 
-**Status:** specified, open questions pending (VC-X-130; the questions at the end are for the project owner). No code yet. The start go for this spec PR came with the owner's chat of 2026-12-25 („Go für alle vier“, point 4 of the list put to him); the code PR needs its own start go after the questions are decided.
+**Status:** decided (VC-X-130; Entscheidung des Projektinhabers, 2026-12-26: all nine questions as proposed, see "Decided" at the end). No code yet. The start go for this spec PR came with the owner's chat of 2026-12-25 („Go für alle vier“, point 4 of the list put to him); the start go for the code PR came with the decision („Start-Go für den Code-PR VC-X-130 nach Merge von #603.“).
 
 **What it amends:** the reverse proxy of the productive installation (`deploy/caddy/Caddyfile`, `docker-compose.proxy.yml`): Caddy is built as an image of its own with a rate-limit module, and the MRE landlord sign-in behind it gets a limit per client address. It closes the gap that §93A rule 14 and `betrieb.md` §9.8 („Nicht abgedeckt: die MRE-Anmeldung hinter Caddy“) leave open, and the last line of [mre-integration §47.1](mre-integration.md#471-resolved-mechanism-spike-vc-0-06-pinned-baseline-479d0ad) („MRE's own sign-in behind Caddy stays unlimited until VC-X-130“).
 
@@ -3237,6 +3237,41 @@ None.
 7. **The log.** **Proposal:** a line per request on the limited route only, with the address, headers, query and TLS details deleted by Caddy's log filter. **Alternatives:** (a) no log at all (a block stays invisible to the operator); (b) Caddy's full access log for every route with the same filter (more insight, more lines, and more to keep free of personal values).
 8. **CI.** **Proposal:** the number is a setting (`MRE_SIGNIN_RATE_LIMIT_EVENTS`); the stack of the existing gates sets it high, and the new gate re-creates Caddy with the default. **Alternatives:** the existing gates share one sign-in token where they can (fewer sign-ins, but a larger change of several scripts), with the default number everywhere.
 9. **When.** **Proposal:** not a go-live blocker (the installation starts in the home network over the VPN, `betrieb.md` §9.2.1); the code PR follows the decision of these questions with its own start go, and in any case before any release of the installation outside the home network, as decided. **Alternatives:** make it part of the go-live checklist (issue #281).
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-26)
+
+The owner's words, verbatim:
+
+> Entscheidung des Projektinhabers, 2026-12-26
+>
+> == #603 (VC-X-130, §93B Anmeldelimit in Caddy): alle neun wie vorgeschlagen ==
+> 1. Sign-in und Passwort-Zurücksetzen des Authenticators, soweit im gepinnten Image vorhanden.
+> 2. 10 Anfragen je Adresse in 5 Minuten; jeder Versuch zählt.
+> 3. Refresh und Sign-out unbegrenzt.
+> 4. mholt/caddy-ratelimit, gebaut aus main.go mit go.mod/go.sum in deploy/caddy/ auf dem per Digest gepinnten Builder-Image.
+> 5. Limit bleibt bei gemeinsamer Adresse `on`; MRE_SIGNIN_RATE_LIMIT=off nur als Notschalter des Projektinhabers.
+> 6. 429 ohne Body, mit Retry-After und Cache-Control: no-store.
+> 7. Eine JSON-Zeile je Anfrage auf der begrenzten Route; Adresse, Header, Query und TLS-Details gelöscht.
+> 8. MRE_SIGNIN_RATE_LIMIT_EVENTS als Einstellung; bestehende Gates hoch, neues Gate mit Standard.
+> 9. Kein Go-live-Blocker; vor jeder Freigabe außerhalb des Heimnetzes.
+> Start-Go für den Code-PR VC-X-130 nach Merge von #603.
+>
+> Merge aller drei nach Einarbeitung und „Gut zum Merge“ der Review-Session.
+> Reihenfolge der Code-PRs, wenn frei: VC-X-130, VC-X-95, dann Steuern Code-PR 1.
+
+Per question:
+
+1. **Which paths are limited:** as proposed (the sign-in and the password-reset requests of the authenticator, as far as the pinned image has them).
+2. **The numbers:** as proposed (10 requests per address in 5 minutes, every attempt counted).
+3. **Refresh and sign-out:** as proposed (not limited).
+4. **Module and build:** as proposed (`mholt/caddy-ratelimit`, built from `main.go` with `go.mod`/`go.sum` in `deploy/caddy/` on the builder image pinned by digest).
+5. **The shared address and the switch:** as proposed (the limit stays `on`; `MRE_SIGNIN_RATE_LIMIT=off` only as the project owner's emergency switch).
+6. **The `429` body:** as proposed (no body, `Retry-After` and `Cache-Control: no-store`).
+7. **The log:** as proposed (one JSON line per request on the limited route; address, headers, query and TLS details deleted).
+8. **CI:** as proposed (`MRE_SIGNIN_RATE_LIMIT_EVENTS` as a setting; the existing gates set it high, a new gate tests the default).
+9. **When:** as proposed (not a go-live blocker; before any release of the installation outside the home network).
+
+The rule, the edge cases, the tests and the mutations above stand as written; the code PR is the first of the three in the owner's order (VC-X-130, then VC-X-95, then Steuern code PR 1) and starts after this section is merged.
 
 ---
 
