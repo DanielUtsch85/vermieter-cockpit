@@ -7,7 +7,7 @@ import type { Direction } from '../ledger/index.js';
 import { refundOf, yearOf } from './cash-timing.js';
 import type { TaxMeaning } from './classification.js';
 import { TAXATION_RULE_VERSIONS } from './rules/versions.js';
-import { buildTaxYearView, type LoanInterestSplit, type TaxYearItem, type TaxYearRead, type TaxYearView, type ViewOwnership } from './tax-year-view.js';
+import { buildTaxYearView, type LoanInterestSplit, type TaxYearRead, type TaxYearView, type ViewOwnership } from './tax-year-view.js';
 import type { Origin, ReviewState, TaxCategory, Treatment } from './vocabulary.js';
 
 /**
