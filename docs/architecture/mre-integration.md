@@ -1014,6 +1014,160 @@ What a DE client (the cockpit interface) must do with the MRE session, from the 
 4. **Answers:** `401` means renew the token and retry once (a second `401` means sign in again); `403` means the caller has no DE role in this Realm. The client must not switch to another Realm on its own. `503` means MRE cannot be reached; show it, do not retry in a loop.
 5. **What DE never does:** hold MRE secrets, issue tokens, or read refresh tokens. DE sees only the access token in the `Authorization` header and verifies it per §47.1.
 
+## 47.3 The cockpit: an open draft across a page change and an expired session (VC-X-140, specified: no migration)
+
+**Status:** specified, open questions pending (spec PR for Issue #621, B6). No code before the project owner has decided the questions below and given the start go.
+
+**What it amends.**
+- §47.2: the client's behaviour when the session ends without a sign-out.
+- `docs/development/ui-guide.md` §7.2: the sentence that accepts the loss („Ein ungespeicherter Entwurf … übersteht den Ablauf nicht: Nach der erneuten Anmeldung ist das Formular leer.“). The guide is changed only with the owner's go (question 6).
+
+**Unchanged guarantees.**
+- Nothing is sent without a click: no draft is sent by itself after a sign-in, and a refused request is not repeated.
+- The access token stays in memory only (§47.2 point 1).
+- A Realm change is still a page load (`routing.ts`, RealmLock).
+- The cache key keeps the session's epoch (ui-guide §7.3): after a new sign-in every area reads again.
+- A `412` keeps the draft as before (ui-guide §7.3).
+- No route, no API answer and no migration changes.
+
+### The decided basis (verbatim)
+
+„B6. #621 Formularverlust, zusammen mit #625 Schritt 1. Vorgaben: gemeinsame Rückfrage bei offenem Entwurf für Menü, Zurück und Neuladen; bei Sitzungsablauf Anmeldung über der Seite statt Ersatz der Seite; anderes Konto verwirft die Seite; Entwürfe nur im Speicher, nie in localStorage oder URL. #625 Schritt 1 (gemeinsame Formularteile nach ui/forms/, ohne Verhaltensänderung) als eigener kleiner PR davor.“ and „C3. #625 Schritt 2 mit B6.“ (Anweisung des Projektinhabers, 2026-12-26)
+
+### As the code stands (main `c8b7d51`)
+
+1. **Drafts live in the components.** Every form holds its inputs in React state (`useState`), for example `ui/financing/LoanCreate.tsx` (`form`, `tried`) and the split editor `ui/transactions/SplitRows.tsx`. 38 files with a form hold such state. A draft ends when its component unmounts.
+2. **No guard on a page change.**
+   - `navigation.ts` `navigate` pushes the new URL at once.
+   - Every internal link calls it: `Link` (`ui/Link.tsx`), the main menu (`ui/AppShell.tsx`, `onLinkClick`) and the breadcrumbs.
+   - Links with `reload`, „Bestand wechseln“ (`leaveRealm`) and „Abmelden“ (`signOutAndReload`) load the page.
+   - The browser's Back and Forward fire `popstate`, and the App renders the other page.
+   - There is no `beforeunload`.
+3. **The sign-in replaces the page.** `ui/App.tsx` renders `<LoginPage expired>` in place of everything when the session state is `signedOut`. `RealmPage` and every form under it unmount. After the sign-in (`Session.signIn`, a new epoch) the same URL renders an empty page.
+4. **A hidden tab does not renew.** `session/keep-alive.ts` renews only while the tab is visible (#366), so a tab hidden for more than the refresh token's 600 s returns expired.
+5. **Reproduced** in `webapps/cockpit/src/durchstich/durchstich-entwurf.test.tsx`:
+   - two `it` show today's behaviour: the menu click leaves without a Rückfrage, and after the expiry and a new sign-in the split editor is empty;
+   - two `it.fails` hold the proposed outcome: a Rückfrage that keeps the draft, and the split draft kept across the sign-in.
+
+### The rule (proposal)
+
+1. **One registry of open drafts.**
+   - `ui/forms/draft-guard.ts` holds the open drafts of the page.
+   - A form reports its draft with `useDraft(open: boolean)`. It reports `open` while one of its inputs differs from the value it opened with and the form has not been answered (saved, or „Bereits so erfasst.“).
+   - A form that unmounts removes its entry.
+   - The registry lives in memory only (rule 7).
+2. **One Rückfrage for every page change inside the cockpit.** `navigate` asks the registry first. With an open draft it shows the Rückfrage and does not change the URL:
+   - a `role="dialog"` titled „Entwurf verwerfen?“;
+   - the text „Auf dieser Seite sind Eingaben nicht gespeichert. Sie gehen verloren, wenn Sie die Seite verlassen.“;
+   - the buttons „Weiter bearbeiten“ (the default, with the focus; it closes the dialog and the focus returns to where it was) and „Verwerfen“ (the page changes; the drafts end with their components).
+
+   This covers `Link`, the main menu, the breadcrumbs and every caller of `navigate`. Links with `reload`, „Bestand wechseln“ and „Abmelden“ ask the same Rückfrage before they load the page.
+3. **Zurück and Vor.**
+   - The browser cannot stop a `popstate`. With an open draft the cockpit therefore puts the URL back at once (`history.go` by the step just taken), so the page with the draft stays, and shows the Rückfrage of rule 2.
+   - „Verwerfen“ then takes the step again.
+   - Without an open draft nothing changes.
+4. **Neuladen, closing the tab, leaving the cockpit.** While a draft is open, a `beforeunload` listener asks the browser's own question. Browsers show their own text, not the cockpit's. Without an open draft no listener is registered, so the browser's back-forward cache keeps working.
+5. **The session ends without a sign-out (`signedOut`, `expired: true`).**
+   - The sign-in lies over the page as a modal `role="dialog"`, with the text of today's `LoginPage`. The page under it stays mounted, `inert` and hidden from assistive technology (`aria-hidden`), so its drafts stay.
+   - **The same account signs in again** (the token's `email` equals the one before): the dialog closes and the page stays as it was, drafts included. Every area reads again with the new epoch (ui-guide §7.3). Nothing is sent by itself; the request that met the expiry is not repeated.
+   - **Another account signs in:** the page is discarded, as today. The same URL renders afresh for the new account, with no draft.
+   - **„Abmelden“, or a sign-out in another tab** (`expired: false`): the page is discarded as today, after the Rückfrage of rule 2 where it applies.
+   - A page that never was signed in (the first start) shows the sign-in as today.
+6. **A draft read again.** A form keeps what the user typed when its data is read again after the sign-in; it does not reset to the new answer. A save then sends the If-Match of the version the draft started from. If the record changed meanwhile, the existing `412` path applies: the draft stays, with „Aktuellen Stand laden“.
+7. **Memory only.** Drafts are never written to `localStorage`, `sessionStorage`, IndexedDB, a cookie or the URL. A reload, a closed tab and a page restored from the back-forward cache (`reloadWhenRestoredFromCache`) lose them, after the question of rule 4 where the browser asks.
+
+### Edge cases (proposal)
+
+1. **Two drafts on one page** (a split and a correction): one Rückfrage; „Verwerfen“ ends both.
+2. **An open confirmation step** (`ConfirmStep`) of a form with a draft counts as that form's draft. A confirmation step without inputs (for example „Buchung bestätigen“) is no draft.
+3. **A request on its way** (`sending`) when the user clicks the menu: the Rückfrage as for a draft. „Verwerfen“ leaves, and the late answer is ignored, as `useCommand` already does (`ui/rent/use-command.ts` on main, `ui/forms/use-command.ts` after #640).
+4. **A changed input changed back** to its opening value is no draft any more.
+5. **A form answered with a refusal** keeps its draft (`400`, `409`, `412`, `422`).
+6. **The session expires while the Rückfrage of rule 2 is open:** the sign-in lies over both. After the same account signs in, the Rückfrage is still open.
+7. **The expiry while a request is on its way:** the request fails with the session error as today. The sign-in lies over the page; the draft stays; nothing is repeated.
+8. **A Realm in the URL that the new account may not open** (`403` after the sign-in of the same e-mail with fewer rights): the areas show their `403` as today; the drafts stay until the user leaves.
+9. **A sign-in of another account in another tab** of the same browser: MRE's refresh cookie changes; this page's next renewal gets a token of the other account. The email differs, so the page is discarded (rule 5).
+10. **Zurück to a page outside the cockpit** (the history entry before the cockpit): rule 4's browser question, not rule 3's.
+
+### #625 step 2: a field list per form (proposal, on `LoanCreate.tsx`)
+
+**Today** a new field of „Darlehen anlegen“ needs five places in `LoanCreate.tsx`:
+- the `Control` union;
+- the id in `IDS`;
+- the server names in `SERVER_FIELDS`;
+- the problems in `PROBLEM_CONTROL`;
+- the input itself.
+
+Forgetting the server names leaves a server error unmarked.
+
+**Proposal.** One list per form in `ui/forms/fields.ts`. Each entry gives the control, its id, its label, the server names (`principalOriginal`, `principalOriginal.*`), the problems and the kind of input. From it:
+- the ids;
+- the binding of `details.fields` (`boundFieldErrors`);
+- the problem texts;
+- the draft state of rule 1, which compares each field's value with its opening value.
+
+The form still renders its own layout. The list replaces the four maps, not the JSX. A test checks that every server field name of the route's schema maps to a control.
+
+**Scope:** `LoanCreate.tsx` first, in the same code PR as this section. Other forms move only when they are touched anyway.
+
+### Effect on existing clients and tests
+
+- **No API change:** no route, answer or header changes.
+- **Tests that expect the sign-in to replace the page change:**
+  - `durchstich-sitzung.test.tsx` checks that „nothing of the booking is shown“. Under rule 5 the booking stays under the dialog, `inert` and `aria-hidden`, so `queryByRole` (which skips hidden content) still finds no heading. Tests that query by id change to look into the dialog.
+  - `durchstich-sitzung-erneuerung.test.tsx` checks that after an expiry the form is empty. That check turns into its opposite.
+- **The two `it.fails` of `durchstich-entwurf.test.tsx` become `it`.**
+
+### Tests the implementation needs
+
+1. Each case of rules 2 to 5 at the whole App, as in `durchstich-entwurf.test.tsx`:
+   - the menu, a `Link`, the breadcrumbs, „Bestand wechseln“ and „Abmelden“ with an open draft: the Rückfrage, then „Weiter bearbeiten“ and „Verwerfen“;
+   - Zurück and Vor with and without a draft;
+   - `beforeunload` registered only while a draft is open;
+   - the expiry with the same account (draft kept, nothing sent) and with another account (page discarded).
+2. Edge cases 1 to 7, each as its own test.
+3. Rule 7: after a draft is typed, `localStorage`, `sessionStorage` and the URL are unchanged.
+4. Rule 1: a draft changed back is no draft (edge case 4), and an unmounted form leaves no entry.
+5. #625 step 2: every server field name of `POST /api/v1/loans` maps to a control of the list.
+6. The keyboard: in the Rückfrage, Escape is „Weiter bearbeiten“; the focus stays inside the dialog and returns afterwards.
+
+### Mutations (each alone must turn a test red)
+
+1. `navigate` without asking the registry.
+2. No `history.go` back on `popstate` with a draft.
+3. `beforeunload` registered always, or never.
+4. `LoginPage` in place of the page again.
+5. The email comparison removed, so another account keeps the page.
+6. A form that does not remove its entry on unmount.
+7. A draft written to `sessionStorage`.
+
+### Migration
+
+None.
+
+### Release note
+
+„Ungespeicherte Eingaben gehen nicht mehr ohne Rückfrage verloren: Vor dem Verlassen der Seite fragt das Cockpit nach. Läuft die Sitzung ab, erscheint die Anmeldung über der Seite; nach der Anmeldung mit demselben Konto sind die Eingaben noch da.“
+
+### Open questions
+
+1. **What counts as a draft (rule 1, edge cases 2 to 4)?**
+   - **Proposal:** an input that differs from its opening value, an open confirmation step of a form with a draft, and a request on its way.
+   - **Alternatives:** (a) every opened form, even an untouched one: more Rückfragen without anything to lose. (b) Only typed inputs, no sending state: a click in the menu during a save leaves without a question; the answer is ignored, so the user does not see whether it was saved.
+2. **The texts of the Rückfrage (rule 2).**
+   - **Proposal:** „Entwurf verwerfen?“, „Auf dieser Seite sind Eingaben nicht gespeichert. Sie gehen verloren, wenn Sie die Seite verlassen.“, „Weiter bearbeiten“, „Verwerfen“.
+   - **Alternative:** „Seite verlassen?“ with „Bleiben“ and „Verlassen“.
+3. **Zurück (rule 3).**
+   - **Proposal:** put the URL back and ask.
+   - **Alternative:** no guard on Zurück, only rule 4's browser question on a reload. Simpler, but the instruction names Zurück.
+4. **The same account (rule 5).**
+   - **Proposal:** compare the token's e-mail.
+   - **Alternative:** compare MRE's user id from the token's claims. The id stays the same if an account's e-mail changes in MRE. Today the cockpit reads only the e-mail (`readTokenClaims`).
+5. **The field list of #625 step 2.**
+   - **Proposal:** as above, on `LoanCreate.tsx` in the same code PR; other forms only when touched.
+   - **Alternative:** a separate small PR after this one; or no field list at all, if the two maps stay manageable.
+6. **ui-guide.md (needs the owner's go).** Proposal for §7.2, replacing the sentence quoted under „What it amends“: „Ein ungespeicherter Entwurf (Aufteilung, Korrektur, jedes Formular) lebt nur im Speicher der Seite. Vor dem Verlassen der Seite fragt das Cockpit nach (mre-integration.md §47.3); läuft die Sitzung ab, liegt die Anmeldung über der Seite, und nach der Anmeldung mit demselben Konto ist der Entwurf noch da. Meldet sich ein anderes Konto an, wird die Seite verworfen.“ A new line in §7.4 names the Rückfrage's texts (question 2). The edit is made in the code PR, only with the go.
+
 ---
 
 # 48. Tenant-Facing Boundary
