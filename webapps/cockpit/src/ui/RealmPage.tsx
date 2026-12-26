@@ -18,6 +18,7 @@ import { ErrorState, LoadingState, secondaryButtonClass } from './states';
 import { DepositsArea } from './deposits/DepositsArea';
 import { WegArea } from './weg/WegArea';
 import { AcquisitionsArea } from './acquisitions/AcquisitionsArea';
+import { TaxesArea } from './taxes/TaxesArea';
 import { FinancingArea } from './financing/FinancingArea';
 import { ImportArea } from './imports/ImportArea';
 import { RentArea } from './rent/RentArea';
@@ -73,6 +74,9 @@ export function RealmPage(props: {
   readonly acquisitionTab?: AcquisitionTab | undefined;
   readonly newAcquisition?: boolean | undefined;
   readonly ownershipPropertyId?: string | undefined;
+  /** The tax-year view of „Steuern“ (`…/steuern/<propertyReferenceId>/<year>`; VC-X-131). */
+  readonly taxPropertyId?: string | undefined;
+  readonly taxYear?: number | undefined;
   /** The URL's search part: the list's filters and page, the import's „Alle Zeilen“. */
   readonly search?: string;
   /** The URL's path: the focus moves to the page title when it changes (AppShell). */
@@ -134,6 +138,9 @@ function AreaContent(props: {
   readonly acquisitionTab?: AcquisitionTab | undefined;
   readonly newAcquisition?: boolean | undefined;
   readonly ownershipPropertyId?: string | undefined;
+  /** The tax-year view of „Steuern“ (`…/steuern/<propertyReferenceId>/<year>`; VC-X-131). */
+  readonly taxPropertyId?: string | undefined;
+  readonly taxYear?: number | undefined;
   readonly search?: string;
   readonly epoch: number;
   readonly health: HealthDto;
@@ -260,6 +267,17 @@ function AreaContent(props: {
           acquisitionTab={props.acquisitionTab ?? 'ueberblick'}
           newAcquisition={props.newAcquisition === true}
           ownershipPropertyId={props.ownershipPropertyId}
+          search={props.search ?? ''}
+        />
+      );
+    case 'steuern':
+      return (
+        <TaxesArea
+          client={props.client}
+          realmId={props.realmId}
+          epoch={props.epoch}
+          propertyReferenceId={props.taxPropertyId}
+          year={props.taxYear}
           search={props.search ?? ''}
         />
       );

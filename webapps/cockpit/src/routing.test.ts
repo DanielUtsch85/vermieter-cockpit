@@ -49,7 +49,7 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
     }
   });
 
-  it('the navigation is the overview, the three P0 areas, „Mieter“ and „Objekte“ after „Mieten“ (§37.10), Finanzierung, the first P1 area, done with F1 (ui-guide.md §3.1, #409), „Kautionen“ (VC-X-125 rule 1), „WEG“ (VC-X-127 rule 1, code PR 3) and „Erwerbe“ (VC-X-128 rule 1, code PR 3); „Mietabgleich“ is „Mieten“ (§37.10)', () => {
+  it('the navigation is the overview, the three P0 areas, „Mieter“ and „Objekte“ after „Mieten“ (§37.10), Finanzierung, the first P1 area, done with F1 (ui-guide.md §3.1, #409), „Kautionen“ (VC-X-125 rule 1), „WEG“ (VC-X-127 rule 1, code PR 3) and „Erwerbe“ (VC-X-128 rule 1, code PR 3); „Mietabgleich“ is „Mieten“ (§37.10); „Steuern“ not yet (VC-X-131 rule 1)', () => {
     expect(MENU_AREAS.map((area) => area.label)).toEqual([
       'Übersicht',
       'Buchungen',
@@ -74,7 +74,8 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
       'weg',
       'erwerbe',
     ]);
-    expect(MENU_AREAS).toEqual(AREAS);
+    // VC-X-131 rule 1: „Steuern“ answers its paths but has no menu entry until its code PR 3.
+    expect(MENU_AREAS).toEqual(AREAS.filter((area) => area.id !== 'steuern'));
   });
 
   it('„Kautionen“ comes after „Finanzierung“, answers its paths and is in the menu since its second code PR, naming what it offers (VC-X-125 rule 1, decided question 1)', () => {
@@ -89,6 +90,7 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
       'kautionen',
       'weg',
       'erwerbe',
+      'steuern',
     ]);
     const deposits = AREAS.find((area) => area.id === 'kautionen');
     expect(deposits?.menu).toBeUndefined();
@@ -107,7 +109,7 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
 
   it('„WEG“ comes after „Kautionen“, answers its paths and is in the menu since code PR 3, naming what it offers (VC-X-127 rules 1 and 11)', () => {
     const weg = AREAS.find((area) => area.id === 'weg');
-    expect(AREAS.at(-2)?.id).toBe('weg');
+    expect(AREAS.at(-3)?.id).toBe('weg');
     expect(weg?.label).toBe('WEG');
     expect(weg?.menu).toBeUndefined();
     expect(MENU_AREAS.at(-2)?.id).toBe('weg');
@@ -155,7 +157,7 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
 
   it('„Erwerbe“ comes after „WEG“, answers its paths and is in the menu since code PR 3, naming what it offers (VC-X-128 rule 1, decided question 2)', () => {
     const erwerbe = AREAS.find((area) => area.id === 'erwerbe');
-    expect(AREAS.at(-1)?.id).toBe('erwerbe');
+    expect(AREAS.at(-2)?.id).toBe('erwerbe');
     expect(erwerbe?.label).toBe('Erwerbe');
     expect(erwerbe?.menu).toBeUndefined();
     expect(MENU_AREAS.at(-1)?.id).toBe('erwerbe');

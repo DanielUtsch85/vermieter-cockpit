@@ -241,6 +241,11 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   // lifted it into the exported `ownerAllocationDto` with the same output (`api/owner-allocation.test.ts` unchanged), and
   // VC-X-10 changed no route and no DTO: the pin stays. Never §58B, §59D or a depreciation route.
   ['GET', '/api/v1/acquisitions/:acquisitionId/owner-allocation'],
+  // „Steuern“, code PR 1 (VC-X-131; taxation.md amendment of 2026-12-25, rules 2 and 5, decided question 10): the tax-year
+  // view of §58C at the property and the owner level, read only. In the pinned inventory; its answer is the one of
+  // b04aa8e: code PR 1 only exports `taxYearDto` for types (`api/tax-years.test.ts` unchanged): the pin stays. Never an AfA
+  // route (`/depreciation…`, `/building-value…`, §59D), never §58B (code PR 3); the Parties and PropertyReferences are above.
+  ['GET', '/api/v1/property-references/:propertyReferenceId/tax-years/:year'],
   // Finanzierung, step F2 (Issue #409; ui-guide.md §6.8): the plan (api-design.md §41.4), the remaining debt on a day and
   // the payments of a year, each also per property, and the lender's statements read and recorded with an
   // `Idempotency-Key` of the intent (§41.6). All routes are in the pinned inventory; their DTOs did not change since the

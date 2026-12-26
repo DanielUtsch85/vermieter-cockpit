@@ -64,6 +64,7 @@ import type {
   usesBody as wegAssessmentUsesBody,
 } from './weg-special-assessments.js';
 import type { confirmBody as createTaxConfirmationBody, confirmationDto } from './tax-statements.js';
+import type { taxYearDto } from './tax-years.js';
 import type { amendMrePropertyBody } from './mre-properties.js';
 import type { sendRentNoticeBody } from './mre-rent-notices.js';
 import type { toMrePropertyDto } from './mre-property-dto.js';
@@ -239,6 +240,12 @@ export type VoidInputDto = z.input<typeof voidBody>;
 export type TaxConfirmationDto = Wire<ReturnType<typeof confirmationDto>>;
 
 export type CreateTaxConfirmationInputDto = z.input<typeof createTaxConfirmationBody>;
+
+/**
+ * `GET /property-references/{id}/tax-years/{year}[?ownerPartyId=]` (taxation.md §58C; the cockpit's area „Steuern“,
+ * VC-X-131 code PR 1): the tax-year view at the property or the owner level, exactly as the route answers it.
+ */
+export type TaxYearDto = Wire<ReturnType<typeof taxYearDto>>;
 
 /**
  * A security deposit as `GET /security-deposits`, `GET /security-deposits/{id}` and every command answer it (api-design.md
