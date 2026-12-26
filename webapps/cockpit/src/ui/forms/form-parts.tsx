@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiError, partitionFieldErrors, type FieldError } from '../../api/errors';
 import { describeFieldError } from '../error-text';
 import { ErrorState, isRetryable, secondaryButtonClass } from '../states';
-import { financingRefusalText } from './financing-labels';
 
 /**
  * The parts the three forms of step F1 share (Issue #409): one command per intent of the user with its
@@ -108,14 +107,14 @@ export function CommandRefusal(props: {
   readonly retryText: string;
   readonly sending: boolean;
   readonly onRetry: () => void;
-  /** The area's own texts (the deposits' in „Kautionen“); the financing area's by default. */
-  readonly refusalText?: (error: unknown, what: string) => string | undefined;
+  /** The area's own texts (the financing area's `financingRefusalText`, the deposits' in „Kautionen“). */
+  readonly refusalText: (error: unknown, what: string) => string | undefined;
   /** Below the text: what the refusal links to (an existing deposit). */
   readonly children?: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => box.current?.focus(), [props.refusal]);
-  const text = (props.refusalText ?? financingRefusalText)(props.refusal.error, props.what);
+  const text = props.refusalText(props.refusal.error, props.what);
   return (
     <div ref={box} tabIndex={-1}>
       <ErrorState error={props.refusal.error}>

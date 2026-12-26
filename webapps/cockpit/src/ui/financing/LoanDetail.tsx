@@ -12,7 +12,7 @@ import type { Loadable } from '../RealmChoice';
 import { LoadingState, ReadProblem } from '../states';
 import { TechnicalDetails, versionText } from '../technical';
 import { closingReasonText, loanStatusLabel } from './financing-labels';
-import { DataRow, NO_ENTRY, OptionalText, TextList } from './form-parts';
+import { DataRow, NO_ENTRY, OptionalText, TextList } from '../forms/form-parts';
 import { acquisitionName, partyName, type FinancingNames } from './names';
 
 /** The tabs in the order of ui-guide.md §6.8 (steps F1 and F2 of Issue #409); each tab is its own URL. */

@@ -19,7 +19,7 @@ import { MoneyText } from '../format';
 import { ErrorState, LoadingState, Notice, secondaryButtonClass } from '../states';
 import { IdText } from '../IdText';
 import type { DraftSlot } from '../transactions/SplitEditor';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { categoryName, propertyName, type References } from '../transactions/references';
 import { rentRefusalText } from './rent-labels';
 import { TenantText, TermText } from './RentParts';

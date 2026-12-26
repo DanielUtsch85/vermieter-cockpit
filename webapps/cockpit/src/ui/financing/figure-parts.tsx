@@ -5,7 +5,7 @@ import { IdText } from '../IdText';
 import { Link } from '../Link';
 import type { Loadable } from '../RealmChoice';
 import { secondaryButtonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { flagText, type FlagLike } from './figure-labels';
 import { propertyNameIn } from './names';
 

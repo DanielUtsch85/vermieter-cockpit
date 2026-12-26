@@ -8,7 +8,7 @@ import { MoneyText } from '../format';
 import { buttonClass, ErrorState, isRetryable, Notice, secondaryButtonClass } from '../states';
 import { TechnicalDetails, versionText } from '../technical';
 import { MANUAL_ONLY, PAIR_NOT_SUGGESTED_AGAIN, rentRefusalText } from './rent-labels';
-import { useCommand } from './use-command';
+import { useCommand } from '../forms/use-command';
 
 const AMOUNT_TEXTS: Readonly<Record<Exclude<AmountCheck, { ok: true }>['problem'], string>> = {
   EMPTY: 'Bitte einen Betrag angeben.',

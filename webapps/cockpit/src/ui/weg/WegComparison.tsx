@@ -1,5 +1,5 @@
 import type { WegStatementComparisonDto } from '../../api/weg-statements';
-import { DataRow } from '../financing/form-parts';
+import { DataRow } from '../forms/form-parts';
 import { DateText, MoneyText } from '../format';
 import { Link } from '../Link';
 import type { Loadable } from '../RealmChoice';
