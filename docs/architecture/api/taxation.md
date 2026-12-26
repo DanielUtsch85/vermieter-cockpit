@@ -612,7 +612,7 @@ A derived read per Acquisition, never stored; one `REPEATABLE READ READ ONLY` sn
   - `treatment` `DEDUCTIBLE` or `DISTRIBUTED_82B` (Erhaltungsaufwand), or
   - `treatment` `CAPITALIZED` with `anschaffungsnaheAcquisitionId` naming this Acquisition (a capitalisation that follows this check, below).
   
-  A `CAPITALIZED` source without it is Herstellungskosten of its own (an extension, § 255 HGB) and is not summed (taxation.md §6). **Amended (specified 2026-12-26, VC-X-138, open questions pending):** without a person's decision it is listed and holds the check open; see „Amendment of 2026-12-26: a capitalised source in the window without a link“ below.
+  A `CAPITALIZED` source without it is Herstellungskosten of its own (an extension, § 255 HGB) and is not summed (taxation.md §6). **Amended (specified 2026-12-26, decided 2026-12-27, VC-X-138):** without a person's decision it is listed and holds the check open; see „Amendment of 2026-12-26: a capitalised source in the window without a link“ below.
 - **Counted when judged (§58M, VC-X-27, implemented: migration 0068).** Since VC-X-27 the judged maintenance lines of the `CONFIRMED` statements are a source of the check only (dated by their performance, §59F); `WEG_HAUSGELD_MAINTENANCE_NOT_COUNTED` names only the unjudged `NON_RECOVERABLE` lines, and `WEG_STATEMENT_MISSING` a financial year of the read range without its statement. The paragraph below is the text before VC-X-27, kept for the record.
 - **Not summed, and said so: maintenance paid from the Hausgeld (before VC-X-27).** A WEG often pays repairs to the common property from the running Hausgeld (a maintenance cost line of the plan and the statement, §50), not from the reserve. The owner's share is Erhaltungsaufwand and counts for § 6 Abs. 1 Nr. 1a EStG as much as a withdrawal does. This check does not read statement cost lines (§58B "Never counted twice"; Hausgeld splits are `WEG_HAUSGELD`, never `MAINTENANCE`), so such repairs are missing from the sum. Wherever the PropertyReference has a WEG membership (§49.2) with a `CONFIRMED`, current statement whose period overlaps the window, the result is `NOT_FINAL` with the reason `WEG_HAUSGELD_MAINTENANCE_NOT_COUNTED` (`details.statementIds`), even when it is `NOT_ABOVE_THRESHOLD`. Counting them is open question 12 (review on #167).
 - **The date measured is the booking date** (or the withdrawal's or use's date), while the law measures when the work was **carried out** (BMF 26.01.2026, BStBl I S. 272, Abschnitt III, Rn. 62–65 (ersetzt BMF 20.10.2017; Randnummern bestätigt 18.12.2026, `docs/germany/steuerrecherche-2026-12-18.md` S-B1)): a repair carried out in the third year but paid after it counts, one ordered before the transfer and paid after it does not. Near the edges this is where the 15 % can tip, so each source dated within 90 days of the window's start or end carries the flag `DATE_IS_BOOKING_DATE` (`details: { edge: "START" | "END", date }`), and the result is `NOT_FINAL` with the reason `DATES_NEAR_WINDOW_EDGE` while one does. An optional `performedOn` is open question 9 (review on #167). **Window end (confirmed 18.12.2026, S-B1a):** DE treats the transfer as happening during the day, so the window runs to the same calendar day three years later; a transfer agreed „zum 01.03., 0:00 Uhr“ ends the window on the last day of February three years later (§§ 187 Abs. 2, 188 Abs. 2 BGB, § 108 AO). An optional flag for that case is backlog VC-X-109, built only when a real case needs it.
@@ -825,9 +825,9 @@ Code PR #548 (step 6 of the order in `owner-decisions.md` §9), after the owner'
 
 ---
 
-### Amendment of 2026-12-26: a capitalised source in the window without a link (VC-X-138, #619, specified: open questions pending; migration: the next free number at implementation, open question 3)
+### Amendment of 2026-12-26: a capitalised source in the window without a link (VC-X-138, #619, decided: migration for `anschaffungsnaheExtension`, the next free number at implementation)
 
-**Status:** specified, open questions pending (B4 of the owner's instruction of 2026-12-26). Steuern code PR 3 (the 15 % check in the cockpit, §58C Amendment of 2026-12-25) waits on this amendment.
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-27, below): questions 1–5 as proposed, the course (upper bound, `NOT_COMPUTABLE` with `CAPITALIZED_NOT_LINKED`, `NOT_FINAL`) as described. `DE_ANSCHAFFUNGSNAHE@1` changes in place with a change note and a new pin (before the freeze point). The question to the tax advisor (Katalog G2, `beratungsfragen.md` §14) runs in parallel; its answer can change the two-way split, not the rebuild. Start go for the code PR after this spec is merged; Steuern code PR 3 (the 15 % check in the cockpit, §58C Amendment of 2026-12-25) follows it.
 
 **What it amends:** the summed sources of the anschaffungsnahe check (above, „The anschaffungsnahe check“): the sentence „A `CAPITALIZED` source without it is Herstellungskosten of its own (an extension, § 255 HGB) and is not summed (taxation.md §6).“ no longer holds without a person's decision. Also the check's DTO (a new list), its `NOT_FINAL` reasons and its `NOT_COMPUTABLE` reasons, and the classification's fields (open question 3).
 
@@ -919,6 +919,18 @@ The extension marker needs a column of `tax_classification` and its guard (only 
 3. **How the user says „Erweiterung“.** **Proposal:** a new optional field of the classification, `anschaffungsnaheExtension: true` (only with `CAPITALIZED`, `MAINTENANCE` or `WEG_SPENDING`, never with `anschaffungsnaheAcquisitionId`; `400 NOT_ALLOWED_WITH_TREATMENT` otherwise), stored, audited in `TAX_CLASSIFIED`, with a migration. **Alternatives:** (a) a value of a new field `anschaffungsnaheDecision` (`COUNTS` / `EXTENSION`), with `COUNTS` requiring the link; (b) no new field: an extension is classified with another `taxCategory` (for example `OTHER_EXPENSE`/`CAPITALIZED`), no migration, but the category is then used for a meaning it does not name, and alternative 1 (a) would catch it again.
 4. **Rule version.** **Proposal:** in place on `DE_ANSCHAFFUNGSNAHE@1` with a change note and the pin updated (before the freeze point, as VC-X-27, VC-X-38 Part 2 and VC-X-56 did). **Alternative:** `@2` from a date; then checks of earlier transfers would keep today's skip, which the instruction does not want.
 5. **Existing classifications.** **Proposal:** none is changed; a source already `CAPITALIZED` without a link is listed from the code PR on and waits for the user. **Alternative:** a one-time list in the release note of the affected checks (no data change).
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-27)
+
+„== #638 (B4, CAPITALIZED ohne Verknüpfung, VC-X-138): alle fünf wie vorgeschlagen ==
+1. Nur MAINTENANCE und WEG_SPENDING.
+2. Eine unverknüpfte Ausgabe im Fenster hält das Ergebnis offen, auch wenn sie die Grenze nicht erreichen kann.
+3. Neues Feld anschaffungsnaheExtension: true mit Migration.
+4. DE_ANSCHAFFUNGSNAHE@1 an Ort und Stelle mit Änderungsnotiz und neuem Pin (vor dem Einfrierpunkt).
+5. Keine bestehende Einordnung wird geändert; Betroffene erscheinen ab dem Code-PR in der Liste.
+Ablauf (obere Schranke, NOT_COMPUTABLE mit CAPITALIZED_NOT_LINKED, NOT_FINAL) wie beschrieben. Die Frage an die Kanzlei (Katalog G2) läuft parallel; ihre Antwort kann die Zweiteilung ändern, nicht den Umbau.“
+
+Questions 1–5 as proposed, and rules 1–6 as specified above. „Steuern-Code-PR 3 nach B4.“ (same decision): the cockpit's 15 % check follows the code PR of this amendment. Nothing here is confirmed by a professional: the result stays `NOT_FINAL` and the question to the advisor stays open (`beratungsfragen.md` §14).
 
 # 58C. Tax-Year View (VC-7-04, implemented: migration 0048)
 
