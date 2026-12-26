@@ -94,6 +94,9 @@ START_LOG=$UPDATE_LOG_DIR/update-start.log
 compose() { $COMPOSE_CMD "$@"; }
 
 exec > >(tee -a "$LOG") 2>&1
+# Die Ausgabe des Laufs auch fuer die traps: ein Abbruch waehrend "compose up >>update-start.log" soll seine Meldung
+# hier zeigen, nicht im Start-Log.
+exec 3>&1
 say() { printf '\n== %s\n' "$*"; }
 fail() { printf '\nFEHLER: %s\n' "$*"; exit 1; }
 kurz() { git rev-parse --short "$1"; }
@@ -103,19 +106,30 @@ kurz() { git rev-parse --short "$1"; }
 STOPP=aus
 LAEUFT="die Container von vor diesem Lauf (unveraendert)"
 LOCK_EIGEN=0
+IM_START=0
+SICHERUNG_VORHER=
 aufraeumen() {
   local rc=$?
+  exec 1>&3 2>&3
   if [ "$STOPP" = an ]; then
     rm -f "$STOPP_DATEI"
     echo "Schreibstopp aufgehoben. Es laufen: $LAEUFT."
   elif [ "$STOPP" = halten ]; then
+    if [ "$rc" != 0 ] && [ "$IM_START" = 1 ]; then
+      # Abbruch ab dem Start (Strg-C, TERM, abgerissene SSH-Verbindung): de-migrate kann gelaufen sein, der Stand ist
+      # unklar. Wie nach einem Fehler bleibt der Stopp (betrieb.md §9.6.3, Regel 3 und Randfall "Abbruch").
+      echo "Abgebrochen waehrend Start oder Pruefung: der neue Stand $(kurz HEAD) ist vielleicht halb gestartet."
+      echo "Weiter: scripts/ops/update.sh erneut (holt Start und Pruefung nach), oder der Weg zurueck (betrieb.md §9.6.2)"
+      echo "aus der Sicherung von vor dem Update${SICHERUNG_VORHER:+ ($SICHERUNG_VORHER)}; vor dem Zurueckspielen den"
+      echo "aktuellen Stand noch einmal sichern (Regel 4)."
+    fi
     echo "Der Schreibstopp bleibt ($STOPP_DATEI). Aufheben: scripts/ops/update.sh --schreiben-freigeben"
   fi
   if [ "$LOCK_EIGEN" = 1 ]; then rm -rf "$LOCK"; fi
   exit "$rc"
 }
 trap aufraeumen EXIT
-trap 'echo; echo "Abgebrochen."; exit 130' INT TERM HUP
+trap 'exec 1>&3 2>&3; echo; echo "Abgebrochen."; exit 130' INT TERM HUP
 
 # Ein Lauf zur Zeit (Randfall "zwei Laeufe zugleich"): mkdir ist atomar, darin die PID des Laufs. Lebt die PID nicht mehr
 # oder fehlt sie, ist der Lock verwaist (harter Abbruch ohne trap) und wird entfernt.
@@ -207,6 +221,9 @@ weg_zurueck() {
 # fragen; mit --ja ohne Frage, der Stopp bleibt.
 nach_fehler() {
   local was=$1 antwort
+  # Ab hier fuehrt nach_fehler selbst: der Stopp bleibt (halten), bis die Antwort unten ihn aufhebt.
+  STOPP=halten
+  IM_START=0
   weg_zurueck
   if [ "$MODE" = "--ja" ]; then
     STOPP=halten
@@ -223,7 +240,10 @@ nach_fehler() {
       STOPP=halten
       echo "Der Schreibstopp bleibt. Nach dem Weg zurueck: scripts/ops/update.sh --schreiben-freigeben"
       ;;
-    *) echo "Kein Weg zurueck: Der Schreibstopp wird aufgehoben; die Installation laeuft auf dem halb aktualisierten Stand weiter." ;;
+    *)
+      STOPP=an
+      echo "Kein Weg zurueck: Der Schreibstopp wird aufgehoben; die Installation laeuft auf dem halb aktualisierten Stand weiter."
+      ;;
   esac
   fail "$was"
 }
@@ -443,6 +463,9 @@ echo "ok      gesichert${SICHERUNG_VORHER:+: $SICHERUNG_VORHER}"
 
 say "6. Starten"
 LAEUFT="der neue Stand $(kurz HEAD), soweit der Start ihn gebracht hat"
+# Ab hier kann de-migrate laufen: ein Abbruch haelt den Stopp wie ein Fehler, bis die Pruefung bestanden ist (Review K1).
+STOPP=halten
+IM_START=1
 if ! compose up -d --wait >>"$START_LOG" 2>&1; then
   grep -v 'YN0013' "$START_LOG" | cut -c1-200 | tail -25 || true
   nach_fehler "Start nach dem Update fehlgeschlagen; Ausgabe in $START_LOG"

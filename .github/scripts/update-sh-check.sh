@@ -54,7 +54,7 @@ case "\$*" in
   *" ps "*--services*) echo de-backend; [ -e "\$state/no-proxy" ] || echo caddy; echo gateway ;;
   *" ps "*) echo "de-backend running healthy 0" ;;
   *" build"*) echo build >>"\$state/calls"; [ -e "\$state/build-fails" ] && exit 1; exit 0 ;;
-  *" up "*) echo up >>"\$state/calls"; [ -e "\$state/up-fails" ] && exit 1; exit 0 ;;
+  *" up "*) echo up >>"\$state/calls"; [ -e "\$state/up-kill" ] && { kill -TERM "\$PPID"; sleep 1; }; [ -e "\$state/up-fails" ] && exit 1; exit 0 ;;
   *mongosh*) echo "1 1" ;;
   *psql*) n=\$(cat "\$state/bookings"); echo "\$n"; [ -e "\$state/bookings-next" ] && cp "\$state/bookings-next" "\$state/bookings"; true ;;
   *) exit 0 ;;
@@ -194,6 +194,21 @@ if [ "$status" != 0 ] && [ ! -e "$c/stop/aktiv" ] && grep -q 'Schreibstopp aufge
   ok "interrupted after the stop: the trap lifts the stop, names what runs and removes the lock (exit $status)"
 else
   bad "interrupted: exit $status, stop $([ -e "$c/stop/aktiv" ] && echo on || echo off): $(tail -2 "$c/out" | tr '\n' ' ')"
+fi
+
+# Interrupted during the start (here: TERM to update.sh during `up`, as a lost SSH connection): de-migrate may have run,
+# so the stop is held as after a failed start (review K1 of #643); the checked commit stays, the lock is removed.
+c=$work/interrupted-start
+setup "$c" plain
+mark_checked "$c"
+touch "$c/state/up-kill"
+status=0
+run "$c" --ja || status=$?
+if [ "$status" != 0 ] && [ -e "$c/stop/aktiv" ] && grep -q 'Abgebrochen waehrend Start oder Pruefung' "$c/out" &&
+  grep -q -- '--schreiben-freigeben' "$c/out" && [ "$(checked "$c")" = "$(head_of "$c" HEAD~1)" ] && [ ! -e "$c/log/update.lock" ]; then
+  ok "interrupted during the start: the stop is held, the way on and back and --schreiben-freigeben are named (exit $status)"
+else
+  bad "interrupted during the start: exit $status, stop $([ -e "$c/stop/aktiv" ] && echo on || echo off): $(tail -3 "$c/out" | tr '\n' ' ')"
 fi
 
 # A second run while one runs (lock with a live PID): abort, lock kept, nothing built.
