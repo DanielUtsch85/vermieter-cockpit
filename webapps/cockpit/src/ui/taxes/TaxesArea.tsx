@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import type { DeClient } from '../../api/client';
+import { newIdempotencyKey, type DeClient } from '../../api/client';
 import { ApiError } from '../../api/errors';
 import { listParties } from '../../api/loans';
 import { getTaxYear } from '../../api/tax-years';
@@ -14,13 +14,15 @@ import { PageTitle } from '../PageTitle';
 import { LoadingState, ReadProblem, buttonClass } from '../states';
 import { inputClass } from '../transactions/SplitRows';
 import { transactionKeys } from '../transactions/TransactionsArea';
+import type { TaxCommands } from './tax-commands';
 import { TaxYearPage, type ViewNames } from './TaxYearView';
 
 /**
- * „Steuern“, code PR 1 (taxation.md amendment of 2026-12-25, VC-X-131; ui-guide.md §6.13): the choice of a property and
+ * „Steuern“, code PRs 1 and 2 (taxation.md amendment of 2026-12-25, VC-X-131; ui-guide.md §6.13): the choice of a property and
  * a year at `…/steuern`, and the tax-year view at `…/steuern/<propertyReferenceId>/<year>` (property level) or with
- * `?eigentuemer=<partyId>` (owner level), read only, one `GET …/tax-years/{year}` per view (rule 2). No menu entry until
- * code PR 3 (rule 1); no classifying, no acknowledgement and no 15 % check here (code PRs 2 and 3), never the AfA.
+ * `?eigentuemer=<partyId>` (owner level), one `GET …/tax-years/{year}` per view (rule 2). Code PR 2: classifying an item
+ * and acknowledging a change (rules 7 and 8, `ClassifyItem.tsx`, `Acknowledgements.tsx`). No menu entry until code PR 3
+ * (rule 1); no 15 % check here (code PR 3), never the AfA.
  */
 
 export const taxKeys = {
@@ -40,6 +42,8 @@ interface AreaProps {
   readonly epoch: number;
   /** A test's own clock (the default year); the browser's otherwise. */
   readonly now?: () => Date;
+  /** A test's own `Idempotency-Key`s; one per intent otherwise (rules 7 and 8). */
+  readonly newKey?: () => string;
 }
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -55,7 +59,7 @@ function useNames(props: AreaProps) {
     const name = references.data?.items.find((r) => same(r.propertyReferenceId, propertyId))?.displayName;
     return name === undefined || name === null || name === '' ? `Objekt ${propertyId.slice(0, 8)}` : name;
   };
-  return { references, party, property };
+  return { references, party, property, parties: parties.data?.items ?? [] };
 }
 
 const textOf = (value: FormDataEntryValue | null): string => (typeof value === 'string' ? value : '');
@@ -232,6 +236,18 @@ function ViewPart(
     queryFn: ({ signal }) => getTaxYear(client, propertyReferenceId, year, ownerPartyId, signal),
   });
   const names: ViewNames = { property: props.names.property(propertyReferenceId), party: props.names.party };
+  const queryClient = useQueryClient();
+  // Rules 7 and 8: after every answer the area's reads are read again; the cockpit never patches what it shows.
+  const commands: TaxCommands = {
+    client,
+    realmId,
+    epoch,
+    propertyReferenceId,
+    year,
+    parties: props.names.parties,
+    newKey: props.newKey ?? newIdempotencyKey,
+    settle: () => void queryClient.invalidateQueries({ queryKey: realmKey(realmId, epoch, 'steuern') }),
+  };
   const propertyHref = taxYearPath(realmId, propertyReferenceId, year);
   return (
     <>
@@ -255,6 +271,7 @@ function ViewPart(
             view={view.data}
             names={names}
             realmId={realmId}
+            commands={commands}
             hrefs={{ owner: (partyId) => taxYearPath(realmId, propertyReferenceId, year, partyId) }}
           />
         )}

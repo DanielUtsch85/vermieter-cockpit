@@ -213,8 +213,11 @@ describe('the year’s state (rule 4, test 3)', () => {
     const state = section('Stand des Jahres');
     expect(within(state).getByText('Keine offenen Punkte nach den Regeln von DE')).toBeTruthy();
     expect(within(state).getByText('Das ist keine steuerliche Prüfung.')).toBeTruthy();
+    // #618 (A2 of 2026-12-26): what DE does not check, next to „Keine offenen Punkte …“.
+    expect(within(state).getByText('Nicht von DE geprüft: verbilligte oder unentgeltliche Überlassung (§ 21 Abs. 2 EStG).')).toBeTruthy();
     expect(within(state).queryByText('Vorläufig')).toBeNull();
-    const text = pageText();
+    // The owner's sentence says what DE does not check; no other „geprüft“ for the year.
+    const text = pageText().replace('Nicht von DE geprüft:', '');
     for (const word of ['Vollständig', 'vollständig', 'endgültig', 'Endgültig', 'geprüft', 'schriftlich', 'Schriftlich']) expect(text).not.toContain(word);
     expect(text).toContain('Fragen zum Einzelfall gehen an die Kanzlei.');
   });
