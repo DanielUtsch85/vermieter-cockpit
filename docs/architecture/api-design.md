@@ -3275,9 +3275,9 @@ The rule, the edge cases, the tests and the mutations above stand as written; th
 
 ---
 
-# 93C. A Healthcheck of the `pdfgenerator` that Covers Chromium (VC-X-95, decided: no migration)
+# 93C. A Healthcheck of the `pdfgenerator` that Covers Chromium (VC-X-95, implemented: no migration)
 
-**Status:** **decided.** The project owner deferred VC-X-95 on 2026-12-25 until after „Erwerbe“ and VC-X-10, and on the same day gave the go for this spec (chat, „Go für alle vier“, point 3 of the list put to him). He decided the open questions on 2026-12-26 (section „Decided“ at the end): all as proposed except question 5, and gave the start go for the code pull request after this spec is merged. No code yet.
+**Status:** **decided.** The project owner deferred VC-X-95 on 2026-12-25 until after „Erwerbe“ and VC-X-10, and on the same day gave the go for this spec (chat, „Go für alle vier“, point 3 of the list put to him). He decided the open questions on 2026-12-26 (section „Decided“): all as proposed except question 5, and gave the start go for the code pull request after this spec is merged. **Implemented** in #607 (section „As implemented (VC-X-95)“ at the end); the manual log check of `betrieb.md` §9.6.1 stays until the follow-up VC-X-132.
 
 **What it amends:** the compose definition of the `pdfgenerator` (`docker-compose.yml`) gets a healthcheck, which the service does not have today. Through it, `docker compose up --wait` (CI and `scripts/ops/update.sh`) and the service check of `update.sh` (step 6) also see whether Chromium runs in the `pdfgenerator`. `betrieb.md` §9.6.1 keeps the manual log check after every update until the first update on the Mac mini with the healthcheck has run, and loses it then (question 5, decided); §9.6.2 says what the script now sees. The CI job `compose-smoke` gets a test for it.
 
@@ -3410,6 +3410,21 @@ Per question:
 7. **As proposed:** no automatic restart (rule 6).
 
 Start go for the code pull request of VC-X-95 after this spec is merged; of the three code pull requests decided on that day it comes second, after VC-X-130 (§93B), when free.
+
+
+### As implemented (VC-X-95)
+
+1. **The healthcheck** (`docker-compose.yml`, service `pdfgenerator`): the anchor `x-node-healthcheck` (5 s, 3 s, 30 retries, 10 s start period) and one `node -e` line run with `CMD` (no shell, nothing written; `node` is on the `PATH` of the pinned image). It reads `/proc/*/cmdline`, skips its own pid, and finds a process whose command line names `chromium` and has an argument starting with `--headless`; only then it asks `http://127.0.0.1:8300/health` and exits 0 on `200`. A comment above the healthcheck names VC-X-95 and this section.
+2. **Deviation (edge case 5):** the match also requires that the command line has **no** argument starting with `--type=`. Chromium's helper processes (renderer, GPU, utility) carry `--type=`, and whether they also inherit `--headless` was not verifiable without a Docker daemon here; the extra condition keeps the check to the browser process the service launched, which is what edge case 5 asks. It changes nothing for the decided behaviour: without the browser process there is no helper either.
+3. **No overlay change**, no new route, no PDF in the check (rule 2); `depends_on` unchanged (rule 3); no restart on `unhealthy` (rule 6).
+4. **`update.sh`: no change** (rule 4). Read from the script: step 5 runs `up -d --build --wait`, which fails when the `pdfgenerator` turns `unhealthy`, and then prints the way back (`weg_zurueck`) and ends with „Start nach dem Update fehlgeschlagen“; step 6 and `--status` accept only `running` with health `healthy` or empty, so `running unhealthy` is reported. Backup and restore are unchanged (rule 5).
+5. **Documents (rule 7, question 5 as decided):** `betrieb.md` §9.6.1 keeps the bullet „Nach jedem Update prüfen …“, now until the first update on the Mac mini with the healthcheck, and adds what the healthcheck proves; §9.6.2 replaces „Die Prüfung aus Abschnitt 9.6.1 … macht das Skript nicht“ by what `--wait`, step 6 and `--status` now see. The follow-up row **VC-X-132** in the backlog replaces the bullet once the owner reports that first update. `ci-checks.md`, `STATUS.md` and `CHANGELOG.md` name the check.
+6. **Tests:** `.github/scripts/compose-pdf-health-gate.sh`, a step of `compose-smoke` right after the stack start, before any gate generates a PDF:
+   - test 1: the health of the `pdfgenerator` is `healthy` and a process with `chromium` and `--headless` runs in it;
+   - test 3: the listings of the two volumes are the same before and after 16 s of checks (at least three);
+   - test 2 (question 6): `docker compose run -d --no-deps -e CHROMIUM_BIN=<a path that does not exist> pdfgenerator` turns `unhealthy` within 300 s and is never seen `healthy`; its `/health` still answers (so the browser part of the check is what fails), and its log names the failed start. The container is removed at the end, also on failure.
+   - test 4: ShellCheck on the new script; `docker compose config -q`.
+7. **Mutations:** 2, 3 and 4 were run locally on the check's `node -e` line against a stand-in `/health` with no browser process (the situation of test 2): each made the line exit 0, so test 2 would see `healthy` and turn red; the original line exits 1 there, and exits 0 only with a stand-in browser process (`chromium` and `--headless`, no `--type=`). Mutation 1 (healthcheck removed: health empty) and the gate itself run only in CI: there is no Docker daemon in the environment the pull request was built in.
 
 ---
 
