@@ -506,6 +506,19 @@ Ergänzt §6.7 (Eigentum, Erwerb) für den P1-Bereich „Erwerbe“.
 - Verteilung je Eigentümer wie geliefert; „Vorläufig“ beschriftet, solange der Erwerb nicht bestätigt ist.
 - Befehle wie in Schritt F4 der Finanzierung (Rückfrage, If-Match, 412 behält den Entwurf, Pflichtgrund beim Stornieren, Ungültigsetzen und Lösen). Nie „Löschen“. Keine AfA, keine steuerliche Einordnung der Kosten, keine 15 %-Prüfung in diesem Bereich.
 
+### 6.13 Steuern: Steuerjahressicht, Einordnung, 15 %-Prüfung
+
+Ergänzt §6.11 für den Bereich „Steuern“ (P2, nach den P1-Bereichen; api-design §58C, Ergänzung vom 2026-12-25, VC-X-131). Ohne AfA: die AfA-Oberfläche ist zurückgestellt (Entscheidung des Projektinhabers, 2026-12-24 und 2026-12-25).
+
+**Wie zu bauen (entschieden, api-design §58C, Ergänzung vom 2026-12-25, VC-X-131; Go des Projektinhabers vom 2026-12-26 auf dem Spec-PR):**
+
+- Auswahl von Objekt und Jahr; Sicht je Objekt und je Eigentümer aus einer Route. Jeder Betrag ist ein Feld der Antwort; das Cockpit summiert, rundet und rechnet keine steuerlichen Werte.
+- „Vorläufig“, solange offene Punkte stehen, mit ihrer Zahl je Art. Ohne offene Punkte: „Keine offenen Punkte nach den Regeln von DE“ mit dem Satz „Das ist keine steuerliche Prüfung.“ Nie „endgültig“, „geprüft“ oder „bestätigt“ für ein Jahr.
+- Keine AfA-Zeilen und kein AfA-Block. Ergebnis und Summe der Werbungskosten nur bei der Grundlage `BEFORE_DEPRECIATION`, mit dem Satz „Ergebnis vor AfA. Die AfA zeigt das Cockpit noch nicht.“ Bei `AFTER_DEPRECIATION` und `PARTIAL_DEPRECIATION` an beiden Stellen kein Betrag, sondern der Satz „Ergebnis und Summe der Werbungskosten enthalten eine vorläufige AfA, die das Cockpit noch nicht zeigt; beide erscheinen erst mit der AfA-Oberfläche.“
+- Einordnen mit Rückfrage wie in Schritt F4 der Finanzierung (If-Match, Idempotency-Key, 412 behält den Entwurf); „Vom Steuerberater bestätigt“ nur als Erfassung „laut Eingabe“.
+- Hinweise: ein Satz, was DE festgestellt hat, ein Satz, was der Nutzer in DE tun kann; Fragen zum Einzelfall gehen an die Kanzlei.
+- Die Steuerbestätigung einer Darlehenszuordnung bleibt in „Finanzierung“.
+
 ## 7. Client-Architektur und Authentifizierung
 
 ### 7.1 Framework und Module

@@ -4317,7 +4317,7 @@ Per question: 1, 2, 3, 5, 6 and 7 **as proposed**. 4 **as proposed** (a constant
 
 ## Amendment of 2026-12-25: the cockpit's area „Steuern“ (VC-X-131, specified: no migration)
 
-**Status:** specified, open questions pending (below, "Open questions (for the owner)"); nothing is decided until the project owner answers them on the PR. A cockpit specification: the backend of §55–§58C, §58D, §58E and §58M is built; this section says how the cockpit offers it as the area „Steuern“ (ui-guide §3, row „Steuern | Steuerjahressicht pro Objekt und Eigentümer, Klassifikationen, 15 %-Prüfung (Phase 7) | P2, nach den P1-Bereichen; AfA (Phase 8, Routen vorhanden): Einordnung offen, Entscheidung des Projektinhabers“; §6.1 matrix row „Steuerjahressicht, Klassifikationen, 15 %-Prüfung (Phase 7)“; §6.11), **without the AfA parts** (the owner's decision of 2026-12-25, below). No code PR starts before the owner's go on it.
+**Status:** specified; **decided on 2026-12-26** ("Decided (Entscheidung des Projektinhabers, 2026-12-26)" at the end of this section): questions 1, 2 and 4–12 as proposed, questions 3 and 7 with the owner's deviations, which the rule, the edge cases, the tests and the mutations below follow; the ui-guide passage §6.13 is in `ui-guide.md`. A cockpit specification: the backend of §55–§58C, §58D, §58E and §58M is built; this section says how the cockpit offers it as the area „Steuern“ (ui-guide §3, row „Steuern | Steuerjahressicht pro Objekt und Eigentümer, Klassifikationen, 15 %-Prüfung (Phase 7) | P2, nach den P1-Bereichen; AfA (Phase 8, Routen vorhanden): Einordnung offen, Entscheidung des Projektinhabers“; §6.1 matrix row „Steuerjahressicht, Klassifikationen, 15 %-Prüfung (Phase 7)“; §6.11), **without the AfA parts** (the owner's decision of 2026-12-25, below). Code PR 1 has its go to start after the merge of this pull request; code PRs 2 and 3 each need their own go.
 
 **What it adds:** in the cockpit only: the area „Steuern“ with the choice of a property and a year; the tax-year view of §58C at the property level and at the owner level (Einnahmen and Werbungskosten by line with their items, the result with its basis, `capitalized`, `notInView`, `unclassified`, `notAttributed`, the owners' totals with `notOwned`, the year's flags and `review` with `final`, `ruleVersions`); an item's tax meaning with its history of classifications; confirming, advisor-confirming and marking a classification for review, and creating a classification for an item (question 5 bounds its fields); acknowledging an `ATTRIBUTION_INPUT_CHANGED` entry (§58E Part 2) and withdrawing an acknowledgement; the 15 % check of an Acquisition (§58B, §58M) with the texts of ui-guide §6.11. **Unchanged guarantees:** every route, field, status, flag, rule and error answer of §55–§58Y and §59–§60 stays as it is; no route, no field, no migration, no rule version, no change to `DEPRECIATION_RECORDING_ENABLED` or its stage; the browser never computes a tax figure, a `final`, a threshold or a percentage (ui-guide §6.1, „Browserberechnung einer steuerlichen Wahrheit“ under „Nicht als Workaround verwenden“); no AfA route is called (`/depreciation…`, `/building-value…`, `/acquisitions/{id}/costs/{costId}/classifications` of §59D); the tax confirmation of an allocation set stays in „Finanzierung“ (VC-X-124; question 6).
 
@@ -4360,25 +4360,26 @@ Cockpit (`webapps/cockpit/src/`):
 - `USED_ROUTES` (`gate/backend-pin.ts`) has the three `tax-confirmations` routes of step F4 (`:147-149`) and no other tax route; its comments for „Kautionen“ and „WEG“ say they never call a `tax-meaning` read. `api/acquisitions.test.ts:169` asserts that **no** route of `USED_ROUTES` matches `depreciation|afa|anschaffungsnahe|building-value|cost-classif` (VC-X-128 rule 13).
 - To reuse: the property list (`GET /property-references`), the Party names (`GET /parties`, `api/parties.ts`), the Acquisitions of „Erwerbe“ (`api/acquisitions.ts`), `ConfirmStep` and `useIntentCommand` (step F4), `format.tsx` for Money and dates, `error-text.ts` for field codes.
 
-#### The rule (proposal)
+#### The rule (decided)
 
 1. **Area and menu.** The area „Steuern“ after „Erwerbe“ in `AREAS`, with `menu: false` until the last code PR (ui-guide §3). Paths (question 1): `/steuern` (the choice of a property and a year), `/steuern/{propertyReferenceId}/{year}` (the property level), `?eigentuemer={partyId}` (the owner level), `/steuern/erwerbe/{acquisitionId}` (the 15 % check). A path with a malformed id or a year outside 2000–2100 shows „Seite nicht gefunden“ without a request.
 2. **One read per view.** The page reads `GET …/tax-years/{year}` once, with `ownerPartyId` at the owner level; nothing is summed, filtered into a total, or rounded in the browser. Every amount shown is a field of the answer; an empty list is shown as „keine“, never as 0,00 €. The owner choice lists the entries of `owners` of the property-level answer by name (`GET /parties`); an owner without a name shows their id (`IdText`).
-3. **The page's structure** (top to bottom): the header (property, year, level, „Stand {computedOn}“); the year's state (rule 4); the result (rule 5); Einnahmen and Werbungskosten as tables of lines (`taxCategory` translated, `total`, `itemCount`, the § 82b `subtotals` on `MAINTENANCE` and `WEG_SPENDING`), each line opening to its items; „Nicht zugeordnet“ (`notAttributed`), „Nicht eingeordnet“ (`unclassified`), „Aktiviert, nicht im Ergebnis“ (`capitalized`, without `component`, question 3), „Nicht steuerlich“ (`notInView`); at the property level „Je Eigentümer“ (`owners`, `notOwned`) with a link to each owner's level; „Regeln“ (`ruleVersions`, a `SUPERSEDED` version marked as such, never replaced).
-4. **The year's state.** „Vorläufig“ while `review.final` is false, with the count of open points by code (`review.open`, translated) and each year flag with its details; „Vollständig nach den Regeln von DE“ (question 7) when it is true. Never „endgültig“, „geprüft“ or „bestätigt“ for the year: `final` says no open flag stands, nothing more. The `reviewStates` counts are shown as „Vorschlag“, „Bestätigt“, „Vom Steuerberater bestätigt (laut Eingabe)“ and „Zu prüfen“.
-5. **The result and the AfA.** As question 3 decides. The proposal: the AfA lines are not shown, and the result is shown with the backend's amount and a fixed sentence naming what it holds (question 3 gives the texts).
+3. **The page's structure** (top to bottom): the header (property, year, level, „Stand {computedOn}“); the year's state (rule 4); the result (rule 5); Einnahmen and Werbungskosten as tables of lines (`taxCategory` translated, `total`, `itemCount`, the § 82b `subtotals` on `MAINTENANCE` and `WEG_SPENDING`), each line opening to its items; „Nicht zugeordnet“ (`notAttributed`), „Nicht eingeordnet“ (`unclassified`), „Aktiviert, nicht im Ergebnis“ (`capitalized`, without `component`, question 3); the result and the Werbungskosten total by rule 5, „Nicht steuerlich“ (`notInView`); at the property level „Je Eigentümer“ (`owners`, `notOwned`) with a link to each owner's level; „Regeln“ (`ruleVersions`, a `SUPERSEDED` version marked as such, never replaced).
+4. **The year's state.** „Vorläufig“ while `review.final` is false, with the count of open points by code (`review.open`, translated) and each year flag with its details; „Keine offenen Punkte nach den Regeln von DE“ with the sentence „Das ist keine steuerliche Prüfung.“ when it is true (question 7, the owner's deviation). Never „endgültig“, „geprüft“ or „bestätigt“ for the year: `final` says no open flag stands, nothing more. The `reviewStates` counts are shown as „Vorschlag“, „Bestätigt“, „Vom Steuerberater bestätigt (laut Eingabe)“ and „Zu prüfen“.
+5. **The result and the AfA** (question 3, the owner's deviation, variant C extended). The AfA lines `AFA_BUILDING` and `AFA_SEPARATE_ASSETS` and the `depreciation` block are not shown. The result (`result.amount`) and the Werbungskosten total (`werbungskosten.total`) are shown only when `result.basis` is `BEFORE_DEPRECIATION`, each with the sentence „Ergebnis vor AfA. Die AfA zeigt das Cockpit noch nicht.“. When `result.basis` is `AFTER_DEPRECIATION` or `PARTIAL_DEPRECIATION`, neither place shows an amount; both show the sentence „Ergebnis und Summe der Werbungskosten enthalten eine vorläufige AfA, die das Cockpit noch nicht zeigt; beide erscheinen erst mit der AfA-Oberfläche.“ A `result.basis` the cockpit does not know is treated like these two (no amount) and shows its code. The lines without AfA with their totals, the open points and the rest of the view stay as proposed; the open AfA points are counted under one entry „AfA: offene Punkte ({n})“ without their details. Reason, the owner: „Kein Betrag ohne sichtbare Herleitung (ui-guide §5.2).“
 6. **An item.** Date (`dateSource` translated), source (booking, deposit closing, reserve withdrawal, Sonderumlage use, with a link to its area), amount and `lineAmount`, `treatment`, `reviewState`, `origin` („Standardregel“, „Eingeordnet“), the rule with version, `attribution` (the year and its rule, „überschrieben“ when `overridden`), the § 82b part (`distribution.yearAmount`), the owner's `share` at the owner level, and the item's flags. Each flag shows its code's German text and its `details` as given; the §6.11 texts where they apply; a code without a text shows the code and „Hinweis von DE“, never an invented explanation.
 7. **Classifying** (question 5). From an item: „Einordnung bestätigen“ (`confirm`), „Als vom Steuerberater bestätigt erfassen“ (`advisor-confirm`, with the optional adviser Party and note), „Zur Prüfung markieren“ (`mark-needs-review`, a required reason), and „Neu einordnen“ (`POST /tax-classifications` with `supersedes` set to the item's `classificationId` when it has one). Commands as step F4: a confirmation step that names what changes, `If-Match` with the classification's `ETag` read by `GET /tax-classifications/{id}`, an `Idempotency-Key` per intent on create, `412` keeps the draft and reloads, `409`/`422` show the code's text. After a command the view is read again; the cockpit never patches the figures it shows.
 8. **Acknowledging a change** (question 6). An `ATTRIBUTION_INPUT_CHANGED` entry shows its kind and the items it moves; „Zur Kenntnis nehmen“ sends `auditRecordId`, `kind` and `expectedFingerprint` exactly as the entry gives them, with a required reason; the acknowledgements of the year are listed with „Zurücknehmen“ (withdraw, `If-Match`, required reason).
 9. **The 15 % check** (question 8). Per Acquisition of the property (the view's `acquisitions`, each `href`): status, window (`transferDate` to its end), `percentOfBasis` and `percentOfBasisUpper` as given, `threshold`, `sum`, the sources, the unclassified and undetermined entries, `affectedYears`, `final` with its reasons, and the §6.11 texts for the codes they cover. The percentage and the remaining amount are never computed in the browser.
 10. **No advice.** Every text says what DE found and what the user can do in DE; questions on the case go to the adviser („Fragen zum Einzelfall gehen an die Kanzlei“, ui-guide §6.11). No text says „schriftlich“; „Steuerberater“ appears only where the backend records an adviser's confirmation, and then „laut Eingabe“.
 
-#### Edge cases (proposal)
+#### Edge cases (decided)
 
 - **`409 TAX_YEAR_TOO_LARGE`:** „Dieses Jahr hat mehr als {limit} Posten ({itemCount}); die Gesamtsicht ist nicht verfügbar.“ with a link to the paged list (question 9), never a partial sum.
 - **`422 NOT_AN_OWNER_IN_YEAR`:** „{Name} ist {year} nicht Eigentümer dieses Objekts.“ with the link to the property level.
 - **`404` with `details.ownerPartyId`:** „Diese Person ist nicht bekannt.“; the plain `404`: „Objekt nicht gefunden.“
-- **A year without items:** the view is shown with its lines empty and its flags; the result as given (`ZERO`).
+- **A year without items:** the view is shown with its lines empty and its flags; the result as given (`ZERO`) when `result.basis` is `BEFORE_DEPRECIATION`, else rule 5's sentence.
+- **`result.basis` other than `BEFORE_DEPRECIATION`:** no amount at the result and at the Werbungskosten total, the sentence of rule 5 at both places; the Werbungskosten lines without AfA keep their totals.
 - **`OWNERSHIP_INCOMPLETE` and `notOwned`:** „Nicht zugeordneter Anteil“ in „Je Eigentümer“, with the flag's text; never folded into an owner.
 - **`LOAN_INTEREST_NOT_ATTRIBUTED`:** the flag's `interestTotal` is shown as „gebuchte Zinsen der Darlehen“, never as this property's share (§58C).
 - **Answers of another Realm, property or year:** refused as in the other areas (the answer's `propertyReferenceId`, `year` and `ownerPartyId` are compared with the request; a mismatch shows a technical error, never the figures).
@@ -4395,8 +4396,8 @@ Cockpit (`webapps/cockpit/src/`):
 
 1. Each page renders from a synthetic answer of the real DTO shape (fixtures built from the backend's DTO builders, not hand-written), at both levels.
 2. Every amount shown equals a field of the answer; a mutation that sums the lines in the browser turns a test red.
-3. `final` false shows „Vorläufig“ with every open code; `final` true shows question 7's wording and never „endgültig“; no rendered text contains „schriftlich“.
-4. The AfA as question 3 decides: with an answer carrying `AFA_BUILDING` and `AFA_SEPARATE_ASSETS`, neither line, no AfA amount and no `depreciation` field is rendered (under the proposal), and the result's sentence matches each of the three `result.basis` values.
+3. `final` false shows „Vorläufig“ with every open code; `final` true shows „Keine offenen Punkte nach den Regeln von DE“ with „Das ist keine steuerliche Prüfung.“ and never „Vollständig“ or „endgültig“; no rendered text contains „schriftlich“.
+4. The AfA as rule 5: with an answer carrying `AFA_BUILDING` and `AFA_SEPARATE_ASSETS`, neither line, no AfA amount and no `depreciation` field is rendered. With `BEFORE_DEPRECIATION` the result and the Werbungskosten total are shown with „Ergebnis vor AfA. Die AfA zeigt das Cockpit noch nicht.“; with `AFTER_DEPRECIATION` and with `PARTIAL_DEPRECIATION` (one test each) neither `result.amount` nor `werbungskosten.total` appears anywhere on the page and both places show „Ergebnis und Summe der Werbungskosten enthalten eine vorläufige AfA, die das Cockpit noch nicht zeigt; beide erscheinen erst mit der AfA-Oberfläche.“
 5. The errors: `400`-free navigation (bad path → not found without a request), `404`, `404` with `ownerPartyId`, `422 NOT_AN_OWNER_IN_YEAR`, `409 TAX_YEAR_TOO_LARGE`, each with its text.
 6. Commands: `If-Match` and `Idempotency-Key` as rule 7 and 8, `412` keeps the draft, the view is read again after success, a double click sends one request.
 7. The acknowledgement sends `auditRecordId`, `kind` and `expectedFingerprint` byte for byte as the entry gives them.
@@ -4407,7 +4408,7 @@ Cockpit (`webapps/cockpit/src/`):
 
 #### Mutations
 
-Each applied alone must turn a test red: the result computed from the lines in the browser; an AfA line rendered; `result.basis` ignored; „endgültig“ for `final`; the owner's `share` dropped at the owner level; `notOwned` folded into an owner; `expectedFingerprint` re-computed in the browser; `If-Match` left out of a review command; the `Idempotency-Key` reused across two intents; the menu entry visible before the last code PR; an AfA route added to `USED_ROUTES`.
+Each applied alone must turn a test red: the result computed from the lines in the browser; an AfA line rendered; `result.basis` ignored; the result or the Werbungskosten total shown with `AFTER_DEPRECIATION` or `PARTIAL_DEPRECIATION`; the Werbungskosten total hidden with `BEFORE_DEPRECIATION`; „endgültig“ or „Vollständig“ for `final`; „Das ist keine steuerliche Prüfung.“ left out; the owner's `share` dropped at the owner level; `notOwned` folded into an owner; `expectedFingerprint` re-computed in the browser; `If-Match` left out of a review command; the `Idempotency-Key` reused across two intents; the menu entry visible before the last code PR; an AfA route added to `USED_ROUTES`.
 
 #### Migration
 
@@ -4415,17 +4416,17 @@ None.
 
 #### Release note
 
-„Neu im Cockpit: der Bereich „Steuern“ mit der Steuerjahressicht je Objekt und Eigentümer, dem Einordnen von Posten und der 15 %-Prüfung je Erwerb. Die AfA zeigt das Cockpit noch nicht. Die Sicht ist eine Hilfe zur Vorbereitung, keine Steuerberatung.“ (wording with question 7 and question 3).
+„Neu im Cockpit: der Bereich „Steuern“ mit der Steuerjahressicht je Objekt und Eigentümer, dem Einordnen von Posten und der 15 %-Prüfung je Erwerb. Die AfA zeigt das Cockpit noch nicht. Die Sicht ist eine Hilfe zur Vorbereitung, keine Steuerberatung.“ (wording as decided on 2026-12-26).
 
-#### Code-PR split, pin and menu (proposal, question 2)
+#### Code-PR split, pin and menu (decided, question 2)
 
-1. **Code PR 1:** the area with the property and year choice, the view at both levels, read-only (rules 1–6, the edge cases), the AfA as question 3 decides, the type exports; the menu entry hidden.
+1. **Code PR 1:** the area with the property and year choice, the view at both levels, read-only (rules 1–6, the edge cases), the AfA as rule 5, the type exports; the menu entry hidden.
 2. **Code PR 2:** classifying (rule 7, with question 5's fields), the history of a source, the acknowledgements (rule 8).
 3. **Code PR 3:** the 15 % check (rule 9) with the §6.11 texts, the narrowed Erwerbe test, the menu entry visible.
 
 The pin stays at b04aa8e in all three unless question 10 applies. Each code PR needs its own go.
 
-#### Open questions (for the owner)
+#### Open questions (decided, below)
 
 1. **Name, place and paths.** Proposal: „Steuern“ after „Erwerbe“ (as ui-guide §3 names it); paths as rule 1, with „eigentuemer“ as the query. Alternatives: „Steuerjahr“ as the menu name; the year as a query (`/steuern/{propertyReferenceId}?jahr=`).
 2. **Code-PR split.** Proposal: three PRs as above (view read-only; classifying and acknowledgements; 15 % check and menu). Alternatives: two PRs (view; everything else); or one PR for the view and the menu, leaving classifying for later.
@@ -4440,7 +4441,7 @@ The pin stays at b04aa8e in all three unless question 10 applies. Each code PR n
 11. **The default year.** Proposal: the previous calendar year (Europe/Berlin), with buttons for the year before and after and a field for 2000–2100. Alternative: the current year.
 12. **The ui-guide passage §6.13.** Proposal: the text below goes into `docs/development/ui-guide.md` as §6.13 with the owner's go on this PR, and the opening sentence of §6.11 is changed with the last code PR (to „Die Texte gelten im Bereich „Steuern“ …“). Alternatives: changes to the text; or no ui-guide passage, this section alone.
 
-**The ui-guide passage, §6.13 (proposal, not in `ui-guide.md` until the owner's go):**
+**The ui-guide passage, §6.13 (as proposed in 006176b; `ui-guide.md` carries it with the two bullets changed by questions 3 and 7, see "Decided"):**
 
 > ### 6.13 Steuern: Steuerjahressicht, Einordnung, 15 %-Prüfung
 >
@@ -4452,3 +4453,42 @@ The pin stays at b04aa8e in all three unless question 10 applies. Each code PR n
 > - Einordnen mit Rückfrage wie in Schritt F4 der Finanzierung (If-Match, Idempotency-Key, 412 behält den Entwurf); „Vom Steuerberater bestätigt“ nur als Erfassung „laut Eingabe“.
 > - Hinweise: ein Satz, was DE festgestellt hat, ein Satz, was der Nutzer in DE tun kann; Fragen zum Einzelfall gehen an die Kanzlei.
 > - Die Steuerbestätigung einer Darlehenszuordnung bleibt in „Finanzierung“.
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-26)
+
+Questions 1, 2 and 4–12 as proposed; questions 3 and 7 with deviations; the go for the ui-guide §6.13 passage with the two bullets of questions 3 and 7 changed. The project owner, verbatim:
+
+> Entscheidung des Projektinhabers, 2026-12-26
+>
+> == #604 (VC-X-131, Bereich „Steuern“ ohne AfA): wie vorgeschlagen, Abweichungen bei Frage 3 und Frage 7 ==
+> 1. Name „Steuern“ nach „Erwerbe“; Pfade wie Regel 1, „eigentuemer“ als Query.
+> 2. Drei Code-PRs wie vorgeschlagen.
+> 3. ABWEICHUNG, Variante C erweitert: Ergebnis und Summe der Werbungskosten werden nur gezeigt, wenn result.basis = BEFORE_DEPRECIATION ist, mit dem Satz „Ergebnis vor AfA. Die AfA zeigt das Cockpit noch nicht.“ Bei AFTER_DEPRECIATION und PARTIAL_DEPRECIATION stehen an beiden Stellen kein Betrag, sondern der Satz „Ergebnis und Summe der Werbungskosten enthalten eine vorläufige AfA, die das Cockpit noch nicht zeigt; beide erscheinen erst mit der AfA-Oberfläche.“ Die Einzelzeilen ohne AfA, die offenen Punkte und der Rest der Sicht bleiben wie vorgeschlagen; die AfA-Punkte zählen unter einem Eintrag. Begründung: Kein Betrag ohne sichtbare Herleitung (ui-guide §5.2).
+> 4. Objektebene zuerst, Eigentümerebene durch Auswahl; notOwned als „Nicht zugeordneter Anteil“.
+> 5. Einordnen: bestätigen, vom Steuerberater bestätigt erfassen, zur Prüfung markieren, „Neu einordnen“ mit den genannten Feldern; übrige Felder bei der API.
+> 6. Kenntnisnahmen hier; Steuerbestätigung der Zuordnung bleibt in „Finanzierung“, verlinkt.
+> 7. ABWEICHUNG: Zustandswort „Keine offenen Punkte nach den Regeln von DE“ statt „Vollständig nach den Regeln von DE“, dazu der Satz „Das ist keine steuerliche Prüfung.“ „Vorläufig“ wie vorgeschlagen. Begründung: „Vollständig“ liest sich als Vollständigkeit der Daten, die DE nicht beurteilen kann.
+> 8. 15 %-Prüfung in „Steuern“; „Erwerbe“ verlinkt erst nach eigenem Go.
+> 9. Keine seitenweise Liste in diesem Bereich.
+> 10. Pin bleibt.
+> 11. Vorjahr als Standardjahr.
+> 12. ui-guide §6.13: Go für den Text in der Fassung von 006176b mit den zwei Änderungen aus Frage 3 und Frage 7 (dritter und zweiter Spiegelstrich). Keine weitere Freigabe nötig, wenn nur diese Sätze geändert werden. §6.11-Eingangssatz mit dem letzten Code-PR.
+> Start-Go für Code-PR 1 (Sicht nur lesend, Menüpunkt verborgen) nach Merge von #604.
+>
+> Merge aller drei nach Einarbeitung und „Gut zum Merge“ der Review-Session.
+> Reihenfolge der Code-PRs, wenn frei: VC-X-130, VC-X-95, dann Steuern Code-PR 1.
+
+What this fixes for the code PRs:
+
+1. **Question 1:** as proposed: „Steuern“ after „Erwerbe“; the paths of rule 1, „eigentuemer“ as the query.
+2. **Question 2:** as proposed: three code PRs. Code PR 1 (the view read-only, the menu entry hidden) has its go to start after the merge of this pull request; code PRs 2 and 3 each need their own go. By the owner's order of the code PRs, it follows VC-X-130 and VC-X-95.
+3. **Question 3:** the owner's deviation, variant C extended, now rule 5: the result and the Werbungskosten total only with `result.basis` = `BEFORE_DEPRECIATION`, with „Ergebnis vor AfA. Die AfA zeigt das Cockpit noch nicht.“; with `AFTER_DEPRECIATION` and `PARTIAL_DEPRECIATION` no amount at either place, but „Ergebnis und Summe der Werbungskosten enthalten eine vorläufige AfA, die das Cockpit noch nicht zeigt; beide erscheinen erst mit der AfA-Oberfläche.“ The lines without AfA, the open points and the rest of the view as proposed; the AfA points counted under one entry. The three values are the backend's own (`domains/taxation/tax-year-response.ts:222`, `BASIS_OF` in `domains/taxation/tax-year-depreciation.ts:145`), unchanged.
+4. **Question 4:** as proposed: the property level first, the owner level by choice; `notOwned` as „Nicht zugeordneter Anteil“.
+5. **Question 5:** as proposed: confirm, advisor-confirm, mark for review, „Neu einordnen“ with the fields named; the other fields of `createBody` stay with the API.
+6. **Question 6:** as proposed: acknowledgements here; the tax confirmation of an allocation set stays in „Finanzierung“, linked.
+7. **Question 7:** the owner's deviation, now rule 4: „Keine offenen Punkte nach den Regeln von DE“ instead of „Vollständig nach den Regeln von DE“, with the sentence „Das ist keine steuerliche Prüfung.“; „Vorläufig“ as proposed. Reason, the owner: „„Vollständig“ liest sich als Vollständigkeit der Daten, die DE nicht beurteilen kann.“
+8. **Question 8:** as proposed: the 15 % check in „Steuern“; „Erwerbe“ links to it only after its own go.
+9. **Question 9:** as proposed: no paged list in this area.
+10. **Question 10:** as proposed: the pin stays.
+11. **Question 11:** as proposed: the previous year as the default year.
+12. **Question 12:** the go for §6.13 in the wording of 006176b with the changes of questions 3 and 7 (the third and the second bullet); `ui-guide.md` carries it, marked „entschieden“. The opening sentence of §6.11 changes with the last code PR.
