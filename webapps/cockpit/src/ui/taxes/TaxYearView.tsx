@@ -6,6 +6,7 @@ import { Link } from '../Link';
 import { FlagDetails, FlagEntry, ItemList, type TaxYearItemDto } from './TaxItems';
 import {
   AFA_LINES,
+  AFA_YEAR_FLAGS,
   afaCodesOf,
   BEFORE_AFA_TEXT,
   BEFORE_DEPRECIATION,
@@ -88,7 +89,7 @@ function YearState({ view }: { readonly view: TaxYearDto }) {
   const open = view.review.open.filter((entry) => !afa.has(entry.code));
   const afaOpen = view.review.open.filter((entry) => afa.has(entry.code));
   const afaCount = afaOpen.reduce((n, entry) => n + entry.count, 0);
-  const yearFlags = view.flags.filter((flag) => !afa.has(flag.code));
+  const yearFlags = view.flags.filter((flag) => !AFA_YEAR_FLAGS.has(flag.code));
   return (
     <Section id="stand-des-jahres" title="Stand des Jahres">
       {view.review.final ? (

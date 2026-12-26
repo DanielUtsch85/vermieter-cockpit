@@ -219,6 +219,35 @@ describe('the year’s state (rule 4, test 3)', () => {
     expect(text).toContain('Fragen zum Einzelfall gehen an die Kanzlei.');
   });
 
+  it('a code the cash side and the AfA share (PERFORMANCE_DATE_MISSING) stays among „Offene Punkte“ with its whole count, not under „AfA“', async () => {
+    const answer = view(f, { withAfa: true });
+    const shared = { code: 'PERFORMANCE_DATE_MISSING', level: 'OPEN', details: null };
+    const cash = answer.werbungskosten.lines.find((l) => l.line === 'MAINTENANCE')?.items[0];
+    const afa = answer.werbungskosten.lines.find((l) => l.line === 'AFA_BUILDING')?.items[0];
+    if (cash === undefined || afa === undefined) throw new Error('fixture without a MAINTENANCE or an AFA_BUILDING item');
+    const tweaked = {
+      ...answer,
+      werbungskosten: {
+        ...answer.werbungskosten,
+        lines: answer.werbungskosten.lines.map((l) =>
+          l.line === 'MAINTENANCE' || l.line === 'AFA_BUILDING' ? { ...l, items: l.items.map((i) => ({ ...i, flags: [...i.flags, shared] })) } : l,
+        ),
+      },
+      flags: [...answer.flags, { code: 'PERFORMANCE_DATE_MISSING', details: { itemCount: 2 } }],
+      review: { ...answer.review, open: [...answer.review.open, { code: 'PERFORMANCE_DATE_MISSING', count: 2 }] },
+    } as TaxYearDto;
+    steuernArea({ [VIEW]: [() => json(200, tweaked)] }, taxYearPath(REALM_A, PROPERTY, YEAR));
+    await screen.findByRole('heading', { name: 'Stand des Jahres', level: 2 });
+    await settle();
+    const state = section('Stand des Jahres');
+    const open = [...within(state).getByRole('list', { name: 'Offene Punkte' }).querySelectorAll(':scope > li')].map((li) => li.textContent);
+    expect(open).toContain('PERFORMANCE_DATE_MISSING Hinweis von DE (2)');
+    expect(open).toContain('AfA: offene Punkte (3)');
+    const year = within(state).getByRole('list', { name: 'Hinweise zum Jahr' }).textContent ?? '';
+    expect(year).toContain('PERFORMANCE_DATE_MISSING');
+    expect(year).not.toContain('DEPRECIATION_SCHEDULE_NOT_RECORDED');
+  });
+
   it('no rendered text carries a word rule 4 or rule 10 rules out while the year is provisional', async () => {
     await show({ withAfa: true });
     const text = pageText();

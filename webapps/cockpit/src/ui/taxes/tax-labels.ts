@@ -109,19 +109,37 @@ export const unknownBasis = (basis: string): boolean => !KNOWN_BASES.has(basis);
 export const AFA_LINES = new Set(['AFA_BUILDING', 'AFA_SEPARATE_ASSETS']);
 
 /**
- * The AfA's year flags (VC-8-05: the status's, §60's recording flags and the schedule's own), counted under one entry
- * „AfA: offene Punkte ({n})“ without their details (rule 5), as the codes the answer's AfA parts name: the AfA items'
- * flags and the gaps' codes.
+ * The AfA's year flags (VC-8-05: the status's, §60's recording flags and the schedule's own). Only these are left out of
+ * „Hinweise zum Jahr“ (rule 5), never a code of an item or a gap.
  */
-const AFA_YEAR_FLAGS = [
+export const AFA_YEAR_FLAGS: ReadonlySet<string> = new Set([
   'DEPRECIATION_NOT_AVAILABLE',
   'DEPRECIATION_INCOMPLETE',
   'DEPRECIATION_SCHEDULE_NOT_RECORDED',
   'DEPRECIATION_CHANGED_SINCE_RECORDED',
   'RECORDED_VERSION_NOT_REPRODUCIBLE',
   'GWG_THRESHOLD_MAY_APPLY',
-];
+]);
 
+type Flagged = { readonly flags: readonly { readonly code: string }[] };
+
+/** The codes the cash side of the answer carries: its items' flags (outside the AfA lines) and the other year flags. */
+function cashCodesOf(view: TaxYearDto): ReadonlySet<string> {
+  const codes = new Set<string>();
+  const add = (items: readonly Flagged[]) => {
+    for (const item of items) for (const flag of item.flags) codes.add(flag.code);
+  };
+  for (const line of [...view.einnahmen.lines, ...view.werbungskosten.lines]) if (!AFA_LINES.has(line.line)) add(line.items);
+  for (const items of [view.notAttributed.items, view.unclassified.items, view.capitalized.items, view.notInView.items]) add(items);
+  for (const flag of view.flags) if (!AFA_YEAR_FLAGS.has(flag.code)) codes.add(flag.code);
+  return codes;
+}
+
+/**
+ * The codes counted under one entry „AfA: offene Punkte ({n})“ (rule 5): the AfA year flags and the codes the answer's
+ * AfA parts carry (the AfA items' flags, the gaps' codes), less every code the cash side carries too. A shared code
+ * stays among „Offene Punkte“ with its whole count, so no point of the cash side disappears.
+ */
 export function afaCodesOf(view: TaxYearDto): ReadonlySet<string> {
   const codes = new Set<string>(AFA_YEAR_FLAGS);
   for (const line of view.werbungskosten.lines) {
@@ -129,5 +147,6 @@ export function afaCodesOf(view: TaxYearDto): ReadonlySet<string> {
     for (const item of line.items) for (const flag of item.flags) codes.add(flag.code);
   }
   for (const gap of view.depreciation.gaps) codes.add(gap.code);
+  for (const code of cashCodesOf(view)) codes.delete(code);
   return codes;
 }
