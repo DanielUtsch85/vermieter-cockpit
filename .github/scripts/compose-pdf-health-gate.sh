@@ -56,5 +56,16 @@ while :; do
 done
 docker exec "$probe" node -e 'fetch("http://127.0.0.1:8300/health").then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))' \
   || fail "the /health of the container without a browser does not answer, so the browser part of the check is not proven"
-docker logs "$probe" 2>&1 | grep -qF 'something went wrong when starting chromium' || fail "the log of the container without a browser does not name the failed start"
+# The line is read for up to 60 s more, and on failure the gate prints the probe's own log, not only the main
+# container's (twice on 2026-12-26 the line was missing while the check had already turned unhealthy).
+named=false
+for _ in $(seq 12); do
+  if docker logs "$probe" 2>&1 | grep -qF 'something went wrong when starting chromium'; then named=true; break; fi
+  sleep 5
+done
+if [ "$named" != true ]; then
+  echo "pdf health gate: log of the container without a browser:" >&2
+  docker logs --tail=80 "$probe" >&2 2>&1 || true
+  fail "the log of the container without a browser does not name the failed start"
+fi
 echo "ok: without a browser the pdfgenerator turns unhealthy (its /health answers, its log names the failed start)"
