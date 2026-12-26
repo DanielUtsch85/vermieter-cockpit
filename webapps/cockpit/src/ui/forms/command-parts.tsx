@@ -3,10 +3,9 @@ import { ApiError } from '../../api/errors';
 import { checkReason, MAX_REASON, type ReasonProblem } from '../../rent/reconciliation-rules';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
 import { Link } from '../Link';
-import { useCommand, type CommandStage } from '../rent/use-command';
+import { useCommand, type CommandStage } from './use-command';
 import { buttonClass, ErrorState, isRetryable, Notice, secondaryButtonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
-import { financingRefusalText } from './financing-labels';
+import { inputClass } from './input-class';
 
 /**
  * The pattern every command of step F4 shares (Issue #409; api-design.md §41 amendment of 2026-12-23, rule 1): the form in
@@ -23,7 +22,7 @@ export interface RefusalHrefs {
   readonly loan?: (loanId: string) => string;
 }
 
-/** The text a refusal adds beyond the general one; the financing area's by default, the deposits' in „Kautionen“. */
+/** The text a refusal adds beyond the general one: each area passes its own (the financing area's `financingRefusalText`, the deposits' in „Kautionen“). */
 export type RefusalText = (error: unknown, what: string) => string | undefined;
 
 export const REASON_TEXTS: Readonly<Record<ReasonProblem, string>> = {
@@ -64,16 +63,6 @@ export function useF4Command<A extends string>(props: {
   };
 }
 
-/**
- * The later entry a `409 TERMS_NOT_LAST` or `ALLOCATION_NOT_LAST` names (`laterTermsId`, `laterAllocationSetId`; rule 4:
- * „names the later one“); undefined for any other answer.
- */
-export function laterIdOf(error: unknown, reason: 'TERMS_NOT_LAST' | 'ALLOCATION_NOT_LAST'): string | undefined {
-  if (!(error instanceof ApiError) || error.status !== 409 || error.details?.['reason'] !== reason) return undefined;
-  const id = error.details[reason === 'TERMS_NOT_LAST' ? 'laterTermsId' : 'laterAllocationSetId'];
-  return typeof id === 'string' ? id : undefined;
-}
-
 const idsIn = (error: ApiError, key: string): readonly string[] => {
   const value = error.details?.[key];
   return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
@@ -108,7 +97,7 @@ export function CommandAnswer<A extends string>(props: {
   /** „Nicht ungültig gesetzt“, „Nicht abgeschlossen“, … */
   readonly what: string;
   readonly hrefs?: RefusalHrefs;
-  readonly refusalText?: RefusalText;
+  readonly refusalText: RefusalText;
   readonly onReload: () => void;
 }) {
   const { stage } = props;
@@ -138,7 +127,7 @@ export function CommandAnswer<A extends string>(props: {
       </div>
     );
   }
-  const text = (props.refusalText ?? financingRefusalText)(stage.error, props.what);
+  const text = props.refusalText(stage.error, props.what);
   return (
     <div ref={box} tabIndex={-1}>
       <ErrorState error={stage.error}>
@@ -212,7 +201,7 @@ export function VoidAction(props: {
   readonly send: (reason: string) => Promise<boolean>;
   readonly onSettled: () => void;
   readonly hrefs?: RefusalHrefs;
-  readonly refusalText?: RefusalText;
+  readonly refusalText: RefusalText;
   /** Every refusal, for what the view shows beyond this action (the later entry of rule 4, once the list is read again). */
   readonly onRefused?: (error: unknown) => void;
   /** The words of another reason-only command (rule 6: „Bestätigung zurückziehen“); „Ungültig setzen“ by default. */
@@ -240,7 +229,7 @@ export function VoidAction(props: {
       what={labels.what}
       onReload={props.onSettled}
       {...(props.hrefs === undefined ? {} : { hrefs: props.hrefs })}
-      {...(props.refusalText === undefined ? {} : { refusalText: props.refusalText })}
+      refusalText={props.refusalText}
     />
   );
   if (!open) {

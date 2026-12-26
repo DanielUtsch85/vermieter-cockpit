@@ -8,7 +8,7 @@ import { formatMoney } from '../../format/money';
 import { onLinkClick } from '../../navigation';
 import { ACQUISITION_TABS, type AcquisitionTab } from '../../routing';
 import { Badge } from '../Badge';
-import { DataRow, OptionalText, TextList } from '../financing/form-parts';
+import { DataRow, OptionalText, TextList } from '../forms/form-parts';
 import { Link } from '../Link';
 import { PageTitle } from '../PageTitle';
 import type { Loadable } from '../RealmChoice';

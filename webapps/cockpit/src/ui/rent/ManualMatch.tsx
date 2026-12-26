@@ -9,7 +9,7 @@ import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
 import { describeFieldError } from '../error-text';
 import { MoneyText } from '../format';
 import { buttonClass, ErrorState, isRetryable, Notice, secondaryButtonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { rentRefusalText } from './rent-labels';
 import { IdText } from '../IdText';
 import { ReconciliationBadges, ReconciliationLink, TenantText, TermInSentence, TermLink, TermText } from './RentParts';
