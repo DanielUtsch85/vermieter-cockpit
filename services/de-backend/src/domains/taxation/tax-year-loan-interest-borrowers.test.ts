@@ -1,23 +1,13 @@
 import { testFingerprinter as fingerprinter } from './fingerprinter.test-support.js';
 import { PHASE_7_DEPRECIATION } from './tax-year-depreciation.test-support.js';
 import { describe, expect, it } from 'vitest';
-import { Money, RuleRegistry, centsOf, type BusinessDate } from '../../shared/index.js';
-import { distribute, withValidUntil, type AllocationBasis, type LoanAllocationSet, type LoanAllocationSetView } from '../financing/index.js';
+import { Money, RuleRegistry, type BusinessDate } from '../../shared/index.js';
+import { withValidUntil, type AllocationBasis, type LoanAllocationSet, type LoanAllocationSetView } from '../financing/index.js';
 import type { Direction } from '../ledger/index.js';
 import { refundOf, yearOf } from './cash-timing.js';
 import type { TaxMeaning } from './classification.js';
 import { TAXATION_RULE_VERSIONS } from './rules/versions.js';
-import {
-  TAX_YEAR_ITEM_LIMIT,
-  buildTaxYearView,
-  flagIsOpen,
-  loanInterestOf,
-  type LoanInterestSplit,
-  type TaxYearItem,
-  type TaxYearRead,
-  type TaxYearView,
-  type ViewOwnership,
-} from './tax-year-view.js';
+import { buildTaxYearView, type LoanInterestSplit, type TaxYearItem, type TaxYearRead, type TaxYearView, type ViewOwnership } from './tax-year-view.js';
 import type { Origin, ReviewState, TaxCategory, Treatment } from './vocabulary.js';
 
 /**
@@ -159,16 +149,8 @@ function viewOf(read: TaxYearRead, year = 2027, ownerPartyId: string | null = nu
   return outcome.view;
 }
 const line = (v: TaxYearView) => v.werbungskosten.lines.find((l) => l.taxCategory === 'LOAN_INTEREST') as TaxYearView['werbungskosten']['lines'][number];
-const placed = (v: TaxYearView): TaxYearItem[] => [
-  ...v.einnahmen.lines.flatMap((l) => l.items),
-  ...v.werbungskosten.lines.flatMap((l) => l.items),
-  ...v.capitalized.items,
-  ...v.notInView.items,
-  ...v.unclassified.items,
-];
 const ownerLine = (v: TaxYearView, party: string) =>
   v.owners?.find((o) => o.ownerPartyId === party)?.werbungskosten.lines.find((l) => l.taxCategory === 'LOAN_INTEREST')?.total.amount;
-const flag = (v: TaxYearView, code: string) => v.flags.find((f) => f.code === code)?.details;
 const codes = (flags: readonly { code: string }[]) => flags.map((f) => f.code);
 
 const ONLY_A = new Map([[L, [A]]]);
