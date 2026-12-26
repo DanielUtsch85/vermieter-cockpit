@@ -85,6 +85,12 @@ function ByBasis({ basis, money, label }: { readonly basis: string; readonly mon
   );
 }
 
+/**
+ * What DE does not check, next to „Keine offenen Punkte …“ (#618; Anweisung des Projektinhabers, 2026-12-26, A2; ui-guide
+ * §6.13): verbilligte oder unentgeltliche Überlassung is out of scope (docs/germany/taxation.md).
+ */
+export const NOT_CHECKED_21_2 = 'Nicht von DE geprüft: verbilligte oder unentgeltliche Überlassung (§ 21 Abs. 2 EStG).';
+
 /** A year flag; the four acknowledgeable flags with their changes to acknowledge (rule 8; owner, 2026-12-26). */
 function YearFlag({ flag, realmId }: { readonly flag: TaxFlagDto; readonly realmId: string }) {
   const entries = ACKNOWLEDGEABLE_FLAGS.has(flag.code) ? changeEntriesOf(flag) : undefined;
@@ -104,6 +110,7 @@ function YearState({ view, realmId }: { readonly view: TaxYearDto; readonly real
         <div className="flex flex-col gap-1">
           <p className="font-semibold">Keine offenen Punkte nach den Regeln von DE</p>
           <p>Das ist keine steuerliche Prüfung.</p>
+          <p>{NOT_CHECKED_21_2}</p>
         </div>
       ) : (
         <div className="flex flex-col gap-2">

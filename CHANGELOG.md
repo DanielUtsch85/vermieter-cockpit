@@ -31,6 +31,7 @@ The detailed history of every item is in [`docs/development/backlog.md`](docs/de
 
 ### Changed
 
+- Das Steuerjahr sagt neben „Keine offenen Punkte nach den Regeln von DE“ jetzt: „Nicht von DE geprüft: verbilligte oder unentgeltliche Überlassung (§ 21 Abs. 2 EStG).“ DE zieht die Werbungskosten einer Einheit weiter voll ab. Die Betriebsanleitung sagt, dass nach einem gescheiterten `update.sh` nicht das Skript wiederholt wird, sondern der Startbefehl.
 - Jede Antwort der DE-API trägt `Cache-Control: no-store`: Weder Browser noch Proxy dürfen sie zwischenspeichern, denn alle Antworten enthalten personenbezogene Daten. Lesezugriffe unter `/api/v1` antworten nie mehr mit `304 Not Modified`, sondern immer mit dem vollen, aktuellen Stand. Der `ETag` bleibt der Versionsstempel für `If-Match`. (VC-X-126, api-design §16.2; no migration.)
 - Die Aufteilung eines Erwerbs je Eigentümer zeigt jetzt jeden beweglichen Anteil (etwa eine Einbauküche) je Eigentümer, und die Gesamtsumme schließt die Anteile ein, wie die Kaufpreisaufteilung. Ohne beweglichen Anteil ändert sich keine Zahl; die Antwort trägt dann `movableParts: []`. (VC-X-120, api-design §27.4 amendment; no migration. Only in the API.)
 - Die Wiederholung einer vor der Sperre erfolgreichen Anlage eines Bauzeitzinsen-Nachweises mit demselben `Idempotency-Key` liefert wieder die gespeicherte Antwort statt der Ablehnung. (VC-X-36 follow-up, api-design §59E.)
