@@ -20,6 +20,8 @@
 
 **Stand 22.12.2026:** Die Fragen §§ 8, 9 und 11 und ein Vorschlag zu § 10 gingen als Fragenkatalog vom 21.12.2026 ([`beratungsfragen-2026-12-21.md`](beratungsfragen-2026-12-21.md)) an die Beratung. Die Antworten, eine Steuerrecherche zu F1–F4, hat der Steuerberater geprüft und freigegeben, mündlich zum Dokument mit Prüfsumme `36ed073f…05f4`, laut Projektinhaber am 22.12.2026; Dokument und Abgleich: [`steuerrecherche-2026-12-22-abgleich.md`](steuerrecherche-2026-12-22-abgleich.md). § 8 und § 10 sind geschlossen, § 9 ist Einzelfall mit bestätigtem Rechenrahmen, § 11 ist für den Startmonat bestätigt (je Abschnitt unten).
 
+**Stand 26.12.2026:** Neue Fragen für die nächste Runde (Anweisung des Projektinhabers, 2026-12-26, zu den Issues #615–#629; den Katalog stellt der Projektinhaber zusammen): Abschnitt 13 (verbilligte oder unentgeltliche Überlassung, #618). Die Fragen zur 15-%-Prüfung (#619) und zur Zurechnung der Zinsen bei Miteigentum (#620) kommen mit ihren Spec-PRs unter demselben Datum dazu.
+
 **Stand 15.12.2026:** Eine Steuerrecherche beantwortet dieselben elf Fragen (R-A1 bis R-D1); der Projektinhaber hat sie am 15.12.2026 übergeben („Bitte als Antworten auf die Steuerfragen einloggen!“). Die Notiz mit Wortlaut und Abgleich gegen DE ist [`steuerrecherche-2026-12-15.md`](steuerrecherche-2026-12-15.md). Je Abschnitt steht die Antwort unten als „Antwort (Recherche 15.12.2026)“. Der Projektinhaber hat sie am 15.12.2026 eingeordnet: „Recherche, keine Fachbestätigung“ (kein Live-Abgleich der amtlichen Texte; sie zitiert bei B1 noch BMF 20.10.2017 und kennt das Schreiben vom 26.01.2026 nicht). Sie bestätigt nichts im Sinne der Prüfliste oder des Freigabeprotokolls. Seine Entscheidungen vom 15.12.2026 zu P1, P5 bis P8 und §59G Frage 2 stehen in der Notiz, Abschnitt 3. Was sie offenlässt, bleibt als Frage an die Kanzlei stehen.
 
 ---
@@ -278,5 +280,15 @@
 **Stand der Spezifikation** (`api-design.md` §59J; Entscheidung des Projektinhabers, 2026-12-22): (a) ja, anteilig nach derselben Formel wie das Gebäude; (b) eine eigene Angabe in Monaten mit Beleg, nie aus dem Enddatum der Anlage oder den Zahlen des Verkäufers abgeleitet. Der Anteil mindert die Gebäude-Basis und wird ab dem Erwerbsmonat über die angegebenen Restmonate abgeschrieben.
 
 **Was die Software tut:** seit VC-X-114 (`api-design.md` §59J, „As implemented“): Der Anteil erhält seinen Anteil an den Nebenkosten nach derselben Formel wie das Gebäude und wird über die angegebene Restnutzungsdauer in Monaten ab dem Erwerbsmonat abgeschrieben. Jedes Jahr mit einem solchen Anteil trägt den offenen Hinweis `PURCHASE_PART_TO_VERIFY`, bis diese Frage beantwortet ist; die Jahre bleiben vorläufig.
+
+**Offen: für die nächste Runde mit dem Steuerberater.**
+
+## 13. Verbilligte oder unentgeltliche Überlassung (§ 21 Abs. 2 EStG; #618, VC-X-134)
+
+**Frage:** Eine Einheit wird an Angehörige zu einer Miete unter der ortsüblichen Miete oder unentgeltlich überlassen, oder zeitweise selbst genutzt (Beispiel, erfundene Werte). (a) Welche Angaben je Einheit und Jahr braucht es, um die Grenze des § 21 Abs. 2 EStG zu prüfen (vereinbarte Miete einschließlich Umlagen, ortsübliche Miete und deren Beleg)? (b) Wie sind die Werbungskosten unterhalb der Grenze aufzuteilen, und gilt die Aufteilung je Einheit oder je Objekt? (c) Was gilt bei einer Überlassung nur für einen Teil des Jahres?
+
+**Stand der Spezifikation:** außerhalb des Umfangs ([`taxation.md`](taxation.md), „Out of Scope“). Die Abfrage je Einheit und Jahr ist VC-X-134 (P2) und braucht einen eigenen Spec-PR.
+
+**Was die Software tut:** Sie zieht die Werbungskosten einer Einheit voll ab und prüft die Grenze nicht. Neben „Keine offenen Punkte nach den Regeln von DE“ steht im Cockpit der Satz „Nicht von DE geprüft: verbilligte oder unentgeltliche Überlassung (§ 21 Abs. 2 EStG).“ (Anweisung des Projektinhabers, 2026-12-26, A2).
 
 **Offen: für die nächste Runde mit dem Steuerberater.**

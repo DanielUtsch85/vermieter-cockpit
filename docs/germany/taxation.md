@@ -15,7 +15,7 @@
 Definiert, wie das steuerliche Ergebnis der **Vermietung im Privatvermögen** ermittelt wird und wie Steuer als **Interpretation über Cash** modelliert wird (ADR-006). Steuer erzeugt **keine** Finanzfakten und mutiert **keine** Transaktionen.
 
 - **In Scope (MVP-Annahme):** Einkünfte aus **Vermietung und Verpachtung (§ 21 EStG)** im **Privatvermögen**, Überschussermittlung.
-- **Out of Scope (MVP):** gewerblicher Grundstückshandel, Betriebsvermögen/Bilanzierung, Umsatzsteueroption bei Vermietung, Gewerbesteuer, Erbschaft-/Schenkungsteuer, ELSTER-Übermittlung. → jeweils eigene, spätere Entscheidung.
+- **Out of Scope (MVP):** gewerblicher Grundstückshandel, Betriebsvermögen/Bilanzierung, Umsatzsteueroption bei Vermietung, Gewerbesteuer, Erbschaft-/Schenkungsteuer, ELSTER-Übermittlung, verbilligte oder unentgeltliche Überlassung (§ 21 Abs. 2 EStG: DE zieht die Werbungskosten einer Einheit voll ab und prüft nicht, ob die Miete unter der Grenze dieser Vorschrift liegt; das Cockpit sagt das neben „Keine offenen Punkte nach den Regeln von DE“; Anweisung des Projektinhabers, 2026-12-26, zu #618; die Abfrage je Einheit und Jahr ist VC-X-134). → jeweils eigene, spätere Entscheidung.
 
 Die AfA-Details stehen in `docs/germany/depreciation.md`, die Miet-/Betriebskosten-Grundlagen in `docs/germany/rent-and-operating-costs.md`, die WEG-Regeln in `docs/germany/weg.md`.
 
