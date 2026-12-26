@@ -286,6 +286,8 @@ describe('suggestions (§37.3)', () => {
         matchedAmount: eur('300.00'),
         confidence: 'MEDIUM',
         suggestionReason: 'EXACT_AMOUNT',
+        suggestionHint: null,
+        olderOpenTerm: null,
       },
     ]);
     expect(written[0]?.[2]).toEqual({ actorType: 'USER', actorId: 'anna@example.com' });
