@@ -193,7 +193,7 @@ const UNPROCESSABLE: Readonly<Record<string, (d: Details) => string>> = {
   CURRENCY_MISMATCH: () => 'Die Buchung ist nicht in der Währung des Erwerbs.',
   ASSET_NOT_SEPARATE: () => 'Ein beweglicher Anteil nennt ein Wirtschaftsgut, das kein gesondertes Wirtschaftsgut ist.',
   ASSET_OTHER_PROPERTY: () => 'Ein beweglicher Anteil nennt ein Wirtschaftsgut eines anderen Objekts.',
-  ASSET_INACTIVE: () => 'Ein beweglicher Anteil nennt ein Wirtschaftsgut, das nicht aktiv ist.',
+  ASSET_VOID: () => 'Ein beweglicher Anteil nennt ein Wirtschaftsgut, das nicht aktiv ist.',
 };
 
 /** The text a refusal of code PR 2's commands adds beyond the general one; code PR 1's texts for everything else. */

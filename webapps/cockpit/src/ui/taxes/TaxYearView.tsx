@@ -3,7 +3,9 @@ import type { TaxYearDto } from '../../api/tax-years';
 import { DateText, MoneyText } from '../format';
 import { IdText } from '../IdText';
 import { Link } from '../Link';
-import { FlagDetails, FlagEntry, ItemList, type TaxYearItemDto } from './TaxItems';
+import { ACKNOWLEDGEABLE_FLAGS, AcknowledgementList, ChangeFlag, changeEntriesOf } from './Acknowledgements';
+import { TaxCommandsProvider, type TaxCommands } from './tax-commands';
+import { FlagDetails, FlagEntry, ItemList, type TaxFlagDto, type TaxYearItemDto } from './TaxItems';
 import {
   AFA_LINES,
   AFA_YEAR_FLAGS,
@@ -83,8 +85,14 @@ function ByBasis({ basis, money, label }: { readonly basis: string; readonly mon
   );
 }
 
+/** A year flag; the four acknowledgeable flags with their changes to acknowledge (rule 8; owner, 2026-12-26). */
+function YearFlag({ flag, realmId }: { readonly flag: TaxFlagDto; readonly realmId: string }) {
+  const entries = ACKNOWLEDGEABLE_FLAGS.has(flag.code) ? changeEntriesOf(flag) : undefined;
+  return entries === undefined ? <FlagEntry flag={flag} realmId={realmId} /> : <ChangeFlag flag={flag} entries={entries} />;
+}
+
 /** Rule 4: „Vorläufig“ with the open points by code, or „Keine offenen Punkte …“; the year flags; the review counts. */
-function YearState({ view }: { readonly view: TaxYearDto }) {
+function YearState({ view, realmId }: { readonly view: TaxYearDto; readonly realmId: string }) {
   const afa = afaCodesOf(view);
   const open = view.review.open.filter((entry) => !afa.has(entry.code));
   const afaOpen = view.review.open.filter((entry) => afa.has(entry.code));
@@ -121,10 +129,11 @@ function YearState({ view }: { readonly view: TaxYearDto }) {
       {yearFlags.length > 0 && (
         <ul aria-label="Hinweise zum Jahr" className="flex flex-col gap-2">
           {yearFlags.map((flag, i) => (
-            <FlagEntry key={`${flag.code}-${i}`} flag={flag} />
+            <YearFlag key={`${flag.code}-${i}`} flag={flag} realmId={realmId} />
           ))}
         </ul>
       )}
+      <AcknowledgementList />
       <dl aria-label="Stand der Posten" className="grid gap-x-3 sm:grid-cols-[18rem_1fr]">
         {Object.entries(REVIEW_STATE_TEXTS).map(([code, text]) => (
           <div key={code} className="contents">
@@ -260,67 +269,72 @@ export function TaxYearPage({
   names,
   hrefs,
   realmId,
+  commands,
 }: {
   readonly view: TaxYearDto;
   readonly names: ViewNames;
   readonly hrefs: ViewHrefs;
   readonly realmId: string;
+  /** Code PR 2's commands (rules 7 and 8); without them the view is read only. */
+  readonly commands?: TaxCommands;
 }) {
   const ownerLevel = view.level === 'OWNER';
   const basis = view.result.basis;
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <p className="font-semibold">{names.property}</p>
-        <p>
-          Steuerjahr {view.year} ·{' '}
-          {ownerLevel && view.ownerPartyId !== null ? (
-            <>
-              Eigentümer <IdText id={view.ownerPartyId} name={names.party(view.ownerPartyId)} />
-            </>
-          ) : (
-            'Objekt'
-          )}
-        </p>
-        <p className="text-label text-muted">
-          Stand <DateText value={view.computedOn} />
-        </p>
-      </header>
-      <YearState view={view} />
-      <Section id="ergebnis" title="Ergebnis">
-        <ByBasis basis={basis} money={view.result.amount} label="Ergebnis" />
-      </Section>
-      <Section id="einnahmen" title="Einnahmen">
-        <Lines lines={view.einnahmen.lines} label="Zeilen der Einnahmen" realmId={realmId} ownerLevel={ownerLevel} />
-        <p className="flex flex-col font-semibold sm:flex-row sm:justify-between sm:gap-3">
-          <span>Summe der Einnahmen</span>
-          <MoneyText money={view.einnahmen.total} />
-        </p>
-      </Section>
-      <Section id="werbungskosten" title="Werbungskosten">
-        <Lines lines={view.werbungskosten.lines} label="Zeilen der Werbungskosten" realmId={realmId} ownerLevel={ownerLevel} />
-        <ByBasis basis={basis} money={view.werbungskosten.total} label="Summe der Werbungskosten" />
-      </Section>
-      <Section id="nicht-zugeordnet" title="Nicht zugeordnet">
-        <ItemList items={view.notAttributed.items} realmId={realmId} ownerLevel={ownerLevel} label="Nicht zugeordnet" />
-      </Section>
-      <Section id="nicht-eingeordnet" title="Nicht eingeordnet">
-        <ItemList items={view.unclassified.items} realmId={realmId} ownerLevel={ownerLevel} label="Nicht eingeordnet" />
-      </Section>
-      <Section id="aktiviert" title="Aktiviert, nicht im Ergebnis">
-        <ItemList items={view.capitalized.items} realmId={realmId} ownerLevel={ownerLevel} label="Aktiviert" />
-        {view.capitalized.items.length > 0 && (
-          <p className="flex flex-col sm:flex-row sm:justify-between sm:gap-3">
-            <span>Summe aktiviert</span>
-            <MoneyText money={view.capitalized.total} />
+    <TaxCommandsProvider value={commands}>
+      <div className="flex flex-col gap-6">
+        <header className="flex flex-col gap-1">
+          <p className="font-semibold">{names.property}</p>
+          <p>
+            Steuerjahr {view.year} ·{' '}
+            {ownerLevel && view.ownerPartyId !== null ? (
+              <>
+                Eigentümer <IdText id={view.ownerPartyId} name={names.party(view.ownerPartyId)} />
+              </>
+            ) : (
+              'Objekt'
+            )}
           </p>
-        )}
-      </Section>
-      <Section id="nicht-steuerlich" title="Nicht steuerlich">
-        <ItemList items={view.notInView.items} realmId={realmId} ownerLevel={ownerLevel} label="Nicht steuerlich" />
-      </Section>
-      {!ownerLevel && <Owners view={view} names={names} hrefs={hrefs} />}
-      <Rules view={view} />
-    </div>
+          <p className="text-label text-muted">
+            Stand <DateText value={view.computedOn} />
+          </p>
+        </header>
+        <YearState view={view} realmId={realmId} />
+        <Section id="ergebnis" title="Ergebnis">
+          <ByBasis basis={basis} money={view.result.amount} label="Ergebnis" />
+        </Section>
+        <Section id="einnahmen" title="Einnahmen">
+          <Lines lines={view.einnahmen.lines} label="Zeilen der Einnahmen" realmId={realmId} ownerLevel={ownerLevel} />
+          <p className="flex flex-col font-semibold sm:flex-row sm:justify-between sm:gap-3">
+            <span>Summe der Einnahmen</span>
+            <MoneyText money={view.einnahmen.total} />
+          </p>
+        </Section>
+        <Section id="werbungskosten" title="Werbungskosten">
+          <Lines lines={view.werbungskosten.lines} label="Zeilen der Werbungskosten" realmId={realmId} ownerLevel={ownerLevel} />
+          <ByBasis basis={basis} money={view.werbungskosten.total} label="Summe der Werbungskosten" />
+        </Section>
+        <Section id="nicht-zugeordnet" title="Nicht zugeordnet">
+          <ItemList items={view.notAttributed.items} realmId={realmId} ownerLevel={ownerLevel} label="Nicht zugeordnet" />
+        </Section>
+        <Section id="nicht-eingeordnet" title="Nicht eingeordnet">
+          <ItemList items={view.unclassified.items} realmId={realmId} ownerLevel={ownerLevel} label="Nicht eingeordnet" />
+        </Section>
+        <Section id="aktiviert" title="Aktiviert, nicht im Ergebnis">
+          <ItemList items={view.capitalized.items} realmId={realmId} ownerLevel={ownerLevel} label="Aktiviert" />
+          {view.capitalized.items.length > 0 && (
+            <p className="flex flex-col sm:flex-row sm:justify-between sm:gap-3">
+              <span>Summe aktiviert</span>
+              <MoneyText money={view.capitalized.total} />
+            </p>
+          )}
+        </Section>
+        <Section id="nicht-steuerlich" title="Nicht steuerlich">
+          <ItemList items={view.notInView.items} realmId={realmId} ownerLevel={ownerLevel} label="Nicht steuerlich" />
+        </Section>
+        {!ownerLevel && <Owners view={view} names={names} hrefs={hrefs} />}
+        <Rules view={view} />
+      </div>
+    </TaxCommandsProvider>
   );
 }
