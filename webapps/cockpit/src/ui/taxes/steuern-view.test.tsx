@@ -219,32 +219,56 @@ describe('the year’s state (rule 4, test 3)', () => {
     expect(text).toContain('Fragen zum Einzelfall gehen an die Kanzlei.');
   });
 
-  it('a code the cash side and the AfA share (PERFORMANCE_DATE_MISSING) stays among „Offene Punkte“ with its whole count, not under „AfA“', async () => {
+  const SHARED = { code: 'PERFORMANCE_DATE_MISSING', level: 'OPEN', details: null };
+  const withFlag = (items: readonly { readonly flags: readonly unknown[] }[]) => items.map((i) => ({ ...i, flags: [...i.flags, SHARED] }));
+  async function showTweaked(tweak: (answer: TaxYearDto) => object) {
     const answer = view(f, { withAfa: true });
-    const shared = { code: 'PERFORMANCE_DATE_MISSING', level: 'OPEN', details: null };
-    const cash = answer.werbungskosten.lines.find((l) => l.line === 'MAINTENANCE')?.items[0];
-    const afa = answer.werbungskosten.lines.find((l) => l.line === 'AFA_BUILDING')?.items[0];
-    if (cash === undefined || afa === undefined) throw new Error('fixture without a MAINTENANCE or an AFA_BUILDING item');
-    const tweaked = {
-      ...answer,
-      werbungskosten: {
-        ...answer.werbungskosten,
-        lines: answer.werbungskosten.lines.map((l) =>
-          l.line === 'MAINTENANCE' || l.line === 'AFA_BUILDING' ? { ...l, items: l.items.map((i) => ({ ...i, flags: [...i.flags, shared] })) } : l,
-        ),
-      },
-      flags: [...answer.flags, { code: 'PERFORMANCE_DATE_MISSING', details: { itemCount: 2 } }],
-      review: { ...answer.review, open: [...answer.review.open, { code: 'PERFORMANCE_DATE_MISSING', count: 2 }] },
-    } as TaxYearDto;
+    const tweaked = { ...answer, ...tweak(answer) } as TaxYearDto;
     steuernArea({ [VIEW]: [() => json(200, tweaked)] }, taxYearPath(REALM_A, PROPERTY, YEAR));
     await screen.findByRole('heading', { name: 'Stand des Jahres', level: 2 });
     await settle();
     const state = section('Stand des Jahres');
     const open = [...within(state).getByRole('list', { name: 'Offene Punkte' }).querySelectorAll(':scope > li')].map((li) => li.textContent);
+    const year = within(state).getByRole('list', { name: 'Hinweise zum Jahr' }).textContent ?? '';
+    return { open, year };
+  }
+  /** The AfA item and the cash part named by `cash` carry the shared code; `review.open` counts it twice. */
+  const sharedOn = (cash: 'line' | 'notAttributed') => (answer: TaxYearDto) => ({
+    werbungskosten: {
+      ...answer.werbungskosten,
+      lines: answer.werbungskosten.lines.map((l) =>
+        l.line === 'AFA_BUILDING' || (cash === 'line' && l.line === 'MAINTENANCE') ? { ...l, items: withFlag(l.items) } : l,
+      ),
+    },
+    ...(cash === 'notAttributed' ? { notAttributed: { items: withFlag(answer.notAttributed.items) } } : {}),
+    review: { ...answer.review, open: [...answer.review.open, { code: SHARED.code, count: 2 }] },
+  });
+
+  it('a code a cash line’s item and an AfA item share (PERFORMANCE_DATE_MISSING) stays among „Offene Punkte“ with its whole count, not under „AfA“', async () => {
+    const { open } = await showTweaked(sharedOn('line'));
     expect(open).toContain('PERFORMANCE_DATE_MISSING Hinweis von DE (2)');
     expect(open).toContain('AfA: offene Punkte (3)');
-    const year = within(state).getByRole('list', { name: 'Hinweise zum Jahr' }).textContent ?? '';
-    expect(year).toContain('PERFORMANCE_DATE_MISSING');
+  });
+
+  it('a code a not attributed item and an AfA item share stays among „Offene Punkte“, not under „AfA“', async () => {
+    const { open } = await showTweaked(sharedOn('notAttributed'));
+    expect(open).toContain('PERFORMANCE_DATE_MISSING Hinweis von DE (2)');
+    expect(open).toContain('AfA: offene Punkte (3)');
+  });
+
+  it('a year flag outside the six AfA year flags whose code a gap carries too (TRANSFER_DATE_MISSING) stays among „Offene Punkte“ and in „Hinweise zum Jahr“ with its details', async () => {
+    const { open, year } = await showTweaked((answer) => ({
+      depreciation: {
+        ...answer.depreciation,
+        gaps: [...answer.depreciation.gaps, { code: 'TRANSFER_DATE_MISSING', assetId: null, componentId: null, ownerPartyIds: [], details: {} }],
+      },
+      flags: [...answer.flags, { code: 'TRANSFER_DATE_MISSING', details: { acquisitionDate: '2025-04-01' } }],
+      review: { ...answer.review, open: [...answer.review.open, { code: 'TRANSFER_DATE_MISSING', count: 1 }] },
+    }));
+    expect(open).toContain('TRANSFER_DATE_MISSING Hinweis von DE (1)');
+    expect(open).toContain('AfA: offene Punkte (3)');
+    expect(year).toContain('TRANSFER_DATE_MISSING');
+    expect(year).toContain('acquisitionDate');
     expect(year).not.toContain('DEPRECIATION_SCHEDULE_NOT_RECORDED');
   });
 
