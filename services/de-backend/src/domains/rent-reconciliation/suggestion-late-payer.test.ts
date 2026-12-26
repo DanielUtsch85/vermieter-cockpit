@@ -11,7 +11,7 @@ import { suggestPairs, type SuggestionCandidate, type SuggestionInput, type Sugg
 const eur = (amount: string) => Money.of(amount, 'EUR');
 const X = '6512f0c2a1b2c3d4e5f60a01';
 const IBAN = 'DE00000000000000000001';
-const term = (mreRentTerm: string): SuggestionTerm => ({ mreTenantId: X, mreRentTerm, openAmount: eur('800.00'), inWindow: true });
+const term = (mreRentTerm: string, inWindow = true): SuggestionTerm => ({ mreTenantId: X, mreRentTerm, openAmount: eur('800.00'), inWindow });
 const tx = (bookingDate: string, description: string | null): SuggestionCandidate => ({
   transactionId: 't1',
   bookingDate: bookingDate as BusinessDate,
@@ -19,9 +19,9 @@ const tx = (bookingDate: string, description: string | null): SuggestionCandidat
   counterpartyIban: IBAN,
   description,
 });
-const run = (description: string | null) =>
+const run = (description: string | null, januaryInWindow = true) =>
   suggestPairs({
-    terms: [term('2027010100'), term('2027020100')],
+    terms: [term('2027010100', januaryInWindow), term('2027020100')],
     candidates: [tx('2027-02-02', description)],
     handled: [],
     open: [],
@@ -43,5 +43,15 @@ describe('a late rent (#615), January and February 2027 open, paid on 2 February
 
   it.fails('expected (B2): no month named while an older month of the same tenant is open → at most MEDIUM', () => {
     expect(run(null)).toEqual(['2027020100:MEDIUM']);
+  });
+});
+
+describe('the same late rent in a run for February alone (#615): January is the month before `from` (`inWindow: false`)', () => {
+  it('today: „Miete Januar 2027“ → February, HIGH', () => {
+    expect(run('Miete Januar 2027', false)).toEqual(['2027020100:HIGH']);
+  });
+
+  it.fails('expected (B2, §37.14 edge cases): the named month before `from` is suggested', () => {
+    expect(run('Miete Januar 2027', false)).toEqual(['2027010100:HIGH']);
   });
 });
