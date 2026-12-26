@@ -372,3 +372,50 @@ export function changeFlag(acknowledged = false): { code: string; details: unkno
     ],
   };
 }
+
+/** `PROPERTY_PART_CHANGED` with one change in §58G's part shape (its kind, the set's keys, the item's two parts). */
+export function partChangeFlag(): { code: string; details: unknown } {
+  return {
+    code: 'PROPERTY_PART_CHANGED',
+    details: [
+      {
+        kind: 'LOAN_ALLOCATION_APPENDED_IN_PAST',
+        entityType: 'Loan',
+        entityId: '5d6e7f80-1a2b-4c3d-9e4f-5a6b7c8d9e0f',
+        loanId: '5d6e7f80-1a2b-4c3d-9e4f-5a6b7c8d9e0f',
+        auditRecordId: AUDIT_RECORD,
+        amendedAt: '2026-03-02T08:00:00.000Z',
+        changeFingerprint: FINGERPRINT,
+        acknowledgement: null,
+        items: [
+          {
+            sourceId: SPLIT_REPAIR,
+            stateBefore: 'IN_VIEW',
+            partBefore: { amount: '100.00', currency: 'EUR' },
+            stateAfter: 'IN_VIEW',
+            partAfter: { amount: '80.00', currency: 'EUR' },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/** `OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER` with one entry in §58N's shape: no `kind`, no items, `recordedAt`. */
+export function ownershipStartFlag(): { code: string; details: unknown } {
+  return {
+    code: 'OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER',
+    details: [
+      {
+        acquisitionId: '6e7f8091-a2b3-4c4d-8e5f-6a7b8c9d0e1f',
+        ownershipStart: '2025-02-01',
+        economicTransferDate: '2025-03-01',
+        level: 'OPEN',
+        auditRecordId: AUDIT_RECORD,
+        recordedAt: '2026-03-03T08:00:00.000Z',
+        changeFingerprint: FINGERPRINT,
+        acknowledgement: null,
+      },
+    ],
+  };
+}

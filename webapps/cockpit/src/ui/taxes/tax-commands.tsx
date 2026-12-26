@@ -40,7 +40,7 @@ export const useTaxCommands = (): TaxCommands | undefined => useContext(TaxComma
 const CONFLICT_TEXTS: Readonly<Record<string, string>> = {
   CLASSIFICATION_SUPERSEDED: 'Diese Einordnung ist inzwischen durch eine neuere ersetzt. Die Sicht wurde neu geladen.',
   ADVISOR_CONFIRMED: 'Die Einordnung ist als vom Steuerberater bestätigt erfasst (laut Eingabe). Ändern lässt sie sich nur durch „Neu einordnen“.',
-  SOURCE_NOT_COUNTED: 'Die Buchung dieses Postens zählt nicht mehr (korrigiert oder storniert). Bitte die Buchung prüfen.',
+  SOURCE_NOT_COUNTED: 'Die Quelle dieses Postens zählt nicht mehr (korrigiert, storniert oder ungültig). Bitte die Quelle prüfen.',
   RULE_NOT_REGISTERED: 'Die Regel dieser Einordnung ist in DE nicht mehr vorhanden. Bitte neu einordnen.',
   NO_APPLICABLE_RULE: 'Für das Datum dieses Postens hat DE keine Regel.',
   CLASSIFICATION_EXISTS: 'Für diesen Posten gibt es inzwischen eine Einordnung. Die Sicht wurde neu geladen; bitte erneut prüfen.',

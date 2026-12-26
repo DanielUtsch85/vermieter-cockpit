@@ -13,6 +13,8 @@ import {
   FINGERPRINT,
   loadTaxFixtures,
   NORA,
+  ownershipStartFlag,
+  partChangeFlag,
   PROPERTY,
   SPLIT_REPAIR,
   view,
@@ -214,6 +216,28 @@ describe('acknowledging a change (rule 8; tests 6 and 7)', () => {
     );
     expect(sent[0]?.headers.get('idempotency-key')).toMatch(/\S/);
     expect(sent[0]?.headers.get('if-match')).toBeNull();
+  });
+
+  it('the other three acknowledgeable flags offer it too, each entry sent as it comes: §58G with its kind, §58N without one (owner, 2026-12-26)', async () => {
+    const cases = [
+      { flag: partChangeFlag(), shown: 'LOAN_ALLOCATION_APPENDED_IN_PAST', moved: 'Anteil von', kind: { kind: 'LOAN_ALLOCATION_APPENDED_IN_PAST' } },
+      { flag: ownershipStartFlag(), shown: 'OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER', moved: 'verschiebt keinen Posten', kind: {} },
+    ];
+    for (const c of cases) {
+      const { calls } = await show({ [`POST ${ACKS}`]: [() => json(201, acknowledgement(f))] }, { yearFlags: [c.flag] });
+      const change = screen.getByRole('list', { name: 'Änderungen der Zuordnung' });
+      expect(change.textContent).toContain(c.shown);
+      expect(change.textContent).toContain(c.moved);
+      click('Zur Kenntnis nehmen', change);
+      fireEvent.change(within(change).getByLabelText('Grund'), { target: { value: 'Gesehen' } });
+      click('Weiter', change);
+      click('Ja, zur Kenntnis nehmen', change);
+      await waitFor(() => expect(posts(calls, '/acknowledgements')).toHaveLength(1));
+      expect(posts(calls, '/acknowledgements')[0]?.body).toBe(
+        JSON.stringify({ auditRecordId: AUDIT_RECORD, ...c.kind, expectedFingerprint: FINGERPRINT, reason: 'Gesehen' }),
+      );
+      cleanup();
+    }
   });
 
   it('a 412 ATTRIBUTION_CHANGE_DIFFERS keeps the reason and reads the view again; an acknowledged entry offers nothing', async () => {

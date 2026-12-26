@@ -3,7 +3,7 @@ import type { TaxYearDto } from '../../api/tax-years';
 import { DateText, MoneyText } from '../format';
 import { IdText } from '../IdText';
 import { Link } from '../Link';
-import { AcknowledgementList, ATTRIBUTION_INPUT_CHANGED, ChangeFlag, changeEntriesOf } from './Acknowledgements';
+import { ACKNOWLEDGEABLE_FLAGS, AcknowledgementList, ChangeFlag, changeEntriesOf } from './Acknowledgements';
 import { TaxCommandsProvider, type TaxCommands } from './tax-commands';
 import { FlagDetails, FlagEntry, ItemList, type TaxFlagDto, type TaxYearItemDto } from './TaxItems';
 import {
@@ -85,9 +85,9 @@ function ByBasis({ basis, money, label }: { readonly basis: string; readonly mon
   );
 }
 
-/** A year flag; `ATTRIBUTION_INPUT_CHANGED` with its changes to acknowledge (rule 8). */
+/** A year flag; the four acknowledgeable flags with their changes to acknowledge (rule 8; owner, 2026-12-26). */
 function YearFlag({ flag, realmId }: { readonly flag: TaxFlagDto; readonly realmId: string }) {
-  const entries = flag.code === ATTRIBUTION_INPUT_CHANGED ? changeEntriesOf(flag) : undefined;
+  const entries = ACKNOWLEDGEABLE_FLAGS.has(flag.code) ? changeEntriesOf(flag) : undefined;
   return entries === undefined ? <FlagEntry flag={flag} realmId={realmId} /> : <ChangeFlag flag={flag} entries={entries} />;
 }
 

@@ -7,6 +7,7 @@ import {
   type CreateAcknowledgementInputDto,
   type TaxYearAcknowledgementDto,
 } from '../../api/tax-classifications';
+import { formatMoney } from '../../format/money';
 import { realmKey } from '../../query';
 import { checkReason } from '../../rent/reconciliation-rules';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
@@ -36,20 +37,44 @@ import type { TaxFlagDto } from './TaxItems';
  */
 
 export const ATTRIBUTION_INPUT_CHANGED = 'ATTRIBUTION_INPUT_CHANGED';
+/**
+ * The year flags whose entries §58E Part 2 acknowledges (§58G, §58N, §58Q; Entscheidung des Projektinhabers, 2026-12-26,
+ * #614: „Ja, alle vier Hinweise bekommen „Zur Kenntnis nehmen“.“). Each entry is sent as it comes, never reshaped.
+ */
+export const ACKNOWLEDGEABLE_FLAGS: ReadonlySet<string> = new Set([
+  ATTRIBUTION_INPUT_CHANGED,
+  'PROPERTY_PART_CHANGED',
+  'OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER',
+  'OWNERSHIP_EXTENDED_TO_ECONOMIC_TRANSFER',
+]);
 
 export const acknowledgementKeys = {
   list: (realmId: string, epoch: number, propertyReferenceId: string, year: number) =>
     realmKey(realmId, epoch, 'steuern', 'acknowledgements', propertyReferenceId, year),
 };
 
-/** One entry of the flag's `details` as §58E sends it; only what is read here. */
+/** A moved item: the year shape (§58E Part 1) or the part shape (§58G); only what is read here. */
+interface MovedItem {
+  readonly sourceId?: string;
+  readonly yearBefore?: number | null;
+  readonly yearAfter?: number | null;
+  readonly partBefore?: { readonly amount: string; readonly currency: string } | null;
+  readonly partAfter?: { readonly amount: string; readonly currency: string } | null;
+}
+
+/**
+ * One entry of the flag's `details` as §58E, §58G, §58N or §58Q sends it; only what is read here. §58N's and §58Q's
+ * entries carry no `kind` and no items, and name their moment `recordedAt` or `alignedAt`.
+ */
 interface ChangeEntry {
   readonly auditRecordId: string;
   readonly kind?: string;
   readonly amendedAt?: string;
+  readonly recordedAt?: string;
+  readonly alignedAt?: string;
   readonly changeFingerprint: string;
   readonly acknowledgement: { readonly acknowledgedAt?: string } | null;
-  readonly items: readonly { readonly sourceId?: string; readonly yearBefore?: number | null; readonly yearAfter?: number | null }[];
+  readonly items?: readonly MovedItem[];
 }
 
 const isEntry = (value: unknown): value is ChangeEntry =>
@@ -57,7 +82,7 @@ const isEntry = (value: unknown): value is ChangeEntry =>
   value !== null &&
   typeof (value as ChangeEntry).auditRecordId === 'string' &&
   typeof (value as ChangeEntry).changeFingerprint === 'string' &&
-  Array.isArray((value as ChangeEntry).items);
+  ((value as ChangeEntry).items === undefined || Array.isArray((value as ChangeEntry).items));
 
 /** The flag's entries, or undefined when its `details` are not §58E's array (then it is shown as any flag). */
 export function changeEntriesOf(flag: TaxFlagDto): readonly ChangeEntry[] | undefined {
@@ -71,8 +96,14 @@ const dayOf = (moment: string | null | undefined) => {
   return Number.isNaN(time) ? 'unbekannt' : berlinDay.format(time);
 };
 const yearText = (year: number | null | undefined) => (year === null || year === undefined ? 'keinem Jahr' : String(year));
+const partText = (part: MovedItem['partBefore']) =>
+  part === null || part === undefined ? 'keinem Anteil' : (formatMoney({ amount: part.amount, currency: part.currency }) ?? part.amount);
+const movedText = (moved: MovedItem) =>
+  'partBefore' in moved || 'partAfter' in moved
+    ? `Anteil von ${partText(moved.partBefore)} auf ${partText(moved.partAfter)}`
+    : `von ${yearText(moved.yearBefore)} nach ${yearText(moved.yearAfter)}`;
 
-/** The year flag `ATTRIBUTION_INPUT_CHANGED`: its code with „Hinweis von DE“ (rule 6), then each change. */
+/** An acknowledgeable year flag: its code with „Hinweis von DE“ (rule 6), then each change. */
 export function ChangeFlag({ flag, entries }: { readonly flag: TaxFlagDto; readonly entries: readonly ChangeEntry[] }) {
   const commands = useTaxCommands();
   return (
@@ -84,15 +115,15 @@ export function ChangeFlag({ flag, entries }: { readonly flag: TaxFlagDto; reado
         {entries.map((entry) => (
           <li key={`${entry.auditRecordId}-${entry.kind ?? ''}`} className="rounded-card border border-border bg-surface p-3">
             <p>
-              Art <code className="font-mono">{entry.kind ?? 'ohne Angabe'}</code>, aufgezeichnet am {dayOf(entry.amendedAt)}
+              Art <code className="font-mono">{entry.kind ?? flag.code}</code>, aufgezeichnet am {dayOf(entry.amendedAt ?? entry.recordedAt ?? entry.alignedAt)}
             </p>
-            {entry.items.length === 0 ? (
+            {(entry.items ?? []).length === 0 ? (
               <p className="text-label text-muted">verschiebt keinen Posten</p>
             ) : (
               <ul aria-label="Verschobene Posten" className="text-label">
-                {entry.items.map((moved, i) => (
+                {(entry.items ?? []).map((moved, i) => (
                   <li key={`${moved.sourceId ?? ''}-${i}`}>
-                    Posten <IdText id={moved.sourceId ?? ''} />: von {yearText(moved.yearBefore)} nach {yearText(moved.yearAfter)}
+                    Posten <IdText id={moved.sourceId ?? ''} />: {movedText(moved)}
                   </li>
                 ))}
               </ul>
