@@ -13,9 +13,9 @@ import {
   type StatementForm,
   type StatementLineForm,
 } from '../../weg/statement-draft';
-import { FormField } from '../financing/form-parts';
+import { FormField } from '../forms/form-parts';
 import { secondaryButtonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { groupText } from './weg-labels';
 import { classificationSourceText, classificationText, reserveKindText, reserveSourceText, UNRESOLVED_SOURCE_TEXT } from './weg-statement-labels';
 

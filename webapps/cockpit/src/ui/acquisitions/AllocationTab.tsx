@@ -1,7 +1,7 @@
 import type { LandBuildingAllocationDto, LandBuildingAllocationInputDto, LandBuildingAllocationsDto } from '../../api/acquisition-costs';
 import type { AcquisitionDto } from '../../api/acquisitions';
 import { formatTimestamp } from '../../format/dates';
-import { DataRow, OptionalText, TextList } from '../financing/form-parts';
+import { DataRow, OptionalText, TextList } from '../forms/form-parts';
 import type { Loadable } from '../RealmChoice';
 import { LoadingState, Notice, ReadProblem } from '../states';
 import { regimeText } from './acquisition-labels';
