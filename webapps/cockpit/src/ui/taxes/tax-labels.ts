@@ -31,6 +31,9 @@ const TAX_CATEGORY_TEXTS: Readonly<Record<string, string>> = {
   UNCLASSIFIED: 'Nicht eingeordnet',
 };
 
+/** Rule 7: the lines „Neu einordnen“ offers, in the order of §58C's table (the backend checks the fit). */
+export const TAX_CATEGORY_CODES: readonly string[] = Object.keys(TAX_CATEGORY_TEXTS);
+
 export const taxCategoryText = (code: string | null): string => (code === null ? 'Keine Kategorie' : (TAX_CATEGORY_TEXTS[code] ?? code));
 
 const TREATMENT_TEXTS: Readonly<Record<string, string>> = {
@@ -40,6 +43,9 @@ const TREATMENT_TEXTS: Readonly<Record<string, string>> = {
   DISTRIBUTED_82B: 'Verteilt nach § 82b EStDV',
   NOT_RELEVANT: 'Nicht steuerlich',
 };
+
+/** Rule 7: the treatments „Neu einordnen“ offers besides „Nicht eingeordnet“ (`null`). */
+export const TREATMENT_CODES: readonly string[] = Object.keys(TREATMENT_TEXTS);
 
 export const treatmentText = (code: string | null): string => (code === null ? 'Nicht eingeordnet' : (TREATMENT_TEXTS[code] ?? code));
 

@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import type { TaxYearDto } from '../../api/tax-years';
-import { areaPath, AREAS, depositPath, transactionPath } from '../../routing';
+import { areaPath, AREAS, depositPath, loanPath, transactionPath } from '../../routing';
 import { DateText, MoneyText } from '../format';
 import { IdText } from '../IdText';
 import { Link } from '../Link';
+import { ClassifyItem } from './ClassifyItem';
 import { dateSourceText, detailKeyText, flagText, originText, reviewStateText, sourceTypeText, treatmentText } from './tax-labels';
 
 /**
@@ -55,9 +56,18 @@ export function FlagDetails({ code, details }: { readonly code: string; readonly
   );
 }
 
+/** §58D's flag on interest of a multi-entry `PURCHASE_PRICE` set: its tax confirmation stays in „Finanzierung“ (question 6). */
+const TO_VERIFY = 'LOAN_ALLOCATION_BY_PURCHASE_PRICE_TO_VERIFY';
+
+function loanIdOf(details: unknown): string | undefined {
+  const loanId = typeof details === 'object' && details !== null ? (details as { readonly loanId?: unknown }).loanId : undefined;
+  return typeof loanId === 'string' && loanId !== '' ? loanId : undefined;
+}
+
 /** One flag: its text or its code with „Hinweis von DE“, an item flag's level, and its details. */
-export function FlagEntry({ flag }: { readonly flag: TaxFlagDto & { readonly level?: string } }) {
+export function FlagEntry({ flag, realmId }: { readonly flag: TaxFlagDto & { readonly level?: string }; readonly realmId?: string }) {
   const text = flagText(flag.code);
+  const loanId = flag.code === TO_VERIFY && realmId !== undefined ? loanIdOf(flag.details) : undefined;
   return (
     <li className="flex flex-col gap-1">
       <p>
@@ -74,6 +84,9 @@ export function FlagEntry({ flag }: { readonly flag: TaxFlagDto & { readonly lev
         {flag.level === 'INFORMATIVE' && <span className="text-label"> (Information)</span>}
       </p>
       <FlagDetails code={flag.code} details={flag.details} />
+      {loanId !== undefined && realmId !== undefined && (
+        <Link href={loanPath(realmId, loanId, 'zuordnung')}>Zur steuerlichen Bestätigung der Zuordnung in „Finanzierung“</Link>
+      )}
     </li>
   );
 }
@@ -149,10 +162,11 @@ export function ItemCard({ item, realmId, ownerLevel }: { readonly item: TaxYear
       {item.flags.length > 0 && (
         <ul aria-label="Hinweise zum Posten" className="mt-2 flex flex-col gap-2">
           {item.flags.map((flag, i) => (
-            <FlagEntry key={`${flag.code}-${i}`} flag={flag} />
+            <FlagEntry key={`${flag.code}-${i}`} flag={flag} realmId={realmId} />
           ))}
         </ul>
       )}
+      <ClassifyItem item={item} />
     </li>
   );
 }

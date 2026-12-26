@@ -1,0 +1,369 @@
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import {
+  acknowledgeChange,
+  listAcknowledgements,
+  withdrawAcknowledgement,
+  type CreateAcknowledgementInputDto,
+  type TaxYearAcknowledgementDto,
+} from '../../api/tax-classifications';
+import { formatMoney } from '../../format/money';
+import { realmKey } from '../../query';
+import { checkReason } from '../../rent/reconciliation-rules';
+import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
+import { ReasonField } from '../financing/command-parts';
+import { CommandRefusal, useIntentCommand } from '../financing/form-parts';
+import { IdText } from '../IdText';
+import { buttonClass, LoadingState, ReadProblem, secondaryButtonClass } from '../states';
+import {
+  ACKNOWLEDGEMENT_CHANGED,
+  CHANGE_DIFFERS,
+  is412,
+  StaleAnswer,
+  TaxCommandAnswer,
+  taxRefusalText,
+  useTaxCommand,
+  useTaxCommands,
+  type TaxCommands,
+} from './tax-commands';
+import type { TaxFlagDto } from './TaxItems';
+
+/**
+ * Acknowledging an attribution change (taxation.md amendment of 2026-12-25, VC-X-131 rule 8; §58E Part 2): each entry of
+ * the year flag `ATTRIBUTION_INPUT_CHANGED` with its kind and the items it moves; „Zur Kenntnis nehmen“ sends
+ * `auditRecordId`, `kind` and `expectedFingerprint` exactly as the entry gives them (`changeFingerprint`; never computed
+ * here), with a required reason and an `Idempotency-Key` per intent. The year's acknowledgements are listed on request
+ * with „Zurücknehmen“ (`If-Match`, required reason).
+ */
+
+export const ATTRIBUTION_INPUT_CHANGED = 'ATTRIBUTION_INPUT_CHANGED';
+/**
+ * The year flags whose entries §58E Part 2 acknowledges (§58G, §58N, §58Q; Entscheidung des Projektinhabers, 2026-12-26,
+ * #614: „Ja, alle vier Hinweise bekommen „Zur Kenntnis nehmen“.“). Each entry is sent as it comes, never reshaped.
+ */
+export const ACKNOWLEDGEABLE_FLAGS: ReadonlySet<string> = new Set([
+  ATTRIBUTION_INPUT_CHANGED,
+  'PROPERTY_PART_CHANGED',
+  'OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER',
+  'OWNERSHIP_EXTENDED_TO_ECONOMIC_TRANSFER',
+]);
+
+export const acknowledgementKeys = {
+  list: (realmId: string, epoch: number, propertyReferenceId: string, year: number) =>
+    realmKey(realmId, epoch, 'steuern', 'acknowledgements', propertyReferenceId, year),
+};
+
+/** A moved item: the year shape (§58E Part 1) or the part shape (§58G); only what is read here. */
+interface MovedItem {
+  readonly sourceId?: string;
+  readonly yearBefore?: number | null;
+  readonly yearAfter?: number | null;
+  readonly partBefore?: { readonly amount: string; readonly currency: string } | null;
+  readonly partAfter?: { readonly amount: string; readonly currency: string } | null;
+}
+
+/**
+ * One entry of the flag's `details` as §58E, §58G, §58N or §58Q sends it; only what is read here. §58N's and §58Q's
+ * entries carry no `kind` and no items, and name their moment `recordedAt` or `alignedAt`.
+ */
+interface ChangeEntry {
+  readonly auditRecordId: string;
+  readonly kind?: string;
+  readonly amendedAt?: string;
+  readonly recordedAt?: string;
+  readonly alignedAt?: string;
+  readonly changeFingerprint: string;
+  readonly acknowledgement: { readonly acknowledgedAt?: string } | null;
+  readonly items?: readonly MovedItem[];
+}
+
+const isEntry = (value: unknown): value is ChangeEntry =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as ChangeEntry).auditRecordId === 'string' &&
+  typeof (value as ChangeEntry).changeFingerprint === 'string' &&
+  ((value as ChangeEntry).items === undefined || Array.isArray((value as ChangeEntry).items));
+
+/** The flag's entries, or undefined when its `details` are not §58E's array (then it is shown as any flag). */
+export function changeEntriesOf(flag: TaxFlagDto): readonly ChangeEntry[] | undefined {
+  const details: unknown = flag.details;
+  return Array.isArray(details) && details.every(isEntry) ? details : undefined;
+}
+
+const berlinDay = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' });
+const dayOf = (moment: string | null | undefined) => {
+  const time = moment === null || moment === undefined ? Number.NaN : Date.parse(moment);
+  return Number.isNaN(time) ? 'unbekannt' : berlinDay.format(time);
+};
+const yearText = (year: number | null | undefined) => (year === null || year === undefined ? 'keinem Jahr' : String(year));
+const partText = (part: MovedItem['partBefore']) =>
+  part === null || part === undefined ? 'keinem Anteil' : (formatMoney({ amount: part.amount, currency: part.currency }) ?? part.amount);
+const movedText = (moved: MovedItem) =>
+  'partBefore' in moved || 'partAfter' in moved
+    ? `Anteil von ${partText(moved.partBefore)} auf ${partText(moved.partAfter)}`
+    : `von ${yearText(moved.yearBefore)} nach ${yearText(moved.yearAfter)}`;
+
+/** An acknowledgeable year flag: its code with „Hinweis von DE“ (rule 6), then each change. */
+export function ChangeFlag({ flag, entries }: { readonly flag: TaxFlagDto; readonly entries: readonly ChangeEntry[] }) {
+  const commands = useTaxCommands();
+  return (
+    <li className="flex flex-col gap-2">
+      <p>
+        <IdText id={flag.code} /> <span>Hinweis von DE</span>
+      </p>
+      <ul aria-label="Änderungen der Zuordnung" className="flex flex-col gap-3">
+        {entries.map((entry) => (
+          <li key={`${entry.auditRecordId}-${entry.kind ?? ''}`} className="rounded-card border border-border bg-surface p-3">
+            <p>
+              Art <code className="font-mono">{entry.kind ?? flag.code}</code>, aufgezeichnet am {dayOf(entry.amendedAt ?? entry.recordedAt ?? entry.alignedAt)}
+            </p>
+            {(entry.items ?? []).length === 0 ? (
+              <p className="text-label text-muted">verschiebt keinen Posten</p>
+            ) : (
+              <ul aria-label="Verschobene Posten" className="text-label">
+                {(entry.items ?? []).map((moved, i) => (
+                  <li key={`${moved.sourceId ?? ''}-${i}`}>
+                    Posten <IdText id={moved.sourceId ?? ''} />: {movedText(moved)}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {entry.acknowledgement === null ? (
+              <>
+                <p className="font-semibold">Noch nicht zur Kenntnis genommen</p>
+                {commands !== undefined && <AcknowledgeForm entry={entry} commands={commands} />}
+              </>
+            ) : (
+              <p>{`Zur Kenntnis genommen am ${dayOf(entry.acknowledgement.acknowledgedAt)}`}</p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </li>
+  );
+}
+
+/** „Zur Kenntnis nehmen“: the entry's own `auditRecordId`, `kind` and `changeFingerprint`, a reason, one key per intent. */
+function AcknowledgeForm({ entry, commands }: { readonly entry: ChangeEntry; readonly commands: TaxCommands }) {
+  const id = `kenntnis-${entry.auditRecordId}-${entry.kind ?? ''}`;
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [tried, setTried] = useState(false);
+  const step = useConfirmStep<'ack'>();
+  const command = useIntentCommand({
+    run: (body: CreateAcknowledgementInputDto, key: string) => acknowledgeChange(commands.client, commands.propertyReferenceId, commands.year, body, key),
+    newKey: commands.newKey,
+    onDone: () => {
+      step.close();
+      setOpen(false);
+      setReason('');
+      setTried(false);
+      commands.settle();
+    },
+    // Every refusal reads the view again; a `412 ATTRIBUTION_CHANGE_DIFFERS` keeps the reason (the draft).
+    onRefused: () => {
+      step.close();
+      commands.settle();
+    },
+  });
+  const trimmed = reason.trim();
+  const body: CreateAcknowledgementInputDto = {
+    auditRecordId: entry.auditRecordId,
+    ...(entry.kind === undefined ? {} : { kind: entry.kind as NonNullable<CreateAcknowledgementInputDto['kind']> }),
+    expectedFingerprint: entry.changeFingerprint,
+    reason: trimmed,
+  };
+  const refusal =
+    command.refusal === undefined ? null : is412(command.refusal.error) ? (
+      <StaleAnswer error={command.refusal.error} text={CHANGE_DIFFERS} />
+    ) : (
+      <CommandRefusal
+        refusal={command.refusal}
+        what="Nicht zur Kenntnis genommen"
+        retryText="Ob die Kenntnisnahme angekommen ist, ist unklar. „Erneut senden“ schickt dieselben Angaben mit demselben Schlüssel; sie entsteht nie doppelt."
+        sending={command.sending}
+        onRetry={command.retry}
+        refusalText={taxRefusalText}
+      />
+    );
+  if (!open) {
+    return (
+      <div className="mt-2 flex flex-col gap-2">
+        {refusal}
+        <div>
+          <button type="button" className={secondaryButtonClass} onClick={() => setOpen(true)}>
+            Zur Kenntnis nehmen
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      {refusal}
+      <fieldset disabled={step.asking !== undefined || command.sending} className="flex min-w-0 flex-col gap-2">
+        <ReasonField
+          id={`${id}-grund`}
+          value={reason}
+          tried={tried}
+          onChange={(value) => {
+            setReason(value);
+            command.changed();
+          }}
+        />
+      </fieldset>
+      {step.asking === 'ack' ? (
+        <ConfirmStep
+          id={`${id}-frage`}
+          level={4}
+          title="Änderung zur Kenntnis nehmen?"
+          confirmLabel="Ja, zur Kenntnis nehmen"
+          sendingLabel="Wird gesendet …"
+          sending={command.sending}
+          disabled={false}
+          onConfirm={() => command.send(body)}
+          onCancel={step.cancel}
+        >
+          <p>{`Grund: „${trimmed}“`}</p>
+          <p className="mt-1">Die Kenntnisnahme gilt für diese Änderung, wie sie hier angezeigt ist. Sie ändert keinen Betrag; DE prüft sie nicht.</p>
+        </ConfirmStep>
+      ) : (
+        <div className="flex flex-wrap gap-4">
+          <button
+            ref={step.trigger('ack')}
+            type="button"
+            className={buttonClass}
+            onClick={() => {
+              setTried(true);
+              if (checkReason(reason) === undefined) step.ask('ack');
+            }}
+          >
+            Weiter
+          </button>
+          <button type="button" className={secondaryButtonClass} onClick={() => setOpen(false)}>
+            Abbrechen
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** „Kenntnisnahmen des Jahres“: read on request (the view stays one read, rule 2), each with „Zurücknehmen“ while active. */
+export function AcknowledgementList() {
+  const commands = useTaxCommands();
+  const [shown, setShown] = useState(false);
+  if (commands === undefined) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="font-semibold">Kenntnisnahmen des Jahres</h3>
+      {shown ? (
+        <ListPart commands={commands} />
+      ) : (
+        <div>
+          <button type="button" className={secondaryButtonClass} onClick={() => setShown(true)}>
+            Kenntnisnahmen anzeigen
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ListPart({ commands }: { readonly commands: TaxCommands }) {
+  const list = useQuery({
+    queryKey: acknowledgementKeys.list(commands.realmId, commands.epoch, commands.propertyReferenceId, commands.year),
+    queryFn: ({ signal }) => listAcknowledgements(commands.client, commands.propertyReferenceId, commands.year, signal),
+  });
+  if (list.status === 'pending') return <LoadingState label="Kenntnisnahmen werden geladen …" />;
+  if (list.status === 'error') return <ReadProblem error={list.error} onRetry={() => void list.refetch()} />;
+  if (list.data.length === 0) return <p className="text-muted">keine</p>;
+  return (
+    <ul aria-label="Kenntnisnahmen" className="flex flex-col gap-2">
+      {list.data.map((a) => (
+        <li key={a.acknowledgementId} className="rounded-card border border-border bg-surface p-3">
+          <p>
+            Art <code className="font-mono">{a.change.kind}</code>
+            {`, zur Kenntnis genommen am ${dayOf(a.acknowledgedAt)}: ${a.reason}`}
+          </p>
+          {a.status === 'ACTIVE' ? (
+            <Withdraw acknowledgement={a} commands={commands} />
+          ) : (
+            <p className="text-label text-muted">{`Zurückgenommen am ${dayOf(a.withdrawnAt)}: ${a.withdrawReason ?? ''}`}</p>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** „Zurücknehmen“: the acknowledgement's `version` as `If-Match`, a required reason; the change is open again after. */
+function Withdraw({ acknowledgement, commands }: { readonly acknowledgement: TaxYearAcknowledgementDto; readonly commands: TaxCommands }) {
+  const id = `kenntnis-${acknowledgement.acknowledgementId}-zurueck`;
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [tried, setTried] = useState(false);
+  const step = useConfirmStep<'withdraw'>();
+  const command = useTaxCommand<'withdraw'>({
+    settle: commands.settle,
+    onAnswer: step.close,
+    onChanged: () => {
+      setOpen(false);
+      setReason('');
+      setTried(false);
+    },
+  });
+  const trimmed = reason.trim();
+  const answer = <TaxCommandAnswer stage={command.stage} what="Nicht zurückgenommen" staleText={ACKNOWLEDGEMENT_CHANGED} />;
+  if (!open) {
+    return (
+      <div className="mt-2 flex flex-col gap-2">
+        {answer}
+        <div>
+          <button type="button" className={secondaryButtonClass} onClick={() => setOpen(true)}>
+            Zurücknehmen
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      {answer}
+      <ReasonField id={`${id}-grund`} value={reason} tried={tried} onChange={setReason} />
+      {step.asking === 'withdraw' ? (
+        <ConfirmStep
+          id={`${id}-frage`}
+          level={4}
+          title="Kenntnisnahme zurücknehmen?"
+          confirmLabel="Ja, zurücknehmen"
+          sendingLabel="Wird zurückgenommen …"
+          sending={command.sending}
+          disabled={false}
+          onConfirm={() => command.run('withdraw', () => withdrawAcknowledgement(commands.client, acknowledgement, { reason: trimmed }))}
+          onCancel={step.cancel}
+        >
+          <p>{`Grund: „${trimmed}“`}</p>
+          <p className="mt-1">Die Änderung gilt danach wieder als offen. Die Kenntnisnahme bleibt in dieser Liste sichtbar.</p>
+        </ConfirmStep>
+      ) : (
+        <div className="flex flex-wrap gap-4">
+          <button
+            ref={step.trigger('withdraw')}
+            type="button"
+            className={buttonClass}
+            onClick={() => {
+              setTried(true);
+              if (checkReason(reason) === undefined) step.ask('withdraw');
+            }}
+          >
+            Weiter
+          </button>
+          <button type="button" className={secondaryButtonClass} onClick={() => setOpen(false)}>
+            Abbrechen
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
