@@ -3548,12 +3548,15 @@ Integration endpoints additionally require MRE contract tests.
      readonly config: CommandConfig;
      /** The clock; production passes none, so `() => new Date()`. */
      readonly now?: () => Date;
+     /** Tests only (edge case 3): a named repository replaced, e.g. one with an injected failure. Production passes none. */
+     readonly overrides?: Partial<BackendRepositories>;
    }
    export function createCommands(inputs: BackendInputs): AppCommands;
    ```
    - It builds every repository and every command group of `AppCommands` from these inputs, and nothing else.
    - `wiring.ts` keeps the MRE adapters and the existing groups; `createCommands` calls them.
-   - `createCommands` builds `verifyPrincipal` too (rule 2).
+   - `BackendRepositories` names each repository `createCommands` builds (one field per repository); `overrides` replaces exactly the named ones, everything else is built as in production.
+   - `verifyPrincipal` is **not** part of it: it belongs to `AppDependencies`, not to `AppCommands` (`api/app.ts`). `main.ts` builds it with its cache (rule 2, question 3); a test passes `mrePrincipalVerifier(mre)` with the same client, as today.
 2. **`main.ts` keeps configuration, start checks, start and shutdown.** It reads the config, opens the pool, runs `exitUnlessFitToStart`, and calls `createCommands({ db, mre: new HttpMreClient(…), config })`. It then calls `createApp` with the commands and with what only the running server has:
    - `isReady` (the pool);
    - `verifyPrincipal` with its cache (`cachingPrincipalVerifier`; question 3);
@@ -3567,8 +3570,8 @@ Integration endpoints additionally require MRE contract tests.
      - an `HttpMreClient` against `startFakeMre`;
      - a test config;
      - and, where it needs one, a fixed clock.
-   - They replace only MRE and the clock, nothing of the wiring. `unusedCommands` is no longer used by these tests.
-   - Unit tests of a single route (`api/*.test.ts`) keep their stubs: they test the route, not the wiring.
+   - They replace only MRE and the clock (and, in edge case 3, the one injected part), nothing of the wiring. `unusedCommands` is no longer used by these tests.
+   - Unit tests of a single route (`api/*.test.ts`) keep their stubs: they test the route, not the wiring. The same holds for `api/route-walk.test-support.ts`, which walks every route with stubs from `unusedCommands`.
 4. **Text tests go where a call checks the same.**
    - `main-rate-limit-wiring.test.ts` is replaced by a call: `createApp` with the limiter `main.ts` builds answers `429` after the configured number of sign-ins. The limiter is built by a small exported `rateLimiterFrom(config)`, which `main.ts` calls.
    - The other four check the order of start and shutdown in a module that runs on import. No call can check that without starting the process, so they stay (question 4).
@@ -3581,7 +3584,11 @@ Integration endpoints additionally require MRE contract tests.
 
 1. **A command that needs a setting** (`rentNotices` reads `DE_ALLOW_SENDING_EMAILS`; depreciation reads `DEPRECIATION_RECORDING_ENABLED` and `_STAGE`). The test config sets these explicitly; no test changes them in the production config. Agents never change the real switches.
 2. **A test that needs a second Realm or a broken MRE:** the fake MRE server already serves that. The wiring stays the same.
-3. **A test that today passes a different repository** (for example a repository with an injected failure): it keeps its own `createApp` call. The code PR names each such case with its reason. None may differ in more than MRE, the clock and that one injected part.
+3. **A test that today passes a different repository or command group** (for example one with an injected failure): it calls `createCommands` as well and replaces exactly that one part, never the rest of the wiring:
+   - a repository through `overrides` (`createCommands({ db, mre, config, overrides: { rentReconciliations: failing } })`);
+   - a command group by spreading (`{ ...createCommands(inputs), rentNotices: failingNotices }`).
+
+   The code PR names each such case with its reason. None may differ in more than MRE, the clock and that one injected part.
 4. **The background jobs** (idempotency cleanup, pseudonymisation) are not commands. They stay in `main.ts` with their own tests.
 5. **`createCommands` called twice on one database** (two apps in one test): allowed; nothing in it holds state across calls apart from the database.
 
@@ -3601,6 +3608,7 @@ Integration endpoints additionally require MRE contract tests.
 3. Rule 4: the limiter as built from the config answers `429` at the configured limit.
 4. The four remaining `main-*.test.ts` stay green on the new `main.ts`.
 5. The whole `yarn test` with the database, `api:inventory:check` unchanged.
+6. `overrides` (edge case 3): a test replaces one repository and sees its failure; every other repository is the production one.
 
 ### Mutations (each alone must turn a test red)
 
@@ -3608,6 +3616,7 @@ Integration endpoints additionally require MRE contract tests.
 2. One more same-signature pair swapped per area named in rule 5.
 3. One group left out of `createCommands` (TypeScript catches it; still listed so the type stays exact).
 4. The limiter built with `requests` and `signin` swapped.
+5. `overrides` ignored, or applied to a different repository than named.
 
 ### Migration
 
@@ -3650,7 +3659,7 @@ None; nothing changes for users or operators. `CHANGELOG.md` gets a line under �
 
 and, from the same decision: „Die Folge-PRs je Bereich zu B7 brauchen kein eigenes Go, solange sie nur Tests umstellen.“
 
-Questions 1–6 as proposed.
+Questions 1–6 as proposed. Two clarifications from the review of the spec PR, inside the decided questions 1 and 3: `createCommands` keeps the signature `(inputs): AppCommands` and does not build `verifyPrincipal` (rule 1; `main.ts` builds it with its cache); and a test with an injected failure replaces its one part through the optional input `overrides` or by spreading the result, never with its own wiring (edge case 3).
 
 ---
 
