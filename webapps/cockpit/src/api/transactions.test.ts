@@ -247,7 +247,8 @@ describe('integration gate: steps 2 to 4 call only routes of the pinned inventor
     // routes of F1 (#409) have their own gate tests (imports.test.ts, rent-reconciliations.test.ts, setup.test.ts, loans.test.ts),
     // and so have the Kassenbuch export of #441 and the property export (exports.test.ts), the property editor of §37.11 (mre-property-edit.test.ts), the sending of §37.12 (rent-notices.test.ts) and the lease
     // editor and drift task of §37.13 (mre-tenant-lease.test.ts), the area „WEG“ of VC-X-127 with its split editor reads (wegs.test.ts)
-    // and the area „Erwerbe“ of VC-X-128 with the ownership of a property (acquisitions.test.ts).
+    // and the area „Erwerbe“ of VC-X-128 with the ownership of a property (acquisitions.test.ts), and the tax-year view of
+    // „Steuern“, VC-X-131 (tax-years.test.ts).
     const setup = new Set(['POST /api/v1/financial-accounts', 'POST /api/v1/property-references/link']);
     const financing = (path: string) => path.startsWith('/api/v1/loans') || path === '/api/v1/parties' || path === '/api/v1/acquisitions';
     const steps2to4 = USED_ROUTES.filter(
@@ -270,7 +271,8 @@ describe('integration gate: steps 2 to 4 call only routes of the pinned inventor
         !path.startsWith('/api/v1/mre-properties') &&
         !path.startsWith('/api/v1/mre-rent-notices') &&
         !path.startsWith('/api/v1/mre-tenants') &&
-        !path.startsWith('/api/v1/mre-lease-drifts'),
+        !path.startsWith('/api/v1/mre-lease-drifts') &&
+        !path.includes('/tax-years/'),
     );
     expect(new Set(reached)).toEqual(new Set(steps2to4.map(([method, path]) => `${method} ${path}`)));
   });

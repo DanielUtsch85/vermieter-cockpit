@@ -235,7 +235,8 @@ function totalsDto(t: TaxYearTotals) {
   };
 }
 
-function taxYearDto(v: TaxYearView) {
+/** Exported for the cockpit's types only (`client-contract.ts`, VC-X-131 code PR 1); the answer is unchanged. */
+export function taxYearDto(v: TaxYearView) {
   return {
     propertyReferenceId: v.propertyReferenceId,
     year: v.year,

@@ -103,6 +103,8 @@ export function App({
           acquisitionTab={route.acquisitionTab}
           newAcquisition={route.newAcquisition}
           ownershipPropertyId={route.ownershipPropertyId}
+          taxPropertyId={route.taxPropertyId}
+          taxYear={route.taxYear}
           search={search}
           path={path}
           epoch={state.epoch}

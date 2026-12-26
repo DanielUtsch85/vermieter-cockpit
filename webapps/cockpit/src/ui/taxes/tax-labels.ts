@@ -1,0 +1,133 @@
+import type { TaxYearDto } from '../../api/tax-years';
+
+/**
+ * The words of „Steuern“, code PR 1 (taxation.md amendment of 2026-12-25, VC-X-131 rules 3–6 and 10): a code the cockpit
+ * knows is translated, any other is shown as sent. No text advises, uses the word rule 10 rules out, or calls a year „endgültig“,
+ * „geprüft“ or „bestätigt“ (rule 4); questions on the case go to the adviser (rule 10).
+ */
+
+/** The places of §58C's line table (`taxCategory`), as the table names them. */
+const TAX_CATEGORY_TEXTS: Readonly<Record<string, string>> = {
+  RENT: 'Mieteinnahmen',
+  OPERATING_COST_ADVANCES: 'Umlagen (Vorauszahlungen)',
+  OPERATING_COST_SETTLEMENT: 'Umlagen (Abrechnung)',
+  OTHER_INCOME: 'Sonstige Einnahmen',
+  RETAINED_DEPOSIT_RENT: 'Einbehaltene Kaution (Mietausfall)',
+  RETAINED_DEPOSIT_DAMAGES: 'Einbehaltene Kaution (Schadensersatz)',
+  REFUNDS_OF_EARLIER_YEARS: 'Erstattungen früherer Jahre',
+  LOAN_INTEREST: 'Schuldzinsen',
+  FINANCING_COSTS: 'Finanzierungskosten',
+  WEG_HAUSGELD: 'Hausgeld ohne Rücklage',
+  WEG_SPENDING: 'WEG-Entnahmen und -Verwendungen',
+  MAINTENANCE: 'Erhaltungsaufwand',
+  ADMINISTRATION: 'Verwaltungskosten',
+  INSURANCE: 'Versicherungen',
+  PROPERTY_TAX: 'Grundsteuer',
+  BANK_FEES: 'Kontoführung',
+  TAX_ADVICE: 'Steuerberatung',
+  TRAVEL: 'Fahrtkosten',
+  OTHER_EXPENSE: 'Sonstige Werbungskosten',
+  NOT_RELEVANT: 'Nicht steuerlich',
+  UNCLASSIFIED: 'Nicht eingeordnet',
+};
+
+export const taxCategoryText = (code: string | null): string => (code === null ? 'Keine Kategorie' : (TAX_CATEGORY_TEXTS[code] ?? code));
+
+const TREATMENT_TEXTS: Readonly<Record<string, string>> = {
+  INCOME: 'Einnahme',
+  DEDUCTIBLE: 'Sofort abziehbar',
+  CAPITALIZED: 'Aktiviert',
+  DISTRIBUTED_82B: 'Verteilt nach § 82b EStDV',
+  NOT_RELEVANT: 'Nicht steuerlich',
+};
+
+export const treatmentText = (code: string | null): string => (code === null ? 'Nicht eingeordnet' : (TREATMENT_TEXTS[code] ?? code));
+
+/** Rule 4: the four counts of `reviewStates` and an item's `reviewState`. */
+export const REVIEW_STATE_TEXTS: Readonly<Record<string, string>> = {
+  SUGGESTED: 'Vorschlag',
+  USER_CONFIRMED: 'Bestätigt',
+  ADVISOR_CONFIRMED: 'Vom Steuerberater bestätigt (laut Eingabe)',
+  NEEDS_REVIEW: 'Zu prüfen',
+};
+
+export const reviewStateText = (code: string): string => REVIEW_STATE_TEXTS[code] ?? code;
+
+/** Rule 6: „Standardregel“ and „Eingeordnet“. */
+export const originText = (code: string): string => (code === 'DEFAULT' ? 'Standardregel' : code === 'CLASSIFICATION' ? 'Eingeordnet' : code);
+
+const DATE_SOURCE_TEXTS: Readonly<Record<string, string>> = {
+  BOOKING: 'Buchungstag',
+  CLOSING: 'Abschluss der Kaution',
+  WITHDRAWAL: 'Tag der Entnahme',
+  PERIOD_END: 'Ende des Abrechnungszeitraums',
+  STATEMENT_PERIOD_END: 'Ende des Abrechnungszeitraums',
+  USE: 'Tag der Verwendung',
+};
+
+export const dateSourceText = (code: string): string => DATE_SOURCE_TEXTS[code] ?? code;
+
+const SOURCE_TYPE_TEXTS: Readonly<Record<string, string>> = {
+  TRANSACTION_SPLIT: 'Buchung',
+  DEPOSIT_CLOSING: 'Abschluss einer Kaution',
+  WEG_RESERVE_WITHDRAWAL: 'Entnahme aus der Erhaltungsrücklage',
+  WEG_ASSESSMENT_USE: 'Verwendung einer Sonderumlage',
+  WEG_STATEMENT_COST_LINE: 'Position einer WEG-Jahresabrechnung',
+};
+
+export const sourceTypeText = (code: string): string => SOURCE_TYPE_TEXTS[code] ?? code;
+
+/**
+ * Flag codes with a German text of the amendment's own words (rules 3 and 6, edge cases). Every other code shows itself
+ * with „Hinweis von DE“, never an invented explanation (rule 6); the §6.11 texts come with code PR 3.
+ */
+const FLAG_TEXTS: Readonly<Record<string, string>> = {
+  UNCLASSIFIED: 'Nicht eingeordnet',
+  NEEDS_REVIEW: 'Zu prüfen',
+  UNATTRIBUTED_ITEMS: 'Nicht zugeordnet',
+  OWNERSHIP_INCOMPLETE: 'Nicht zugeordneter Anteil',
+};
+
+export const flagText = (code: string): string | undefined => FLAG_TEXTS[code];
+
+/** A key of a flag's `details` in words where the amendment names it (edge case `LOAN_INTEREST_NOT_ATTRIBUTED`). */
+export function detailKeyText(code: string, key: string): string {
+  if (code === 'LOAN_INTEREST_NOT_ATTRIBUTED' && key === 'interestTotal') return 'gebuchte Zinsen der Darlehen';
+  return key;
+}
+
+/** `result.basis` values the cockpit knows; only `BEFORE_DEPRECIATION` shows an amount (rule 5). */
+export const BEFORE_DEPRECIATION = 'BEFORE_DEPRECIATION';
+export const BEFORE_AFA_TEXT = 'Ergebnis vor AfA. Die AfA zeigt das Cockpit noch nicht.';
+export const WITH_AFA_TEXT =
+  'Ergebnis und Summe der Werbungskosten enthalten eine vorläufige AfA, die das Cockpit noch nicht zeigt; beide erscheinen erst mit der AfA-Oberfläche.';
+const KNOWN_BASES = new Set(['BEFORE_DEPRECIATION', 'AFTER_DEPRECIATION', 'PARTIAL_DEPRECIATION']);
+/** A basis the cockpit does not know is treated like `AFTER_`/`PARTIAL_DEPRECIATION` and shows its code (rule 5). */
+export const unknownBasis = (basis: string): boolean => !KNOWN_BASES.has(basis);
+
+/** The two AfA lines of the Werbungskosten (VC-8-05): never shown (rule 5). */
+export const AFA_LINES = new Set(['AFA_BUILDING', 'AFA_SEPARATE_ASSETS']);
+
+/**
+ * The AfA's year flags (VC-8-05: the status's, §60's recording flags and the schedule's own), counted under one entry
+ * „AfA: offene Punkte ({n})“ without their details (rule 5), as the codes the answer's AfA parts name: the AfA items'
+ * flags and the gaps' codes.
+ */
+const AFA_YEAR_FLAGS = [
+  'DEPRECIATION_NOT_AVAILABLE',
+  'DEPRECIATION_INCOMPLETE',
+  'DEPRECIATION_SCHEDULE_NOT_RECORDED',
+  'DEPRECIATION_CHANGED_SINCE_RECORDED',
+  'RECORDED_VERSION_NOT_REPRODUCIBLE',
+  'GWG_THRESHOLD_MAY_APPLY',
+];
+
+export function afaCodesOf(view: TaxYearDto): ReadonlySet<string> {
+  const codes = new Set<string>(AFA_YEAR_FLAGS);
+  for (const line of view.werbungskosten.lines) {
+    if (!AFA_LINES.has(line.line)) continue;
+    for (const item of line.items) for (const flag of item.flags) codes.add(flag.code);
+  }
+  for (const gap of view.depreciation.gaps) codes.add(gap.code);
+  return codes;
+}
