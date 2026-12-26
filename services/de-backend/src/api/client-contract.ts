@@ -63,7 +63,8 @@ import type {
   createBody as createWegSpecialAssessmentBody,
   usesBody as wegAssessmentUsesBody,
 } from './weg-special-assessments.js';
-import type { confirmBody as createTaxConfirmationBody, confirmationDto } from './tax-statements.js';
+import type { acknowledgeBody, acknowledgementDto, confirmBody as createTaxConfirmationBody, confirmationDto } from './tax-statements.js';
+import type { advisorBody, classificationDto, createBody as createTaxClassificationBody, markBody } from './tax-classifications.js';
 import type { taxYearDto } from './tax-years.js';
 import type { amendMrePropertyBody } from './mre-properties.js';
 import type { sendRentNoticeBody } from './mre-rent-notices.js';
@@ -246,6 +247,24 @@ export type CreateTaxConfirmationInputDto = z.input<typeof createTaxConfirmation
  * VC-X-131 code PR 1): the tax-year view at the property or the owner level, exactly as the route answers it.
  */
 export type TaxYearDto = Wire<ReturnType<typeof taxYearDto>>;
+
+/**
+ * A tax classification as `GET /tax-classifications/{id}`, the history `GET /tax-classifications?sourceType=&sourceId=`
+ * and every command answer it (taxation.md §56, §57; the cockpit's area „Steuern“, VC-X-131 code PR 2, rule 7), and the
+ * bodies of `POST /tax-classifications` and of the two review steps that take one (`confirm` takes none).
+ */
+export type TaxClassificationDto = Wire<ReturnType<typeof classificationDto>>;
+export type CreateTaxClassificationInputDto = z.input<typeof createTaxClassificationBody>;
+export type AdvisorConfirmInputDto = NonNullable<z.input<typeof advisorBody>>;
+export type MarkNeedsReviewInputDto = z.input<typeof markBody>;
+
+/**
+ * An acknowledgement of an attribution change as `GET …/tax-years/{year}/acknowledgements` lists it and its two commands
+ * answer it (taxation.md §58E Part 2; VC-X-131 code PR 2, rule 8), and the body that records one (its withdraw takes the
+ * reason of `VoidInputDto`).
+ */
+export type TaxYearAcknowledgementDto = Wire<ReturnType<typeof acknowledgementDto>>;
+export type CreateAcknowledgementInputDto = z.input<typeof acknowledgeBody>;
 
 /**
  * A security deposit as `GET /security-deposits`, `GET /security-deposits/{id}` and every command answer it (api-design.md

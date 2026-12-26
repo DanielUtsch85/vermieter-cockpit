@@ -246,6 +246,21 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   // b04aa8e: code PR 1 only exports `taxYearDto` for types (`api/tax-years.test.ts` unchanged): the pin stays. Never an AfA
   // route (`/depreciation…`, `/building-value…`, §59D), never §58B (code PR 3); the Parties and PropertyReferences are above.
   ['GET', '/api/v1/property-references/:propertyReferenceId/tax-years/:year'],
+  // „Steuern“, code PR 2 (VC-X-131; rules 7 and 8, decided questions 5 and 6): a classification with its history and its
+  // three review steps (§56, §57; each step with `If-Match`, the create with an `Idempotency-Key`), and the acknowledgements
+  // of a year (§58E Part 2; create with an `Idempotency-Key`, withdraw with `If-Match`). All in the pinned inventory and
+  // unchanged since b04aa8e (`git log b04aa8e..` over api/tax-classifications.ts, api/tax-statements.ts, application and
+  // domains/taxation is empty); the backend only exports `createBody`, `advisorBody`, `markBody`, `classificationDto`
+  // and `acknowledgeBody` for types: the pin stays. Never an AfA route, never §58B (code PR 3).
+  ['GET', '/api/v1/tax-classifications'],
+  ['POST', '/api/v1/tax-classifications'],
+  ['GET', '/api/v1/tax-classifications/:classificationId'],
+  ['POST', '/api/v1/tax-classifications/:classificationId/confirm'],
+  ['POST', '/api/v1/tax-classifications/:classificationId/advisor-confirm'],
+  ['POST', '/api/v1/tax-classifications/:classificationId/mark-needs-review'],
+  ['GET', '/api/v1/property-references/:propertyReferenceId/tax-years/:year/acknowledgements'],
+  ['POST', '/api/v1/property-references/:propertyReferenceId/tax-years/:year/acknowledgements'],
+  ['POST', '/api/v1/property-references/:propertyReferenceId/tax-years/:year/acknowledgements/:acknowledgementId/withdraw'],
   // Finanzierung, step F2 (Issue #409; ui-guide.md §6.8): the plan (api-design.md §41.4), the remaining debt on a day and
   // the payments of a year, each also per property, and the lender's statements read and recorded with an
   // `Idempotency-Key` of the intent (§41.6). All routes are in the pinned inventory; their DTOs did not change since the
