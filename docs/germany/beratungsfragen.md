@@ -283,6 +283,8 @@
 
 **Offen: für die nächste Runde mit dem Steuerberater.**
 
+**Stand 26.12.2026** (Anweisung des Projektinhabers, 2026-12-26, E): §13 (A2) und §14 (B4) sind neu für die nächste Runde; §15 (B5) folgt mit dessen Spec-PR.
+
 ## 13. Verbilligte oder unentgeltliche Überlassung (§ 21 Abs. 2 EStG; #618, VC-X-134)
 
 **Frage:** Eine Einheit wird an Angehörige zu einer Miete unter der ortsüblichen Miete oder unentgeltlich überlassen, oder zeitweise selbst genutzt (Beispiel, erfundene Werte). (a) Welche Angaben je Einheit und Jahr braucht es, um die Grenze des § 21 Abs. 2 EStG zu prüfen (vereinbarte Miete einschließlich Umlagen, ortsübliche Miete und deren Beleg)? (b) Wie sind die Werbungskosten unterhalb der Grenze aufzuteilen, und gilt die Aufteilung je Einheit oder je Objekt? (c) Was gilt bei einer Überlassung nur für einen Teil des Jahres?
@@ -290,5 +292,17 @@
 **Stand der Spezifikation:** außerhalb des Umfangs ([`taxation.md`](taxation.md), „Out of Scope“). Die Abfrage je Einheit und Jahr ist VC-X-134 (P2) und braucht einen eigenen Spec-PR.
 
 **Was die Software tut:** Sie zieht die Werbungskosten einer Einheit voll ab und prüft die Grenze nicht. Neben „Keine offenen Punkte nach den Regeln von DE“ steht im Cockpit der Satz „Nicht von DE geprüft: verbilligte oder unentgeltliche Überlassung (§ 21 Abs. 2 EStG).“ (Anweisung des Projektinhabers, 2026-12-26, A2).
+
+**Offen: für die nächste Runde mit dem Steuerberater.**
+
+---
+
+## 14. Herstellungskosten im Dreijahresfenster ohne Verknüpfung mit dem Erwerb (§ 6 Abs. 1 Nr. 1a EStG; #619, VC-X-138)
+
+**Frage:** Im Dreijahresfenster nach dem Erwerb fällt eine Maßnahme an, die der Nutzer als Herstellungskosten einordnet, ohne sie der 15-%-Prüfung zuzuordnen (Beispiel mit erfundenen Werten: Grenze 30.000 €, eine Standardhebung von 24.000 € und Malerarbeiten von 10.000 € im zweiten Jahr). (a) Ist es richtig, dass solche Aufwendungen in die 15-%-Summe gehören, wenn sie die Wohnung über den ursprünglichen Zustand hinaus verbessern (Standardhebung), und nur Erweiterungen im Sinne des § 255 Abs. 2 Satz 1 HGB ausgenommen sind? (b) Woran ist eine Erweiterung von einer Standardhebung abzugrenzen, wenn beides in einer Maßnahme steckt (zum Beispiel ein Dachausbau mit neuer Wohnfläche und neuer Heizung)? Ist dann aufzuteilen? (c) Reicht es, wenn der Nutzer die Einordnung „Erweiterung“ oder „zählt zur 15-%-Summe“ je Ausgabe festhält, oder braucht es einen Beleg dafür?
+
+**Stand der Spezifikation:** [`api/taxation.md`](../architecture/api/taxation.md) §58B, „Amendment of 2026-12-26: a capitalised source in the window without a link“ (offene Fragen beim Projektinhaber). Grundlage: BFH 14.06.2016, IX R 25/14, und die Recherche vom 13.12.2026 ([`recherche-2026-12-13.md`](recherche-2026-12-13.md)): Standardhebung zählt, Erweiterungen nicht. „Bestätigt durch“: Recherche.
+
+**Was die Software tut:** Heute überspringt die Prüfung eine solche Ausgabe; sie steht weder in der Summe noch in einer Liste, und das Ergebnis kann final sein. Nach der Spezifikation erscheint sie als „unbestimmt“ und hält das Ergebnis offen, bis der Nutzer sie mit dem Erwerb verknüpft (zählt) oder als Erweiterung einordnet (zählt nicht).
 
 **Offen: für die nächste Runde mit dem Steuerberater.**

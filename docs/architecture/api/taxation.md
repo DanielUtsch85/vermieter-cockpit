@@ -612,7 +612,7 @@ A derived read per Acquisition, never stored; one `REPEATABLE READ READ ONLY` sn
   - `treatment` `DEDUCTIBLE` or `DISTRIBUTED_82B` (Erhaltungsaufwand), or
   - `treatment` `CAPITALIZED` with `anschaffungsnaheAcquisitionId` naming this Acquisition (a capitalisation that follows this check, below).
   
-  A `CAPITALIZED` source without it is Herstellungskosten of its own (an extension, § 255 HGB) and is not summed (taxation.md §6).
+  A `CAPITALIZED` source without it is Herstellungskosten of its own (an extension, § 255 HGB) and is not summed (taxation.md §6). **Amended (specified 2026-12-26, VC-X-138, open questions pending):** without a person's decision it is listed and holds the check open; see „Amendment of 2026-12-26: a capitalised source in the window without a link“ below.
 - **Counted when judged (§58M, VC-X-27, implemented: migration 0068).** Since VC-X-27 the judged maintenance lines of the `CONFIRMED` statements are a source of the check only (dated by their performance, §59F); `WEG_HAUSGELD_MAINTENANCE_NOT_COUNTED` names only the unjudged `NON_RECOVERABLE` lines, and `WEG_STATEMENT_MISSING` a financial year of the read range without its statement. The paragraph below is the text before VC-X-27, kept for the record.
 - **Not summed, and said so: maintenance paid from the Hausgeld (before VC-X-27).** A WEG often pays repairs to the common property from the running Hausgeld (a maintenance cost line of the plan and the statement, §50), not from the reserve. The owner's share is Erhaltungsaufwand and counts for § 6 Abs. 1 Nr. 1a EStG as much as a withdrawal does. This check does not read statement cost lines (§58B "Never counted twice"; Hausgeld splits are `WEG_HAUSGELD`, never `MAINTENANCE`), so such repairs are missing from the sum. Wherever the PropertyReference has a WEG membership (§49.2) with a `CONFIRMED`, current statement whose period overlaps the window, the result is `NOT_FINAL` with the reason `WEG_HAUSGELD_MAINTENANCE_NOT_COUNTED` (`details.statementIds`), even when it is `NOT_ABOVE_THRESHOLD`. Counting them is open question 12 (review on #167).
 - **The date measured is the booking date** (or the withdrawal's or use's date), while the law measures when the work was **carried out** (BMF 26.01.2026, BStBl I S. 272, Abschnitt III, Rn. 62–65 (ersetzt BMF 20.10.2017; Randnummern bestätigt 18.12.2026, `docs/germany/steuerrecherche-2026-12-18.md` S-B1)): a repair carried out in the third year but paid after it counts, one ordered before the transfer and paid after it does not. Near the edges this is where the 15 % can tip, so each source dated within 90 days of the window's start or end carries the flag `DATE_IS_BOOKING_DATE` (`details: { edge: "START" | "END", date }`), and the result is `NOT_FINAL` with the reason `DATES_NEAR_WINDOW_EDGE` while one does. An optional `performedOn` is open question 9 (review on #167). **Window end (confirmed 18.12.2026, S-B1a):** DE treats the transfer as happening during the day, so the window runs to the same calendar day three years later; a transfer agreed „zum 01.03., 0:00 Uhr“ ends the window on the last day of February three years later (§§ 187 Abs. 2, 188 Abs. 2 BGB, § 108 AO). An optional flag for that case is backlog VC-X-109, built only when a real case needs it.
@@ -824,6 +824,101 @@ Code PR #548 (step 6 of the order in `owner-decisions.md` §9), after the owner'
 6. **Mutations, each turning a test red:** compare all years instead of one first year; compare across PropertyReferences; make the flag open; count splits only. "Count a superseded classification" has no place to apply: the read carries only the current classification of each source (§55), so a superseded one never reaches the function.
 
 ---
+
+### Amendment of 2026-12-26: a capitalised source in the window without a link (VC-X-138, #619, specified: open questions pending; migration: the next free number at implementation, open question 3)
+
+**Status:** specified, open questions pending (B4 of the owner's instruction of 2026-12-26). Steuern code PR 3 (the 15 % check in the cockpit, §58C Amendment of 2026-12-25) waits on this amendment.
+
+**What it amends:** the summed sources of the anschaffungsnahe check (above, „The anschaffungsnahe check“): the sentence „A `CAPITALIZED` source without it is Herstellungskosten of its own (an extension, § 255 HGB) and is not summed (taxation.md §6).“ no longer holds without a person's decision. Also the check's DTO (a new list), its `NOT_FINAL` reasons and its `NOT_COMPUTABLE` reasons, and the classification's fields (open question 3).
+
+**Unchanged guarantees:**
+- The check never changes a classification. It suggests, and a person decides (§58B, P7-D6).
+- A source capitalised on this check (`anschaffungsnaheAcquisitionId` this Acquisition) is summed as today. A source capitalised on another Acquisition is that check's („only once“, §58B, VC-X-56) and stays skipped here.
+- Annually recurring work, `UNCLASSIFIED` sources, the search range, the outer bound and the strip after the window (§59F, §58B) are as today.
+- The threshold, the basis (§59A, §59D) and the bounds logic („only the bounds decide“, §59F) are unchanged.
+- WEG statement cost lines are unchanged: a cost line `MAINTENANCE`/`CAPITALIZED` without `anschaffungsnaheAcquisitionId` is refused today (`REQUIRED`, VC-X-56), so it can never be such a source.
+- No figure in the Werbungskosten or the AfA basis moves by this amendment. Only the check's lists, bounds, status and `final` change.
+
+#### The decided basis (verbatim)
+
+Anweisung des Projektinhabers, 2026-12-26, B4:
+
+> B4. #619 15-%-Prüfung. Vorgaben: Eine CAPITALIZED-Ausgabe im Dreijahresfenster ohne Verknüpfung erscheint in der Prüfung als „unbestimmt“ und hält das Ergebnis offen (final false), bis der Nutzer sie als Erweiterung (zählt nicht) oder als zählend einordnet. Standardhebung zählt (BFH IX R 25/14; Recherche 2026-12-13). Frage an den Steuerberater in beratungsfragen.md. Steuern-Code-PR 3 wartet auf diese Spec.
+
+#### As the code stands (main 8d930aa; paths relative to `services/de-backend/src/`)
+
+- `domains/taxation/anschaffungsnahe.ts`, `checkAnschaffungsnahe`: `summedSource(s)` is true for an Erhaltung line (`taxCategories` of the rule: `MAINTENANCE`, `WEG_SPENDING`) that is not annually recurring and whose treatment is in `countedTreatments` (`DEDUCTIBLE`, `DISTRIBUTED_82B`) or is `CAPITALIZED` with `anschaffungsnaheAcquisitionId` this Acquisition. Every other classified source falls into `else if (!summedSource(s)) continue;`: it is in no list, no bound and no reason.
+- The rule `DE_ANSCHAFFUNGSNAHE@1` (`domains/taxation/rules/de-anschaffungsnahe.ts`) has no parameter for such a source; the skip is in the code.
+- **Reproduced on main** (`domains/taxation/anschaffungsnahe-capitalized-unlinked.test.ts`, the issue's invented figures): threshold 29,700.00; a Standardhebung of 24,000.00 `MAINTENANCE`/`CAPITALIZED` without a link and painting of 10,000.00 `MAINTENANCE`/`DEDUCTIBLE`, both performed in April 2027, the window closed. Today: sum 10,000.00, `NOT_ABOVE_THRESHOLD`, `final: true`, the raise in no list. Linked to the Acquisition: 34,000.00, `ABOVE_THRESHOLD`. The expected outcome is edge case 1 below (in `unlinkedCapitalized` with `CAPITALIZED_NOT_LINKED`, `sum` 10,000.00 and `sumUpper` 34,000.00, `NOT_COMPUTABLE` with `CAPITALIZED_NOT_LINKED`, `final: false`), an `it.fails` until the code PR. Result: 2 passed, 1 expected fail.
+
+#### The legal basis (research, not confirmed by a professional)
+
+- § 6 Abs. 1 Nr. 1a Satz 1 EStG counts the Aufwendungen für Instandsetzungs- und Modernisierungsmaßnahmen within three years. Satz 2 excludes „Aufwendungen für Erweiterungen im Sinne des § 255 Abs. 2 Satz 1 HGB“ and annually usual Erhaltungsarbeiten.
+- BFH 14.06.2016, IX R 25/14: the sum includes Schönheitsreparaturen and the costs of a Standardhebung. The project's research of 2026-12-13 (`docs/germany/recherche-2026-12-13.md`, the anschaffungsnahe item) reads it the same way. „Bestätigt durch“: Recherche.
+- So a source the user capitalised **because** it raises the standard counts, and only an extension does not. DE cannot tell the two apart from `CAPITALIZED` alone. The question for the advisor is `beratungsfragen.md` §14.
+
+#### The rule (proposal)
+
+1. **Which sources.** A classified source (`origin` `CLASSIFICATION`) with a `taxCategory` of the rule's `taxCategories` (`MAINTENANCE`, `WEG_SPENDING`), `treatment` `CAPITALIZED`, no `anschaffungsnaheAcquisitionId`, not annually recurring, and no extension marker (rule 4). It is placed by its dates as a summed source is (§59F): performed in the window, undated in the search range, or undated beyond it within the outer bound.
+2. **Listed, „unbestimmt“.** The check lists it in a new list `unlinkedCapitalized` (DTO, additive), each entry as the other lists' entries with `reason: "CAPITALIZED_NOT_LINKED"`. It is a list of its own rather than `undetermined` with a new reason because the two are resolved differently: an undated source by a performance date (§59F), this one by a classification (rule 4). The cockpit shows the list under „Unbestimmt“; its texts are Steuern code PR 3's and need the owner's go on `ui-guide.md` there.
+3. **In the upper bound only.** Its amount (net, else gross, as `used`) enters `sumUpper`, never `sum`. With §59F's bounds:
+   - the lower bound above the threshold: `ABOVE_THRESHOLD`, as today;
+   - the upper bound not above: `NOT_ABOVE_THRESHOLD`;
+   - in between: `NOT_COMPUTABLE` with the new reason `CAPITALIZED_NOT_LINKED`, when no undated source or unclassified cost holds the gap open as well. Otherwise the existing reason keeps its place, and `CAPITALIZED_NOT_LINKED` follows it in the order.
+4. **Classifying it.** The user either links it to the Acquisition (`anschaffungsnaheAcquisitionId`, as today; it then counts) or marks it as an extension (open question 3; it then counts nowhere in the check, as today's skip). Either is a new classification that supersedes the current one (§56).
+5. **Holds the result open.** While one exists, the check is `NOT_FINAL` with the new reason `CAPITALIZED_NOT_LINKED`, **for every status**, including `NOT_ABOVE_THRESHOLD` by the upper bound. Through the check's `final`, the tax-year view's years in `affectedYears` are not final either (§58C, as for every other reason).
+6. **The rule version.** A new parameter of `DE_ANSCHAFFUNGSNAHE@1`, `unlinkedCapitalized: "LISTED_UPPER_BOUND_NOT_FINAL"`, with a change note in `source`; the pinned hash in `frozen-rules.test.ts` is updated with a comment and the hash before (open question 4).
+
+#### Edge cases (proposal)
+
+1. **The issue's example:** 10,000.00 in `sum`, 34,000.00 in `sumUpper`; threshold 29,700.00, so in between: `NOT_COMPUTABLE`, `CAPITALIZED_NOT_LINKED`, `final: false`, the raise in `unlinkedCapitalized`.
+2. **Small enough not to matter:** painting 10,000.00 and an unlinked raise of 5,000.00: `sumUpper` 15,000.00, `NOT_ABOVE_THRESHOLD`, but `final: false` with `CAPITALIZED_NOT_LINKED` (rule 5; the owner's „hält das Ergebnis offen“). Alternative in open question 2.
+3. **Already above without it:** summed sources of 30,000.00 and an unlinked raise: `ABOVE_THRESHOLD`, `final: false`. The suggestion `CAPITALIZED` of §58B goes to the summed sources as today; the unlinked one is already `CAPITALIZED` and gets no suggestion.
+4. **Linked afterwards:** it moves into `sources` and `sum`; `CAPITALIZED_NOT_LINKED` disappears if it was the last one.
+5. **Marked as an extension afterwards:** in no list and no bound, as today's skip; the reason disappears if it was the last one.
+6. **Capitalised on another Acquisition** of the same PropertyReference: skipped here as today („only once“).
+7. **Outside the outer bound**, or performed wholly outside the window and dated outside the search range: not listed, as a summed source would not be.
+8. **Another `taxCategory`** with `CAPITALIZED` (for example `OTHER_EXPENSE`): not read, as today (open question 1).
+9. **The window still open** (`WINDOW_OPEN`): both reasons stand side by side.
+10. **A refund** (`INFLOW`) of such a source: placed and signed as a summed source's refund is (`used`).
+
+#### Effect on existing clients and tests
+
+- The DTO gains `unlinkedCapitalized` (additive) and the reason values `CAPITALIZED_NOT_LINKED` in `NOT_FINAL.details.reasons` and in `notComputableReason`. A client that lists the reasons shows a new one.
+- A check that was `final` with such a source becomes `NOT_FINAL` or `NOT_COMPUTABLE`. Existing tests with a `CAPITALIZED` source without a link in the window are reviewed and their expectations changed explicitly in the code PR (none of ACC7's figures is expected to move; the code PR states it).
+- The cockpit shows the new list and reason only from Steuern code PR 3 on; before, the year is just „nicht final“.
+
+#### Tests the implementation needs
+
+- The reproduction turns from `it.fails` into `it`; the edge cases 1–10 each as a unit test of `checkAnschaffungsnahe`.
+- Rule 4 through the API: a create with `anschaffungsnaheAcquisitionId` and one with the extension marker each clear the list, the reason, and (if last) `final: false`.
+- The order of the `NOT_COMPUTABLE` reasons (rule 3) with an undated source and with an unclassified acquisition cost.
+- `frozen-rules.test.ts`: the new pin with its comment and a counter-check that changing `unlinkedCapitalized` moves the hash.
+- The extension marker (if a field): the schema test past the repository with its counter-check, and `down` then `up` (db-migration skill).
+
+#### Mutations (each alone must turn a test red)
+
+1. The source in `sum` instead of `sumUpper` only.
+2. The source not listed in `unlinkedCapitalized`.
+3. `CAPITALIZED_NOT_LINKED` left out of the reasons when the status is `NOT_ABOVE_THRESHOLD`.
+4. The extension marker ignored (the source stays listed after it).
+5. A source capitalised on another Acquisition listed here.
+
+#### Migration
+
+The extension marker needs a column of `tax_classification` and its guard (only with `CAPITALIZED`, `MAINTENANCE` or `WEG_SPENDING`, and never with `anschaffungsnaheAcquisitionId`): the next free number at implementation. None if open question 3 is decided as alternative (b).
+
+#### Release note
+
+„Die 15-%-Prüfung zeigt Herstellungskosten im Dreijahresfenster, die nicht mit dem Erwerb verknüpft sind, als unbestimmt. Das Ergebnis bleibt offen, bis jede davon mit dem Erwerb verknüpft oder als Erweiterung eingeordnet ist.“
+
+#### Open questions (for the owner)
+
+1. **Which categories.** **Proposal:** only the rule's `taxCategories` (`MAINTENANCE`, `WEG_SPENDING`), the only ones that can carry `anschaffungsnaheAcquisitionId` today. **Alternatives:** (a) every expense line with `CAPITALIZED` (`isExpenseLine`), so a raise filed under `OTHER_EXPENSE` is caught too; the link would then have to be allowed on those lines as well (a further change of §58B's field rules).
+2. **A small unlinked source.** **Proposal:** it holds the result open even when the upper bound stays below the threshold (rule 5), as the instruction says. **Alternatives:** (a) only when the upper bound would be above (`NOT_FINAL` only then): fewer open years, but a person never looked at the source; (b) only listed, never `NOT_FINAL`.
+3. **How the user says „Erweiterung“.** **Proposal:** a new optional field of the classification, `anschaffungsnaheExtension: true` (only with `CAPITALIZED`, `MAINTENANCE` or `WEG_SPENDING`, never with `anschaffungsnaheAcquisitionId`; `400 NOT_ALLOWED_WITH_TREATMENT` otherwise), stored, audited in `TAX_CLASSIFIED`, with a migration. **Alternatives:** (a) a value of a new field `anschaffungsnaheDecision` (`COUNTS` / `EXTENSION`), with `COUNTS` requiring the link; (b) no new field: an extension is classified with another `taxCategory` (for example `OTHER_EXPENSE`/`CAPITALIZED`), no migration, but the category is then used for a meaning it does not name, and alternative 1 (a) would catch it again.
+4. **Rule version.** **Proposal:** in place on `DE_ANSCHAFFUNGSNAHE@1` with a change note and the pin updated (before the freeze point, as VC-X-27, VC-X-38 Part 2 and VC-X-56 did). **Alternative:** `@2` from a date; then checks of earlier transfers would keep today's skip, which the instruction does not want.
+5. **Existing classifications.** **Proposal:** none is changed; a source already `CAPITALIZED` without a link is listed from the code PR on and waits for the user. **Alternative:** a one-time list in the release note of the affected checks (no data change).
 
 # 58C. Tax-Year View (VC-7-04, implemented: migration 0048)
 
