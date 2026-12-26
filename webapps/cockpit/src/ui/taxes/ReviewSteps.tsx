@@ -2,9 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { reviewTaxClassification, type ReadClassification, type ReviewStep } from '../../api/tax-classifications';
 import { checkReason } from '../../rent/reconciliation-rules';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
-import { ReasonField } from '../financing/command-parts';
+import { ReasonField } from '../forms/command-parts';
 import { buttonClass, secondaryButtonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { CLASSIFICATION_CHANGED, TaxCommandAnswer, useTaxCommand, type TaxCommands } from './tax-commands';
 
 /**

@@ -11,8 +11,8 @@ import { formatMoney } from '../../format/money';
 import { realmKey } from '../../query';
 import { checkReason } from '../../rent/reconciliation-rules';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
-import { ReasonField } from '../financing/command-parts';
-import { CommandRefusal, useIntentCommand } from '../financing/form-parts';
+import { ReasonField } from '../forms/command-parts';
+import { CommandRefusal, useIntentCommand } from '../forms/form-parts';
 import { IdText } from '../IdText';
 import { buttonClass, LoadingState, ReadProblem, secondaryButtonClass } from '../states';
 import {

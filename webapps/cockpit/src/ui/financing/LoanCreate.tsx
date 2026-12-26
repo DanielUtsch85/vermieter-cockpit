@@ -10,9 +10,9 @@ import { describeFieldError } from '../error-text';
 import { Link } from '../Link';
 import { PageTitle } from '../PageTitle';
 import { buttonClass, LoadingState, Notice, ReadProblem, secondaryButtonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
-import { LOAN_PROBLEM_TEXTS } from './financing-labels';
-import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from './form-parts';
+import { inputClass } from '../forms/input-class';
+import { LOAN_PROBLEM_TEXTS, financingRefusalText } from './financing-labels';
+import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from '../forms/form-parts';
 import { acquisitionsOf, acquisitionText, partiesOf, partyName, pickerNote, type FinancingNames } from './names';
 import { PartyCreatePanel, type PartyRole } from './PartyCreate';
 
@@ -371,6 +371,7 @@ function LoanFormView(props: {
     <form aria-label="Darlehen anlegen" noValidate onSubmit={ask} className="flex flex-col gap-4">
       {command.refusal !== undefined && (
         <CommandRefusal
+          refusalText={financingRefusalText}
           refusal={command.refusal}
           what="Kein Darlehen angelegt"
           retryText="Ob das Darlehen angelegt wurde, ist unklar. „Erneut senden“ schickt dieselben Angaben mit demselben Schlüssel; das Darlehen entsteht nie doppelt."

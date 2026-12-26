@@ -9,7 +9,7 @@ import { buttonClass, ErrorState, isRetryable, Notice } from '../states';
 import { MANUAL_ONLY } from './rent-labels';
 import { ReconciliationLink, TenantText, TermText } from './RentParts';
 import { Link } from '../Link';
-import { useCommand } from './use-command';
+import { useCommand } from '../forms/use-command';
 
 const WINDOW_TEXTS: Readonly<Record<WindowProblem, string>> = {
   FROM_INVALID: 'Bitte den ersten Monat angeben (JJJJ-MM).',

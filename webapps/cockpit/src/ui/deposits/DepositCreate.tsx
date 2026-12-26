@@ -6,11 +6,11 @@ import type { MreTenant } from '../../api/tenants';
 import { checkCreateDeposit, emptyCreateDepositForm, type CreateDepositForm, type CreateDepositProblem } from '../../deposits/deposit-draft';
 import { formatMoney } from '../../format/money';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
-import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from '../financing/form-parts';
+import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from '../forms/form-parts';
 import { Link } from '../Link';
 import { PageTitle } from '../PageTitle';
 import { buttonClass, LoadingState, Notice, ReadProblem } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { CREATE_PROBLEM_TEXTS, depositRefusalText } from './deposit-labels';
 import { accountName, depositAccounts, tenantText, type DepositNames } from './names';
 

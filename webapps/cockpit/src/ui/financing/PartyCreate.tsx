@@ -3,8 +3,9 @@ import type { CreatePartyInputDto, PartyDto } from '../../api/parties';
 import { checkParty, EMPTY_PARTY_FORM, PARTY_TYPES, type PartyForm, type PartyProblem, type PartyType } from '../../financing/party-draft';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
 import { secondaryButtonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
-import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from './form-parts';
+import { inputClass } from '../forms/input-class';
+import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from '../forms/form-parts';
+import { financingRefusalText } from './financing-labels';
 
 /**
  * „Person anlegen“ inside „Darlehen anlegen“ (Issue #409; Entscheidung des Projektinhabers, 2026-12-06: „Person anlegen:
@@ -87,6 +88,7 @@ export function PartyCreatePanel(props: {
       </p>
       {command.refusal !== undefined && (
         <CommandRefusal
+          refusalText={financingRefusalText}
           refusal={command.refusal}
           what="Keine Person angelegt"
           retryText="Ob die Person angelegt wurde, ist unklar. „Erneut senden“ schickt dieselben Angaben mit demselben Schlüssel; die Person entsteht nie doppelt."
