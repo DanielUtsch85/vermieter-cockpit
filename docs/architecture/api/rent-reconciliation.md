@@ -2776,7 +2776,7 @@ Code PR (3): the Cockpit. No backend change but the client types (`client-contra
 
 **The decided basis (verbatim):** „B3. #616 Rücklastschrift, erste Stufe: Hinweis „Miete zurückgebucht, Zuordnung prüfen“ mit Links auf Zuordnungen gleicher IBAN und Betrag. Keine automatische Freigabe, keine MRE-Änderung. Offene Frage: wann der Hinweis endet.“ (Anweisung des Projektinhabers, 2026-12-26)
 
-**Reproduced (Grundsatz 1):** `services/de-backend/src/rent-chargeback.e2e.test.ts`, wired as in `main.ts` against a fake MRE and PostgreSQL. A rent inflow of 800.00 € on 1 May 2027 is matched to May. Then an outflow of 800.00 € on 5 May 2027 in `RENT_BASE` is confirmed. Afterwards `GET /rent-reconciliations/months/2027-05` still answers May with `coverage: "MATCHED"`, `openAmount` 0.00, and no word of the return. The expected hint is `it.fails` in that file; the code PR turns it into `it`.
+**Reproduced (Grundsatz 1):** `services/de-backend/src/rent-chargeback.e2e.test.ts`, wired as in `main.ts` against a fake MRE and PostgreSQL. A rent inflow of 800.00 € on 1 May 2027 is matched to May. Then an outflow of 800.00 € on 5 May 2027 in `RENT_BASE` is confirmed, with the same synthetic IBAN as the inflow (set on both before confirming, since a manual Transaction has none). Afterwards `GET /rent-reconciliations/months/2027-05` still answers May with `coverage: "MATCHED"`, `openAmount` 0.00, and no word of the return. The expected hint is `it.fails` in that file; the code PR turns it into `it`.
 
 **As the code stands** (main `80a327f`):
 
@@ -2786,10 +2786,10 @@ Code PR (3): the Cockpit. No backend change but the client types (`client-contra
 **The rule (proposal):**
 
 1. **A returned rent** is a counted `OUTFLOW` Transaction (§37.1's "counted": `CONFIRMED` or `RECONCILED`, not a reversal) with at least one split in a rent category (P4-D3, the categories of rent cash).
-2. **Its candidates** are the Realm's `CONFIRMED` reconciliations whose Transaction:
-   - is an `INFLOW` with the same amount as the return's rent splits (question 2);
-   - has the same `counterparty_iban_raw` as the return, when both are not null; when the return has no IBAN, the amount alone (question 2);
-   - has a booking date at most 60 days before the return's (question 2).
+2. **Its candidate** is found in two steps (question 2):
+   - **matching inflows:** the Realm's counted `INFLOW` Transactions with at least one `CONFIRMED` reconciliation whose **amount equals the return's amount** (the Transactions' totals, `amount`, not their splits: a bank return reverses the whole transfer, whatever categories either side was split into), whose `counterparty_iban_raw` **equals the return's, both not null** (B3: „gleicher IBAN und Betrag“; a return or an inflow without IBAN has no candidate), and whose booking date lies at most 60 days before the return's;
+   - **the newest of them:** of the matching inflows only the one with the latest booking date before the return (then the larger id) is the candidate. A tenant who pays the same amount from the same IBAN every month has two or three matching inflows in 60 days, and the bank returns one transfer, almost always the last one; without this step the hint would also stand at every month before, which was not returned.
+   - All `CONFIRMED` reconciliations of that inflow carry the hint (one transfer matched to two months: both).
 3. **The hint:** each candidate reconciliation carries the hint `RENT_RETURNED` with the return's `transactionId` and booking date, as long as question 1 says it lasts. The hint changes nothing else: status, `matchedAmount`, coverage, open amount and MRE stay.
 4. **Where it shows (question 3):**
    - in the month overview (§37.8) per term: `returnHints`, a list of `{ reconciliationId, returnTransactionId, returnBookingDate }`, empty when there is none;
@@ -2799,17 +2799,18 @@ Code PR (3): the Cockpit. No backend change but the client types (`client-contra
 
 **Edge cases (proposal):**
 
-- Two candidates for one return (two months with the same amount and IBAN): both carry the hint; the user decides.
-- One return, the rent split in two months: each candidate with the full amount carries it; a partial amount is no candidate (question 2).
+- **The usual case, the same rent every month:** the inflows of earlier months match too; only the newest before the return is the candidate (rule 2). If the bank returned an older one, the hint stands at the wrong month and the user finds the right one by the return's date; question 2 has the alternative.
+- **A mixed inflow** (1,000.00 € in, split 800.00 € rent and 200.00 € other costs; 1,000.00 € returned): the totals match, so its reconciliation carries the hint, whatever the splits of the return are. A return of 800.00 € alone against that inflow: no candidate (rule 2 compares totals).
+- One transfer matched to two months: both reconciliations carry the hint.
 - The return is corrected or reversed later: it is no longer counted, so the hint ends.
 - The candidate is already `RELEASED`: no hint (only `CONFIRMED` ones).
 - A refund of an overpayment, booked as an outflow in a rent category, looks like a return: the hint appears; the user confirms by ending it (question 1).
 
 **Effect on existing clients and tests:** the month overview and the reconciliation read get one field each (additive); the schema snapshots for those answers are re-recorded for that field only. Existing answers without a return are unchanged except for the empty field.
 
-**Tests the implementation needs:** the `it.fails` case as `it`; with and without IBAN; an amount that differs by a cent (no hint); a return more than 60 days later (no hint); a `RELEASED` candidate (no hint); two candidates; the return corrected (hint gone); the hint's end as question 1 decides; Realm isolation (a return in Realm B gives no hint in Realm A); no MRE request and no write besides the hint (audit count); the cockpit text and links.
+**Tests the implementation needs:** the `it.fails` case as `it`; a return without IBAN and an inflow without IBAN (no hint); the same IBAN and amount in three consecutive months (only the newest carries it); the mixed inflow of 1,000.00 € with 800.00 € rent, returned in full (hint) and returned with 800.00 € (no hint); an amount that differs by a cent (no hint); a return more than 60 days later (no hint); a `RELEASED` candidate (no hint); two candidates; the return corrected (hint gone); the hint's end as question 1 decides; Realm isolation (a return in Realm B gives no hint in Realm A); no MRE request and no write besides the hint (audit count); the cockpit text and links.
 
-**Mutations (each alone, each turns a test red):** the IBAN condition dropped; the amount compared with a tolerance; the 60 days dropped; `RELEASED` counted; the hint shown in another Realm; the hint changing `coverage`.
+**Mutations (each alone, each turns a test red):** the IBAN condition dropped; a missing IBAN accepted; every matching inflow taken, not the newest; the splits compared instead of the totals; the amount compared with a tolerance; the 60 days dropped; `RELEASED` counted; the hint shown in another Realm; the hint changing `coverage`.
 
 **Migration:** none, if the hint is computed on read and ends by question 1's option (a) or (c); one, if it ends by an acknowledgement (question 1 (b)), then the next free number at implementation.
 
@@ -2818,7 +2819,7 @@ Code PR (3): the Cockpit. No backend change but the client types (`client-contra
 **Open questions:**
 
 1. **When does the hint end?** **Proposal:** (a) when the candidate reconciliation is released, or (b) when the user acknowledges it („Zur Kenntnis genommen, Zuordnung bleibt“, stored with time and user, audited), whichever comes first. Needs a migration for (b). **Alternatives:** (c) only when the reconciliation is released (no migration; a refund of an overpayment keeps the hint for good); (d) after a fixed time (no migration; a missed hint disappears silently).
-2. **What makes a candidate?** **Proposal:** the same amount exactly, the same IBAN when both have one, the inflow at most 60 days before the return. **Alternatives:** (a) the amount alone (more false hints with several tenants paying the same rent); (b) the IBAN required (a manual or imported return without IBAN gives no hint at all); (c) another window.
+2. **What makes a candidate?** **Proposal:** as B3 says, the same IBAN (both not null) and the same amount, compared as the two Transactions' totals; the inflow at most 60 days before the return; of the matching inflows only the newest before the return. **Alternatives:** (a) when the return has no IBAN, the amount alone (goes beyond B3: more false hints with several tenants paying the same rent, but a manual or imported return without IBAN also gets one); (b) the rent splits of the return compared with `matchedAmount` (a return classified only partly as rent would still find its month; a mixed inflow returned in full would not); (c) every matching inflow, the newest first and the others as further links (the right month is always among them, at the cost of a hint at every earlier month); (d) another window than 60 days.
 3. **Where is the hint carried?** **Proposal:** computed on read in §37.8 and §37.1 (no stored hint), with the acknowledgement of question 1 (b) as its own table. **Alternative:** a stored hint row written when the outflow is confirmed (also for a return confirmed before the code exists only by a backfill).
 4. **Returns confirmed before the code PR:** **Proposal:** the computed hint covers them too, from the day the code runs. **Alternative:** only returns confirmed afterwards.
 5. **The cockpit text and its place:** **Proposal:** on the term in the month view, the text „Miete zurückgebucht, Zuordnung prüfen“ and links „Zuordnung ansehen“ and „Rückbuchung ansehen“; a new ui-guide line (needs the owner's go). **Alternative:** also a count on the start page.

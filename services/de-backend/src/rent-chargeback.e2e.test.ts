@@ -22,7 +22,7 @@ import { mrePrincipalVerifier, mreRentTermLookup } from './wiring.js';
 /**
  * Reproduction of #616 (VC-X-137, spec PR B3; Anweisung des Projektinhabers, 2026-12-26, Grundsatz 1), wired as in
  * main.ts against a fake MRE and PostgreSQL: a rent of 800.00 € received on 1 May 2027 and matched to May, then
- * returned by the bank on 5 May 2027 (a confirmed outflow of 800.00 € in a rent category). The month overview (§37.8)
+ * returned by the bank on 5 May 2027 (a confirmed outflow of 800.00 € in a rent category, the same synthetic IBAN on both). The month overview (§37.8)
  * still reports May as paid and says nothing. The case marked `it.fails` shows today's wrong answer and passes while it
  * lasts; the code PR of VC-X-137 turns it into `it`. Synthetic data only.
  */
@@ -30,6 +30,7 @@ const databaseUrl = process.env['DE_TEST_DATABASE_URL'];
 
 const REALM = '64b0c0ffee00000000000050';
 const TENANT = '6512f0c2a1b2c3d4e5f63a01';
+const IBAN = 'DE00000000000000000002';
 const member = [{ name: 'Anna', email: 'anna@example.com', role: 'administrator' as const, registered: true }];
 const realm: FakeRealm = { _id: REALM, name: 'A', members: member, applications: [], tenants: [{ _id: TENANT }], rents: { [TENANT]: [2027050100] } };
 
@@ -91,6 +92,8 @@ describe.skipIf(databaseUrl === undefined)('a returned rent (#616)', () => {
     const tx = (await (await call('POST', '/transactions', { financialAccountId, amount: eur('800.00'), direction, bookingDate })).json()) as {
       transactionId: string;
     };
+    // A manual Transaction has no IBAN; the bank's would (§37.15 rule 2 needs it on both sides). Set before confirming.
+    await pool.query(`UPDATE ledger_transaction SET counterparty_iban_raw = $1 WHERE id = $2`, [IBAN, tx.transactionId]);
     expect(
       (await call('PUT', `/transactions/${tx.transactionId}/splits`, { splits: [{ amount: eur('800.00'), financialCategoryCode: 'RENT_BASE' }] })).status,
     ).toBe(200);
