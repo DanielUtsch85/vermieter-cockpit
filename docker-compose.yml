@@ -259,6 +259,14 @@ services:
     volumes:
       - mre-pdf-uploads:/usr/app/services/pdfgenerator/uploads
       - mre-pdf-data:/usr/app/services/pdfgenerator/pdf_documents
+    # VC-X-95 (api-design §93C, Entscheidung des Projektinhabers, 2026-12-26): healthy only when MRE's /health answers
+    # and the browser process the service launched runs (a command line naming chromium with --headless and no --type=,
+    # which only its helper processes carry; the check skips its own pid, whose command line holds both words as text).
+    # Proves that the browser started and still runs, not that it renders. Nothing is written; no restart on unhealthy
+    # (§93C rule 6): `up --wait` and update.sh step 6 report it. node is on the PATH of the pinned node:20 alpine image.
+    healthcheck:
+      <<: *node-healthcheck
+      test: ['CMD', 'node', '-e', 'const fs = require("fs"); const own = String(process.pid); const up = fs.readdirSync("/proc").some((p) => { if (/[^0-9]/.test(p) || p === own) return false; try { const a = fs.readFileSync("/proc/" + p + "/cmdline", "utf8").split(String.fromCharCode(0)); return a.some((x) => x.includes("chromium")) && a.some((x) => x.startsWith("--headless")) && !a.some((x) => x.startsWith("--type=")); } catch { return false; } }); if (!up) process.exit(1); fetch("http://127.0.0.1:8300/health").then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1));']
     depends_on: [mongo]
     networks: [net]
 

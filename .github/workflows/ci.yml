@@ -72,6 +72,9 @@ jobs:
         run: .github/scripts/compose-proxy-check.sh
       - name: Start stack
         run: docker compose up -d --build --wait --wait-timeout 300
+      # VC-X-95 (api-design §93C): right after the start, before any gate generates a PDF.
+      - name: Healthcheck of the pdfgenerator covers its browser (§93C tests 1–3; healthy with the browser process, nothing written, a container with a CHROMIUM_BIN that does not exist turns unhealthy)
+        run: .github/scripts/compose-pdf-health-gate.sh
       - name: DE backend health
         run: |
           curl -fsS http://localhost:8090/health/live
