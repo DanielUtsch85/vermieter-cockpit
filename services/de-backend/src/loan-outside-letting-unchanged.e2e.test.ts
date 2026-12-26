@@ -323,7 +323,7 @@ describe.skipIf(databaseUrl === undefined)('existing allocation sets unchanged b
     }
     // Columns added after the record by 0080 (VC-X-102, §59I), 0082 (VC-X-110, §59F), 0084 (VC-X-111, §59I amendment, a new table) and
     // 0086 (VC-X-114, §59J, a new table; no value in this fixture) and 0087 (VC-X-119, §60B, columns on the version component;
-    // no value in this fixture): not part of the record.
+    // no value in this fixture) and 0089 (VC-X-137, §37.15, a new table; no row in this fixture): not part of the record.
     for (const added of [
       'depreciation_schedule_version_component.movable_part_amount',
       'depreciation_schedule_version_component.movable_part_position',
@@ -337,6 +337,7 @@ describe.skipIf(databaseUrl === undefined)('existing allocation sets unchanged b
       'depreciation_schedule_version_component.item_amount_used',
       'depreciation_asset_useful_life_release_value.count',
       'depreciation_asset_useful_life_release_value.amount',
+      'rent_return_acknowledgement.count',
     ]) {
       expect(sums[added]).toBe('0');
       delete sums[added];

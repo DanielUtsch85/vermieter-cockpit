@@ -569,6 +569,8 @@ export type {
 export { getTenantTerms, listRentTenants } from './rent-tenant-terms.js';
 export type { GetTenantTerms, ListRentTenants, TenantTermItem, TenantTerms } from './rent-tenant-terms.js';
 export { compareMonthTerms, getMonthTerms } from './rent-month-terms.js';
+export { NoReturnHintError, acknowledgeReturn, getReturnHint } from './rent-return-hints.js';
+export type { AcknowledgeReturn, GetReturnHint } from './rent-return-hints.js';
 export type { GetMonthTerms, MonthTermItem, MonthTerms } from './rent-month-terms.js';
 export { getTenantHistory } from './rent-tenant-history.js';
 export type { GetTenantHistory, MreTenantRentsReader, MreTenantRentView, TenantHistory, TenantHistoryItem } from './rent-tenant-history.js';

@@ -472,6 +472,16 @@ export interface LoanBalanceStatementTable {
   version: Generated<number>;
 }
 
+/** VC-X-137 (api-design §37.15, migration 0089): the user's acknowledgement of a returned rent; append-only. */
+export interface RentReturnAcknowledgementTable {
+  id: Generated<string>;
+  mre_realm_id: string;
+  reconciliation_id: string;
+  return_transaction_id: string;
+  acknowledged_at: Generated<Date>;
+  acknowledged_by: string;
+}
+
 export interface RentPaymentReconciliationTable {
   id: Generated<string>;
   mre_realm_id: string;
@@ -1051,6 +1061,7 @@ export interface Database {
   loan_allocation: LoanAllocationTable;
   loan_balance_statement: LoanBalanceStatementTable;
   rent_payment_reconciliation: RentPaymentReconciliationTable;
+  rent_return_acknowledgement: RentReturnAcknowledgementTable;
   ledger_transaction: LedgerTransactionTable;
   import_batch: ImportBatchTable;
   import_review_item: ImportReviewItemTable;

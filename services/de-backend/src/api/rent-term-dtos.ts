@@ -26,6 +26,12 @@ export function toMonthTermsDto(t: MonthTerms) {
           : { state: i.mre.state, totalAmount: i.mre.totalAmount.toJSON(), balance: i.mre.balance.toJSON(), payment: i.mre.payment.toJSON() },
       // §37.12 rule 2: the template and the time of each sending MRE recorded, never the recipient.
       notices: i.notices === null ? null : i.notices.map((n) => ({ document: n.document, sentAt: n.sentAt })),
+      // §37.15 (VC-X-137): „Miete zurückgebucht, Zuordnung prüfen“, computed on read.
+      returnHints: i.returnHints.map((h) => ({
+        reconciliationId: h.reconciliationId,
+        returnTransactionId: h.returnTransactionId,
+        returnBookingDate: h.returnBookingDate,
+      })),
     })),
     totals:
       t.totals === null

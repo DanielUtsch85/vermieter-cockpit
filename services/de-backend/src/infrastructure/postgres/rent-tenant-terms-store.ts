@@ -122,7 +122,7 @@ export class PostgresRentTenantTermQueries implements RentTenantTermQueries {
       .execute((trx) =>
         trx
           .selectFrom('rent_payment_reconciliation')
-          .select(['mre_tenant_id', 'mre_rent_term', 'status', sql<string>`matched_amount::text`.as('matched_amount'), 'currency'])
+          .select(['id', 'mre_tenant_id', 'mre_rent_term', 'status', sql<string>`matched_amount::text`.as('matched_amount'), 'currency'])
           .where('mre_realm_id', '=', mreRealmId)
           .where('mre_rent_term', '>=', fromTerm)
           .where('mre_rent_term', '<', beforeTerm)
@@ -133,6 +133,7 @@ export class PostgresRentTenantTermQueries implements RentTenantTermQueries {
           .execute(),
       );
     return rows.map((r) => ({
+      reconciliationId: r.id,
       mreTenantId: r.mre_tenant_id,
       mreRentTerm: r.mre_rent_term,
       status: r.status as ReconciliationStatus,

@@ -102,6 +102,8 @@ import {
   getReconciliationWithPresence,
   getRentSplitProposal,
   getMonthTerms,
+  getReturnHint,
+  acknowledgeReturn,
   getTenantTerms,
   getTenantHistory,
   listRentTenants,
@@ -191,6 +193,7 @@ import {
   PostgresLoanTermsRepository,
   PostgresLoanAllocationRepository,
   PostgresRentReconciliationRepository,
+  PostgresRentReturnHints,
   PostgresRentTenantTermQueries,
   PostgresOwnerAllocationSource,
   PostgresAcquisitionRepository,
@@ -270,6 +273,8 @@ const loanAllocations = new PostgresLoanAllocationRepository(db);
 const loanDebt = new PostgresLoanDebtRepository(db);
 const rentReconciliations = new PostgresRentReconciliationRepository(db);
 const rentTenantTerms = new PostgresRentTenantTermQueries(db);
+// §37.15 (VC-X-137): the return hints, computed on read, and their acknowledgement.
+const rentReturnHints = new PostgresRentReturnHints(db);
 const imports = new PostgresImportRepository(db);
 const transactions = new PostgresTransactionRepository(db);
 const unconfirmed = new PostgresUnconfirmedTransactionRepository(db);
@@ -470,7 +475,9 @@ const app = createApp({
     tenants: listRentTenants({ queries: rentTenantTerms }),
     tenantTerms: getTenantTerms({ queries: rentTenantTerms, lookupMreTenant: mreTenantLookup(mreClient), readMreMonth: mreMonthReader(mreClient) }),
     // §37.8 (#440): every term of a month, one MRE month read beside DE's matches of the month.
-    monthTerms: getMonthTerms({ queries: rentTenantTerms, readMreMonth: mreMonthReader(mreClient) }),
+    monthTerms: getMonthTerms({ queries: rentTenantTerms, readMreMonth: mreMonthReader(mreClient), returnHints: rentReturnHints }),
+    returnHint: getReturnHint({ hints: rentReturnHints }),
+    acknowledgeReturn: acknowledgeReturn({ hints: rentReturnHints }),
     // §37.10 rule 4 (VC-X-97): a Tenant's every term, one MRE call beside every DE match of the Tenant.
     tenantHistory: getTenantHistory({ queries: rentTenantTerms, readMreTenantRents: mreTenantRentsReader(mreClient) }),
     // §37.5: a removal waits one MRE timeout past the last lease (review on #82).

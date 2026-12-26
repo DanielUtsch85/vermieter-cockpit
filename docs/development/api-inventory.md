@@ -8,7 +8,7 @@ Implemented routes only: a route in `docs/architecture/api-design.md` that is no
 Contracts, payloads and error codes are in `api-design.md`; the business routes need `Authorization: Bearer <MRE token>` and
 `organizationid: <mreRealmId>` (`mre-integration.md` §47.2).
 
-Routes: 188.
+Routes: 189.
 
 | Method | Path |
 |---|---|
@@ -122,6 +122,7 @@ Routes: 188.
 | GET | `/api/v1/rent-reconciliations` |
 | POST | `/api/v1/rent-reconciliations` |
 | GET | `/api/v1/rent-reconciliations/:reconciliationId` |
+| POST | `/api/v1/rent-reconciliations/:reconciliationId/acknowledge-return` |
 | POST | `/api/v1/rent-reconciliations/:reconciliationId/confirm` |
 | POST | `/api/v1/rent-reconciliations/:reconciliationId/reject` |
 | POST | `/api/v1/rent-reconciliations/:reconciliationId/release` |
@@ -365,6 +366,7 @@ Routes: 188.
 - GET `/api/v1/rent-reconciliations`
 - POST `/api/v1/rent-reconciliations`
 - GET `/api/v1/rent-reconciliations/:reconciliationId`
+- POST `/api/v1/rent-reconciliations/:reconciliationId/acknowledge-return`
 - POST `/api/v1/rent-reconciliations/:reconciliationId/confirm`
 - POST `/api/v1/rent-reconciliations/:reconciliationId/reject`
 - POST `/api/v1/rent-reconciliations/:reconciliationId/release`

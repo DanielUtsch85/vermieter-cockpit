@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MonthTermReconciliation, RentTenantTermQueries } from '../domains/rent-reconciliation/index.js';
+import type { MonthTermReconciliation, RentTenantTermQueries, ReturnHint } from '../domains/rent-reconciliation/index.js';
 import { Money } from '../shared/index.js';
 import { AccessError } from './access.js';
 import { MreUnavailableError } from './errors.js';
@@ -13,7 +13,9 @@ const B = '6512f0c2a1b2c3d4e5f60a02';
 const C = '6512f0c2a1b2c3d4e5f60a03';
 const principal = { email: 'anna@example.com', mreRealmId: REALM, mreRole: 'administrator' } as const;
 const eur = (amount: string) => Money.of(amount, 'EUR');
+let recs = 0;
 const rec = (mreTenantId: string, mreRentTerm: string, status: MonthTermReconciliation['status'], amount: string): MonthTermReconciliation => ({
+  reconciliationId: `r${String((recs += 1)).padStart(3, '0')}`,
   mreTenantId,
   mreRentTerm,
   status,
@@ -29,8 +31,13 @@ const rent = (mreTenantId: string, term: string, amount: string, mre: MreTermSta
   notices: [],
 });
 
-function harness(options: { readonly mre?: readonly MreMonthRentView[] | Error; readonly de?: readonly MonthTermReconciliation[] }) {
+function harness(options: {
+  readonly mre?: readonly MreMonthRentView[] | Error;
+  readonly de?: readonly MonthTermReconciliation[];
+  readonly hints?: ReadonlyMap<string, ReturnHint>;
+}) {
   const monthsRead: unknown[][] = [];
+  const hintReads: unknown[][] = [];
   const deReads: unknown[][] = [];
   const queries: RentTenantTermQueries = {
     tenants: async () => Promise.reject(new Error('not used')),
@@ -45,9 +52,10 @@ function harness(options: { readonly mre?: readonly MreMonthRentView[] | Error; 
       if (options.mre instanceof Error) throw options.mre;
       return options.mre ?? [];
     },
+    returnHints: { hintsFor: async (...args) => (hintReads.push(args), options.hints ?? new Map()) },
   });
   const run = (month = '2026-12') => use({ principal, authorizationHeader: 'Bearer t', month });
-  return { run, monthsRead, deReads };
+  return { run, monthsRead, deReads, hintReads };
 }
 
 /** An item; `mre` defaults to `notPaid(amountDue)` when MRE listed the term, else `null`. */
@@ -59,6 +67,7 @@ const item = (over: Partial<MonthTermItem> & Pick<MonthTermItem, 'mreTenantId' |
     reconciliationCount: 0,
     coverage: 'UNMATCHED',
     openAmount: eur('800.00'),
+    returnHints: [],
     ...over,
   } as const;
   const listed = base.inMre === true && base.amountDue !== null;
