@@ -525,9 +525,9 @@ Seit VC-X-95 sieht das Skript auch, ob Chromium im `pdfgenerator` läuft: Wird d
 
 **Mac mini (2026-12-17, vom Projektinhaber gemeldet):** Seit dem Update von `b7e3323` auf `83f8a4c` (keine Migration) läuft das Update dort mit `scripts/ops/update.sh`. Das erste Mal lief eine Kopie aus `git show origin/main:scripts/ops/update.sh`, weil der Checkout das Skript noch nicht enthielt; seitdem die Datei aus dem Checkout. `~/cockpit-betrieb/update.sh` setzt nur noch `PATH`, `UPDATE_BACKUP_CMD='bash ~/cockpit-betrieb/backup-taeglich.sh'`, `BACKUP_DIR` und `UPDATE_LOG_DIR=~/cockpit-betrieb` und ruft `scripts/ops/update.sh "$@"`; der Starter „Cockpit aktualisieren“ ruft weiter diese Datei, die alte Fassung liegt daneben als `update.sh.bis-2026-12-17`. Ergebnis mit `--ja`: Backup über `UPDATE_BACKUP_CMD` erfolgreich, Start im ersten Versuch, alle 8 Prüfungen in Ordnung, `de-migrate` mit `none pending`, `service role de_app: updated` und `grants applied`, Daten unverändert; danach `--status` „ZUSTAND IN ORDNUNG“ (auch mit der Bash 3.2 von macOS) und `--pruefen` „Kein Update vorhanden“. `de-backend` wurde nicht neu erstellt (Image unverändert), deshalb keine neue Zeile `audit pseudonymisation`. **Nicht geprüft:** der Modus mit Rückfrage (so startet ihn der Starter), ein Update, das das Skript selbst ändert, und der Fehlerpfad mit dem Weg zurück. Stand 2026-12-20: Seit dem 2026-12-17 ist kein weiteres Update gelaufen; alle drei Pfade bleiben nicht getestet.
 
-#### 9.6.3 Update ohne falsche Entwarnung und ohne Datenverlust auf dem Rückweg (VC-X-135, spezifiziert, offene Fragen)
+#### 9.6.3 Update ohne falsche Entwarnung und ohne Datenverlust auf dem Rückweg (VC-X-135, entschieden)
 
-**Status:** spezifiziert, offene Fragen 1 bis 6 beim Projektinhaber. Kein Code, bis er entschieden und den Start freigegeben hat (Anweisung des Projektinhabers, 2026-12-26, Grundsatz 2). Go-live-Blocker. Gemeldet in #617.
+**Status:** entschieden (Entscheidung des Projektinhabers, 2026-12-27, unten): alle sechs Fragen wie vorgeschlagen, mit einer Ergänzung zu Frage 1 (Regel 6). Start-Go für den Code-PR nach dem Merge dieser Spezifikation. Go-live-Blocker. Gemeldet in #617.
 
 **Was es ändert:** `scripts/ops/update.sh` (Abschnitt 9.6.2), ein Stück Proxy-Konfiguration für den Schreibstopp (Frage 1) und CI. **Unverändert:** Sicherung und Restore selbst (`backup.sh`, `restore-de.sh`, Abschnitt 1 und 6), die acht Prüfungen von `--status` (VC-X-107), die Optionen `--pruefen`, `--ja`, `--status` und die Rückfrage, der Zweig `main` und die saubere Arbeitskopie als Voraussetzung, kein Zugriff von außen.
 
@@ -549,6 +549,7 @@ Das Skript läuft noch nicht in der CI; der Code-PR schließt es an (Test 1 unte
 3. **Reihenfolge:** (a) neuen Stand übernehmen und **nur bauen** (`build`, mit dem zweiten Versuch gegen Netzabbrüche); scheitert das, laufen die alten Container unverändert weiter, und der geprüfte Commit bleibt der alte. (b) **Schreibzugriffe stoppen** (Frage 1). (c) **zählen** (`VORHER`). (d) **sichern** (`UPDATE_BACKUP_CMD`); scheitert das, Schreibstopp aufheben, Abbruch, die alten Container laufen. (e) **starten** (`up -d --wait`, ohne `--build`). (f) prüfen und zählen (`NACHHER`). (g) Schreibstopp aufheben. Nach einem Fehler in (e) oder (f) hebt das Skript ihn nur auf, wenn der Nutzer den Weg zurück nicht gehen will (Frage 3). **Mit `--ja` gibt es keine Rückfrage:** Der Stopp bleibt, das Skript endet mit einem Exit-Code ungleich 0, nennt den Weg zurück nach Regel 4 und den Befehl, der den Stopp von Hand aufhebt (`scripts/ops/update.sh --schreiben-freigeben`; er löscht nur die Datei des Stopps aus Frage 1, schreibt nichts anderes und ändert den geprüften Commit nicht). Bis dahin nimmt die Installation nur Lesezugriffe an (Frage 3).
 4. **Zusätzliche Sicherung vor jedem Zurückspielen.** Bevor `weg_zurueck` ein Backup zum Zurückspielen nennt, sichert das Skript den aktuellen Stand noch einmal (`UPDATE_BACKUP_CMD`, eigener Ordner mit dem Wort `vor-rueckweg`) und nennt beide Ordner. Scheitert diese Sicherung, rät es vom Zurückspielen ab und sagt, was fehlt.
 5. **Probe des Rückwegs:** einmal mit einer absichtlich kaputten Migration (Frage 5), bevor echte Daten im System sind.
+6. **Kein Update ohne Schreibstopp** (Ergänzung des Projektinhabers zu Frage 1). Läuft der Stack ohne den Proxy, der den Schreibstopp schaltet, bricht das Skript **vor dem Bau** mit einer klaren Meldung ab („Kein Proxy im Stack: ohne Schreibstopp kein Update.“) und ändert nichts: kein Bau, kein Stopp, keine Sicherung, der geprüfte Commit bleibt. Einen Schalter, der das umgeht, gibt es nicht.
 
 **Randfälle (Vorschlag):**
 
@@ -563,8 +564,9 @@ Das Skript läuft noch nicht in der CI; der Code-PR schließt es an (Test 1 unte
 1. `.github/scripts/update-sh-check.sh` grün, als eigener CI-Schritt (Skill `add-ci-check`, Zeile in `ci-checks.md`), blockierend.
 2. Neue Fälle dort: Bau scheitert → geprüfter Commit unverändert und nichts gestoppt; Backup scheitert → Schreibstopp aufgehoben; Start scheitert mit Migration → zwei Sicherungen, beide genannt; Abbruch nach (b) → Schreibstopp aufgehoben; zweiter Lauf zugleich → Abbruch; **Datei fehlt und `HEAD` ist neuer als die laufenden Container → nicht „Kein Update vorhanden“, sondern das Angebot aus Regel 2, und die Datei erst nach bestandenen Prüfungen; Start scheitert mit `--ja` → Stopp bleibt, Exit ungleich 0, `--schreiben-freigeben` genannt, danach hebt dieser Befehl den Stopp auf; verwaister Lock mit toter PID → entfernt, Lauf geht weiter; Lock mit lebender PID → Abbruch.**
 3. Der Schreibstopp selbst (Frage 1) mit einem Test gegen den echten Proxy in `compose-smoke`: während des Stopps wird ein Schreibzugriff abgelehnt, ein Lesezugriff beantwortet.
+4. Regel 6: ohne Proxy im Stack bricht das Skript vor dem Bau ab, mit der Meldung; Attrappe `docker` sieht keinen `build`-Aufruf, die Datei `geprueft` bleibt unverändert.
 
-**Mutationen (je allein, je ein Test rot):** Vergleich wieder mit `HEAD`; ohne Datei `HEAD` als geprüft angenommen; Datei auch nach gescheiterter Prüfung geschrieben; mit `--ja` den Stopp nach einem Fehler aufgehoben; ein Lock mit lebender PID entfernt; Reihenfolge Sichern vor Stoppen; zusätzliche Sicherung weggelassen; `trap` weggelassen.
+**Mutationen (je allein, je ein Test rot):** Prüfung auf den Proxy (Regel 6) entfernt; Vergleich wieder mit `HEAD`; ohne Datei `HEAD` als geprüft angenommen; Datei auch nach gescheiterter Prüfung geschrieben; mit `--ja` den Stopp nach einem Fehler aufgehoben; ein Lock mit lebender PID entfernt; Reihenfolge Sichern vor Stoppen; zusätzliche Sicherung weggelassen; `trap` weggelassen.
 
 **Migration:** keine.
 
@@ -578,6 +580,17 @@ Das Skript läuft noch nicht in der CI; der Code-PR schließt es an (Test 1 unte
 4. **Wo die Datei liegt.** **Vorschlag:** `$UPDATE_LOG_DIR/geprueft`, neben `update.log`, nicht im Checkout (sonst ist die Arbeitskopie nicht sauber). **Alternative:** ein Git-Tag im Checkout; widerspricht „nur der Projektinhaber taggt“.
 5. **Probe des Rückwegs: Gate oder Handtest?** **Vorschlag:** als Gate in `compose-smoke`: ein Wegwerf-Commit mit einer Migration, die mit einem Fehler abbricht, `update.sh --ja`, dann der Rückweg nach Regel 4 und die Zählung wie vorher. **Alternative:** ein dokumentierter Handtest auf dem Mac mini vor dem Go-live, mit Eintrag hier; billiger, aber nur einmal.
 6. **Abbruch nach dem Bau, wenn die Sicherung scheitert:** Soll das Skript die neu gebauten Images behalten? **Vorschlag:** ja; die alten Container laufen weiter, der nächste Lauf baut nur neu, was sich geändert hat. **Alternative:** Images verwerfen; spart Platz, aber der nächste Lauf baut alles neu.
+
+**Entschieden (Entscheidung des Projektinhabers, 2026-12-27):** alle sechs wie vorgeschlagen, eine Ergänzung. Wörtlich:
+
+„1. Schreibstopp am Proxy: Caddy antwortet auf alles außer GET/HEAD mit 503 und Retry-After, geschaltet über eine Datei ohne Neustart; Anmeldung und Sitzungserneuerung bleiben offen. Ergänzung: Läuft der Stack ohne Proxy, bricht das Skript vor dem Bau mit klarer Meldung ab; ein Update ohne Schreibstopp gibt es nicht.
+2. Dauer: nach dem Bau bis nach den Prüfungen; bei Fehler bis zur Entscheidung über den Rückweg.
+3. Bestehender 503-Text des Cockpits; nach Fehler fragt das Skript nach dem Rückweg.
+4. Datei $UPDATE_LOG_DIR/geprueft; kein Git-Tag.
+5. Gate in compose-smoke mit absichtlich kaputter Migration.
+6. Gebaute Images bleiben, wenn die Sicherung scheitert.“
+
+Fragen 1 bis 6 wie vorgeschlagen. Die Ergänzung zu Frage 1 ist Regel 6, mit ihrem Test (Tests 4) und ihrer Mutation.
 
 ### 9.7 AfA-Erfassung: `DEPRECIATION_RECORDING_ENABLED` bleibt ungesetzt
 
