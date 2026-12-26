@@ -3125,6 +3125,156 @@ Code PR #599, backend only, no migration, no new dependency. Paths relative to `
   4. The process lines go to stdout, the error ones too (`level: "error"`); before, `console.error` wrote them to stderr. Rule 12 allows stderr only for a crash before the logger exists.
 ---
 
+# 93B. A Rate Limit for the MRE Sign-in in Caddy (VC-X-130, decided: no migration)
+
+**Status:** decided (VC-X-130; Entscheidung des Projektinhabers, 2026-12-26: all nine questions as proposed, see "Decided" at the end). No code yet. The start go for this spec PR came with the owner's chat of 2026-12-25 („Go für alle vier“, point 4 of the list put to him); the start go for the code PR came with the decision („Start-Go für den Code-PR VC-X-130 nach Merge von #603.“).
+
+**What it amends:** the reverse proxy of the productive installation (`deploy/caddy/Caddyfile`, `docker-compose.proxy.yml`): Caddy is built as an image of its own with a rate-limit module, and the MRE landlord sign-in behind it gets a limit per client address. It closes the gap that §93A rule 14 and `betrieb.md` §9.8 („Nicht abgedeckt: die MRE-Anmeldung hinter Caddy“) leave open, and the last line of [mre-integration §47.1](mre-integration.md#471-resolved-mechanism-spike-vc-0-06-pinned-baseline-479d0ad) („MRE's own sign-in behind Caddy stays unlimited until VC-X-130“).
+
+**Unchanged guarantees:**
+- MRE stays on `479d0ad` with its pinned images and the overlays of `betrieb.md` §11.8; no MRE code changes, nothing of MRE 1.x (VC-X-06, Entscheidung des Projektinhabers, 2026-12-10).
+- The DE backend and its limits of §93A stay as they are; nothing under `/api/v1` changes, no migration.
+- Every route of the Caddyfile keeps its target, the `404` of the tenant paths (issue #398) and the headers it sets today; the cockpit UI's own Caddy (`webapps/cockpit/Caddyfile`) is not touched.
+- Access stays VPN-only (`betrieb.md` §9.2); Caddy publishes no new port.
+- No file on disk beyond Caddy's existing volumes: the limiter state is in memory of the one Caddy process; a restart empties it.
+
+### The decided basis (verbatim)
+
+Entscheidung des Projektinhabers, 2026-12-25, zu #597 (§93A) Frage 6:
+
+> „6. MRE-Pfade hinter Caddy (Sign-in, Refresh, Landlord-API) außerhalb dieses Vorhabens. Neue Backlog-Zeile: Ratenbegrenzung für den MRE-Sign-in in Caddy (eigenes Image mit Rate-Limit-Modul), Priorität vor jeder Freigabe der Installation außerhalb des Heimnetzes.“
+
+And the start go for this spec (chat, 2026-12-25): „Go für alle vier“.
+
+### As the code stands (main `591cf23`)
+
+- **The proxy:** `docker-compose.proxy.yml` runs `caddy:2.11.9@sha256:ba5419d5…` with `deploy/caddy/Caddyfile` mounted read-only, on `net` at the fixed address of §93A rule 9, published only on `PROXY_BIND_ADDRESS:443`. The image has no rate-limit module; Caddy's standard build has none.
+- **The routes of the Caddyfile:** `/api/v1` and `/api/v1/*` to `de-backend:8090`; `/cockpit` and `/cockpit/*` to `cockpit-ui:80`; the tenant paths (`/tenantapi`, `/api/v2/authenticator/tenant` and below) answer `404`; everything else to `gateway:8080`, which routes `/api/v2/authenticator` to the MRE authenticator and serves the MRE landlord UI under `/landlord`.
+- **The MRE sign-in paths, all through the last `handle`** (mre-integration §47.2, the pinned authenticator `services/authenticator/src/routes/landlord.js`):
+  - `POST /api/v2/authenticator/landlord/signin`: email and password; the cockpit (`webapps/cockpit/src/session/mre-authenticator.ts`) and the MRE landlord UI (`/landlord/…/signin`) both call it;
+  - `POST /api/v2/authenticator/landlord/refreshtoken`: renews the 30-s access token with the `httpOnly` cookie; an open cockpit calls it about every 25 s;
+  - `DELETE /api/v2/authenticator/landlord/signout` (as the cockpit calls it, `webapps/cockpit/src/session/mre-authenticator.ts`);
+  - `POST /api/v2/authenticator/landlord/signup`: closed by default (`SIGNUP=false`, `betrieb.md` §9.4), checked by `compose-proxy-check.sh`;
+  - the password-reset requests of the authenticator, as far as the pinned image has them (the code PR lists them from the image, question 1).
+- **Logging:** the Caddyfile has no `log` directive, so Caddy writes no access log; only its own process lines go to stderr.
+- **CI:** `compose-proxy-check.sh` validates the Caddyfile in the image the override names (`caddy validate`); `compose-cockpit-gate.sh`, `compose-mre-security-gate.sh`, `compose-pdf-realm-gate.sh` and `compose-browser-e2e.sh` sign in through Caddy from the one runner address, together well over ten times per run. `image-pin-check.sh` requires that the proxy's Caddy and the base of `webapps/cockpit/Dockerfile` are the same image. Dependabot proposes the proxy's Caddy through its `docker-compose` entry.
+
+### The rule (proposal)
+
+1. **An own Caddy image.** A new `deploy/caddy/Dockerfile` builds Caddy with one extra module, the rate limiter `github.com/mholt/caddy-ratelimit` (Apache-2.0, by Caddy's author; question 4):
+   - a build stage from the official `caddy:2.11.9-builder` image, pinned by `tag@sha256:…` like every image (VC-X-09), compiles a small `main.go` that imports Caddy's standard modules and the rate limiter, with a `go.mod` and `go.sum` in `deploy/caddy/` that pin both by version and checksum;
+   - the final stage is the same `caddy:2.11.9@sha256:…` as today, with only `/usr/bin/caddy` replaced;
+   - `docker-compose.proxy.yml` gets `build: deploy/caddy` for the service `caddy` instead of `image:`; the image is built by Compose and never pushed to a registry, like the MRE overlays.
+2. **Pins and checks follow the image:** `image-pin-check.sh` reads the proxy's Caddy from the final `FROM` of `deploy/caddy/Dockerfile` (still equal to the base of `webapps/cockpit/Dockerfile`) and requires the builder stage to carry the same Caddy version; Dependabot gets a `docker` entry for `deploy/caddy` and a `gomod` entry for its `go.mod` (weekly, cooldown 4 days, as all entries); Dependency Review sees the `go.mod` like every manifest, so a module under a denied licence fails it (licence policy of #569); the image scan of CI covers the built image like the other own images (`ci-checks.md`).
+3. **One limit, on the sign-in:** a named matcher for `POST /api/v2/authenticator/landlord/signin` (and the paths question 1 adds) runs `rate_limit` before the `reverse_proxy` to the gateway, in its own `handle` above the catch-all, with one zone:
+   - **key:** the client address as Caddy sees it (`{remote_host}`); Caddy trusts no incoming `X-Forwarded-For` (no `trusted_proxies`), so a client cannot choose its key;
+   - **events and window:** 10 requests per key within 5 minutes (a sliding window), counted **whether the sign-in succeeds or not**: the module decides before the request reaches MRE and does not see the answer (question 2);
+   - the state is in memory only (no `distributed`, no storage), at most the module's own bound per zone.
+4. **Not limited:** `refreshtoken` and `signout` (question 3), the rest of `/api/v2`, `/landlord`, `/cockpit` and `/api/v1` (which §93A limits in the backend).
+5. **The answer:** a request over the limit never reaches MRE. Caddy answers `429` with `Retry-After` in whole seconds (from the module) and `Cache-Control: no-store`, without a body (question 6). The cockpit shows its existing text for a failed sign-in with an error status; the MRE landlord UI shows its own generic error (pinned, not ours).
+6. **Settings:** two values from `.env`, read by the Caddyfile through `{$…}` with defaults (`.env.example`):
+   - `MRE_SIGNIN_RATE_LIMIT_EVENTS`, default `10` (question 8: CI raises it for the gates that sign in often);
+   - `MRE_SIGNIN_RATE_LIMIT`, `on` (default) or `off`; `off` removes the matcher's `rate_limit` so the route behaves as today (question 5). Only the project owner sets `off` on the installation.
+   A change takes effect after `docker compose … up -d caddy` (the container is re-created); a restart empties the counters.
+7. **Logging without personal values:** one log line per request on the limited route, on stdout of Caddy, JSON, through Caddy's `log` with a `filter` encoder that **deletes** the client address, every request and response header (including `Cookie`, `Set-Cookie`, `Authorization`), the query and the TLS details, and keeps time, method, path, status and duration (question 7). The body is never logged (Caddy does not log bodies). A blocked request shows as `status: 429`. Retention as for `de-backend`: the `json-file` driver with `max-size 10m` and `max-file 5` for `caddy`.
+8. **The shared address:** Caddy sees the same address as the backend behind it, so the check of §93A rule 10 on the go-live day shows the case for both. With one address for all devices the 10 sign-ins in 5 minutes hold for the whole household together; the proposal keeps the limit `on` in that case too (question 5), because a person signs in rarely and the refresh is not counted.
+
+### Edge cases (proposal)
+
+1. **A correct password after 10 attempts** in the window is refused with `429` too, until the window lets a slot go; `Retry-After` says when (rule 3: the module does not see the answer).
+2. **Two tabs, one device:** the refresh is not limited, so open tabs never count; only a new sign-in counts.
+3. **The landlord UI's sign-in page** (`GET /landlord/…/signin`) is a page, not the sign-in call, and is not limited; only its `POST` to the authenticator is.
+4. **A request on the host port of the gateway** (if one is published for development) bypasses Caddy and the limit; the proxy stack publishes none (`compose-proxy-check.sh`), which stays checked.
+5. **`HEAD`, `GET` or `OPTIONS` on the sign-in path** are not matched (the matcher is `POST` only) and go to MRE as today.
+6. **Path spelling:** Caddy's `path` matcher compares case-insensitively and with merged slashes, as the gateway (Express) routes; `/API/v2//authenticator/landlord/signin` is limited like the plain path (the same reason as the tenant block of issue #398).
+7. **A restart of Caddy** (an update, `restart: unless-stopped`) empties the counters; that is accepted.
+8. **`MRE_SIGNIN_RATE_LIMIT=off`** with an invalid other value: an unknown value of either setting stops Caddy's start (`caddy validate` fails), never a silent default.
+
+### Effect on existing clients and tests
+
+- **Cockpit:** none in normal use. A `429` on sign-in shows the existing error text; no code change is needed (the code PR checks that `session/` treats `429` as a failed sign-in and does not retry it; if it does retry, the code PR fixes that and says so).
+- **CI gates:** the stack in `compose-smoke` and `browser-e2e` sets `MRE_SIGNIN_RATE_LIMIT_EVENTS` high (e.g. `1000`) so the gates keep signing in; the new gate (test 3) runs with the default `10`.
+- **The installation:** the next `update.sh` builds the Caddy image once (Go build, a few minutes); afterwards it is cached.
+
+### Tests the implementation needs
+
+1. `compose-proxy-check.sh`: the override renders with `build: deploy/caddy`; `caddy validate` passes in the built image with both settings' defaults and with `off`; `caddy list-modules` of the image lists `http.handlers.rate_limit`.
+2. `image-pin-check.sh`: both stages of `deploy/caddy/Dockerfile` pinned by digest, the builder of the same Caddy version, the final stage equal to the base of `webapps/cockpit/Dockerfile`; a fixture with a mismatch fails.
+3. **A new gate** (`.github/scripts/compose-signin-limit-gate.sh`, in `compose-smoke` after the other gates, with `caddy` re-created at the default `10`): through Caddy, 10 sign-ins with a wrong password answer `401`; the 11th with the correct password answers `429` with a whole-number `Retry-After` ≥ 1 and `Cache-Control: no-store` and did not reach the authenticator (its log has no 11th call); a `refreshtoken` call with a valid cookie still answers `200` during the block; `/api/v1/health` with a valid token answers `200`; a `GET` on the sign-in path is not answered `429`.
+4. **The log:** after test 3, Caddy's log has lines for the sign-in path with status `401` and `429` and none of: the runner's address, `Cookie`, `Set-Cookie`, `Authorization`, the email used, the password.
+5. **`off`:** with `MRE_SIGNIN_RATE_LIMIT=off`, 12 sign-ins in a row are not answered `429`.
+6. **ShellCheck** on the new script; the CI catalogue `ci-checks.md` gets the gate's row.
+
+### Mutations (each applied alone, each must turn a test red)
+
+1. The image without the module (the plain `caddy:2.11.9` again) → test 1.
+2. The matcher on `/api/v2/authenticator/landlord/signIn2` (a wrong path) → test 3.
+3. The matcher without `POST` (all methods) → test 3 (the `GET` is answered `429`).
+4. `events` to 11 → test 3.
+5. `refreshtoken` added to the limited paths → test 3.
+6. The key a constant instead of `{remote_host}` → no change in CI (one runner address); stated as not testable in CI and checked by reading the Caddyfile in test 1 (a `grep` for `{remote_host}` as the key).
+7. The log filter without `delete` of the client address → test 4.
+8. The log filter without `delete` of the request headers → test 4.
+9. `off` that still limits → test 5.
+10. The builder stage unpinned (`caddy:2.11.9-builder` without digest) → test 2.
+
+### Migration
+
+None.
+
+### Release note
+
+„Die Anmeldung bei MRE hinter dem Proxy ist begrenzt: höchstens 10 Anmeldeversuche je Gerät in 5 Minuten, danach antwortet der Proxy 429 mit `Retry-After`. Das Erneuern der Sitzung und das Abmelden sind nicht begrenzt. Caddy wird dafür als eigenes Image gebaut; das erste `update.sh` danach dauert einige Minuten länger.“
+
+### Open questions (for the project owner)
+
+1. **Which paths are limited.** **Proposal:** the sign-in (`POST …/landlord/signin`) and the password-reset requests of the authenticator, as far as the pinned image has them (both can be used to try passwords or to send mails in bulk). **Alternatives:** (a) the sign-in only, as the backlog row says; (b) also the sign-up (closed by default; a limit there matters only while `MRE_SIGNUP=true` for the first account).
+2. **The numbers.** **Proposal:** 10 requests per address in 5 minutes, every attempt counted (the module cannot tell a failed from a successful sign-in). **Alternatives:** (a) 5 in 5 minutes (stricter; a person who mistypes twice and signs in on three devices reaches it); (b) 20 in 15 minutes (looser, a longer lock).
+3. **Refresh and sign-out.** **Proposal:** not limited; the refresh runs about every 25 s per open cockpit and carries no password. **Alternatives:** a generous limit on the refresh too (e.g. 120 a minute per address), as protection against a stolen cookie used in a loop; it would need its own zone and a test that two open tabs stay under it.
+4. **Module and build.** **Proposal:** `mholt/caddy-ratelimit`, built from a `main.go` with `go.mod`/`go.sum` in `deploy/caddy/` on the pinned official builder image, so the module's version, checksum and licence are visible to Dependabot and Dependency Review. **Alternatives:** (a) `xcaddy build --with …@<commit>` in the Dockerfile (shorter, but the module is outside every manifest, and its licence is checked by hand); (b) a ready-made third-party Caddy image with the module (not pinnable to our review, not proposed).
+5. **The shared address and the switch.** **Proposal:** the limit stays `on` even when the go-live check of §93A rule 10 shows one address for all devices (then 10 sign-ins in 5 minutes for the household together), with the switch `MRE_SIGNIN_RATE_LIMIT=off` only for an emergency, set by the project owner. **Alternatives:** (a) in the shared case a higher number (e.g. 30 in 5 minutes), like the 1 800 of §93A question 4; (b) no switch at all (an emergency means rolling back the image).
+6. **The `429` body.** **Proposal:** no body, only `Retry-After` and `Cache-Control: no-store`. **Alternatives:** a small JSON body like DE's `{ "error": { "code": "RATE_LIMITED", "message": "Too many requests." } }` (consistent with §93A, but MRE's UI does not read it).
+7. **The log.** **Proposal:** a line per request on the limited route only, with the address, headers, query and TLS details deleted by Caddy's log filter. **Alternatives:** (a) no log at all (a block stays invisible to the operator); (b) Caddy's full access log for every route with the same filter (more insight, more lines, and more to keep free of personal values).
+8. **CI.** **Proposal:** the number is a setting (`MRE_SIGNIN_RATE_LIMIT_EVENTS`); the stack of the existing gates sets it high, and the new gate re-creates Caddy with the default. **Alternatives:** the existing gates share one sign-in token where they can (fewer sign-ins, but a larger change of several scripts), with the default number everywhere.
+9. **When.** **Proposal:** not a go-live blocker (the installation starts in the home network over the VPN, `betrieb.md` §9.2.1); the code PR follows the decision of these questions with its own start go, and in any case before any release of the installation outside the home network, as decided. **Alternatives:** make it part of the go-live checklist (issue #281).
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-26)
+
+The owner's words, verbatim:
+
+> Entscheidung des Projektinhabers, 2026-12-26
+>
+> == #603 (VC-X-130, §93B Anmeldelimit in Caddy): alle neun wie vorgeschlagen ==
+> 1. Sign-in und Passwort-Zurücksetzen des Authenticators, soweit im gepinnten Image vorhanden.
+> 2. 10 Anfragen je Adresse in 5 Minuten; jeder Versuch zählt.
+> 3. Refresh und Sign-out unbegrenzt.
+> 4. mholt/caddy-ratelimit, gebaut aus main.go mit go.mod/go.sum in deploy/caddy/ auf dem per Digest gepinnten Builder-Image.
+> 5. Limit bleibt bei gemeinsamer Adresse `on`; MRE_SIGNIN_RATE_LIMIT=off nur als Notschalter des Projektinhabers.
+> 6. 429 ohne Body, mit Retry-After und Cache-Control: no-store.
+> 7. Eine JSON-Zeile je Anfrage auf der begrenzten Route; Adresse, Header, Query und TLS-Details gelöscht.
+> 8. MRE_SIGNIN_RATE_LIMIT_EVENTS als Einstellung; bestehende Gates hoch, neues Gate mit Standard.
+> 9. Kein Go-live-Blocker; vor jeder Freigabe außerhalb des Heimnetzes.
+> Start-Go für den Code-PR VC-X-130 nach Merge von #603.
+>
+> Merge aller drei nach Einarbeitung und „Gut zum Merge“ der Review-Session.
+> Reihenfolge der Code-PRs, wenn frei: VC-X-130, VC-X-95, dann Steuern Code-PR 1.
+
+Per question:
+
+1. **Which paths are limited:** as proposed (the sign-in and the password-reset requests of the authenticator, as far as the pinned image has them).
+2. **The numbers:** as proposed (10 requests per address in 5 minutes, every attempt counted).
+3. **Refresh and sign-out:** as proposed (not limited).
+4. **Module and build:** as proposed (`mholt/caddy-ratelimit`, built from `main.go` with `go.mod`/`go.sum` in `deploy/caddy/` on the builder image pinned by digest).
+5. **The shared address and the switch:** as proposed (the limit stays `on`; `MRE_SIGNIN_RATE_LIMIT=off` only as the project owner's emergency switch).
+6. **The `429` body:** as proposed (no body, `Retry-After` and `Cache-Control: no-store`).
+7. **The log:** as proposed (one JSON line per request on the limited route; address, headers, query and TLS details deleted).
+8. **CI:** as proposed (`MRE_SIGNIN_RATE_LIMIT_EVENTS` as a setting; the existing gates set it high, a new gate tests the default).
+9. **When:** as proposed (not a go-live blocker; before any release of the installation outside the home network).
+
+The rule, the edge cases, the tests and the mutations above stand as written; the code PR is the first of the three in the owner's order (VC-X-130, then VC-X-95, then Steuern code PR 1) and starts after this section is merged.
+
+---
+
 # 93C. A Healthcheck of the `pdfgenerator` that Covers Chromium (VC-X-95, decided: no migration)
 
 **Status:** **decided.** The project owner deferred VC-X-95 on 2026-12-25 until after „Erwerbe“ and VC-X-10, and on the same day gave the go for this spec (chat, „Go für alle vier“, point 3 of the list put to him). He decided the open questions on 2026-12-26 (section „Decided“ at the end): all as proposed except question 5, and gave the start go for the code pull request after this spec is merged. No code yet.
