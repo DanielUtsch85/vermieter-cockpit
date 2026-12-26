@@ -167,12 +167,20 @@ describe('interest of a Loan taken up by only one co-owner (#620, B5)', () => {
     expect(itemCodes(v)).toEqual(itemCodes(viewOf(readOf(P1, [split], sets, { loanBorrowers: BOTH }))));
   });
 
-  it.fails('expected (#620): not every owner is a borrower, so the interest carries an open point and the year is not final', () => {
+  it.fails('expected (#620, the owner level): in the views of A and of B a new open point, only when B is not a borrower; 3,000.00 each', () => {
+    for (const owner of [A, B]) {
+      const only = viewOf(readOf(P1, [split], sets, { loanBorrowers: ONLY_A }), 2027, owner);
+      const both = viewOf(readOf(P1, [split], sets, { loanBorrowers: BOTH }), 2027, owner);
+      // The distribution stays (decision 3). A new code in `review.open` keeps the owner's year from being final
+      // (`final` is true only when `review.open` is empty, VC-8-05).
+      expect([owner, line(only).total.amount]).toEqual([owner, '3000.00']);
+      expect([owner, openCodes(only).filter((c) => !openCodes(both).includes(c))]).not.toEqual([owner, []]);
+    }
+  });
+
+  it.fails('expected (#620, the property level, only if open question 1 is decided as proposed): the same open point', () => {
     const only = viewOf(readOf(P1, [split], sets, { loanBorrowers: ONLY_A }));
     const both = viewOf(readOf(P1, [split], sets, { loanBorrowers: BOTH }));
-    // The distribution stays (decision 3); only the open point is new, and only when B is not a borrower. A new code in
-    // `review.open` is what keeps the year from being final (`final` is true only when `review.open` is empty, VC-8-05).
-    expect([ownerLine(only, A), ownerLine(only, B)]).toEqual(['3000.00', '3000.00']);
     expect(openCodes(only).filter((c) => !openCodes(both).includes(c))).not.toEqual([]);
   });
 });

@@ -1936,7 +1936,7 @@ Anweisung des Projektinhabers, 2026-12-26, B5:
 
 - `domains/taxation/tax-year-view.ts`: the read carries `loanBorrowers` (the borrowers of each Loan of `loanAllocationSets`, §58V). Only the end of letting (`tax-year-letting-end.ts`) reads it; the attributed interest items do not.
 - An attributed interest item goes to P's `VALID` Ownerships on its booking date by `shareOut` (§58D "Per owner"), whoever the borrowers are.
-- **Reproduced on main** (`domains/taxation/tax-year-loan-interest-borrowers.test.ts`, invented figures): P1 owned by A and B at 1/2 each; Loan L with borrower A only; a `MANUAL` set 1/1 on P1; 6,000.00 interest in June 2027. Today: A 3,000.00, B 3,000.00. The view's open points are the same as with A and B both borrowers, so nothing names the attribution. The expected outcome (a new open point only when B is not a borrower, the distribution unchanged) is an `it.fails` until the code PR. Result: 1 passed, 1 expected fail.
+- **Reproduced on main** (`domains/taxation/tax-year-loan-interest-borrowers.test.ts`, invented figures): P1 owned by A and B at 1/2 each; Loan L with borrower A only; a `MANUAL` set 1/1 on P1; 6,000.00 interest in June 2027. Today: A 3,000.00, B 3,000.00. The view's open points are the same as with A and B both borrowers, so nothing names the attribution. The expected outcome is in two `it.fails` until the code PR. **At the owner level** (decided by B5), in the views of A and of B, there is a new open point only when B is not a borrower, and each keeps 3,000.00. **At the property level**, the same point appears only if open question 1 is decided as proposed; otherwise that case is dropped. Result: 1 passed, 2 expected fail.
 
 #### The legal basis (research, not confirmed by a professional)
 
