@@ -124,6 +124,40 @@ describe('the split per owner as sent (rule 9, test 8)', () => {
     expect(screen.queryAllByRole('button')).toEqual([]);
   });
 
+  it('a cost category the cockpit does not know: its column after the known ones with its amount; an owner without a category „keine“; an unknown `basis` named (deviations c and d)', async () => {
+    const unknown = 'SURVEYOR_FEE' as keyof OwnerAllocationDto['totals']['costs'];
+    const odd: OwnerAllocationDto = splitDto({
+      basis: 'ESTIMATED' as OwnerAllocationDto['basis'],
+      owners: [
+        splitOwner({ costs: { NOTARY: eur('1500.00'), [unknown]: eur('700.00') }, costsTotal: eur('2200.00') }),
+        splitOwner({ ownerPartyId: KAI, ownershipId: OWN_BUYER.replace('d4', 'e4'), costs: { NOTARY: eur('1500.00') }, costsTotal: eur('1500.00') }),
+      ],
+      totals: { ...splitDto().totals, costs: { NOTARY: eur('3000.00'), [unknown]: eur('700.00') }, costsTotal: eur('3700.00') },
+    });
+    await tab(() => json(200, odd));
+    const rows = table();
+    const notary = rows[0]?.indexOf('Notar') ?? -1;
+    const column = notary + 1;
+    expect(rows[0]?.[column]).toContain('SURVEYOR_FEE');
+    expect(rows[0]?.[column + 1]).toBe('Kosten gesamt');
+    expect(rows.map((r) => r[column])).toEqual([rows[0]?.[column], '700,00 €', 'keine', '700,00 €']);
+    expect(screen.getByText('Unbekannte Grundlage (ESTIMATED)')).toBeTruthy();
+    expect(screen.queryByText(/Vorläufig/)).toBeNull();
+  });
+
+  it('the split is read only on its own tab: none on „Überblick“, exactly one on „Verteilung je Eigentümer“', async () => {
+    const overview = erwerbeArea(
+      reads(() => json(200, splitDto())),
+      acquisitionPath(REALM_A, ACQ),
+    );
+    await screen.findByRole('link', { name: 'Verteilung je Eigentümer' });
+    await settle();
+    expect(callsOf(overview.calls, SPLIT)).toHaveLength(0);
+    cleanup();
+    const { calls } = await tab(() => json(200, splitDto()));
+    expect(callsOf(calls, SPLIT)).toHaveLength(1);
+  });
+
   it('the table scrolls inside its own box (edge case 11)', async () => {
     await tab(() => json(200, splitDto()));
     expect(screen.getByRole('group', { name: 'Verteilung je Eigentümer, scrollbar' }).className).toContain('overflow-x-auto');
