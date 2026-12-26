@@ -3,7 +3,7 @@ import type { PageDto } from '@vermieter-cockpit/de-backend/client-contract';
 import type { RentTenantDto, TenantTermsDto, TermWindow } from '../../api/rent-reconciliations';
 import { checkTenantId } from '../../rent/split-proposal';
 import { monthText, tenantOptionText, termListNote, termOptionText, termWindow } from '../../rent/term-choice';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 
 /** Where the two lists come from: `GET …/tenants` and `GET …/terms/{mreTenantId}?from&to` (api-design.md §37.7). */
 export interface RentChoiceSource {

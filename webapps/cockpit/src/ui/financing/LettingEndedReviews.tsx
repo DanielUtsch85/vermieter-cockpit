@@ -11,9 +11,9 @@ import { MoneyText } from '../format';
 import { Link } from '../Link';
 import type { Loadable } from '../RealmChoice';
 import { buttonClass, Notice, secondaryButtonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { reviewText } from './financing-labels';
-import { DataRow, FormField } from './form-parts';
+import { DataRow, FormField } from '../forms/form-parts';
 import { propertyNameIn } from './names';
 
 type Review = LoanDetailDto['reviews'][number];

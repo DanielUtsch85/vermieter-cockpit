@@ -4,11 +4,11 @@ import type { OwnershipChangeDto, OwnershipChangeInputDto, OwnershipDto } from '
 import { checkChange, checkClose, type NewOwnerRow, type OwnershipProblem } from '../../erwerbe/acquisition-draft';
 import { Badge } from '../Badge';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
-import { CommandAnswer, useF4Command, VoidAction } from '../financing/command-parts';
-import { CommandRefusal, useIntentCommand } from '../financing/form-parts';
+import { CommandAnswer, useF4Command, VoidAction } from '../forms/command-parts';
+import { CommandRefusal, useIntentCommand } from '../forms/form-parts';
 import { Link } from '../Link';
 import { buttonClass, Notice, secondaryButtonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { acquisitionRefusalText, dayText, ownershipStatusLabel, problemText, refusalLines, refusalOwnershipIds, type RefusalNames } from './acquisition-labels';
 import { allParties, partyText, type AcquisitionNames } from './names';
 

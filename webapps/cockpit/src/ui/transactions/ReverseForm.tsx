@@ -15,7 +15,8 @@ import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
 import { buttonClass, ErrorState, isRetryable, Notice, secondaryButtonClass } from '../states';
 import { CorrectionRefusal, ReversalResult } from './CorrectionResult';
 import { statusLabel } from './labels';
-import { Field, inputClass } from './SplitRows';
+import { Field } from './SplitRows';
+import { inputClass } from '../forms/input-class';
 
 /** What was sent: „Erneut senden“ sends exactly this again, body, `If-Match` and key (ui-guide.md §7.3, §11). */
 interface Sent {

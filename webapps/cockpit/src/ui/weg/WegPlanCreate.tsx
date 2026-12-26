@@ -16,10 +16,10 @@ import {
   type PlanProblem,
 } from '../../weg/weg-draft';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
-import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from '../financing/form-parts';
+import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from '../forms/form-parts';
 import { Link } from '../Link';
 import { buttonClass, secondaryButtonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { COST_LINE_PROBLEM_TEXTS, dayText, groupText, PLAN_NOT_AMENDED_TEXT, PLAN_PROBLEM_TEXTS, wegRefusalText, yearPeriodText } from './weg-labels';
 import type { WegHrefs } from './WegLinks';
 

@@ -19,9 +19,9 @@ import {
 import { formatTransactionAmount } from '../../format/money';
 import { decimalToInput } from '../../transactions/split-amount';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
-import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from '../financing/form-parts';
+import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from '../forms/form-parts';
 import { buttonClass, LoadingState, ReadProblem, secondaryButtonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { problemText } from './acquisition-labels';
 import { costCategoryText, costRefusalText, dayText, moneyText } from './cost-labels';
 import { allParties, partyText, type AcquisitionNames } from './names';

@@ -3,7 +3,7 @@ import { ApiError } from '../../api/errors';
 import type { SecurityDepositDto } from '../../api/security-deposits';
 import type { MoneyValue } from '../../format/money';
 import { DateText, MoneyText, TimestampText } from '../format';
-import { DataRow, NOT_AVAILABLE, OptionalText } from '../financing/form-parts';
+import { DataRow, NOT_AVAILABLE, OptionalText } from '../forms/form-parts';
 import { IdText } from '../IdText';
 import { Link } from '../Link';
 import type { Loadable } from '../RealmChoice';

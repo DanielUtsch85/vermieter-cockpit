@@ -10,9 +10,9 @@ import {
 } from '../../api/tax-classifications';
 import { realmKey } from '../../query';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
-import { CommandRefusal, useIntentCommand } from '../financing/form-parts';
+import { CommandRefusal, useIntentCommand } from '../forms/form-parts';
 import { buttonClass, LoadingState, ReadProblem, secondaryButtonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { AdvisorConfirmClassification, ConfirmClassification, MarkNeedsReview } from './ReviewSteps';
 import { reviewStateText, TAX_CATEGORY_CODES, taxCategoryText, TREATMENT_CODES, treatmentText } from './tax-labels';
 import { taxRefusalText, useTaxCommands, type TaxCommands } from './tax-commands';

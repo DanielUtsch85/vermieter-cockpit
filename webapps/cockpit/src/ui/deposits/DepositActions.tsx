@@ -16,11 +16,11 @@ import {
 } from '../../deposits/deposit-draft';
 import { formatMoney, type MoneyValue } from '../../format/money';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
-import { CommandAnswer, useF4Command, VoidAction, type RefusalHrefs } from '../financing/command-parts';
-import { boundFieldErrors, FormField } from '../financing/form-parts';
+import { CommandAnswer, useF4Command, VoidAction, type RefusalHrefs } from '../forms/command-parts';
+import { boundFieldErrors, FormField } from '../forms/form-parts';
 import { MoneyText } from '../format';
 import { buttonClass, Notice, secondaryButtonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { AMEND_PROBLEM_TEXTS, CLOSE_PROBLEM_TEXTS, dayText, depositClosingReasonText, depositRefusalText } from './deposit-labels';
 import { accountName, depositAccounts, tenantText, type DepositNames } from './names';
 

@@ -12,9 +12,9 @@ import {
   type AllocationProblem,
 } from '../../erwerbe/cost-draft';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
-import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from '../financing/form-parts';
+import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from '../forms/form-parts';
 import { buttonClass, secondaryButtonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { problemText } from './acquisition-labels';
 import { comparisonMethodText, costRefusalText, dayText, keepsDraft, methodText, moneyText, remainingLifeText, reviewStateText } from './cost-labels';
 import { allParties, partyText, type AcquisitionNames } from './names';

@@ -22,7 +22,7 @@ import { buttonClass, ErrorState, LoadingState, Notice, secondaryButtonClass } f
 import { statusLabel } from './labels';
 import { categoryName, type References } from './references';
 import type { DraftSlot } from './SplitEditor';
-import { inputClass } from './SplitRows';
+import { inputClass } from '../forms/input-class';
 import { useUnitWeg, useWegUnits } from './weg-units';
 
 /**

@@ -6,12 +6,12 @@ import { checkOwnership, EMPTY_OWNERSHIP_FORM, type OwnershipForm } from '../../
 import { navigate } from '../../navigation';
 import { pageCount } from '../../transactions/list-params';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
-import { CommandRefusal, useIntentCommand } from '../financing/form-parts';
+import { CommandRefusal, useIntentCommand } from '../forms/form-parts';
 import { Link } from '../Link';
 import { PageTitle } from '../PageTitle';
 import type { Loadable } from '../RealmChoice';
 import { buttonClass, LoadingState, ReadProblem, secondaryButtonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { acquisitionRefusalText, completenessText, dayText, problemText, type RefusalNames } from './acquisition-labels';
 import { activeParties, partyText, propertyText, type AcquisitionNames } from './names';
 import { ChangePanel, OwnershipTable, RefusalList, RowActions, type OwnershipHrefs, type RowCommands } from './OwnershipParts';
