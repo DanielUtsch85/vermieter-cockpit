@@ -160,6 +160,7 @@ export {
   type ReleaseValue,
   type ReleasedValues,
 } from './release-values.js';
+export { isListedPurchase } from './listed-purchase.js';
 export { INFORMATIVE_CODES, RANGE_MAX_YEAR, flagIsOpen, RANGE_MIN_YEAR, SCHEDULE_CALCULATION_VERSION, deriveSchedule, isOwnerOf } from './schedule.js';
 export type { AnyComponent, PurchasePartComponent } from './schedule-model.js';
 export { PURCHASE_PART_KIND_CODES, purchasePartComponentId } from './purchase-part.js';
