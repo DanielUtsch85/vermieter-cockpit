@@ -96,11 +96,14 @@ export function LoanOverview({
   read,
   names,
   successor,
+  acquisitionHref,
 }: {
   readonly read: LoanRead;
   readonly names: FinancingNames;
   /** A closed Loan's successor (step F4, rule 3): a link with its name, not the id. */
   readonly successor?: { readonly href: string; readonly name: string };
+  /** The financed Acquisition's „Überblick“ in „Erwerbe“ (VC-X-128 rule 14). */
+  readonly acquisitionHref?: (acquisitionId: string) => string;
 }) {
   const { loan, etag } = read;
   return (
@@ -147,7 +150,14 @@ export function LoanOverview({
           {loan.acquisitionId === null ? (
             <span className="text-muted">{NO_ENTRY}</span>
           ) : (
-            <IdText name={acquisitionName(names, loan.acquisitionId)} id={loan.acquisitionId} />
+            <>
+              <IdText name={acquisitionName(names, loan.acquisitionId)} id={loan.acquisitionId} />
+              {acquisitionHref !== undefined && (
+                <span className="ml-2">
+                  <Link href={acquisitionHref(loan.acquisitionId)}>Erwerb öffnen</Link>
+                </span>
+              )}
+            </>
           )}
         </DataRow>
         <DataRow label="Nachweise">
