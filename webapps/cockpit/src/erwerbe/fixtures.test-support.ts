@@ -1,4 +1,10 @@
-import type { AcquisitionCostDto, AcquisitionPaymentDto, AcquisitionPaymentsDto, LandBuildingAllocationDto } from '../api/acquisition-costs';
+import type {
+  AcquisitionCostDto,
+  AcquisitionPaymentDto,
+  AcquisitionPaymentsDto,
+  LandBuildingAllocationDto,
+  OwnerAllocationDto,
+} from '../api/acquisition-costs';
 import type { AcquisitionDto } from '../api/acquisitions';
 import type { OwnershipDto, OwnershipsOnDayDto } from '../api/ownerships';
 import { acquisition as financingAcquisition, KAI, NORA } from '../financing/fixtures.test-support';
@@ -150,6 +156,48 @@ export function allocationDto(overrides: Partial<LandBuildingAllocationDto> = {}
     deviationReason: null,
     flags: [],
     movableParts: [],
+    ...overrides,
+  };
+}
+
+type SplitOwner = OwnerAllocationDto['owners'][number];
+
+/** One owner of the split per owner (§27.4): Nora with weight 1/2 of a purchase of 1/1, figures as a server would send them. */
+export function splitOwner(overrides: Partial<SplitOwner> = {}): SplitOwner {
+  return {
+    ownerPartyId: NORA,
+    ownershipId: OWN_BUYER,
+    share: '1/2',
+    shareBefore: '0',
+    acquiredShare: '1/1',
+    weight: '1/2',
+    purchasePrice: eur('125000.00'),
+    costs: { NOTARY: eur('1500.00') },
+    costsTotal: eur('1500.00'),
+    landAmount: eur('25000.00'),
+    buildingAmount: eur('100000.00'),
+    movableParts: [],
+    totalAllocableAmount: eur('125000.00'),
+    ...overrides,
+  };
+}
+
+/** The split per owner (§27.4) of the Acquisition `ACQ`, `CONFIRMED`, with the allocation `ALLOC`. */
+export function splitDto(overrides: Partial<OwnerAllocationDto> = {}): OwnerAllocationDto {
+  return {
+    acquisitionId: ACQ,
+    basis: 'CONFIRMED',
+    allocationId: ALLOC,
+    owners: [splitOwner()],
+    totals: {
+      purchasePrice: eur('250000.00'),
+      costs: { NOTARY: eur('3000.00') },
+      costsTotal: eur('3000.00'),
+      landAmount: eur('50000.00'),
+      buildingAmount: eur('200000.00'),
+      movableParts: [],
+      totalAllocableAmount: eur('250000.00'),
+    },
     ...overrides,
   };
 }

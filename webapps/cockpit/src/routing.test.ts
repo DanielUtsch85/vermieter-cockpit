@@ -49,7 +49,7 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
     }
   });
 
-  it('the navigation is the overview, the three P0 areas, „Mieter“ and „Objekte“ after „Mieten“ (§37.10), Finanzierung, the first P1 area, done with F1 (ui-guide.md §3.1, #409), „Kautionen“ (VC-X-125 rule 1) and „WEG“ (VC-X-127 rule 1, code PR 3); „Mietabgleich“ is „Mieten“ (§37.10)', () => {
+  it('the navigation is the overview, the three P0 areas, „Mieter“ and „Objekte“ after „Mieten“ (§37.10), Finanzierung, the first P1 area, done with F1 (ui-guide.md §3.1, #409), „Kautionen“ (VC-X-125 rule 1), „WEG“ (VC-X-127 rule 1, code PR 3) and „Erwerbe“ (VC-X-128 rule 1, code PR 3); „Mietabgleich“ is „Mieten“ (§37.10)', () => {
     expect(MENU_AREAS.map((area) => area.label)).toEqual([
       'Übersicht',
       'Buchungen',
@@ -60,8 +60,21 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
       'Finanzierung',
       'Kautionen',
       'WEG',
+      'Erwerbe',
     ]);
-    expect(MENU_AREAS.map((area) => area.segment)).toEqual(['', 'buchungen', 'import', 'mieten', 'mieter', 'objekte', 'finanzierung', 'kautionen', 'weg']);
+    expect(MENU_AREAS.map((area) => area.segment)).toEqual([
+      '',
+      'buchungen',
+      'import',
+      'mieten',
+      'mieter',
+      'objekte',
+      'finanzierung',
+      'kautionen',
+      'weg',
+      'erwerbe',
+    ]);
+    expect(MENU_AREAS).toEqual(AREAS);
   });
 
   it('„Kautionen“ comes after „Finanzierung“, answers its paths and is in the menu since its second code PR, naming what it offers (VC-X-125 rule 1, decided question 1)', () => {
@@ -97,7 +110,7 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
     expect(AREAS.at(-2)?.id).toBe('weg');
     expect(weg?.label).toBe('WEG');
     expect(weg?.menu).toBeUndefined();
-    expect(MENU_AREAS.at(-1)?.id).toBe('weg');
+    expect(MENU_AREAS.at(-2)?.id).toBe('weg');
     expect(weg?.available).toBe(
       'WEGs, Mitgliedschaften, Wirtschaftspläne, Jahresabrechnungen mit Abgleich und Sonderumlagen erfassen, lesen, korrigieren, ungültig setzen und in Buchungen zuordnen',
     );
@@ -140,12 +153,15 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
     }
   });
 
-  it('„Erwerbe“ comes after „WEG“, answers its paths and has no menu entry before code PR 3 (VC-X-128 rule 1, decided question 2)', () => {
+  it('„Erwerbe“ comes after „WEG“, answers its paths and is in the menu since code PR 3, naming what it offers (VC-X-128 rule 1, decided question 2)', () => {
     const erwerbe = AREAS.find((area) => area.id === 'erwerbe');
     expect(AREAS.at(-1)?.id).toBe('erwerbe');
     expect(erwerbe?.label).toBe('Erwerbe');
-    expect(erwerbe?.menu).toBe(false);
-    expect(MENU_AREAS.some((area) => area.id === 'erwerbe')).toBe(false);
+    expect(erwerbe?.menu).toBeUndefined();
+    expect(MENU_AREAS.at(-1)?.id).toBe('erwerbe');
+    expect(erwerbe?.available).toBe(
+      'Erwerbe anlegen, bestätigen und stornieren, Übergang und Eigentumswechsel erfassen, Kosten und Zahlungen verknüpfen, Boden-/Gebäudeaufteilung erfassen und die Verteilung je Eigentümer lesen',
+    );
     if (erwerbe === undefined) throw new Error('erwerbe missing');
     expect(parseRoute(`/cockpit/r/${REALM}/erwerbe`)).toEqual({ kind: 'area', realmId: REALM, area: erwerbe });
     expect(parseRoute(newAcquisitionPath(REALM))).toEqual({ kind: 'area', realmId: REALM, area: erwerbe, newAcquisition: true });
@@ -174,13 +190,13 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
     expect(parseRoute(ownershipPath(REALM, TX.toUpperCase()))).toEqual({ kind: 'area', realmId: REALM, area: erwerbe, ownershipPropertyId: TX });
     expect(ownershipPath(REALM, TX, '2026-06-15')).toBe(`/cockpit/r/${REALM}/erwerbe/eigentum/${TX}?stichtag=2026-06-15`);
     expect(acquisitionPath(REALM, TX)).toBe(`/cockpit/r/${REALM}/erwerbe/${TX}`);
-    for (const tab of ['kosten', 'aufteilung'] as const) {
+    for (const tab of ['kosten', 'aufteilung', 'verteilung'] as const) {
       expect(acquisitionPath(REALM, TX, tab)).toBe(`/cockpit/r/${REALM}/erwerbe/${TX}/${tab}`);
       expect(parseRoute(acquisitionPath(REALM, TX, tab))).toEqual({ kind: 'area', realmId: REALM, area: erwerbe, acquisitionId: TX, acquisitionTab: tab });
     }
-    // The tab of code PR 3 is not found until then.
     for (const path of [
-      `/cockpit/r/${REALM}/erwerbe/${TX}/verteilung`,
+      `/cockpit/r/${REALM}/erwerbe/${TX}/verteilung/x`,
+      `/cockpit/r/${REALM}/erwerbe/${TX}/steuern`,
       `/cockpit/r/${REALM}/erwerbe/${TX}/kosten/x`,
       `/cockpit/r/${REALM}/erwerbe/${TX}/eigentum/x`,
       `/cockpit/r/${REALM}/erwerbe/eigentum`,

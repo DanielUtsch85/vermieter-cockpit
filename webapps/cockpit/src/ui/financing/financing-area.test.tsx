@@ -17,7 +17,7 @@ import {
   terms,
   TERMS,
 } from '../../financing/fixtures.test-support';
-import { loanPath, newLoanPath } from '../../routing';
+import { acquisitionPath, loanPath, newLoanPath } from '../../routing';
 import { page, property, PROPERTY, REALM_A, REALM_B } from '../../transactions/fixtures.test-support';
 import { callsOf, financingArea, settle } from './financing.test-support';
 
@@ -130,6 +130,8 @@ describe('one Loan: Überblick (ui-guide.md §6.8)', () => {
     expect(within(card).getByRole('list', { name: 'Darlehensnehmer' }).textContent).toBe('Nora NehmerKai Kreditnehmer');
     expect(card.textContent).toContain(`250.000,00${NBSP}€`);
     expect(card.textContent).toContain('Erwerb vom 20.11.2025');
+    // VC-X-128 rule 14: the financed Acquisition links its „Überblick“ in „Erwerbe“.
+    expect(within(card).getByRole('link', { name: 'Erwerb öffnen' }).getAttribute('href')).toBe(acquisitionPath(REALM_A, ACQUISITION));
     expect(card.textContent).toContain('Darlehensvertrag vom 15.01.2026 (synthetisch)');
     expect(card.textContent).toContain('TB-2026-001');
     // maturityDate and notes are null: optional fields, „Keine Angabe“ (Entscheidung des Projektinhabers, 2026-12-06).

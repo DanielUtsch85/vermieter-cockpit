@@ -28,7 +28,8 @@
  *   /cockpit/r/<realmId>/weg/<wegId>/sonderumlagen/<assessmentId>    one Sonderumlage (code PR 2)
  *   /cockpit/r/<realmId>/erwerbe                 „Erwerbe“: the Acquisitions (acquisition.md amendment of 2026-12-25, VC-X-128)
  *   /cockpit/r/<realmId>/erwerbe/neu             „Erwerb anlegen“
- *   /cockpit/r/<realmId>/erwerbe/<acquisitionId> one Acquisition, tab „Überblick“ (also `…/ueberblick`; `…/eigentum` its tab „Eigentum“)
+ *   /cockpit/r/<realmId>/erwerbe/<acquisitionId> one Acquisition, tab „Überblick“ (also `…/ueberblick`; `…/eigentum`, `…/kosten`,
+ *                                                `…/aufteilung` and `…/verteilung` its other tabs)
  *   /cockpit/r/<realmId>/erwerbe/eigentum/<propertyReferenceId>  the ownership of a property (`?stichtag=`, rule 6)
  *   /cockpit/r/<realmId>/einrichtung/konto     „Konto anlegen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/einrichtung/objekte   „Objekte verknüpfen“, a sub-page of the overview (Issue #365)
@@ -60,8 +61,8 @@ export interface Area {
   readonly available?: string;
   /**
    * `false`: the area answers its URLs but has no menu entry and is not listed on the overview yet (ui-guide.md §3:
-   * „Menüpunkte für P1 erscheinen erst, wenn ihr Bereich fertig ist“): „Erwerbe“ until its code PR 3 (VC-X-128 rule 1,
-   * decided question 2); „Kautionen“ was until its second code PR (VC-X-125, decided question 1).
+   * „Menüpunkte für P1 erscheinen erst, wenn ihr Bereich fertig ist“). No area is hidden now: „Erwerbe“ was until its
+   * code PR 3 (VC-X-128 rule 1, decided question 2), „Kautionen“ until its second code PR (VC-X-125, decided question 1).
    */
   readonly menu?: false;
 }
@@ -110,13 +111,13 @@ export const AREAS: readonly Area[] = [
     available:
       'WEGs, Mitgliedschaften, Wirtschaftspläne, Jahresabrechnungen mit Abgleich und Sonderumlagen erfassen, lesen, korrigieren, ungültig setzen und in Buchungen zuordnen',
   },
-  // VC-X-128 rule 1: after „WEG“; not in the menu before code PR 3, which completes the area (decided question 2).
+  // VC-X-128 rule 1: after „WEG“; in the menu since code PR 3, which completes the area (decided question 2).
   {
     id: 'erwerbe',
     label: 'Erwerbe',
     segment: 'erwerbe',
-    available: 'Erwerbe anlegen, bestätigen und stornieren, Übergang und Eigentumswechsel erfassen, Eigentum eines Objekts lesen und pflegen',
-    menu: false,
+    available:
+      'Erwerbe anlegen, bestätigen und stornieren, Übergang und Eigentumswechsel erfassen, Kosten und Zahlungen verknüpfen, Boden-/Gebäudeaufteilung erfassen und die Verteilung je Eigentümer lesen',
   },
 ];
 
@@ -202,10 +203,9 @@ function wegRoute(realmId: string, area: Area, rest: readonly string[]): Route {
 
 /**
  * The tabs of an Acquisition (VC-X-128 rule 1): „Überblick“ (the Acquisition's own URL) and „Eigentum“ (code PR 1),
- * „Kosten und Zahlungen“ (`kosten`) and „Aufteilung“ (code PR 2); „Verteilung je Eigentümer“ follows with code PR 3,
- * not found until then.
+ * „Kosten und Zahlungen“ (`kosten`) and „Aufteilung“ (code PR 2), „Verteilung je Eigentümer“ (`verteilung`, code PR 3).
  */
-export const ACQUISITION_TABS = ['ueberblick', 'eigentum', 'kosten', 'aufteilung'] as const;
+export const ACQUISITION_TABS = ['ueberblick', 'eigentum', 'kosten', 'aufteilung', 'verteilung'] as const;
 export type AcquisitionTab = (typeof ACQUISITION_TABS)[number];
 /** „Erwerb anlegen“ and the ownership page: literal segments, never an Acquisition id (ids are UUIDs). */
 const NEW_ACQUISITION_SEGMENT = 'neu';

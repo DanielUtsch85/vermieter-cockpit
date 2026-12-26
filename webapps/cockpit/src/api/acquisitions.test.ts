@@ -51,11 +51,11 @@ function routeOf(call: Call): string | undefined {
 
 /**
  * The routes of „Erwerbe“ of code PR 1 (the Parties, Loans and PropertyReferences are the financing area's and step 2's;
- * code PR 2's costs, payments and allocations are gated in acquisition-costs.test.ts).
+ * code PR 2's costs, payments and allocations and code PR 3's split per owner are gated in acquisition-costs.test.ts).
  */
 const isErwerbeRoute = (path: string) =>
   (path.startsWith('/api/v1/acquisitions') || path.startsWith('/api/v1/ownerships') || /\/ownership(s|-changes)$/.test(path)) &&
-  !/\/(costs|payments|land-building-allocations?)(\/|$)/.test(path);
+  !/\/(costs|payments|land-building-allocations?|owner-allocation)(\/|$)/.test(path);
 const aligned = { acquisition: draft({ version: 4 }), extended: [sellerRow()], moved: [ownership()], completeness: 'COMPLETE', shareSum: '1/1' };
 const changed = {
   propertyReferenceId: PROPERTY,
