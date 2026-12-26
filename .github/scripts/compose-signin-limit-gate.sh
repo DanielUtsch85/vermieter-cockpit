@@ -8,8 +8,8 @@
 # Caddy with the defaults of docker-compose.proxy.yml (10 requests per address in 5 minutes, the limit on), so a fresh
 # Caddy starts with empty counters, and checks through Caddy:
 #   3. ten sign-ins with a wrong password answer 401; the eleventh, with the correct password, answers 429 without a
-#      body, with a whole-number Retry-After of at least 1 and Cache-Control: no-store, and never reached the
-#      authenticator (its request log has exactly the ten calls); during the block a refresh with the cookie answers
+#      body, with a whole-number Retry-After of at least 1 and Cache-Control: no-store; a twelfth on the path with a
+#      trailing slash answers 429 too; neither reached the authenticator (its request log has exactly the ten calls); during the block a refresh with the cookie answers
 #      200, /api/v1/health with the token answers 200, and a GET on the sign-in path is not answered 429;
 #   4. Caddy's log has the JSON lines of the limited route with status 401 and 429, and none of: the client address,
 #      a request or response header (Cookie, Set-Cookie, Authorization), the e-mail, the password, the cookie, the token;
@@ -107,11 +107,15 @@ retry=$(header retry-after)
 [ "$(header cache-control)" = no-store ] || fail "429: Cache-Control is '$(header cache-control)', not no-store"
 [ ! -s "$work/b" ] || fail "429: the answer has a body: $(head -c 200 "$work/b")"
 echo "sign-in 11 with the correct password: HTTP 429, Retry-After $retry, Cache-Control no-store, no body"
+# The trailing slash: Express serves /signin/ like /signin, so it must be limited too (review of #606, K1).
+req -X POST "${json[@]}" "$signin/" -d "{\"email\":\"$email\",\"password\":\"$password\"}"
+[ "$code" = 429 ] || fail "sign-in 12 on the path with a trailing slash: expected HTTP 429, got $code"
+echo "sign-in 12 on the path with a trailing slash: HTTP 429"
 sleep 1
 calls=$(docker compose "${files[@]}" logs --no-color --no-log-prefix --since "$since" authenticator |
-  grep -cE '<I> POST [0-9]{3} [0-9.]+ms /landlord/signin[[:space:]]*$' || true)
+  grep -cE '<I> POST [0-9]{3} [0-9.]+ms /landlord/signin/?[[:space:]]*$' || true)
 [ "$calls" = 10 ] || fail "the authenticator logged $calls sign-in calls since the limit started, expected exactly 10"
-echo "the authenticator saw exactly the 10 sign-ins, not the 11th"
+echo "the authenticator saw exactly the 10 sign-ins, not the 11th nor the 12th with the trailing slash"
 
 req -X POST -H "cookie: $cookie" "$base/api/v2/authenticator/landlord/refreshtoken"
 [ "$code" = 200 ] || fail "refresh with the cookie during the block: expected HTTP 200, got $code"

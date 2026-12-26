@@ -98,8 +98,9 @@
 	# POST signin, POST forgotpassword (sends the reset mail) and PATCH resetpassword (sets the password with the token
 	# from the mail). Only these three method-path pairs; refreshtoken and signout (Frage 3) and every other method on these
 	# paths go to the catch-all below unchanged. path() compares case-insensitively and with merged slashes, as the
-	# gateway (Express) routes.
-	@mre_signin expression `(method('POST') && path('/api/v2/authenticator/landlord/signin', '/api/v2/authenticator/landlord/forgotpassword')) || (method('PATCH') && path('/api/v2/authenticator/landlord/resetpassword'))`
+	# gateway (Express) routes. Each path also with a trailing slash: Express 4 without `strict` serves /signin/ like
+	# /signin, so without the second form the slash would bypass the limit (review of #606, K1).
+	@mre_signin expression `(method('POST') && path('/api/v2/authenticator/landlord/signin', '/api/v2/authenticator/landlord/signin/', '/api/v2/authenticator/landlord/forgotpassword', '/api/v2/authenticator/landlord/forgotpassword/')) || (method('PATCH') && path('/api/v2/authenticator/landlord/resetpassword', '/api/v2/authenticator/landlord/resetpassword/'))`
 	handle @mre_signin {
 		import mre_signin_limit_{$MRE_SIGNIN_RATE_LIMIT:on}
 		reverse_proxy gateway:8080
