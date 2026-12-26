@@ -846,7 +846,7 @@ As specified above, with open questions 2–4 read as their proposals until the 
 
 ## 37.8 The month overview: every rent term of a month with its open amount (#440, VC-X-86, implemented: no migration)
 
-**Amendment specified (VC-X-137, open questions pending):** a returned rent and its hint, [§37.15](#3715-a-returned-rent-the-hint-miete-zurückgebucht-zuordnung-prüfen-vc-x-137-specified-open-questions-pending-migration-depends-on-question-3).
+**Amendment decided (VC-X-137, Entscheidung des Projektinhabers, 2026-12-27):** a returned rent and its hint, [§37.15](#3715-a-returned-rent-the-hint-miete-zurückgebucht-zuordnung-prüfen-vc-x-137-decided-migration-for-the-acknowledgement).
 
 **Status:** **implemented in #447** (VC-X-86), backend and cockpit in one pull request; see "As implemented (VC-X-86)" at the end of this section. One read, no write, no migration, no new MRE call. The nine open questions were decided by the owner on 2026-12-10, eight as proposed and question 5 (the order) changed; see "Decisions (Entscheidung des Projektinhabers, 2026-12-10)". The rules below are the decided rules, with the order and the counter as written there.
 
@@ -2768,9 +2768,9 @@ Code PR (3): the Cockpit. No backend change but the client types (`client-contra
 
 ---
 
-## 37.15 A returned rent: the hint „Miete zurückgebucht, Zuordnung prüfen“ (VC-X-137, specified, open questions pending: migration depends on question 3)
+## 37.15 A returned rent: the hint „Miete zurückgebucht, Zuordnung prüfen“ (VC-X-137, decided: migration for the acknowledgement)
 
-**Status:** specified, open questions 1–5 with the project owner. No code until he has decided them and given the start go (Anweisung des Projektinhabers, 2026-12-26, Grundsatz 2). Reported in #616. The number §37.15 follows §37.14 of the open spec PR for VC-X-136 (#634); if that one does not merge first, the numbers stay as they are.
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-27, below): questions 1–5 as proposed. The hint is computed on read; only the acknowledgement „Zur Kenntnis genommen, Zuordnung bleibt“ is stored and audited (a migration, the next free number at implementation). The owner gave the go for the ui-guide line, which the code PR adds. Start go for the code PR after this spec is merged. Reported in #616. The number §37.15 follows §37.14 of the open spec PR for VC-X-136 (#634); if that one does not merge first, the numbers stay as they are.
 
 **What it amends:** §37.8 (the month overview) and §37.1's read of a reconciliation; the cockpit's rents month view (§37.9). **Unchanged guarantees:** a `CONFIRMED` reconciliation stays `CONFIRMED` until the user releases it (§37.1); nothing is released, rejected or changed automatically; nothing is written to or removed from MRE (§37.4, §37.5); the coverage, the open amount and the totals of §37.8 stay as they are; the cash book and the tax year already count the outflow and do not change; only `INFLOW` Transactions can be matched (`TRANSACTION_NOT_INFLOW`); Realm isolation.
 
@@ -2823,6 +2823,17 @@ Code PR (3): the Cockpit. No backend change but the client types (`client-contra
 3. **Where is the hint carried?** **Proposal:** computed on read in §37.8 and §37.1 (no stored hint), with the acknowledgement of question 1 (b) as its own table. **Alternative:** a stored hint row written when the outflow is confirmed (also for a return confirmed before the code exists only by a backfill).
 4. **Returns confirmed before the code PR:** **Proposal:** the computed hint covers them too, from the day the code runs. **Alternative:** only returns confirmed afterwards.
 5. **The cockpit text and its place:** **Proposal:** on the term in the month view, the text „Miete zurückgebucht, Zuordnung prüfen“ and links „Zuordnung ansehen“ and „Rückbuchung ansehen“; a new ui-guide line (needs the owner's go). **Alternative:** also a count on the start page.
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-27)
+
+„== #636 (B3, Rücklastschrift, VC-X-137): alle fünf wie vorgeschlagen ==
+1. Hinweis endet mit Freigabe der Zuordnung oder Kenntnisnahme („Zur Kenntnis genommen, Zuordnung bleibt“, auditiert), was zuerst kommt; Migration für die Kenntnisnahme.
+2. Kandidat: gleicher Gesamtbetrag der Überweisung, gleiche IBAN auf beiden Seiten, Eingang höchstens 60 Tage vor der Rückbuchung, nur der jüngste.
+3. Hinweis beim Lesen berechnet, nur die Kenntnisnahme gespeichert.
+4. Rückbuchungen vor dem Code-PR bekommen den Hinweis auch.
+5. Am Termin in der Monatsansicht mit „Zuordnung ansehen“ und „Rückbuchung ansehen“. Go für die ui-guide-Zeile mit dem Text „Miete zurückgebucht, Zuordnung prüfen“.“
+
+Questions 1–5 as proposed. The ui-guide line with the text „Miete zurückgebucht, Zuordnung prüfen“ is added by the code PR (the owner's go is above).
 
 # 38. Rent Match Suggestion
 
