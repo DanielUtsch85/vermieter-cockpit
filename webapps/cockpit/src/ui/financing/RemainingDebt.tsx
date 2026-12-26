@@ -10,7 +10,7 @@ import { LoadingState, Notice, ReadProblem } from '../states';
 import { ACTUAL_SOURCE, endReasonText, figureRefusalText, PLAN_SOURCE } from './figure-labels';
 import { amountCellClass, ChooseForm, FigureCell, FigureTable, figureRowClass, PropertyName, SourceNote } from './figure-parts';
 import { closingReasonText } from './financing-labels';
-import { DataRow } from './form-parts';
+import { DataRow } from '../forms/form-parts';
 import { FixedRateEnd } from './PlanTab';
 
 const day = (value: string) => formatBusinessDate(value) ?? value;

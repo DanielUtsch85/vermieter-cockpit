@@ -7,12 +7,12 @@ import { checkAcquisition, EMPTY_ACQUISITION_FORM, type AcquisitionForm, type Ac
 import { formatMoney } from '../../format/money';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
 import { describeFieldError } from '../error-text';
-import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from '../financing/form-parts';
+import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from '../forms/form-parts';
 import { PartyCreatePanel } from '../financing/PartyCreate';
 import { Link } from '../Link';
 import { PageTitle } from '../PageTitle';
 import { buttonClass, Notice, secondaryButtonClass } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { acquisitionRefusalText, dayText, problemText } from './acquisition-labels';
 import { activeParties, allParties, partiesText, propertyText, type AcquisitionNames } from './names';
 

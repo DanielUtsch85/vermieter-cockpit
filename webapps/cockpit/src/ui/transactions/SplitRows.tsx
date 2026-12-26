@@ -32,6 +32,7 @@ import {
 } from './references';
 import { useUnitWeg, useWegUnits } from './weg-units';
 import { WegEntryNote, WegEntrySelect } from './WegSplitFields';
+import { inputClass } from '../forms/input-class';
 
 /**
  * The rows of a split set and their sum (ui-guide.md §6.4): shared by the split editor (step 3) and the replacement's
@@ -77,8 +78,6 @@ export const REFERENCE_LABELS: Readonly<Record<ReferenceKind, string>> = {
   wegAnnualStatement: 'Jahresabrechnung',
   wegSpecialAssessment: 'Sonderumlage',
 };
-
-export const inputClass = 'min-h-touch w-full rounded-input border border-border bg-surface px-3 text-base';
 
 /** Amount, sum and the live rest (§6.4: exact sum; the rest names what is left or too much). */
 export function Totals(props: {

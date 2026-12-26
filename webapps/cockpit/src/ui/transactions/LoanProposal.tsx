@@ -9,7 +9,7 @@ import { IdText } from '../IdText';
 import { ErrorState, LoadingState, Notice, secondaryButtonClass } from '../states';
 import { categoryName, choosableLoans, loanChoiceText, type References } from './references';
 import type { DraftSlot } from './SplitEditor';
-import { inputClass } from './SplitRows';
+import { inputClass } from '../forms/input-class';
 
 /** What was read for which Loan and which version of the Transaction. */
 type Read =

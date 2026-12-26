@@ -9,7 +9,7 @@ import { describeFieldError } from '../error-text';
 import { Link } from '../Link';
 import type { Loadable } from '../RealmChoice';
 import { buttonClass, LoadingState, Notice, ReadProblem } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { monthText, wegStatusLabel } from './weg-labels';
 import { partyText, unitText, type WegNames } from './names';
 

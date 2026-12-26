@@ -17,7 +17,7 @@ import { describeFieldError } from '../error-text';
 import { Link } from '../Link';
 import type { Loadable } from '../RealmChoice';
 import { buttonClass, LoadingState, Notice, ReadProblem } from '../states';
-import { inputClass } from '../transactions/SplitRows';
+import { inputClass } from '../forms/input-class';
 import { acquisitionStatusLabel, dayText } from './acquisition-labels';
 import { partiesText, propertyText, type AcquisitionNames } from './names';
 
