@@ -9,7 +9,7 @@ import { entriesInYear, neighbourYear } from '../../financing/figure-params';
 import { entryText } from '../../financing/payment-proposal';
 import { endReasonText, PLAN_SOURCE } from './figure-labels';
 import { amountCellClass, FigureCell, FigureTable, figureRowClass, FlagList, SourceNote, YearChoice } from './figure-parts';
-import { DataRow } from './form-parts';
+import { DataRow } from '../forms/form-parts';
 
 const day = (value: string) => formatBusinessDate(value) ?? value;
 
