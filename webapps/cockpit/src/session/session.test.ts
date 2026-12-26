@@ -81,6 +81,14 @@ describe('sign-in through the MRE authenticator (§47.2 point 1)', () => {
     }
   });
 
+  it('a 429 of the sign-in limit in Caddy is a failed sign-in, sent once and not retried (api-design §93B)', async () => {
+    const limited = new Response(null, { status: 429, headers: { 'retry-after': '300', 'cache-control': 'no-store' } });
+    const { session, calls } = setup(limited);
+    await expect(session.signIn('a@example.com', 'x')).rejects.toEqual(new SignInError('UNAVAILABLE'));
+    expect(calls).toHaveLength(1);
+    expect(session.getState().status).not.toBe('signedIn');
+  });
+
   it('each sign-in is a new epoch, so query keys of an earlier session never match', async () => {
     const { session } = setup(json(200, { accessToken: token(1) }), json(200, { accessToken: token(2) }));
     await session.signIn('a@example.com', 'x');

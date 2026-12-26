@@ -2,8 +2,8 @@ name: Image scan
 
 # VC-X-84 part 3 (docs/development/ci-checks.md): Trivy scans every image of the stack (docker-compose.yml plus
 # docker-compose.proxy.yml) for known vulnerabilities of severity HIGH and CRITICAL: the images built here (de-backend,
-# cockpit-ui, the MRE overlays api, tenantapi, pdfgenerator) and the pinned images pulled as they are (MRE, MongoDB,
-# Redis, PostgreSQL, Caddy).
+# cockpit-ui, the MRE overlays api, tenantapi, pdfgenerator, emailer, and since VC-X-130 caddy with its rate-limit
+# module) and the pinned images pulled as they are (MRE, MongoDB, Redis, PostgreSQL).
 #
 # REPORT ONLY, by ADR-045 (docs/architecture/architecture-decisions.md): no finding fails a job. On a pull request the
 # findings appear in the job summary; on a push to `main`, weekly and by hand they are also uploaded to the Security tab

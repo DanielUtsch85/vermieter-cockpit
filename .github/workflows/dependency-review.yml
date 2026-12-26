@@ -50,5 +50,16 @@ jobs:
             SSPL-1.0, EUPL-1.2, CC-BY-NC-4.0, CC-BY-SA-4.0
           # An exception for one package only here, as a purl (e.g. pkg:npm/name@1.2.3), each with its own backlog row:
           # allow-dependencies-licenses: ""
+          # Named advisory exception (Entscheidung des Projektinhabers, 2026-12-26; VC-X-130, backlog VC-X-133):
+          # GHSA-mgcc-cww5-fp2q, GHSA-4w3g-jfj2-cw2q and GHSA-vvm8-gf78-28g4 in github.com/go-jose/go-jose/v3, which
+          # deploy/caddy/go.mod pulls in through Caddy itself.
+          # The same library is already in the official Caddy image that main runs; the own build only makes it visible.
+          # The Caddyfile configures no acme_server.
+          # tls internal issues certificates from Caddy's own local CA and processes no foreign keys.
+          # No fixed v3 version exists (go list -m -versions ends at v3.0.5; the Go vulnerability database lists fixes
+          # for v4 only), so a bump cannot remove it.
+          # Remove these three ids with the first release of Caddy or caddy-ratelimit that no longer needs a vulnerable
+          # go-jose v3 (VC-X-133). Every other advisory still blocks.
+          allow-ghsas: GHSA-mgcc-cww5-fp2q, GHSA-4w3g-jfj2-cw2q, GHSA-vvm8-gf78-28g4
           show-patched-versions: true
           comment-summary-in-pr: never

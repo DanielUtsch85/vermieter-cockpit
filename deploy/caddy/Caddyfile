@@ -23,20 +23,53 @@
 {
 	# No ACME, no public CA: the name is internal-only and not reachable from the internet.
 	skip_install_trust
+
+	# VC-X-130 (api-design.md §93B rule 7): the rate limiter writes its own process line on every refused request, with
+	# the client address in it. That line stays out of Caddy's log; a refused request shows in the access log of the
+	# limited route below as status 429, without the address.
+	log default {
+		exclude http.handlers.rate_limit
+	}
 }
 
-{$COCKPIT_HOSTNAME:cockpit.internal} {
-	tls internal
-
+# The headers of every answer of the site, also of the 429 of the sign-in limit (handle_errors does not inherit them).
+(site_headers) {
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy same-origin
 		-Server
 	}
+}
+
+# VC-X-130 (api-design.md §93B rules 3 and 6; Entscheidung des Projektinhabers, 2026-12-26, Fragen 2 und 5): at most
+# MRE_SIGNIN_RATE_LIMIT_EVENTS (default 10) requests per client address in 5 minutes on the limited MRE sign-in route,
+# every attempt counted, whether it succeeds or not (the module decides before the request reaches MRE). The key is the
+# address Caddy sees: there is no trusted_proxies, so an incoming X-Forwarded-For never chooses the key. The state is in
+# memory only; a restart of Caddy empties it.
+# MRE_SIGNIN_RATE_LIMIT selects one of the two snippets: `on` (the default) or `off`, the project owner's emergency
+# switch, which leaves the route as it was before VC-X-130. Any other value names no snippet and no file, so Caddy does
+# not start (`caddy validate` fails), never a silent default.
+(mre_signin_limit_on) {
+	rate_limit {
+		zone mre_signin {
+			key {remote_host}
+			window 5m
+			events {$MRE_SIGNIN_RATE_LIMIT_EVENTS:10}
+		}
+	}
+}
+(mre_signin_limit_off) {
+}
+
+{$COCKPIT_HOSTNAME:cockpit.internal} {
+	tls internal
+
+	import site_headers
 
 	# DE backend. /health/* of DE is deliberately not routed; it stays on the loopback port 8090.
 	@de path /api/v1 /api/v1/*
 	handle @de {
+		log_skip
 		reverse_proxy de-backend:8090
 	}
 
@@ -44,6 +77,7 @@
 	# the build under the same /cockpit prefix, with the SPA fallback and no-store on index.html (webapps/cockpit/Caddyfile).
 	@cockpit path /cockpit /cockpit/*
 	handle @cockpit {
+		log_skip
 		reverse_proxy {$COCKPIT_UI_UPSTREAM:cockpit-ui:80}
 	}
 
@@ -54,12 +88,57 @@
 	# gateway (Express) routes them.
 	@mre_tenant path /tenantapi /tenantapi/* /api/v2/authenticator/tenant /api/v2/authenticator/tenant/*
 	handle @mre_tenant {
+		log_skip
 		respond 404
 	}
 
-	# MRE gateway: /api/v2 (incl. the authenticator's landlord signin and refreshtoken), the landlord UI under /landlord
+	# The limited MRE sign-in route (VC-X-130, api-design.md §93B; Entscheidung des Projektinhabers, 2026-12-26, Frage 1:
+	# „Sign-in und Passwort-Zurücksetzen des Authenticators, soweit im gepinnten Image vorhanden“). The pinned
+	# authenticator (479d0ad, services/authenticator/src/routes/landlord.js) has, under /api/v2/authenticator/landlord:
+	# POST signin, POST forgotpassword (sends the reset mail) and PATCH resetpassword (sets the password with the token
+	# from the mail). Only these three method-path pairs; refreshtoken and signout (Frage 3) and every other method on these
+	# paths go to the catch-all below unchanged. path() compares case-insensitively and with merged slashes, as the
+	# gateway (Express) routes. Each path also with a trailing slash: Express 4 without `strict` serves /signin/ like
+	# /signin, so without the second form the slash would bypass the limit (review of #606, K1).
+	@mre_signin expression `(method('POST') && path('/api/v2/authenticator/landlord/signin', '/api/v2/authenticator/landlord/signin/', '/api/v2/authenticator/landlord/forgotpassword', '/api/v2/authenticator/landlord/forgotpassword/')) || (method('PATCH') && path('/api/v2/authenticator/landlord/resetpassword', '/api/v2/authenticator/landlord/resetpassword/'))`
+	handle @mre_signin {
+		import mre_signin_limit_{$MRE_SIGNIN_RATE_LIMIT:on}
+		reverse_proxy gateway:8080
+	}
+
+	# Over the limit (rule 5, Frage 6): 429 without a body, with the Retry-After of the module and Cache-Control: no-store.
+	# Only the rate limiter raises a 429 as an error in this site.
+	handle_errors 429 {
+		import site_headers
+		header Cache-Control no-store
+		respond 429
+	}
+
+	# One JSON line on stdout per request of the limited route (rule 7, Frage 7): time, method, path, status, duration and
+	# sizes stay; the client address, every request and response header (Cookie, Set-Cookie, Authorization among them),
+	# the query, the host and the TLS details are deleted. Caddy never logs a body. Every other route skips the log.
+	log mre_signin {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>remote_port delete
+				request>client_ip delete
+				request>host delete
+				request>headers delete
+				request>tls delete
+				request>uri regexp \?.*$ ""
+				resp_headers delete
+				user_id delete
+			}
+		}
+	}
+
+	# MRE gateway: /api/v2 (incl. the authenticator's landlord refreshtoken and signout), the landlord UI under /landlord
 	# and the rest (/, /health).
 	handle {
+		log_skip
 		reverse_proxy gateway:8080
 	}
 }
