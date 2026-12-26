@@ -8,7 +8,7 @@ import { LoadingState } from '../states';
 import { TechnicalDetails } from '../technical';
 import { directionLabel } from '../transactions/labels';
 import { StatusBadge } from '../transactions/TransactionList';
-import { confidenceText, suggestionReasonText, writeBackErrorText } from './rent-labels';
+import { confidenceText, olderTermOpenText, suggestionReasonText, writeBackErrorText } from './rent-labels';
 import { ReconciliationBadges, TenantText, TermLink, TermText, TransactionLink } from './RentParts';
 import { IdText } from '../IdText';
 
@@ -108,6 +108,7 @@ export function ReconciliationDetailView({
         </Row>
         <Row label="Vorschlag">
           {suggestionReasonText(r.suggestionReason)} <span className="text-muted">(Sicherheit: {confidenceText(r.confidence)})</span>
+          {r.suggestionHint === 'OLDER_TERM_OPEN' && r.olderOpenTerm !== null && <span className="block">{olderTermOpenText(r.olderOpenTerm)}</span>}
         </Row>
         <Row label="Bestätigt">{r.confirmedAt === null ? none('Noch nicht bestätigt') : <Who at={r.confirmedAt} by={r.confirmedBy} />}</Row>
         {r.rejectedAt !== null && (

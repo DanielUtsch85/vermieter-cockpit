@@ -46,6 +46,8 @@ describe('suggestPairs (§37.3)', () => {
       matchedAmount: eur('800.00'),
       confidence: 'MEDIUM',
       suggestionReason: 'EXACT_AMOUNT',
+      suggestionHint: null,
+      olderOpenTerm: null,
     });
   });
 
