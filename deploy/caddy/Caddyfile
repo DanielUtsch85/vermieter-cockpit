@@ -66,6 +66,31 @@
 
 	import site_headers
 
+	# Write stop during an update (VC-X-135, betrieb.md §9.6.3 rule 3 (b); Entscheidung des Projektinhabers, 2026-12-27,
+	# Frage 1: „Schreibstopp am Proxy: Caddy antwortet auf alles außer GET/HEAD mit 503 und Retry-After, geschaltet über
+	# eine Datei ohne Neustart; Anmeldung und Sitzungserneuerung bleiben offen.“). scripts/ops/update.sh creates the file
+	# `aktiv` in the directory docker-compose.proxy.yml mounts read-only at /srv/schreibstopp; the file matcher looks for
+	# it on every request, so the stop starts and ends without a reload. It covers DE and MRE alike (every path of this
+	# site). Open stay GET and HEAD, the MRE sign-in and the session renewal (POST signin and refreshtoken, each also with
+	# a trailing slash, as the sign-in limit below). The answer has no body: the cockpit shows its existing 503 text with
+	# the Retry-After. X-Schreibstopp marks the answer as this stop, so update.sh can tell it from a 503 of a service.
+	# Listed first: handle blocks with named matchers keep their order, so the stop is decided before every other route.
+	@schreibstopp {
+		file {
+			root /srv/schreibstopp
+			try_files /aktiv
+		}
+		not method GET HEAD
+		not expression `method('POST') && path('/api/v2/authenticator/landlord/signin', '/api/v2/authenticator/landlord/signin/', '/api/v2/authenticator/landlord/refreshtoken', '/api/v2/authenticator/landlord/refreshtoken/')`
+	}
+	handle @schreibstopp {
+		log_skip
+		header Retry-After 60
+		header Cache-Control no-store
+		header X-Schreibstopp an
+		respond 503
+	}
+
 	# DE backend. /health/* of DE is deliberately not routed; it stays on the loopback port 8090.
 	@de path /api/v1 /api/v1/*
 	handle @de {

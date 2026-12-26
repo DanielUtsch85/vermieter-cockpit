@@ -41,6 +41,8 @@ jobs:
         run: .github/scripts/image-pin-check-fixtures.sh
       - name: MRE pdfgenerator overlay = originals of 479d0ad + realm-396.patch, nothing else (issue 396; betrieb.md §11.7)
         run: .github/scripts/mre-overlay-check.sh
+      - name: update.sh against stand-ins for docker and curl (checked commit, write stop, lock, extra backup before a way back, no update without the proxy; VC-X-135, betrieb.md §9.6.3 tests 1, 2 and 4)
+        run: .github/scripts/update-sh-check.sh
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -172,6 +174,10 @@ jobs:
           echo '127.0.0.1 cockpit.internal' | sudo tee -a /etc/hosts
           # --status itself fails when a count cannot be read (owner decision 2026-12-18); no second check here.
           UPDATE_LOG_DIR="$RUNNER_TEMP/update-status" scripts/ops/update.sh --status
+      # VC-X-135 (betrieb.md §9.6.3 test 3 and Frage 5): after the status step, whose CA, hosts entry and .env it uses; it
+      # ends with the stack started from this checkout again, as before it.
+      - name: Update gate (write stop at the real Caddy, 503 with Retry-After for every write of DE and MRE, reads, sign-in and session renewal open; update.sh --ja with a migration broken on purpose, stop held, two backups, way back from the first, count as before; VC-X-135)
+        run: .github/scripts/compose-update-gate.sh
       # VC-X-130 (api-design.md §93B tests 3 to 5): last, because it re-creates Caddy with the default limit of 10 and
       # with the switch off; at its end Caddy runs again with this job's setting and sign-up is closed.
       - name: Sign-in limit of MRE in Caddy (10 wrong sign-ins 401, the 11th with the right password 429 with Retry-After and no-store and never at the authenticator; refresh, /api/v1/health and GET unaffected; the log line without address, headers or secrets; off limits nothing; VC-X-130)
