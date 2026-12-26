@@ -7,6 +7,7 @@ import {
   deriveSchedule,
   flagIsOpen,
   isCapitalized,
+  isListedPurchase,
   withRecording,
   type ComponentYear,
   type Fingerprinter,
@@ -245,9 +246,14 @@ async function withoutAssetIn(trx: Trx, request: TaxYearDepreciationRequest): Pr
     .where('status', '<>', 'CANCELLED')
     .orderBy('id')
     .execute();
-  // A listed purchase (§59A): CONFIRMED, or DRAFT with an Ownership carrying it; its transfer in or before `year`.
+  // A listed purchase (§59A, `isListedPurchase`, the one place of the rule): its transfer in or before `year`.
   const acquisitionIds = acquisitions
-    .filter((a) => a.status === 'CONFIRMED' || (a.status === 'DRAFT' && ownerships.some((o) => o.acquisition_id === a.id)))
+    .filter((a) =>
+      isListedPurchase(
+        a.status,
+        ownerships.some((o) => o.acquisition_id === a.id),
+      ),
+    )
     .filter(
       (a) =>
         ownershipStart({
