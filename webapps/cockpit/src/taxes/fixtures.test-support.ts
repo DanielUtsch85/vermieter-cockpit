@@ -1,5 +1,6 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { TaxClassificationDto, TaxYearAcknowledgementDto } from '../api/tax-classifications';
 import type { TaxYearDto } from '../api/tax-years';
 import { KAI, NORA } from '../financing/fixtures.test-support';
 import { PROPERTY, TX } from '../transactions/fixtures.test-support';
@@ -23,12 +24,23 @@ export interface TaxFixtures {
   readonly money: (amount: string) => Money;
   /** The backend's `taxYearDto` over a domain view. */
   readonly dto: (view: Record<string, unknown>) => TaxYearDto;
+  /** The backend's `classificationDto` over a domain classification (code PR 2). */
+  readonly classificationDto: (classification: Record<string, unknown>) => TaxClassificationDto;
+  /** The backend's `acknowledgementDto` over a domain acknowledgement (code PR 2). */
+  readonly acknowledgementDto: (acknowledgement: Record<string, unknown>) => TaxYearAcknowledgementDto;
 }
 
 export async function loadTaxFixtures(): Promise<TaxFixtures> {
   const shared = await load<{ Money: { of(amount: string, currency: string): Money } }>('shared/index.ts');
   const api = await load<{ taxYearDto: (view: unknown) => TaxYearDto }>('api/tax-years.ts');
-  return { money: (amount) => shared.Money.of(amount, 'EUR'), dto: (view) => api.taxYearDto(view) };
+  const classifications = await load<{ classificationDto: (c: unknown) => TaxClassificationDto }>('api/tax-classifications.ts');
+  const statements = await load<{ acknowledgementDto: (a: unknown) => TaxYearAcknowledgementDto }>('api/tax-statements.ts');
+  return {
+    money: (amount) => shared.Money.of(amount, 'EUR'),
+    dto: (view) => api.taxYearDto(view),
+    classificationDto: (c) => classifications.classificationDto(c),
+    acknowledgementDto: (a) => statements.acknowledgementDto(a),
+  };
 }
 
 export const YEAR = 2025;
@@ -129,6 +141,10 @@ export interface ViewOptions {
   readonly ownerPartyId?: string | null;
   readonly withAfa?: boolean;
   readonly overrides?: Record<string, unknown>;
+  /** Code PR 2: fields of the repair item (its `classificationId`, its flags). */
+  readonly repair?: Record<string, unknown>;
+  /** Code PR 2: further year flags (`ATTRIBUTION_INPUT_CHANGED`). */
+  readonly yearFlags?: readonly Record<string, unknown>[];
 }
 
 /**
@@ -154,6 +170,7 @@ export function view(f: TaxFixtures, options: ViewOptions = {}): TaxYearDto {
     rule: { ruleCode: 'DE_TAX_MAINTENANCE', version: 2 },
     attribution: { rule: { ruleCode: 'DE_TAX_CASH_TIMING', version: 1 }, proposedYear: YEAR, overridden: true },
     flags: [{ code: 'DUE_DATE_ASSUMED', level: 'INFORMATIVE', details: { dueDate: '2025-05-10' } }],
+    ...options.repair,
   });
   const view: Record<string, unknown> = {
     propertyReferenceId: PROPERTY,
@@ -233,6 +250,7 @@ export function view(f: TaxFixtures, options: ViewOptions = {}): TaxYearDto {
       ...(options.withAfa === true
         ? [{ code: 'DEPRECIATION_SCHEDULE_NOT_RECORDED', details: { assetId: 'a' } }]
         : [{ code: 'DEPRECIATION_NOT_AVAILABLE', details: { gaps: [] } }]),
+      ...(options.yearFlags ?? []),
     ],
     review:
       options.final === true
@@ -261,4 +279,96 @@ export function view(f: TaxFixtures, options: ViewOptions = {}): TaxYearDto {
     ...options.overrides,
   };
   return f.dto(view);
+}
+
+export const CLASSIFICATION = '2c0f4c3e-5d6f-4a78-9b90-3b4c5d6e7f80';
+export const CLASSIFICATION_OLD = '3d1a5d4f-6e7a-4b89-8ca1-4c5d6e7f8091';
+export const AUDIT_RECORD = '6F1C2A9E-0000-4000-8000-000000000301';
+export const ACKNOWLEDGEMENT = '7a2b6e5f-8c9d-4e01-9f23-5d6e7f8091a2';
+/** A change fingerprint as §58E sends it: 64 lower-case hex digits (synthetic, the hash of nothing). */
+export const FINGERPRINT = '9b2e6c1f0d8a4e7b3c5a2f1e0d9c8b7a6f5e4d3c2b1a09f8e7d6c5b4a3928170';
+
+/** A domain classification (`TaxClassification`) of the repair split: MAINTENANCE, DEDUCTIBLE, confirmed, version 3. */
+export function classification(f: TaxFixtures, overrides: Record<string, unknown> = {}): TaxClassificationDto {
+  return f.classificationDto({
+    id: CLASSIFICATION,
+    sourceType: 'TRANSACTION_SPLIT',
+    sourceId: SPLIT_REPAIR,
+    sourcePosition: null,
+    taxCategory: 'MAINTENANCE',
+    treatment: 'DEDUCTIBLE',
+    reviewState: 'USER_CONFIRMED',
+    rule: { ruleCode: 'DE_TAX_MAINTENANCE', version: 2 },
+    treatmentRule: null,
+    advisorPartyId: null,
+    notes: null,
+    sourceReferences: [],
+    taxYear: null,
+    refundOfYear: null,
+    depositClosing: null,
+    reserveWithdrawal: null,
+    assessmentUse: null,
+    netAmount: null,
+    annuallyRecurring: false,
+    distributionYears: null,
+    mostlyResidentialConfirmed: null,
+    anschaffungsnaheAcquisitionId: null,
+    constructionPeriodInterestId: null,
+    performance: null,
+    supersedes: CLASSIFICATION_OLD,
+    supersededBy: null,
+    supersededAt: null,
+    createdAt: new Date('2026-02-10T09:00:00.000Z'),
+    createdBy: 'nutzer-1',
+    version: 3,
+    ...overrides,
+  });
+}
+
+/** A domain acknowledgement (`TaxYearAcknowledgement`) of the change `AUDIT_RECORD`, active, version 1. */
+export function acknowledgement(f: TaxFixtures, overrides: Record<string, unknown> = {}): TaxYearAcknowledgementDto {
+  return f.acknowledgementDto({
+    acknowledgementId: ACKNOWLEDGEMENT,
+    propertyReferenceId: PROPERTY,
+    year: YEAR,
+    status: 'ACTIVE',
+    change: {
+      auditRecordId: AUDIT_RECORD.toLowerCase(),
+      kind: 'RENT_DUE_DAYS_AMENDED',
+      entityType: 'RentalContractReference',
+      entityId: '8b3c7f6a-9d0e-4f12-8a34-6e7f8091a2b3',
+      recordedAt: new Date('2026-03-01T08:00:00.000Z'),
+      fingerprint: FINGERPRINT,
+      items: [{ sourceId: SPLIT_RENT, yearBefore: YEAR, yearAfter: YEAR + 1 }],
+    },
+    reason: 'Erklärung noch nicht abgegeben (synthetisch)',
+    acknowledgedAt: new Date('2026-04-02T10:00:00.000Z'),
+    acknowledgedBy: 'nutzer-1',
+    withdrawnAt: null,
+    withdrawnBy: null,
+    withdrawReason: null,
+    version: 1,
+    ...overrides,
+  });
+}
+
+/** The year flag `ATTRIBUTION_INPUT_CHANGED` with one change (§58E "The flag, additively"); open while not acknowledged. */
+export function changeFlag(acknowledged = false): { code: string; details: unknown } {
+  return {
+    code: 'ATTRIBUTION_INPUT_CHANGED',
+    details: [
+      {
+        kind: 'RENT_DUE_DAYS_AMENDED',
+        entityType: 'RentalContractReference',
+        entityId: '8b3c7f6a-9d0e-4f12-8a34-6e7f8091a2b3',
+        rentalContractReferenceId: '8b3c7f6a-9d0e-4f12-8a34-6e7f8091a2b3',
+        changedEntries: [],
+        auditRecordId: AUDIT_RECORD,
+        amendedAt: '2026-03-01T08:00:00.000Z',
+        changeFingerprint: FINGERPRINT,
+        acknowledgement: acknowledged ? { acknowledgementId: ACKNOWLEDGEMENT, acknowledgedAt: '2026-04-02T10:00:00.000Z', acknowledgedBy: 'nutzer-1' } : null,
+        items: [{ sourceId: SPLIT_RENT, yearBefore: YEAR, yearAfter: YEAR + 1 }],
+      },
+    ],
+  };
 }

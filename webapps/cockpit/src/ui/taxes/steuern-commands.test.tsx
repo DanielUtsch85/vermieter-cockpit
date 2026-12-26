@@ -1,0 +1,271 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { envelope, json, type Call } from '../../api/fetch.test-support';
+import { taxYearPath } from '../../routing';
+import {
+  acknowledgement,
+  ACKNOWLEDGEMENT,
+  AUDIT_RECORD,
+  changeFlag,
+  classification,
+  CLASSIFICATION,
+  FINGERPRINT,
+  loadTaxFixtures,
+  NORA,
+  PROPERTY,
+  SPLIT_REPAIR,
+  view,
+  YEAR,
+  type TaxFixtures,
+  type ViewOptions,
+} from '../../taxes/fixtures.test-support';
+import { REALM_A } from '../../transactions/fixtures.test-support';
+import { settle } from '../financing/financing.test-support';
+import { API_ONLY_TEXT } from './ClassifyItem';
+import { pageText, steuernArea } from './taxes.test-support';
+
+/**
+ * The commands of „Steuern“, code PR 2 (VC-X-131 rules 7 and 8; tests 6 and 7; mutations „expectedFingerprint
+ * re-computed in the browser“, „If-Match left out of a review command“ and „the Idempotency-Key reused across two
+ * intents“): classifying an item and acknowledging a change in jsdom, over the real client. Synthetic data only.
+ */
+
+const VIEW = `GET /api/v1/property-references/${PROPERTY}/tax-years/${YEAR}`;
+const ONE = `/api/v1/tax-classifications/${CLASSIFICATION}`;
+const HISTORY = 'GET /api/v1/tax-classifications';
+const ACKS = `/api/v1/property-references/${PROPERTY}/tax-years/${YEAR}/acknowledgements`;
+let f: TaxFixtures;
+
+beforeAll(async () => {
+  f = await loadTaxFixtures();
+});
+beforeEach(() => window.history.pushState(null, '', '/'));
+afterEach(cleanup);
+
+const repeat = <T,>(n: number, answer: () => T) => Array.from({ length: n }, () => answer);
+
+async function show(routes: Record<string, (() => Response)[]>, options: ViewOptions = {}) {
+  const answer = view(f, options);
+  const area = steuernArea({ [VIEW]: repeat(4, () => json(200, answer)), ...routes }, taxYearPath(REALM_A, PROPERTY, YEAR));
+  await screen.findByRole('heading', { name: 'Stand des Jahres', level: 2 });
+  await settle();
+  for (const details of document.querySelectorAll('details')) details.open = true;
+  return area;
+}
+
+const click = (name: string | RegExp, scope: HTMLElement = document.body) => fireEvent.click(within(scope).getByRole('button', { name }));
+const viewReads = (calls: readonly Call[]) => calls.filter((c) => c.method === 'GET' && new URL(c.url, 'https://x').pathname === VIEW.slice(4)).length;
+const posts = (calls: readonly Call[], suffix: string) => calls.filter((c) => c.method === 'POST' && new URL(c.url, 'https://x').pathname.endsWith(suffix));
+const repairCard = () => {
+  const list = screen.getByRole('list', { name: 'Posten Erhaltungsaufwand' });
+  return within(list).getAllByRole('listitem')[0] as HTMLElement;
+};
+
+/** Opens the repair item's panel; its classification is `CLASSIFICATION` at version 3 unless `current` says otherwise. */
+async function openRepair(current = classification(f), extra: Record<string, (() => Response)[]> = {}) {
+  const area = await show(
+    {
+      [`GET ${ONE}`]: repeat(3, () => json(200, current, { etag: `"${current.version}"` })),
+      [HISTORY]: repeat(3, () => json(200, { items: [classification(f, { version: 1, supersededAt: new Date('2026-02-10T09:00:00Z') }), current] })),
+      ...extra,
+    },
+    { repair: { classificationId: CLASSIFICATION, origin: 'CLASSIFICATION' } },
+  );
+  click('Einordnen', repairCard());
+  await screen.findByRole('list', { name: 'Verlauf der Einordnung' });
+  await settle();
+  return area;
+}
+
+describe('the review steps (rule 7; test 6)', () => {
+  it('„Zur Prüfung markieren“: the Rückfrage, If-Match with the ETag read, one request for a double click, the view read again', async () => {
+    const { calls } = await openRepair(classification(f), { [`POST ${ONE}/mark-needs-review`]: [() => json(200, classification(f, { version: 4 }))] });
+    expect(within(repairCard()).getByRole('list', { name: 'Verlauf der Einordnung' }).textContent).toContain('ersetzt am 10.02.2026');
+    expect(screen.queryByRole('button', { name: 'Einordnung bestätigen' })).toBeNull();
+    click('Zur Prüfung markieren');
+    fireEvent.change(screen.getByLabelText('Grund'), { target: { value: '  Rechnung fehlt  ' } });
+    click('Weiter');
+    const dialog = screen.getByRole('dialog', { name: 'Zur Prüfung markieren?' });
+    expect(dialog.textContent).toContain('Grund: „Rechnung fehlt“');
+    expect(posts(calls, '/mark-needs-review')).toHaveLength(0);
+    click('Ja, zur Prüfung markieren', dialog);
+    click(/Wird markiert/, dialog);
+    await waitFor(() => expect(viewReads(calls)).toBe(2));
+    const sent = posts(calls, '/mark-needs-review');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.headers.get('if-match')).toBe('"3"');
+    expect(sent[0]?.headers.get('idempotency-key')).toBeNull();
+    expect(JSON.parse(sent[0]?.body ?? '')).toEqual({ reason: 'Rechnung fehlt' });
+  });
+
+  it('a 412 keeps the draft, reads the classification and the view again and says so; the next send takes the new ETag', async () => {
+    const { calls } = await openRepair(classification(f), {
+      [`POST ${ONE}/mark-needs-review`]: [() => envelope(412, 'PRECONDITION_FAILED'), () => json(200, classification(f, { version: 5 }))],
+      [`GET ${ONE}`]: [() => json(200, classification(f), { etag: '"3"' }), () => json(200, classification(f, { version: 4 }), { etag: '"4"' })],
+    });
+    click('Zur Prüfung markieren');
+    fireEvent.change(screen.getByLabelText('Grund'), { target: { value: 'Rechnung fehlt' } });
+    click('Weiter');
+    click('Ja, zur Prüfung markieren');
+    await screen.findByText(/Die Einordnung wurde inzwischen geändert\./);
+    await waitFor(() => expect(viewReads(calls)).toBe(2));
+    expect(calls.filter((c) => c.method === 'GET' && c.url.endsWith(ONE))).toHaveLength(2);
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Grund').value).toBe('Rechnung fehlt');
+    click('Weiter');
+    click('Ja, zur Prüfung markieren');
+    await waitFor(() => expect(posts(calls, '/mark-needs-review')).toHaveLength(2));
+    expect(posts(calls, '/mark-needs-review').map((c) => c.headers.get('if-match'))).toEqual(['"3"', '"4"']);
+  });
+
+  it('„Einordnung bestätigen“ on NEEDS_REVIEW and „Als vom Steuerberater bestätigt erfassen“ each send If-Match and their body', async () => {
+    const needs = classification(f, { reviewState: 'NEEDS_REVIEW' });
+    const { calls } = await openRepair(needs, {
+      [`POST ${ONE}/confirm`]: [() => json(200, classification(f, { version: 4 }))],
+      [`POST ${ONE}/advisor-confirm`]: [() => json(200, needs)],
+    });
+    expect(screen.queryByRole('button', { name: 'Zur Prüfung markieren' })).toBeNull();
+    click('Einordnung bestätigen');
+    click('Weiter');
+    click('Ja, Einordnung bestätigen');
+    await waitFor(() => expect(posts(calls, '/confirm')).toHaveLength(1));
+    click('Als vom Steuerberater bestätigt erfassen');
+    fireEvent.change(screen.getByLabelText('Steuerberater (optional)'), { target: { value: NORA } });
+    fireEvent.change(screen.getByLabelText('Notiz (optional)', { selector: 'textarea[id$="berater-notiz"]' }), { target: { value: 'Telefonat' } });
+    click('Weiter');
+    const dialog = screen.getByRole('dialog', { name: 'Als vom Steuerberater bestätigt erfassen?' });
+    expect(dialog.textContent).toContain('(laut Eingabe)');
+    click('Ja, so erfassen', dialog);
+    await screen.findByText('Bereits so erfasst.');
+    const confirm = posts(calls, '/confirm')[0];
+    const advisor = posts(calls, '/advisor-confirm')[0];
+    expect([confirm?.headers.get('if-match'), JSON.parse(confirm?.body ?? '')]).toEqual(['"3"', {}]);
+    expect(advisor?.headers.get('if-match')).toMatch(/^"[34]"$/);
+    expect(JSON.parse(advisor?.body ?? '')).toEqual({ advisorPartyId: NORA, note: 'Telefonat' });
+    expect(pageText()).not.toMatch(/schriftlich/i);
+  });
+});
+
+describe('„Neu einordnen“ (rule 7, question 5; test 6)', () => {
+  const create = 'POST /api/v1/tax-classifications';
+
+  it('supersedes the current one, one Idempotency-Key per intent, the same key for „Erneut senden“, the view read again', async () => {
+    const { calls } = await openRepair(classification(f), {
+      [create]: [() => envelope(503, 'SERVICE_UNAVAILABLE'), () => json(201, classification(f)), () => json(201, classification(f))],
+    });
+    const panel = within(repairCard());
+    click('Neu einordnen', repairCard());
+    fireEvent.change(panel.getByLabelText('Behandlung'), { target: { value: 'DISTRIBUTED_82B' } });
+    click('Weiter');
+    expect(screen.getByRole('alert').textContent).toContain('die Zahl der Jahre ist Pflicht');
+    fireEvent.change(panel.getByLabelText('Verteilung auf Jahre (§ 82b EStDV)'), { target: { value: '3' } });
+    fireEvent.click(panel.getByRole('checkbox'));
+    fireEvent.change(panel.getByLabelText('Steuerjahr (optional)'), { target: { value: '2025' } });
+    click('Weiter');
+    click('Ja, neu einordnen');
+    click('Erneut senden', await screen.findByRole('alert'));
+    await waitFor(() => expect(viewReads(calls)).toBe(2));
+    click('Neu einordnen', repairCard());
+    click('Weiter');
+    click('Ja, neu einordnen');
+    await waitFor(() => expect(posts(calls, '/tax-classifications')).toHaveLength(3));
+    const sent = posts(calls, '/tax-classifications');
+    expect(JSON.parse(sent[0]?.body ?? '')).toEqual({
+      sourceType: 'TRANSACTION_SPLIT',
+      sourceId: SPLIT_REPAIR,
+      taxCategory: 'MAINTENANCE',
+      treatment: 'DISTRIBUTED_82B',
+      supersedes: CLASSIFICATION,
+      taxYear: 2025,
+      distributionYears: 3,
+      mostlyResidentialConfirmed: true,
+    });
+    const keys = sent.map((c) => c.headers.get('idempotency-key'));
+    expect(keys[0]).toBe(keys[1]);
+    expect(keys[2]).not.toBe(keys[0]);
+    expect(sent.map((c) => c.headers.get('if-match'))).toEqual([null, null, null]);
+  });
+
+  it('a classification with a field the cockpit does not offer: no „Neu einordnen“, the text of question 5', async () => {
+    await openRepair(classification(f, { sourceReferences: ['Beleg 1'] }));
+    expect(screen.getByText(API_ONLY_TEXT)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Neu einordnen' })).toBeNull();
+  });
+});
+
+describe('acknowledging a change (rule 8; tests 6 and 7)', () => {
+  it('„Zur Kenntnis nehmen“ sends auditRecordId, kind and expectedFingerprint byte for byte, with a key; the view read again', async () => {
+    const { calls } = await show({ [`POST ${ACKS}`]: [() => json(201, acknowledgement(f))] }, { yearFlags: [changeFlag()] });
+    const change = screen.getByRole('list', { name: 'Änderungen der Zuordnung' });
+    expect(change.textContent).toContain('RENT_DUE_DAYS_AMENDED');
+    expect(change.textContent).toContain(`von ${YEAR} nach ${YEAR + 1}`);
+    expect(change.textContent).toContain('Noch nicht zur Kenntnis genommen');
+    click('Zur Kenntnis nehmen', change);
+    click('Weiter', change);
+    expect(within(change).getByText('Ein Grund ist Pflicht.')).toBeTruthy();
+    fireEvent.change(within(change).getByLabelText('Grund'), { target: { value: 'Erklärung noch offen' } });
+    click('Weiter', change);
+    click('Ja, zur Kenntnis nehmen', change);
+    await waitFor(() => expect(viewReads(calls)).toBe(2));
+    const sent = posts(calls, '/acknowledgements');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.body).toBe(
+      JSON.stringify({ auditRecordId: AUDIT_RECORD, kind: 'RENT_DUE_DAYS_AMENDED', expectedFingerprint: FINGERPRINT, reason: 'Erklärung noch offen' }),
+    );
+    expect(sent[0]?.headers.get('idempotency-key')).toMatch(/\S/);
+    expect(sent[0]?.headers.get('if-match')).toBeNull();
+  });
+
+  it('a 412 ATTRIBUTION_CHANGE_DIFFERS keeps the reason and reads the view again; an acknowledged entry offers nothing', async () => {
+    const { calls } = await show(
+      { [`POST ${ACKS}`]: [() => envelope(412, 'ATTRIBUTION_CHANGE_DIFFERS', { auditRecordId: AUDIT_RECORD, currentFingerprint: 'f'.repeat(64) })] },
+      { yearFlags: [changeFlag()] },
+    );
+    const change = screen.getByRole('list', { name: 'Änderungen der Zuordnung' });
+    click('Zur Kenntnis nehmen', change);
+    fireEvent.change(within(change).getByLabelText('Grund'), { target: { value: 'Gesehen' } });
+    click('Weiter', change);
+    click('Ja, zur Kenntnis nehmen', change);
+    await screen.findByText(/Die Änderung sieht inzwischen anders aus als angezeigt\./);
+    await waitFor(() => expect(viewReads(calls)).toBe(2));
+    expect(within(change).getByLabelText<HTMLTextAreaElement>('Grund').value).toBe('Gesehen');
+    cleanup();
+    await show({}, { yearFlags: [changeFlag(true)] });
+    const done = screen.getByRole('list', { name: 'Änderungen der Zuordnung' });
+    expect(done.textContent).toContain('Zur Kenntnis genommen am 02.04.2026');
+    expect(within(done).queryByRole('button', { name: 'Zur Kenntnis nehmen' })).toBeNull();
+  });
+
+  it('the acknowledgements of the year on request, „Zurücknehmen“ with If-Match and a reason', async () => {
+    const { calls } = await show({
+      [`GET ${ACKS}`]: [() => json(200, { items: [acknowledgement(f)] }), () => json(200, { items: [acknowledgement(f, { status: 'WITHDRAWN' })] })],
+      [`POST ${ACKS}/${ACKNOWLEDGEMENT}/withdraw`]: [() => json(200, acknowledgement(f, { status: 'WITHDRAWN', version: 2 }))],
+    });
+    expect(calls.filter((c) => c.url.includes('/acknowledgements'))).toHaveLength(0);
+    click('Kenntnisnahmen anzeigen');
+    const list = await screen.findByRole('list', { name: 'Kenntnisnahmen' });
+    expect(list.textContent).toContain('Erklärung noch nicht abgegeben (synthetisch)');
+    click('Zurücknehmen', list);
+    fireEvent.change(within(list).getByLabelText('Grund'), { target: { value: 'Irrtum' } });
+    click('Weiter', list);
+    click('Ja, zurücknehmen', list);
+    await waitFor(() => expect(viewReads(calls)).toBe(2));
+    const sent = posts(calls, '/withdraw');
+    expect([sent[0]?.headers.get('if-match'), JSON.parse(sent[0]?.body ?? '')]).toEqual(['"1"', { reason: 'Irrtum' }]);
+    await waitFor(() => expect(screen.getByRole('list', { name: 'Kenntnisnahmen' }).textContent).toContain('Zurückgenommen'));
+  });
+
+  it('LOAN_ALLOCATION_BY_PURCHASE_PRICE_TO_VERIFY links the tax confirmation in „Finanzierung“ (question 6)', async () => {
+    const loanId = '9c4d8a7b-0e1f-4a23-9b45-7f8091a2b3c4';
+    await show(
+      {},
+      {
+        repair: {
+          flags: [{ code: 'LOAN_ALLOCATION_BY_PURCHASE_PRICE_TO_VERIFY', level: 'OPEN', details: { loanId, allocationSetId: 'set-1', confirmation: null } }],
+        },
+      },
+    );
+    const link = within(repairCard()).getByRole('link', { name: 'Zur steuerlichen Bestätigung der Zuordnung in „Finanzierung“' });
+    expect(link.getAttribute('href')).toBe(`/cockpit/r/${REALM_A}/finanzierung/${loanId}/zuordnung`);
+  });
+});
