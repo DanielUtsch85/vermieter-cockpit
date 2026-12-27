@@ -137,8 +137,10 @@ describe('the requests of „Kosten und Zahlungen“ and „Aufteilung“ (rules
     expect(routes).not.toContain(undefined);
     expect(new Set(routes)).toEqual(new Set(USED_ROUTES.filter(([, path]) => isCostsRoute(path)).map(([method, path]) => `${method} ${path}`)));
     expect(new Set(routes).size).toBe(9);
-    // Never §58B, §59D or a depreciation route (VC-X-128 rule 13, question 1 variant B).
-    expect(USED_ROUTES.filter(([, path]) => /depreciation|afa|anschaffungsnahe|building-value|cost-classif/i.test(path))).toEqual([]);
+    // Never §58B, §59D or a depreciation route (VC-X-128 rule 13, question 1 variant B). Narrowed with „Steuern“ code PR 3
+    // (VC-X-131): the 15 % check (§58B) is „Steuern“'s route and never reached here; the rest stays global.
+    expect(routes.filter((route) => route !== undefined && /anschaffungsnahe/i.test(route))).toEqual([]);
+    expect(USED_ROUTES.filter(([, path]) => /depreciation|afa|building-value|cost-classif/i.test(path))).toEqual([]);
   });
 
   it('an answer for another Acquisition, cost, payment or Realm is refused, never shown', async () => {

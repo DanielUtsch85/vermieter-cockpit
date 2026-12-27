@@ -29,6 +29,7 @@ function Routed(props: { readonly client: ReturnType<typeof createDeClient> }) {
       epoch={1}
       propertyReferenceId={route.taxPropertyId}
       year={route.taxYear}
+      acquisitionId={route.taxAcquisitionId}
       search={search}
       now={() => TEST_TODAY}
     />

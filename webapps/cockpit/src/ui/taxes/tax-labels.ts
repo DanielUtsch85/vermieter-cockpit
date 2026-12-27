@@ -84,8 +84,50 @@ const SOURCE_TYPE_TEXTS: Readonly<Record<string, string>> = {
 export const sourceTypeText = (code: string): string => SOURCE_TYPE_TEXTS[code] ?? code;
 
 /**
+ * The kinds of a change (`kind` of `ATTRIBUTION_INPUT_CHANGED`, §58E Part 1, §58H, §58I; of `PROPERTY_PART_CHANGED`,
+ * §58G, §58I, §58P; and the two ownership flags of §58N and §58Q) in German words (VC-X-131 code PR 3; the owner's note
+ * of 2026-12-26: „die Arten der Änderungen (`kind`) bekommen deutsche Wörter statt des Codes“). Shown with the code; a
+ * kind without words here shows its code alone. „Zur Kenntnis nehmen“ still sends the code as the entry gives it.
+ */
+const CHANGE_KIND_TEXTS: Readonly<Record<string, string>> = {
+  RENT_DUE_DAYS_AMENDED: 'Fälligkeit der Miete geändert',
+  RENT_DUE_DAYS_CREATED: 'Fälligkeit der Miete erfasst',
+  RECONCILIATION_CONFIRMED: 'Mietzuordnung bestätigt',
+  RECONCILIATION_RELEASED: 'Mietzuordnung aufgehoben',
+  LOAN_TERMS_ADDED: 'Konditionen des Darlehens erfasst',
+  LOAN_TERMS_VOIDED: 'Konditionen des Darlehens ungültig gesetzt',
+  LOAN_CLOSED: 'Darlehen abgeschlossen',
+  DEPOSIT_REOPENED: 'Kaution wiedereröffnet',
+  DEPOSIT_CLOSED: 'Kaution abgeschlossen',
+  LOAN_ALLOCATION_SET_ADDED: 'Aufteilung des Darlehens erfasst',
+  LOAN_ALLOCATION_SET_VOIDED: 'Aufteilung des Darlehens ungültig gesetzt',
+  DEPOSIT_RECONCILIATION_CONFIRMED: 'Zuordnung der Kaution bestätigt',
+  DEPOSIT_RECONCILIATION_RELEASED: 'Zuordnung der Kaution aufgehoben',
+  TRANSACTION_CORRECTED: 'Buchung korrigiert',
+  TRANSACTION_REVERSED: 'Buchung storniert',
+  LOAN_TERMS_PART_ADDED: 'Konditionen des Darlehens erfasst (Anteil des Objekts)',
+  LOAN_TERMS_PART_VOIDED: 'Konditionen des Darlehens ungültig gesetzt (Anteil des Objekts)',
+  LOAN_CLOSED_PART: 'Darlehen abgeschlossen (Anteil des Objekts)',
+  OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER: 'Eigentum beginnt vor dem Übergang des wirtschaftlichen Eigentums',
+  OWNERSHIP_EXTENDED_TO_ECONOMIC_TRANSFER: 'Eigentum des Verkäufers bis zum Übergang des wirtschaftlichen Eigentums verlängert',
+};
+
+export const CHANGE_KIND_CODES: readonly string[] = Object.keys(CHANGE_KIND_TEXTS);
+
+export const changeKindText = (code: string): string | undefined => CHANGE_KIND_TEXTS[code];
+
+/** The status of a 15 % check (rule 9, code PR 3); a status the cockpit does not know shows its code. */
+const CHECK_STATUS_TEXTS: Readonly<Record<string, string>> = {
+  ABOVE_THRESHOLD: 'Über 15 %',
+  NOT_ABOVE_THRESHOLD: 'Nicht über 15 %',
+  NOT_COMPUTABLE: 'Nicht berechenbar',
+};
+
+export const checkStatusText = (code: string): string | undefined => CHECK_STATUS_TEXTS[code];
+
+/**
  * Flag codes with a German text of the amendment's own words (rules 3 and 6, edge cases). Every other code shows itself
- * with „Hinweis von DE“, never an invented explanation (rule 6); the §6.11 texts come with code PR 3.
+ * with „Hinweis von DE“, never an invented explanation (rule 6); the §6.11 texts are in Hinweise.tsx (code PR 3).
  */
 const FLAG_TEXTS: Readonly<Record<string, string>> = {
   UNCLASSIFIED: 'Nicht eingeordnet',

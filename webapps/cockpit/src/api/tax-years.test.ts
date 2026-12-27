@@ -15,6 +15,7 @@ import {
   YEAR,
   type TaxFixtures,
 } from '../taxes/fixtures.test-support';
+import { ACQUISITION, checkDomain, loadCheckDto } from '../taxes/check-fixtures.test-support';
 import { REALM_A } from '../transactions/fixtures.test-support';
 import { createDeClient } from './client';
 import { CLIENT_CODES } from './errors';
@@ -28,7 +29,7 @@ import {
   reviewTaxClassification,
   withdrawAcknowledgement,
 } from './tax-classifications';
-import { getTaxYear } from './tax-years';
+import { getAnschaffungsnaheCheck, getTaxYear } from './tax-years';
 
 /**
  * The client contract of „Steuern“, code PRs 1 and 2 (VC-X-131 rules 2, 5, 7 and 8; tests 6, 7, 9 and 10; mutations „an
@@ -38,10 +39,12 @@ import { getTaxYear } from './tax-years';
  */
 
 let f: TaxFixtures;
+let checkDto: Awaited<ReturnType<typeof loadCheckDto>>;
 const reached: Call[] = [];
 
 beforeAll(async () => {
   f = await loadTaxFixtures();
+  checkDto = await loadCheckDto();
 });
 
 function client(...answers: Parameters<typeof scriptedFetch>) {
@@ -63,7 +66,8 @@ function routeOf(call: Call): string | undefined {
 /** The routes of „Steuern“ (the Parties and PropertyReferences it reads for names are step 2's and the financing area's). */
 const isSteuernRoute = (path: string) =>
   /\/tax-(years|meanings|rules|classifications)|\/tax-meaning$|anschaffungsnahe/.test(path) && !/tax-confirmations/.test(path);
-const AFA = /depreciation|afa|anschaffungsnahe|building-value|cost-classif/i;
+/** The AfA pattern (test 9): since code PR 3 without `anschaffungsnahe`, the 15 % check being „Steuern“'s own route (rule 9). */
+const AFA = /depreciation|afa|building-value|cost-classif/i;
 
 describe('GET …/tax-years/{year} (rule 2)', () => {
   it('the property level without a query, the owner level with ownerPartyId; each answer as sent', async () => {
@@ -186,6 +190,21 @@ describe('the acknowledgements of a year (rule 8)', () => {
   });
 });
 
+describe('the 15 % check of an Acquisition (rule 9, code PR 3)', () => {
+  it('one GET without query; the answer as sent; an answer naming another Acquisition is refused (test 10)', async () => {
+    const answer = checkDto(checkDomain(f));
+    const other = checkDto(checkDomain(f, { acquisitionId: PROPERTY }));
+    const { client: de, calls } = client(json(200, answer), json(200, other));
+    expect(await getAnschaffungsnaheCheck(de, ACQUISITION.toUpperCase())).toEqual(answer);
+    await expect(getAnschaffungsnaheCheck(de, ACQUISITION)).rejects.toMatchObject({ code: CLIENT_CODES.unexpected });
+    expect(calls.map(request)).toEqual([
+      { method: 'GET', path: `/api/v1/acquisitions/${ACQUISITION.toUpperCase()}/anschaffungsnahe-herstellungskosten`, search: '' },
+      { method: 'GET', path: `/api/v1/acquisitions/${ACQUISITION}/anschaffungsnahe-herstellungskosten`, search: '' },
+    ]);
+    reached.push(...calls);
+  });
+});
+
 describe('the integration gate (test 9)', () => {
   afterAll(() => {
     reached.length = 0;
@@ -207,9 +226,11 @@ describe('the integration gate (test 9)', () => {
       'GET /api/v1/property-references/:propertyReferenceId/tax-years/:year/acknowledgements',
       'POST /api/v1/property-references/:propertyReferenceId/tax-years/:year/acknowledgements',
       'POST /api/v1/property-references/:propertyReferenceId/tax-years/:year/acknowledgements/:acknowledgementId/withdraw',
+      'GET /api/v1/acquisitions/:acquisitionId/anschaffungsnahe-herstellungskosten',
     ]);
     expect(steuern.filter((route) => AFA.test(route))).toEqual([]);
-    // VC-X-131: no AfA route anywhere in USED_ROUTES (the Erwerbe gate asserts the same, api/acquisitions.test.ts).
+    // VC-X-131: no AfA route anywhere in USED_ROUTES (the Erwerbe gates assert the same, api/acquisitions.test.ts and
+    // api/acquisition-costs.test.ts); since code PR 3 the 15 % check is „Steuern“'s own route, and no other area reaches it.
     expect(USED_ROUTES.filter(([, path]) => AFA.test(path))).toEqual([]);
   });
 });
