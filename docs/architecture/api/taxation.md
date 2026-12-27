@@ -985,7 +985,7 @@ Its legal basis is the tax research of 2026-12-27, G2c (`docs/germany/steuerrech
    - `DISTRIBUTED_82B` is not immediately deductible and takes the field nowhere (`400 NOT_ALLOWED_WITH_TREATMENT`); a WEG statement cost line never; elsewhere `400 NOT_ALLOWED_WITH_TREATMENT`;
    - the create does not check that the deductible source lies in a window: it names no Acquisition. Outside every window no check reads it, and the field changes nothing there (decided under standing authorization, below).
 3. **What each value does in the check:**
-   - `COUNTS`: the source is summed as a linked one is (`sources`, `sum` and `sumUpper`). Which check counts it is open question 4.
+   - `COUNTS` (decided question 4): it needs no link. A check holds the source when the source is placed in that check's window by its dates as a summed source is (§59F: performed in the window, or undated in the search range). When exactly one Acquisition's check of the same PropertyReference holds it, it is summed there as a linked one is (`sources`, `sum` and `sumUpper`). When the checks of several Acquisitions of the same PropertyReference hold it, it is summed in none of them („only once“): in each it stays open as an unlinked source is, listed in `unlinkedCapitalized` with `reason: "COUNTS_SEVERAL_ACQUISITIONS"`, in the upper bound only (never in `sum`), and holding the check `NOT_FINAL` with the reason `COUNTS_SEVERAL_ACQUISITIONS` for every status; between the bounds the check is `NOT_COMPUTABLE`, and `COUNTS_SEVERAL_ACQUISITIONS` follows `CAPITALIZED_NOT_LINKED` in the order of both reason lists. It is resolved by linking it to one Acquisition (`anschaffungsnaheAcquisitionId`, a new classification, §56); then that check sums it and the other checks skip it as capitalised on another Acquisition. The §6.11 text for `COUNTS_SEVERAL_ACQUISITIONS` is still missing and needs its own go of the owner with the cockpit PR for the field; until then the cockpit shows the reason not at all or only as its code.
    - `EXCLUDED`: in no bound; listed in `excluded` with the reason `ANSCHAFFUNGSNAHE_EXCLUDED` and the stored `exclusionReason` (today a marked source is in no list). For a deductible source this takes it out of `sum` and `sumUpper`; its Werbungskosten are unchanged.
    - `OPEN`, or the field absent: as an unlinked source today (rules 1–3 and 5 of the Amendment of 2026-12-26).
 4. **`ANNUAL_MAINTENANCE` and `annuallyRecurring`.** `ANNUAL_MAINTENANCE` is accepted only together with `annuallyRecurring: true` and only on a capitalised source (rule 2), so the two never say different things (decided question 3). The reverse holds too (decided under standing authorization, below): with `annuallyRecurring: true`, `COUNTS` and `OPEN` are `400 NOT_ALLOWED` at `anschaffungsnaheTreatment`, and `EXCLUDED` is accepted only with `ANNUAL_MAINTENANCE` (another reason `400 NOT_ALLOWED` at `anschaffungsnaheExclusionReason`). A recurring source stays excluded by §58B as documented (`excluded` with `ANNUALLY_RECURRING`); the field can never count it or hold it open. A recurring `DEDUCTIBLE` source takes the field not at all (rule 2 allows it only `LATER_DAMAGE` or `NOT_BUILDING_WORK`).
@@ -1014,6 +1014,7 @@ Invented figures; threshold 29,700.00 (15 % of a building's acquisition cost of 
 14. **`DEDUCTIBLE` with `COUNTS`, `OPEN`, `EXTENSION` or `ANNUAL_MAINTENANCE`:** `400 NOT_ALLOWED_WITH_TREATMENT` (at the treatment, or at the reason); `DISTRIBUTED_82B` with `EXCLUDED`: the same.
 15. **A deductible source `EXCLUDED` outside every window:** stored; no check reads it; the tax-year view's figures are as without the field.
 16. **`annuallyRecurring: true` with `COUNTS` or `OPEN`:** `400 NOT_ALLOWED` at `anschaffungsnaheTreatment`; with `EXCLUDED`/`EXTENSION` (or `LATER_DAMAGE`, `NOT_BUILDING_WORK`): `400 NOT_ALLOWED` at `anschaffungsnaheExclusionReason`; with `EXCLUDED`/`ANNUAL_MAINTENANCE` on a capitalised source: stored, and the check lists the source in `excluded` with `ANNUALLY_RECURRING` as today, its sums unchanged.
+17. **`COUNTS` in two windows:** two Acquisitions of the same PropertyReference, transfers 2026-03-01 and 2027-06-01, and a source `COUNTS` without the link performed in 2028-05: both checks hold it; in each it is listed in `unlinkedCapitalized` with `COUNTS_SEVERAL_ACQUISITIONS`, in `sumUpper` only, not in `sum`, and the check is `NOT_FINAL` with `COUNTS_SEVERAL_ACQUISITIONS`. Linked to the first Acquisition: summed there, skipped in the second. **Counter-case:** one Acquisition only (transfer 2026-03-01): the same source is summed (`sources`, `sum`), no `COUNTS_SEVERAL_ACQUISITIONS`.
 
 #### Migration (proposal; the next free number at implementation)
 
@@ -1023,7 +1024,7 @@ Invented figures; threshold 29,700.00 (15 % of a building's acquisition cost of 
 
 #### Tests the implementation needs
 
-- `domains/taxation/anschaffungsnahe-treatment.test.ts`: edge cases 1–6, 11, 12 and 15 on `checkAnschaffungsnahe`, each value of the field with the issue's figures, the reason in `excluded`.
+- `domains/taxation/anschaffungsnahe-treatment.test.ts`: edge cases 1–6, 11, 12, 15 and 17 (with its counter-case) on `checkAnschaffungsnahe`, each value of the field with the issue's figures, the reason in `excluded`.
 - `anschaffungsnahe-treatment.e2e.test.ts` (over HTTP): the field rules (edge cases 7–9, 13, 14 and 16), each value stored, read back and audited, a superseding classification moving the source between the lists, the replay (edge case 10), the order of checks (rule 7).
 - `infrastructure/postgres/anschaffungsnahe-treatment-schema.test.ts` (db-migration skill): the CHECK past the repository with its counter-checks, the backfill of a row with the marker, the frozen fields both ways, `down` refused, `down` then `up`.
 - `frozen-rules.test.ts`: the new pin with its comment and the counter-check.
@@ -1042,6 +1043,7 @@ Invented figures; threshold 29,700.00 (15 % of a building's acquisition cost of 
 9. The evidence not required on a deductible source (edge case 13).
 10. `COUNTS` or `OPEN` accepted on a deductible source, or `LATER_DAMAGE` refused there (edge case 14).
 11. `COUNTS` or `OPEN` accepted with `annuallyRecurring: true` (edge case 16).
+12. „`COUNTS` zählt in jedem Fenster, das die Quelle hält“ (`COUNTS` counts in every window that holds the source; alternative (b) of question 4, against „only once“): edge case 17 turns red.
 
 #### Tests and fixtures that hold immediately deductible expenses in a window (decided question 2: named explicitly)
 
@@ -1056,7 +1058,7 @@ The decision on question 2 changes what a deductible Erhaltung source in a windo
 
 #### Release note
 
-„Für Ausgaben im Dreijahresfenster halten Sie fest, ob sie zur 15-%-Grenze zählen, nicht zählen (mit Grund: Erweiterung, jährlich übliche Erhaltung, später entstandener Schaden, keine Bauleistung am Gebäude) oder offen sind. Eine sofort abziehbare Ausgabe für einen später entstandenen Schaden oder für eine Leistung, die keine Bauleistung am Gebäude ist, können Sie mit Beleg als „zählt nicht“ einordnen. Bisher als Erweiterung markierte Ausgaben stehen nun als „zählt nicht, Erweiterung“ in der Prüfung.“
+„Für Ausgaben im Dreijahresfenster halten Sie fest, ob sie zur 15-%-Grenze zählen, nicht zählen (mit Grund: Erweiterung (neue Fläche oder Substanz); jährlich übliche Erhaltungsarbeit; später entstandener Schaden, beim Erwerb nicht angelegt; keine Bauleistung am Gebäude) oder offen sind. Eine sofort abziehbare Ausgabe für einen später entstandenen Schaden oder für eine Leistung, die keine Bauleistung am Gebäude ist, können Sie mit Beleg als „zählt nicht“ einordnen. Bisher als Erweiterung markierte Ausgaben stehen nun als „zählt nicht, Erweiterung“ in der Prüfung.“
 
 #### Open questions (decided on 2026-12-28, below; all were reserved under AGENTS.md §33A.2: tax rules, data conversion, idempotency, scope, texts)
 
@@ -1090,7 +1092,7 @@ Per question:
 1. As proposed: no advisor question first; the four reasons and the three states are G2c's.
 2. **Deviation:** besides the capitalised source without the link, an immediately deductible (`DEDUCTIBLE`) source takes the field: only `EXCLUDED` with `LATER_DAMAGE` or `NOT_BUILDING_WORK`, only with a source reference (else `422 EXCLUSION_EVIDENCE_REQUIRED`); `COUNTS` and `OPEN` there are `400`. Rules 2, 3, 4 and 7, the migration's CHECK, edge cases 12–15, the tests, mutations 8–10 and the list of tests and fixtures above follow it.
 3. As proposed: `ANNUAL_MAINTENANCE` only with `annuallyRecurring: true`.
-4. As proposed: `COUNTS` without the link counts in the check whose window holds the source; in the windows of several Acquisitions it stays open with `COUNTS_SEVERAL_ACQUISITIONS` until linked.
+4. As proposed: `COUNTS` without the link counts in the check whose window holds the source; in the windows of several Acquisitions it stays open with `COUNTS_SEVERAL_ACQUISITIONS` until linked (rule 3, edge case 17, mutation 12).
 5. As proposed: each refund carries its own treatment.
 6. As proposed: the rows converted (`true` → `EXCLUDED`/`EXTENSION`), the column dropped, earlier `TAX_CLASSIFIED` records kept as written, the fingerprint of `EXCLUDED`/`EXTENSION` kept as `{ vcx138: true }`.
 7. As proposed: `anschaffungsnaheExtension` refused (`400 UNKNOWN_FIELD`) and gone from the DTO.
