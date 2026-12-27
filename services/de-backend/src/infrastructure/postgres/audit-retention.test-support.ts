@@ -9,7 +9,7 @@ import type { Database } from './schema.js';
 import { testSchemaName } from './test-schema.test-support.js';
 
 /**
- * The shared setup of VC-X-24's database tests (api-design.md §58U, migration 0076): one migrated schema per test file,
+ * The shared setup of VC-X-24's database tests (api/audit.md §58U, migrations 0076 and 0091): one migrated schema per test file,
  * Parties created and amended through the repository (so the `AMENDED` records are the service's own), the raw record
  * insert past the repository, and the reads of a record. Names, addresses and numbers are synthetic. Test support only.
  */
@@ -82,21 +82,21 @@ export function useAuditDatabase(name: `${string}_test`) {
         [r.entityType, r.entityId, r.action, r.occurredAt, JSON.stringify(r.metadata)],
       )
     ).rows[0].id as string;
-  /** One record as stored: every column, `occurred_at` and `pseudonymised_at` as ISO text. */
+  /** One record as stored: every column, `occurred_at` as ISO text. */
   const record = async (id: string) =>
     (
       await ctx.pool.query(
         `SELECT id, entity_type, entity_id, action, to_char(occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US') AS occurred_at, actor_type,
-           actor_id, previous_version, new_version, metadata, pseudonymised_at FROM audit_record WHERE id = $1`,
+           actor_id, previous_version, new_version, metadata, contact_erased_at, identity_erased_at FROM audit_record WHERE id = $1`,
         [id],
       )
     ).rows[0];
-  /** The `AUDIT_PSEUDONYMISED` records of an entity, oldest first. */
+  /** The `AUDIT_VALUES_ERASED` records of an entity, oldest first (contact before identity within a run). */
   const documenting = async (entityId: string) =>
     (
       await ctx.pool.query(
         `SELECT entity_type, entity_id, actor_type, actor_id, previous_version, new_version, metadata FROM audit_record
-         WHERE entity_id = $1 AND action = 'AUDIT_PSEUDONYMISED' ORDER BY occurred_at, metadata->>'auditRecordId'`,
+         WHERE entity_id = $1 AND action = 'AUDIT_VALUES_ERASED' ORDER BY occurred_at, metadata->>'class', metadata->>'auditRecordId'`,
         [entityId],
       )
     ).rows;
@@ -107,5 +107,16 @@ export function useAuditDatabase(name: `${string}_test`) {
   const checksum = async () =>
     (await ctx.pool.query(`SELECT count(*)::int AS n, md5(coalesce(string_agg(to_jsonb(a)::text, '|' ORDER BY id), '')) AS sum FROM audit_record a`)).rows[0];
 
-  return { ctx, person, amend, raw, record, documenting, backdate, checksum };
+  /** A hold row inserted past the script (0091's guard lets an unreleased insert through); its id. */
+  const hold = async (partyId: string, year: number, mreRealmId = REALM): Promise<string> =>
+    (
+      await ctx.pool.query(
+        `INSERT INTO audit_retention_hold (mre_realm_id, party_id, year, reason) VALUES ($1, $2, $3, 'Festsetzungsfrist offen (synthetisch)') RETURNING id`,
+        [mreRealmId, partyId, year],
+      )
+    ).rows[0].id as string;
+  /** Releases a hold past the script. */
+  const release = async (holdId: string) => ctx.pool.query(`UPDATE audit_retention_hold SET released_at = now() WHERE id = $1`, [holdId]);
+
+  return { ctx, person, amend, raw, record, documenting, backdate, checksum, hold, release };
 }
