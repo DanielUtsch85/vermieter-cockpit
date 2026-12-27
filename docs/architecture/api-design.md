@@ -3731,6 +3731,18 @@ The decision, verbatim:
    - **SQL `now()` stays:** `tax_classification.created_at` (column default of migration 0045) and the audit events' `occurred_at`.
    - **Tests:** `composition-clock.test.ts` lists `taxClassifications` among the repositories that get `systemClock` by default and a passed clock otherwise. `tax-classification-weg-day.test.ts` (with the database) records the business day the store hands `wegContextOf`: with a fixed clock at 2026-12-31T23:30:00Z the create and the review of a reserve withdrawal use 2027-01-01; the counter-check at 22:59:59 UTC uses 2026-12-31. No existing expectation changes.
    - **Mutations,** each alone from a backup copy and restored from it: the clock not handed to `PostgresTaxClassificationRepository` in `composition-repositories.ts` (`composition-clock`: 2 red); the business day taken in UTC instead of Europe/Berlin in `tax-classification-store.ts` (`tax-classification-weg-day`: 1 red, the year boundary; the counter-check stays green, as it must). No route, answer, migration, rule version or switch.
+
+### As implemented (VC-X-141, follow-up: deposits)
+
+1. **Switched to `createCommands`** through `testCommands` (rule 3): `security-deposit.e2e.test.ts`, its assertions unchanged. It counted the MRE Tenant reads through a wrapped `MreTenantDepositReader`, which `createCommands` does not take. It now counts them on the MRE client: a client that delegates to the same `HttpMreClient` and counts `readTenantDeposit`, the only call of the deposit reader (`mreTenantDepositReader` in `wiring.ts`, used only by `securityDeposits.create` and `.get`). So the count is the same, and no production file changes; the clock was not the obstacle here (the deposit commands take none).
+2. **Not switched, and why:** `access.e2e.test.ts` runs without a database and calls no command (it checks `/health` and the principal through the fake MRE server); it keeps `commandsWith()`, since `createCommands` needs a database handle the test would never use. The unit tests under `api/` keep their in-memory commands (rule 3). With this, every `*.e2e.test.ts` file that calls a command goes through `createCommands`.
+3. **Mutations,** each alone from a backup copy and restored from it: the counting client not counting (`security-deposit`: 1 red); `securityDeposits.create` in `composition.ts` given a reader that never asks MRE (`security-deposit`: 6 red).
+4. **Production:** none. No route, answer, migration, rule version or switch.
+
+#### Decided under standing authorization (nach Vollmacht des Projektinhabers, AGENTS.md §33A, 2026-12-28)
+
+- **How the deposits test counts the MRE reads:** on the MRE client passed to `createCommands`, not through a new parameter of `createCommands` for the deposit reader. Alternative: an injectable reader in `BackendInputs` (a production change for a test's sake), or leaving the file on its own wiring. §33A.1 holds: it is how a test is cut inside the decided item VC-X-141, it is not reserved, it changes no stored data and can be undone by a later pull request, and no document says otherwise.
+- **`access.e2e` stays on `commandsWith()`** (item 2). Alternative: `createCommands` with a database handle it never uses. Same reasons.
 ---
 
 # 97. Contract Tests Against MRE
