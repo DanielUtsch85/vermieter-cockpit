@@ -1972,7 +1972,7 @@ Implemented as specified above, with these deviations and readings (the conserva
 
 # 59E. Capitalised Loan interest in the AfA basis (VC-X-36, implemented: migration 0055; excluded for this portfolio, lock implemented: no migration)
 
-**Amendment of 2026-12-28 (VC-X-148):** the owner parts of capitalised Loan interest follow the borrowers, specified, open questions pending (at the end of this section). **Status:** **excluded for this portfolio** („ausgeschlossen für diesen Bestand“, Entscheidung des Projektinhabers, 2026-12-18, zu Frage 23): a new capitalisation of interest is refused, specified in "Amendment: capitalisation excluded for this portfolio" at the end of this section (open questions pending). Before that: implemented (migration 0055; VC-X-36; open questions 1–9 decided by the owner on 2026-11-01: each as proposed, below; deviations in "As implemented (VC-X-36)" at the end of this section). **Migration 0055** (planned as 0056 after §58E's 0055; 0053 is §59C's, 0054 §59D's): the next free number at implementation, as §59C says; Kysely's Migrator refuses a name sorting before an applied one, so §58E moves to 0056; §59F's 0057 stays. It amends §58D (the flag `LOAN_INTEREST_CAPITALIZED_NOT_IN_BASIS`: when it is raised and when it is dropped), §59B ("Which items count", the adapter `capitalizedSources`, the component's `source`), §56 (one new check on create) and §60 (the stored item component and its fingerprint). §58D's attribution, §58C's placement, signs and per-owner arithmetic, §59B's start, rate, pools and refunds, and the rule for `final` are unchanged.
+**Amendment of 2026-12-28 (VC-X-148):** the owner parts of capitalised Loan interest follow the borrowers, decided on 2026-12-28, not built yet (at the end of this section). **Status:** **excluded for this portfolio** („ausgeschlossen für diesen Bestand“, Entscheidung des Projektinhabers, 2026-12-18, zu Frage 23): a new capitalisation of interest is refused, specified in "Amendment: capitalisation excluded for this portfolio" at the end of this section (open questions pending). Before that: implemented (migration 0055; VC-X-36; open questions 1–9 decided by the owner on 2026-11-01: each as proposed, below; deviations in "As implemented (VC-X-36)" at the end of this section). **Migration 0055** (planned as 0056 after §58E's 0055; 0053 is §59C's, 0054 §59D's): the next free number at implementation, as §59C says; Kysely's Migrator refuses a name sorting before an applied one, so §58E moves to 0056; §59F's 0057 stays. It amends §58D (the flag `LOAN_INTEREST_CAPITALIZED_NOT_IN_BASIS`: when it is raised and when it is dropped), §59B ("Which items count", the adapter `capitalizedSources`, the component's `source`), §56 (one new check on create) and §60 (the stored item component and its fingerprint). §58D's attribution, §58C's placement, signs and per-owner arithmetic, §59B's start, rate, pools and refunds, and the rule for `final` are unchanged.
 
 **Why a section of its own, after §59B:** VC-X-36 is a backlog item of its own, decided by the owner on 2026-11-01 (§58D open question 4, fourth set) and informed by the tax review of the same day (`docs/germany/pruefbericht-2026-11-01.md`, question 23; mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01). §59B keeps its statements and points here where they change. (PR #224 adds §59C and §59D after §59B; this section is numbered §59E so the two do not collide.)
 
@@ -2268,9 +2268,9 @@ Code PR #548 (step 6 of the order in `owner-decisions.md` §9). No migration (00
 6. **Mutations, each turning a test red:** drop the lock; put it after `constructionPeriodCheck`; decide interest by the requested line `LOAN_INTEREST` only; let the record's `/confirm` pass.
 
 
-### Amendment of 2026-12-28: the owner parts of capitalised Loan interest follow the borrowers (VC-X-148, specified: no migration; open questions pending)
+### Amendment of 2026-12-28: the owner parts of capitalised Loan interest follow the borrowers (VC-X-148, decided: no migration)
 
-**Status:** specified, **open questions pending** (below). It is the AfA side of VC-X-146 (`api/taxation.md` §58D, "Amendment of 2026-12-27", question 5 and "As implemented (VC-X-146)" items 6 and 9). Nothing of it is built. Capitalisation of Loan interest stays **excluded for this portfolio** ("Amendment: capitalisation excluded for this portfolio" above), recording stays disabled (`DEPRECIATION_RECORDING_ENABLED`), and AfA stages 2 and 3 stay locked. None of that changes here.
+**Status:** specified and **decided** (Entscheidung des Projektinhabers, 2026-12-28: questions 1–5 as proposed, with additions on 2, 3 and 4 and a required test of `BASIS_MISMATCH`; "Decided" at the end of this amendment). The code PR has its start go, before the go-live, after the G1 code PR (VC-X-146, #655, merged). Not built yet. It is the AfA side of VC-X-146 (`api/taxation.md` §58D, "Amendment of 2026-12-27", question 5 and "As implemented (VC-X-146)" items 6 and 9). Nothing of it is built. Capitalisation of Loan interest stays **excluded for this portfolio** ("Amendment: capitalisation excluded for this portfolio" above), recording stays disabled (`DEPRECIATION_RECORDING_ENABLED`), and AfA stages 2 and 3 stay locked. None of that changes here.
 
 **What it amends:** "What becomes a capitalised source" (the owners' parts of a Loan source) and "The flag's lifecycle" (`BASIS_MISMATCH` from a borrower difference). §58D's attribution to P (P's part of the split) and §59B's start, rate, pools, end and refunds stay unchanged, and so does the rule for `final`. The lock of 2026-12-18 stays as well, along with `DE_CONSTRUCTION_PERIOD_INTEREST@1`, `DE_AFA_BUILDING_LINEAR@1`, `@2` and `DE_AFA_MOVABLE_LINEAR@1`, and their pins.
 
@@ -2312,9 +2312,14 @@ Backlog row VC-X-148 (planned, Entscheidung des Projektinhabers, 2026-12-27, Abe
 2. **Where it is computed.** In `infrastructure/`:
    - `capitalizedLoanInterestOf` also reads the Loan's `borrowerPartyIds` and passes them with the source (`loan.borrowerPartyIds`);
    - `capitalizedItemsOf` applies `borrowerReceivers` to a Loan source's participants, the same function the view uses.
-   Depreciation's code is unchanged and still receives the parts ready-made, so the §59B boundary holds (open question 2).
+   Depreciation's code is unchanged and still receives the parts ready-made, so the §59B boundary holds (open question 2). **The place (decided):** the one computation stays where it is today:
+   - `capitalizedSourcesOf` in `domains/taxation/capitalized-items.ts` applies `borrowerReceivers` from `domains/taxation/loan-letting-end.ts`;
+   - `capitalizedItemsIn` in `infrastructure/postgres/capitalized-items.ts` calls it;
+   - `capitalizedLoanInterestOf` in `infrastructure/postgres/capitalized-loan-interest.ts` reads the borrowers.
+
+   Neither `domains/depreciation` nor `domains/taxation` imports anything of the other for it, and `architecture.test.ts` stays as it is. The code PR names these places.
 3. **No borrower among the owners** on the booking date. The owners' part goes to `NOT_OWNED`, as on the tax side (VC-X-146 rule 7). The component carries `CAPITALIZED_ITEM_NOT_OWNED` (open) with the `NOT_OWNED` basis, and the year is not final (open question 3).
-4. **A borrower who owns nothing of P** receives nothing here. The view's item carries `LOAN_BORROWER_NOT_OWNER` (VC-X-146). The component gets no flag of its own (open question 3).
+4. **A borrower who owns nothing of P** receives nothing here. `LOAN_BORROWER_NOT_OWNER` from VC-X-146 applies alongside, on the view's item, by its own rule (variant 1 of 2026-12-27: only for a borrower who owns none of the PropertyReferences the Loan's set names). So in rule 3's case both flags can stand: `CAPITALIZED_ITEM_NOT_OWNED` on the component and `LOAN_BORROWER_NOT_OWNER` on the item. The component gets no new flag (open question 3).
 5. **The share date stays the booking date.** Today's borrowers apply to every date: there is no dated borrower history before VC-X-149, which is decided for after the go-live.
 6. **The flag.** Where the view's item and the component now agree, `inBuildingBasis` finds `IN_BASIS`. `LOAN_INTEREST_CAPITALIZED_NOT_IN_BASIS` then falls only by §59E's existing lifecycle: the conditions, a component on an `ACTIVE` building, the same basis at both levels. `BASIS_MISMATCH` stays defensive and is never expected.
 7. **Fingerprints.** A component's `parts` change where not every owner is a borrower. So its input fingerprint changes for the years from its first month, and `calculationVersion` is not raised (open question 4). A Loan whose owners are all borrowers keeps every fingerprint.
@@ -2351,7 +2356,9 @@ The setting for 1–3: P has owners A 1/4, B 1/4 and C 1/2. A Loan L names P alo
   - the flag falling where the record and the component allow it;
   - a borrower amend moving the parts (edge case 8);
   - Realm B gets 404.
-- **Fingerprint** (`domains/depreciation/version-fingerprint.test.ts`): parts moved by the borrowers change the input fingerprint. All owners borrowers: the fingerprint is unchanged.
+- **Fingerprint** (`domains/depreciation/version-fingerprint.test.ts`, decided on 4): parts moved by the borrowers change the input fingerprint, while `calculationVersion` stays the same value. All owners borrowers: the fingerprint is unchanged. The test touches neither the AfA stages nor `DEPRECIATION_RECORDING_ENABLED`.
+- **`BASIS_MISMATCH` before and after** (decided): one Loan, two owners A and B with 1/2 each, borrower A alone, P's part 1,000.00. Before the change the view's item gives A 1,000.00 while the component gives A 500.00 and B 500.00, so `inBuildingBasis` is `BASIS_MISMATCH`. After it, both give A 1,000.00 and B nothing, equal to the cent, so the result is `IN_BASIS`. The test asserts both states: the "before" state through mutation 1 or a fixed read without borrowers.
+- **Both flags** (decided on 3): edge case 5 shows `CAPITALIZED_ITEM_NOT_OWNED` on the component and `LOAN_BORROWER_NOT_OWNER` on the view's item together.
 
 #### Mutations (each alone must turn a test red)
 
@@ -2360,6 +2367,8 @@ The setting for 1–3: P has owners A 1/4, B 1/4 and C 1/2. A Loan L names P alo
 3. No borrower among the owners gives the part to every owner instead of `NOT_OWNED`.
 4. The parts are left out of the component fingerprint.
 5. The borrowers are applied to a PropertyReference's own interest split as well.
+6. `calculationVersion` is raised with the moved parts (decided on 4: it stays).
+7. `LOAN_BORROWER_NOT_OWNER` is dropped where `CAPITALIZED_ITEM_NOT_OWNED` stands (decided on 3: both stand).
 
 #### Migration
 
@@ -2369,7 +2378,7 @@ None. The borrowers are read from `loan` (§41.1) in the existing snapshot.
 
 None for users of this portfolio, because capitalised Loan interest is refused here. For the record, in CHANGELOG under "Changed": „Aktivierte Darlehenszinsen: Die AfA-Anteile der Eigentümer folgen den Darlehensnehmern unter ihnen, wie in der Steuersicht.“
 
-#### Open questions (for the owner)
+#### Open questions (decided as proposed, below)
 
 1. **Build it now, or wait?**
    - **Proposal:** decide the spec now, and build the code PR before the go-live as a small PR without a migration. It closes the known `BASIS_MISMATCH` gap between view and AfA, and it changes no figure of the portfolio, where capitalisation is refused. The backlog row's condition „Not before the §59B boundary and the AfA stages allow it“ holds as follows:
@@ -2389,6 +2398,29 @@ None for users of this portfolio, because capitalised Loan interest is refused h
 5. **Rule version.**
    - **Proposal:** none, in place, as VC-X-146 question 1. It is the attribution of an existing amount, not a parameter of an AfA rule.
    - **Alternative:** a new version of a rule that would carry the borrower rule. No AfA rule has a parameter for it today.
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-28)
+
+The owner's words (verbatim):
+
+> Entscheidung des Projektinhabers, 2026-12-28, aktivierte Zinsen (Bauzeitzinsen, §59E) nach der Zurechnung von VC-X-146
+>
+> 1 bis 5 wie vorgeschlagen. Dazu:
+> - Zu 2: Die §59B-Grenze bleibt. Die eine Rechnung liegt dort, wo sie heute liegt; weder domains/depreciation noch domains/taxation importiert dafür etwas vom jeweils anderen. Der PR nennt die Stelle.
+> - Zu 3: Der Anteil geht an NOT_OWNED mit dem bestehenden Hinweis CAPITALIZED_ITEM_NOT_OWNED; der Hinweis LOAN_BORROWER_NOT_OWNER aus VC-X-146 gilt daneben nach seiner Regel (Variante 1 vom 27.12.).
+> - Zu 4: Ein Test belegt, dass sich der Fingerabdruck der Eingangsdaten ändert und die Rechenversion gleich bleibt; die AfA-Stufen und DEPRECIATION_RECORDING_ENABLED bleiben unverändert.
+> - BASIS_MISMATCH: Der PR zeigt im Test den Fall mit einem Darlehensnehmer von zwei Eigentümern, bei dem Steuersicht und AfA vorher auseinanderliefen und nachher zum Cent übereinstimmen.
+>
+> Start-Go für den Code-PR hiermit, vor dem Go-live, nach dem G1-Code-PR (VC-X-146), auf dem er aufbaut.
+
+Per question:
+1. **As proposed:** built before the go-live, after the G1 code PR (VC-X-146, merged in #655). The start go is given.
+2. **As proposed:** the §59B boundary stays. The one computation stays where it is today (rule 2, "The place"), and neither `domains/depreciation` nor `domains/taxation` imports anything of the other for it. The PR names the place.
+3. **As proposed:** the part goes to `NOT_OWNED` with the existing `CAPITALIZED_ITEM_NOT_OWNED`. `LOAN_BORROWER_NOT_OWNER` from VC-X-146 applies alongside by its own rule (variant 1 of 2026-12-27), as rule 4 says.
+4. **As proposed:** a test shows that the input fingerprint changes while `calculationVersion` stays. The AfA stages and `DEPRECIATION_RECORDING_ENABLED` stay unchanged.
+5. **As proposed:** no rule version moves.
+
+**Added by the decision:** the test of `BASIS_MISMATCH` with one borrower of two owners, before and after ("Tests the implementation needs").
 
 #### Decided under standing authorization (nach Vollmacht des Projektinhabers, AGENTS.md §33A, 2026-12-28)
 
