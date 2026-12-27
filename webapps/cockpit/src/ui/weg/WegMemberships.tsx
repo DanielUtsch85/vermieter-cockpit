@@ -21,6 +21,7 @@ import { dayText, MEMBERSHIP_PROBLEM_TEXTS, wegRefusalText, wegStatusLabel } fro
 import { OverlapDetails, type OtherReaders, type WegHrefs } from './WegLinks';
 import { RowPanel } from './WegMembershipActions';
 import { isHouse, referenceOf, unitText, type WegNames } from './names';
+import { useDraftOf } from '../forms/draft-guard';
 
 export interface MembershipCommands {
   readonly create: (body: CreateWegMembershipInputDto, key: string) => Promise<WegMembershipDto>;
@@ -229,6 +230,8 @@ function AddPanel(props: {
   const [tried, setTried] = useState(false);
   const step = useConfirmStep<'add'>();
   const command = useIntentCommand({ run: props.create, newKey: props.newKey, onDone: props.onDone, onRefused: step.close });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: command.answered });
   const checked = checkCreateMembership(form);
   const server = boundFieldErrors(command.refusal?.error, ADD_SERVER);
   const problems = (control: AddControl) =>

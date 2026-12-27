@@ -3,17 +3,18 @@ import { useState, type FormEvent } from 'react';
 import { newIdempotencyKey, type DeClient } from '../../api/client';
 import { ApiError } from '../../api/errors';
 import { listParties } from '../../api/loans';
-import { getTaxYear } from '../../api/tax-years';
+import { getAnschaffungsnaheCheck, getTaxYear } from '../../api/tax-years';
 import { listPropertyReferences } from '../../api/transactions';
 import { berlinToday } from '../../financing/figure-params';
 import { navigate } from '../../navigation';
 import { realmKey } from '../../query';
-import { AREAS, areaPath, OWNER_PARAM, taxYearPath } from '../../routing';
+import { AREAS, areaPath, OWNER_PARAM, taxCheckPath, taxYearPath } from '../../routing';
 import { Link } from '../Link';
 import { PageTitle } from '../PageTitle';
 import { LoadingState, ReadProblem, buttonClass } from '../states';
 import { inputClass } from '../forms/input-class';
 import { transactionKeys } from '../transactions/TransactionsArea';
+import { AnschaffungsnaheCheckPage } from './AnschaffungsnaheCheck';
 import type { TaxCommands } from './tax-commands';
 import { TaxYearPage, type ViewNames } from './TaxYearView';
 
@@ -21,13 +22,15 @@ import { TaxYearPage, type ViewNames } from './TaxYearView';
  * „Steuern“, code PRs 1 and 2 (taxation.md amendment of 2026-12-25, VC-X-131; ui-guide.md §6.13): the choice of a property and
  * a year at `…/steuern`, and the tax-year view at `…/steuern/<propertyReferenceId>/<year>` (property level) or with
  * `?eigentuemer=<partyId>` (owner level), one `GET …/tax-years/{year}` per view (rule 2). Code PR 2: classifying an item
- * and acknowledging a change (rules 7 and 8, `ClassifyItem.tsx`, `Acknowledgements.tsx`). No menu entry until code PR 3
- * (rule 1); no 15 % check here (code PR 3), never the AfA.
+ * and acknowledging a change (rules 7 and 8, `ClassifyItem.tsx`, `Acknowledgements.tsx`). Code PR 3: the 15 % check of
+ * an Acquisition at `…/steuern/erwerbe/<acquisitionId>`, one `GET …/anschaffungsnahe-herstellungskosten` (rule 9,
+ * `AnschaffungsnaheCheck.tsx`), reached from the view's `acquisitions`, and the menu entry (rule 1). Never the AfA.
  */
 
 export const taxKeys = {
   view: (realmId: string, epoch: number, propertyId: string, year: number, ownerPartyId: string | null) =>
     realmKey(realmId, epoch, 'steuern', 'view', propertyId, year, ownerPartyId ?? ''),
+  check: (realmId: string, epoch: number, acquisitionId: string) => realmKey(realmId, epoch, 'steuern', 'check', acquisitionId),
 };
 
 const area = AREAS.find((candidate) => candidate.id === 'steuern');
@@ -72,8 +75,17 @@ function readYear(text: string): number | undefined {
   return year < MIN_YEAR || year > MAX_YEAR ? undefined : year;
 }
 
-export function TaxesArea(props: AreaProps & { readonly propertyReferenceId: string | undefined; readonly year: number | undefined; readonly search: string }) {
+export function TaxesArea(
+  props: AreaProps & {
+    readonly propertyReferenceId: string | undefined;
+    readonly year: number | undefined;
+    readonly search: string;
+    /** Code PR 3: the Acquisition of the 15 % check (`…/steuern/erwerbe/<acquisitionId>`). */
+    readonly acquisitionId?: string | undefined;
+  },
+) {
   const names = useNames(props);
+  if (props.acquisitionId !== undefined) return <CheckPart key={props.acquisitionId} {...props} acquisitionId={props.acquisitionId} names={names} />;
   if (props.propertyReferenceId === undefined || props.year === undefined) return <ChoicePage {...props} names={names} />;
   const owner = new URLSearchParams(props.search).get(OWNER_PARAM);
   if (owner !== null && !RESOURCE_ID.test(owner)) return <NotFound realmId={props.realmId} />;
@@ -272,7 +284,48 @@ function ViewPart(
             names={names}
             realmId={realmId}
             commands={commands}
-            hrefs={{ owner: (partyId) => taxYearPath(realmId, propertyReferenceId, year, partyId) }}
+            hrefs={{
+              owner: (partyId) => taxYearPath(realmId, propertyReferenceId, year, partyId),
+              check: (acquisitionId) => taxCheckPath(realmId, acquisitionId),
+            }}
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Rule 9: the 15 % check of an Acquisition, one read; a refusal as in every area (`ReadProblem`). */
+function CheckPart(props: AreaProps & { readonly acquisitionId: string; readonly names: ReturnType<typeof useNames> }) {
+  const { client, realmId, epoch, acquisitionId } = props;
+  const check = useQuery({
+    queryKey: taxKeys.check(realmId, epoch, acquisitionId),
+    queryFn: ({ signal }) => getAnschaffungsnaheCheck(client, acquisitionId, signal),
+  });
+  const queryClient = useQueryClient();
+  const commands = (propertyReferenceId: string): TaxCommands => ({
+    client,
+    realmId,
+    epoch,
+    propertyReferenceId,
+    // No year here: only the acknowledgements of a year read it, and the check has none.
+    year: 0,
+    parties: props.names.parties,
+    newKey: props.newKey ?? newIdempotencyKey,
+    settle: () => void queryClient.invalidateQueries({ queryKey: realmKey(realmId, epoch, 'steuern') }),
+  });
+  return (
+    <>
+      <PageTitle title="15 %-Prüfung" />
+      <div className="flex flex-col gap-4">
+        {check.status === 'pending' && <LoadingState label="15 %-Prüfung wird geladen …" />}
+        {check.status === 'error' && <ReadProblem error={check.error} onRetry={() => void check.refetch()} />}
+        {check.status === 'success' && (
+          <AnschaffungsnaheCheckPage
+            check={check.data}
+            realmId={realmId}
+            propertyName={props.names.property(check.data.propertyReferenceId)}
+            commands={commands(check.data.propertyReferenceId)}
           />
         )}
       </div>

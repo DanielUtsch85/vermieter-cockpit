@@ -50,9 +50,15 @@ describe('an expired token in the middle of a step: the sign-in, then the same U
     backend().expireSession();
     click('Aufteilung speichern');
     expect(await screen.findByText(EXPIRED)).toBeTruthy();
-    // The sign-in page takes the content's place; the URL stays, nothing of the booking is shown.
+    // The sign-in lies over the page (§47.3 rule 5); the URL stays, nothing of the booking is visible: the page is
+    // hidden, inert and aria-hidden, its heading and amounts out of sight.
     expect(here()).toBe(url);
     expect(screen.queryByRole('heading', { name: /Buchung vom/ })).toBeNull();
+    const page = control('split-0-amount').closest('[hidden]');
+    expect(page).not.toBeNull();
+    expect(page?.hasAttribute('inert')).toBe(true);
+    expect(page?.getAttribute('aria-hidden')).toBe('true');
+    expect(screen.getByRole('dialog', { name: 'Anmelden' }).closest('[hidden]')).toBeNull();
     expect([t.version, t.splits.length, t.status]).toEqual([1, 0, 'IMPORTED']);
     const refused = requests(backend(), 'PUT', /\/splits$/);
     expect(refused).toHaveLength(1);
@@ -65,7 +71,9 @@ describe('an expired token in the middle of a step: the sign-in, then the same U
     expect(reread?.headers.get('organizationid')).toBe(REALM_A);
     await settle();
     expect(requests(backend(), 'PUT', /\/splits$/)).toHaveLength(1);
-    await splitRent(PROPERTY);
+    // The draft is still there (same account); saved by the user's click, with the draft's start version.
+    expect(control('split-1-amount').value).toBe('150,00');
+    click('Aufteilung speichern');
     await findSaved(/Aufteilung gespeichert \(Status/, 2);
     expect(requests(backend(), 'PUT', /\/splits$/).map((s) => s.headers.get('if-match'))).toEqual(['"1"', '"1"']);
     expect(t.splits).toHaveLength(2);

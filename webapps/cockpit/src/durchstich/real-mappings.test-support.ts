@@ -151,6 +151,8 @@ export interface RealMappings {
     readonly link: Schema;
     /** `POST /loans`, `POST /loans/{id}/terms`, `POST /loans/{id}/allocations` (Issue #409). */
     readonly createLoan: Schema;
+    /** `POST /loans/{id}/amend` (step F4; §47.3 rule 6 in `durchstich-entwurf.test.tsx`). */
+    readonly amendLoan: Schema;
     readonly createTerms: Schema;
     readonly createAllocation: Schema;
     /** `POST /loans/{id}/balance-statements` (§41.6, step F2). */
@@ -199,7 +201,7 @@ export async function loadRealMappings(): Promise<RealMappings> {
   }>('api/rent-reconciliations.ts');
   const accounts = await load<{ toDto: RealMappings['account']; createBody: Schema }>('api/financial-accounts.ts');
   const references = await load<{ toDto: RealMappings['propertyReference']; linkBody: Schema }>('api/property-references.ts');
-  const loans = await load<{ toDto: RealMappings['loan']; createBody: Schema }>('api/loans.ts');
+  const loans = await load<{ toDto: RealMappings['loan']; createBody: Schema; amendBody: Schema }>('api/loans.ts');
   const loanTerms = await load<{ toDto: RealMappings['loanTerms']; createBody: Schema }>('api/loan-terms.ts');
   const allocations = await load<{ toDto: RealMappings['allocationSet']; createBody: Schema }>('api/loan-allocations.ts');
   const parties = await load<{ toDto: RealMappings['party']; createBody: Schema }>('api/parties.ts');
@@ -264,6 +266,7 @@ export async function loadRealMappings(): Promise<RealMappings> {
       createAccount: accounts.createBody,
       link: references.linkBody,
       createLoan: loans.createBody,
+      amendLoan: loans.amendBody,
       createTerms: loanTerms.createBody,
       createAllocation: allocations.createBody,
       createStatement: debt.createBody,

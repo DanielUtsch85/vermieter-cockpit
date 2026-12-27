@@ -5,6 +5,7 @@ import { DateText, MoneyText } from '../format';
 import { IdText } from '../IdText';
 import { Link } from '../Link';
 import { ClassifyItem } from './ClassifyItem';
+import { hinweisOf } from './Hinweise';
 import { dateSourceText, detailKeyText, flagSentence, flagText, originText, reviewStateText, sourceTypeText, treatmentText } from './tax-labels';
 
 /**
@@ -68,11 +69,15 @@ function loanIdOf(details: unknown): string | undefined {
 export function FlagEntry({ flag, realmId }: { readonly flag: TaxFlagDto & { readonly level?: string }; readonly realmId?: string }) {
   const text = flagText(flag.code);
   const sentence = flagSentence(flag.code);
+  // VC-X-131 code PR 3 (rules 6 and 9): the §6.11 text where it applies, with the code; its details stay shown as given.
+  const hinweis = realmId === undefined ? undefined : hinweisOf(flag, realmId);
   const loanId = flag.code === TO_VERIFY && realmId !== undefined ? loanIdOf(flag.details) : undefined;
   return (
     <li className="flex flex-col gap-1">
       <p>
-        {text === undefined ? (
+        {hinweis !== undefined ? (
+          <code className="font-mono text-label text-muted">{flag.code}</code>
+        ) : text === undefined ? (
           <>
             <IdText id={flag.code} /> <span>Hinweis von DE</span>
           </>
@@ -85,6 +90,7 @@ export function FlagEntry({ flag, realmId }: { readonly flag: TaxFlagDto & { rea
         {flag.level === 'INFORMATIVE' && <span className="text-label"> (Information)</span>}
       </p>
       {sentence !== undefined && <p>{sentence}</p>}
+      {hinweis !== undefined && <div className="flex flex-col gap-1">{hinweis}</div>}
       <FlagDetails code={flag.code} details={flag.details} />
       {loanId !== undefined && realmId !== undefined && (
         <Link href={loanPath(realmId, loanId, 'zuordnung')}>Zur steuerlichen Bestätigung der Zuordnung in „Finanzierung“</Link>

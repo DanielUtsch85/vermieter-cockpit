@@ -16,6 +16,7 @@ import { entryStatusLabel, intervalText, loanStatusLabel, rateText, repaymentMod
 import { VoidAction } from '../forms/command-parts';
 import { laterIdOf } from './later-id';
 import { boundFieldErrors, CommandRefusal, DataRow, FormField, NO_ENTRY, OptionalText, useIntentCommand } from '../forms/form-parts';
+import { useDraftOf } from '../forms/draft-guard';
 
 type Control =
   'validFrom' | 'rate' | 'model' | 'payment' | 'interval' | 'firstPayment' | 'atStart' | 'fixedRateUntil' | 'initialRate' | 'specialLimit' | 'notes';
@@ -246,6 +247,8 @@ function TermsFormView(props: {
     },
     onRefused: step.close,
   });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: command.answered });
   const checked = checkTerms(form, props.followUp);
   const server = boundFieldErrors(command.refusal?.error, SERVER_FIELDS);
   const problems = (control: Control) =>

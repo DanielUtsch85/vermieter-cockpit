@@ -10,6 +10,7 @@ import { MANUAL_ONLY } from './rent-labels';
 import { ReconciliationLink, TenantText, TermText } from './RentParts';
 import { Link } from '../Link';
 import { useCommand } from '../forms/use-command';
+import { useDraftOf } from '../forms/draft-guard';
 
 const WINDOW_TEXTS: Readonly<Record<WindowProblem, string>> = {
   FROM_INVALID: 'Bitte den ersten Monat angeben (JJJJ-MM).',
@@ -109,6 +110,8 @@ export function SuggestForm(props: {
   const [tried, setTried] = useState(false);
   const answer = useRef<HTMLDivElement>(null);
   const command = useCommand<'suggest', SuggestResultDto>({ onDone: () => props.onSuggested() });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf({ from, to }, { answered: command.stage.kind === 'done' ? command.stage : undefined });
   const { stage } = command;
   useEffect(() => {
     if (stage.kind === 'refused' || stage.kind === 'done') answer.current?.focus();

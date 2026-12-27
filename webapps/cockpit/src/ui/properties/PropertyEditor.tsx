@@ -26,6 +26,7 @@ import {
 import { describeFieldError } from '../error-text';
 import { buttonClass, ErrorState, isRetryable, LoadingState, Notice, ReadProblem, secondaryButtonClass } from '../states';
 import { transactionKeys } from '../transactions/TransactionsArea';
+import { useDraft, useDraftOf } from '../forms/draft-guard';
 
 /** The sentence of #455 answer 4 for a house (§37.11 rule 6); the same stands in `betrieb.md`. */
 export const HOUSE_IN_MRE_SENTENCE = 'In der MRE-Oberfläche nicht speichern: Sie kennt die Art „Haus“ nicht und setzt sie zurück.';
@@ -120,6 +121,9 @@ function PropertyForm(props: {
   const [sending, setSending] = useState(false);
   const [unchanged, setUnchanged] = useState(false);
   const [refusal, setRefusal] = useState<{ readonly error: unknown; readonly retry: boolean } | undefined>(undefined);
+  // mre-integration.md §47.3 rule 1: the form's changed inputs, or its request on the way, are the page's draft.
+  useDraftOf(values);
+  useDraft(sending);
   const intent = useRef<Intent | undefined>(undefined);
   const inFlight = useRef(false);
   const mounted = useRef(true);

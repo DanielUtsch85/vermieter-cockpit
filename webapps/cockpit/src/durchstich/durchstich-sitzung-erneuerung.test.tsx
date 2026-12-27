@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PROPERTY, REALM_A } from '../transactions/fixtures.test-support';
 import { findSaved } from '../ui/technical.test-support';
@@ -9,8 +9,9 @@ import { act, click, control, CORRECT_NOW, openApp, requests, splitRent, type, u
 /**
  * Issue #366 (Entscheidung des Projektinhabers, 2026-11-16): the background renewal of the session against the whole App
  * and the fake backend, whose MRE side lets the 30 s access token and the 600 s refresh cookie run out on the fake clock.
- * The draft tests pin what happens today to an unsaved draft when the session runs out (it is lost: the sign-in page
- * takes the page's place, and after the sign-in the form is empty), and that the renewal prevents exactly that.
+ * The draft tests pin what happens to an unsaved draft when the session runs out: since VC-X-140 (mre-integration.md
+ * §47.3 rule 5) the sign-in lies over the hidden page, and after the sign-in with the same account the draft is still
+ * there and nothing was sent by itself; with the renewal the session does not run out at all.
  */
 
 const backend = useDurchstich();
@@ -57,7 +58,7 @@ async function openCorrectionDraft(keepAlive: boolean) {
 }
 
 describe('an unsaved draft and the end of the session (Entscheidung des Projektinhabers, 2026-11-16)', () => {
-  it('today, without the background renewal: a split draft left for 11 minutes is lost; sign-in page on save, same URL, nothing sent, the form empty after the sign-in', async () => {
+  it('without the background renewal: a split draft left for 11 minutes outlasts the expiry; the sign-in over the hidden page, nothing sent, the draft kept after the sign-in', async () => {
     const { t, url } = await openSplitDraft(false);
     await idle(11 * MINUTE);
     // Only the refresh of the start: nothing renewed the 600 s refresh cookie.
@@ -66,19 +67,24 @@ describe('an unsaved draft and the end of the session (Entscheidung des Projekti
     expect(await screen.findByText(EXPIRED)).toBeTruthy();
     expect(here()).toBe(url);
     // The 30 s token had run out, so the session renewed it before sending: the refresh was refused (403) and the
-    // split was never sent. The draft lived only in the page, which the sign-in page replaced.
+    // split was never sent. The page stays mounted under the sign-in, hidden (§47.3 rule 5).
     expect(backend().counters.refreshes).toBe(2);
     expect(requests(backend(), 'PUT', /\/splits$/)).toHaveLength(0);
     expect(screen.queryByRole('heading', { name: /Buchung vom/ })).toBeNull();
-    expect(document.getElementById('split-0-amount')).toBeNull();
+    expect(control('split-0-amount').closest('[hidden]')).not.toBeNull();
     signInAgain();
     await screen.findByRole('heading', { name: /Buchung vom/ });
     expect(here()).toBe(url);
-    await waitFor(() => control('split-0-amount'));
-    // The form as it opens for an unsplit booking (the whole amount, no category), not the draft (700,00 Kaltmiete).
-    expect([control('split-0-category').value, control('split-0-amount').value]).toEqual(['', '850,00']);
-    expect(document.getElementById('split-1-amount')).toBeNull();
+    // The draft as typed (700,00 Kaltmiete, 150,00 Nebenkosten), not the form as it opens for an unsplit booking.
+    expect([control('split-0-category').value, control('split-0-amount').value]).toEqual(['RENT_BASE', '700,00']);
+    expect(control('split-1-amount').value).toBe('150,00');
+    expect(requests(backend(), 'PUT', /\/splits$/)).toHaveLength(0);
     expect([t.version, t.splits.length, t.status]).toEqual([1, 0, 'IMPORTED']);
+    // Saved once by the user's click, with the If-Match of the draft's start version (rule 6).
+    click('Aufteilung speichern');
+    await findSaved(/Aufteilung gespeichert \(Status/, 2);
+    expect(requests(backend(), 'PUT', /\/splits$/).map((s) => s.headers.get('if-match'))).toEqual(['"1"']);
+    expect(t.splits).toHaveLength(2);
   });
 
   it('with the background renewal and an input within 30 minutes: the same split draft survives the 11 minutes and is saved once', async () => {
@@ -102,7 +108,7 @@ describe('an unsaved draft and the end of the session (Entscheidung des Projekti
     expect(backend().counters.signIns).toBe(0);
   });
 
-  it('today, without the background renewal: a correction draft left for 11 minutes is lost; nothing corrected, after the sign-in the form is closed and empty', async () => {
+  it('without the background renewal: a correction draft left for 11 minutes outlasts the expiry; nothing corrected by itself, the form still filled after the sign-in', async () => {
     const { t, url } = await openCorrectionDraft(false);
     await idle(11 * MINUTE);
     click('Korrektur ausführen');
@@ -111,10 +117,16 @@ describe('an unsaved draft and the end of the session (Entscheidung des Projekti
     expect(here()).toBe(url);
     expect(requests(backend(), 'POST', `/api/v1/transactions/${t.id}/correct`)).toHaveLength(0);
     signInAgain();
-    fireEvent.click(await screen.findByRole('button', { name: 'Korrektur erfassen' }));
-    expect(control('korrektur-reason').value).toBe('');
+    await screen.findByRole('button', { name: 'Korrektur ausführen' });
+    expect(control('korrektur-reason').value).toBe('Verwendungszweck falsch erfasst');
+    expect(control('korrektur-description').value).toBe('Miete Oktober Testwohnung (korrigiert)');
+    expect(requests(backend(), 'POST', `/api/v1/transactions/${t.id}/correct`)).toHaveLength(0);
     expect(t.status).toBe('CONFIRMED');
-    expect([...backend().transactions.values()].filter((x) => x.correctionOfTransactionId === t.id)).toHaveLength(0);
+    click('Korrektur ausführen');
+    click(CORRECT_NOW);
+    await screen.findByRole('heading', { name: 'Korrektur ausgeführt' });
+    expect(requests(backend(), 'POST', `/api/v1/transactions/${t.id}/correct`)).toHaveLength(1);
+    expect(t.status).toBe('CORRECTED');
   });
 
   it('with the background renewal and an input within 30 minutes: the same correction draft survives and is carried out once', async () => {

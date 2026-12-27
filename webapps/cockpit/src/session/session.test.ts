@@ -35,7 +35,7 @@ describe('session start: reuse of the MRE session (§47.2 point 1)', () => {
   it('a refresh cookie gives a session without sign-in', async () => {
     const { session, calls } = setup(json(200, { accessToken: token(1) }));
     await session.start();
-    expect(session.getState()).toEqual({ status: 'signedIn', email: 'admin1@example.com', epoch: 0, renewedAt: undefined });
+    expect(session.getState()).toEqual({ status: 'signedIn', email: 'admin1@example.com', epoch: 0, account: 0, renewedAt: undefined });
     expect(calls[0]).toMatchObject({ url: '/api/v2/authenticator/landlord/refreshtoken', method: 'POST', credentials: 'same-origin' });
     expect(calls[0]?.headers.has('authorization')).toBe(false);
   });

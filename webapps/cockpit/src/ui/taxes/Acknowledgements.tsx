@@ -12,6 +12,8 @@ import { realmKey } from '../../query';
 import { checkReason } from '../../rent/reconciliation-rules';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
 import { ReasonField } from '../forms/command-parts';
+import { useDraftBase } from '../forms/draft-base';
+import { useDraftOf } from '../forms/draft-guard';
 import { CommandRefusal, useIntentCommand } from '../forms/form-parts';
 import { IdText } from '../IdText';
 import { buttonClass, LoadingState, ReadProblem, secondaryButtonClass } from '../states';
@@ -26,6 +28,7 @@ import {
   useTaxCommands,
   type TaxCommands,
 } from './tax-commands';
+import { changeKindText } from './tax-labels';
 import type { TaxFlagDto } from './TaxItems';
 
 /**
@@ -103,6 +106,18 @@ const movedText = (moved: MovedItem) =>
     ? `Anteil von ${partText(moved.partBefore)} auf ${partText(moved.partAfter)}`
     : `von ${yearText(moved.yearBefore)} nach ${yearText(moved.yearAfter)}`;
 
+/** A change's kind in German words with its code (code PR 3), else its code alone. */
+function KindText({ kind }: { readonly kind: string }) {
+  const words = changeKindText(kind);
+  return words === undefined ? (
+    <code className="font-mono">{kind}</code>
+  ) : (
+    <>
+      {words} <code className="font-mono text-label text-muted">({kind})</code>
+    </>
+  );
+}
+
 /** An acknowledgeable year flag: its code with „Hinweis von DE“ (rule 6), then each change. */
 export function ChangeFlag({ flag, entries }: { readonly flag: TaxFlagDto; readonly entries: readonly ChangeEntry[] }) {
   const commands = useTaxCommands();
@@ -115,7 +130,7 @@ export function ChangeFlag({ flag, entries }: { readonly flag: TaxFlagDto; reado
         {entries.map((entry) => (
           <li key={`${entry.auditRecordId}-${entry.kind ?? ''}`} className="rounded-card border border-border bg-surface p-3">
             <p>
-              Art <code className="font-mono">{entry.kind ?? flag.code}</code>, aufgezeichnet am {dayOf(entry.amendedAt ?? entry.recordedAt ?? entry.alignedAt)}
+              Art <KindText kind={entry.kind ?? flag.code} />, aufgezeichnet am {dayOf(entry.amendedAt ?? entry.recordedAt ?? entry.alignedAt)}
             </p>
             {(entry.items ?? []).length === 0 ? (
               <p className="text-label text-muted">verschiebt keinen Posten</p>
@@ -144,7 +159,11 @@ export function ChangeFlag({ flag, entries }: { readonly flag: TaxFlagDto; reado
 }
 
 /** „Zur Kenntnis nehmen“: the entry's own `auditRecordId`, `kind` and `changeFingerprint`, a reason, one key per intent. */
-function AcknowledgeForm({ entry, commands }: { readonly entry: ChangeEntry; readonly commands: TaxCommands }) {
+function AcknowledgeForm(props: { readonly entry: ChangeEntry; readonly commands: TaxCommands }) {
+  const { commands } = props;
+  // §47.3 rule 6: while the reason is a draft, the entry and its fingerprint stay those the draft began on.
+  const base = useDraftBase(props.entry, props.entry.changeFingerprint);
+  const entry = base.value;
   const id = `kenntnis-${entry.auditRecordId}-${entry.kind ?? ''}`;
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -163,9 +182,12 @@ function AcknowledgeForm({ entry, commands }: { readonly entry: ChangeEntry; rea
     // Every refusal reads the view again; a `412 ATTRIBUTION_CHANGE_DIFFERS` keeps the reason (the draft).
     onRefused: () => {
       step.close();
+      base.follow();
       commands.settle();
     },
   });
+  // §47.3 rule 1: the reason, changed while the form is open, is the page's draft.
+  useDraftOf(reason, { answered: command.answered, active: open });
   const trimmed = reason.trim();
   const body: CreateAcknowledgementInputDto = {
     auditRecordId: entry.auditRecordId,
@@ -187,7 +209,7 @@ function AcknowledgeForm({ entry, commands }: { readonly entry: ChangeEntry; rea
       />
     );
   if (!open) {
-    return (
+    return base.provide(
       <div className="mt-2 flex flex-col gap-2">
         {refusal}
         <div>
@@ -195,10 +217,10 @@ function AcknowledgeForm({ entry, commands }: { readonly entry: ChangeEntry; rea
             Zur Kenntnis nehmen
           </button>
         </div>
-      </div>
+      </div>,
     );
   }
-  return (
+  return base.provide(
     <div className="mt-2 flex flex-col gap-2">
       {refusal}
       <fieldset disabled={step.asking !== undefined || command.sending} className="flex min-w-0 flex-col gap-2">
@@ -245,7 +267,7 @@ function AcknowledgeForm({ entry, commands }: { readonly entry: ChangeEntry; rea
           </button>
         </div>
       )}
-    </div>
+    </div>,
   );
 }
 
@@ -283,7 +305,7 @@ function ListPart({ commands }: { readonly commands: TaxCommands }) {
       {list.data.map((a) => (
         <li key={a.acknowledgementId} className="rounded-card border border-border bg-surface p-3">
           <p>
-            Art <code className="font-mono">{a.change.kind}</code>
+            Art <KindText kind={a.change.kind} />
             {`, zur Kenntnis genommen am ${dayOf(a.acknowledgedAt)}: ${a.reason}`}
           </p>
           {a.status === 'ACTIVE' ? (
@@ -298,7 +320,11 @@ function ListPart({ commands }: { readonly commands: TaxCommands }) {
 }
 
 /** „Zurücknehmen“: the acknowledgement's `version` as `If-Match`, a required reason; the change is open again after. */
-function Withdraw({ acknowledgement, commands }: { readonly acknowledgement: TaxYearAcknowledgementDto; readonly commands: TaxCommands }) {
+function Withdraw(props: { readonly acknowledgement: TaxYearAcknowledgementDto; readonly commands: TaxCommands }) {
+  const { commands } = props;
+  // §47.3 rule 6: while the reason is a draft, the acknowledgement and its version stay those the draft began on.
+  const base = useDraftBase(props.acknowledgement, String(props.acknowledgement.version));
+  const acknowledgement = base.value;
   const id = `kenntnis-${acknowledgement.acknowledgementId}-zurueck`;
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -313,10 +339,11 @@ function Withdraw({ acknowledgement, commands }: { readonly acknowledgement: Tax
       setTried(false);
     },
   });
+  useDraftOf(reason, { answered: command.stage.kind === 'done' ? command.stage : undefined, active: open });
   const trimmed = reason.trim();
   const answer = <TaxCommandAnswer stage={command.stage} what="Nicht zurückgenommen" staleText={ACKNOWLEDGEMENT_CHANGED} />;
   if (!open) {
-    return (
+    return base.provide(
       <div className="mt-2 flex flex-col gap-2">
         {answer}
         <div>
@@ -324,10 +351,10 @@ function Withdraw({ acknowledgement, commands }: { readonly acknowledgement: Tax
             Zurücknehmen
           </button>
         </div>
-      </div>
+      </div>,
     );
   }
-  return (
+  return base.provide(
     <div className="mt-2 flex flex-col gap-2">
       {answer}
       <ReasonField id={`${id}-grund`} value={reason} tried={tried} onChange={setReason} />
@@ -364,6 +391,6 @@ function Withdraw({ acknowledgement, commands }: { readonly acknowledgement: Tax
           </button>
         </div>
       )}
-    </div>
+    </div>,
   );
 }

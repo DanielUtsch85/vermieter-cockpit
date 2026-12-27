@@ -6,6 +6,7 @@ import { secondaryButtonClass } from '../states';
 import { inputClass } from '../forms/input-class';
 import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from '../forms/form-parts';
 import { financingRefusalText } from './financing-labels';
+import { useDraftOf } from '../forms/draft-guard';
 
 /**
  * „Person anlegen“ inside „Darlehen anlegen“ (Issue #409; Entscheidung des Projektinhabers, 2026-12-06: „Person anlegen:
@@ -54,6 +55,8 @@ export function PartyCreatePanel(props: {
   const [tried, setTried] = useState(false);
   const step = useConfirmStep<'create'>();
   const command = useIntentCommand({ run: props.create, newKey: props.newKey, onDone: props.onCreated, onRefused: step.close });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: command.answered });
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const checked = checkParty(form);

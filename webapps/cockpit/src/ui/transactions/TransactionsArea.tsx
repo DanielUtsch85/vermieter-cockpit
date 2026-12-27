@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { WithDraftBase } from '../forms/draft-base';
 import { useState } from 'react';
-import type { DeClient } from '../../api/client';
+import { ifMatchForVersion, type DeClient } from '../../api/client';
 import {
   confirmTransaction,
   correctTransaction,
@@ -344,33 +345,48 @@ function TransactionDetailPage(props: {
         />
       )}
       {correctionShown && doneHere !== 'reversed' && first !== undefined && (
-        <CorrectionForm
-          realmId={props.realmId}
-          transaction={first.transaction}
-          etag={first.etag}
-          stale={stale}
-          references={withLoans}
-          correct={(body, ifMatch, key) => correctTransaction(props.client, props.transactionId, body, ifMatch, key)}
-          onCorrected={() => {
-            setDoneHere('corrected');
-            invalidate();
-          }}
-          reload={() => void read.refetch()}
-        />
+        // §47.3 rule 6: while a draft is open, the booking and the If-Match it started from, not a read in between.
+        <WithDraftBase value={first.transaction} ifMatch={first.etag ?? ifMatchForVersion(first.transaction.version)}>
+          {(transaction, ifMatch, follow) => (
+            <CorrectionForm
+              realmId={props.realmId}
+              transaction={transaction}
+              etag={ifMatch}
+              stale={stale}
+              references={withLoans}
+              correct={(body, sentIfMatch, key) => correctTransaction(props.client, props.transactionId, body, sentIfMatch, key)}
+              onCorrected={() => {
+                setDoneHere('corrected');
+                invalidate();
+              }}
+              reload={() => {
+                follow();
+                void read.refetch();
+              }}
+            />
+          )}
+        </WithDraftBase>
       )}
       {correctionShown && doneHere !== 'corrected' && first !== undefined && (
-        <ReverseForm
-          realmId={props.realmId}
-          transaction={first.transaction}
-          etag={first.etag}
-          stale={stale}
-          reverse={(body, ifMatch, key) => reverseTransaction(props.client, props.transactionId, body, ifMatch, key)}
-          onReversed={() => {
-            setDoneHere('reversed');
-            invalidate();
-          }}
-          reload={() => void read.refetch()}
-        />
+        <WithDraftBase value={first.transaction} ifMatch={first.etag ?? ifMatchForVersion(first.transaction.version)}>
+          {(transaction, ifMatch, follow) => (
+            <ReverseForm
+              realmId={props.realmId}
+              transaction={transaction}
+              etag={ifMatch}
+              stale={stale}
+              reverse={(body, sentIfMatch, key) => reverseTransaction(props.client, props.transactionId, body, sentIfMatch, key)}
+              onReversed={() => {
+                setDoneHere('reversed');
+                invalidate();
+              }}
+              reload={() => {
+                follow();
+                void read.refetch();
+              }}
+            />
+          )}
+        </WithDraftBase>
       )}
     </WegUnitsContext.Provider>
   );

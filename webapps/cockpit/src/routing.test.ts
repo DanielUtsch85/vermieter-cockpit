@@ -49,7 +49,7 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
     }
   });
 
-  it('the navigation is the overview, the three P0 areas, „Mieter“ and „Objekte“ after „Mieten“ (§37.10), Finanzierung, the first P1 area, done with F1 (ui-guide.md §3.1, #409), „Kautionen“ (VC-X-125 rule 1), „WEG“ (VC-X-127 rule 1, code PR 3) and „Erwerbe“ (VC-X-128 rule 1, code PR 3); „Mietabgleich“ is „Mieten“ (§37.10); „Steuern“ not yet (VC-X-131 rule 1)', () => {
+  it('the navigation is the overview, the three P0 areas, „Mieter“ and „Objekte“ after „Mieten“ (§37.10), Finanzierung, the first P1 area, done with F1 (ui-guide.md §3.1, #409), „Kautionen“ (VC-X-125 rule 1), „WEG“ (VC-X-127 rule 1, code PR 3) and „Erwerbe“ (VC-X-128 rule 1, code PR 3) and „Steuern“ (VC-X-131 rule 1, code PR 3); „Mietabgleich“ is „Mieten“ (§37.10)', () => {
     expect(MENU_AREAS.map((area) => area.label)).toEqual([
       'Übersicht',
       'Buchungen',
@@ -61,6 +61,7 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
       'Kautionen',
       'WEG',
       'Erwerbe',
+      'Steuern',
     ]);
     expect(MENU_AREAS.map((area) => area.segment)).toEqual([
       '',
@@ -73,9 +74,10 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
       'kautionen',
       'weg',
       'erwerbe',
+      'steuern',
     ]);
-    // VC-X-131 rule 1: „Steuern“ answers its paths but has no menu entry until its code PR 3.
-    expect(MENU_AREAS).toEqual(AREAS.filter((area) => area.id !== 'steuern'));
+    // VC-X-131 rule 1: no area is hidden since „Steuern“ code PR 3.
+    expect(MENU_AREAS).toEqual(AREAS);
   });
 
   it('„Kautionen“ comes after „Finanzierung“, answers its paths and is in the menu since its second code PR, naming what it offers (VC-X-125 rule 1, decided question 1)', () => {
@@ -112,7 +114,7 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
     expect(AREAS.at(-3)?.id).toBe('weg');
     expect(weg?.label).toBe('WEG');
     expect(weg?.menu).toBeUndefined();
-    expect(MENU_AREAS.at(-2)?.id).toBe('weg');
+    expect(MENU_AREAS.at(-3)?.id).toBe('weg');
     expect(weg?.available).toBe(
       'WEGs, Mitgliedschaften, Wirtschaftspläne, Jahresabrechnungen mit Abgleich und Sonderumlagen erfassen, lesen, korrigieren, ungültig setzen und in Buchungen zuordnen',
     );
@@ -160,7 +162,7 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
     expect(AREAS.at(-2)?.id).toBe('erwerbe');
     expect(erwerbe?.label).toBe('Erwerbe');
     expect(erwerbe?.menu).toBeUndefined();
-    expect(MENU_AREAS.at(-1)?.id).toBe('erwerbe');
+    expect(MENU_AREAS.at(-2)?.id).toBe('erwerbe');
     expect(erwerbe?.available).toBe(
       'Erwerbe anlegen, bestätigen und stornieren, Übergang und Eigentumswechsel erfassen, Kosten und Zahlungen verknüpfen, Boden-/Gebäudeaufteilung erfassen und die Verteilung je Eigentümer lesen',
     );

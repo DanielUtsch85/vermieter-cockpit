@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { envelope, json, type Call } from '../../api/fetch.test-support';
 import { taxYearPath } from '../../routing';
@@ -25,6 +25,8 @@ import {
 } from '../../taxes/fixtures.test-support';
 import { REALM_A } from '../../transactions/fixtures.test-support';
 import { settle } from '../financing/financing.test-support';
+import { DraftQuestion } from '../forms/DraftQuestion';
+import { Link } from '../Link';
 import { API_ONLY_TEXT } from './ClassifyItem';
 import { pageText, steuernArea } from './taxes.test-support';
 
@@ -350,5 +352,27 @@ describe('acknowledging a change (rule 8; tests 6 and 7)', () => {
     );
     const link = within(repairCard()).getByRole('link', { name: 'Zur steuerlichen Bestätigung der Zuordnung in „Finanzierung“' });
     expect(link.getAttribute('href')).toBe(`/cockpit/r/${REALM_A}/finanzierung/${loanId}/zuordnung`);
+  });
+});
+
+describe('the drafts of „Steuern“ (mre-integration.md §47.3 rule 1, VC-X-140)', () => {
+  it('a changed classification is a draft: a menu link asks „Entwurf verwerfen?“, „Weiter bearbeiten“ keeps it', async () => {
+    await openRepair(classification(f));
+    // The menu of the shell, with the App's Rückfrage (the area renders without the shell here).
+    render(
+      <nav aria-label="Hauptnavigation">
+        <Link href={`/cockpit/r/${REALM_A}/finanzierung`}>Finanzierung</Link>
+        <DraftQuestion />
+      </nav>,
+    );
+    const panel = within(repairCard());
+    click('Neu einordnen', repairCard());
+    fireEvent.change(panel.getByLabelText('Behandlung'), { target: { value: 'DISTRIBUTED_82B' } });
+    const before = window.location.pathname;
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Hauptnavigation' })).getByRole('link', { name: 'Finanzierung' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Entwurf verwerfen?' });
+    expect(window.location.pathname).toBe(before);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Weiter bearbeiten' }));
+    expect(panel.getByLabelText<HTMLSelectElement>('Behandlung').value).toBe('DISTRIBUTED_82B');
   });
 });

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useDraft } from '../forms/draft-guard';
 import { ifMatchForVersion } from '../../api/client';
 import { ApiError, type FieldError } from '../../api/errors';
 import type { SplitInputDto, SplitsSaved, TransactionDetailDto, TransactionRead } from '../../api/transactions';
@@ -114,6 +115,8 @@ export function SplitEditor(props: SplitEditorProps) {
   const canSave = editable && check.complete && !blocked;
   const withoutProperty = useMemo(() => rentRowsWithoutProperty(rows), [rows]);
   const unsaved = useMemo(() => draftDiffers(rows, transaction.splits, transaction.amount.amount), [rows, transaction.splits, transaction.amount.amount]);
+  // mre-integration.md §47.3 rule 1: a changed split set, or a save on its way, is the page's draft.
+  useDraft(unsaved || sending);
   const onDraftChange = useRef(props.onDraftChange);
   onDraftChange.current = props.onDraftChange;
   useEffect(() => {

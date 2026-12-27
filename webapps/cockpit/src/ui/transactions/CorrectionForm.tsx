@@ -24,6 +24,7 @@ import { directionLabel, statusLabel } from './labels';
 import type { References } from './references';
 import { AMOUNT_TEXTS, Field, ReferenceNotes, SplitRow, Totals } from './SplitRows';
 import { inputClass } from '../forms/input-class';
+import { useDraft, useDraftOf } from '../forms/draft-guard';
 
 /** What was sent: „Erneut senden“ sends exactly this again, body, `If-Match` and key (ui-guide.md §7.3, §11). */
 interface Sent {
@@ -104,6 +105,9 @@ export function CorrectionForm(props: CorrectionFormProps) {
   const [sending, setSending] = useState(false);
   const [refusal, setRefusal] = useState<Refusal | undefined>(undefined);
   const [result, setResult] = useState<(CorrectionResultDto & { readonly replacement: TransactionDto }) | undefined>(undefined);
+  // mre-integration.md §47.3 rule 1: the form's changed inputs, or its request on the way, are the page's draft.
+  useDraftOf(draft, { answered: result, active: open && result === undefined });
+  useDraft(sending);
   const intent = useRef<CorrectionIntent | undefined>(undefined);
   const inFlight = useRef(false);
   const mounted = useRef(true);

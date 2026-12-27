@@ -3,6 +3,7 @@ import type { MonthTermsDto, RentReconciliationReadDto } from '../../api/rent-re
 import { DateText } from '../format';
 import { buttonClass, Notice } from '../states';
 import { ReconciliationLink, TransactionLink } from './RentParts';
+import { useDraft } from '../forms/draft-guard';
 
 /**
  * „Miete zurückgebucht, Zuordnung prüfen“ (api/rent-reconciliation.md §37.15, VC-X-137; Entscheidung des
@@ -66,6 +67,8 @@ export function ReturnAcknowledgement(props: {
   readonly onChanged: () => void;
 }) {
   const [state, setState] = useState<'idle' | 'sending' | 'failed'>('idle');
+  // mre-integration.md §47.3 rule 1: the form's changed inputs, or its request on the way, are the page's draft.
+  useDraft(state === 'sending');
   const run = () => {
     setState('sending');
     props.acknowledge(props.hint.returnTransactionId).then(

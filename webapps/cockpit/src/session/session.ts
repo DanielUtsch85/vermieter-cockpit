@@ -16,8 +16,17 @@ export type SessionState =
   | { readonly status: 'unavailable' }
   | {
       readonly status: 'signedIn';
-      /** The token's `account.email`, for display only; access is decided by DE on every call (§47.1). */
+      /**
+       * The token's `account.email`: shown, and compared to tell the same account from another one after an expiry or
+       * a renewal (mre-integration.md §47.3 rule 5). Access is decided by DE on every call (§47.1).
+       */
       readonly email: string | undefined;
+      /**
+       * Counts the accounts in a row of this page: it moves when a sign-in or a renewal brings another account than
+       * the one before (§47.3 rule 5; a missing e-mail on either side counts as another). The page under it is
+       * discarded when it moves, and kept when only the epoch moves.
+       */
+      readonly account: number;
       /** Counts sign-ins: the first part of every query key after the Realm (ui-guide.md §7.3). */
       readonly epoch: number;
       /** When the token was last renewed through the refresh cookie (the gate shows it). */
@@ -28,6 +37,15 @@ export type SessionState =
 const RENEW_MARGIN_MS = 5_000;
 /** A token without a readable `exp` is treated as MRE's 30 s token: renewed after 25 s. */
 const FALLBACK_LIFETIME_MS = 30_000;
+
+/**
+ * The same account (mre-integration.md §47.3 rule 5, Entscheidung des Projektinhabers, 2026-12-27, question 4): the
+ * token's e-mail is present in both tokens and equal. A missing or unreadable e-mail on either side is another account
+ * (the safe direction).
+ */
+export function sameAccount(before: string | undefined, after: string | undefined): boolean {
+  return before !== undefined && after !== undefined && before === after;
+}
 
 /** The unverified payload of a JWT, for `exp` and the email only; the signature is MRE's and DE's business (§47.1). */
 export function readTokenClaims(token: string): { exp: number | undefined; email: string | undefined } {
@@ -62,6 +80,10 @@ export class Session implements TokenSource {
    */
   private generation = 0;
   private readonly listeners = new Set<() => void>();
+  /** See `SessionState.account`; `known` is false before the first sign-in and after a sign-out. */
+  private account = 0;
+  private accountEmail: string | undefined;
+  private known = false;
 
   constructor(
     private readonly mre: MreAuthenticator,
@@ -104,6 +126,7 @@ export class Session implements TokenSource {
   async signOut(): Promise<void> {
     this.generation += 1;
     this.token = undefined;
+    this.known = false;
     this.set({ status: 'signedOut', expired: false });
     await this.pending?.catch(() => undefined);
     await this.mre.signOut();
@@ -126,7 +149,7 @@ export class Session implements TokenSource {
           this.expire();
           throw sessionExpired();
         }
-        this.signedIn(token, new Date(this.now()));
+        this.signedIn(token, new Date(this.now()), true);
         return token;
       })
       .finally(() => {
@@ -141,11 +164,22 @@ export class Session implements TokenSource {
     this.set({ status: 'signedOut', expired: true });
   }
 
-  private signedIn(token: string, renewedAt: Date | undefined): void {
+  /**
+   * A renewal that returns another account (§47.3 rule 5) ends the page: a new epoch (the cache is cleared as on any new
+   * session, ui-guide.md §7.3) and a new account count (the page is discarded). Without a comparison it would show the
+   * earlier account's page and drafts to the other one.
+   */
+  private signedIn(token: string, renewedAt: Date | undefined, renewal = false): void {
     const { exp, email } = readTokenClaims(token);
+    if (this.known && !sameAccount(this.accountEmail, email)) {
+      this.account += 1;
+      if (renewal) this.epoch += 1;
+    }
+    this.known = true;
+    this.accountEmail = email;
     const expiresAt = exp === undefined ? this.now() + FALLBACK_LIFETIME_MS : exp * 1000;
     this.token = { value: token, renewAt: expiresAt - RENEW_MARGIN_MS };
-    this.set({ status: 'signedIn', email, epoch: this.epoch, renewedAt });
+    this.set({ status: 'signedIn', email, epoch: this.epoch, account: this.account, renewedAt });
   }
 
   private set(state: SessionState): void {

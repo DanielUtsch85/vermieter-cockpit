@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react';
+import { ifMatchForVersion } from '../../api/client';
+import { WithDraftBase } from '../forms/draft-base';
 import type { AcquisitionCostDto, AcquisitionPaymentDto, AcquisitionPaymentsDto } from '../../api/acquisition-costs';
 import type { AcquisitionDto } from '../../api/acquisitions';
 import { Badge } from '../Badge';
@@ -136,16 +138,21 @@ export function CostsTab(props: {
               </dl>
               {writable && cost.status !== 'VOID' && (
                 <div>
-                  <VoidAction
-                    id={`kosten-${cost.costId}-ungueltig`}
-                    title={`${costCategoryText(cost.category)} über ${moneyText(cost.amount)} ungültig setzen?`}
-                    labels={VOID_COST}
-                    warning={<p>Ungültige Kosten bleiben lesbar und zählen nicht mehr. Verknüpfte Zahlungen zuerst lösen.</p>}
-                    send={(reason) => props.calls.voidCost(cost, reason).then((after) => after.version !== cost.version)}
-                    onSettled={props.onSettled}
-                    onRefused={(error) => setVoidRefusal({ costId: cost.costId, error })}
-                    refusalText={costRefusalText}
-                  />
+                  {/* §47.3 rule 6: while the reason is a draft, the cost (and its version's If-Match) it started from. */}
+                  <WithDraftBase value={cost} ifMatch={ifMatchForVersion(cost.version)}>
+                    {(base) => (
+                      <VoidAction
+                        id={`kosten-${base.costId}-ungueltig`}
+                        title={`${costCategoryText(base.category)} über ${moneyText(base.amount)} ungültig setzen?`}
+                        labels={VOID_COST}
+                        warning={<p>Ungültige Kosten bleiben lesbar und zählen nicht mehr. Verknüpfte Zahlungen zuerst lösen.</p>}
+                        send={(reason) => props.calls.voidCost(base, reason).then((after) => after.version !== base.version)}
+                        onSettled={props.onSettled}
+                        onRefused={(error) => setVoidRefusal({ costId: base.costId, error })}
+                        refusalText={costRefusalText}
+                      />
+                    )}
+                  </WithDraftBase>
                   {voidRefusal !== undefined && same(voidRefusal.costId, cost.costId) && refusalPaymentIds(voidRefusal.error).length > 0 && (
                     <ul aria-label="Verknüpfte Zahlungen" className="mt-2 flex flex-col gap-1">
                       {refusalPaymentIds(voidRefusal.error).map((id) => {
@@ -197,15 +204,19 @@ export function CostsTab(props: {
                   </DataRow>
                 </dl>
                 {writable && p.unlinkedAt === null && (
-                  <VoidAction
-                    id={`zahlung-${p.paymentId}-loesen`}
-                    title={`Zahlung über ${moneyText(p.amount)} lösen?`}
-                    labels={UNLINK}
-                    warning={<p>Die Zahlung bleibt lesbar und zählt nicht mehr. Die Buchung bleibt unverändert.</p>}
-                    send={(reason) => props.calls.unlinkPayment(p, reason).then((after) => after.version !== p.version)}
-                    onSettled={props.onSettled}
-                    refusalText={costRefusalText}
-                  />
+                  <WithDraftBase value={p} ifMatch={ifMatchForVersion(p.version)}>
+                    {(base) => (
+                      <VoidAction
+                        id={`zahlung-${base.paymentId}-loesen`}
+                        title={`Zahlung über ${moneyText(base.amount)} lösen?`}
+                        labels={UNLINK}
+                        warning={<p>Die Zahlung bleibt lesbar und zählt nicht mehr. Die Buchung bleibt unverändert.</p>}
+                        send={(reason) => props.calls.unlinkPayment(base, reason).then((after) => after.version !== base.version)}
+                        onSettled={props.onSettled}
+                        refusalText={costRefusalText}
+                      />
+                    )}
+                  </WithDraftBase>
                 )}
               </Card>
             ))}

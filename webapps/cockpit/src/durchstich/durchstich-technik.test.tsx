@@ -15,6 +15,7 @@ import {
   splitRent,
   suggestOctober,
   useDurchstich,
+  discardDraft,
 } from './walk.test-support';
 import { findSaved } from '../ui/technical.test-support';
 
@@ -96,6 +97,8 @@ describe('no If-Match and no ETag in the visible text (Issue #352, point 3)', ()
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
 
     await go(ABGLEICH);
+    // The refused or open form keeps its draft (mre-integration.md §47.3 edge case 5): the Rückfrage, then „Verwerfen“.
+    await discardDraft();
     await suggestOctober();
     await screen.findByText('1 neuer Vorschlag für 2026-10 bis 2026-10.');
     await expectNoTechnicalText('rent suggestions');

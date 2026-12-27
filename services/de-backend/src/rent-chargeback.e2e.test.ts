@@ -3,28 +3,12 @@ import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import {
-  confirmTransaction,
-  createFinancialAccount,
-  createManualTransaction,
-  createReconciliation,
-  getReconciliation,
-  setTransactionSplits,
-} from './application/index.js';
-import {
-  PostgresFinancialAccountRepository,
-  PostgresRentReconciliationRepository,
-  PostgresTransactionRepository,
-  PostgresTransactionSplitRepository,
-  createDatabase,
-  migrateToLatest,
-} from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre, type FakeRealm } from './integrations/mre/fake-mre.test-support.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
-import { rentTenantTermCommands } from './rent-tenant-terms.test-support.js';
-import { mrePrincipalVerifier, mreRentTermLookup } from './wiring.js';
+import { mrePrincipalVerifier } from './wiring.js';
 
 /**
  * Reproduction of #616 (VC-X-137, spec PR B3; Anweisung des Projektinhabers, 2026-12-26, Grundsatz 1), wired as in
@@ -60,23 +44,10 @@ describe.skipIf(databaseUrl === undefined)('a returned rent (#616)', () => {
     mre = await startFakeMre([realm]);
     const db = createDatabase(pool);
     const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
-    const transactions = new PostgresTransactionRepository(db);
     server = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        rentReconciliations: {
-          create: createReconciliation({ repository: new PostgresRentReconciliationRepository(db), lookupMreRentTerm: mreRentTermLookup(client) }),
-          get: getReconciliation({ repository: new PostgresRentReconciliationRepository(db) }),
-          ...rentTenantTermCommands(db, client),
-        },
-        financialAccounts: { create: createFinancialAccount({ repository: new PostgresFinancialAccountRepository(db) }) },
-        transactions: {
-          createManual: createManualTransaction({ repository: transactions }),
-          confirm: confirmTransaction({ repository: transactions }),
-          setSplits: setTransactionSplits({ repository: new PostgresTransactionSplitRepository(db) }),
-        },
-      }),
+      ...testCommands({ db, mre: client }),
     }).listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

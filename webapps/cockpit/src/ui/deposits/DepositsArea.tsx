@@ -5,7 +5,7 @@ import { amendDeposit, closeDeposit, createDeposit, getDeposit, listDeposits, re
 import type { MreTenant } from '../../api/tenants';
 import { listFinancialAccounts } from '../../api/transactions';
 import { readDepositListParams, toDepositApiQuery, toDepositSearch, type DepositListParams } from '../../deposits/deposit-list-params';
-import { navigate } from '../../navigation';
+import { navigate, navigateAfterSave } from '../../navigation';
 import { realmKey } from '../../query';
 import { AREAS, areaPath, depositPath, newDepositPath, tenantPath, transactionPath } from '../../routing';
 import { PageTitle } from '../PageTitle';
@@ -130,7 +130,7 @@ function CreatePart(
       create={(body, key) => createDeposit(props.client, body, key)}
       onCreated={(deposit) => {
         props.onCreated();
-        navigate(props.depositHref(deposit.securityDepositId));
+        navigateAfterSave(props.depositHref(deposit.securityDepositId));
       }}
       onRetryTenants={props.onRetryTenants}
       listHref={props.listHref}

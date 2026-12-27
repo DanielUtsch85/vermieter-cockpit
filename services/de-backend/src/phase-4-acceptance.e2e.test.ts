@@ -4,54 +4,12 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Express } from 'express';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import {
-  confirmReconciliation,
-  confirmTransaction,
-  createFinancialAccount,
-  createReconciliation,
-  getReconciliation,
-  getReconciliationWithPresence,
-  getRentSplitProposal,
-  getTermCoverage,
-  getTransaction,
-  getTransactionCoverage,
-  importBankStatement,
-  listReconciliations,
-  rejectReconciliation,
-  releaseReconciliation,
-  removeFromMre,
-  reverseTransaction,
-  setTransactionSplits,
-  suggestReconciliations,
-  writeBackToMre,
-} from './application/index.js';
-import {
-  PostgresCorrectionRepository,
-  PostgresFinancialAccountRepository,
-  PostgresImportRepository,
-  PostgresRentReconciliationRepository,
-  PostgresPropertyReferenceRepository,
-  PostgresTransactionQueries,
-  PostgresTransactionRepository,
-  PostgresTransactionSplitRepository,
-  createDatabase,
-  migrateToLatest,
-} from './infrastructure/postgres/index.js';
+import { TEST_COMMAND_CONFIG, testCommands } from './composition.test-support.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
-import { findBankStatementAdapter } from './integrations/bank-import/index.js';
 import { HttpMreClient } from './integrations/mre/index.js';
-import { rentTenantTermCommands } from './rent-tenant-terms.test-support.js';
 import { signJwt, startFakeMre, type FakeMre, type FakeRealm } from './integrations/mre/fake-mre.test-support.js';
-import {
-  mreMonthReader,
-  mrePrincipalVerifier,
-  mreRentTermLookup,
-  mreRentTermReader,
-  mreRentBreakdownReader,
-  mreWriteBackTermReader,
-  mreWriteBackTermWriter,
-} from './wiring.js';
+import { mrePrincipalVerifier } from './wiring.js';
 
 /**
  * VC-4-06: the Phase-4 exit of `docs/roadmap.md` as one acceptance run through the HTTP API (ACC4,
@@ -74,7 +32,10 @@ const IBAN_TOM = 'DE02120300000000202051';
 // MRE's own payment on T1's March term, recorded in MRE by hand: a settlement, not DE cash (BR-RENT-001).
 const MRE_CASH = { date: '01/03/2027', amount: 100, type: 'cash', reference: '', description: 'Bar' };
 // The write-back's lease in this wiring: short, so the removal can follow without waiting a real MRE timeout.
-const LEASE_MS = 300;
+// VC-X-141 (§96A rule 3): the lease and the removal's margin as `createCommands` derives them from the test config's
+// `MRE_TIMEOUT_MS` (2 × 150 ms and 150 ms); before, this suite wired its own lease of 300 ms and a margin of 0.
+const LEASE_MS = 2 * TEST_COMMAND_CONFIG.MRE_TIMEOUT_MS;
+const MARGIN_MS = TEST_COMMAND_CONFIG.MRE_TIMEOUT_MS;
 
 /** The Phase-4 routes (api-design §37) under `/api/v1`, as `METHOD /path/:param`. */
 const PHASE_4 = /^[A-Z]+ \/rent-reconciliations\b|^[A-Z]+ \/transactions\/:transactionId\/rent-reconciliations$/;
@@ -127,43 +88,10 @@ describe.skipIf(databaseUrl === undefined)('Phase 4 acceptance (roadmap exit)', 
     mre = await startFakeMre([realmA, { _id: REALM_B, name: 'B', members: member, applications: [] }]);
     const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
     const db = createDatabase(pool);
-    const accounts = new PostgresFinancialAccountRepository(db);
-    const transactions = new PostgresTransactionRepository(db);
-    const reconciliations = new PostgresRentReconciliationRepository(db);
-    const writeBack = { repository: reconciliations, readTerm: mreWriteBackTermReader(client), writeTerm: mreWriteBackTermWriter(client), leaseMs: LEASE_MS };
     app = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        rentReconciliations: {
-          create: createReconciliation({ repository: reconciliations, lookupMreRentTerm: mreRentTermLookup(client) }),
-          get: getReconciliation({ repository: reconciliations }),
-          list: listReconciliations({ repository: reconciliations }),
-          release: releaseReconciliation({ repository: reconciliations }),
-          termCoverage: getTermCoverage({ repository: reconciliations, readMreRentTerm: mreRentTermReader(client) }),
-          transactionCoverage: getTransactionCoverage({ repository: reconciliations }),
-          suggest: suggestReconciliations({ repository: reconciliations, readMreMonth: mreMonthReader(client) }),
-          confirm: confirmReconciliation({ repository: reconciliations, readMreRentTerm: mreRentTermReader(client) }),
-          reject: rejectReconciliation({ repository: reconciliations }),
-          writeBack: writeBackToMre(writeBack),
-          getWithPresence: getReconciliationWithPresence({ repository: reconciliations, readTerm: mreWriteBackTermReader(client) }),
-          splitProposal: getRentSplitProposal({
-            queries: new PostgresTransactionQueries(db),
-            readBreakdown: mreRentBreakdownReader(client),
-            findLinkedPropertyReference: (realm, ids) => new PostgresPropertyReferenceRepository(db).findLinkedIds(realm, ids),
-          }),
-          removeFromMre: removeFromMre({ ...writeBack, marginMs: 0 }),
-          ...rentTenantTermCommands(db, client),
-        },
-        financialAccounts: { create: createFinancialAccount({ repository: accounts }) },
-        transactions: {
-          confirm: confirmTransaction({ repository: transactions }),
-          get: getTransaction({ queries: new PostgresTransactionQueries(db) }),
-          setSplits: setTransactionSplits({ repository: new PostgresTransactionSplitRepository(db) }),
-          reverse: reverseTransaction({ repository: new PostgresCorrectionRepository(db) }),
-        },
-        imports: { importStatement: importBankStatement({ imports: new PostgresImportRepository(db), accounts, findAdapter: findBankStatementAdapter }) },
-      }),
+      ...testCommands({ db, mre: client }),
     });
     server = app.listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));
@@ -355,7 +283,7 @@ describe.skipIf(databaseUrl === undefined)('Phase 4 acceptance (roadmap exit)', 
       mreWriteBackState: 'REMOVAL_REQUIRED',
     });
     expect(rentReads()).toBe(beforeRelease);
-    await pause(LEASE_MS + 50);
+    await pause(LEASE_MS + MARGIN_MS + 50);
     expect(await json(await A('POST', `/rent-reconciliations/${m1}/remove-from-mre`), 200)).toMatchObject({ mreWriteBackState: 'REMOVED' });
     expect(stored(T1, MARCH)).toEqual([MRE_CASH]);
     // The write-back changed no Transaction: R1's version is what its confirm left.

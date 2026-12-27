@@ -12,8 +12,11 @@ const SIGN_IN_TEXTS: Record<SignInError['reason'], string> = {
 /**
  * Sign-in through the MRE authenticator (mre-integration.md §47.2 point 1): the same account as in MicroRealEstate, no
  * DE login and no DE password store. The password is sent once and not kept.
+ *
+ * As a `dialog` it lies over the page whose session expired (mre-integration.md §47.3 rule 5): a modal `role="dialog"`
+ * with the same texts, the focus on the e-mail field; the page under it stays mounted and is hidden.
  */
-export function LoginPage({ expired }: { readonly expired: boolean }) {
+export function LoginPage({ expired, dialog = false }: { readonly expired: boolean; readonly dialog?: boolean }) {
   const session = useSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -21,9 +24,20 @@ export function LoginPage({ expired }: { readonly expired: boolean }) {
   const [busy, setBusy] = useState(false);
   const failureRef = useRef<HTMLDivElement>(null);
 
+  const emailRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     if (failure !== undefined) failureRef.current?.focus();
   }, [failure]);
+  // Over a page, the tab's title is the page's again once the sign-in closes (read before „Anmelden“ replaces it).
+  const [titleBefore] = useState(() => (typeof document === 'undefined' ? '' : document.title));
+  useEffect(() => {
+    if (!dialog) return undefined;
+    emailRef.current?.focus();
+    return () => {
+      document.title = titleBefore;
+    };
+  }, [dialog, titleBefore]);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -38,7 +52,7 @@ export function LoginPage({ expired }: { readonly expired: boolean }) {
     );
   };
 
-  return (
+  const page = (
     <CenteredPage title="Anmelden">
       <p className="text-muted">Mit dem Konto von MicroRealEstate. Das Cockpit hat keine eigene Anmeldung.</p>
       {expired && (
@@ -55,6 +69,7 @@ export function LoginPage({ expired }: { readonly expired: boolean }) {
         <label className="flex flex-col gap-1">
           <span className="text-label text-muted">E-Mail-Adresse</span>
           <input
+            ref={emailRef}
             type="email"
             name="email"
             autoComplete="username"
@@ -81,5 +96,11 @@ export function LoginPage({ expired }: { readonly expired: boolean }) {
         </button>
       </form>
     </CenteredPage>
+  );
+  if (!dialog) return page;
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Anmelden" className="fixed inset-0 z-50 overflow-auto bg-background">
+      {page}
+    </div>
   );
 }

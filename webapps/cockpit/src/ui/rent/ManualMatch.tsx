@@ -14,6 +14,7 @@ import { rentRefusalText } from './rent-labels';
 import { IdText } from '../IdText';
 import { ReconciliationBadges, ReconciliationLink, TenantText, TermInSentence, TermLink, TermText } from './RentParts';
 import { TenantTermChoice, type RentChoices } from './TenantTermChoice';
+import { useDraft, useDraftOf } from '../forms/draft-guard';
 
 const AMOUNT_TEXTS: Readonly<Record<MatchAmountProblem, string>> = {
   EMPTY: 'Bitte einen Betrag angeben.',
@@ -71,6 +72,9 @@ export function ManualMatch(props: {
   const [sending, setSending] = useState(false);
   const [refusal, setRefusal] = useState<{ readonly error: unknown; readonly retry: boolean } | undefined>(undefined);
   const [done, setDone] = useState<ReconciliationChanged | undefined>(undefined);
+  // mre-integration.md §47.3 rule 1: the form's changed inputs, or its request on the way, are the page's draft.
+  useDraftOf({ tenant, term, amount }, { answered: done, active: open });
+  useDraft(sending);
   const step = useConfirmStep<'match'>();
   const intent = useRef<Intent | undefined>(undefined);
   const inFlight = useRef(false);

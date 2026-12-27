@@ -1,4 +1,5 @@
 import { useQuery, type QueryKey } from '@tanstack/react-query';
+import { WithDraftBase } from '../forms/draft-base';
 import { useState } from 'react';
 import { ifMatchForVersion, newIdempotencyKey } from '../../api/client';
 import type { WegAnnualStatementDto, WegAnnualStatementInputDto, WegStatementComparisonDto } from '../../api/weg-statements';
@@ -28,6 +29,7 @@ import { WegFlags } from './WegFlags';
 import type { WegHrefs } from './WegLinks';
 import { AMOUNT_LABELS, StatementFormPanel } from './WegStatementForm';
 import { periodText, PeakText, type StatementReads } from './WegStatements';
+import { useDraftOf } from '../forms/draft-guard';
 
 export interface StatementCommands {
   readonly create: (membershipId: string, body: WegAnnualStatementInputDto, key: string) => Promise<WegAnnualStatementDto>;
@@ -74,7 +76,10 @@ export function StatementPage(props: {
       <p>
         <Link href={props.hrefs.statements(props.weg.wegId, membershipId)}>Zur Jahresabrechnung der Wohnung</Link>
       </p>
-      <Body {...props} statement={statement} etag={read.data.etag} membershipId={membershipId} />
+      {/* §47.3 rule 6: while a draft is open, the statement and the If-Match it started from, not a read in between. */}
+      <WithDraftBase value={statement} ifMatch={read.data.etag}>
+        {(base, etag) => <Body {...props} statement={base} etag={etag} membershipId={membershipId} />}
+      </WithDraftBase>
       {compared && (
         <ComparisonView read={comparison} hrefs={props.hrefs} wegId={props.weg.wegId} membershipId={membershipId} onRetry={() => void comparison.refetch()} />
       )}
@@ -359,6 +364,8 @@ function ConfirmAction(props: Parameters<typeof Body>[0] & { readonly other: { r
       if (typeof id === 'string') setExisting(id);
     },
   });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(supersede, { answered: command.stage.kind === 'done' ? command.stage : undefined });
   const candidate = props.other?.id ?? existing;
   const candidateText =
     props.other === undefined

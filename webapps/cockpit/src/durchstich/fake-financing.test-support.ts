@@ -82,6 +82,8 @@ export interface FinancingFake {
   readonly foreignLoanId: string;
   readonly bankId: string;
   readonly borrowerId: string;
+  /** An `ACTIVE` Loan of Realm A from the bank to the borrower, as an earlier step left it (version 1). */
+  seedLoan(fields?: Partial<Loan>): Loan;
   route(realm: string, method: string, parts: readonly string[], search: URLSearchParams, headers: Headers, body: unknown): Response | undefined;
 }
 
@@ -207,6 +209,25 @@ export function createFinancingFake(real: RealMappings, references: () => readon
       loans.set(loan.id, loan);
       return { dto: real.loan(loan) };
     });
+  };
+
+  /**
+   * `POST /loans/{id}/amend` (step F4): the real schema, then `If-Match` against the Loan's version (`412
+   * VERSION_CONFLICT`, nothing changed), then the changes; the version moves by one.
+   */
+  const amendLoan = (loan: Loan, headers: Headers, body: unknown): Response => {
+    const read = refused(real.schemas.amendLoan, body);
+    if (read.refusal !== undefined) return read.refusal;
+    const version = Number((headers.get('if-match') ?? '').replace(/^W\//, '').replace(/"/g, ''));
+    if (version !== loan.version) return envelope(412, 'VERSION_CONFLICT', { expectedVersions: [version], currentVersion: loan.version });
+    if (loan.status !== 'ACTIVE') return envelope(409, 'CONFLICT', { reason: 'LOAN_NOT_ACTIVE', status: loan.status });
+    const d = read.data;
+    for (const field of ['lenderPartyId', 'borrowerPartyIds', 'maturityDate', 'contractNumber', 'notes'] as const) {
+      if (field in d) (loan as unknown as Record<string, unknown>)[field] = d[field];
+    }
+    if ('sourceReferences' in d) loan.sourceReferences = ((d['sourceReferences'] as (string | null)[] | null) ?? []).filter((r): r is string => r !== null);
+    loan.version += 1;
+    return json(200, real.loan(loan), { etag: `"${loan.version}"` });
   };
 
   /** §41.2 and §41.3 share the order of checks: `404`, `409 LOAN_NOT_ACTIVE`, before the debt, not appended. */
@@ -367,7 +388,37 @@ export function createFinancingFake(real: RealMappings, references: () => readon
     return json(200, page(list.map(real.loan)));
   };
 
+  const seedLoan = (fields: Partial<Loan> = {}): Loan => {
+    const loan: Loan = {
+      id: newId(),
+      mreRealmId: REALM_A,
+      status: 'ACTIVE',
+      lenderPartyId: bank.id,
+      borrowerPartyIds: [borrower.id],
+      principalOriginal: real.Money.of('120000.00', 'EUR'),
+      startDate: '2026-01-01',
+      disbursementDate: null,
+      maturityDate: '2036-12-31',
+      contractNumber: 'DARL-1',
+      acquisitionId: null,
+      sourceReferences: [],
+      notes: null,
+      voidedAt: null,
+      voidReason: null,
+      closingDate: null,
+      closingReason: null,
+      refinancedByLoanId: null,
+      closingNote: null,
+      createdAt: NOW,
+      version: 1,
+      ...fields,
+    };
+    loans.set(loan.id, loan);
+    return loan;
+  };
+
   return {
+    seedLoan,
     parties,
     loans,
     terms,
@@ -388,6 +439,7 @@ export function createFinancingFake(real: RealMappings, references: () => readon
       // §58V amendment of 2026-12-22, rule 6: the single read carries `reviews` (api/loans.ts); the fake has no Ownerships,
       // so no end of letting and no review, as the real backend answers for these Loans.
       if (method === 'GET' && sub === undefined) return json(200, { ...real.loan(loan), reviews: [] }, { etag: `"${loan.version}"` });
+      if (method === 'POST' && sub === 'amend') return amendLoan(loan, headers, body);
       if (method === 'GET' && sub === 'terms') return json(200, { items: terms.filter((e) => e.loanId === loan.id).map(termsDto) });
       if (method === 'POST' && sub === 'terms') return createTerms(realm, loan, headers, body);
       if (method === 'GET' && sub === 'allocations') return json(200, { items: sets.filter((e) => e.loanId === loan.id).map(setDto) });

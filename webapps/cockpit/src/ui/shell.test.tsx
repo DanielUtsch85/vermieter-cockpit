@@ -53,8 +53,11 @@ describe('app shell (ui-guide.md §3.2)', () => {
     // VC-X-128 rule 1: „Erwerbe“ has its menu entry since code PR 3, after „WEG“.
     expect(html).toContain(`href="/cockpit/r/${REALM}/erwerbe"`);
     expect(html.indexOf('>WEG</a>')).toBeLessThan(html.indexOf('>Erwerbe</a>'));
-    // The P1 areas after Erwerbe appear when they are done (ui-guide.md §3.1); Steuern and Investment are not built.
-    for (const later of ['Personen', 'Steuern', 'Investment']) expect(html).not.toContain(later);
+    // VC-X-131 rule 1: „Steuern“ has its menu entry since code PR 3, after „Erwerbe“.
+    expect(html).toContain(`href="/cockpit/r/${REALM}/steuern"`);
+    expect(html.indexOf('>Erwerbe</a>')).toBeLessThan(html.indexOf('>Steuern</a>'));
+    // The areas after Steuern appear when they are done (ui-guide.md §3.1); Personen and Investment are not built.
+    for (const later of ['Personen', 'Investment']) expect(html).not.toContain(later);
   });
 
   it('a Realm page waits for the access check of DE before it shows content', () => {

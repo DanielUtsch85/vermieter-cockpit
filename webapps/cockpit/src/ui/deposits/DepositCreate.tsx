@@ -13,6 +13,7 @@ import { buttonClass, LoadingState, Notice, ReadProblem } from '../states';
 import { inputClass } from '../forms/input-class';
 import { CREATE_PROBLEM_TEXTS, depositRefusalText } from './deposit-labels';
 import { accountName, depositAccounts, tenantText, type DepositNames } from './names';
+import { useDraftOf } from '../forms/draft-guard';
 
 type Control = 'tenant' | 'expected' | 'account' | 'notes';
 
@@ -101,6 +102,8 @@ function CreateForm(props: {
   const [tried, setTried] = useState(false);
   const step = useConfirmStep<'create'>();
   const command = useIntentCommand({ run: props.create, newKey: props.newKey, onDone: props.onCreated, onRefused: step.close });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: command.answered });
   const checked = checkCreateDeposit(form);
   const server = boundFieldErrors(command.refusal?.error, SERVER_FIELDS);
   const problems = (control: Control) =>

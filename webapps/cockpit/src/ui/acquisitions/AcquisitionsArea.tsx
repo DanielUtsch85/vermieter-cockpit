@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { WithDraftBase } from '../forms/draft-base';
 import {
   alignOwnerships,
   cancelAcquisition,
@@ -38,7 +39,7 @@ import { listPropertyReferences } from '../../api/transactions';
 import { dayBefore } from '../../erwerbe/acquisition-draft';
 import { readAcquisitionListParams, toAcquisitionApiQuery, toAcquisitionSearch, type AcquisitionListParams } from '../../erwerbe/acquisition-list-params';
 import { berlinToday } from '../../financing/figure-params';
-import { navigate } from '../../navigation';
+import { navigate, navigateAfterSave } from '../../navigation';
 import { realmKey } from '../../query';
 import { acquisitionPath, AREAS, areaPath, loanPath, newAcquisitionPath, ownershipPath, transactionPath, type AcquisitionTab } from '../../routing';
 import { PageTitle } from '../PageTitle';
@@ -123,7 +124,7 @@ export function AcquisitionsArea(
         create={(body, key) => createAcquisition(props.client, body, key)}
         onCreated={(acquisition) => {
           settle();
-          navigate(acquisitionPath(props.realmId, acquisition.acquisitionId));
+          navigateAfterSave(acquisitionPath(props.realmId, acquisition.acquisitionId));
         }}
         createParty={(body, key) => createParty(props.client, body, key)}
         onPartyCreated={() => void queryClient.invalidateQueries({ queryKey: transactionKeys.parties(props.realmId, props.epoch) })}
@@ -263,22 +264,27 @@ function AcquisitionPart(
             ownershipHref={hrefs.ownership()}
             onRetryLoans={() => void loans.refetch()}
           >
-            <AcquisitionActions
-              acquisition={a}
-              etag={etag}
-              rows={rowsOf(rows, a.acquisitionId).filter((row) => row.status === 'VALID')}
-              names={props.names}
-              refusal={refusal}
-              hrefs={hrefs}
-              calls={{
-                transfer: (body, ifMatch, key) => recordTransferDate(client, a.acquisitionId, body, ifMatch, key),
-                align: (body, ifMatch, key) => alignOwnerships(client, a.acquisitionId, body, ifMatch, key),
-                confirm: (ifMatch) => confirmAcquisition(client, a.acquisitionId, ifMatch),
-                cancel: (reason, ifMatch) => cancelAcquisition(client, a.acquisitionId, { reason }, ifMatch),
-              }}
-              onSettled={props.onSettled}
-              newKey={newKey}
-            />
+            {/* §47.3 rule 6: while a draft is open, the Acquisition and the If-Match it started from, not a read in between. */}
+            <WithDraftBase value={a} ifMatch={etag}>
+              {(base, ifMatchOfBase) => (
+                <AcquisitionActions
+                  acquisition={base}
+                  etag={ifMatchOfBase}
+                  rows={rowsOf(rows, a.acquisitionId).filter((row) => row.status === 'VALID')}
+                  names={props.names}
+                  refusal={refusal}
+                  hrefs={hrefs}
+                  calls={{
+                    transfer: (body, ifMatch, key) => recordTransferDate(client, a.acquisitionId, body, ifMatch, key),
+                    align: (body, ifMatch, key) => alignOwnerships(client, a.acquisitionId, body, ifMatch, key),
+                    confirm: (ifMatch) => confirmAcquisition(client, a.acquisitionId, ifMatch),
+                    cancel: (reason, ifMatch) => cancelAcquisition(client, a.acquisitionId, { reason }, ifMatch),
+                  }}
+                  onSettled={props.onSettled}
+                  newKey={newKey}
+                />
+              )}
+            </WithDraftBase>
           </OverviewTab>
         ) : props.acquisitionTab === 'kosten' ? (
           <CostsTab

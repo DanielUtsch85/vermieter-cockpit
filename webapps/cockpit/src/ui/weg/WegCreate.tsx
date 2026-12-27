@@ -11,6 +11,7 @@ import { buttonClass } from '../states';
 import { inputClass } from '../forms/input-class';
 import { conflictReason, financialYearText, MONTHS, WEG_PROBLEM_TEXTS, wegRefusalText } from './weg-labels';
 import { choosableParties, partyText, type WegNames } from './names';
+import { useDraftOf } from '../forms/draft-guard';
 
 export type WegControl = 'name' | 'party' | 'month' | 'notes';
 
@@ -146,6 +147,8 @@ export function WegCreatePage(props: {
   const [tried, setTried] = useState(false);
   const step = useConfirmStep<'create'>();
   const command = useIntentCommand({ run: props.create, newKey: props.newKey ?? newIdempotencyKey, onDone: props.onCreated, onRefused: step.close });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: command.answered });
   const checked = checkCreateWeg(form);
   const set = <K extends keyof WegForm>(key: K, value: WegForm[K]) => {
     command.changed();

@@ -55,7 +55,7 @@ function routeOf(call: Call): string | undefined {
  */
 const isErwerbeRoute = (path: string) =>
   (path.startsWith('/api/v1/acquisitions') || path.startsWith('/api/v1/ownerships') || /\/ownership(s|-changes)$/.test(path)) &&
-  !/\/(costs|payments|land-building-allocations?|owner-allocation)(\/|$)/.test(path);
+  !/\/(costs|payments|land-building-allocations?|owner-allocation|anschaffungsnahe-herstellungskosten)(\/|$)/.test(path);
 const aligned = { acquisition: draft({ version: 4 }), extended: [sellerRow()], moved: [ownership()], completeness: 'COMPLETE', shareSum: '1/1' };
 const changed = {
   propertyReferenceId: PROPERTY,
@@ -169,8 +169,11 @@ describe('the requests of „Erwerbe“ (rules 2–6, test 9; mutation 1)', () =
     const routes = reached.map(routeOf);
     expect(routes).not.toContain(undefined);
     expect(new Set(routes)).toEqual(new Set(USED_ROUTES.filter(([, path]) => isErwerbeRoute(path)).map(([method, path]) => `${method} ${path}`)));
-    // Never §58B, §59D or a depreciation route (VC-X-128 rule 13).
-    expect(USED_ROUTES.filter(([, path]) => /depreciation|afa|anschaffungsnahe|building-value|cost-classif/i.test(path))).toEqual([]);
+    // Never §58B, §59D or a depreciation route (VC-X-128 rule 13). Narrowed with „Steuern“ code PR 3 (VC-X-131): the 15 %
+    // check (§58B) is „Steuern“'s route, so „Erwerbe“ itself never reaches it (its rule 13, question 8: a link only after
+    // its own go); depreciation, AfA, building value and §59D stay forbidden in all of USED_ROUTES.
+    expect(routes.filter((route) => route !== undefined && /anschaffungsnahe/i.test(route))).toEqual([]);
+    expect(USED_ROUTES.filter(([, path]) => /depreciation|afa|building-value|cost-classif/i.test(path))).toEqual([]);
   });
 
   it('an answer of another Realm, Acquisition, property or day is refused, never shown', async () => {

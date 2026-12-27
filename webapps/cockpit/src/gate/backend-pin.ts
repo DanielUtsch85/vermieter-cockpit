@@ -5,7 +5,16 @@
  * route the cockpit calls is missing, so a new backend state is checked (routes and DTOs, ui-guide.md §2) before the pin
  * moves. Moving the pin is a change of this file with that check, never a side effect.
  *
- * The pin is 24f8dd7, the backend commit of the hint „Miete zurückgebucht, Zuordnung prüfen“ (VC-X-137;
+ * The pin is fd7136e, the `main` commit of the unlinked `CAPITALIZED` sources of the 15 % check (VC-X-138, #647;
+ * taxation.md §58B amendment of 2026-12-26), on which „Steuern“ code PR 3 is built (VC-X-131 rule 9), with the check of
+ * ui-guide.md §2: the inventory is byte for byte the one of 24f8dd7 (189 routes, no route added); since 24f8dd7 the
+ * backend changed three DTOs the cockpit reads, all additively: the 15 % check (`GET
+ * /acquisitions/{acquisitionId}/anschaffungsnahe-herstellungskosten`, now called) gained `unlinkedCapitalized`, shown
+ * under „Unbestimmt“; a tax classification gained `anschaffungsnaheExtension`, present only when marked (the cockpit does
+ * not send or show it); a rent reconciliation gained `suggestionHint` and `olderOpenTerm` (VC-X-136, shown since its own
+ * PR). `git log 24f8dd7..fd7136e` over services/de-backend/src/api names no other change of a route the cockpit calls
+ * (VC-X-136 moved the rent proposal DTO into its own file with the same shape). Commit of this pull
+ * request; it reaches `main` with the merge. Before it the pin was 24f8dd7, the backend commit of the hint „Miete zurückgebucht, Zuordnung prüfen“ (VC-X-137;
  * api/rent-reconciliation.md §37.15, decided 2026-12-27): one route more, `POST
  * /rent-reconciliations/{reconciliationId}/acknowledge-return` (188 → 189), called by „Zur Kenntnis genommen, Zuordnung
  * bleibt“; two DTOs the cockpit reads gained a field, additively: the month item `returnHints` and the single
@@ -46,7 +55,7 @@
  * route more, `GET /rent-reconciliations/tenants/{mreTenantId}/history`, with its DTO `TenantHistoryDto`, 179 routes).
  */
 export const BACKEND_PIN = {
-  commit: '24f8dd70168cab378e62d4201e9899c7baf4840a',
+  commit: 'fd7136e77f7ec34f1bebe2ac8ab0e0841d4ed24b',
   /** `Routes: 189.` in the inventory. */
   routes: 189,
   /** SHA-256 of `docs/development/api-inventory.md` at the pinned commit. */
@@ -270,6 +279,12 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   ['GET', '/api/v1/property-references/:propertyReferenceId/tax-years/:year/acknowledgements'],
   ['POST', '/api/v1/property-references/:propertyReferenceId/tax-years/:year/acknowledgements'],
   ['POST', '/api/v1/property-references/:propertyReferenceId/tax-years/:year/acknowledgements/:acknowledgementId/withdraw'],
+  // „Steuern“, code PR 3 (VC-X-131 rule 9, decided question 8): the 15 % check of an Acquisition, reached from the view's
+  // `acquisitions`. In the pinned inventory; its DTO gained `unlinkedCapitalized` with VC-X-138 (#647), which moved the pin
+  // to fd7136e (above); the backend only exports `checkDto` of api/tax-meanings.ts for types. Not an AfA route: it reads
+  // no depreciation, and the gates of „Erwerbe“ and „Steuern“ still forbid `depreciation`, `afa`, `building-value` and
+  // `cost-classif` everywhere (api/acquisitions.test.ts, api/tax-years.test.ts).
+  ['GET', '/api/v1/acquisitions/:acquisitionId/anschaffungsnahe-herstellungskosten'],
   // Finanzierung, step F2 (Issue #409; ui-guide.md §6.8): the plan (api-design.md §41.4), the remaining debt on a day and
   // the payments of a year, each also per property, and the lender's statements read and recorded with an
   // `Idempotency-Key` of the intent (§41.6). All routes are in the pinned inventory; their DTOs did not change since the
