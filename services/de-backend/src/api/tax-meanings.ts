@@ -265,6 +265,8 @@ function entryDto(e: CheckEntry) {
     inWindow: e.inWindow === null ? null : { lower: e.inWindow.lower.toJSON(), upper: e.inWindow.upper.toJSON() },
     suggestedTreatment: e.suggestedTreatment,
     reason: e.reason,
+    // VC-X-138 Part 2: on an `excluded` entry with ANSCHAFFUNGSNAHE_EXCLUDED only, the stored reason.
+    ...(e.exclusionReason === undefined ? {} : { exclusionReason: e.exclusionReason }),
     // §58M: on a cost line's entry only, its statement's period and the account as printed.
     ...(e.costLine === undefined ? {} : { statementPeriod: e.costLine.statementPeriod, account: e.costLine.account }),
     flags: flagsDto(e.flags),

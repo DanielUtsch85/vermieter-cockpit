@@ -641,8 +641,8 @@
       "paths": []
     },
     "POST /api/v1/tax-classifications": {
-      "requests": 2102,
-      "sha256": "331d990ec604ed304ce48ff6ee0206f8d2fb812b1949a5064ecd14b97e2c6b6b",
+      "requests": 2172,
+      "sha256": "8eaf8cc32a7ba96919d8a9195253b24905a43cb85731ec15abaabb1197de1a6a",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "paths": [
@@ -660,7 +660,8 @@
         "distributionYears",
         "mostlyResidentialConfirmed",
         "anschaffungsnaheAcquisitionId",
-        "anschaffungsnaheExtension",
+        "anschaffungsnaheTreatment",
+        "anschaffungsnaheExclusionReason",
         "constructionPeriodInterestId",
         "performance",
         "performance.from",

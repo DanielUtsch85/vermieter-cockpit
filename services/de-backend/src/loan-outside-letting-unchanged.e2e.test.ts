@@ -325,7 +325,8 @@ describe.skipIf(databaseUrl === undefined)('existing allocation sets unchanged b
     // 0086 (VC-X-114, §59J, a new table; no value in this fixture) and 0087 (VC-X-119, §60B, columns on the version component;
     // no value in this fixture) and 0089 (VC-X-137, §37.15, a new table; no row in this fixture) and 0091 (VC-X-24 Part 2,
     // §58U, a new table; no hold in this fixture) and 0092 (VC-X-147, §59J amendment, a new table; no confirmation in this
-    // fixture; its text column `movable_part_share` is not summed): not part of the record.
+    // fixture; its text column `movable_part_share` is not summed): not part of the record. 0093 (VC-X-138 Part 2) adds two
+    // text columns to tax_classification and drops a boolean one: none is summed, so nothing is listed here.
     for (const added of [
       'depreciation_schedule_version_component.movable_part_amount',
       'depreciation_schedule_version_component.movable_part_position',

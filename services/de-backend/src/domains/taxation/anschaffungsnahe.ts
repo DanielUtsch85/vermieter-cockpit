@@ -39,6 +39,7 @@ export type {
   ExcludedReason,
   NotComputableReason,
   NotFinalReason,
+  UnlinkedReason,
 } from './anschaffungsnahe-types.js';
 import type {
   AnschaffungsnaheCheck,
@@ -54,6 +55,7 @@ import type {
   NotComputableReason,
   NotFinalReason,
   Range,
+  UnlinkedReason,
 } from './anschaffungsnahe-types.js';
 
 /** The rule applicable on the transfer date, typed. */
@@ -83,6 +85,21 @@ const within = (range: Range | null, date: BusinessDate) => range !== null && da
 /** An undated source in the upper bound only; a refund (negative) in the lower bound only (§59F). */
 const undatedBounds = (cents: bigint) => ({ lower: cents < 0n ? cents : 0n, upper: cents < 0n ? 0n : cents });
 
+/**
+ * §59F: whether a check with this window and search range holds the source by its dates, as a summed source is placed:
+ * performed (in part) in the window, or undated with its own date in the search range.
+ */
+const holds = (s: CheckSource, window: Range | null, searchRange: Range | null) =>
+  window !== null && (s.performance === null ? within(searchRange, s.date) : !performedOutside(s.performance, window));
+
+/** VC-X-138 Part 2 (rule 3): whether another Acquisition's check holds the source (its window by its rule, as below). */
+function heldByAcquisition(s: CheckSource, a: CheckAcquisition, registry: RuleRegistry): boolean {
+  const rule = a.transferDate === null ? undefined : anschaffungsnaheRuleOn(registry, a.transferDate);
+  if (rule === undefined || a.transferDate === null) return false;
+  const window = anschaffungsnaheWindow(a.transferDate, rule.parameters.windowYears);
+  return holds(s, window, searchRangesOf(window, rule.parameters).searchRange);
+}
+
 /** A summed source with its part in the window, in cents (`lower` ≤ `upper`). */
 interface Placed {
   readonly s: CheckSource;
@@ -108,6 +125,11 @@ export function checkAnschaffungsnahe(
     /** §58M: the confirmed statements with their cost lines and the memberships; read only with `hausgeldMaintenance`. */
     readonly hausgeld?: HausgeldInput;
     readonly today: BusinessDate;
+    /**
+     * VC-X-138 Part 2 (rule 3): the other Acquisitions of the PropertyReference, so a `COUNTS` source without the link is
+     * summed only when exactly one check holds it („only once“). Absent: none.
+     */
+    readonly otherAcquisitions?: readonly CheckAcquisition[];
   },
   registry: RuleRegistry,
 ): AnschaffungsnaheCheck {
@@ -134,14 +156,21 @@ export function checkAnschaffungsnahe(
     !s.annuallyRecurring &&
     s.treatment !== null &&
     ((p?.countedTreatments ?? []).includes(s.treatment) || (s.treatment === 'CAPITALIZED' && s.anschaffungsnaheAcquisitionId === acquisition.id));
-  // §58B Amendment of 2026-12-26 (VC-X-138): `CAPITALIZED` without the link or the extension marker, by the rule's parameter.
+  // §58B Amendment of 2026-12-26 (VC-X-138): `CAPITALIZED` without the link, by the rule's parameter; Part 2: only while its
+  // anschaffungsnahe treatment is `OPEN` or absent.
+  const value = (s: CheckSource) => s.anschaffungsnaheTreatment ?? 'OPEN';
   const unlinkedSource = (s: CheckSource) =>
     p?.unlinkedCapitalized === 'LISTED_UPPER_BOUND_NOT_FINAL' &&
     erhaltung(s) &&
     !s.annuallyRecurring &&
     s.treatment === 'CAPITALIZED' &&
     s.anschaffungsnaheAcquisitionId === null &&
-    s.anschaffungsnaheExtension !== true;
+    value(s) === 'OPEN';
+  // VC-X-138 Part 2 (rule 3), by the rule's parameter `treatment`: `EXCLUDED` (a capitalised source without the link, or a
+  // deductible one) is in no bound; `COUNTS` (a capitalised source without the link) is summed where exactly one check holds it.
+  const treated = (s: CheckSource, v: 'COUNTS' | 'EXCLUDED') =>
+    p?.treatment !== undefined && erhaltung(s) && !s.annuallyRecurring && s.anschaffungsnaheAcquisitionId === null && value(s) === v;
+  const others = input.otherAcquisitions ?? [];
   const used = (s: CheckSource) => {
     const cents = centsOf(s.netAmount ?? s.grossAmount);
     return s.direction === 'INFLOW' ? -cents : cents;
@@ -153,9 +182,11 @@ export function checkAnschaffungsnahe(
   const outside: CheckSource[] = [];
   const performedOut: CheckSource[] = [];
   const recurring: CheckSource[] = [];
+  // VC-X-138 Part 2: listed in `excluded` with `ANSCHAFFUNGSNAHE_EXCLUDED`, in no bound.
+  const excludedByTreatment: CheckSource[] = [];
   const unclassified: { readonly s: CheckSource; readonly beyond: boolean }[] = [];
   // VC-X-138: in the upper bound only (a refund in the lower bound only); `bounds` null when listed beyond the search range.
-  const unlinked: { readonly s: CheckSource; readonly bounds: Placed | null }[] = [];
+  const unlinked: { readonly s: CheckSource; readonly bounds: Placed | null; readonly reason: UnlinkedReason }[] = [];
   const upperOnly = (s: CheckSource, b: { readonly lower: bigint; readonly upper: bigint }): Placed => ({
     s,
     lower: b.lower < 0n ? b.lower : 0n,
@@ -182,14 +213,26 @@ export function checkAnschaffungsnahe(
       else if (within(outerBound, s.date)) unclassified.push({ s, beyond: true });
     } else if (erhaltung(s) && s.annuallyRecurring) {
       if (overlaps || undatedNear) recurring.push(s);
+    } else if (treated(s, 'EXCLUDED')) {
+      // VC-X-138 Part 2: where a check would hold it, listed with its reason; performed outside as a summed source is.
+      if (overlaps || undatedNear) excludedByTreatment.push(s);
+      else if (s.performance !== null && within(searchRange, s.date)) performedOut.push(s);
+    } else if (treated(s, 'COUNTS') && holds(s, w, searchRange) && others.some((a) => heldByAcquisition(s, a, registry))) {
+      // VC-X-138 Part 2 (rule 3): held by several checks, summed in none („only once“); open as an unlinked source is.
+      const bounds = s.performance === null ? undatedBounds(used(s)) : partInWindow(s.performance, used(s), w);
+      unlinked.push({ s, bounds: upperOnly(s, bounds), reason: 'COUNTS_SEVERAL_ACQUISITIONS' });
+    } else if (treated(s, 'COUNTS') && !holds(s, w, searchRange) && others.some((a) => heldByAcquisition(s, a, registry))) {
+      // Another Acquisition's check alone holds it: that check's, as a source linked there.
+      continue;
     } else if (unlinkedSource(s)) {
       // VC-X-138 rule 1: placed by its dates as a summed source is.
+      const reason = 'CAPITALIZED_NOT_LINKED';
       if (s.performance !== null) {
-        if (overlaps) unlinked.push({ s, bounds: upperOnly(s, partInWindow(s.performance, used(s), w)) });
+        if (overlaps) unlinked.push({ s, bounds: upperOnly(s, partInWindow(s.performance, used(s), w)), reason });
         else if (within(searchRange, s.date)) performedOut.push(s);
-      } else if (undatedNear) unlinked.push({ s, bounds: upperOnly(s, undatedBounds(used(s))) });
-      else if (within(outerBound, s.date)) unlinked.push({ s, bounds: null });
-    } else if (!summedSource(s)) {
+      } else if (undatedNear) unlinked.push({ s, bounds: upperOnly(s, undatedBounds(used(s))), reason });
+      else if (within(outerBound, s.date)) unlinked.push({ s, bounds: null, reason });
+    } else if (!summedSource(s) && !treated(s, 'COUNTS')) {
       continue;
     } else if (s.performance !== null) {
       if (overlaps) summed.push({ s, ...partInWindow(s.performance, used(s), w) });
@@ -260,8 +303,9 @@ export function checkAnschaffungsnahe(
     const reason = byBounds(sumCents, sumUpperCents);
     // VC-X-138 rule 3: in between only by the unlinked sources (the summed ones decide alone) → CAPITALIZED_NOT_LINKED;
     // else the existing reason keeps its place.
-    notComputableReason =
-      reason === 'PERFORMANCE_IN_WINDOW_UNKNOWN' && unlinked.length > 0 ? (byBounds(ownSumCents, ownSumUpperCents) ?? 'CAPITALIZED_NOT_LINKED') : reason;
+    // Part 2: `COUNTS_SEVERAL_ACQUISITIONS` only when no unlinked source of the first kind is listed (it follows in the order).
+    const open = unlinked.some((u) => u.reason === 'CAPITALIZED_NOT_LINKED') ? 'CAPITALIZED_NOT_LINKED' : 'COUNTS_SEVERAL_ACQUISITIONS';
+    notComputableReason = reason === 'PERFORMANCE_IN_WINDOW_UNKNOWN' && unlinked.length > 0 ? (byBounds(ownSumCents, ownSumUpperCents) ?? open) : reason;
   }
   const above = notComputableReason === null && aboveOf(sumCents, upperCents);
   const status: CheckStatus = notComputableReason !== null ? 'NOT_COMPUTABLE' : above ? 'ABOVE_THRESHOLD' : 'NOT_ABOVE_THRESHOLD';
@@ -293,7 +337,9 @@ export function checkAnschaffungsnahe(
   if (outside.length > 0) reasons.push('SOURCES_OUTSIDE_SEARCH_RANGE');
   if (cost.unclassifiedCosts.length > 0) reasons.push('ACQUISITION_COSTS_UNCLASSIFIED');
   // VC-X-138 rule 5: for every status, until each is linked or marked as an extension.
-  if (unlinked.length > 0) reasons.push('CAPITALIZED_NOT_LINKED');
+  if (unlinked.some((u) => u.reason === 'CAPITALIZED_NOT_LINKED')) reasons.push('CAPITALIZED_NOT_LINKED');
+  // VC-X-138 Part 2 (rule 3): for every status, until the source is linked to one Acquisition.
+  if (unlinked.some((u) => u.reason === 'COUNTS_SEVERAL_ACQUISITIONS')) reasons.push('COUNTS_SEVERAL_ACQUISITIONS');
   const final = reasons.length === 0;
   const ruleRef = rule === undefined ? null : { ruleCode: rule.ruleCode, version: rule.version };
   const w = window ?? { from: acquisition.contractDate, until: acquisition.contractDate };
@@ -303,9 +349,10 @@ export function checkAnschaffungsnahe(
     s: CheckSource,
     list: 'SUMMED' | 'UNDETERMINED' | 'OUTSIDE' | 'UNLINKED' | 'OTHER',
     bounds: Placed | null,
-    reason: ExcludedReason | 'CAPITALIZED_NOT_LINKED' | null = null,
+    reason: ExcludedReason | UnlinkedReason | null = null,
   ): CheckEntry => {
     const flags: CheckEntryFlag[] = [...s.sourceFlags];
+    const exclusionReason = s.anschaffungsnaheExclusionReason ?? null;
     const counted = list === 'SUMMED' || list === 'UNDETERMINED';
     const inWindow = bounds === null ? null : { lower: moneyOfCents(bounds.lower), upper: moneyOfCents(bounds.upper) };
     if (counted && s.netAmount === null) flags.push({ code: 'VAT_NOT_SEPARATED', details: { acquisitionId: acquisition.id } });
@@ -357,6 +404,7 @@ export function checkAnschaffungsnahe(
       suggestedTreatment:
         list === 'SUMMED' && !straddles && status === 'ABOVE_THRESHOLD' && (s.costLine === undefined || costLineSuggested(s, w, q)) ? 'CAPITALIZED' : null,
       reason,
+      ...(reason === 'ANSCHAFFUNGSNAHE_EXCLUDED' && exclusionReason !== null ? { exclusionReason } : {}),
       ...(s.costLine === undefined ? {} : { costLine: { statementPeriod: s.costLine.statementPeriod, account: s.costLine.account } }),
       flags,
     };
@@ -403,11 +451,12 @@ export function checkAnschaffungsnahe(
     excluded: [
       ...recurring.map((s) => entry(s, 'OTHER', null, 'ANNUALLY_RECURRING')),
       ...performedOut.map((s) => entry(s, 'OTHER', null, 'PERFORMED_OUTSIDE_WINDOW')),
+      ...excludedByTreatment.map((s) => entry(s, 'OTHER', null, 'ANSCHAFFUNGSNAHE_EXCLUDED')),
     ],
     unclassified: unclassified.map((u) => ({ ...entry(u.s, 'OTHER', null), beyondSearchRange: u.beyond })),
     undetermined: undetermined.map((x) => entry(x.s, 'UNDETERMINED', x)),
     outsideSearchRange: outside.map((s) => entry(s, 'OUTSIDE', null)),
-    unlinkedCapitalized: unlinked.map((u) => entry(u.s, 'UNLINKED', u.bounds, 'CAPITALIZED_NOT_LINKED')),
+    unlinkedCapitalized: unlinked.map((u) => entry(u.s, 'UNLINKED', u.bounds, u.reason)),
     affectedYears:
       status === 'ABOVE_THRESHOLD'
         ? [...new Set(sources.filter((e) => e.suggestedTreatment !== null).map((e) => e.taxYear))].sort((a, b) => a - b)

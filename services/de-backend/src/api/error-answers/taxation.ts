@@ -1,6 +1,7 @@
 import {
   PerformanceEvidenceRequiredError,
   ItemizedEvidenceRequiredError,
+  ExclusionEvidenceRequiredError,
   PerformanceNotAllowedError,
   PerformanceOutOfRangeError,
   PerformanceProgressExceedsAmountError,
@@ -189,6 +190,10 @@ export const TAXATION_ANSWERS = [
   on(PerformanceEvidenceRequiredError, () => answer(422, 'PERFORMANCE_EVIDENCE_REQUIRED', 'Points of performance need a source reference as evidence.', {})),
   // VC-X-56 (§58M Amendment, D3).
   on(ItemizedEvidenceRequiredError, () => answer(422, 'ITEMIZED_EVIDENCE_REQUIRED', 'An itemised cost line needs a source reference as evidence.', {})),
+  // VC-X-138 Part 2 (§58B Amendment of 2026-12-27, decided question 2).
+  on(ExclusionEvidenceRequiredError, () =>
+    answer(422, 'EXCLUSION_EVIDENCE_REQUIRED', 'An exclusion of an immediately deductible expense needs a source reference as evidence.', {}),
+  ),
   on(PerformanceOutOfRangeError, (error) =>
     answer(422, 'PERFORMANCE_OUT_OF_RANGE', "The performance lies outside the plausible years around the source's date.", { ...error.details }),
   ),

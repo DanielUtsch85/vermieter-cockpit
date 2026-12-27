@@ -42,6 +42,18 @@ export class ItemizedEvidenceRequiredError extends Error {
   }
 }
 
+/**
+ * VC-X-138 Part 2 (§58B Amendment of 2026-12-27, decided question 2): a `DEDUCTIBLE` source `EXCLUDED` from the
+ * anschaffungsnahe check without a source reference (→ 422 EXCLUSION_EVIDENCE_REQUIRED).
+ */
+export class ExclusionEvidenceRequiredError extends Error {
+  override readonly name = 'ExclusionEvidenceRequiredError';
+
+  constructor() {
+    super('An exclusion of an immediately deductible expense needs at least one source reference as evidence');
+  }
+}
+
 /** A date outside the plausible years around the source's date (→ 422 PERFORMANCE_OUT_OF_RANGE). */
 export class PerformanceOutOfRangeError extends Error {
   override readonly name = 'PerformanceOutOfRangeError';
@@ -67,11 +79,12 @@ type PerformanceRefusal = Extract<
       | 'PERFORMANCE_PROGRESS_EXCEEDS_AMOUNT'
       | 'PERFORMANCE_EVIDENCE_REQUIRED'
       | 'PERFORMANCE_OUT_OF_RANGE'
-      | 'ITEMIZED_EVIDENCE_REQUIRED';
+      | 'ITEMIZED_EVIDENCE_REQUIRED'
+      | 'EXCLUSION_EVIDENCE_REQUIRED';
   }
 >;
 
-/** The error of a refusal of the performance (§59F) or of an itemised cost line's evidence (VC-X-56). */
+/** The error of a refusal of the performance (§59F), of an itemised cost line's evidence (VC-X-56) or of an exclusion's (VC-X-138 Part 2). */
 export function performanceRefusal(outcome: PerformanceRefusal): Error {
   switch (outcome.kind) {
     case 'PERFORMANCE_NOT_ALLOWED':
@@ -84,5 +97,7 @@ export function performanceRefusal(outcome: PerformanceRefusal): Error {
       return new PerformanceOutOfRangeError(outcome);
     case 'ITEMIZED_EVIDENCE_REQUIRED':
       return new ItemizedEvidenceRequiredError();
+    case 'EXCLUSION_EVIDENCE_REQUIRED':
+      return new ExclusionEvidenceRequiredError();
   }
 }

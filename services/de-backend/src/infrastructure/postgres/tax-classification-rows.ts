@@ -1,6 +1,8 @@
 import { sql, type Transaction } from 'kysely';
 import {
   wegSourceKey,
+  type AnschaffungsnaheExclusionReason,
+  type AnschaffungsnaheTreatment,
   type SourceType,
   type StoredReviewState,
   type TaxCategory,
@@ -36,8 +38,9 @@ export const COLUMNS = [
   sql<string | null>`weg_cost_line_unit_share::text`.as('weg_cost_line_unit_share'),
   // VC-X-56 (0083, §58M Amendment): whether a cost line's measures are evidenced one by one.
   'cost_line_itemized',
-  // VC-X-138 (0090, §58B Amendment of 2026-12-26): a CAPITALIZED Erhaltung source marked as an extension.
-  'anschaffungsnahe_extension',
+  // VC-X-138 Part 2 (0093, §58B Amendment of 2026-12-27): the anschaffungsnahe treatment and its reason.
+  'anschaffungsnahe_treatment',
+  'anschaffungsnahe_exclusion_reason',
   'tax_category',
   'treatment',
   'review_state',
@@ -105,7 +108,8 @@ interface ClassificationRow {
   weg_cost_line_position: number | null;
   weg_cost_line_unit_share: string | null;
   cost_line_itemized: boolean;
-  anschaffungsnahe_extension: boolean;
+  anschaffungsnahe_treatment: string | null;
+  anschaffungsnahe_exclusion_reason: string | null;
   tax_category: string;
   treatment: string | null;
   review_state: string;
@@ -237,8 +241,11 @@ export function toDomain(row: ClassificationRow): TaxClassification {
     distributionYears: row.distribution_years,
     mostlyResidentialConfirmed: row.mostly_residential_confirmed,
     anschaffungsnaheAcquisitionId: row.anschaffungsnahe_acquisition_id,
-    // VC-X-138: present only when marked, so every other classification keeps its shape.
-    ...(row.anschaffungsnahe_extension ? { anschaffungsnaheExtension: true as const } : {}),
+    // VC-X-138 Part 2: present only when stored, so every other classification keeps its shape.
+    ...(row.anschaffungsnahe_treatment === null ? {} : { anschaffungsnaheTreatment: row.anschaffungsnahe_treatment as AnschaffungsnaheTreatment }),
+    ...(row.anschaffungsnahe_exclusion_reason === null
+      ? {}
+      : { anschaffungsnaheExclusionReason: row.anschaffungsnahe_exclusion_reason as AnschaffungsnaheExclusionReason }),
     constructionPeriodInterestId: row.construction_period_interest_id,
     performance:
       row.performed_from === null || row.performed_until === null
@@ -302,13 +309,16 @@ type LaterColumns =
   | 'interest_period_from'
   | 'interest_period_until'
   | 'cost_line_itemized'
-  | 'anschaffungsnahe_extension';
+  | 'anschaffungsnahe_treatment'
+  | 'anschaffungsnahe_exclusion_reason';
 
 /** The created row as JSON for the idempotency store. Snapshots of VC-7-01/-02 lack the later fields (read as null). */
 interface ClassificationSnapshot {
   readonly row: Omit<ClassificationRow, 'created_at' | 'superseded_at' | LaterColumns> &
     Partial<Pick<ClassificationRow, LaterColumns>> & {
       readonly created_at: string;
+      /** VC-X-138 (0090): a snapshot written before 0093 carries the marker; read as `EXCLUDED`/`EXTENSION` (decided question 6). */
+      readonly anschaffungsnahe_extension?: boolean;
     };
 }
 
@@ -346,8 +356,9 @@ export function toSnapshot(c: TaxClassification): ClassificationSnapshot {
       distribution_years: c.distributionYears,
       mostly_residential_confirmed: c.mostlyResidentialConfirmed,
       anschaffungsnahe_acquisition_id: c.anschaffungsnaheAcquisitionId,
-      // VC-X-138: only when marked, so a snapshot of an earlier classification keeps its shape.
-      ...(c.anschaffungsnaheExtension === true ? { anschaffungsnahe_extension: true } : {}),
+      // VC-X-138 Part 2: only when stored, so a snapshot of an earlier classification keeps its shape.
+      ...(c.anschaffungsnaheTreatment === undefined ? {} : { anschaffungsnahe_treatment: c.anschaffungsnaheTreatment }),
+      ...(c.anschaffungsnaheExclusionReason === undefined ? {} : { anschaffungsnahe_exclusion_reason: c.anschaffungsnaheExclusionReason }),
       // §59E: only when set, so a snapshot of an earlier classification keeps its shape.
       ...(c.constructionPeriodInterestId === null ? {} : { construction_period_interest_id: c.constructionPeriodInterestId }),
       // §59F: only when set, so a snapshot of an earlier classification keeps its shape.
@@ -388,8 +399,11 @@ export function toSnapshot(c: TaxClassification): ClassificationSnapshot {
 /** Written by toSnapshot in the same codebase, so its shape is trusted; a created classification is current. */
 export function fromSnapshot(result: unknown): TaxClassification {
   const { row } = result as ClassificationSnapshot;
+  const { anschaffungsnahe_extension: marked, ...rest } = row;
+  // VC-X-138 Part 2 (edge case 10): a key stored with the marker replays as the migrated row reads.
+  const extension = marked === true && row.anschaffungsnahe_treatment === undefined;
   return toDomain({
-    ...row,
+    ...rest,
     security_deposit_id: row.security_deposit_id ?? null,
     tax_year: row.tax_year ?? null,
     refund_of_year: row.refund_of_year ?? null,
@@ -420,7 +434,8 @@ export function fromSnapshot(result: unknown): TaxClassification {
     interest_period_from: row.interest_period_from ?? null,
     interest_period_until: row.interest_period_until ?? null,
     cost_line_itemized: row.cost_line_itemized ?? false,
-    anschaffungsnahe_extension: row.anschaffungsnahe_extension ?? false,
+    anschaffungsnahe_treatment: extension ? 'EXCLUDED' : (row.anschaffungsnahe_treatment ?? null),
+    anschaffungsnahe_exclusion_reason: extension ? 'EXTENSION' : (row.anschaffungsnahe_exclusion_reason ?? null),
     created_at: new Date(row.created_at),
     superseded_at: null,
   });

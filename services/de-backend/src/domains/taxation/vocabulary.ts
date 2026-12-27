@@ -61,6 +61,17 @@ export type Treatment = (typeof TREATMENTS)[number];
 export const ERHALTUNG_TAX_CATEGORIES = ['MAINTENANCE', 'WEG_SPENDING'] as const satisfies readonly TaxCategory[];
 export const isErhaltungLine = (taxCategory: TaxCategory) => (ERHALTUNG_TAX_CATEGORIES as readonly TaxCategory[]).includes(taxCategory);
 
+/**
+ * §58B Amendment of 2026-12-27 (VC-X-138 Part 2): how a source counts towards the anschaffungsnahe check, and with
+ * `EXCLUDED` the required reason (Steuerrecherche 2026-12-27, G2c).
+ */
+export const ANSCHAFFUNGSNAHE_TREATMENTS = ['COUNTS', 'EXCLUDED', 'OPEN'] as const;
+export type AnschaffungsnaheTreatment = (typeof ANSCHAFFUNGSNAHE_TREATMENTS)[number];
+export const ANSCHAFFUNGSNAHE_EXCLUSION_REASONS = ['EXTENSION', 'ANNUAL_MAINTENANCE', 'LATER_DAMAGE', 'NOT_BUILDING_WORK'] as const;
+export type AnschaffungsnaheExclusionReason = (typeof ANSCHAFFUNGSNAHE_EXCLUSION_REASONS)[number];
+/** The reasons an immediately deductible source may be `EXCLUDED` with (decided question 2, with evidence). */
+export const DEDUCTIBLE_EXCLUSION_REASONS = ['LATER_DAMAGE', 'NOT_BUILDING_WORK'] as const satisfies readonly AnschaffungsnaheExclusionReason[];
+
 /** `SUGGESTED` is only derived; the other three are stored (§57). */
 export const REVIEW_STATES = ['SUGGESTED', 'USER_CONFIRMED', 'ADVISOR_CONFIRMED', 'NEEDS_REVIEW'] as const;
 export type ReviewState = (typeof REVIEW_STATES)[number];

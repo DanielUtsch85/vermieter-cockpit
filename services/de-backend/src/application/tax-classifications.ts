@@ -345,12 +345,14 @@ export function createTaxClassification(deps: Deps): CreateTaxClassification {
         throw new ConstructionPeriodInterestDeductibleError(outcome.constructionPeriodInterestId);
       case 'CONSTRUCTION_PERIOD_INTEREST_NOT_ALLOWED':
         throw new ConstructionPeriodInterestNotAllowedError(outcome.reason);
-      // §59F: the period of performance; VC-X-56 (§58M Amendment): the evidence of an itemised cost line.
+      // §59F: the period of performance; VC-X-56 (§58M Amendment): the evidence of an itemised cost line; VC-X-138 Part 2
+      // (§58B Amendment of 2026-12-27): the evidence of a deductible source's exclusion.
       case 'PERFORMANCE_NOT_ALLOWED':
       case 'PERFORMANCE_PROGRESS_EXCEEDS_AMOUNT':
       case 'PERFORMANCE_EVIDENCE_REQUIRED':
       case 'PERFORMANCE_OUT_OF_RANGE':
       case 'ITEMIZED_EVIDENCE_REQUIRED':
+      case 'EXCLUSION_EVIDENCE_REQUIRED':
         throw performanceRefusal(outcome);
     }
   };
