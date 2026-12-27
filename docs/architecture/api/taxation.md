@@ -827,7 +827,7 @@ Code PR #548 (step 6 of the order in `owner-decisions.md` §9), after the owner'
 
 ### Amendment of 2026-12-26: a capitalised source in the window without a link (VC-X-138, #619, implemented: migration 0090)
 
-**Status:** implemented (VC-X-138, migration 0090; „As implemented (VC-X-138)“ below). Decided (Entscheidung des Projektinhabers, 2026-12-27, below): questions 1–5 as proposed, the course (upper bound, `NOT_COMPUTABLE` with `CAPITALIZED_NOT_LINKED`, `NOT_FINAL`) as described. `DE_ANSCHAFFUNGSNAHE@1` changes in place with a change note and a new pin (before the freeze point). The question to the tax advisor (Katalog G2, `beratungsfragen.md` §14) runs in parallel; its answer can change the two-way split, not the rebuild. Start go for the code PR after this spec is merged; Steuern code PR 3 (the 15 % check in the cockpit, §58C Amendment of 2026-12-25) follows it.
+**Status:** implemented (VC-X-138, migration 0090; „As implemented (VC-X-138)“ below). **Amended by VC-X-138 Part 2: specified, open questions pending** (the Boolean `anschaffungsnaheExtension` replaced by `anschaffungsnaheTreatment`; „Amendment of 2026-12-27: the anschaffungsnahe treatment of a source“ below). Decided (Entscheidung des Projektinhabers, 2026-12-27, below): questions 1–5 as proposed, the course (upper bound, `NOT_COMPUTABLE` with `CAPITALIZED_NOT_LINKED`, `NOT_FINAL`) as described. `DE_ANSCHAFFUNGSNAHE@1` changes in place with a change note and a new pin (before the freeze point). The question to the tax advisor (Katalog G2, `beratungsfragen.md` §14) runs in parallel; its answer can change the two-way split, not the rebuild. Start go for the code PR after this spec is merged; Steuern code PR 3 (the 15 % check in the cockpit, §58C Amendment of 2026-12-25) follows it.
 
 **What it amends:** the summed sources of the anschaffungsnahe check (above, „The anschaffungsnahe check“): the sentence „A `CAPITALIZED` source without it is Herstellungskosten of its own (an extension, § 255 HGB) and is not summed (taxation.md §6).“ no longer holds without a person's decision. Also the check's DTO (a new list), its `NOT_FINAL` reasons and its `NOT_COMPUTABLE` reasons, and the classification's fields (open question 3).
 
@@ -943,6 +943,107 @@ Questions 1–5 as proposed, and rules 1–6 as specified above. „Steuern-Code
 7. **No figure moves.** The Werbungskosten, the AfA basis and the figures of ACC7/ACC8 are unchanged. Changed explicitly: `weg-spending.test.ts` („which are summed“) now lists its `CAPITALIZED` source without the link in `unlinkedCapitalized` with `CAPITALIZED_NOT_LINKED`; **ACC8 updated explicitly**: its capitalised item of 2027-12-30 (Herstellungskosten of its own, not linked to the check) is classified with `anschaffungsnaheExtension: true`, since unmarked it would hold the check open; the records of `query-parameters-unchanged` (`/tax-rules`: the new parameter and note) and `error-answers-unchanged` (the new body field) were written again, each differing only there.
 8. **Tests:** `domains/taxation/anschaffungsnahe-capitalized-unlinked.test.ts` (the reproduction turned into `it`, edge cases 1–10, the order of the reasons, the rule without the parameter); `anschaffungsnahe-unlinked.e2e.test.ts` (over HTTP: the issue's figures, the field rules, the marker and the link each clear the list, stored and audited); `infrastructure/postgres/anschaffungsnahe-extension-schema.test.ts` (through the repository; the CHECK past it with the counter-check; the frozen field both ways; `down` refused; `down` then `up`); `frozen-rules.test.ts`. Mutations 1–5 each turned a domain test red; the CHECK widened and the guard without the column each turned the schema test red.
 9. **Not built here:** the cockpit's list and texts (Steuern code PR 3, with the owner's go on `ui-guide.md`). The question to the advisor (`beratungsfragen.md` §14) stays open; nothing here is confirmed by a professional.
+
+### Amendment of 2026-12-27: the anschaffungsnahe treatment of a source (VC-X-138 Part 2, specified, open questions pending)
+
+**Status:** specified, open questions pending (below). Not implemented. Spec go by the project owner (Entscheidung des Projektinhabers, 2026-12-27, Abend, Punkt 7, below), after the code PRs of G1, G7 and G4 (all merged). The code PR needs the owner's decisions on the open questions and its own start go; the new §6.11 text needs its own go (open question 9). Nothing here is confirmed by a professional beyond what `beratungsfragen.md` §14 records.
+
+**What it amends:** the Amendment of 2026-12-26 above (VC-X-138): its rule 4 (how a person classes an unlinked `CAPITALIZED` source), its open question 3 as decided („Neues Feld anschaffungsnaheExtension: true mit Migration“) and its „As implemented“ items 5 and 6. The Boolean `anschaffungsnaheExtension` is replaced by `anschaffungsnaheTreatment` with three values, `EXCLUDED` with a required reason.
+
+**Unchanged guarantees:**
+- The check never changes a classification. It suggests, and a person decides (§58B, P7-D6). A new treatment is a new classification that supersedes the current one (§56).
+- Rules 1–3 and 5 of the Amendment of 2026-12-26 (which sources, the list `unlinkedCapitalized`, the upper bound only, `NOT_FINAL` with `CAPITALIZED_NOT_LINKED` for every status) hold for a source whose treatment is `OPEN`.
+- „Only once“ (§58B, VC-X-56): a source capitalised on another Acquisition is that check's. WEG statement cost lines are unchanged (open question 2).
+- The threshold, the basis (§59A, §59D), the bounds (§59F), the window and its edge flag (S-B1a of 2026-12-18) are unchanged. No figure in the Werbungskosten or the AfA basis moves; only the check's lists, bounds, status and `final`.
+- No stored AuditRecord is rewritten (open question 6).
+
+#### The decided basis (verbatim)
+
+Entscheidung des Projektinhabers, 2026-12-27 (Abend), Punkt 7:
+
+> == 7. Folge aus #647 (VC-X-138, G2c) ==
+> Mein Punkt 1 von heute Vormittag gilt als Folge-Spec „VC-X-138 Teil 2“: Ersatz des Booleans anschaffungsnaheExtension durch anschaffungsnaheTreatment mit COUNTS, EXCLUDED (Pflichtgrund EXTENSION, ANNUAL_MAINTENANCE, LATER_DAMAGE, NOT_BUILDING_WORK) und OPEN; Migration von 0090 (true → EXCLUDED/EXTENSION); Fensterende einschließlich, genau 15 % löst nichts aus, Erstattungen mindern die Summe (oder eigene Frage, falls DE sie nicht kennt). Spec-Go hiermit, nach den Code-PRs zu G1, G7 und G4. Der §6.11-Text zu CAPITALIZED_NOT_LINKED wird dort mit eigenem Go angepasst.
+
+Its legal basis is the tax research of 2026-12-27, G2c (`docs/germany/steuerrecherche-2026-12-27.md`; orally confirmed by the tax advisor to the document with checksum `e2fa3171…a32e95`, according to the project owner on 2026-12-27; `beratungsfragen.md` §14): the states „zählt“, „zählt nicht“ and „offen“ suffice when the reason is recorded and, for a mixed invoice, the partial amounts (open question 8).
+
+#### As the code stands (main 357e63d; paths relative to `services/de-backend/src/`)
+
+- **The marker.** `api/tax-classifications.ts`: `anschaffungsnaheExtension` (optional boolean), `400 NOT_ALLOWED_WITH_TREATMENT` unless `treatment` `CAPITALIZED` on `MAINTENANCE` or `WEG_SPENDING` without `anschaffungsnaheAcquisitionId`, and on a WEG statement cost line always (`NOT_FOR_COST_LINES`). Stored in `tax_classification.anschaffungsnahe_extension` (`boolean NOT NULL DEFAULT false`, migration 0090, CHECK `tax_classification_anschaffungsnahe_extension_fit`, frozen by `tax_classification_weg_source_fixed()`), in `TAX_CLASSIFIED` and the DTO only when set, and in the `Idempotency-Key` fingerprint as `{ vcx138: true }` only when set (`domains/taxation/tax-classification.ts`, `classificationFingerprint`).
+- **The check.** `domains/taxation/anschaffungsnahe.ts`: `summedSource` (an Erhaltung line of the rule, not annually recurring, `DEDUCTIBLE`/`DISTRIBUTED_82B`, or `CAPITALIZED` with the link to this Acquisition) and `unlinkedSource` (`CAPITALIZED`, no link, no marker). A marked source falls to `continue`: in no list, no bound, no reason.
+- **The window end is inclusive already:** `anschaffungsnaheWindow` gives `until` = the transfer date plus `windowYears × 12` months (29 February → 28 February), and `within` compares with `<=`. A transfer „zum TT.MM., 0:00 Uhr“ is covered by the flag `PERFORMANCE_STRADDLES_WINDOW` at the edge, as decided after S-B1a (steuerrecherche-2026-12-18). This amendment does not move the window; it adds the tests below.
+- **Exactly 15 % triggers nothing already:** `aboveOf` is `sum × n × 100 > basis × percent × d` (strict), so `sum` equal to the threshold is `NOT_ABOVE_THRESHOLD`. Tests below.
+- **Refunds reduce the sum already:** `used` is negative for a source of direction `INFLOW` (a refund split with its own classification); a summed refund lowers `sum` and `sumUpper`, an unlinked one enters the lower bound only (Amendment of 2026-12-26, edge case 10). DE knows refunds as sources of their own but **does not pair a refund with its expense**: each carries its own classification. So the second half of the owner's sentence applies (open question 5).
+- **Annually recurring work** has its own field already, `annuallyRecurring` (only on an Erhaltung line), listed in `excluded` with `ANNUALLY_RECURRING` (open question 3).
+
+#### The rule (proposal)
+
+1. **The field.** A classification takes `anschaffungsnaheTreatment`: `"COUNTS"`, `"EXCLUDED"` or `"OPEN"`, and with `EXCLUDED` the required `anschaffungsnaheExclusionReason`: `"EXTENSION"`, `"ANNUAL_MAINTENANCE"`, `"LATER_DAMAGE"` or `"NOT_BUILDING_WORK"` (`400 REQUIRED` without it; `400 NOT_ALLOWED_WITH_TREATMENT` with another value). `anschaffungsnaheExtension` is no longer accepted (`400 UNKNOWN_FIELD`, open question 7).
+2. **Where it is allowed** (open question 2): on an Erhaltung line of the rule (`MAINTENANCE`, `WEG_SPENDING`) with `treatment` `CAPITALIZED` and without `anschaffungsnaheAcquisitionId`, as the marker today. On a WEG statement cost line never. Elsewhere `400 NOT_ALLOWED_WITH_TREATMENT`.
+3. **What each value does in the check:**
+   - `COUNTS`: the source is summed as a linked one is (`sources`, `sum` and `sumUpper`). Which check counts it is open question 4.
+   - `EXCLUDED`: in no bound; listed in `excluded` with the reason `ANSCHAFFUNGSNAHE_EXCLUDED` and the stored `exclusionReason` (today a marked source is in no list).
+   - `OPEN`, or the field absent: as an unlinked source today (rules 1–3 and 5 of the Amendment of 2026-12-26).
+4. **`ANNUAL_MAINTENANCE`** is accepted only together with `annuallyRecurring: true`, so the two never say different things (open question 3).
+5. **Refunds.** A refund (`INFLOW`) is classified on its own and its treatment applies to it: `COUNTS` lowers `sum` and `sumUpper`, `EXCLUDED` is skipped, `OPEN` enters the lower bound only. DE does not check that a refund carries its expense's treatment (open question 5).
+6. **The rule version** (open question 10): `DE_ANSCHAFFUNGSNAHE@1` in place: `unlinkedCapitalized` keeps its value, a new parameter `treatment: { values: ["COUNTS", "EXCLUDED", "OPEN"], exclusionReasons: ["EXTENSION", "ANNUAL_MAINTENANCE", "LATER_DAMAGE", "NOT_BUILDING_WORK"] }` and a change note in `source`; the pin in `frozen-rules.test.ts` moves with a comment and the hash before.
+7. **The DTO.** A classification shows `anschaffungsnaheTreatment` (and `anschaffungsnaheExclusionReason`) only when stored, so every other classification keeps its shape; `anschaffungsnaheExtension` disappears from it (open question 7). The check's entries are unchanged except the new `excluded` reason.
+
+#### Edge cases (proposal)
+
+Invented figures; threshold 29,700.00 (15 % of a building's acquisition cost of 198,000.00).
+
+1. **Just below:** summed 29,698.50 (14.9992 %) and 29,680.20 (14.99 %): `NOT_ABOVE_THRESHOLD`, `final` by the other reasons.
+2. **Exactly 15 %:** summed 29,700.00: `NOT_ABOVE_THRESHOLD` (strict „übersteigen“).
+3. **Just above:** 29,700.01 (15.000005 %) and 29,719.80 (15.01 %): `ABOVE_THRESHOLD`.
+4. **The window's last day:** transfer 2026-03-01, a source performed on 2029-03-01: in the window; performed on 2029-03-02: `PERFORMED_OUTSIDE_WINDOW`; performed 2029-02-20 to 2029-03-05: its part in the window and `PERFORMANCE_STRADDLES_WINDOW` with `edge: END`. A transfer on 2028-02-29: the window ends on 2031-02-28.
+5. **`COUNTS` turns it:** the issue's figures (painting 10,000.00 summed, a raise of 24,000.00 unlinked): `OPEN` gives `NOT_COMPUTABLE` with `CAPITALIZED_NOT_LINKED`; `COUNTS` gives `ABOVE_THRESHOLD` at 34,000.00; `EXCLUDED`/`EXTENSION` gives `NOT_ABOVE_THRESHOLD` at 10,000.00 and the raise in `excluded`.
+6. **A refund:** a counting expense of 31,000.00 and its counting refund of 2,000.00: `sum` 29,000.00, `NOT_ABOVE_THRESHOLD`. The refund `OPEN`: lower bound 29,000.00, upper bound 31,000.00, `NOT_COMPUTABLE` with `CAPITALIZED_NOT_LINKED`.
+7. **`EXCLUDED` without a reason:** `400 REQUIRED` at `anschaffungsnaheExclusionReason`; a reason without `EXCLUDED`: `400 NOT_ALLOWED_WITH_TREATMENT`.
+8. **`ANNUAL_MAINTENANCE` without `annuallyRecurring: true`:** `400 NOT_ALLOWED_WITH_TREATMENT` at `anschaffungsnaheExclusionReason`.
+9. **The old field:** a body with `anschaffungsnaheExtension`: `400 UNKNOWN_FIELD` (open question 7).
+10. **A replayed key** stored before the code PR with `anschaffungsnaheExtension: true`: replays with the same answer (open question 6).
+11. **A migrated row:** a stored classification with the marker reads back as `EXCLUDED`/`EXTENSION`, and its check is unchanged except the source now listed in `excluded`.
+
+#### Migration (proposal; the next free number at implementation)
+
+- `tax_classification` gains `anschaffungsnahe_treatment` (`text`, NULL or one of the three values) and `anschaffungsnahe_exclusion_reason` (`text`, NULL or one of the four reasons), with a CHECK: the reason exactly with `EXCLUDED`; the treatment only with `CAPITALIZED` on `MAINTENANCE` or `WEG_SPENDING` and without `anschaffungsnahe_acquisition_id` (rule 2); `ANNUAL_MAINTENANCE` only with `annually_recurring`.
+- The rows with `anschaffungsnahe_extension = true` get `EXCLUDED`/`EXTENSION` (the owner's „true → EXCLUDED/EXTENSION“), in the migration's transaction; then the CHECK `tax_classification_anschaffungsnahe_extension_fit` and the column are dropped and `tax_classification_weg_source_fixed()` freezes the two new columns instead. This converts stored rows; it is open question 6 with its alternatives.
+- `down` refuses while a row carries another value than `EXCLUDED`/`EXTENSION`; otherwise it restores the column and its CHECK, sets it on those rows, restores 0090's guard and drops the two columns.
+
+#### Tests the implementation needs
+
+- `domains/taxation/anschaffungsnahe-treatment.test.ts`: edge cases 1–6 and 11 on `checkAnschaffungsnahe`, each value of the field with the issue's figures, the reason in `excluded`.
+- `anschaffungsnahe-treatment.e2e.test.ts` (over HTTP): the field rules (edge cases 7–9), each value stored, read back and audited, a superseding classification moving the source between the lists, the replay (edge case 10).
+- `infrastructure/postgres/anschaffungsnahe-treatment-schema.test.ts` (db-migration skill): the CHECK past the repository with its counter-checks, the backfill of a row with the marker, the frozen fields both ways, `down` refused, `down` then `up`.
+- `frozen-rules.test.ts`: the new pin with its comment and the counter-check.
+- The records of `query-parameters-unchanged` (`/tax-rules`) and `error-answers-unchanged` written again, each differing only there; the existing VC-X-138 tests and ACC8 changed explicitly from the marker to `EXCLUDED`/`EXTENSION`.
+
+#### Mutations (each alone must turn a test red)
+
+1. `>=` instead of `>` in `aboveOf` (edge case 2).
+2. The window's `until` one day earlier, or `<` in `within` (edge case 4).
+3. `COUNTS` placed in the upper bound only.
+4. `EXCLUDED` left in the lower bound, or not listed in `excluded`.
+5. A refund's sign ignored (edge case 6).
+6. The backfill left out (edge case 11).
+7. The reason not required with `EXCLUDED`.
+
+#### Release note
+
+„Für Ausgaben im Dreijahresfenster halten Sie fest, ob sie zur 15-%-Grenze zählen, nicht zählen (mit Grund: Erweiterung, jährlich übliche Erhaltung, später entstandener Schaden, keine Bauleistung am Gebäude) oder offen sind. Bisher als Erweiterung markierte Ausgaben stehen nun als „zählt nicht, Erweiterung“ in der Prüfung.“
+
+#### Open questions (for the owner; all reserved under AGENTS.md §33A.2: tax rules, data conversion, idempotency, scope, texts)
+
+1. **Is anything here to be asked of the advisor first?** **Proposal:** no; the four reasons and the three states are G2c's as confirmed orally. **Alternative:** the reasons `LATER_DAMAGE` and `NOT_BUILDING_WORK` to the advisor first (a new item (d) of `beratungsfragen.md` §14), the code PR with `EXTENSION` and `ANNUAL_MAINTENANCE` only.
+2. **Where the field is allowed.** **Proposal:** only where today's marker is (rule 2): `CAPITALIZED` without the link. **Alternatives:** (a) on every Erhaltung source of the rule (`DEDUCTIBLE`, `DISTRIBUTED_82B` too), so a repair of later damage booked as `DEDUCTIBLE` can be `EXCLUDED`/`LATER_DAMAGE`; this changes the sums of deductible sources and is the research's main case for that reason; (b) as (a), and on a WEG statement cost line too (a change of §58M's field rules).
+3. **`ANNUAL_MAINTENANCE` beside `annuallyRecurring`.** **Proposal:** the reason only with `annuallyRecurring: true` (rule 4). **Alternatives:** (a) the reason sets `annuallyRecurring` itself; (b) the reason is refused while `annuallyRecurring` exists, so the field stays the one way to say it; dropping the reason from the decided list would be your call.
+4. **`COUNTS` without the link.** **Proposal:** `COUNTS` requires no link and counts in the check of the Acquisition whose window holds the source; when the windows of two Acquisitions of the same PropertyReference hold it, the source stays `OPEN` there with a new reason `COUNTS_SEVERAL_ACQUISITIONS` until it is linked. **Alternatives:** (a) `COUNTS` requires `anschaffungsnaheAcquisitionId` (then it says no more than the link, and the field is only `EXCLUDED` or `OPEN` on a capitalised source); (b) `COUNTS` counts in every such check (contradicts „only once“).
+5. **Refunds.** DE knows refunds but not which expense one belongs to. **Proposal:** each refund carries its own treatment (rule 5); DE does not compare it with its expense's, and the release note says to class a refund as its expense. **Alternatives:** (a) a new link from a refund split to its expense, the treatment taken from the expense (a new field and migration); (b) a refund always `COUNTS` (lowers the sum) whatever is stored.
+6. **The stored marker and the audit.** **Proposal:** the migration converts the rows (`true` → `EXCLUDED`/`EXTENSION`) and drops the column; earlier `TAX_CLASSIFIED` records keep `anschaffungsnaheExtension: true` as written; a key stored with the marker replays because the fingerprint of `EXCLUDED`/`EXTENSION` is kept as `{ vcx138: true }`, other values get `{ vcx138p2: [treatment, reason] }`. **Alternatives:** (a) keep the Boolean column, read as `EXCLUDED`/`EXTENSION`, and write only the new columns (no conversion, two columns for one meaning); (b) convert and give the converted rows a superseding classification each with its own `TAX_CLASSIFIED` record (an audit trail of the conversion, but rows a person never made).
+7. **The old field in the API.** **Proposal:** removed (`400 UNKNOWN_FIELD`), and the DTO no longer carries it; the cockpit never sends or reads it (`webapps/cockpit/src`; only a comment of `gate/backend-pin.ts` names it), so the pin moves additively plus this removal. **Alternative:** accepted for one release as an alias of `EXCLUDED`/`EXTENSION`, and shown beside the new field.
+8. **Mixed invoices.** G2c records partial amounts. **Proposal:** not in this amendment; a mixed invoice is split into splits (existing), each with its own treatment. **Alternative:** a classification takes parts with their own treatment (a new structure, like `partialTreatment` of VC-X-38 Part 2).
+9. **The §6.11 text of `CAPITALIZED_NOT_LINKED`** (`ui-guide.md` §6.11; your own go). **Proposal:** „Diese aktivierte Ausgabe im Dreijahresfenster ist nicht eingeordnet; DE weiß nicht, ob sie zur 15 %-Grenze zählt, deshalb bleibt die Prüfung offen. Ordnen Sie sie ein: zählt, zählt nicht (mit Grund) oder offen; Fragen zum Einzelfall klären Sie mit Ihrer Kanzlei.“ The German words of the four reasons in the cockpit: „Erweiterung“, „jährlich übliche Erhaltung“, „später entstandener Schaden“, „keine Bauleistung am Gebäude“. **Alternative:** the text unchanged until the cockpit's form for the field (a later cockpit PR) and changed there.
+10. **The rule version.** **Proposal:** `DE_ANSCHAFFUNGSNAHE@1` in place with a change note and a new pin (before its freeze point, the go-live of the first productive installation, as VC-X-138 did). **Alternative:** `@2` from a date (a check of an earlier transfer would keep the Boolean's meaning).
 
 # 58C. Tax-Year View (VC-7-04, implemented: migration 0048)
 
