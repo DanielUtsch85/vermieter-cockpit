@@ -74,6 +74,7 @@ export async function createClassification(
   classification: NewTaxClassification,
   actor: AuditActor,
   idempotency?: { readonly key: string; readonly fingerprint: string },
+  now: () => Date = () => new Date(),
 ): Promise<CreateClassificationOutcome> {
   try {
     return await db
@@ -95,20 +96,20 @@ export async function createClassification(
           classification.sourceType === 'DEPOSIT_CLOSING'
             ? await planDeposit(trx, registry, classification)
             : classification.sourceType === 'WEG_RESERVE_WITHDRAWAL'
-              ? await planWithdrawal(trx, registry, classification)
+              ? await planWithdrawal(trx, registry, classification, now)
               : classification.sourceType === 'WEG_ASSESSMENT_USE'
-                ? await planUse(trx, registry, classification)
+                ? await planUse(trx, registry, classification, now)
                 : classification.sourceType === 'WEG_STATEMENT_COST_LINE'
                   ? await planCostLineTarget(trx, registry, classification)
                   : await planSplit(trx, registry, classification);
         const { current, rule, treatmentRule } = target;
         const id = randomUUID();
-        const now = new Date();
+        const at = now();
         if (current !== undefined) {
           // The partial unique index cannot be deferred: the old row leaves "current" before the new one enters.
           await trx
             .updateTable('tax_classification')
-            .set({ superseded_at: now, superseded_by: id, version: current.version + 1 })
+            .set({ superseded_at: at, superseded_by: id, version: current.version + 1 })
             .where('id', '=', current.id)
             .execute();
         }
@@ -343,7 +344,7 @@ async function planDeposit(trx: Transaction<Database>, registry: RuleRegistry, c
  * need), then the current classification of the withdrawal `FOR UPDATE`. A confirm superseding the statement writes
  * that row first too, so the two serialise on it.
  */
-async function planWithdrawal(trx: Transaction<Database>, registry: RuleRegistry, classification: NewTaxClassification): Promise<Target> {
+async function planWithdrawal(trx: Transaction<Database>, registry: RuleRegistry, classification: NewTaxClassification, now: () => Date): Promise<Target> {
   const realm = classification.mreRealmId;
   const position = classification.sourcePosition ?? null;
   const locked = await trx
@@ -354,7 +355,7 @@ async function planWithdrawal(trx: Transaction<Database>, registry: RuleRegistry
     .returning(['id', 'status', 'reserve', 'membership_id'])
     .executeTakeFirst();
   if (locked === undefined || position === null) throw new Rejected({ kind: 'SOURCE_NOT_FOUND' });
-  const ctx = await wegContextOf(trx, realm, { membershipId: locked.membership_id }, businessDayOf(new Date()), currentOfWeg);
+  const ctx = await wegContextOf(trx, realm, { membershipId: locked.membership_id }, businessDayOf(now()), currentOfWeg);
   const facts = ctx.facts.find((f) => f.sourceType === 'WEG_RESERVE_WITHDRAWAL' && f.sourceId === locked.id && f.sourcePosition === position);
   if (facts === undefined) throw new Rejected({ kind: 'SOURCE_NOT_FOUND' });
   const current = await trx
@@ -385,7 +386,7 @@ async function planCostLineTarget(trx: Transaction<Database>, registry: RuleRegi
 }
 
 /** Assessment → classification (§58B, P7-D9): the assessment row written first, then the current classification of the use. */
-async function planUse(trx: Transaction<Database>, registry: RuleRegistry, classification: NewTaxClassification): Promise<Target> {
+async function planUse(trx: Transaction<Database>, registry: RuleRegistry, classification: NewTaxClassification, now: () => Date): Promise<Target> {
   const realm = classification.mreRealmId;
   const position = classification.sourcePosition ?? null;
   const locked = await trx
@@ -396,7 +397,7 @@ async function planUse(trx: Transaction<Database>, registry: RuleRegistry, class
     .returning(['id', 'status', 'uses', 'membership_id'])
     .executeTakeFirst();
   if (locked === undefined || position === null) throw new Rejected({ kind: 'SOURCE_NOT_FOUND' });
-  const ctx = await wegContextOf(trx, realm, { membershipId: locked.membership_id }, businessDayOf(new Date()), currentOfWeg);
+  const ctx = await wegContextOf(trx, realm, { membershipId: locked.membership_id }, businessDayOf(now()), currentOfWeg);
   const facts = ctx.facts.find((f) => f.sourceType === 'WEG_ASSESSMENT_USE' && f.sourceId === locked.id && f.sourcePosition === position);
   if (facts === undefined) throw new Rejected({ kind: 'SOURCE_NOT_FOUND' });
   const current = await trx
@@ -439,6 +440,7 @@ export async function reviewClassification(
   step: ReviewStep,
   actor: AuditActor,
   expectedVersions?: readonly number[],
+  now: () => Date = () => new Date(),
 ): Promise<ReviewClassificationOutcome> {
   if (!UUID.test(id)) return { kind: 'NOT_FOUND' };
   return db
@@ -455,7 +457,7 @@ export async function reviewClassification(
         .executeTakeFirst();
       if (row === undefined) return { kind: 'NOT_FOUND' };
       const current = toDomain(row);
-      const plan = planReview(current, step, await sourceStateOf(trx, registry, current), registry);
+      const plan = planReview(current, step, await sourceStateOf(trx, registry, current, now), registry);
       if ('kind' in plan) return plan;
       if (step.kind === 'ADVISOR_CONFIRM' && step.advisorPartyId !== null) {
         const party = await trx
@@ -526,7 +528,12 @@ const ACTIONS: Record<ReviewStep['kind'], string> = {
 };
 
 /** The state of a classification's source for §57's checks, read without a lock. */
-async function sourceStateOf(trx: Transaction<Database>, registry: RuleRegistry, current: TaxClassification): Promise<Parameters<typeof planReview>[2]> {
+async function sourceStateOf(
+  trx: Transaction<Database>,
+  registry: RuleRegistry,
+  current: TaxClassification,
+  now: () => Date,
+): Promise<Parameters<typeof planReview>[2]> {
   if (current.sourceType === 'DEPOSIT_CLOSING') {
     const [facts] = await depositFactsOf(trx, current.mreRealmId, [current.sourceId]);
     return { deposit: depositNotCounted(facts as DepositFacts, current) };
@@ -538,7 +545,7 @@ async function sourceStateOf(trx: Transaction<Database>, registry: RuleRegistry,
   if (current.sourceType === 'WEG_RESERVE_WITHDRAWAL' || current.sourceType === 'WEG_ASSESSMENT_USE') {
     const table = current.sourceType === 'WEG_RESERVE_WITHDRAWAL' ? 'weg_annual_statement' : 'weg_special_assessment';
     const row = await trx.selectFrom(table).select('membership_id').where('id', '=', current.sourceId).executeTakeFirstOrThrow();
-    const ctx = await wegContextOf(trx, current.mreRealmId, { membershipId: row.membership_id }, businessDayOf(new Date()), currentOfWeg);
+    const ctx = await wegContextOf(trx, current.mreRealmId, { membershipId: row.membership_id }, businessDayOf(now()), currentOfWeg);
     const facts = ctx.facts.find((f) => f.sourceType === current.sourceType && f.sourceId === current.sourceId && f.sourcePosition === current.sourcePosition);
     // A use dropped by `PUT …/uses` no longer counts (§58B).
     const notCounted =
