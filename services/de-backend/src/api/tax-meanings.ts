@@ -271,7 +271,8 @@ function entryDto(e: CheckEntry) {
   };
 }
 
-function checkDto(c: AnschaffungsnaheCheck) {
+// Exported for types only (the cockpit's area „Steuern“, VC-X-131 code PR 3, rule 9); the output is unchanged.
+export function checkDto(c: AnschaffungsnaheCheck) {
   return {
     acquisitionId: c.acquisitionId,
     propertyReferenceId: c.propertyReferenceId,

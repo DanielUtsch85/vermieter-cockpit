@@ -78,6 +78,7 @@ describe('the view as sent (rules 2, 3 and 6; tests 1 and 2)', () => {
       'Nicht eingeordnet',
       'Aktiviert, nicht im Ergebnis',
       'Nicht steuerlich',
+      '15 %-Prüfung je Erwerb',
       'Je Eigentümer',
       'Regeln',
     ]);
