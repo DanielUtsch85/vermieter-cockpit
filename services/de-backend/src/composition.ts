@@ -272,7 +272,7 @@ export function createCommands(inputs: BackendInputs): AppCommands {
       voidCost: voidAcquisitionCost({ repository: r.acquisitionCosts, ...clock }),
       listCosts: listAcquisitionCosts({ repository: r.acquisitionCosts }),
       linkPayment: linkAcquisitionPayment({ repository: r.acquisitionCosts }),
-      unlinkPayment: unlinkAcquisitionPayment({ repository: r.acquisitionCosts }),
+      unlinkPayment: unlinkAcquisitionPayment({ repository: r.acquisitionCosts, ...clock }),
       listPayments: listAcquisitionPayments({ repository: r.acquisitionCosts }),
     },
     loans: loanCommands(db, inputs.now),
@@ -365,6 +365,7 @@ export function createCommands(inputs: BackendInputs): AppCommands {
         recordingEnabled: config.DEPRECIATION_RECORDING_ENABLED,
         releasedStage: config.DEPRECIATION_RECORDING_STAGE,
         fingerprinter,
+        ...clock,
       }),
       recordVersion: recordScheduleVersion({
         repository: r.scheduleVersions,
