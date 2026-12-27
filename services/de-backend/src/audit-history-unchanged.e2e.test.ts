@@ -6,15 +6,16 @@ import { PostgresPartyRepository, createDatabase } from './infrastructure/postgr
 import { PROPERTIES, REALM_A, databaseUrl, eur, useAcc8, type Json } from './phase-8-acceptance.test-support.js';
 
 /**
- * VC-X-24 (api-design.md §58U "Unchanged guarantees"): on ACC8's wiring, a purchase whose 2026 carries an
+ * VC-X-24 (api/audit.md §58U "Unchanged guarantees", also of Part 2): on ACC8's wiring, a purchase whose 2026 carries an
  * `ATTRIBUTION_INPUT_CHANGED` flag (the Loan's terms voided after the year, acknowledged), and its buyers amended
- * (names, e-mail, phone) with the amendments backdated past retention. The job then pseudonymises the Party history;
+ * (names, e-mail, phone) with the amendments backdated past retention. The job then erases the Party history;
  * the tax-year views (figures, flags, fingerprints, review), the acknowledgement, the property export and every row of
  * every table but `audit_record` answer the same before and after, byte for byte; in `audit_record` only the Party
- * `AMENDED` records changed (metadata and `pseudonymised_at`) and one `AUDIT_PSEUDONYMISED` record each was added.
+ * `AMENDED` records changed (metadata, `contact_erased_at`, `identity_erased_at`) and one `AUDIT_VALUES_ERASED` record per
+ * record and class was added.
  * Synthetic values only; every time asserted on is set explicitly.
  */
-describe.skipIf(databaseUrl === undefined)('the history reads are unchanged by the pseudonymisation (VC-X-24)', () => {
+describe.skipIf(databaseUrl === undefined)('the history reads are unchanged by the erasure (VC-X-24)', () => {
   const api = useAcc8('audit_history_unchanged_e2e');
   const { at, post, get, view, booked, classify } = api;
 
@@ -97,8 +98,8 @@ describe.skipIf(databaseUrl === undefined)('the history reads are unchanged by t
         }
         const audit = (
           await pool.query(
-            `SELECT to_jsonb(a) - 'metadata' - 'pseudonymised_at' AS row, CASE WHEN entity_type = 'Party' AND action = 'AMENDED' THEN NULL ELSE metadata END AS metadata
-           FROM audit_record a WHERE action <> 'AUDIT_PSEUDONYMISED' ORDER BY id`,
+            `SELECT to_jsonb(a) - 'metadata' - 'contact_erased_at' - 'identity_erased_at' AS row, CASE WHEN entity_type = 'Party' AND action = 'AMENDED' THEN NULL ELSE metadata END AS metadata
+           FROM audit_record a WHERE action <> 'AUDIT_VALUES_ERASED' ORDER BY id`,
           )
         ).rows;
         const exported = await get(`/property-references/${pr}/export.json`);
@@ -115,11 +116,15 @@ describe.skipIf(databaseUrl === undefined)('the history reads are unchanged by t
       expect(before.views[0].review.info).toContainEqual({ code: 'ATTRIBUTION_INPUT_CHANGED', count: 1 });
       expect(before.views[0].flags.find((f: Json) => f.code === 'ATTRIBUTION_INPUT_CHANGED').details[0].changeFingerprint).toBe(entry.changeFingerprint);
 
-      expect(await pseudonymiseDueAuditRecords(createDatabase(pool), new Date('2040-01-01T00:00:00+01:00'))).toBe(3);
+      expect(await pseudonymiseDueAuditRecords(createDatabase(pool), new Date('2040-01-01T00:00:00+01:00'))).toMatchObject({
+        erased: 5,
+        contact: 3,
+        identity: 2,
+      });
       const after = await snapshot();
       expect(after).toEqual(before);
       const history = (
-        await pool.query(`SELECT metadata, pseudonymised_at IS NOT NULL AS done FROM audit_record WHERE id = ANY($1::uuid[]) ORDER BY id`, [amended])
+        await pool.query(`SELECT metadata, contact_erased_at IS NOT NULL AS done FROM audit_record WHERE id = ANY($1::uuid[]) ORDER BY id`, [amended])
       ).rows;
       for (const h of history) {
         expect(h.done).toBe(true);
@@ -129,8 +134,8 @@ describe.skipIf(databaseUrl === undefined)('the history reads are unchanged by t
           expect([AUDIT_MARKER, null]).toContain(change.to);
         }
       }
-      const added = (await pool.query(`SELECT count(*)::int AS n FROM audit_record WHERE action = 'AUDIT_PSEUDONYMISED'`)).rows[0].n;
-      expect(added).toBe(3);
+      const added = (await pool.query(`SELECT count(*)::int AS n FROM audit_record WHERE action = 'AUDIT_VALUES_ERASED'`)).rows[0].n;
+      expect(added).toBe(5);
     },
   );
 });

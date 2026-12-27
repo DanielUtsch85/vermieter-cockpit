@@ -211,7 +211,7 @@
 
 **Antwort (Steuerrecherche 27.12.2026, S-G7a, S-G7c; mündlich bestätigt durch den Steuerberater zum Dokument mit Prüfsumme `e2fa3171…a32e95`, laut Projektinhaber am 27.12.2026; [`steuerrecherche-2026-12-27-abgleich.md`](steuerrecherche-2026-12-27-abgleich.md)):** G7a trifft zu, soweit die konkrete Unterlage aufbewahrungspflichtig und für eine Steuer mit noch laufender Festsetzungsfrist bedeutsam ist (§ 147 Abs. 3 Satz 5 AO; Ablaufhemmungen nach § 171 AO können erheblich sein). Ein offener Vorgang sperrt nur die Daten, die für ihn erheblich sind; empfohlen sind Sperren nach Person oder Gemeinschaft, Jahren und Unterlagenbezug statt einer Sperre für den ganzen Datenbereich. Eine irreversible Ersetzung durch Marker ist wie eine Löschung zu behandeln. G7c trifft zu: Buchungsbelege seit 01.01.2025 grundsätzlich acht Jahre; für Änderungen von Kontaktdaten folgt daraus keine eigene Frist.
 
-**Geschlossen (27.12.2026); Umsetzung Spec VC-X-24** (Entscheidung des Projektinhabers, 2026-12-27, Punkt 6): Namen und Registernummer zehn Jahre; Sperren je Partei und Jahr statt je Realm, vom Projektinhaber gesetzt; Buchungsbelege acht Jahre als Satz in `betrieb.md`; die Marker-Ersetzung gilt als Löschung und wird so dokumentiert. Bis zum Code-PR gilt die Lesart oben.
+**Geschlossen (27.12.2026); Umsetzung Spec VC-X-24** (Entscheidung des Projektinhabers, 2026-12-27, Punkt 6): Namen und Registernummer zehn Jahre; Sperren je Partei und Jahr statt je Realm, vom Projektinhaber gesetzt; Buchungsbelege acht Jahre als Satz in `betrieb.md`; die Marker-Ersetzung gilt als Löschung und wird so dokumentiert. **Umgesetzt** mit VC-X-24 Teil 2 (`api/audit.md` §58U „As implemented (VC-X-24 Part 2)“, Migration 0091, PR #658): Sperren je Partei und Entstehungsjahr mit `scripts/ops/audit-hold.sh` (`betrieb.md` §12.3); die Lesart oben gilt nicht mehr.
 
 ## 7. Fällt die Historie von E-Mail und Telefon überhaupt unter § 147 AO? (VC-X-24)
 
@@ -225,7 +225,7 @@
 
 **Antwort (Steuerrecherche 27.12.2026, S-G7b; mündlich bestätigt durch den Steuerberater zum Dokument mit Prüfsumme `e2fa3171…a32e95`, laut Projektinhaber am 27.12.2026; [`steuerrecherche-2026-12-27-abgleich.md`](steuerrecherche-2026-12-27-abgleich.md)):** Einzelfall: Reine frühere Kontaktwerte ohne Nachweisfunktion unterliegen typischerweise keiner eigenständigen steuerlichen Zehnjahrespflicht; sie können bei entfallenem Zweck früher zu löschen sein, auch ohne Antrag. Wo eine E-Mail selbst Nachweis ist (Vertrag, Rechnung, erhebliche Korrespondenz), ist die Originalunterlage getrennt zu schützen. Eine pauschale Speicherung aller Felder für zehn Jahre allein aus Projektpräferenz ist datenschutzrechtlich nicht hinreichend begründet (Art. 5, 17, 18 DSGVO).
 
-**Geschlossen (27.12.2026); Umsetzung Spec VC-X-24** (Entscheidung des Projektinhabers, 2026-12-27, Punkt 6): Historie von E-Mail und Telefon zwei Jahre ab Änderung, auf Antrag sofort. Bis zum Code-PR gilt die Lesart oben.
+**Geschlossen (27.12.2026); Umsetzung Spec VC-X-24** (Entscheidung des Projektinhabers, 2026-12-27, Punkt 6): Historie von E-Mail und Telefon zwei Jahre ab Änderung, auf Antrag sofort. **Umgesetzt** mit VC-X-24 Teil 2 (`api/audit.md` §58U „As implemented (VC-X-24 Part 2)“, Migration 0091, PR #658); die Lesart oben gilt nicht mehr.
 
 ## 8. Darlehen teils außerhalb der Vermietung: Entwicklung der Anteile über die Laufzeit (Prüfbericht Frage 21; VC-X-43)
 

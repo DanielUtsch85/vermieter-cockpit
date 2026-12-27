@@ -227,6 +227,11 @@ describe.skipIf(databaseUrl === undefined)('the schema of 0073 past the reposito
         // applied again (defs lists the schema's functions and indexes).
         // 0085 (VC-X-115, a column on loan_allocation_set and 0077's two functions replaced) sorts after 0084: its own down
         // first (no set wholly outside letting here), not applied again.
+        // 0091 (VC-X-24 Part 2, audit_record's erasure columns and the hold table) sorts after 0090: its own down first (no
+        // partial erasure and no hold here), not applied again.
+        await withMigrationLock(() =>
+          (migrations['0091_audit_value_classes_and_holds'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never),
+        );
         // 0090 (VC-X-138, a column on tax_classification and 0083's frozen guard) sorts after 0089: its own down first (no
         // extension here), not applied again.
         await withMigrationLock(() =>

@@ -36,8 +36,21 @@ export interface AuditRecordTable {
   metadata: Json<Record<string, unknown> | null> | null;
   previous_version: number | null;
   new_version: number | null;
-  /** VC-X-24 (migration 0076): when the personal values were replaced by the marker; `NULL` on insert. */
-  pseudonymised_at: Generated<Date | null>;
+  /** VC-X-24 Part 2 (migration 0091, replacing 0076's `pseudonymised_at`): when the contact values were erased; `NULL` on insert. */
+  contact_erased_at: Generated<Date | null>;
+  /** VC-X-24 Part 2 (migration 0091): when the names and the registration number were erased; `NULL` on insert. */
+  identity_erased_at: Generated<Date | null>;
+}
+
+/** VC-X-24 Part 2 (migration 0091, §58U Amendment of 2026-12-27 rule 5): a hold on a Party's creation year. */
+export interface AuditRetentionHoldTable {
+  id: Generated<string>;
+  mre_realm_id: string;
+  party_id: string;
+  year: number;
+  reason: string;
+  created_at: Generated<Date>;
+  released_at: Date | null;
 }
 
 export interface FinancialAccountTable {
@@ -1040,6 +1053,7 @@ export interface LoanAllocationTaxConfirmationTable {
 export interface Database {
   property_reference: PropertyReferenceTable;
   audit_record: AuditRecordTable;
+  audit_retention_hold: AuditRetentionHoldTable;
   financial_account: FinancialAccountTable;
   idempotency_key: IdempotencyKeyTable;
   party: PartyTable;

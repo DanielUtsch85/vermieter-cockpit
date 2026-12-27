@@ -118,3 +118,101 @@ export function pseudonymiseAuditMetadata(entityType: string, metadata: unknown)
   if (paths.length === 0) return undefined;
   return { metadata: { ...metadata, changes }, paths };
 }
+
+/**
+ * VC-X-24 Part 2 (§58U Amendment of 2026-12-27, G7; Entscheidung des Projektinhabers, 2026-12-27, Abend, questions 1–6
+ * as proposed): the listed fields fall into two classes, replaced at different times and each written once (migration
+ * 0091's columns `contact_erased_at` and `identity_erased_at`; its guard holds the same lists).
+ * - `CONTACT` (e-mail, phone): due two calendar years after the change, in Europe/Berlin; on request at once; holds do
+ *   not delay it.
+ * - `IDENTITY` (names, registration number): due from `01.01.(Y + 11)` as before, unless a hold covers (Party, `Y`).
+ * The replacement by the marker counts as a deletion of the replaced content (rule 8).
+ */
+export type AuditValueClass = 'CONTACT' | 'IDENTITY';
+export const AUDIT_VALUE_CLASSES: readonly AuditValueClass[] = ['CONTACT', 'IDENTITY'];
+
+/** Per `entity_type` and class: the fields under `changes.<field>.{from,to}`. Their union is `AUDIT_PERSONAL_FIELDS`. */
+export const AUDIT_FIELD_CLASSES: Readonly<Record<string, Readonly<Record<AuditValueClass, readonly string[]>>>> = {
+  Party: {
+    CONTACT: ['email', 'phone'],
+    IDENTITY: ['displayName', 'firstName', 'lastName', 'legalName', 'registrationNumber'],
+  },
+};
+
+/** The action of the record that documents an erasure of one class (rule 7); `AUDIT_PSEUDONYMISED` records stay. */
+export const AUDIT_VALUES_ERASED_ACTION = 'AUDIT_VALUES_ERASED';
+/** The actions of a hold's own AuditRecords on the Party (rule 5). */
+export const AUDIT_HOLD_SET_ACTION = 'AUDIT_HOLD_SET';
+export const AUDIT_HOLD_RELEASED_ACTION = 'AUDIT_HOLD_RELEASED';
+/** Two calendar years from the moment of the change (question 1). */
+export const AUDIT_CONTACT_YEARS = 2;
+/** The years a hold may name (migration 0091's CHECK). */
+export const AUDIT_HOLD_YEARS = { min: 2000, max: 2100 } as const;
+
+/** The instant of the Berlin wall clock `y-m-d h:mi:s` (the offset read from the zone, not assumed). */
+function berlinInstant(year: number, month: number, day: number, hour: number, minute: number, second: number, millisecond: number): Date {
+  const wall = Date.UTC(year, month - 1, day, hour, minute, second, millisecond);
+  let guess = wall;
+  for (let i = 0; i < 2; i += 1) guess = wall - (berlinWallClock(new Date(guess)).asUtc + (((guess % 1000) + 1000) % 1000) - guess);
+  return new Date(guess);
+}
+
+/**
+ * The instant from which a `CONTACT` value of a record created at `occurredAt` is due: the same Berlin wall clock two
+ * calendar years later (`2027-03-05T09:00` Berlin → `2029-03-05T09:00` Berlin); 29 February counts as 28 February in a
+ * year without one.
+ */
+export function auditContactDueFrom(occurredAt: Date): Date {
+  const parts = Object.fromEntries(PARTS.formatToParts(occurredAt).map((p) => [p.type, Number(p.value)])) as Record<string, number>;
+  const year = (parts['year'] ?? 0) + AUDIT_CONTACT_YEARS;
+  const month = parts['month'] ?? 1;
+  const leap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const day = month === 2 && parts['day'] === 29 && !leap(year) ? 28 : (parts['day'] ?? 1);
+  return berlinInstant(year, month, day, parts['hour'] ?? 0, parts['minute'] ?? 0, parts['second'] ?? 0, occurredAt.getUTCMilliseconds());
+}
+
+/** Due exactly from `auditContactDueFrom(occurredAt)`, not one millisecond before. */
+export function isAuditContactDue(occurredAt: Date, now: Date): boolean {
+  return auditContactDueFrom(occurredAt).getTime() <= now.getTime();
+}
+
+/** The instant from which a value of `valueClass` is due, without holds. */
+export function auditClassDueFrom(valueClass: AuditValueClass, occurredAt: Date): Date {
+  return valueClass === 'CONTACT' ? auditContactDueFrom(occurredAt) : auditDueFrom(occurredAt);
+}
+
+/**
+ * Whether the values of `valueClass` in a record created at `occurredAt` are due at `now`. `held` says that an unreleased
+ * hold exists for the record's Party and creation year; it delays only `IDENTITY` (question 3).
+ */
+export function isAuditClassDue(valueClass: AuditValueClass, occurredAt: Date, now: Date, held = false): boolean {
+  if (valueClass === 'CONTACT') return isAuditContactDue(occurredAt, now);
+  return !held && isAuditRecordDue(occurredAt, now);
+}
+
+/**
+ * As `pseudonymiseAuditMetadata`, for the fields of one class only: the metadata with every non-null value of that class
+ * replaced by the marker, and the replaced paths; `undefined` when the class has none (then the record is left alone and
+ * its column stays `NULL`).
+ */
+export function eraseAuditMetadata(entityType: string, valueClass: AuditValueClass, metadata: unknown): PseudonymisedMetadata | undefined {
+  const fields = AUDIT_FIELD_CLASSES[entityType]?.[valueClass];
+  if (fields === undefined || !isObject(metadata) || !isObject(metadata['changes'])) return undefined;
+  const changes: Record<string, unknown> = { ...metadata['changes'] };
+  const paths: string[] = [];
+  for (const field of fields) {
+    const change = changes[field];
+    if (!isObject(change)) continue;
+    const replaced: Record<string, unknown> = { ...change };
+    for (const side of ['from', 'to'] as const) {
+      if (!Object.hasOwn(change, side)) continue;
+      const value = change[side];
+      if (value === null || value === AUDIT_MARKER) continue;
+      replaced[side] = AUDIT_MARKER;
+      paths.push(`changes.${field}.${side}`);
+    }
+    changes[field] = replaced;
+  }
+  if (paths.length === 0) return undefined;
+  return { metadata: { ...metadata, changes }, paths };
+}
