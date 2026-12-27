@@ -3,24 +3,8 @@ import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import {
-  amendMembership,
-  amendWeg,
-  createMembership,
-  createParty,
-  createWeg,
-  deactivateParty,
-  endMembership,
-  getMembership,
-  getWeg,
-  listMemberships,
-  listWegs,
-  readUnitMemberships,
-  voidMembership,
-  voidWeg,
-} from './application/index.js';
-import { PostgresPartyRepository, PostgresWegRepository, createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre } from './integrations/mre/fake-mre.test-support.js';
@@ -58,28 +42,10 @@ describe.skipIf(databaseUrl === undefined)('WEG and membership (VC-6-01) end to 
     ]);
     const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
     const db = createDatabase(pool);
-    const wegs = new PostgresWegRepository(db);
-    const parties = new PostgresPartyRepository(db);
     const app = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        parties: { create: createParty({ repository: parties }), deactivate: deactivateParty({ repository: parties }) },
-        wegs: {
-          createWeg: createWeg({ repository: wegs }),
-          getWeg: getWeg({ repository: wegs }),
-          listWegs: listWegs({ repository: wegs }),
-          amendWeg: amendWeg({ repository: wegs }),
-          voidWeg: voidWeg({ repository: wegs }),
-          createMembership: createMembership({ repository: wegs }),
-          getMembership: getMembership({ repository: wegs }),
-          listMemberships: listMemberships({ repository: wegs }),
-          readUnitMemberships: readUnitMemberships({ repository: wegs }),
-          amendMembership: amendMembership({ repository: wegs }),
-          endMembership: endMembership({ repository: wegs }),
-          voidMembership: voidMembership({ repository: wegs }),
-        },
-      }),
+      ...testCommands({ db, mre: client }),
     });
     server = app.listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));

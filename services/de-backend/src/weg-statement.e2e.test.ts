@@ -3,21 +3,8 @@ import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import {
-  confirmAnnualStatement,
-  createAnnualStatement,
-  createMembership,
-  createWeg,
-  endMembership,
-  getAnnualStatement,
-  getSettlementProposal,
-  getStatementComparison,
-  listAnnualStatements,
-  replaceAnnualStatement,
-  voidAnnualStatement,
-} from './application/index.js';
-import { PostgresWegAnnualStatementRepository, PostgresWegRepository, createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre } from './integrations/mre/fake-mre.test-support.js';
@@ -57,28 +44,10 @@ describe.skipIf(databaseUrl === undefined)('Jahresabrechnung (VC-6-03) end to en
     ]);
     const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
     const db = createDatabase(pool);
-    const wegs = new PostgresWegRepository(db);
-    const statements = new PostgresWegAnnualStatementRepository(db);
     const app = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        wegs: {
-          createWeg: createWeg({ repository: wegs }),
-          createMembership: createMembership({ repository: wegs }),
-          endMembership: endMembership({ repository: wegs }),
-        },
-        wegAnnualStatements: {
-          create: createAnnualStatement({ repository: statements }),
-          get: getAnnualStatement({ repository: statements }),
-          list: listAnnualStatements({ repository: statements }),
-          replace: replaceAnnualStatement({ repository: statements }),
-          confirm: confirmAnnualStatement({ repository: statements }),
-          void: voidAnnualStatement({ repository: statements }),
-          comparison: getStatementComparison({ repository: statements }),
-          settlementProposal: getSettlementProposal({ repository: statements }),
-        },
-      }),
+      ...testCommands({ db, mre: client }),
     });
     server = app.listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));

@@ -3,13 +3,13 @@ import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import { checkMreLeaseDrift, listMreLeaseDrifts, type PrincipalVerifier } from './application/index.js';
-import { sha256Fingerprinter } from './infrastructure/hashing/index.js';
-import { createDatabase, migrateToLatest, PostgresMreLeaseDriftStore } from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import type { PrincipalVerifier } from './application/index.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { MRE_LEASE_AMEND_DRIFT } from './infrastructure/postgres/mre-lease-drift-store.js';
 import { MRE_TENANT_LEASE_ENTITY } from './infrastructure/postgres/mre-tenant-lease-amend-store.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
+import { HttpMreClient } from './integrations/mre/index.js';
 
 /**
  * „Geprüft“ over HTTP with PostgreSQL (§37.13, the drift task; review of #507): the same `Idempotency-Key` sent again
@@ -34,8 +34,8 @@ describe.skipIf(databaseUrl === undefined)('„geprüft“ over HTTP: a key afte
     await client.end();
     pool = new pg.Pool({ connectionString: databaseUrl, options: `-c search_path=${schema}`, max: 4 });
     await migrateToLatest(pool, { migrationTableSchema: schema });
-    const store = new PostgresMreLeaseDriftStore(createDatabase(pool));
-    const commands = commandsWith({ mreTenantLeases: { listDrifts: listMreLeaseDrifts(store), checkDrift: checkMreLeaseDrift(store, sha256Fingerprinter) } });
+    // VC-X-141 (§96A rule 3): the commands as in main.ts. These routes call no MRE; the client points nowhere.
+    const commands = testCommands({ db: createDatabase(pool), mre: new HttpMreClient({ apiBaseUrl: 'http://127.0.0.1:9/api/v2', timeoutMs: 500 }) });
     server = createApp({ isReady: async () => true, verifyPrincipal: admin, ...commands }).listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
