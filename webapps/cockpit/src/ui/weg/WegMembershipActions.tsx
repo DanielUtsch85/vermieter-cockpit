@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { ifMatchForVersion } from '../../api/client';
+import { useDraftBase } from '../forms/draft-base';
 import type { AmendWegMembershipInputDto, EndWegMembershipInputDto, WegDto, WegMembershipDto } from '../../api/wegs';
 import { meaText } from '../../weg/mea';
 import { checkAmendMembership, checkEndMembership, membershipAmendFormOf, versionMoved, type MembershipAmendForm } from '../../weg/weg-draft';
@@ -30,14 +31,15 @@ export function RowPanel(props: {
   readonly onSettled: () => void;
   readonly onClose: () => void;
 }) {
-  const { membership } = props;
   const [refusal, setRefusal] = useState<unknown>(undefined);
-  const ifMatch = ifMatchForVersion(membership.version);
+  // §47.3 rule 6: while a draft is open, the membership and the If-Match it started from, not a read in between.
+  const base = useDraftBase(props.membership, ifMatchForVersion(props.membership.version));
+  const { value: membership, ifMatch } = base;
   const unit = unitText(props.names, membership.propertyReferenceId);
   const moved = (after: WegMembershipDto) => versionMoved(membership, after);
   const links = <WegRefusalLinks error={refusal} weg={props.weg} memberships={props.memberships} names={props.names} hrefs={props.hrefs} />;
   const hrefs = { transaction: props.hrefs.transaction };
-  return (
+  return base.provide(
     <div className="flex flex-col gap-4 border-t border-border pt-4">
       <p className="font-semibold">{`Mitgliedschaft ${unit}`}</p>
       {props.kind === 'amend' && (
@@ -80,7 +82,7 @@ export function RowPanel(props: {
           </div>
         </>
       )}
-    </div>
+    </div>,
   );
 }
 

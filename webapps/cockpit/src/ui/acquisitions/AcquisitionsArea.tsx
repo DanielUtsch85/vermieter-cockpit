@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { WithDraftBase } from '../forms/draft-base';
 import {
   alignOwnerships,
   cancelAcquisition,
@@ -263,22 +264,27 @@ function AcquisitionPart(
             ownershipHref={hrefs.ownership()}
             onRetryLoans={() => void loans.refetch()}
           >
-            <AcquisitionActions
-              acquisition={a}
-              etag={etag}
-              rows={rowsOf(rows, a.acquisitionId).filter((row) => row.status === 'VALID')}
-              names={props.names}
-              refusal={refusal}
-              hrefs={hrefs}
-              calls={{
-                transfer: (body, ifMatch, key) => recordTransferDate(client, a.acquisitionId, body, ifMatch, key),
-                align: (body, ifMatch, key) => alignOwnerships(client, a.acquisitionId, body, ifMatch, key),
-                confirm: (ifMatch) => confirmAcquisition(client, a.acquisitionId, ifMatch),
-                cancel: (reason, ifMatch) => cancelAcquisition(client, a.acquisitionId, { reason }, ifMatch),
-              }}
-              onSettled={props.onSettled}
-              newKey={newKey}
-            />
+            {/* §47.3 rule 6: while a draft is open, the Acquisition and the If-Match it started from, not a read in between. */}
+            <WithDraftBase value={a} ifMatch={etag}>
+              {(base, ifMatchOfBase) => (
+                <AcquisitionActions
+                  acquisition={base}
+                  etag={ifMatchOfBase}
+                  rows={rowsOf(rows, a.acquisitionId).filter((row) => row.status === 'VALID')}
+                  names={props.names}
+                  refusal={refusal}
+                  hrefs={hrefs}
+                  calls={{
+                    transfer: (body, ifMatch, key) => recordTransferDate(client, a.acquisitionId, body, ifMatch, key),
+                    align: (body, ifMatch, key) => alignOwnerships(client, a.acquisitionId, body, ifMatch, key),
+                    confirm: (ifMatch) => confirmAcquisition(client, a.acquisitionId, ifMatch),
+                    cancel: (reason, ifMatch) => cancelAcquisition(client, a.acquisitionId, { reason }, ifMatch),
+                  }}
+                  onSettled={props.onSettled}
+                  newKey={newKey}
+                />
+              )}
+            </WithDraftBase>
           </OverviewTab>
         ) : props.acquisitionTab === 'kosten' ? (
           <CostsTab

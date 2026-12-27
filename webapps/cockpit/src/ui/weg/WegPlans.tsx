@@ -1,4 +1,5 @@
 import { useQuery, type QueryKey } from '@tanstack/react-query';
+import { WithDraftBase } from '../forms/draft-base';
 import { useState } from 'react';
 import { ifMatchForVersion, newIdempotencyKey } from '../../api/client';
 import type { PageDto } from '../../api/transactions';
@@ -160,15 +161,20 @@ function PlanView(props: {
         </div>
       )}
       {plan.status === 'ACTIVE' && (
-        <VoidAction
-          id={`plan-ungueltig-${plan.economicPlanId}`}
-          title={`Wirtschaftsplan ${plan.financialYear} ungültig setzen?`}
-          warning={<p>Ein Wirtschaftsplan wird nicht geändert: ungültig setzen und neu erfassen. Der ungültige Plan bleibt lesbar.</p>}
-          send={(reason) => props.commands.void(plan.economicPlanId, { reason }, ifMatchForVersion(plan.version)).then((after) => versionMoved(plan, after))}
-          onSettled={props.onSettled}
-          hrefs={{ transaction: props.hrefs.transaction }}
-          refusalText={wegRefusalText}
-        />
+        // §47.3 rule 6: while the reason is a draft, the plan and the If-Match it started from, not a read in between.
+        <WithDraftBase value={plan} ifMatch={ifMatchForVersion(plan.version)}>
+          {(base, ifMatch) => (
+            <VoidAction
+              id={`plan-ungueltig-${base.economicPlanId}`}
+              title={`Wirtschaftsplan ${base.financialYear} ungültig setzen?`}
+              warning={<p>Ein Wirtschaftsplan wird nicht geändert: ungültig setzen und neu erfassen. Der ungültige Plan bleibt lesbar.</p>}
+              send={(reason) => props.commands.void(base.economicPlanId, { reason }, ifMatch).then((after) => versionMoved(base, after))}
+              onSettled={props.onSettled}
+              hrefs={{ transaction: props.hrefs.transaction }}
+              refusalText={wegRefusalText}
+            />
+          )}
+        </WithDraftBase>
       )}
     </article>
   );

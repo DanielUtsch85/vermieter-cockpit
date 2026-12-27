@@ -1,4 +1,5 @@
 import { useQuery, type QueryKey } from '@tanstack/react-query';
+import { WithDraftBase } from '../forms/draft-base';
 import { useState, type ReactNode } from 'react';
 import { newIdempotencyKey } from '../../api/client';
 import type { PageDto } from '../../api/transactions';
@@ -165,13 +166,20 @@ export function AssessmentPage(props: {
   readonly commands: AssessmentCommands;
   readonly onSettled: () => void;
 }) {
-  const [panel, setPanel] = useState<Panel>(undefined);
   const read = useQuery({ queryKey: props.assessmentKey, queryFn: ({ signal }) => props.read(signal) });
   if (read.status === 'pending') return <LoadingState label="Sonderumlage wird geladen …" />;
   if (read.status === 'error') return <ReadProblem error={read.error} onRetry={() => void read.refetch()} />;
-  const a = read.data.data;
-  const etag = read.data.etag;
-  const { weg, hrefs } = props;
+  // §47.3 rule 6: while a draft is open, the Sonderumlage and the If-Match it started from, not a read in between.
+  return (
+    <WithDraftBase value={read.data.data} ifMatch={read.data.etag}>
+      {(a, etag) => <AssessmentBody {...props} a={a} etag={etag} />}
+    </WithDraftBase>
+  );
+}
+
+function AssessmentBody(props: Parameters<typeof AssessmentPage>[0] & { readonly a: WegSpecialAssessmentDto; readonly etag: string }) {
+  const [panel, setPanel] = useState<Panel>(undefined);
+  const { weg, hrefs, a, etag } = props;
   const active = weg.status === 'ACTIVE' && a.status !== 'VOID';
   const close = () => setPanel(undefined);
   const membership = props.memberships.find((m) => m.membershipId.toLowerCase() === a.membershipId.toLowerCase());

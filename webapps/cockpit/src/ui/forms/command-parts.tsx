@@ -6,7 +6,7 @@ import { Link } from '../Link';
 import { useCommand, type CommandStage } from './use-command';
 import { buttonClass, ErrorState, isRetryable, Notice, secondaryButtonClass } from '../states';
 import { inputClass } from './input-class';
-import { useDraftOf } from './draft-guard';
+import { useDraftOf, useFollowCurrent } from './draft-guard';
 
 /**
  * The pattern every command of step F4 shares (Issue #409; api-design.md §41 amendment of 2026-12-23, rule 1): the form in
@@ -102,6 +102,7 @@ export function CommandAnswer<A extends string>(props: {
   readonly onReload: () => void;
 }) {
   const { stage } = props;
+  const follow = useFollowCurrent();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (stage.kind === 'refused' || stage.kind === 'done') box.current?.focus();
@@ -120,7 +121,14 @@ export function CommandAnswer<A extends string>(props: {
         <ErrorState error={stage.error}>
           <p className="mt-2">Das wurde seit dem Laden geändert. Es wurde nichts gesendet.</p>
           <div className="mt-3">
-            <button type="button" className={secondaryButtonClass} onClick={props.onReload}>
+            <button
+              type="button"
+              className={secondaryButtonClass}
+              onClick={() => {
+                follow();
+                props.onReload();
+              }}
+            >
               Aktuellen Stand laden
             </button>
           </div>

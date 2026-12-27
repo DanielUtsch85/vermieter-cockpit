@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { WithDraftBase } from '../forms/draft-base';
 import { ApiError } from '../../api/errors';
 import type { PageDto } from '../../api/transactions';
 import type { AmendWegInputDto, Read, VoidWegInputDto, WegDto, WegMembershipDto } from '../../api/wegs';
@@ -94,15 +95,20 @@ export function WegDetailView(props: {
             {weg.status === 'VOID' && weg.voidReason !== null && <span className="ml-2">{`Grund: „${weg.voidReason}“`}</span>}
           </DataRow>
         </dl>
-        <WegActions
-          weg={weg}
-          etag={read.data.etag}
-          memberships={items}
-          names={props.names}
-          hrefs={props.hrefs}
-          commands={props.commands}
-          onSettled={props.onSettled}
-        />
+        {/* §47.3 rule 6: while a draft is open, the WEG and the If-Match it started from, not a read in between. */}
+        <WithDraftBase value={weg} ifMatch={read.data.etag}>
+          {(base, etag) => (
+            <WegActions
+              weg={base}
+              etag={etag}
+              memberships={items}
+              names={props.names}
+              hrefs={props.hrefs}
+              commands={props.commands}
+              onSettled={props.onSettled}
+            />
+          )}
+        </WithDraftBase>
       </section>
       <nav aria-label="Teile der WEG">
         <ul className="flex flex-wrap gap-2">

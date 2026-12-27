@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ifMatchForVersion } from '../../api/client';
+import { useDraftBase } from '../forms/draft-base';
 import type { AmendSecurityDepositInputDto, CloseSecurityDepositInputDto, SecurityDepositDto, VoidSecurityDepositInputDto } from '../../api/security-deposits';
 import {
   amendDepositFormOf,
@@ -53,12 +54,13 @@ export function DepositActions(props: {
   readonly onSettled: () => void;
 }) {
   const [panel, setPanel] = useState<Panel | undefined>(undefined);
-  const { deposit } = props;
+  // §47.3 rule 6: while a draft is open, the deposit and the If-Match it started from, not a read in between.
+  const base = useDraftBase(props.deposit, props.etag ?? ifMatchForVersion(props.deposit.version));
+  const { value: deposit, ifMatch } = base;
   if (deposit.status === 'VOID') return null;
-  const ifMatch = props.etag ?? ifMatchForVersion(deposit.version);
   const sent = (after: SecurityDepositDto) => depositChanged(deposit, after);
   const active = deposit.status === 'ACTIVE';
-  return (
+  return base.provide(
     <section aria-labelledby="kaution-aktionen" className="flex flex-col gap-4 rounded-card border border-border bg-surface p-6">
       <h2 id="kaution-aktionen" className="text-section font-semibold">
         Kaution ändern
@@ -118,7 +120,7 @@ export function DepositActions(props: {
           refusalText={depositRefusalText}
         />
       )}
-    </section>
+    </section>,
   );
 }
 

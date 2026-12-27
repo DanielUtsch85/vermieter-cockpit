@@ -28,6 +28,7 @@ import { closingReasonText, F4_FIELD_TEXTS, LOAN_PROBLEM_TEXTS, financingRefusal
 import { boundFieldErrors, FormField } from '../forms/form-parts';
 import { partiesOf, partyName, type FinancingNames } from './names';
 import { useDraftOf } from '../forms/draft-guard';
+import { useDraftBase } from '../forms/draft-base';
 
 /**
  * The Loan's actions on its „Überblick“ (Issue #409, step F4; api-design.md §41 amendment of 2026-12-23, rule 3), only
@@ -61,11 +62,12 @@ export function LoanActions(props: {
   readonly onSettled: () => void;
 }) {
   const [panel, setPanel] = useState<Panel | undefined>(undefined);
-  const { loan } = props;
+  // §47.3 rule 6: while a draft is open, the Loan and the If-Match it started from, not a read in between.
+  const base = useDraftBase(props.loan, props.etag ?? ifMatchForVersion(props.loan.version));
+  const { value: loan, ifMatch } = base;
   if (loan.status !== 'ACTIVE') return null;
-  const ifMatch = props.etag ?? ifMatchForVersion(loan.version);
   const sent = (answer: LoanAnswer) => changedBy(loan.version, answer.loan.version);
-  return (
+  return base.provide(
     <section aria-labelledby="darlehen-aktionen" className="flex flex-col gap-4 rounded-card border border-border bg-surface p-6">
       <h2 id="darlehen-aktionen" className="text-section font-semibold">
         Darlehen ändern
@@ -120,7 +122,7 @@ export function LoanActions(props: {
           hrefs={props.hrefs}
         />
       )}
-    </section>
+    </section>,
   );
 }
 

@@ -24,6 +24,8 @@ export function AppShell(props: {
   readonly area: Area;
   readonly email: string | undefined;
   readonly access: ReactNode;
+  /** The area is mounted but hidden (§47.3 edge case 8): its sub page names nothing, neither in the title nor in the tab. */
+  readonly areaHidden?: boolean | undefined;
   /** Changes with the page shown (the URL's path); defaults to the area. A change moves the focus to the title. */
   readonly focusKey?: string | undefined;
   readonly children: ReactNode;
@@ -35,7 +37,8 @@ export function AppShell(props: {
   const focusKey = props.focusKey ?? props.area.id;
   const shownPage = useRef(focusKey);
   const realmLabel = props.realmName ?? props.realmId;
-  const [subPage, setSubPage] = useState<string | undefined>(undefined);
+  const [ownSubPage, setSubPage] = useState<string | undefined>(undefined);
+  const subPage = props.areaHidden === true ? undefined : ownSubPage;
 
   useDocumentTitle(pageTitle(subPage ?? '', props.area.label, realmLabel));
 

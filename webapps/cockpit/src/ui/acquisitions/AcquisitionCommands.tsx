@@ -12,7 +12,7 @@ import { inputClass } from '../forms/input-class';
 import { acquisitionRefusalText, dayText, problemText, type RefusalNames } from './acquisition-labels';
 import { partyText, type AcquisitionNames } from './names';
 import { RefusalList, type OwnershipHrefs } from './OwnershipParts';
-import { useDraftOf } from '../forms/draft-guard';
+import { useDraftOf, useFollowCurrent } from '../forms/draft-guard';
 
 /**
  * The commands of the tab „Überblick“ (acquisition.md amendment of 2026-12-25, VC-X-128 rules 4 and 10): „Übergang
@@ -52,6 +52,7 @@ function EvidencePanel(props: {
   const [form, setForm] = useState<EvidenceForm>(EMPTY_EVIDENCE_FORM);
   const [tried, setTried] = useState(false);
   const step = useConfirmStep<'send'>();
+  const follow = useFollowCurrent();
   const transfer = props.kind === 'transfer';
   const command = useIntentCommand({
     run: (body: never, key: string) => (transfer ? props.calls.transfer(body, props.etag, key) : props.calls.align(body, props.etag, key)),
@@ -122,7 +123,14 @@ function EvidencePanel(props: {
           {is412(refusal.error) && (
             <div className="mt-3">
               <p>Das wurde seit dem Laden geändert. Es wurde nichts gesendet.</p>
-              <button type="button" className={secondaryButtonClass} onClick={props.onSettled}>
+              <button
+                type="button"
+                className={secondaryButtonClass}
+                onClick={() => {
+                  follow();
+                  props.onSettled();
+                }}
+              >
                 Aktuellen Stand laden
               </button>
             </div>

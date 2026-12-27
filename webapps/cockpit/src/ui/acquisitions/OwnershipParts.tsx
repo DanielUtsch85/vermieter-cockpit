@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react';
+import { ifMatchForVersion } from '../../api/client';
+import { WithDraftBase } from '../forms/draft-base';
 import { newIdempotencyKey } from '../../api/client';
 import type { OwnershipChangeDto, OwnershipChangeInputDto, OwnershipDto } from '../../api/ownerships';
 import { checkChange, checkClose, type NewOwnerRow, type OwnershipProblem } from '../../erwerbe/acquisition-draft';
@@ -138,6 +140,15 @@ export function RowActions(props: {
   readonly commands: RowCommands;
   readonly onSettled: () => void;
 }) {
+  // §47.3 rule 6: while a draft is open, the row (and so the If-Match of its version) it started from.
+  return (
+    <WithDraftBase value={props.row} ifMatch={ifMatchForVersion(props.row.version)}>
+      {(row) => <RowActionsOf {...props} row={row} />}
+    </WithDraftBase>
+  );
+}
+
+function RowActionsOf(props: Parameters<typeof RowActions>[0]) {
   const { row } = props;
   const owner = partyText(props.names, row.ownerPartyId);
   const moved = (after: OwnershipDto) => after.version !== row.version;

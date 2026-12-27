@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from 'react';
 
 /**
  * The open drafts of the page (mre-integration.md §47.3 rule 1, VC-X-140). A form reports its draft with `useDraft`
@@ -33,6 +33,24 @@ function syncBeforeUnload(): void {
   listening = wanted;
 }
 
+/**
+ * The drafts of one part of the page (`useDraftBase`, §47.3 rule 6): every draft reported below it is counted there as
+ * well, so that part keeps the version its drafts started from. `follow` is „Aktuellen Stand laden“ after a `412`.
+ */
+export interface DraftScope {
+  readonly add: (entry: symbol) => void;
+  readonly remove: (entry: symbol) => void;
+  readonly follow: () => void;
+}
+
+export const DraftScopeContext = createContext<DraftScope | undefined>(undefined);
+
+/** „Aktuellen Stand laden“ of a form: its part of the page takes the version read next (§47.3 rule 6, the `412` path). */
+export function useFollowCurrent(): () => void {
+  const scope = useContext(DraftScopeContext);
+  return () => scope?.follow();
+}
+
 /** Whether a form of the page holds a draft (an input changed, an open step of such a form, a request on its way). */
 export function draftsOpen(): boolean {
   return open.size > 0;
@@ -42,16 +60,19 @@ export function draftsOpen(): boolean {
 export function useDraft(isOpen: boolean): void {
   const id = useRef<symbol | undefined>(undefined);
   id.current ??= Symbol('draft');
+  const scope = useContext(DraftScopeContext);
   useEffect(() => {
     if (!isOpen) return undefined;
     const entry = id.current as symbol;
     open.add(entry);
+    scope?.add(entry);
     syncBeforeUnload();
     return () => {
       open.delete(entry);
+      scope?.remove(entry);
       syncBeforeUnload();
     };
-  }, [isOpen]);
+  }, [isOpen, scope]);
 }
 
 /** A stable text of a form's inputs; a chosen file counts by its name, size and date. */
