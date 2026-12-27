@@ -3948,7 +3948,7 @@ Paths relative to `services/de-backend/src/`. Productive AfA recording stays **d
 - d. **Several `ACTIVE` confirmations** may stand for one Acquisition, one per fingerprint; the flag is informative when any of them matches. A changed input does not withdraw the old one.
 - e. **The unclassified bounds** (§59D): an unclassified cost counts as `PROPERTY_ONLY` for the building's upper bound and as `SHARED` for a part's, so each upper bound is the largest the cost can make it.
 - f. **`CURRENT_ALLOCATION_CHANGED`** has an error of its own (`PurchasePartAllocationChangedError`) so the answer names `allocationId` and the current one.
-- g. **The error-answers record** of VC-X-65 (`error-answers-golden/before-vc-x-65.json`) was written again for the classification route only: its walk now ends with `400 movablePartShare REQUIRED`; the other routes are unchanged. `schema-fields-before-vc-x-66.json` and `express-behaviour-golden/before-vc-x-66.json` likewise for that route only.
+- g. **The error-answers record** of VC-X-65 (`error-answers-golden/before-vc-x-65.json`) was written again for the classification route only: its walk now ends with `400 movablePartShare REQUIRED`; the other routes are unchanged. `schema-fields-before-vc-x-66.json` and `express-behaviour-golden/before-vc-x-66.json` likewise for that route only. The `/tax-rules` answer of `query-parameters-golden/before-vc-x-61.json` carries the rule changed in place (its only change).
 
 ---
 
