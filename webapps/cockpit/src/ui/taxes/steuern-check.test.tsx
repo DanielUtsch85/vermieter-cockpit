@@ -9,6 +9,7 @@ import { formatMoney } from '../../format/money';
 import { taxCheckPath, taxYearPath } from '../../routing';
 import { ACQUISITION, checkDomain, loadCheckDto, SPLIT_UNLINKED, SPLIT_WINDOW, STATEMENT, STATEMENT_OLD } from '../../taxes/check-fixtures.test-support';
 import { changeFlag, loadTaxFixtures, PROPERTY, view, YEAR, type TaxFixtures, type ViewOptions } from '../../taxes/fixtures.test-support';
+import { CAPITALIZED_NOT_LINKED_TEXT } from './Hinweise';
 import { page, REALM_A } from '../../transactions/fixtures.test-support';
 import { settle } from '../financing/financing.test-support';
 import { HAUSGELD_LINE_NOT_ITEMIZED_TEXT } from './Hinweise';
@@ -126,7 +127,7 @@ describe('the 15 % check (rule 9, tests 1, 2 and 10)', () => {
     expect(result).not.toContain('Vorläufig');
   });
 
-  it('VC-X-138 rule 2: an unlinked CAPITALIZED source is listed under „Unbestimmt“ with its reason code and „Hinweis von DE“', async () => {
+  it('VC-X-138 rule 2: an unlinked CAPITALIZED source is listed under „Unbestimmt“ with its reason code and the §6.11 text', async () => {
     await showCheck();
     const undetermined = section('Unbestimmt');
     const cards = within(undetermined)
@@ -134,7 +135,10 @@ describe('the 15 % check (rule 9, tests 1, 2 and 10)', () => {
       .filter((li) => li.textContent?.includes(SPLIT_UNLINKED.slice(0, 8)));
     expect(cards).toHaveLength(1);
     expect(cards[0]?.textContent).toContain('CAPITALIZED_NOT_LINKED');
-    expect(cards[0]?.textContent).toContain('Hinweis von DE');
+    expect(cards[0]?.textContent).toContain(CAPITALIZED_NOT_LINKED_TEXT);
+    expect(cards[0]?.textContent).not.toContain('Hinweis von DE');
+    // The same text for the reason of „Vorläufig“ (ui-guide §6.11, the owner's go of 2026-12-27, evening, point 4.1).
+    expect(within(section('Ergebnis der Prüfung')).getByRole('list', { name: 'Gründe' }).textContent).toContain(CAPITALIZED_NOT_LINKED_TEXT);
     expect(cards[0]?.textContent?.replace(/\u00a0/g, ' ')).toContain(eur('777.77'));
     expect(section('Gezählte Quellen').textContent).not.toContain(SPLIT_UNLINKED.slice(0, 8));
   });

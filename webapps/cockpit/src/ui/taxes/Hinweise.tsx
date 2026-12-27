@@ -82,6 +82,10 @@ export function notItemizedLines(flags: readonly { readonly code: string; readon
     });
 }
 
+/** `CAPITALIZED_NOT_LINKED` (VC-X-138), ui-guide §6.11 (Go des Projektinhabers, 2026-12-27, Abend, Punkt 4.1). */
+export const CAPITALIZED_NOT_LINKED_TEXT =
+  'Diese aktivierte Ausgabe im Dreijahresfenster ist nicht mit dem Erwerb verknüpft; DE weiß nicht, ob sie zur 15 %-Grenze zählt, deshalb bleibt die Prüfung offen. Ordnen Sie sie ein: mit dem Erwerb verknüpft (zählt) oder als Erweiterung (zählt nicht); Fragen zum Einzelfall klären Sie mit Ihrer Kanzlei.';
+
 export const HAUSGELD_LINE_NOT_ITEMIZED_TEXT =
   'Die Instandhaltungskosten liegen über 15 %, und mindestens eine Position der WEG-Jahresabrechnung nennt keine einzelnen Maßnahmen; eine solche Sammelposition ordnet DE nicht als Herstellungsaufwand ein, deshalb bleibt das Jahr vorläufig. Ist die Position einzeln belegt (zum Beispiel durch eine Aufstellung der Verwaltung), kennzeichnen Sie sie an der Position als einzeln belegt und hinterlegen Sie den Beleg; sonst klären Sie die Behandlung mit Ihrer Kanzlei.';
 

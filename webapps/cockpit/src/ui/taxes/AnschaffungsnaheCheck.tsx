@@ -5,7 +5,7 @@ import { DateText, MoneyText } from '../format';
 import { IdText } from '../IdText';
 import { Link } from '../Link';
 import { ClassifyItem } from './ClassifyItem';
-import { notItemizedLines, NotItemizedHinweis, percentText } from './Hinweise';
+import { CAPITALIZED_NOT_LINKED_TEXT, notItemizedLines, NotItemizedHinweis, percentText } from './Hinweise';
 import { TaxCommandsProvider, type TaxCommands } from './tax-commands';
 import { checkStatusText, reviewStateText, sourceTypeText, taxCategoryText, treatmentText } from './tax-labels';
 import { FlagDetails, FlagEntry } from './TaxItems';
@@ -52,6 +52,16 @@ const Unworded = ({ code }: { readonly code: string }) => (
   </>
 );
 
+/** A reason: `CAPITALIZED_NOT_LINKED` with its §6.11 text and the code; any other code unworded. */
+const Reason = ({ code }: { readonly code: string }) =>
+  code === 'CAPITALIZED_NOT_LINKED' ? (
+    <>
+      <code className="font-mono text-label text-muted">{code}</code> <span>{CAPITALIZED_NOT_LINKED_TEXT}</span>
+    </>
+  ) : (
+    <Unworded code={code} />
+  );
+
 const Percent = ({ value }: { readonly value: string | null }) =>
   value === null ? <span className="text-muted">Nicht verfügbar</span> : <>{percentText(value)} %</>;
 
@@ -87,7 +97,7 @@ function EntryCard({ entry, realmId }: { readonly entry: CheckEntryDto; readonly
         <Field label="Stand">{reviewStateText(entry.reviewState)}</Field>
         {entry.reason !== null && (
           <Field label="Grund">
-            <Unworded code={entry.reason} />
+            <Reason code={entry.reason} />
           </Field>
         )}
       </dl>
@@ -140,7 +150,7 @@ function State({ check, realmId }: { readonly check: AnschaffungsnaheCheckDto; r
                   <NotItemizedHinweis realmId={realmId} lines={notItemizedLines(check.flags)} />
                 </>
               ) : (
-                <Unworded code={reason} />
+                <Reason code={reason} />
               )}
             </li>
           ))}
