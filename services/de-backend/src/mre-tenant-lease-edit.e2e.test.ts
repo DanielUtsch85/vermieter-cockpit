@@ -3,12 +3,11 @@ import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
+import { testCommands } from './composition.test-support.js';
 import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre, type FakeRealm } from './integrations/mre/fake-mre.test-support.js';
-import { mreTenantLeaseCommands } from './mre-property-edit.test-support.js';
 import { mrePrincipalVerifier } from './wiring.js';
 
 /**
@@ -88,7 +87,7 @@ describe.skipIf(databaseUrl === undefined)('editing an MRE Tenant’s lease thro
     server = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({ mreTenantLeases: mreTenantLeaseCommands(db, client) }),
+      ...testCommands({ db, mre: client }),
     }).listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

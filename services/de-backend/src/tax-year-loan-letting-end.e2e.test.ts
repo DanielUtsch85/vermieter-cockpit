@@ -21,7 +21,7 @@ const E = '2025-04-01';
 const EVIDENCE = ['Notarvertrag Verkauf vom 2025-02-01, Übergang 2025-04-01 (synthetisch)'];
 
 describe.skipIf(databaseUrl === undefined)('the tax-year views after the end of letting (VC-X-115, §58V amendment)', { timeout: 30_000 }, () => {
-  const { ctx, call, json, eur } = usePhase2App('tax_year_loan_letting_end_e2e', { taxStatements: true });
+  const { ctx, call, json, eur } = usePhase2App('tax_year_loan_letting_end_e2e');
   let pool: pg.Pool;
   const created = async (path: string, body: unknown, key: string) =>
     (await json<Record<string, string>>(await call(REALM_A, 'POST', path, body), 201))[key] as string;
