@@ -4,48 +4,12 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Express } from 'express';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import {
-  amendDeposit,
-  closeDeposit,
-  confirmReconciliation,
-  confirmTransaction,
-  correctTransaction,
-  createDeposit,
-  createFinancialAccount,
-  createManualTransaction,
-  createReconciliation,
-  getDeposit,
-  getFinancialCategory,
-  getTermCoverage,
-  getTransaction,
-  getTransactionCoverage,
-  importBankStatement,
-  listDeposits,
-  listFinancialCategories,
-  reopenDeposit,
-  setTransactionSplits,
-  suggestReconciliations,
-  voidDeposit,
-} from './application/index.js';
-import {
-  PostgresCorrectionRepository,
-  PostgresFinancialAccountRepository,
-  PostgresFinancialCategoryRepository,
-  PostgresImportRepository,
-  PostgresRentReconciliationRepository,
-  PostgresSecurityDepositRepository,
-  PostgresTransactionQueries,
-  PostgresTransactionRepository,
-  PostgresTransactionSplitRepository,
-  createDatabase,
-  migrateToLatest,
-} from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
-import { findBankStatementAdapter } from './integrations/bank-import/index.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre, type FakeRealm } from './integrations/mre/fake-mre.test-support.js';
-import { mreMonthReader, mrePrincipalVerifier, mreRentTermLookup, mreRentTermReader, mreTenantDepositReader } from './wiring.js';
+import { mrePrincipalVerifier } from './wiring.js';
 
 /**
  * VC-5-05: the Phase-5 exit of `docs/roadmap.md` as one acceptance run through the HTTP API (ACC5,
@@ -111,43 +75,10 @@ describe.skipIf(databaseUrl === undefined)('Phase 5 acceptance (roadmap exit)', 
     mre = await startFakeMre([realmA, { _id: REALM_B, name: 'B', members: member, applications: [], tenants: [] }]);
     const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
     const db = createDatabase(pool);
-    const deposits = new PostgresSecurityDepositRepository(db);
-    const transactions = new PostgresTransactionRepository(db);
-    const reconciliations = new PostgresRentReconciliationRepository(db);
-    const categories = new PostgresFinancialCategoryRepository(db);
-    const readMreTenant = mreTenantDepositReader(client);
-    const accounts = new PostgresFinancialAccountRepository(db);
     app = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        securityDeposits: {
-          create: createDeposit({ repository: deposits, readMreTenant }),
-          get: getDeposit({ repository: deposits, readMreTenant }),
-          list: listDeposits({ repository: deposits }),
-          amend: amendDeposit({ repository: deposits }),
-          void: voidDeposit({ repository: deposits }),
-          close: closeDeposit({ repository: deposits }),
-          reopen: reopenDeposit({ repository: deposits }),
-        },
-        rentReconciliations: {
-          create: createReconciliation({ repository: reconciliations, lookupMreRentTerm: mreRentTermLookup(client) }),
-          termCoverage: getTermCoverage({ repository: reconciliations, readMreRentTerm: mreRentTermReader(client) }),
-          transactionCoverage: getTransactionCoverage({ repository: reconciliations }),
-          suggest: suggestReconciliations({ repository: reconciliations, readMreMonth: mreMonthReader(client) }),
-          confirm: confirmReconciliation({ repository: reconciliations, readMreRentTerm: mreRentTermReader(client) }),
-        },
-        financialAccounts: { create: createFinancialAccount({ repository: accounts }) },
-        imports: { importStatement: importBankStatement({ imports: new PostgresImportRepository(db), accounts, findAdapter: findBankStatementAdapter }) },
-        transactions: {
-          createManual: createManualTransaction({ repository: transactions }),
-          setSplits: setTransactionSplits({ repository: new PostgresTransactionSplitRepository(db) }),
-          confirm: confirmTransaction({ repository: transactions }),
-          correct: correctTransaction({ repository: new PostgresCorrectionRepository(db) }),
-          get: getTransaction({ queries: new PostgresTransactionQueries(db) }),
-        },
-        financialCategories: { list: listFinancialCategories({ categories }), get: getFinancialCategory({ categories }) },
-      }),
+      ...testCommands({ db, mre: client }),
     });
     server = app.listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));

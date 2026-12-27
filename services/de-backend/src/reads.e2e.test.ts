@@ -3,9 +3,8 @@ import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
+import { testCommands } from './composition.test-support.js';
 import type { FinancialAccountId } from './domains/ledger/index.js';
-import { commandsWith, unusedCommands } from './api/app.test-support.js';
-import { getFinancialAccount, getPropertyReference, listFinancialAccounts, listPropertyReferences } from './application/index.js';
 import { PostgresFinancialAccountRepository, PostgresPropertyReferenceRepository, createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre } from './integrations/mre/fake-mre.test-support.js';
@@ -87,21 +86,11 @@ describe.skipIf(databaseUrl === undefined)('reads of PropertyReferences and Fina
     }
     await accounts.close(ids['old'] as FinancialAccountId, REALM_A, new Date(), actor);
 
+    const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
     server = createApp({
       isReady: async () => true,
-      verifyPrincipal: mrePrincipalVerifier(new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 })),
-      ...commandsWith({
-        propertyReferences: {
-          ...unusedCommands.propertyReferences,
-          get: getPropertyReference({ repository: references }),
-          list: listPropertyReferences({ repository: references }),
-        },
-        financialAccounts: {
-          ...unusedCommands.financialAccounts,
-          get: getFinancialAccount({ repository: accounts }),
-          list: listFinancialAccounts({ repository: accounts }),
-        },
-      }),
+      verifyPrincipal: mrePrincipalVerifier(client),
+      ...testCommands({ db, mre: client }),
     }).listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

@@ -4,53 +4,12 @@ import type { Express } from 'express';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import {
-  amendRentalContractReference,
-  closeDeposit,
-  confirmTransaction,
-  createDeposit,
-  createEconomicPlan,
-  createFinancialAccount,
-  createLoan,
-  createLoanTerms,
-  createManualTransaction,
-  createMembership,
-  createParty,
-  createReconciliation,
-  createRentalContractReference,
-  createTaxClassification,
-  createWeg,
-  getDepositTaxMeaning,
-  getRentalContractReference,
-  getTaxClassification,
-  getTaxMeaning,
-  listRentalContractReferences,
-  listTaxClassificationHistory,
-  listTaxMeanings,
-  reviewTaxClassification,
-  setTransactionSplits,
-} from './application/index.js';
-import {
-  PostgresFinancialAccountRepository,
-  PostgresLoanRepository,
-  PostgresLoanTermsRepository,
-  PostgresPartyRepository,
-  PostgresRentReconciliationRepository,
-  PostgresRentalContractReferenceRepository,
-  PostgresSecurityDepositRepository,
-  PostgresTaxClassificationRepository,
-  PostgresTransactionRepository,
-  PostgresTransactionSplitRepository,
-  PostgresWegEconomicPlanRepository,
-  PostgresWegRepository,
-  createDatabase,
-  migrateToLatest,
-} from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre } from './integrations/mre/fake-mre.test-support.js';
-import { mrePrincipalVerifier, mreRentTermLookup, mreTenantDepositReader, mreTenantLookup } from './wiring.js';
+import { mrePrincipalVerifier } from './wiring.js';
 
 /**
  * VC-7-02 end to end (api-design.md §58A), wired as in main.ts: a January rent paid on 29 December, without a
@@ -108,50 +67,10 @@ describe.skipIf(databaseUrl === undefined)('Tax year and income (VC-7-02) end to
     ]);
     const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
     const db = createDatabase(pool);
-    const wegs = new PostgresWegRepository(db);
-    const plans = new PostgresWegEconomicPlanRepository(db);
-    const transactions = new PostgresTransactionRepository(db);
-    const deposits = new PostgresSecurityDepositRepository(db);
-    const loans = new PostgresLoanRepository(db);
-    const loanTerms = new PostgresLoanTermsRepository(db);
-    const classifications = new PostgresTaxClassificationRepository(db);
-    const references = new PostgresRentalContractReferenceRepository(db);
-    const readMreTenant = mreTenantDepositReader(client);
     app = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        parties: { create: createParty({ repository: new PostgresPartyRepository(db) }) },
-        loans: { create: createLoan({ repository: loans }) },
-        loanTerms: { create: createLoanTerms({ repository: loanTerms }) },
-        wegs: { createWeg: createWeg({ repository: wegs }), createMembership: createMembership({ repository: wegs }) },
-        wegEconomicPlans: { create: createEconomicPlan({ repository: plans }) },
-        financialAccounts: { create: createFinancialAccount({ repository: new PostgresFinancialAccountRepository(db) }) },
-        transactions: {
-          createManual: createManualTransaction({ repository: transactions }),
-          setSplits: setTransactionSplits({ repository: new PostgresTransactionSplitRepository(db) }),
-          confirm: confirmTransaction({ repository: transactions }),
-        },
-        rentReconciliations: {
-          create: createReconciliation({ repository: new PostgresRentReconciliationRepository(db), lookupMreRentTerm: mreRentTermLookup(client) }),
-        },
-        securityDeposits: { create: createDeposit({ repository: deposits, readMreTenant }), close: closeDeposit({ repository: deposits }) },
-        taxation: {
-          create: createTaxClassification({ repository: classifications }),
-          get: getTaxClassification({ repository: classifications }),
-          history: listTaxClassificationHistory({ repository: classifications }),
-          review: reviewTaxClassification({ repository: classifications }),
-          taxMeaning: getTaxMeaning({ repository: classifications }),
-          depositTaxMeaning: getDepositTaxMeaning({ repository: classifications }),
-          taxMeanings: listTaxMeanings({ repository: classifications }),
-        },
-        rentalContractReferences: {
-          create: createRentalContractReference({ repository: references, lookupMreTenant: mreTenantLookup(client) }),
-          get: getRentalContractReference({ repository: references }),
-          list: listRentalContractReferences({ repository: references }),
-          amend: amendRentalContractReference({ repository: references }),
-        },
-      }),
+      ...testCommands({ db, mre: client }),
     });
     server = app.listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));

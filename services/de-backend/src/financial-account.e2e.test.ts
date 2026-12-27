@@ -3,9 +3,8 @@ import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import { closeFinancialAccount, createFinancialAccount } from './application/index.js';
-import { PostgresFinancialAccountRepository, createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre } from './integrations/mre/fake-mre.test-support.js';
 import { mrePrincipalVerifier } from './wiring.js';
@@ -40,13 +39,12 @@ describe.skipIf(databaseUrl === undefined)('financial-accounts create + close en
       { _id: REALM_A, name: 'A', members: member, applications: [] },
       { _id: REALM_B, name: 'B', members: member, applications: [] },
     ]);
-    const repository = new PostgresFinancialAccountRepository(createDatabase(pool));
+    const db = createDatabase(pool);
+    const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
     server = createApp({
       isReady: async () => true,
-      verifyPrincipal: mrePrincipalVerifier(new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 })),
-      ...commandsWith({
-        financialAccounts: { create: createFinancialAccount({ repository }), close: closeFinancialAccount({ repository }) },
-      }),
+      verifyPrincipal: mrePrincipalVerifier(client),
+      ...testCommands({ db, mre: client }),
     }).listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

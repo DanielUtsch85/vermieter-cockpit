@@ -1,85 +1,18 @@
-import { sha256Fingerprinter } from './infrastructure/hashing/index.js';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Express } from 'express';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import {
-  amendRentalContractReference,
-  closeDeposit,
-  confirmAcquisition,
-  confirmAnnualStatement,
-  confirmTransaction,
-  createAcquisition,
-  createAcquisitionCost,
-  createAnnualStatement,
-  createDeposit,
-  createFinancialAccount,
-  createLandBuildingAllocation,
-  createLoan,
-  createLoanAllocation,
-  createManualTransaction,
-  createMembership,
-  createOwnership,
-  createParty,
-  createReconciliation,
-  createRentalContractReference,
-  createSpecialAssessment,
-  createTaxClassification,
-  createWeg,
-  getAnschaffungsnaheCheck,
-  getDepositTaxMeaning,
-  getRentalContractReference,
-  getTaxClassification,
-  getTaxMeaning,
-  getTaxRule,
-  getTaxYearView,
-  getTransaction,
-  getUseTaxMeaning,
-  getWithdrawalTaxMeaning,
-  linkPropertyReference,
-  listRentalContractReferences,
-  listTaxClassificationHistory,
-  listTaxMeanings,
-  listTaxRules,
-  refreshPropertyReference,
-  replaceAssessmentUses,
-  reviewTaxClassification,
-  setTransactionSplits,
-} from './application/index.js';
-import {
-  PostgresAcquisitionCostRepository,
-  PostgresAcquisitionRepository,
-  PostgresFinancialAccountRepository,
-  PostgresLandBuildingAllocationRepository,
-  PostgresLoanAllocationRepository,
-  PostgresLoanRepository,
-  PostgresOwnershipRepository,
-  PostgresPartyRepository,
-  PostgresPropertyReferenceRepository,
-  PostgresRentReconciliationRepository,
-  PostgresRentalContractReferenceRepository,
-  PostgresSecurityDepositRepository,
-  PostgresTaxClassificationRepository,
-  PostgresTransactionQueries,
-  PostgresTransactionRepository,
-  PostgresTransactionSplitRepository,
-  PostgresWegAnnualStatementRepository,
-  PostgresWegRepository,
-  PostgresWegSpecialAssessmentRepository,
-  checkStoredRuleReferences,
-  createDatabase,
-  migrateToLatest,
-} from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { checkStoredRuleReferences, createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { rowsSnapshot } from './infrastructure/postgres/tax-year-view.test-support.js';
 import { tenDayProposalStep } from './phase-7-acceptance-ten-day.test-support.js';
 import { cents, codes, figures, lineOf, placed, type Check, type Money, type Totals, type View } from './phase-7-acceptance.test-support.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre } from './integrations/mre/fake-mre.test-support.js';
-import { mrePrincipalVerifier, mrePropertyLookup, mreRentTermLookup, mreTenantDepositReader, mreTenantLookup } from './wiring.js';
+import { mrePrincipalVerifier } from './wiring.js';
 
 /**
  * VC-7-05: the Phase-7 exit of `docs/roadmap.md` as one acceptance run through the HTTP API (ACC7, invariant-suite.md
@@ -165,69 +98,10 @@ describe.skipIf(databaseUrl === undefined)('Phase 7 acceptance (roadmap exit)', 
     ]);
     const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
     const db = createDatabase(pool);
-    const propertyReferences = { repository: new PostgresPropertyReferenceRepository(db), lookupMreProperty: mrePropertyLookup(client) };
-    const wegs = new PostgresWegRepository(db);
-    const statements6 = new PostgresWegAnnualStatementRepository(db);
-    const assessments = new PostgresWegSpecialAssessmentRepository(db);
-    const transactions = new PostgresTransactionRepository(db);
-    const acquisitions = new PostgresAcquisitionRepository(db);
-    const deposits = new PostgresSecurityDepositRepository(db);
-    const classifications = new PostgresTaxClassificationRepository(db);
-    const references = new PostgresRentalContractReferenceRepository(db);
     app = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        propertyReferences: { link: linkPropertyReference(propertyReferences), refresh: refreshPropertyReference(propertyReferences) },
-        parties: { create: createParty({ repository: new PostgresPartyRepository(db) }) },
-        ownerships: { create: createOwnership({ repository: new PostgresOwnershipRepository(db) }) },
-        acquisitions: { create: createAcquisition({ repository: acquisitions }), confirm: confirmAcquisition({ repository: acquisitions }) },
-        acquisitionCosts: { createCost: createAcquisitionCost({ repository: new PostgresAcquisitionCostRepository(db) }) },
-        landBuildingAllocations: { create: createLandBuildingAllocation({ repository: new PostgresLandBuildingAllocationRepository(db) }) },
-        wegs: { createWeg: createWeg({ repository: wegs }), createMembership: createMembership({ repository: wegs }) },
-        wegAnnualStatements: { create: createAnnualStatement({ repository: statements6 }), confirm: confirmAnnualStatement({ repository: statements6 }) },
-        wegSpecialAssessments: {
-          create: createSpecialAssessment({ repository: assessments }),
-          replaceUses: replaceAssessmentUses({ repository: assessments }),
-        },
-        financialAccounts: { create: createFinancialAccount({ repository: new PostgresFinancialAccountRepository(db) }) },
-        loans: { create: createLoan({ repository: new PostgresLoanRepository(db) }) },
-        loanAllocations: { create: createLoanAllocation({ repository: new PostgresLoanAllocationRepository(db) }) },
-        transactions: {
-          createManual: createManualTransaction({ repository: transactions }),
-          setSplits: setTransactionSplits({ repository: new PostgresTransactionSplitRepository(db) }),
-          confirm: confirmTransaction({ repository: transactions }),
-          get: getTransaction({ queries: new PostgresTransactionQueries(db) }),
-        },
-        rentReconciliations: {
-          create: createReconciliation({ repository: new PostgresRentReconciliationRepository(db), lookupMreRentTerm: mreRentTermLookup(client) }),
-        },
-        securityDeposits: {
-          create: createDeposit({ repository: deposits, readMreTenant: mreTenantDepositReader(client) }),
-          close: closeDeposit({ repository: deposits }),
-        },
-        taxation: {
-          create: createTaxClassification({ repository: classifications }),
-          get: getTaxClassification({ repository: classifications }),
-          history: listTaxClassificationHistory({ repository: classifications }),
-          review: reviewTaxClassification({ repository: classifications }),
-          taxMeaning: getTaxMeaning({ repository: classifications }),
-          depositTaxMeaning: getDepositTaxMeaning({ repository: classifications }),
-          withdrawalTaxMeaning: getWithdrawalTaxMeaning({ repository: classifications }),
-          useTaxMeaning: getUseTaxMeaning({ repository: classifications }),
-          anschaffungsnahe: getAnschaffungsnaheCheck({ repository: classifications }),
-          taxMeanings: listTaxMeanings({ repository: classifications }),
-          taxYear: getTaxYearView({ repository: classifications, fingerprinter: sha256Fingerprinter }),
-          listRules: listTaxRules(),
-          getRule: getTaxRule(),
-        },
-        rentalContractReferences: {
-          create: createRentalContractReference({ repository: references, lookupMreTenant: mreTenantLookup(client) }),
-          get: getRentalContractReference({ repository: references }),
-          list: listRentalContractReferences({ repository: references }),
-          amend: amendRentalContractReference({ repository: references }),
-        },
-      }),
+      ...testCommands({ db, mre: client }),
     });
     server = app.listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));
