@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { Money } from '../../shared/index.js';
 import { confirmationStateOf, purchasePartConfirmationText, type PurchasePartConfirmationInputs } from '../acquisition/index.js';
@@ -15,7 +14,8 @@ import { link, own, ownersBC, part, sale } from './schedule-purchase-part.test-s
  * remaining life of 54 months from 2031-07; land 38,800.00, building 155,200.00; Grunderwerbsteuer 12,000.00
  * property-only, notary 8,000.00 shared.
  */
-const FP = (inputs: PurchasePartConfirmationInputs) => createHash('sha256').update(purchasePartConfirmationText(inputs), 'utf8').digest('hex');
+// The domain compares fingerprints only; the SHA-256 over this text is the infrastructure's (domains/ imports no hash).
+const FP = (inputs: PurchasePartConfirmationInputs) => purchasePartConfirmationText(inputs);
 const RETT = '0000f147-0000-4000-8000-000000000051';
 const NOTARY = '0000f147-0000-4000-8000-000000000052';
 const cost = (
@@ -88,9 +88,8 @@ describe('§59J amendment: the fingerprint of rule 4 (VC-X-147)', () => {
   const a = g4aSale();
   const base = inputsOf(a);
 
-  it('is stable over the order of the costs, and 64 hex characters', () => {
+  it('is stable over the order of the costs (its SHA-256 is checked in infrastructure/postgres/purchase-part-confirmation.test.ts)', () => {
     expect(FP({ ...base, costs: [...base.costs].reverse() })).toBe(FP(base));
-    expect(FP(base)).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it('moves for every input: the allocation, each field of a part, a part added, a cost’s classification id or kind, a cost added or left out', () => {

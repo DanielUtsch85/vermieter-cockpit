@@ -137,7 +137,7 @@ describe.skipIf(databaseUrl === undefined)('acquisition costs in the basis only 
         await call(
           'POST',
           path,
-          { parts: [{ purpose: 'FINANCING', amount: eur('3000.00') }], description: 'x', supersedes: counted.classificationId },
+          { parts: [{ purpose: 'FINANCING', amount: eur('3000.00') }], movablePartShare: 'SHARED', description: 'x', supersedes: counted.classificationId },
           { realm: REALM_B },
         )
       ).status,
