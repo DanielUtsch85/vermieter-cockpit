@@ -135,10 +135,14 @@ describe.skipIf(databaseUrl === undefined)('migration 0088: the hint of a sugges
       expect(await triggers()).toBe(1);
     } finally {
       await fresh.end();
-      const drop = new pg.Client({ connectionString: databaseUrl });
-      await drop.connect();
-      await drop.query(`DROP SCHEMA "${schema}" CASCADE`);
-      await drop.end();
+      // Under the migration lock: Kysely's Migrator in a parallel file introspects every schema and fails when one is
+      // dropped meanwhile (migrate.ts, MIGRATION_ADVISORY_LOCK).
+      await withMigrationLock(async () => {
+        const drop = new pg.Client({ connectionString: databaseUrl });
+        await drop.connect();
+        await drop.query(`DROP SCHEMA "${schema}" CASCADE`);
+        await drop.end();
+      });
     }
   });
 });

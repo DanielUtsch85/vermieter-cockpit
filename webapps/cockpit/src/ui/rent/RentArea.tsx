@@ -10,6 +10,7 @@ import {
   listReconciliations,
   rejectReconciliation,
   releaseReconciliation,
+  acknowledgeReturn,
   removeFromMre,
   suggestReconciliations,
   writeBackToMre,
@@ -27,6 +28,7 @@ import { DecisionActions } from './DecisionActions';
 import { MonthOverviewView, type TenantNamesRead } from './MonthOverview';
 import { MreActions } from './MreActions';
 import { ReconciliationDetailView } from './ReconciliationDetail';
+import { ReturnAcknowledgement } from './ReturnHint';
 import { readRentListParams, ReconciliationListView, rentListSearch } from './ReconciliationList';
 import { SuggestForm } from './SuggestForm';
 import { TermCoverageView } from './TermCoverage';
@@ -151,6 +153,15 @@ function ReconciliationPage(props: AreaProps & { readonly reconciliationId: stri
       )}
       {first !== undefined && (
         <>
+          {/* §37.15 Frage 1: only while the current read carries the hint; the release stays in „MRE und Aufheben“ below. */}
+          {read.data?.reconciliation.returnHint != null && (
+            <ReturnAcknowledgement
+              hint={read.data.reconciliation.returnHint}
+              stale={stale}
+              acknowledge={(returnTransactionId) => acknowledgeReturn(props.client, id, returnTransactionId)}
+              onChanged={invalidate}
+            />
+          )}
           <DecisionActions
             reconciliation={first.reconciliation}
             etag={first.etag}

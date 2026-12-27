@@ -3,6 +3,7 @@ import {
   AlreadyMatchedError,
   MreRentTermNotFoundError,
   NoRentCashError,
+  NoReturnHintError,
   NotConfirmableError,
   NotRejectableError,
   NotReleasableError,
@@ -40,6 +41,13 @@ export const RENT_RECONCILIATION_ANSWERS = [
   ),
   on(NotRejectableError, (error) =>
     answer(409, 'CONFLICT', `A ${error.status} reconciliation cannot be rejected.`, { reason: 'NOT_REJECTABLE', status: error.status }),
+  ),
+  on(NoReturnHintError, (error) =>
+    answer(409, 'CONFLICT', 'The reconciliation carries no hint for this return.', {
+      reason: 'NO_RETURN_HINT',
+      returnTransactionId: error.returnTransactionId,
+      returnHint: error.current,
+    }),
   ),
   on(NotReleasableError, (error) =>
     answer(409, 'CONFLICT', `A ${error.status} reconciliation cannot be released.`, { reason: 'NOT_RELEASABLE', status: error.status }),

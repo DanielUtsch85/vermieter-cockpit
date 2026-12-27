@@ -43,6 +43,7 @@ const month: MonthTerms = {
       openAmount: eur('450.00'),
       mre: { state: 'PARTIALLY_PAID', totalAmount: eur('900.00'), balance: eur('50.00'), payment: eur('400.00') },
       notices: [{ document: 'rentcall_reminder', sentAt: '2026-12-08T09:30:00.000Z' }],
+      returnHints: [],
     },
     {
       mreTenantId: TENANT,
@@ -55,6 +56,7 @@ const month: MonthTerms = {
       openAmount: null,
       mre: null,
       notices: null,
+      returnHints: [],
     },
   ],
   totals: { amountDue: eur('850.00'), matchedTotal: eur('400.00'), openAmount: eur('450.00'), overpaidAmount: eur('0.00') },
@@ -86,6 +88,7 @@ describe('GET /api/v1/rent-reconciliations/months/{month} (§37.8)', () => {
             payment: { amount: '400.00', currency: 'EUR' },
           },
           notices: [{ document: 'rentcall_reminder', sentAt: '2026-12-08T09:30:00.000Z' }],
+          returnHints: [],
         },
         {
           mreTenantId: TENANT,
@@ -98,6 +101,7 @@ describe('GET /api/v1/rent-reconciliations/months/{month} (§37.8)', () => {
           openAmount: null,
           mre: null,
           notices: null,
+          returnHints: [],
         },
       ],
       totals: {

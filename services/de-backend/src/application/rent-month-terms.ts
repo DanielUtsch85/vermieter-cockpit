@@ -1,4 +1,11 @@
-import { coverageOf, matchedTotalOf, type Coverage, type RentTenantTermQueries } from '../domains/rent-reconciliation/index.js';
+import {
+  coverageOf,
+  matchedTotalOf,
+  type Coverage,
+  type RentReturnHints,
+  type RentTenantTermQueries,
+  type ReturnHint,
+} from '../domains/rent-reconciliation/index.js';
 import { Money } from '../shared/index.js';
 import type { RealmPrincipal } from './access.js';
 import { MreUnavailableError } from './errors.js';
@@ -25,6 +32,12 @@ export interface MonthTermItem {
   readonly mre: MreTermStateView | null;
   /** The notices MRE recorded as sent for the term (§37.12 rule 2), newest first; `null` unless `AVAILABLE` and `inMre`. */
   readonly notices: readonly MreSentNoticeView[] | null;
+  /**
+   * §37.15 (VC-X-137): „Miete zurückgebucht, Zuordnung prüfen“, one per `CONFIRMED` reconciliation of the term that a
+   * counted return reaches, ordered by reconciliation id; empty when there is none. Computed on read; changes nothing
+   * else of the item (coverage, open amount, totals stay).
+   */
+  readonly returnHints: readonly ReturnHint[];
 }
 
 /**
@@ -159,11 +172,19 @@ export function totalsOf(items: readonly MonthTermItem[]): MonthTotals {
  * §37.8: one item per (`mreTenantId`, `mreRentTerm`) found on either side, open terms first. DE's side is answered
  * whatever `mreStatus` is (BR-MRE-004): an outage never hides DE's matches.
  */
-export function getMonthTerms(deps: { readonly queries: RentTenantTermQueries; readonly readMreMonth: MreMonthReader }): GetMonthTerms {
+export function getMonthTerms(deps: {
+  readonly queries: RentTenantTermQueries;
+  readonly readMreMonth: MreMonthReader;
+  readonly returnHints: Pick<RentReturnHints, 'hintsFor'>;
+}): GetMonthTerms {
   return async ({ principal, authorizationHeader, month }) => {
     const mre = await readMreSide(deps.readMreMonth, authorizationHeader, principal.mreRealmId, month);
     const { fromTerm, beforeTerm } = monthRange(month);
     const de = await deps.queries.monthTerms(principal.mreRealmId, fromTerm, beforeTerm);
+    const hints = await deps.returnHints.hintsFor(
+      principal.mreRealmId,
+      de.filter((r) => r.status === 'CONFIRMED').map((r) => r.reconciliationId),
+    );
     const pairs = new Map<string, { readonly mreTenantId: string; readonly term: string }>();
     for (const r of de) pairs.set(pairKey(r.mreTenantId, r.mreRentTerm), { mreTenantId: r.mreTenantId, term: r.mreRentTerm });
     if (mre.status === 'AVAILABLE') for (const [key, rent] of mre.due) pairs.set(key, rent);
@@ -185,6 +206,10 @@ export function getMonthTerms(deps: { readonly queries: RentTenantTermQueries; r
           openAmount: covered?.openAmount ?? null,
           mre: listed?.mre ?? null,
           notices: listed?.notices ?? null,
+          returnHints: own
+            .map((r) => hints.get(r.reconciliationId))
+            .filter((h): h is ReturnHint => h !== undefined)
+            .sort((a, b) => compareText(a.reconciliationId, b.reconciliationId)),
         };
       })
       .sort(compareMonthTerms);

@@ -1108,6 +1108,14 @@ MRE payment records answer whether an operational rent obligation is considered 
 - Matching suggestions may be automated; canonical confirmation must remain reviewable.
 - MRE payment fingerprints are integration aids, not internal canonical identifiers.
 
+## RentReturnAcknowledgement (VC-X-137, migration 0089, api/rent-reconciliation.md §37.15)
+
+The hint „Miete zurückgebucht, Zuordnung prüfen“ is derived on read and never stored. Only its acknowledgement „Zur Kenntnis genommen, Zuordnung bleibt“ is a row: `id`, `mreRealmId`, `reconciliationId`, `returnTransactionId` (the returning `OUTFLOW` Transaction), `acknowledgedAt`, `acknowledgedBy`.
+
+- One row per (`reconciliationId`, `returnTransactionId`); both references carry the Realm (composite foreign keys).
+- Append-only: never changed or removed (database-enforced). The reconciliation itself, its `version` and its status stay as they are.
+- Audited on the reconciliation as `RETURN_ACKNOWLEDGED`.
+
 ---
 
 # 19. FinancialCategory

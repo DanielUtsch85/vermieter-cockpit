@@ -24,6 +24,7 @@ import { createDeClient } from './client';
 import { CLIENT_CODES } from './errors';
 import { countingTokens, envelope, json, scriptedFetch, type Call } from './fetch.test-support';
 import {
+  acknowledgeReturn,
   confirmReconciliation,
   createReconciliation,
   getMonthTerms,
@@ -330,6 +331,27 @@ describe('VC-X-97: GET /rent-reconciliations/tenants/{mreTenantId}/history (api-
   });
 });
 
+describe('step 6: the acknowledgement of a returned rent (§37.15 Frage 1, VC-X-137)', () => {
+  const RETURN_TX = '5e0c7a1b-2d3e-4f50-8a61-b72c83d94e05';
+  const hint = { reconciliationId: REC, returnTransactionId: RETURN_TX, returnBookingDate: '2026-03-20' };
+  it("body exactly { returnTransactionId }, no If-Match, no Idempotency-Key; the answer must not carry that return's hint", async () => {
+    const { client: de, calls } = client(
+      json(200, { ...read({ ...confirmed() }), returnHint: null }, { etag: '"2"' }),
+      json(200, { ...read({ ...confirmed() }), returnHint: hint }),
+      json(200, { ...read({ ...confirmed(), reconciliationId: TX }), returnHint: null }),
+    );
+    expect(await acknowledgeReturn(de, REC, RETURN_TX)).toEqual({ reconciliation: { ...read({ ...confirmed() }), returnHint: null }, etag: '"2"' });
+    expect(calls[0]?.method).toBe('POST');
+    expect(calls[0]?.url).toBe(`/api/v1/rent-reconciliations/${REC}/acknowledge-return`);
+    expect(JSON.parse(calls[0]?.body ?? '')).toEqual({ returnTransactionId: RETURN_TX });
+    expect(calls[0]?.headers.has('if-match')).toBe(false);
+    expectCommon(calls[0]);
+    // Counter-checks: the hint of the same return still there, or another reconciliation answered.
+    await expect(acknowledgeReturn(de, REC, RETURN_TX)).rejects.toMatchObject({ code: CLIENT_CODES.unexpected });
+    await expect(acknowledgeReturn(de, REC, RETURN_TX)).rejects.toMatchObject({ code: CLIENT_CODES.unexpected });
+  });
+});
+
 describe('integration gate: step 6 calls only routes of the pinned inventory', () => {
   it('every request of step 6 is a route of USED_ROUTES, and every rent route there is used', async () => {
     const { client: de, calls } = client(
@@ -349,6 +371,7 @@ describe('integration gate: step 6 calls only routes of the pinned inventory', (
       json(200, tenantTerms()),
       json(200, monthTerms()),
       json(200, tenantHistory()),
+      json(200, { ...read({ ...confirmed() }), returnHint: null }),
     );
     await suggestReconciliations(de, { from: '2026-03', to: '2026-04' });
     await listReconciliations(de, { status: undefined, page: 1 });
@@ -369,12 +392,14 @@ describe('integration gate: step 6 calls only routes of the pinned inventory', (
     await getMonthTerms(de, '2026-03');
     // §37.10 rule 4 (VC-X-97): three segments after `/rent-reconciliations/`, never `…/terms/…` or `…/:reconciliationId`.
     await getTenantHistory(de, TENANT);
+    // §37.15 (VC-X-137): the acknowledgement of a returned rent.
+    await acknowledgeReturn(de, REC, TX);
     const reached = calls.map(routeOf);
     expect(reached).not.toContain(undefined);
     const rent = USED_ROUTES.filter(([, path]) => path.includes('rent-reconciliations')).map(([method, path]) => `${method} ${path}`);
     expect(new Set(reached)).toEqual(new Set(rent));
-    expect(rent).toHaveLength(16);
-    expect(reached.slice(-6)).toEqual([
+    expect(rent).toHaveLength(17);
+    expect(reached.slice(-7, -1)).toEqual([
       'GET /api/v1/rent-reconciliations/split-proposal',
       'POST /api/v1/rent-reconciliations',
       'GET /api/v1/rent-reconciliations/tenants',

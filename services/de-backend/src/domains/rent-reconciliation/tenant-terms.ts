@@ -35,6 +35,8 @@ export interface TenantTermReconciliation {
  */
 export interface MonthTermReconciliation extends TenantTermReconciliation {
   readonly mreTenantId: string;
+  /** §37.15 (VC-X-137): to look up the return hints of the month's reconciliations. */
+  readonly reconciliationId: string;
 }
 
 /** Each read in one `REPEATABLE READ READ ONLY` snapshot, filtered to the Realm. */

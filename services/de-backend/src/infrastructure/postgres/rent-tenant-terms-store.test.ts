@@ -114,21 +114,22 @@ describe.skipIf(databaseUrl === undefined)('PostgresRentTenantTermQueries (§37.
     const M1 = '6512f0c2a1b2c3d4e5f60c01';
     const M2 = '6512f0c2a1b2c3d4e5f60c02';
     await insert(M1, '2028113023', '2028-11-30T10:00:00Z');
-    await insert(M2, '2028120000', '2028-12-01T10:00:00Z', 'CONFIRMED', REALM, '250.00');
-    await insert(M1, '2028120100', '2028-12-02T10:00:00Z', 'SUGGESTED');
-    await insert(M1, '2028123123', '2028-12-03T10:00:00Z');
+    const m2 = await insert(M2, '2028120000', '2028-12-01T10:00:00Z', 'CONFIRMED', REALM, '250.00');
+    const suggested = await insert(M1, '2028120100', '2028-12-02T10:00:00Z', 'SUGGESTED');
+    const m1 = await insert(M1, '2028123123', '2028-12-03T10:00:00Z');
     await insert(M1, '2029010000', '2029-01-01T10:00:00Z');
-    await insert(M2, '2028121500', '2028-12-15T10:00:00Z', 'CONFIRMED', OTHER_REALM);
+    const other = await insert(M2, '2028121500', '2028-12-15T10:00:00Z', 'CONFIRMED', OTHER_REALM);
     const before = await audits();
     const rows = await queries.monthTerms(REALM, '2028120000', '2029010000');
     expect(await audits()).toBe(before);
     expect(rows).toEqual([
-      { mreTenantId: M1, mreRentTerm: '2028120100', status: 'SUGGESTED', matchedAmount: eur('100.00') },
-      { mreTenantId: M1, mreRentTerm: '2028123123', status: 'CONFIRMED', matchedAmount: eur('100.00') },
-      { mreTenantId: M2, mreRentTerm: '2028120000', status: 'CONFIRMED', matchedAmount: eur('250.00') },
+      // `reconciliationId` (VC-X-137): the month's return hints are read for the `CONFIRMED` ones.
+      { reconciliationId: suggested, mreTenantId: M1, mreRentTerm: '2028120100', status: 'SUGGESTED', matchedAmount: eur('100.00') },
+      { reconciliationId: m1, mreTenantId: M1, mreRentTerm: '2028123123', status: 'CONFIRMED', matchedAmount: eur('100.00') },
+      { reconciliationId: m2, mreTenantId: M2, mreRentTerm: '2028120000', status: 'CONFIRMED', matchedAmount: eur('250.00') },
     ]);
     expect(await queries.monthTerms(OTHER_REALM, '2028120000', '2029010000')).toEqual([
-      { mreTenantId: M2, mreRentTerm: '2028121500', status: 'CONFIRMED', matchedAmount: eur('100.00') },
+      { reconciliationId: other, mreTenantId: M2, mreRentTerm: '2028121500', status: 'CONFIRMED', matchedAmount: eur('100.00') },
     ]);
     expect(await queries.monthTerms(REALM, '2030010000', '2030020000')).toEqual([]);
   });

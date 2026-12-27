@@ -11,6 +11,7 @@ import { StatusBadge } from '../transactions/TransactionList';
 import { confidenceText, olderTermOpenText, suggestionReasonText, writeBackErrorText } from './rent-labels';
 import { ReconciliationBadges, TenantText, TermLink, TermText, TransactionLink } from './RentParts';
 import { IdText } from '../IdText';
+import { DetailReturnHint } from './ReturnHint';
 
 function Row({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
@@ -110,6 +111,11 @@ export function ReconciliationDetailView({
           {suggestionReasonText(r.suggestionReason)} <span className="text-muted">(Sicherheit: {confidenceText(r.confidence)})</span>
           {r.suggestionHint === 'OLDER_TERM_OPEN' && r.olderOpenTerm !== null && <span className="block">{olderTermOpenText(r.olderOpenTerm)}</span>}
         </Row>
+        {r.returnHint !== null && (
+          <Row label="Rückbuchung">
+            <DetailReturnHint realmId={realmId} hint={r.returnHint} />
+          </Row>
+        )}
         <Row label="Bestätigt">{r.confirmedAt === null ? none('Noch nicht bestätigt') : <Who at={r.confirmedAt} by={r.confirmedBy} />}</Row>
         {r.rejectedAt !== null && (
           <Row label="Abgelehnt">

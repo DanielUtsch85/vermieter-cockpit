@@ -161,6 +161,7 @@ describe.skipIf(databaseUrl === undefined)('the month overview end to end (§37.
     openAmount: eur('800.00'),
     mre: notPaid('800.00'),
     notices: [],
+    returnHints: [],
     ...over,
   });
   const openByCredit = {

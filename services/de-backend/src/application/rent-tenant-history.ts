@@ -29,7 +29,7 @@ export type MreTenantRentsReader = (authorizationHeader: string, mreRealmId: str
  * An item of the history: §37.8's item without the Tenant, with the month of its key. Without notices: MRE's history
  * read carries no `emailStatus` (§37.12 rule 2); the term the user opens shows them.
  */
-export interface TenantHistoryItem extends Omit<MonthTermItem, 'mreTenantId' | 'notices'> {
+export interface TenantHistoryItem extends Omit<MonthTermItem, 'mreTenantId' | 'notices' | 'returnHints'> {
   /** `YYYY-MM`, the key's first six digits. */
   readonly month: string;
 }

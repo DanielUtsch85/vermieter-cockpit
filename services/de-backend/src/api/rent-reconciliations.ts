@@ -8,9 +8,10 @@ import {
   type ListRentTenants,
   type TenantTerms,
   type RentTenantSummary,
-  type RentSplitProposalView,
   type RemoveFromMre,
   type GetReconciliationWithPresence,
+  type AcknowledgeReturn,
+  type GetReturnHint,
   type WriteBackToMre,
   type ConfirmReconciliation,
   type RejectReconciliation,
@@ -34,6 +35,7 @@ import {
 import { Money, zod3 } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
 import { toMonthTermsDto, toTenantHistoryDto } from './rent-term-dtos.js';
+import { splitProposalDto } from './rent-split-proposal-dto.js';
 import { definedOnly, optionalText, readId } from './acquisitions.js';
 import {
   fieldErrors,
@@ -77,6 +79,8 @@ export const createBody = z
 const splitProposalQuery = z.object({ transactionId: uuid, mreTenantId, mreRentTerm });
 
 export const releaseBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
+/** §37.15 (VC-X-137): the return whose hint is acknowledged. */
+export const acknowledgeReturnBody = z.object({ returnTransactionId: z.string().uuid() }).strict();
 
 /** `YYYY-MM` with a real month. */
 const yearMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
@@ -142,6 +146,9 @@ export interface RentReconciliationCommands {
   readonly tenantTerms: GetTenantTerms;
   readonly monthTerms: GetMonthTerms;
   readonly tenantHistory: GetTenantHistory;
+  /** §37.15 (VC-X-137): the computed hint of one reconciliation, and its acknowledgement. */
+  readonly returnHint: GetReturnHint;
+  readonly acknowledgeReturn: AcknowledgeReturn;
 }
 
 /** Rent reconciliation API (api-design.md §37.1, backlog VC-4-01). */
@@ -352,9 +359,34 @@ export function rentReconciliationRoutes(commands: RentReconciliationCommands): 
         ? commands.getWithPresence({ principal: principalOf(res), authorizationHeader: req.headers.authorization ?? '', reconciliationId })
         : commands.get({ principal: principalOf(res), reconciliationId }).then((reconciliation) => ({ reconciliation, mrePresence: null }));
     read
-      .then((answer) => {
+      .then(async (answer) => {
+        const returnHint = await commands.returnHint({ principal: principalOf(res), reconciliationId });
         res.setHeader('ETag', `"${answer.reconciliation.version}"`);
-        res.json(toReadDto(answer));
+        res.json(toReadDto(answer, returnHint));
+      })
+      .catch(next);
+  });
+
+  // §37.15 (VC-X-137), Frage 1: „Zur Kenntnis genommen, Zuordnung bleibt“. Stores and audits the acknowledgement of the
+  // hint the reconciliation carries now; the reconciliation itself (status, version, MRE) stays as it is.
+  router.post('/rent-reconciliations/:reconciliationId/acknowledge-return', jsonBody('16kb'), (req, res, next) => {
+    const query = readQuery(NO_QUERY, req);
+    const reconciliationId = readId(req.params['reconciliationId'], 'reconciliationId', res);
+    if (reconciliationId === undefined) return;
+    if (refuseQuery(res, query)) return;
+    const parsed = readBody(acknowledgeReturnBody, req);
+    if (!parsed.ok) {
+      sendValidationError(res, parsed.errors);
+      return;
+    }
+    const principal = principalOf(res);
+    commands
+      .acknowledgeReturn({ principal, reconciliationId, returnTransactionId: parsed.data.returnTransactionId })
+      .then(async () => {
+        const reconciliation = await commands.get({ principal, reconciliationId });
+        const returnHint = await commands.returnHint({ principal, reconciliationId });
+        res.setHeader('ETag', `"${reconciliation.version}"`);
+        res.json(toReadDto({ reconciliation, mrePresence: null }, returnHint));
       })
       .catch(next);
   });
@@ -461,9 +493,9 @@ export function toSuggestDto(result: Awaited<ReturnType<SuggestReconciliations>>
   return { ...result, items: result.items.map(toDto) };
 }
 
-/** The answer of `GET /rent-reconciliations/{id}` (§37.1, §37.4): the reconciliation and `mrePresence`. */
-export function toReadDto(read: Awaited<ReturnType<GetReconciliationWithPresence>>) {
-  return { ...toDto(read.reconciliation), mrePresence: read.mrePresence };
+/** The answer of `GET /rent-reconciliations/{id}` (§37.1, §37.4): the reconciliation, `mrePresence` and `returnHint` (§37.15). */
+export function toReadDto(read: Awaited<ReturnType<GetReconciliationWithPresence>>, returnHint: Awaited<ReturnType<GetReturnHint>>) {
+  return { ...toDto(read.reconciliation), mrePresence: read.mrePresence, returnHint };
 }
 
 function toMreDto(mre: MreRentTermView) {
@@ -534,37 +566,4 @@ export function toTenantTermsDto(t: TenantTerms) {
 
 export { toMonthTermsDto, toTenantHistoryDto } from './rent-term-dtos.js';
 
-/** §37.6's answer; exported for the client contract's type and the cockpit's Durchstich fake only. */
-export function splitProposalDto(p: RentSplitProposalView) {
-  return {
-    transactionId: p.transactionId,
-    mreTenantId: p.mreTenantId,
-    mreRentTerm: p.mreRentTerm,
-    amount: p.amount.toJSON(),
-    term: { rent: p.term.rent.toJSON(), charges: p.term.charges.toJSON(), adjustments: p.term.adjustments.toJSON(), due: p.term.due.toJSON() },
-    property: {
-      mrePropertyIds: [...p.property.mrePropertyIds],
-      propertyReferenceId: p.property.propertyReferenceId,
-      unlinkedMrePropertyIds: [...p.property.unlinkedMrePropertyIds],
-    },
-    splits: p.splits.map((s) => ({ financialCategoryCode: s.financialCategoryCode, amount: s.amount.toJSON(), propertyReferenceId: s.propertyReferenceId })),
-    unallocated: p.unallocated.toJSON(),
-    flags: p.flags.map(toSplitProposalFlagDto),
-  };
-}
-
-function toSplitProposalFlagDto(f: RentSplitProposalView['flags'][number]) {
-  switch (f.code) {
-    case 'AMOUNT_DIFFERS_FROM_TERM':
-      return { code: f.code, details: { difference: f.details.difference.toJSON() } };
-    case 'TERM_HAS_ADJUSTMENTS':
-      return { code: f.code, details: { adjustments: f.details.adjustments.toJSON() } };
-    case 'NO_PROPERTY_REFERENCE':
-      return {
-        code: f.code,
-        details: { reason: f.details.reason, mrePropertyIds: [...f.details.mrePropertyIds], unlinkedMrePropertyIds: [...f.details.unlinkedMrePropertyIds] },
-      };
-    default:
-      return { code: f.code };
-  }
-}
+export { splitProposalDto } from './rent-split-proposal-dto.js';

@@ -39,6 +39,7 @@ POST /api/v1/rent-reconciliations/{id}/confirm                      (VC-4-03, §
 POST /api/v1/rent-reconciliations/{id}/reject                       (VC-4-03, §37.3)
 POST /api/v1/rent-reconciliations/{id}/write-back-to-mre            (VC-4-04, §37.4)
 POST /api/v1/rent-reconciliations/{id}/remove-from-mre              (VC-4-05, §37.5)
+POST /api/v1/rent-reconciliations/{id}/acknowledge-return           (VC-X-137, §37.15)
 ```
 
 ## 37.1 Manual match, read, list, release (VC-4-01, implemented: migration 0030)
@@ -62,6 +63,7 @@ Decisions P4-D1, P4-D2, P4-D3 and P4-D7 (release and the correction rule) of `do
   - `mreWriteBackState`: `NOT_WRITTEN` in VC-4-01. VC-4-04 adds the other states and their fields (P4-D6);
   - `createdAt`, `version`.
   - Single-reconciliation responses carry `ETag: "<version>"` (§16.1).
+  - `GET /rent-reconciliations/{id}` and `POST …/{id}/acknowledge-return` also carry `returnHint`: `null`, or `{ reconciliationId, returnTransactionId, returnBookingDate }` of a returned rent ([§37.15](#3715-a-returned-rent-the-hint-miete-zurückgebucht-zuordnung-prüfen-vc-x-137-implemented-migration-0089), VC-X-137). The list, the suggestion run and the other commands do not carry it.
 
 ### The cash rules (P4-D3)
 
@@ -805,6 +807,7 @@ The list beside §37.2's single term `GET …/terms/{mreTenantId}/{mreRentTerm}`
   - `matchedTotal`: DE's (Money, `0.00` when none);
   - `reconciliationCount`: DE's reconciliations of the term, any status;
   - `coverage` and `openAmount`: `coverageOf(amountDue, matchedTotal)` of §37.2, `null` whenever `amountDue` is `null`.
+  - `returnHints`: the hints of a returned rent on the pair's `CONFIRMED` reconciliations, `{ reconciliationId, returnTransactionId, returnBookingDate }` sorted by `reconciliationId`, `[]` when there is none ([§37.15](#3715-a-returned-rent-the-hint-miete-zurückgebucht-zuordnung-prüfen-vc-x-137-implemented-migration-0089), VC-X-137). It changes no other field.
 - **Order:** `mreRentTerm` descending (the newest term first).
 - **Response `200`:** `{ mreTenantId, from, to, mreStatus, items }`. Not paged: a window of at most 12 months holds at most one term per month for a monthly lease, and the window bounds the rest.
 - **Tenant not found:** an unknown Tenant, a Tenant of another Realm and one deleted in MRE are not `404`. They answer `200` with `mreStatus = NOT_RETURNED` and the DE side, as §37.2 answers an unknown term: the read describes. (open question 4) A deleted Tenant's earlier matches stay visible. A malformed id is `400`.
@@ -849,7 +852,7 @@ As specified above, with open questions 2–4 read as their proposals until the 
 
 ## 37.8 The month overview: every rent term of a month with its open amount (#440, VC-X-86, implemented: no migration)
 
-**Amendment decided (VC-X-137, Entscheidung des Projektinhabers, 2026-12-27):** a returned rent and its hint, [§37.15](#3715-a-returned-rent-the-hint-miete-zurückgebucht-zuordnung-prüfen-vc-x-137-decided-migration-for-the-acknowledgement).
+**Amendment implemented (VC-X-137, Entscheidung des Projektinhabers, 2026-12-27; migration 0089):** each item carries `returnHints`, a returned rent and its hint, [§37.15](#3715-a-returned-rent-the-hint-miete-zurückgebucht-zuordnung-prüfen-vc-x-137-implemented-migration-0089).
 
 **Status:** **implemented in #447** (VC-X-86), backend and cockpit in one pull request; see "As implemented (VC-X-86)" at the end of this section. One read, no write, no migration, no new MRE call. The nine open questions were decided by the owner on 2026-12-10, eight as proposed and question 5 (the order) changed; see "Decisions (Entscheidung des Projektinhabers, 2026-12-10)". The rules below are the decided rules, with the order and the counter as written there.
 
@@ -2854,9 +2857,9 @@ Questions 1–5 as proposed. The ui-guide line with the text „Beim selben Miet
 10. **Mutations,** each alone against these tests, each turning tests red: rule 1 only inside the booking window (7 red); rule 2 back to „text ignored“ (6); rule 3 without the cap (3); the hint dropped (3); a month named twice counted as two months (2); the month before `from` not suggested (1); the trigger of 0088 dropped (2, schema test); the exclusion of a clock time before „Uhr“ dropped (4).
 ---
 
-## 37.15 A returned rent: the hint „Miete zurückgebucht, Zuordnung prüfen“ (VC-X-137, decided: migration for the acknowledgement)
+## 37.15 A returned rent: the hint „Miete zurückgebucht, Zuordnung prüfen“ (VC-X-137, implemented: migration 0089)
 
-**Status:** decided (Entscheidung des Projektinhabers, 2026-12-27, below): questions 1–5 as proposed. The hint is computed on read; only the acknowledgement „Zur Kenntnis genommen, Zuordnung bleibt“ is stored and audited (a migration, the next free number at implementation). The owner gave the go for the ui-guide line, which the code PR adds. Start go for the code PR after this spec is merged. Reported in #616. The number §37.15 follows §37.14 of the open spec PR for VC-X-136 (#634); if that one does not merge first, the numbers stay as they are.
+**Status:** **implemented** (VC-X-137, migration 0089), backend and cockpit in one pull request; see „As implemented (VC-X-137)“ at the end of this section. Decided by the owner on 2026-12-27 (below): questions 1–5 as proposed. The hint is computed on read; only the acknowledgement „Zur Kenntnis genommen, Zuordnung bleibt“ is stored and audited. The ui-guide line (§6.6) carries the text with the owner's go. Reported in #616. The number §37.15 follows §37.14 of the open spec PR for VC-X-136 (#634); if that one does not merge first, the numbers stay as they are.
 
 **What it amends:** §37.8 (the month overview) and §37.1's read of a reconciliation; the cockpit's rents month view (§37.9). **Unchanged guarantees:** a `CONFIRMED` reconciliation stays `CONFIRMED` until the user releases it (§37.1); nothing is released, rejected or changed automatically; nothing is written to or removed from MRE (§37.4, §37.5); the coverage, the open amount and the totals of §37.8 stay as they are; the cash book and the tax year already count the outflow and do not change; only `INFLOW` Transactions can be matched (`TRANSACTION_NOT_INFLOW`); Realm isolation.
 
@@ -2920,6 +2923,19 @@ Questions 1–5 as proposed. The ui-guide line with the text „Beim selben Miet
 5. Am Termin in der Monatsansicht mit „Zuordnung ansehen“ und „Rückbuchung ansehen“. Go für die ui-guide-Zeile mit dem Text „Miete zurückgebucht, Zuordnung prüfen“.“
 
 Questions 1–5 as proposed. The ui-guide line with the text „Miete zurückgebucht, Zuordnung prüfen“ is added by the code PR (the owner's go is above).
+
+### As implemented (VC-X-137)
+
+1. **Migration 0089** (`0089_rent_return_acknowledgement`): the table `rent_return_acknowledgement` (`id`, `mre_realm_id`, `reconciliation_id`, `return_transaction_id`, `acknowledged_at`, `acknowledged_by`). Both references are composite foreign keys with the Realm (`(reconciliation_id, mre_realm_id)` to the reconciliation, `(return_transaction_id, mre_realm_id)` to the Transaction); for the first, the reconciliation table gains `UNIQUE (id, mre_realm_id)`. One row per pair (`UNIQUE (reconciliation_id, return_transaction_id)`). A trigger refuses every `UPDATE` and `DELETE` (append-only). `down` refuses while a row exists; on an empty table it drops the table, its function and the added key.
+2. **The rule** (`domains/rent-reconciliation/return-hint.ts`, pure): rules 1–3 and question 2 as decided. The IBANs are compared as stored (`counterparty_iban_raw`), equal and both not null; the amounts as the Transactions' totals, exactly; the inflow lies on the return's day or up to 60 days before it (the return's own day counts as "before"); of the matching inflows with a `CONFIRMED` reconciliation the newest is the candidate (later booking date, then the larger id). An inflow whose reconciliations are all `RELEASED` is no candidate, so it does not hide an older confirmed one.
+3. **The reads** (`infrastructure/postgres/rent-return-hint-store.ts`): three SQL reads per request, in one `REPEATABLE READ READ ONLY` transaction: the asked `CONFIRMED` reconciliations' inflows with an IBAN; the counted outflows with a rent split, an IBAN among those, dated from the earliest of those inflows to 60 days after the latest; the counted inflows with their `CONFIRMED` reconciliations for those IBANs and dates; and the stored acknowledgements of the asked ids. The pure rule decides on that.
+4. **Two returns reach one reconciliation:** it carries the newer return's hint (one hint per reconciliation).
+5. **Where it shows:** the month overview (§37.8) per item `returnHints`, the hints of the item's own reconciliations, sorted by `reconciliationId`, `[]` when there is none; the single read (§37.1) `returnHint`. The hint object has no code field (rule 3's `RENT_RETURNED`): there is one kind of hint, and its field name says it.
+6. **The acknowledgement** (question 1 (b)): `POST /api/v1/rent-reconciliations/{reconciliationId}/acknowledge-return` with the strict body `{ returnTransactionId }` (UUID). Without `If-Match`: it changes nothing of the reconciliation, whose `version` stays. It locks the reconciliation row, recomputes the hint and stores the pair only if the reconciliation carries the hint of exactly that return now, then writes the AuditRecord `RETURN_ACKNOWLEDGED` on the reconciliation (metadata `acknowledgementId`, `returnTransactionId`, `returnBookingDate`). Answers: `200` with the reconciliation read (as `GET`, `returnHint` now `null` or another return's) and its `ETag`; the same pair again: `200`, nothing written; another return or no hint: `409 CONFLICT` with `reason: "NO_RETURN_HINT"`, `returnTransactionId` and the current `returnHint`; an unknown or foreign reconciliation: `404`. No MRE request besides the access check of every request.
+7. **Per pair:** an acknowledgement ends the hint of that return only; a later return of the same transfer gives a new hint. The release (§37.1) ends it too, since only `CONFIRMED` reconciliations carry a hint.
+8. **Cockpit:** the month view shows on the term „Miete zurückgebucht, Zuordnung prüfen“ with the return's date, „Zuordnung ansehen“ and „Rückbuchung ansehen“ (question 5); the reconciliation's page shows the hint in its details and a section with „Zur Kenntnis genommen, Zuordnung bleibt“, sent only on the click; the release stays in its own section. The backend pin moves to the backend commit of this pull request (189 routes).
+9. **Tests:** `domains/rent-reconciliation/return-hint.test.ts` (the rule, 11), `infrastructure/postgres/rent-return-hint-store.test.ts` (against PostgreSQL, 12: three months, no or another IBAN, a cent, 61 days, an outflow outside rent, the mixed inflow, a return split into rent and other costs, a released match, two months then a release, the return reversed, Realm isolation, the acknowledgement with its audit, `NO_RETURN_HINT` and `404`, append-only and the composite keys, `down` refused and `down`/`up`), `rent-chargeback.e2e.test.ts` (the reproduction now `it`: month and single read, `409`, the acknowledgement, audits, MRE requests), the cockpit's `ui/rent/return-hint.test.tsx` and the client contract.
+10. **Mutations** (each alone, restored from a copy; each turned a test red): the IBAN condition dropped; a missing IBAN on both sides accepted; every matching inflow taken (the last one); the return's rent splits compared instead of its total; the amount compared with a tolerance of one cent; the 60 days dropped; an inflow after the return accepted; `RELEASED` counted; the Realm filter of the returns dropped; an outflow outside rent counted; the acknowledgement ignored; the older return named; the append-only trigger made ineffective. The rule never touches coverage, so „the hint changing `coverage`“ has no code to mutate; the e2e test checks that the month's coverage stays `MATCHED`. Dropping the SQL condition „inflow IBAN not null“ alone stays green: the rule refuses it as well.
 
 
 # 38. Rent Match Suggestion
