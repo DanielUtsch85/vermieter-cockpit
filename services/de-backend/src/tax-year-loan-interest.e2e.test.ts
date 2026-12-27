@@ -1,37 +1,10 @@
-import { sha256Fingerprinter } from './infrastructure/hashing/index.js';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import {
-  confirmTransaction,
-  createFinancialAccount,
-  createLoan,
-  createLoanAllocation,
-  createLoanTerms,
-  createManualTransaction,
-  createOwnership,
-  createParty,
-  getLoanPayments,
-  getTaxYearView,
-  setTransactionSplits,
-} from './application/index.js';
-import {
-  PostgresFinancialAccountRepository,
-  PostgresLoanAllocationRepository,
-  PostgresLoanDebtRepository,
-  PostgresLoanRepository,
-  PostgresLoanTermsRepository,
-  PostgresOwnershipRepository,
-  PostgresPartyRepository,
-  PostgresTaxClassificationRepository,
-  PostgresTransactionRepository,
-  PostgresTransactionSplitRepository,
-  createDatabase,
-  migrateToLatest,
-} from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { rowsSnapshot } from './infrastructure/postgres/tax-year-view.test-support.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { HttpMreClient } from './integrations/mre/index.js';
@@ -66,25 +39,10 @@ describe.skipIf(databaseUrl === undefined)('the interest of an allocated Loan in
     mre = await startFakeMre([{ _id: REALM, name: 'A', members: member, applications: [], tenants: [] }]);
     const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
     const db = createDatabase(pool);
-    const transactions = new PostgresTransactionRepository(db);
     const app = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        parties: { create: createParty({ repository: new PostgresPartyRepository(db) }) },
-        ownerships: { create: createOwnership({ repository: new PostgresOwnershipRepository(db) }) },
-        financialAccounts: { create: createFinancialAccount({ repository: new PostgresFinancialAccountRepository(db) }) },
-        transactions: {
-          createManual: createManualTransaction({ repository: transactions }),
-          setSplits: setTransactionSplits({ repository: new PostgresTransactionSplitRepository(db) }),
-          confirm: confirmTransaction({ repository: transactions }),
-        },
-        loans: { create: createLoan({ repository: new PostgresLoanRepository(db) }) },
-        loanTerms: { create: createLoanTerms({ repository: new PostgresLoanTermsRepository(db) }) },
-        loanAllocations: { create: createLoanAllocation({ repository: new PostgresLoanAllocationRepository(db) }) },
-        loanDebt: { payments: getLoanPayments({ repository: new PostgresLoanDebtRepository(db) }) },
-        taxation: { taxYear: getTaxYearView({ repository: new PostgresTaxClassificationRepository(db), fingerprinter: sha256Fingerprinter }) },
-      }),
+      ...testCommands({ db, mre: client }),
     });
     server = app.listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));

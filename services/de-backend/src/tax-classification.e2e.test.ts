@@ -4,37 +4,9 @@ import type { Express } from 'express';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import {
-  confirmTransaction,
-  createFinancialAccount,
-  createMembership,
-  createParty,
-  createTaxClassification,
-  createWeg,
-  getTaxClassification,
-  getTaxMeaning,
-  getTaxRule,
-  importBankStatement,
-  listTaxClassificationHistory,
-  listTaxMeanings,
-  listTaxRules,
-  reviewTaxClassification,
-  setTransactionSplits,
-} from './application/index.js';
-import {
-  PostgresFinancialAccountRepository,
-  PostgresImportRepository,
-  PostgresPartyRepository,
-  PostgresTaxClassificationRepository,
-  PostgresTransactionRepository,
-  PostgresTransactionSplitRepository,
-  PostgresWegRepository,
-  createDatabase,
-  migrateToLatest,
-} from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
-import { findBankStatementAdapter } from './integrations/bank-import/index.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre } from './integrations/mre/fake-mre.test-support.js';
 import { mrePrincipalVerifier } from './wiring.js';
@@ -88,34 +60,10 @@ describe.skipIf(databaseUrl === undefined)('Tax classification (VC-7-01) end to 
     ]);
     const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
     const db = createDatabase(pool);
-    const wegs = new PostgresWegRepository(db);
-    const accounts = new PostgresFinancialAccountRepository(db);
-    const transactions = new PostgresTransactionRepository(db);
-    const parties = new PostgresPartyRepository(db);
-    const classifications = new PostgresTaxClassificationRepository(db);
     app = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        parties: { create: createParty({ repository: parties }) },
-        wegs: { createWeg: createWeg({ repository: wegs }), createMembership: createMembership({ repository: wegs }) },
-        financialAccounts: { create: createFinancialAccount({ repository: accounts }) },
-        imports: { importStatement: importBankStatement({ imports: new PostgresImportRepository(db), accounts, findAdapter: findBankStatementAdapter }) },
-        transactions: {
-          setSplits: setTransactionSplits({ repository: new PostgresTransactionSplitRepository(db) }),
-          confirm: confirmTransaction({ repository: transactions }),
-        },
-        taxation: {
-          create: createTaxClassification({ repository: classifications }),
-          get: getTaxClassification({ repository: classifications }),
-          history: listTaxClassificationHistory({ repository: classifications }),
-          review: reviewTaxClassification({ repository: classifications }),
-          taxMeaning: getTaxMeaning({ repository: classifications }),
-          taxMeanings: listTaxMeanings({ repository: classifications }),
-          listRules: listTaxRules(),
-          getRule: getTaxRule(),
-        },
-      }),
+      ...testCommands({ db, mre: client }),
     });
     server = app.listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));

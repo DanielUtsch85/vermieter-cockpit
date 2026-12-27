@@ -3,30 +3,8 @@ import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import {
-  confirmTransaction,
-  createEconomicPlan,
-  createFinancialAccount,
-  createManualTransaction,
-  createMembership,
-  createWeg,
-  endMembership,
-  getEconomicPlan,
-  getHausgeldProposal,
-  listEconomicPlans,
-  setTransactionSplits,
-  voidEconomicPlan,
-} from './application/index.js';
-import {
-  PostgresFinancialAccountRepository,
-  PostgresTransactionRepository,
-  PostgresTransactionSplitRepository,
-  PostgresWegEconomicPlanRepository,
-  PostgresWegRepository,
-  createDatabase,
-  migrateToLatest,
-} from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre } from './integrations/mre/fake-mre.test-support.js';
@@ -65,31 +43,10 @@ describe.skipIf(databaseUrl === undefined)('Wirtschaftsplan and Hausgeld proposa
     ]);
     const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
     const db = createDatabase(pool);
-    const wegs = new PostgresWegRepository(db);
-    const plans = new PostgresWegEconomicPlanRepository(db);
     const app = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        wegs: {
-          createWeg: createWeg({ repository: wegs }),
-          createMembership: createMembership({ repository: wegs }),
-          endMembership: endMembership({ repository: wegs }),
-        },
-        wegEconomicPlans: {
-          create: createEconomicPlan({ repository: plans }),
-          get: getEconomicPlan({ repository: plans }),
-          list: listEconomicPlans({ repository: plans }),
-          void: voidEconomicPlan({ repository: plans }),
-          hausgeldProposal: getHausgeldProposal({ repository: plans }),
-        },
-        financialAccounts: { create: createFinancialAccount({ repository: new PostgresFinancialAccountRepository(db) }) },
-        transactions: {
-          createManual: createManualTransaction({ repository: new PostgresTransactionRepository(db) }),
-          setSplits: setTransactionSplits({ repository: new PostgresTransactionSplitRepository(db) }),
-          confirm: confirmTransaction({ repository: new PostgresTransactionRepository(db) }),
-        },
-      }),
+      ...testCommands({ db, mre: client }),
     });
     server = app.listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));
