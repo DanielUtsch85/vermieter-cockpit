@@ -83,8 +83,15 @@ export interface BackendRepositories {
   readonly propertyExportSnapshots: PostgresPropertyExportSnapshots;
 }
 
-/** Every repository of `createCommands` on `db`, a named one replaced by `overrides` (exactly that one). */
-export function createRepositories(db: Kysely<Database>, overrides: Partial<BackendRepositories> = {}): BackendRepositories {
+/** The system clock: the wiring's clock when none is passed, as in `main.ts` (§96A, clock in the wiring, condition 1). */
+export const systemClock = (): Date => new Date();
+
+/**
+ * Every repository of `createCommands` on `db`, a named one replaced by `overrides` (exactly that one). `now` reaches
+ * the repositories that read the clock themselves (Entscheidung des Projektinhabers, 2026-12-27, Testuhr in der
+ * Verdrahtung); without it they get the system clock. Nothing in the environment or the configuration sets it.
+ */
+export function createRepositories(db: Kysely<Database>, overrides: Partial<BackendRepositories> = {}, now: () => Date = systemClock): BackendRepositories {
   const taxClassifications = overrides.taxClassifications ?? new PostgresTaxClassificationRepository(db);
   const built: BackendRepositories = {
     propertyReferences: new PostgresPropertyReferenceRepository(db),
@@ -107,10 +114,10 @@ export function createRepositories(db: Kysely<Database>, overrides: Partial<Back
     taxStatements: new PostgresTaxStatementRepository(db),
     rentalContractReferences: new PostgresRentalContractReferenceRepository(db),
     // §59B: Depreciation reads the capitalised items through the tax repository's reader, in infrastructure/ (P8-D11).
-    depreciationAssets: new PostgresDepreciationAssetRepository(db, { capitalizedSources: taxClassifications.capitalizedSources }),
-    depreciationScheduleSource: new PostgresDepreciationScheduleSource(db, taxClassifications.capitalizedSources),
+    depreciationAssets: new PostgresDepreciationAssetRepository(db, { capitalizedSources: taxClassifications.capitalizedSources, now }),
+    depreciationScheduleSource: new PostgresDepreciationScheduleSource(db, taxClassifications.capitalizedSources, now),
     // §60: the recorded schedule versions; the record command is behind the installation's switch.
-    scheduleVersions: new PostgresScheduleVersionRepository(db, taxClassifications.capitalizedSources),
+    scheduleVersions: new PostgresScheduleVersionRepository(db, taxClassifications.capitalizedSources, now),
     rentReconciliations: new PostgresRentReconciliationRepository(db),
     loanTerms: new PostgresLoanTermsRepository(db),
     loanDebt: new PostgresLoanDebtRepository(db),
@@ -123,8 +130,8 @@ export function createRepositories(db: Kysely<Database>, overrides: Partial<Back
     imports: new PostgresImportRepository(db),
     importBatchQueries: new PostgresImportBatchQueries(db),
     financialCategories: new PostgresFinancialCategoryRepository(db),
-    transactionExport: new PostgresTransactionExport(db),
-    propertyExportSnapshots: new PostgresPropertyExportSnapshots(db),
+    transactionExport: new PostgresTransactionExport(db, now),
+    propertyExportSnapshots: new PostgresPropertyExportSnapshots(db, now),
   };
   return { ...built, ...overrides };
 }
