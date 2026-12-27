@@ -1,7 +1,7 @@
 import type { BusinessDate } from '../../shared/index.js';
 import type { LettingEndedReview, LoanAllocationSetView } from '../financing/index.js';
 import type { TaxMeaning } from './classification.js';
-import { LOAN_LETTING_ENDED_REVIEW, receiversOf, reviewOfPair, splitAtLettingEnd } from './loan-letting-end.js';
+import { LOAN_BORROWER_NOT_OWNER, LOAN_LETTING_ENDED_REVIEW, receiversOf, reviewOfPair, splitAtLettingEnd } from './loan-letting-end.js';
 import type { Derived } from './tax-year-items.js';
 import type { LoanInterestCase, LoanInterestSplit } from './tax-year-loan-interest.js';
 import type { ViewFlag } from './tax-year-response.js';
@@ -23,7 +23,10 @@ export interface LettingEndInView {
   readonly flags: readonly ViewFlag[];
   /** Rule 9: the splits `ELSEWHERE` in P's view that lie wholly under sets wholly outside letting from `E`. */
   readonly whollyOutside: readonly LoanInterestSplit[];
-  /** Rule 10 on an attributed item; the item unchanged without an end of letting or days from it. */
+  /**
+   * The receivers of an attributed item: rule 10 at the end of letting, and (VC-X-146) the borrowers among the owners
+   * with `LOAN_BORROWER_NOT_OWNER`; the item unchanged without borrowers and without an end of letting or days from it.
+   */
   readonly withReceivers: (derived: Derived, c: Extract<LoanInterestCase, { kind: 'ATTRIBUTED' }>) => Derived;
 }
 
@@ -61,12 +64,29 @@ export function lettingEndInView(
     return c.segments.every((s) => s.set.allocations.length === 0 && s.set.validFrom >= end) ? [c.split] : [];
   });
   const withReceivers = (derived: Derived, c: Extract<LoanInterestCase, { kind: 'ATTRIBUTED' }>): Derived => {
-    const end = reviews.get(c.split.loanId)?.lettingEndedOn;
-    // On a line only: a capitalised part stays §59E's (its owners are the AfA component's), a part outside the lines has none.
-    if (end === undefined || derived.lineCents === null || derived.folded !== null || derived.placement.place !== 'LINE') return derived;
-    const split = splitAtLettingEnd(propertyReferenceId, c.segments, c.propertyCents, end);
-    if (split === null) return derived;
-    return { ...derived, ...receiversOf(derived.lineCents, split, ownerships, bookingDateOf(c.split), end) };
+    const place = derived.placement.place;
+    // A part outside the lines and `capitalized` has no receivers. VC-X-146 (§58D Amendment of 2026-12-27, question 5,
+    // decided as proposed): a capitalised part follows the borrowers too; rule 10's end of letting stays on a line only.
+    if (derived.lineCents === null || derived.folded !== null || (place !== 'LINE' && place !== 'CAPITALIZED')) return derived;
+    const borrowerPartyIds = borrowers?.get(c.split.loanId);
+    const end = place === 'LINE' ? reviews.get(c.split.loanId)?.lettingEndedOn : undefined;
+    const split = end === undefined ? null : splitAtLettingEnd(propertyReferenceId, c.segments, c.propertyCents, end);
+    if (split === null && borrowerPartyIds === undefined) return derived;
+    const bookingDate = bookingDateOf(c.split);
+    const r = receiversOf(
+      derived.lineCents,
+      split ?? { before: derived.lineCents, from: 0n },
+      ownerships,
+      bookingDate,
+      split === null || end === undefined ? bookingDate : end,
+      borrowerPartyIds,
+    );
+    // Rule 6: an open item flag naming the borrowers who are no owner of P on a share date of the item.
+    const flags =
+      r.borrowersNotOwners.length === 0
+        ? derived.flags
+        : [...derived.flags, { code: LOAN_BORROWER_NOT_OWNER, details: { loanId: c.split.loanId, borrowersNotOwners: r.borrowersNotOwners } }];
+    return { ...derived, participants: r.participants, parts: r.parts, flags };
   };
   return { flags, whollyOutside, withReceivers };
 }

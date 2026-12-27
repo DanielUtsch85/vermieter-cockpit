@@ -9,7 +9,9 @@ import { codes, type Json as View } from './phase-8-acceptance.test-support.js';
  * owned by A and B 1/2 each, P2 by A; Loan L of borrower A with S1 (P1 1/2, P2 1/2), Loan L2 of A with P1 1/1, both from
  * 2024-01-01, monthly interest due on the last day. S2 of L from 2025-04-01 (P1 1/12, P2 1/2, outside letting 5/12) is
  * appended after 2025 (a part change of 2025, acknowledged); then A's half of P1 is sold to C with the transfer on
- * 2025-04-01 (E). Synthetic Parties, ids, texts and amounts only.
+ * 2025-04-01 (E). Since VC-X-146 (§58D Amendment of 2026-12-27; Entscheidung des Projektinhabers, 2026-12-27, Abend)
+ * the interest goes to the borrowers among the owners, A alone here: the owners' figures below changed explicitly with it.
+ * Synthetic Parties, ids, texts and amounts only.
  */
 const P1 = '0000a115-0000-4000-8000-0000000000c1';
 const P2 = '0000a115-0000-4000-8000-0000000000c2';
@@ -124,14 +126,12 @@ describe.skipIf(databaseUrl === undefined)('the tax-year views after the end of 
     ids['fingerprint'] = entry.changeFingerprint as string;
     const acknowledged = await view(P1);
     expect(s2Entry(acknowledged).acknowledgement?.acknowledgementId).toBe(ids['ack']);
-    // March 225.00, April 50.00, May 100.00 (L2): the owners on the booking dates, A and B.
-    expect(ownersOf(acknowledged)).toEqual([
-      [A, '187.50'],
-      [B, '187.50'],
-    ]);
+    // March 225.00, April 50.00, May 100.00 (L2): the borrower A among the owners on the booking dates, A alone
+    // (VC-X-146; before: A 187.50, B 187.50).
+    expect(ownersOf(acknowledged)).toEqual([[A, '375.00']]);
   });
 
-  it('after the sale (E = 2025-04-01): the open review of L2 only in P1’s views; the days from E to A and B, C nothing', async () => {
+  it('after the sale (E = 2025-04-01): the open review of L2 only in P1’s views; the days from E to A, B and C nothing', async () => {
     await json(
       await call(REALM_A, 'POST', `/property-references/${P1}/ownership-changes`, {
         effectiveDate: E,
@@ -145,53 +145,39 @@ describe.skipIf(databaseUrl === undefined)('the tax-year views after the end of 
     // L is resolved by S2 (from E exactly); L2's review is open and holds the year open.
     expect(flagsOf(v, 'LOAN_LETTING_ENDED_REVIEW')).toEqual([{ loanId: ids['L2'], lettingEndedOn: E, splitIds: [ids['may']] }]);
     expect([codes(v.review.open), v.review.final]).toEqual([expect.arrayContaining(['LOAN_LETTING_ENDED_REVIEW']), false]);
-    // March (before E, booked before it) to A and B; April's 50.00 and May's 100.00 (from E) to A and B, C nothing.
+    // March (before E, booked before it), April's 50.00 and May's 100.00 (from E) to the borrower A among the owners on
+    // the booking date and on E − 1; B and C nothing (VC-X-146; before: A and B half each).
     expect(interest(v).map((i) => [i.sourceId, i.lineAmount.amount])).toEqual([
       [ids['march'], '225.00'],
       [ids['april'], '50.00'],
       [ids['may'], '100.00'],
     ]);
-    expect([ownersOf(v), v.notOwned]).toEqual([
-      [
-        [A, '187.50'],
-        [B, '187.50'],
-      ],
-      null,
-    ]);
+    expect([ownersOf(v), v.notOwned]).toEqual([[[A, '375.00']], null]);
     expect(interest(await view(P1, C))).toEqual([]);
+    expect(interest(await view(P1, B))).toEqual([]);
+    // A's `share` stays the Ownership's share (§58D Amendment of 2026-12-27, rule 8).
     expect(interest(await view(P1, A)).map((i) => [i.sourceId, i.share.share, i.share.amount.amount])).toEqual([
-      [ids['march'], '1/2', '112.50'],
-      [ids['april'], '1/2', '25.00'],
-      [ids['may'], '1/2', '50.00'],
+      [ids['march'], '1/2', '225.00'],
+      [ids['april'], '1/2', '50.00'],
+      [ids['may'], '1/2', '100.00'],
     ]);
     // P2 (A keeps it) has no end of letting: no review, its figures by the booking date.
     const v2 = await view(P2);
     expect([flagsOf(v2, 'LOAN_LETTING_ENDED_REVIEW'), ownersOf(v2)]).toEqual([[], [[A, '525.00']]]);
   });
 
-  it('the acknowledged part change of 2025 shows as changed (rule 10 moved its fingerprint); acknowledged anew it is informative', async () => {
+  it('the acknowledged part change of 2025 still matches: its receivers were A alone before the sale and are after it', async () => {
+    // VC-X-146 (rule 11): before the sale the receivers already differed from §58C's distribution (A alone of A and B),
+    // so they were hashed; after it rule 10 gives the days from E to the borrower among the owners on E − 1, A alone
+    // again. The fingerprint is the same, the acknowledgement holds. (Before VC-X-146: the sale moved the fingerprint.)
     const v = await view(P1);
     const entry = s2Entry(v);
-    expect([entry.changeFingerprint === ids['fingerprint'], entry.acknowledgement, codes(v.review.open)]).toEqual([
-      false,
-      null,
-      expect.arrayContaining(['PROPERTY_PART_CHANGED']),
-    ]);
+    expect([entry.changeFingerprint === ids['fingerprint'], entry.acknowledgement?.acknowledgementId]).toEqual([true, ids['ack']]);
     expect(entry.items.map((i: View) => [i.sourceId, i.partBefore.amount, i.partAfter.amount])).toEqual([[ids['april'], '300.00', '50.00']]);
     // The entry's items keep their shape and parts; the receivers are hashed only.
     expect(entry.items.map((i: View) => Object.keys(i))).toEqual([
       ['sourceType', 'sourceId', 'taxYear', 'stateBefore', 'partBefore', 'stateAfter', 'partAfter'],
     ]);
-    await json(
-      await call(REALM_A, 'POST', `/property-references/${P1}/tax-years/2025/acknowledgements`, {
-        auditRecordId: entry.auditRecordId,
-        kind: entry.kind,
-        expectedFingerprint: entry.changeFingerprint,
-        reason: 'Nach dem Verkauf erneut gesehen (synthetisch)',
-      }),
-      201,
-    );
-    expect(s2Entry(await view(P1)).acknowledgement).not.toBeNull();
   });
 
   it('rule 9: L2 wholly outside letting from E resolves its review; May is listed by LOAN_INTEREST_OUTSIDE_LETTING, in no figure', async () => {

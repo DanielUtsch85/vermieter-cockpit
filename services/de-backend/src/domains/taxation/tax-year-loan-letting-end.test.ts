@@ -34,8 +34,11 @@ import {
  * VC-X-115 (api-design.md §58V "Amendment of 2026-12-22", rules 6, 9 and 10; Entscheidung des Projektinhabers,
  * 2026-12-22, questions 2 and 6): the open year flag `LOAN_LETTING_ENDED_REVIEW` only in P's views and only in years with
  * a split period from `E`; `LOAN_INTEREST_OUTSIDE_LETTING` for a split wholly outside letting from `E`; the receivers of
- * P's part of the days from `E` (the owners on `E − 1`, all of them), the days before `E` as §58D decision 3; no `E` and
- * self-use unchanged; the fingerprint of an acknowledged part change moved by rule 10. Loan L of borrower A; P1 owned by
+ * P's part of the days from `E` (the owners on `E − 1`), the days before `E` (the owners on the booking date); no `E` and
+ * self-use; the fingerprint of an acknowledged part change moved by rule 10. Since VC-X-146 (§58D Amendment of 2026-12-27,
+ * rules 1, 5 and 7; Entscheidung des Projektinhabers, 2026-12-27, Abend) each side goes to the borrowers among those
+ * owners only, and a side without one to `NOT_OWNED` with `LOAN_BORROWER_NOT_OWNER`: the receivers below changed
+ * explicitly with it (edge case 8: A alone, B nothing). Loan L of borrower A; P1 owned by
  * A and B `1/2` each; A sells their half to C with the transfer on 2028-04-01, so `E` = 2028-04-01. Synthetic data only.
  */
 
@@ -158,78 +161,51 @@ describe('rule 8 and rule 10: the day accrual across E and the receivers of the 
     const v = viewOf(read(P1, [across], [S1_ALONE, S2B], SOLD), 2028);
     const item = interestLine(v)?.items[0];
     expect([item?.lineAmount?.amount, item?.loanAllocation?.outsideLetting]).toEqual(['268.55', { share: '25/62', part: eur('181.45') }]);
-    // P's 268.55 split by the day weights 16/31 and 15/186 (32/37, 5/37): before E 232.26 to the owners on the booking
-    // date (B, C), from E 36.29 to the owners on E − 1 (A, B; the tie to A): A 18.15, B 116.13 + 18.14, C 116.13.
-    expect(ownersOf(v)).toEqual([
-      [A, '18.15'],
-      [B, '134.27'],
-      [C, '116.13'],
+    // P's 268.55 split by the day weights 16/31 and 15/186 (32/37, 5/37): from E 36.29 to the borrowers among the owners
+    // on E − 1 (A, B: A alone). Before E 232.26 to the borrowers among the owners on the booking date (B, C): none, so
+    // NOT_OWNED with the open flag naming A (VC-X-146, rules 5 and 7; before: A 18.15, B 134.27, C 116.13).
+    expect(ownersOf(v)).toEqual([[A, '36.29']]);
+    expect(v.notOwned?.werbungskosten.total.amount).toBe('232.26');
+    expect(item?.flags.filter((f) => f.code === 'LOAN_BORROWER_NOT_OWNER')).toEqual([
+      { code: 'LOAN_BORROWER_NOT_OWNER', level: 'OPEN', details: { loanId: L, borrowersNotOwners: [A] } },
     ]);
-    expect(v.notOwned).toBeNull();
   });
 
-  it('the co-owner example (Case B): April’s P part 100.00 to A 50.00 and B 50.00; C nothing, in no view', () => {
+  it('the co-owner example (Case B, edge case 8 of VC-X-146): April’s P part 100.00 to A alone; B and C nothing, in no view', () => {
     const v = viewOf(read(P1, [april()], [S1_ALONE, S2B], SOLD), 2028);
     expect(lines(v)).toEqual(['100.00']);
-    expect([ownersOf(v), v.notOwned]).toEqual([
-      [
-        [A, '50.00'],
-        [B, '50.00'],
-      ],
-      null,
-    ]);
+    // VC-X-146 (rule 5): the borrowers among the owners on E − 1 (A, B) are A alone (before: A 50.00, B 50.00).
+    expect([ownersOf(v), v.notOwned]).toEqual([[[A, '100.00']], null]);
     const views = [A, B, C].map((p) => viewOf(read(P1, [april()], [S1_ALONE, S2B], SOLD), 2028, p));
-    expect(views.map((x) => interestLine(x)?.items.map((i) => [i.share?.share, i.share?.amount?.amount]) ?? [])).toEqual([
-      [['1/2', '50.00']],
-      [['1/2', '50.00']],
-      [],
-    ]);
+    // A's `share` stays the Ownership's share (rule 8).
+    expect(views.map((x) => interestLine(x)?.items.map((i) => [i.share?.share, i.share?.amount?.amount]) ?? [])).toEqual([[['1/2', '100.00']], [], []]);
   });
 
   it('the buyer not recorded: NOT_OWNED receives nothing of the days from E, and the year is not incomplete', () => {
     const v = viewOf(read(P1, [april()], [S1_ALONE, S2B], UNRECORDED), 2028);
-    expect([ownersOf(v), v.notOwned, flag(v, 'OWNERSHIP_INCOMPLETE')]).toEqual([
-      [
-        [A, '50.00'],
-        [B, '50.00'],
-      ],
-      null,
-      [],
-    ]);
+    // VC-X-146 (rule 5): A alone (before: A 50.00, B 50.00).
+    expect([ownersOf(v), v.notOwned, flag(v, 'OWNERSHIP_INCOMPLETE')]).toEqual([[[A, '100.00']], null, []]);
   });
 
-  it('the days before E to the owners on the booking date, as today (§58D decision 3)', () => {
-    // March, booked before E: A and B.
-    expect(ownersOf(viewOf(read(P1, [march], [S1_ALONE], SOLD), 2028))).toEqual([
-      [A, '225.00'],
-      [B, '225.00'],
-    ]);
-    // March's days booked after E: B and C, the owners on the booking date.
+  it('the days before E to the borrowers among the owners on the booking date (VC-X-146, rule 5)', () => {
+    // March, booked before E: the owners A and B, the borrower A alone (before: A 225.00, B 225.00).
+    expect(ownersOf(viewOf(read(P1, [march], [S1_ALONE], SOLD), 2028))).toEqual([[A, '450.00']]);
+    // March's days booked after E: the owners on the booking date are B and C, no borrower among them, so NOT_OWNED with
+    // the open flag naming A (rule 7, question 4; before: B 50.00, C 50.00).
     const late = split('100.00', '2028-04-05', recorded('2028-03-01', '2028-03-31'));
-    expect(ownersOf(viewOf(read(P1, [late], [S1_ALONE], SOLD), 2028))).toEqual([
-      [B, '50.00'],
-      [C, '50.00'],
-    ]);
+    const v = viewOf(read(P1, [late], [S1_ALONE], SOLD), 2028);
+    expect([ownersOf(v), v.notOwned?.werbungskosten.total.amount, opens(v, 'LOAN_BORROWER_NOT_OWNER'), v.review.final]).toEqual([[], '100.00', true, false]);
   });
 
-  it('no E (a borrower keeps a share) and self-use: §58D decision 3 unchanged (the owners on the booking date)', () => {
-    expect(ownersOf(viewOf(read(P1, [april()], [S1_ALONE], PARTIAL), 2028))).toEqual([
-      [A, '150.00'],
-      [B, '300.00'],
-      [C, '150.00'],
-    ]);
+  it('no E (a borrower keeps a share) and self-use: the borrowers among the owners on the booking date (VC-X-146)', () => {
+    // A 1/4, B 1/2 and C 1/4 on the booking date; the borrower A alone (before: A 150.00, B 300.00, C 150.00).
+    expect(ownersOf(viewOf(read(P1, [april()], [S1_ALONE], PARTIAL), 2028))).toEqual([[A, '600.00']]);
     // Self-use from 2028-04-16 by a set wholly outside letting: no E, the part before it to the owners on the booking date.
     const selfUse = outside(set('2028-04-16', []), '1/1', { lettingEnd: 'SELF_USE' });
     const kept = [own(A, '1/2', '2026-01-01'), own(B, '1/2', '2026-01-01')];
     const v = viewOf(read(P1, [april()], [S1_ALONE, selfUse], kept), 2028);
-    expect([lines(v), ownersOf(v), flag(v)]).toEqual([
-      ['300.00'],
-      [
-        [A, '150.00'],
-        [B, '150.00'],
-      ],
-      [],
-    ]);
+    // VC-X-146: A alone (before: A 150.00, B 150.00).
+    expect([lines(v), ownersOf(v), flag(v)]).toEqual([['300.00'], [[A, '300.00']], []]);
   });
 });
 
@@ -241,13 +217,13 @@ describe('rule 10 and the fingerprints (§58G): an acknowledged year moved by ru
       set: x,
       records: [{ auditRecordId: `r-${i}`, action: 'CREATED', occurredAt: new Date(i === 0 ? '2026-01-01T10:00:00Z' : S2_RECORDED) }],
     }));
-  const input = (ownerships: readonly ViewOwnership[] | undefined): PartChangeInput => ({
+  const input = (ownerships: readonly ViewOwnership[] | undefined, borrowerPartyIds: readonly string[] = [A]): PartChangeInput => ({
     loans: [
       {
         loanId: L,
         candidates: [{ sourceId: s.item.sourceId, bookingDate: (s.item as TaxMeaning).bookingDate, amount: s.item.amount, period: s.period }],
         sets: histories([S1_ALONE, S2B]),
-        ...(ownerships === undefined ? {} : { borrowerPartyIds: [A] }),
+        ...(ownerships === undefined ? {} : { borrowerPartyIds }),
       },
     ],
     ...(ownerships === undefined ? {} : { ownerships }),
@@ -279,11 +255,12 @@ describe('rule 10 and the fingerprints (§58G): an acknowledged year moved by ru
     withdrawReason: null,
     version: 1,
   });
-  const viewWith = (ownerships: readonly ViewOwnership[], acknowledged: PartChange) =>
+  const viewWith = (ownerships: readonly ViewOwnership[], acknowledged: PartChange, borrowerPartyIds: readonly string[] = [A]) =>
     viewOf(
       read(P1, [s], [S1_ALONE, S2B], ownerships, {
         loanAllocationSets: new Map([[L, withValidUntil([S1_ALONE, S2B])]]),
-        parts: input(ownerships),
+        loanBorrowers: new Map([[L, borrowerPartyIds]]),
+        parts: input(ownerships, borrowerPartyIds),
         acknowledgements: [ack(acknowledged)],
       }),
       2028,
@@ -293,16 +270,8 @@ describe('rule 10 and the fingerprints (§58G): an acknowledged year moved by ru
   it('S2 appended after 2028: P1 600.00 → 100.00 either way; with the end of letting the fingerprint differs from before', () => {
     const [before, after] = [changeOf(input(undefined)), changeOf(input(SOLD))];
     expect([before.items[0]?.partBefore, before.items[0]?.partAfter]).toEqual([eur('600.00'), eur('100.00')]);
-    expect(after.items[0]?.receivers).toEqual({
-      before: [
-        { ownerKey: A, cents: 30_000n },
-        { ownerKey: B, cents: 30_000n },
-      ],
-      after: [
-        { ownerKey: A, cents: 5_000n },
-        { ownerKey: B, cents: 5_000n },
-      ],
-    });
+    // VC-X-146 (rule 5): the borrower A alone among the owners on E − 1 (before: A and B half each on both sides).
+    expect(after.items[0]?.receivers).toEqual({ before: [{ ownerKey: A, cents: 60_000n }], after: [{ ownerKey: A, cents: 10_000n }] });
     expect(after.changeFingerprint).not.toBe(before.changeFingerprint);
     // An acknowledgement of the fingerprint as it was before rule 10 no longer matches: the year shows as changed.
     const v = viewWith(SOLD, before);
@@ -313,10 +282,20 @@ describe('rule 10 and the fingerprints (§58G): an acknowledged year moved by ru
     expect(entry(viewWith(SOLD, after))?.acknowledgement).not.toBeNull();
   });
 
-  it('without an end of letting (a borrower keeps a share) the fingerprint is the one of before: the acknowledgement holds', () => {
-    const [before, now] = [changeOf(input(undefined)), changeOf(input(PARTIAL))];
+  it('without an end of letting and every owner a borrower, the fingerprint is the one of before: the acknowledgement holds', () => {
+    const [before, now] = [changeOf(input(undefined)), changeOf(input(PARTIAL, [A, B, C]))];
     expect([now.items[0]?.receivers, now.changeFingerprint]).toEqual([undefined, before.changeFingerprint]);
-    expect(entry(viewWith(PARTIAL, before))?.acknowledgement).not.toBeNull();
+    expect(entry(viewWith(PARTIAL, before, [A, B, C]))?.acknowledgement).not.toBeNull();
+  });
+
+  it('VC-X-146 rule 11 and question 3: without an end of letting but not every owner a borrower, the receivers are hashed and the acknowledgement reopens', () => {
+    const [before, now] = [changeOf(input(undefined)), changeOf(input(PARTIAL))];
+    // A alone of A 1/4, B 1/2 and C 1/4 on the booking date: 600.00 → 100.00 to A only.
+    expect(now.items[0]?.receivers).toEqual({ before: [{ ownerKey: A, cents: 60_000n }], after: [{ ownerKey: A, cents: 10_000n }] });
+    expect(now.changeFingerprint).not.toBe(before.changeFingerprint);
+    const v = viewWith(PARTIAL, before);
+    expect([entry(v)?.acknowledgement, opens(v, 'PROPERTY_PART_CHANGED'), v.review.final]).toEqual([null, true, false]);
+    expect(entry(viewWith(PARTIAL, now))?.acknowledgement).not.toBeNull();
   });
 });
 
@@ -350,14 +329,15 @@ describe('rule 10 and §58P (K1): a terms record that moves only the receivers i
     expect([change?.kind, change?.auditRecordId, change?.entityId]).toEqual(['LOAN_TERMS_PART_ADDED', 'r-tn', TN.id]);
     const item = change?.items[0];
     expect([item?.stateBefore, item?.partBefore, item?.stateAfter, item?.partAfter]).toEqual(['ATTRIBUTED', eur('450.00'), 'ATTRIBUTED', eur('450.00')]);
-    // Before: no days from E, the booking date's owners (B, C) by §58D decision 3. After: 31/46 of 450.00 (303.26) to
-    // B and C, 15/46 (146.74) to the owners on E − 1 (A, B): A 73.37, B 151.63 + 73.37, C 151.63.
+    // VC-X-146 (rules 5, 7 and 11). Before: no days from E; the booking date's owners (B, C) have no borrower among them,
+    // so NOT_OWNED, which differs from §58C's distribution and is hashed. After: 31/46 of 450.00 (303.26) the same way to
+    // NOT_OWNED, 15/46 (146.74) to the borrower among the owners on E − 1 (A). (Before VC-X-146: no receivers before;
+    // after A 73.37, B 225.00, C 151.63.)
     expect(item?.receivers).toEqual({
-      before: null,
+      before: [{ ownerKey: 'NOT_OWNED', cents: 45_000n }],
       after: [
-        { ownerKey: A, cents: 7_337n },
-        { ownerKey: B, cents: 22_500n },
-        { ownerKey: C, cents: 15_163n },
+        { ownerKey: 'NOT_OWNED', cents: 30_326n },
+        { ownerKey: A, cents: 14_674n },
       ],
     });
   });
