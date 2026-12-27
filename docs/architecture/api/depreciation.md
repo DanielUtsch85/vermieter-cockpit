@@ -3820,7 +3820,7 @@ Tax research of 2026-12-27, S-G4 (`docs/germany/steuerrecherche-2026-12-27.md`).
 
 #### As the code stands (main 1d600ba; paths relative to `services/de-backend/src/`)
 
-- **The basis formulas:** `domains/acquisition/building-cost.ts` (`buildingAcquisitionCost`). The building basis is (price + Σ costs in the basis) × `buildingAmount` / `totalAllocableAmount`, rounded half-up once. `domains/depreciation/purchase-part.ts` computes the part's basis the same way with the part's `amount`. A cost is in the basis by its classification's parts and their purposes (`treatCost`, `basisPurposes`). Financing costs (`FINANCING_RELATED`) are already outside by purpose.
+- **The basis formulas:** `domains/acquisition/building-cost.ts` (`buildingAcquisitionCost`). The building basis is (price + Σ costs in the basis) × `buildingAmount` / `totalAllocableAmount`, rounded half-up once. `domains/depreciation/purchase-part.ts` computes the part's basis the same way with the part's `amount`. A cost is in the basis by its classification's parts and their purposes (`treatCost`, `basisPurposes`). Financing costs are already outside twice: as the category `FINANCING_RELATED` (`excludedCostCategories`) and as the purpose `FINANCING` (only `OWNERSHIP_TRANSFER` is a `basisPurposes` entry).
 - **The cost categories:** `domains/acquisition/cost.ts`, `COST_CATEGORIES`: `REAL_ESTATE_TRANSFER_TAX`, `NOTARY`, `LAND_REGISTRY`, `BROKER`, `FINANCING_RELATED`, `OTHER`. A cost's classification (§27.2, `cost-classification.ts`) is superseded, never edited, and carries parts with purposes and a review state.
 - **The flag:** `PURCHASE_PART_TO_VERIFY` (open) stands on every year of a purchase part (`purchase-part.ts`). Nothing ends it.
 
@@ -3861,7 +3861,7 @@ Tax research of 2026-12-27, S-G4 (`docs/germany/steuerrecherche-2026-12-27.md`).
 
 #### Effect on existing clients and tests
 
-- **Body:** additive. The cost classification gains a required field for new writes (open question 1), so clients of §27.2 send it: the cockpit's Erwerbe area (VC-X-128) does. The code PR changes the cockpit form with the owner's go on `ui-guide.md` for the label, or the field gets a default of `SHARED` in the API (open question 1).
+- **Body:** additive. The cost classification gains a required field for new writes (open question 1). Today no client writes a cost classification: the cockpit calls `POST …/costs/{costId}/classifications` nowhere (its cost form sends category, amount, date, counterparty, sources and notes), and the Erwerbe area does not show a cost's classification (`acquisition.md`, VC-X-128, deviation h). So only API callers and tests send the field, and the cockpit needs no change. Showing or entering the classification in the cockpit is a later decision of its own (with a `ui-guide.md` go).
 - **New route and answers:** the confirmation route, its two error codes, the inventory and `architecture.test.ts`.
 - **Tests:** no figure of an existing test moves (all `SHARED`). ACC8 is checked in the code PR.
 
@@ -3903,7 +3903,7 @@ The next free number at implementation:
 1. **Where „je Kostenart“ is set, and its default.**
    - **Proposal:** on each cost's classification (§27.2), required for new classifications, read as `SHARED` for existing ones. A cost is classified per Acquisition anyway, and two Acquisitions can differ (G4a: Grunderwerbsteuer is direct only where the kitchen was taken out of its base).
    - **Alternative (a):** a fixed rule per category, for example `REAL_ESTATE_TRANSFER_TAX` property-only and the rest shared, with no input. Simpler, but wrong where the facts differ.
-   - **Alternative (b):** optional with `SHARED` as default. No client change, but nobody is asked.
+   - **Alternative (b):** optional with `SHARED` as default. Nobody is asked for the kind, and a property-only cost entered without it would be spread onto the part unnoticed. (No client needs a change either way: today only the API writes a classification.)
 2. **A cost directly for a movable part.**
    - **Proposal:** not in this step. The decision names two values, and such a cost is rare; a third value `MOVABLE_PART_ONLY` with an asset reference would follow with its own spec.
    - **Alternative:** a third value now, naming the asset (`depreciationAssetId` of a part of the same allocation).
