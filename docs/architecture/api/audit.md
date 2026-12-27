@@ -24,7 +24,7 @@ Commands changing canonical state should preserve:
 
 # 58U. Retention and Pseudonymisation of Personal Data in AuditRecords (VC-X-24, implemented: migration 0076)
 
-**Status:** **implemented** (VC-X-24, migration 0076, PR #297; below, "As implemented (VC-X-24)"). **Open questions 1–11 decided by the owner on 2026-11-06** (verbatim under "Open questions (decided)" at the end of this section; Entscheidung des Projektinhabers, 2026-11-06): 1–3 and 5–11 as proposed; **4 by alternative (a)**: no key and no keyed token; each personal value due is replaced by the fixed marker `[entfernt:v1]`. With it `AUDIT_PSEUDONYM_KEY` and its `betrieb.md` §9.5 section do not exist, the guard (rule 6) checks the marker pattern, and rule 9 reduces to the owner's sentence. This document keeps the term „pseudonymisiert“; **no key exists**, nothing can be recovered from the marker, and the personal reference ends. The body below is amended accordingly (rules 1–9, the example, the tests, the mutations, the release note). Backlog VC-X-24 (review note on #38; `technology.md` §37 "retention/deletion policy"); go-live checklist issue #281, item 3. **Migration:** **0076** (`0076_audit_record_pseudonymisation`; verified at implementation: main 2448278 ends at 0075 and no remote branch carries a 0076). **Routes:** none (`?include=audit` is backlog VC-X-64, decision 11). Productive AfA recording stays **disabled**; nothing here touches it, and no unconfirmed tax assumption reads as released by it: the ten years are the owner's decision, not a confirmation by the tax advisor (decision 5 and advisor question 6 in `docs/germany/beratungsfragen.md`).
+**Status:** **implemented** (VC-X-24, migration 0076, PR #297; below, "As implemented (VC-X-24)"). **Amendment of 2026-12-27 (VC-X-24 Part 2, G7): specified, open questions pending** (at the end of this section): e-mail and phone two years after the change and on request at once, holds per Party and year, the marker counts as deletion. Until its code is merged, the rules below hold as written. **Open questions 1–11 decided by the owner on 2026-11-06** (verbatim under "Open questions (decided)" at the end of this section; Entscheidung des Projektinhabers, 2026-11-06): 1–3 and 5–11 as proposed; **4 by alternative (a)**: no key and no keyed token; each personal value due is replaced by the fixed marker `[entfernt:v1]`. With it `AUDIT_PSEUDONYM_KEY` and its `betrieb.md` §9.5 section do not exist, the guard (rule 6) checks the marker pattern, and rule 9 reduces to the owner's sentence. This document keeps the term „pseudonymisiert“; **no key exists**, nothing can be recovered from the marker, and the personal reference ends. The body below is amended accordingly (rules 1–9, the example, the tests, the mutations, the release note). Backlog VC-X-24 (review note on #38; `technology.md` §37 "retention/deletion policy"); go-live checklist issue #281, item 3. **Migration:** **0076** (`0076_audit_record_pseudonymisation`; verified at implementation: main 2448278 ends at 0075 and no remote branch carries a 0076). **Routes:** none (`?include=audit` is backlog VC-X-64, decision 11). Productive AfA recording stays **disabled**; nothing here touches it, and no unconfirmed tax assumption reads as released by it: the ten years are the owner's decision, not a confirmation by the tax advisor (decision 5 and advisor question 6 in `docs/germany/beratungsfragen.md`).
 
 **What it adds:** a rule for **which** values in the history of `AMENDED` AuditRecords are personal, **what** pseudonymising them means, **when** it happens (the ten years of § 147 Abs. 4 AO counted from the end of the record's creation year), the **database guard** that makes `audit_record` immutable except for that one write, the AuditRecord that documents the write, an **operations procedure** for a deletion request (`docs/development/betrieb.md`, new section at implementation), the effect on **backups**, and the shape of `?include=audit` of §58S (deferred, backlog VC-X-64).
 
@@ -217,3 +217,160 @@ Paths relative to `services/de-backend/src/`.
 | M20 | `stageAudit` not disabling the guard | `audit-stage.test-support.ts` | `tax-year-view.e2e` | red (1) |
 | M21 | `stageAudit` not re-enabling the guard (review on #297) | `audit-stage.test-support.ts` | schema | red (1) |
 | M22 | `retentionEndedOn` fixed to `2036-12-31` (review on #297) | `audit-retention.ts` | job | red (1) |
+
+### Amendment of 2026-12-27: contact values two years, holds per Party and year, the marker as deletion (VC-X-24 Part 2, G7, specified: open questions pending; migration: the next free number at implementation)
+
+**Status:** specified, open questions pending (below). The project owner reads this section himself before the merge (2026-12-27: it lifts decisions of his of 2026-11-06). The start go for the code PR comes after the merge. To be built **before the go-live** (the owner's decision).
+
+**What it amends:** rules 1–9 above, decided on 2026-11-06.
+- **Rule 3 (when a value is due) splits in two.**
+  - E-mail and phone (`changes.{email,phone}.{from,to}` of a `Party` `AMENDED` record) are due **two years after the change**.
+  - Names and the registration number (`displayName`, `firstName`, `lastName`, `legalName`, `registrationNumber`) keep the ten years after the end of the creation year.
+- **Rule 8 (a deletion request):** e-mail and phone are replaced **on request at once**, whatever their age. Names and the registration number keep the retention check.
+- **New: holds per Party and year**, set by the project owner. While a hold covers a record, the ten-year replacement of that Party's names and registration number in it waits. This answers the earlier proposal of a hold per Realm (advisor question 6).
+- **Rules 2, 7 and the wording:** the replacement by the marker counts as a **deletion** of the replaced content and is documented as one. „Pseudonymisiert“ no longer describes it.
+- **`betrieb.md`:** a sentence on the eight years for vouchers.
+
+**Unchanged guarantees:**
+- Every figure, route, response and error code.
+- The current values of a Party, active or `INACTIVE`.
+- The history reads of §58E, §58G, §58H, §58I, §58N and §58R. They read no personal value, so no flag, fingerprint, acknowledgement or recorded version moves.
+- No AuditRecord is ever deleted as a row.
+- Realm isolation.
+- The scope: `AMENDED` records of `Party` only. Free texts and other actions stay VC-X-62.
+- The marker `[entfernt:v1]` and the guard's principle: one kind of write only, to the marker, on listed paths.
+- `ui-guide.md` is not touched.
+
+#### The decided basis (verbatim)
+
+Entscheidung des Projektinhabers, 2026-12-27 (Ergänzung): Fachbestätigung zur Steuerrecherche vom 27.12.2026:
+
+> 6. G7, Spec VC-X-24: Historie von E-Mail und Telefon zwei Jahre ab Änderung, auf Antrag sofort; Namen und Registernummer zehn Jahre; Sperren je Partei und Jahr statt je Realm, vom Projektinhaber gesetzt; Buchungsbelege acht Jahre als Satz in betrieb.md; Marker-Ersetzung gilt als Löschung und wird so dokumentiert. Vor dem Go-live.
+
+The owner, in the same chat: „Die Specs zu G1 und G7 lese ich vor dem Merge selbst, weil beide Entscheidungen von mir aufheben.“
+
+#### The legal basis (confirmed)
+
+Tax research of 2026-12-27, S-G7 (`docs/germany/steuerrecherche-2026-12-27.md`). The tax advisor confirmed it orally to the document with checksum `e2fa3171…a32e95`, according to the project owner on 2026-12-27, without deviation (`beratungsfragen.md` §§ 6 and 7).
+- **G7a, trifft zu:** an open assessment period extends the retention of a document that must be kept and matters for it (§ 147 Abs. 3 Satz 5 AO). A hold covers only the data still relevant; research recommends holds per taxable person or community, year, tax and document.
+- **G7b, Einzelfall:** former contact values without a function as evidence typically fall under no retention duty of their own and may have to be deleted earlier once their purpose has ended. Values that assign tax bookings (names, register numbers) must stay reconstructible. A marker can stay personal through a Party id. An irreversible replacement is to be treated like a deletion of the replaced content.
+- **G7c, trifft zu:** vouchers (Buchungsbelege) eight years since 2025 (§ 147 Abs. 1 Nr. 4, Abs. 3 Satz 1 AO). Books and records ten years; other documents six years.
+
+#### As the code stands (main 1d600ba; paths relative to `services/de-backend/src/`)
+
+- **The list and the dates:** `domains/audit/personal-fields.ts`. `AUDIT_PERSONAL_FIELDS` lists the seven `Party` fields. `auditRetentionCutoff(now)` is `01.01.(N − 10)` in Berlin, and `isAuditRecordDue` and `auditRetentionEndsOn` are one rule for all seven fields.
+- **The job:** `infrastructure/postgres/audit-retention.ts` (`pseudonymiseDueAuditRecords`, `pseudonymiseAuditRecord`, `startAuditPseudonymisation`). It selects `AMENDED`, `pseudonymised_at IS NULL`, `occurred_at < cutoff`, replaces every listed path at once, sets `pseudonymised_at`, and writes one `AUDIT_PSEUDONYMISED` record (`basis: "RETENTION_EXPIRED"`).
+- **The guard:** migration 0076's `audit_record_guard()` with `audit_metadata_pseudonymised`. An `UPDATE` needs `OLD.pseudonymised_at IS NULL` and `NEW.pseudonymised_at IS NOT NULL`, so **a record can be written only once**. A record with a name and an e-mail change could not get its e-mail replaced at two years and its name at ten.
+- **The procedure:** `infrastructure/postgres/audit-erasure.ts` and `scripts/ops/audit-erasure.sh`. It replaces only records whose ten years have ended (`basis: "ERASURE_REQUEST"`).
+- **No hold exists.** `betrieb.md` §12 and `beratungsfragen.md` §6 record that holds were not built („keine Sperrflagge“).
+
+#### The rule (proposal)
+
+1. **Two classes of paths in the list.**
+   - `CONTACT`: `changes.email.{from,to}` and `changes.phone.{from,to}` of `Party`.
+   - `IDENTITY`: `changes.{displayName,firstName,lastName,legalName,registrationNumber}.{from,to}` of `Party`.
+
+   Code and guard hold the same list with its class (as rule 1 and rule 6 do today).
+2. **When a `CONTACT` value is due.** From the moment two calendar years after the record's `occurred_at`, in Europe/Berlin (open question 1). For example, a change at `2027-03-05T09:00` Berlin is due from `2029-03-05T09:00` Berlin. A 29 February counts as 28 February in a year without one. Holds do not delay it (rule 5, open question 3).
+3. **When an `IDENTITY` value is due.** As rule 3 says today: from `01.01.(Y + 11)` in Berlin, `Y` the creation year. Unless a hold covers the record (rule 5).
+4. **Two writes per record.** The column `pseudonymised_at` gives way to two columns, `contact_erased_at` and `identity_erased_at`, each set once by the write of its class (open question 2).
+   - The guard allows an `UPDATE` that sets exactly one of them from `NULL`.
+   - That `UPDATE` changes only paths of that class, each from a non-null value to the marker; everything else stays as it was.
+   - A record with no non-null value of a class never gets that class's column set.
+   - The migration moves the existing `pseudonymised_at` into `identity_erased_at` and, for records that had a contact value, into `contact_erased_at`. Before the go-live none exist productively.
+5. **Holds per Party and year** (the owner's decision; G7a).
+   - **The table:** `audit_retention_hold`, with `id`, `mre_realm_id`, `party_id` (composite foreign key to `party`), `year` (the creation year `Y` it holds, 2000–2100), `reason` (1–500 characters, no personal value by instruction), `created_at`, `released_at` (null until released).
+   - **Effect:** while an unreleased hold exists for (Party, `Y`), the `IDENTITY` paths of that Party's `AMENDED` records created in `Y` are not replaced, by the job or by the procedure.
+   - **Who sets it:** only the project owner, by the operations script `scripts/ops/audit-hold.sh <mreRealmId> <partyId> <year> --set "<reason>" | --release`. There is no route and no cockpit (ui-guide unchanged).
+   - **Audit:** each hold writes an AuditRecord `AUDIT_HOLD_SET` or `AUDIT_HOLD_RELEASED` on the Party (ids, year, reason), and its own row stays: holds are never deleted.
+   - **After release:** the next daily run replaces what became due.
+6. **On request at once** (rule 8, amended).
+   - `audit-erasure.sh … --apply` replaces the `CONTACT` paths of every `AMENDED` record of the Party at once, whatever their age (`basis: "ERASURE_REQUEST"`).
+   - `IDENTITY` paths keep the retention check: within the ten years, or under a hold, nothing changes, and the operator answers with the end of the period (Art. 17 Abs. 3 lit. b, Art. 18 DSGVO).
+   - The dry run lists both classes with their own due date and any hold.
+7. **The documenting record.** `AUDIT_PSEUDONYMISED` becomes `AUDIT_VALUES_ERASED` for new writes, with `metadata` `{ auditRecordId, class, paths, marker, basis, dueSince }`. Records written before keep their action (open question 4). The history reads filter by action lists and see neither.
+8. **The marker counts as deletion** (the owner's decision; G7b).
+   - The documents (§58U, `betrieb.md` §12, the log line, the release note) say „gelöscht (durch einen Marker ersetzt)“, not „pseudonymisiert“.
+   - `betrieb.md` §12 says what remains: the record, its ids, dates, field names and the Party id. The Party id stays a personal reference while the Party exists (G7b).
+   - The log line becomes `audit erasure: <n> value set(s) erased (contact 2 years, identity 10 years, <h> hold(s))`.
+9. **Vouchers** (`betrieb.md`, new sentence in §4 or §12, open question 5): „Buchungsbelege (Kontoauszüge, Rechnungen, Bescheide) bewahrt der Projektinhaber acht Jahre auf, gezählt ab dem Ende des Kalenderjahres ihrer Entstehung (§ 147 Abs. 1 Nr. 4, Abs. 3 Satz 1 AO seit 2025); Bücher und Aufzeichnungen zehn Jahre. DE selbst löscht keine Buchung.“
+10. **Backups.** As rule 9: a restore of an older copy brings due values back, and the run at start replaces them before the first response. A `CONTACT` value lives in the copies at most about one year after its two years end. Holds are in the database and come back with it. Holds set after the copy are noted in the operator's records and set again, like erasure requests.
+
+#### Edge cases (proposal)
+
+1. **A record with an e-mail and a name change in 2027:** e-mail replaced in 2029 (`contact_erased_at`), name in 2038 (`identity_erased_at`). Two documenting records.
+2. **A hold for (Party, 2027), set in 2037:** the 2027 name values stay in 2038. Released in 2040, they are replaced by the next run. The e-mail of 2027 was replaced in 2029 regardless.
+3. **A request in 2028 for a change of 2027:** e-mail and phone are replaced at once. The name stays until 2038 or the end of a hold.
+4. **A change of e-mail to `null`** (`from` a value, `to` `null`): the `from` is replaced, the `null` stays `null` (rule 1 today).
+5. **A record with only `displayName`:** no contact value, so `contact_erased_at` stays `NULL` for good.
+6. **A hold for a year without records of the Party:** allowed and harmless. The dry run shows it with zero records.
+7. **A hold in another Realm's Party:** refused (the composite foreign key, and the script checks the Realm).
+8. **Year boundary:** a change at `2026-12-31T23:30:00Z` (2027 in Berlin) has `IDENTITY` due from `01.01.2038` and `CONTACT` due from `2029-01-01T00:30` Berlin.
+
+#### Effect on existing clients and tests
+
+- No route or response changes.
+- The job and the procedure change their selection.
+- Migration 0076's guard is replaced (the new migration's `down` restores it verbatim and refuses while a record has `contact_erased_at` without `identity_erased_at`, or a hold exists).
+- The tests of 0076, the job and the procedure change their expectations explicitly. `stageAudit` keeps its shape.
+
+#### Tests the implementation needs
+
+- **Domain:** the two classes; the due dates of rules 2 and 3 with Berlin, the year boundary and 29 February; holds as an input.
+- **Schema, past the repository, each with a counter-check:**
+  - the guard allows one write per class and refuses a second write of a class;
+  - it refuses a write that mixes the classes, a non-listed path, a plain value, and a marker for `null`;
+  - the hold table's CHECKs and the composite key;
+  - `down` and `up`, with the refusal.
+- **Job:** edge cases 1, 2, 5 and 8; a hold blocks only `IDENTITY`; release lets the next run replace.
+- **Procedure:** edge case 3 (contact at once, identity kept); the dry run lists both classes and holds; another Realm refused.
+- **Hold script:** set and release, its AuditRecords, the Realm check.
+- **Restore:** an older copy, then the run at start replaces both classes as due.
+
+#### Mutations (each alone must turn a test red)
+
+1. `CONTACT` due after ten years (the old rule).
+2. `CONTACT` due after two years from the end of the year instead of the change.
+3. A hold that blocks `CONTACT`.
+4. A hold ignored for `IDENTITY`.
+5. The guard allowing a second write of the same class.
+6. The guard allowing `IDENTITY` paths in a contact write.
+7. The procedure replacing `IDENTITY` within the ten years.
+8. A hold of another Realm accepted.
+9. `down` not refusing.
+
+#### Migration
+
+The next free number at implementation:
+- `contact_erased_at` and `identity_erased_at`, with existing values moved (rule 4);
+- `audit_metadata_erased(entity_type, class, old, new)` and the replaced `audit_record_guard()`;
+- the table `audit_retention_hold` with its CHECKs, composite key and an append-and-release guard (only `released_at` from `NULL` to a value; no delete);
+- the index for the job;
+- `down`, as above.
+
+#### Release note
+
+„Alte E-Mail-Adressen und Telefonnummern in der Änderungshistorie einer Partei werden zwei Jahre nach der Änderung gelöscht (durch einen Marker ersetzt), auf Antrag sofort. Namen und Registernummern bleiben zehn Jahre ab Ende des Entstehungsjahres; der Projektinhaber kann sie je Partei und Jahr sperren, solange eine Festsetzungsfrist offen ist.“
+
+#### Open questions (for the owner)
+
+1. **„Zwei Jahre ab Änderung“: from the moment or from the end of the year.**
+   - **Proposal:** from the moment of the change (rule 2), which is the words of the decision.
+   - **Alternative:** from the end of the calendar year of the change, as the ten years count. Then a change on 05.03.2027 is due from 01.01.2030, nearly three years later.
+2. **Two columns or one column per path.**
+   - **Proposal:** two columns, one per class (rule 4). It is the smallest change of the guard.
+   - **Alternative:** a record of the erased paths in the metadata only, with the guard comparing paths. That is more general, but the guard reads a list it is also guarding.
+3. **Holds and contact values.**
+   - **Proposal:** a hold delays only names and the registration number. G7b: contact values without a function as evidence fall under no retention duty of their own, and the decision names the holds next to the ten years.
+   - **Alternative:** a hold delays both classes. That is more cautious, but it keeps contact values for years without a tax reason.
+4. **The documenting action.**
+   - **Proposal:** a new action `AUDIT_VALUES_ERASED` for new writes; old `AUDIT_PSEUDONYMISED` records stay.
+   - **Alternative:** keep `AUDIT_PSEUDONYMISED` and change only the wording of the documents. Fewer changes, but the record's name contradicts the decided meaning.
+5. **Where the vouchers sentence goes.**
+   - **Proposal:** `betrieb.md` §12, next to the audit retention, with a link from §4 (backups).
+   - **Alternative:** §4 only.
+
+   In both cases the sentence says that DE deletes no booking. DE holds bank data as bookings; whether a booking in DE is itself a „Buchungsbeleg“ is a question for the firm, not answered here.
+6. **Hold by creation year or by tax year.**
+   - **Proposal:** by the record's creation year `Y` (rule 5). It is the year the ten years count from, and it is what the job can decide.
+   - **Alternative:** by the tax year whose assessment is open, which DE cannot map to an audit record of a Party without a rule of its own (G7a: „Unterlagenbezug“).
