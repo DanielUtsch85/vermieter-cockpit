@@ -1,12 +1,9 @@
-import { sha256Fingerprinter } from './infrastructure/hashing/index.js';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import { createLoan, createLoanAllocation, createLoanTerms, getTaxYearView } from './application/index.js';
-import { depreciationCommands } from './depreciation-commands.test-support.js';
+import { testCommands } from './composition.test-support.js';
 import type { NewTaxClassification } from './domains/taxation/index.js';
 import { parseMea, type Mea } from './domains/weg/index.js';
 import {
@@ -14,9 +11,6 @@ import {
   PostgresAcquisitionRepository,
   PostgresFinancialAccountRepository,
   PostgresLandBuildingAllocationRepository,
-  PostgresLoanAllocationRepository,
-  PostgresLoanRepository,
-  PostgresLoanTermsRepository,
   PostgresOwnershipRepository,
   PostgresPartyRepository,
   PostgresTaxClassificationRepository,
@@ -99,15 +93,9 @@ describe.skipIf(databaseUrl === undefined)('the AfA in the tax-year view (VC-8-0
       const app = createApp({
         isReady: async () => true,
         verifyPrincipal: mrePrincipalVerifier(client),
-        ...commandsWith({
-          // ACC8's repair (an open proposal above the threshold, 236-4, then capitalised), use and Einbauküche are stage 2
-          // (VC-X-45, §60A): released here, test-only. The Einbauküche raises only its own asset (236-1).
-          depreciationAssets: depreciationCommands(db, { recordingEnabled, releasedStage: 2, now }),
-          taxation: { taxYear: getTaxYearView({ repository: classifications, now, fingerprinter: sha256Fingerprinter }) },
-          loans: { create: createLoan({ repository: new PostgresLoanRepository(db) }) },
-          loanTerms: { create: createLoanTerms({ repository: new PostgresLoanTermsRepository(db) }) },
-          loanAllocations: { create: createLoanAllocation({ repository: new PostgresLoanAllocationRepository(db) }) },
-        }),
+        // ACC8's repair (an open proposal above the threshold, 236-4, then capitalised), use and Einbauküche are stage 2
+        // (VC-X-45, §60A): released here, test-only. The Einbauküche raises only its own asset (236-1).
+        ...testCommands({ db, mre: client, config: { DEPRECIATION_RECORDING_ENABLED: recordingEnabled, DEPRECIATION_RECORDING_STAGE: 2 }, now }),
       });
       const server = app.listen(0, '127.0.0.1');
       await new Promise<void>((resolve) => server.once('listening', () => resolve()));

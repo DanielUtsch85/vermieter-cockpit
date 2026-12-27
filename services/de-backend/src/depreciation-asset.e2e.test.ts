@@ -4,24 +4,8 @@ import type { Express } from 'express';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import {
-  amendDepreciationAsset,
-  confirmDepreciationAsset,
-  createDepreciationAsset,
-  getDepreciationAsset,
-  getTaxRule,
-  listPropertyDepreciationAssets,
-  listTaxRules,
-  voidDepreciationAsset,
-} from './application/index.js';
-import {
-  PostgresAcquisitionRepository,
-  PostgresDepreciationAssetRepository,
-  PostgresPartyRepository,
-  createDatabase,
-  migrateToLatest,
-} from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { PostgresAcquisitionRepository, PostgresPartyRepository, createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre } from './integrations/mre/fake-mre.test-support.js';
@@ -96,22 +80,11 @@ describe.skipIf(databaseUrl === undefined)('the DepreciationAsset (VC-8-01) end 
     const db = createDatabase(pool);
     parties = new PostgresPartyRepository(db);
     acquisitions = new PostgresAcquisitionRepository(db);
-    const repository = new PostgresDepreciationAssetRepository(db);
     const now = () => clock.now;
     app = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        depreciationAssets: {
-          create: createDepreciationAsset({ repository }),
-          get: getDepreciationAsset({ repository, now }),
-          listForPropertyReference: listPropertyDepreciationAssets({ repository, now }),
-          amend: amendDepreciationAsset({ repository }),
-          confirm: confirmDepreciationAsset({ repository }),
-          void: voidDepreciationAsset({ repository }),
-        },
-        taxation: { listRules: listTaxRules({ now }), getRule: getTaxRule({ now }) },
-      }),
+      ...testCommands({ db, mre: client, now }),
     });
     server = app.listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));
