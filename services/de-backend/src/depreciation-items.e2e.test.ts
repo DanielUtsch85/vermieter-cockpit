@@ -3,23 +3,12 @@ import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import {
-  confirmDepreciationAsset,
-  createDepreciationAsset,
-  getDepreciationAsset,
-  getDepreciationSchedule,
-  getTaxYearView,
-  listPropertyDepreciationAssets,
-  listTaxRules,
-} from './application/index.js';
+import { testCommands } from './composition.test-support.js';
 import type { NewTaxClassification } from './domains/taxation/index.js';
 import { parseMea, type Mea } from './domains/weg/index.js';
 import {
   PostgresAcquisitionCostRepository,
   PostgresAcquisitionRepository,
-  PostgresDepreciationAssetRepository,
-  PostgresDepreciationScheduleSource,
   PostgresFinancialAccountRepository,
   PostgresLandBuildingAllocationRepository,
   PostgresOwnershipRepository,
@@ -32,7 +21,6 @@ import {
   createDatabase,
   migrateToLatest,
 } from './infrastructure/postgres/index.js';
-import { sha256Fingerprinter } from './infrastructure/hashing/index.js';
 import { classifyAsTransfer } from './infrastructure/postgres/acquisition-cost-classification.test-support.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { HttpMreClient } from './integrations/mre/index.js';
@@ -100,7 +88,6 @@ describe.skipIf(databaseUrl === undefined)('capitalised items and a separate ass
     const db = createDatabase(pool);
     classifications = new PostgresTaxClassificationRepository(db);
     reproduction = reproductionFromDatabase(db, () => new Date('2033-01-15T10:00:00Z'));
-    const assets = new PostgresDepreciationAssetRepository(db, { capitalizedSources: classifications.capitalizedSources, now });
     const account = await new PostgresFinancialAccountRepository(db).create(
       { mreRealmId: REALM_A, accountType: 'BANK', displayName: 'Giro', currency: 'EUR', iban: null },
       actor,
@@ -110,22 +97,7 @@ describe.skipIf(databaseUrl === undefined)('capitalised items and a separate ass
     const app = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        depreciationAssets: {
-          create: createDepreciationAsset({ repository: assets }),
-          confirm: confirmDepreciationAsset({ repository: assets }),
-          get: getDepreciationAsset({ repository: assets, now }),
-          listForPropertyReference: listPropertyDepreciationAssets({ repository: assets, now }),
-          schedule: getDepreciationSchedule({
-            source: new PostgresDepreciationScheduleSource(db, classifications.capitalizedSources, now),
-            now,
-            recordingEnabled: false,
-            releasedStage: 1,
-            fingerprinter: sha256Fingerprinter,
-          }),
-        },
-        taxation: { taxYear: getTaxYearView({ repository: classifications, now, fingerprinter: sha256Fingerprinter }), listRules: listTaxRules({ now }) },
-      }),
+      ...testCommands({ db, mre: client, now }),
     });
     server = app.listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));
