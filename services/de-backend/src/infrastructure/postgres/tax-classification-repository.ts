@@ -46,6 +46,9 @@ export class PostgresTaxClassificationRepository implements TaxClassificationRep
   constructor(
     private readonly db: Kysely<Database>,
     private readonly registry: RuleRegistry = TAX_RULES,
+    // VC-X-141 (§96A, Entscheidung des Projektinhabers, 2026-12-27, Uhr für den WEG-Geschäftstag): the moment of a
+    // supersede and the WEG business day come from this clock; `createRepositories` passes its own.
+    private readonly now: () => Date = () => new Date(),
   ) {}
 
   createClassification(
@@ -53,7 +56,7 @@ export class PostgresTaxClassificationRepository implements TaxClassificationRep
     actor: AuditActor,
     idempotency?: { readonly key: string; readonly fingerprint: string },
   ): Promise<CreateClassificationOutcome> {
-    return store.createClassification(this.db, this.registry, classification, actor, idempotency);
+    return store.createClassification(this.db, this.registry, classification, actor, idempotency, this.now);
   }
 
   reviewClassification(
@@ -63,7 +66,7 @@ export class PostgresTaxClassificationRepository implements TaxClassificationRep
     actor: AuditActor,
     expectedVersions?: readonly number[],
   ): Promise<ReviewClassificationOutcome> {
-    return store.reviewClassification(this.db, this.registry, id, mreRealmId, step, actor, expectedVersions);
+    return store.reviewClassification(this.db, this.registry, id, mreRealmId, step, actor, expectedVersions, this.now);
   }
 
   findClassification(id: string, mreRealmId: string): Promise<TaxClassification | undefined> {
