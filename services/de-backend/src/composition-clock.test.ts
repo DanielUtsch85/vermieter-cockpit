@@ -91,7 +91,15 @@ describe('createCommands: the injected clock reaches every command that takes on
 });
 
 /** The repositories that read the clock themselves (§96A, "As implemented (VC-X-141, clock in the wiring)"). */
-const CLOCKED = ['depreciationAssets', 'depreciationScheduleSource', 'scheduleVersions', 'transactionExport', 'propertyExportSnapshots'] as const;
+const CLOCKED = [
+  'depreciationAssets',
+  'depreciationScheduleSource',
+  'scheduleVersions',
+  'transactionExport',
+  'propertyExportSnapshots',
+  // Entscheidung des Projektinhabers, 2026-12-27, Uhr für den WEG-Geschäftstag.
+  'taxClassifications',
+] as const;
 const clockOf = (repositories: BackendRepositories, name: (typeof CLOCKED)[number]) => (repositories[name] as unknown as { readonly now: () => Date }).now;
 
 describe('createRepositories: the clock in the wiring (Entscheidung des Projektinhabers, 2026-12-27, condition 3)', () => {
