@@ -5,7 +5,7 @@ import { createApp, type AppCommands } from './app.js';
 import { unusedCommands } from './app.test-support.js';
 import { appForInventory, listRoutes, type InventoryRoute } from './route-inventory.js';
 import { REALM, admin } from './transactions.test-support.js';
-import { fill, key, malformed, PATH_VALUES, paramsOf, UUID, valueOf } from './route-walk.test-support.js';
+import { fill, key, malformed, PATH_VALUES, paramsOf, REQUIRED_QUERY, valueOf } from './route-walk.test-support.js';
 
 /**
  * VC-X-61 (api-design.md §58W, "Tests the implementation needs" (1), (4), (5)): every route of the inventory, with every
@@ -17,20 +17,8 @@ import { fill, key, malformed, PATH_VALUES, paramsOf, UUID, valueOf } from './ro
 /** The two server-root probes outside the API (§58W rule 3, Entscheidung des Projektinhabers, 2026-11-09, question 2). */
 const EXEMPT = ['/health/live', '/health/ready'];
 
-/** The required parameters of the routes that have any, at valid values (§58W's route table). */
-const REQUIRED: Readonly<Record<string, string>> = {
-  'GET /api/v1/loans/:loanId/payment-proposal': `transactionId=${UUID}`,
-  'GET /api/v1/loans/:loanId/payments': 'year=2027',
-  // §58V amendment of 2026-12-22, rule 7 (VC-X-115): the PropertyReference of the review is required.
-  'GET /api/v1/loans/:loanId/reviews/letting-ended': `propertyReferenceId=${UUID}`,
-  'GET /api/v1/property-references/:propertyReferenceId/tax-meanings': 'year=2027',
-  'GET /api/v1/rent-reconciliations/split-proposal': `transactionId=${UUID}&mreTenantId=6512f0c2a1b2c3d4e5f60a61&mreRentTerm=2027010100`,
-  // §37.7 (b) (#364): the window is required.
-  'GET /api/v1/rent-reconciliations/terms/:mreTenantId': 'from=2027-01&to=2027-03',
-  'GET /api/v1/rental-contract-references': 'mreTenantId=6512f0c2a1b2c3d4e5f60a61',
-  'GET /api/v1/tax-classifications': `sourceType=TRANSACTION_SPLIT&sourceId=${UUID}`,
-  'GET /api/v1/transactions/:transactionId/settlement-proposal': `statementId=${UUID}`,
-};
+/** The required parameters of the routes that have any, at valid values (§58W's route table): `REQUIRED_QUERY`. */
+const REQUIRED = REQUIRED_QUERY;
 
 /** The route's required parameters (valid) and then `query`: `?transactionId=…&zzz=1&yyy=2`. */
 const withQuery = (r: InventoryRoute, query: string) => `?${[REQUIRED[key(r)], query].filter((q) => q !== undefined && q !== '').join('&')}`;
