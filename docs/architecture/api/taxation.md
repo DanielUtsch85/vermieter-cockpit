@@ -1781,7 +1781,7 @@ Product decisions, written here in their meaning (AGENTS.md §13: the basis for 
 
 1. **Amended by the owner on 2026-11-04** (§58L open question 1; Entscheidung des Projektinhabers, 2026-11-04; reason: Prüfbericht 2026-11-01, Frage 22, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01): „The allocation follows the periods of use: each interest split over its interest period by the sets valid on each day (§58L); the payment decides the year (§58A).“ Implemented by VC-X-40 (§58L "As implemented (VC-X-40)"). *The decision of 2026-10-31, as amended:* „**The allocation that counts is the `LoanAllocation` set valid on the booking date** of the interest split. A later change never re-distributes earlier interest retroactively.“
 2. **The allocation must reflect the Loan's actual use** (taxation.md §5, checklist A1: Schuldzinsen count "soweit sie wirtschaftlich der Vermietung zuzuordnen sind"). No automatic equal split, and no derivation from purchase prices. **Refined by the owner on 2026-10-31 (third set; open question 1):** a recorded `PURCHASE_PRICE` set is not a derivation by the view but the Loan's recorded key (ADR-038), so it is applied like any complete set. With more than one property it is flagged open for review (`LOAN_ALLOCATION_BY_PURCHASE_PRICE_TO_VERIFY`) until its economic use and tax attribution are confirmed. The view itself still derives nothing from purchase prices where no set covers the booking date.
-3. **The distribution to owners follows the ownership shares on the booking date**: §58C's existing per-owner logic. **Amended (specified 2026-12-26, decided 2026-12-27, VC-X-139):** the distribution stays; when not every owner is a borrower, the item carries an open point (see „Amendment of 2026-12-26: interest when not every owner is a borrower“ below). **To be replaced (specified 2026-12-27, VC-X-146, open questions pending):** the interest of a Loan goes to its borrowers among the owners, by their shares on the booking date; owners who are not borrowers receive nothing (see „Amendment of 2026-12-27: interest goes to the borrowers among the owners“ below). Until that code is merged, decision 3 as amended holds.
+3. **The distribution to owners follows the ownership shares on the booking date**: §58C's existing per-owner logic. **Amended (specified 2026-12-26, decided 2026-12-27, VC-X-139):** the distribution stays; when not every owner is a borrower, the item carries an open point (see „Amendment of 2026-12-26: interest when not every owner is a borrower“ below). **To be replaced (decided 2026-12-27, VC-X-146):** the interest of a Loan goes to its borrowers among the owners, by their shares on the booking date; owners who are not borrowers receive nothing (see „Amendment of 2026-12-27: interest goes to the borrowers among the owners“ below). Until that code is merged, decision 3 as amended holds.
 4. **The tax year follows the existing tax-year logic** (§58A): the booking year, the 10-day rule where it applies (`LOAN_INTEREST` is a regularly recurring category of `DE_CASH_TIMING@1`, its due date taken from the Loan's schedule) and the classification's `taxYear` override.
 5. **Without a valid allocation on the booking date, the interest stays visible as not attributed.** The view shows no estimated property amounts and never looks complete. `LOAN_INTEREST_NOT_ATTRIBUTED` stays, narrowed to exactly the unallocated interest, at its open level.
 6. **Cents are distributed by the existing method**, largest remainder, as the codebase does. The property shares sum exactly to the original amount, and nothing is counted twice.
@@ -2035,7 +2035,7 @@ No route, parameter, status code or order of checks changes. The response of §5
 
 ### Amendment of 2026-12-26: interest when not every owner is a borrower (VC-X-139, #620, decided: no migration)
 
-**Status:** decided (Entscheidung des Projektinhabers, 2026-12-27, below): questions 1–4 as proposed. The flag ends only when every owner is a borrower; a confirmation by a person comes only after the tax advisor's answer (Katalog G1, `beratungsfragen.md` §15), with its own spec. Start go for the code PR after this spec is merged.
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-27, below): questions 1–4 as proposed. The flag ends only when every owner is a borrower; a confirmation by a person comes only after the tax advisor's answer (Katalog G1, `beratungsfragen.md` §15), with its own spec. **Its code PR lapses** (Entscheidung des Projektinhabers, 2026-12-27, Abend, Punkt 6: „Der B5-Code-PR entfällt. Der G1-Code-PR entfernt die it.fails und den Hinweis aus der Spec, wie #648 Regel 12 es sagt.“): the flag is never built; the Amendment of 2026-12-27 below replaces this one.
 
 **What it amends:** §58D "Flags and levels" and "The effect on `final`": a new open item flag. **Decision 3 stays**: the distribution to the owners by their ownership shares on the booking date, also to co-owners without a Loan, is unchanged, and so is §58V's rule 10 for the days from the end of letting.
 
@@ -2128,14 +2128,14 @@ None.
 
 Questions 1–4 as proposed. Question 1 makes the property-level `it.fails` of `tax-year-loan-interest-borrowers.test.ts` part of the code PR. Nothing here is confirmed by a professional: the distribution stays as it is and the flag keeps the year open.
 
-### Amendment of 2026-12-27: interest goes to the borrowers among the owners (VC-X-146, G1, specified: open questions pending; no migration proposed)
+### Amendment of 2026-12-27: interest goes to the borrowers among the owners (VC-X-146, G1, decided: no migration)
 
-**Status:** specified, open questions pending (below). The project owner reads this section himself before the merge (2026-12-27: it lifts decisions of his). The start go for the code PR comes after the merge.
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-27, Abend; "Decided" at the end of this section): read by the project owner before the merge, as he asked; questions 1–6 as proposed, with the ui-guide go for the text of `LOAN_BORROWER_NOT_OWNER` (question 4). The B5 code PR (VC-X-139) lapses (point 6 of the decision). The start go for the code PR is given and takes effect with the merge of this spec (order: G1, then G7, then G4).
 
 **What it amends:**
 - §58D decision 3 (the distribution to the owners by their shares on the booking date, also to co-owners without a Loan) is **replaced** for every interest item of a Loan.
 - §58V rule 10 (`financing.md`, decided question 6 of 2026-12-22: the days from the end of letting go to all owners of P on `E − 1`) is **replaced** by the same attribution.
-- The B5 amendment above (VC-X-139, the open flag `LOAN_INTEREST_ATTRIBUTION_TO_VERIFY`): its flag **lapses**. The owner's decision makes the B5 code PR lapse if this section is decided before it starts; otherwise that PR stays small.
+- The B5 amendment above (VC-X-139, the open flag `LOAN_INTEREST_ATTRIBUTION_TO_VERIFY`): its flag **lapses**. The B5 code PR lapses (Entscheidung des Projektinhabers, 2026-12-27, Abend, Punkt 6).
 
 **Unchanged guarantees:**
 - **Property level:** the property's part of a split is unchanged, to the cent. It comes from §58L's day accrual over the sets, §41.6's `distribute`, `NOT_ATTRIBUTED` and the flags of the Loan's sets. Every property figure and total stays as today.
@@ -2271,6 +2271,34 @@ None proposed. The rule reads `loanBorrowers`, which the view and the part chang
 6. **A change of the borrowers over time** (G1, „Schuldnerwechsel“). §41.1's `borrowerPartyIds` has no validity period, and an amend applies to every date.
    - **Proposal:** so in this step. An amend of the borrowers moves the owners' figures of every year, like a correction of the record, and the release note says so. A dated borrower history is a backlog row of its own, after the go-live.
    - **Alternative:** a Loan's amend of `borrowerPartyIds` counts as an attribution input change (a new §58E kind, recorded after 31 December of the year), so a filed year shows it. This needs a migration widening 0071's CHECK.
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-27, Abend)
+
+The owner read this section himself before the merge. His words (verbatim):
+
+„== 1. #648, G1-Spec (VC-X-146): gelesen, Merge frei ==
+1. In place, ohne RuleVersion, wie vorgeschlagen.
+2. Frühere Jahre: wie vorgeschlagen (neue Zahlen plus Release-Note). Kein eigener Hinweis.
+3. Kenntnisnahmen: wie vorgeschlagen, die Änderung öffnet die Kenntnisnahme wieder.
+4. Kein Eigentümer ist Darlehensnehmer: wie vorgeschlagen (Anteil nach NOT_OWNED, Hinweis, Jahr nicht final). ui-guide-Go für den Hinweis LOAN_BORROWER_NOT_OWNER mit Bezeichnung „Darlehensnehmer ohne Eigentum am Objekt“ und dem Text nach dem Muster von §6.11: „Ein Darlehensnehmer dieses Darlehens ist am maßgeblichen Tag nicht Eigentümer des Objekts; DE rechnet ihm keine Zinsen zu. Prüfen Sie die Darlehensnehmer des Darlehens und die Eigentumsanteile; wer die Zinsen tatsächlich trägt, klären Sie mit Ihrer Kanzlei.“
+5. Aktivierte Zinsen: wie vorgeschlagen (Steuersicht folgt, AfA-Anteile bleiben, Backlog-Zeile).
+6. Darlehensnehmer: die heutigen für alle Daten, wie vorgeschlagen; Verlauf mit Datum ins Backlog.“
+
+„== 6. B5 (VC-X-139) ==
+Der B5-Code-PR entfällt. Der G1-Code-PR entfernt die it.fails und den Hinweis aus der Spec, wie #648 Regel 12 es sagt.“
+
+„== Start-Gos für die Code-PRs, je nach Merge der Spec ==
+G1 (VC-X-146), dann G7 (VC-X-24 Teil 2), dann G4 (VC-X-147). G1 und G7 vor dem Go-live. Der erste PR zu B7 hat sein Go und läuft dazwischen, wie es passt.“
+
+Per question:
+1. **As proposed:** in place, for every year, no `RuleVersion`.
+2. **As proposed:** the new figures and the release note; no flag of its own.
+3. **As proposed:** a changed fingerprint shows the change as unacknowledged again.
+4. **As proposed:** P's part goes to `NOT_OWNED`, the item carries `LOAN_BORROWER_NOT_OWNER`, the year is not final. The code PR adds the ui-guide line with the label „Darlehensnehmer ohne Eigentum am Objekt“ and the text above, word for word (the owner's go).
+5. **As proposed:** the tax-year view's `capitalized` item follows; the AfA owner parts stay; the AfA side is backlog row VC-X-148.
+6. **As proposed:** today's borrowers for every date; a dated borrower history is backlog row VC-X-149, after the go-live.
+
+B5: its code PR lapses. Rule 12 applies: the code PR of this section does not build `LOAN_INTEREST_ATTRIBUTION_TO_VERIFY`, and it removes the `it.fails` and the flag's mention from the spec of the B5 amendment above.
 
 # 58E. Acknowledgements in the Tax-Year View (VC-X-28, implemented: migration 0060)
 
