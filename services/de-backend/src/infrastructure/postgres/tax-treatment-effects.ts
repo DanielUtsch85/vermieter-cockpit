@@ -157,6 +157,7 @@ function splitCheckSource(meaning: TaxMeaning, classification: TaxClassification
     netAmount: meaning.netAmount,
     annuallyRecurring: classification?.annuallyRecurring ?? false,
     anschaffungsnaheAcquisitionId: classification?.anschaffungsnaheAcquisitionId ?? null,
+    anschaffungsnaheExtension: classification?.anschaffungsnaheExtension === true,
     performance: meaning.performance,
     treatmentParts: meaning.treatmentParts ?? null,
     sourceFlags: [],

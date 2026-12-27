@@ -155,6 +155,7 @@ export async function createClassification(
             distribution_years: classification.distributionYears ?? null,
             mostly_residential_confirmed: classification.mostlyResidentialConfirmed ?? null,
             anschaffungsnahe_acquisition_id: classification.anschaffungsnaheAcquisitionId ?? null,
+            anschaffungsnahe_extension: classification.anschaffungsnaheExtension === true,
             construction_period_interest_id: type === 'TRANSACTION_SPLIT' ? (classification.constructionPeriodInterestId ?? null) : null,
             performed_from: performance?.from ?? null,
             performed_until: performance?.until ?? null,
@@ -208,6 +209,8 @@ export async function createClassification(
             ...(created.distributionYears === null ? {} : { distributionYears: created.distributionYears }),
             ...(created.mostlyResidentialConfirmed === null ? {} : { mostlyResidentialConfirmed: created.mostlyResidentialConfirmed }),
             ...(created.anschaffungsnaheAcquisitionId === null ? {} : { anschaffungsnaheAcquisitionId: created.anschaffungsnaheAcquisitionId }),
+            // VC-X-138: only when marked, so every earlier AuditRecord keeps its shape.
+            ...(created.anschaffungsnaheExtension === true ? { anschaffungsnaheExtension: true } : {}),
             ...(created.constructionPeriodInterestId === null ? {} : { constructionPeriodInterestId: created.constructionPeriodInterestId }),
             ...(created.performance === null ? {} : { performance: performanceJson(created.performance) }),
             ...((created.treatmentParts ?? null) === null ? {} : { treatmentParts: treatmentPartsJson(created.treatmentParts ?? []) }),

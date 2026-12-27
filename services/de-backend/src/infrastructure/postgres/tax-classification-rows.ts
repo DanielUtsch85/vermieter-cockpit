@@ -36,6 +36,8 @@ export const COLUMNS = [
   sql<string | null>`weg_cost_line_unit_share::text`.as('weg_cost_line_unit_share'),
   // VC-X-56 (0083, §58M Amendment): whether a cost line's measures are evidenced one by one.
   'cost_line_itemized',
+  // VC-X-138 (0090, §58B Amendment of 2026-12-26): a CAPITALIZED Erhaltung source marked as an extension.
+  'anschaffungsnahe_extension',
   'tax_category',
   'treatment',
   'review_state',
@@ -103,6 +105,7 @@ interface ClassificationRow {
   weg_cost_line_position: number | null;
   weg_cost_line_unit_share: string | null;
   cost_line_itemized: boolean;
+  anschaffungsnahe_extension: boolean;
   tax_category: string;
   treatment: string | null;
   review_state: string;
@@ -234,6 +237,8 @@ export function toDomain(row: ClassificationRow): TaxClassification {
     distributionYears: row.distribution_years,
     mostlyResidentialConfirmed: row.mostly_residential_confirmed,
     anschaffungsnaheAcquisitionId: row.anschaffungsnahe_acquisition_id,
+    // VC-X-138: present only when marked, so every other classification keeps its shape.
+    ...(row.anschaffungsnahe_extension ? { anschaffungsnaheExtension: true as const } : {}),
     constructionPeriodInterestId: row.construction_period_interest_id,
     performance:
       row.performed_from === null || row.performed_until === null
@@ -296,7 +301,8 @@ type LaterColumns =
   | 'weg_cost_line_unit_share'
   | 'interest_period_from'
   | 'interest_period_until'
-  | 'cost_line_itemized';
+  | 'cost_line_itemized'
+  | 'anschaffungsnahe_extension';
 
 /** The created row as JSON for the idempotency store. Snapshots of VC-7-01/-02 lack the later fields (read as null). */
 interface ClassificationSnapshot {
@@ -340,6 +346,8 @@ export function toSnapshot(c: TaxClassification): ClassificationSnapshot {
       distribution_years: c.distributionYears,
       mostly_residential_confirmed: c.mostlyResidentialConfirmed,
       anschaffungsnahe_acquisition_id: c.anschaffungsnaheAcquisitionId,
+      // VC-X-138: only when marked, so a snapshot of an earlier classification keeps its shape.
+      ...(c.anschaffungsnaheExtension === true ? { anschaffungsnahe_extension: true } : {}),
       // §59E: only when set, so a snapshot of an earlier classification keeps its shape.
       ...(c.constructionPeriodInterestId === null ? {} : { construction_period_interest_id: c.constructionPeriodInterestId }),
       // §59F: only when set, so a snapshot of an earlier classification keeps its shape.
@@ -412,6 +420,7 @@ export function fromSnapshot(result: unknown): TaxClassification {
     interest_period_from: row.interest_period_from ?? null,
     interest_period_until: row.interest_period_until ?? null,
     cost_line_itemized: row.cost_line_itemized ?? false,
+    anschaffungsnahe_extension: row.anschaffungsnahe_extension ?? false,
     created_at: new Date(row.created_at),
     superseded_at: null,
   });
