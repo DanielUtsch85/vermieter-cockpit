@@ -220,7 +220,6 @@ import {
   mreRentTermLookup,
   mreTenantDepositReader,
   mreMonthReader,
-  mreTenantRentsReader,
   mreRentBreakdownReader,
   mreWriteBackTermReader,
   mreWriteBackTermWriter,
