@@ -1,63 +1,16 @@
-import { sha256Fingerprinter } from './infrastructure/hashing/index.js';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import type { Express } from 'express';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import {
-  amendRentalContractReference,
-  changeOwnership,
-  closeDeposit,
-  confirmAcquisition,
-  confirmAnnualStatement,
-  confirmTransaction,
-  createAcquisition,
-  createAcquisitionCost,
-  createAnnualStatement,
-  createDeposit,
-  createFinancialAccount,
-  createLandBuildingAllocation,
-  createManualTransaction,
-  createMembership,
-  createOwnership,
-  createParty,
-  createReconciliation,
-  createRentalContractReference,
-  createSpecialAssessment,
-  createTaxClassification,
-  createWeg,
-  getAnschaffungsnaheCheck,
-  getTaxYearView,
-  listTaxMeanings,
-  replaceAssessmentUses,
-  setTransactionSplits,
-} from './application/index.js';
-import {
-  PostgresAcquisitionCostRepository,
-  PostgresAcquisitionRepository,
-  PostgresFinancialAccountRepository,
-  PostgresLandBuildingAllocationRepository,
-  PostgresOwnershipRepository,
-  PostgresPartyRepository,
-  PostgresRentReconciliationRepository,
-  PostgresRentalContractReferenceRepository,
-  PostgresSecurityDepositRepository,
-  PostgresTaxClassificationRepository,
-  PostgresTransactionRepository,
-  PostgresTransactionSplitRepository,
-  PostgresWegAnnualStatementRepository,
-  PostgresWegRepository,
-  PostgresWegSpecialAssessmentRepository,
-  createDatabase,
-  migrateToLatest,
-} from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { rowsSnapshot } from './infrastructure/postgres/tax-year-view.test-support.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre } from './integrations/mre/fake-mre.test-support.js';
-import { mrePrincipalVerifier, mreRentTermLookup, mreTenantDepositReader, mreTenantLookup } from './wiring.js';
+import { mrePrincipalVerifier } from './wiring.js';
 import { stageAudit } from './infrastructure/postgres/audit-stage.test-support.js';
 import { collectItemFlagKinds } from './tax-year-item-flags.test-support.js';
 
@@ -175,54 +128,10 @@ describe.skipIf(databaseUrl === undefined)('the tax-year view (VC-7-04) end to e
     ]);
     const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
     const db = createDatabase(pool);
-    const wegs = new PostgresWegRepository(db);
-    const statements = new PostgresWegAnnualStatementRepository(db);
-    const assessments = new PostgresWegSpecialAssessmentRepository(db);
-    const transactions = new PostgresTransactionRepository(db);
-    const acquisitions = new PostgresAcquisitionRepository(db);
-    const ownerships = new PostgresOwnershipRepository(db);
-    const deposits = new PostgresSecurityDepositRepository(db);
-    const classifications = new PostgresTaxClassificationRepository(db);
-    const references = new PostgresRentalContractReferenceRepository(db);
     app = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        parties: { create: createParty({ repository: new PostgresPartyRepository(db) }) },
-        ownerships: { create: createOwnership({ repository: ownerships }), change: changeOwnership({ repository: ownerships }) },
-        acquisitions: { create: createAcquisition({ repository: acquisitions }), confirm: confirmAcquisition({ repository: acquisitions }) },
-        acquisitionCosts: { createCost: createAcquisitionCost({ repository: new PostgresAcquisitionCostRepository(db) }) },
-        landBuildingAllocations: { create: createLandBuildingAllocation({ repository: new PostgresLandBuildingAllocationRepository(db) }) },
-        wegs: { createWeg: createWeg({ repository: wegs }), createMembership: createMembership({ repository: wegs }) },
-        wegAnnualStatements: { create: createAnnualStatement({ repository: statements }), confirm: confirmAnnualStatement({ repository: statements }) },
-        wegSpecialAssessments: {
-          create: createSpecialAssessment({ repository: assessments }),
-          replaceUses: replaceAssessmentUses({ repository: assessments }),
-        },
-        financialAccounts: { create: createFinancialAccount({ repository: new PostgresFinancialAccountRepository(db) }) },
-        transactions: {
-          createManual: createManualTransaction({ repository: transactions }),
-          setSplits: setTransactionSplits({ repository: new PostgresTransactionSplitRepository(db) }),
-          confirm: confirmTransaction({ repository: transactions }),
-        },
-        rentReconciliations: {
-          create: createReconciliation({ repository: new PostgresRentReconciliationRepository(db), lookupMreRentTerm: mreRentTermLookup(client) }),
-        },
-        securityDeposits: {
-          create: createDeposit({ repository: deposits, readMreTenant: mreTenantDepositReader(client) }),
-          close: closeDeposit({ repository: deposits }),
-        },
-        rentalContractReferences: {
-          create: createRentalContractReference({ repository: references, lookupMreTenant: mreTenantLookup(client) }),
-          amend: amendRentalContractReference({ repository: references }),
-        },
-        taxation: {
-          create: createTaxClassification({ repository: classifications }),
-          anschaffungsnahe: getAnschaffungsnaheCheck({ repository: classifications }),
-          taxMeanings: listTaxMeanings({ repository: classifications }),
-          taxYear: getTaxYearView({ repository: classifications, fingerprinter: sha256Fingerprinter }),
-        },
-      }),
+      ...testCommands({ db, mre: client }),
     });
     server = app.listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));
