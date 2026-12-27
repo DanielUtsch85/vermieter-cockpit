@@ -13,6 +13,7 @@ import { Notice, secondaryButtonClass } from '../states';
 import { tenantKeys } from '../tenants/tenant-keys';
 import { sentDay, type ReadTermDocument, type SentNotice } from './RentDocuments';
 import { rentKeys } from './rent-keys';
+import { useDraft } from '../forms/draft-guard';
 
 /**
  * Sending one rent notice from the cockpit (api-design.md §37.12 rule 5, VC-X-100 code PR (4)). „Senden …“ opens a
@@ -192,6 +193,8 @@ function SendDialog(props: {
   keyOf(document);
   const [preview, setPreview] = useState<Preview>({ status: 'idle' });
   const [sending, setSending] = useState(false);
+  // mre-integration.md §47.3 rule 1: the form's changed inputs, or its request on the way, are the page's draft.
+  useDraft(sending);
   const [alert, setAlert] = useState<string | undefined>(undefined);
   const abort = useRef<AbortController | undefined>(undefined);
   const shownUrl = useRef<string | undefined>(undefined);

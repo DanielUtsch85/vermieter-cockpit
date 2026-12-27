@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiError, partitionFieldErrors, type FieldError } from '../../api/errors';
 import { describeFieldError } from '../error-text';
+import { useDraft } from './draft-guard';
 import { ErrorState, isRetryable, secondaryButtonClass } from '../states';
 
 /**
@@ -34,6 +35,10 @@ export function useIntentCommand<B, R>(props: {
 }) {
   const [sending, setSending] = useState(false);
   const [refusal, setRefusal] = useState<Refusal | undefined>(undefined);
+  // How often the command was answered with success: the form's `useDraftOf` takes its inputs then as saved (rule 1).
+  const [answered, setAnswered] = useState(0);
+  // A command on its way is a draft of the page (mre-integration.md §47.3 edge case 3).
+  useDraft(sending);
   const intent = useRef<Intent<B> | undefined>(undefined);
   const inFlight = useRef(false);
   const mounted = useRef(true);
@@ -58,6 +63,7 @@ export function useIntentCommand<B, R>(props: {
         (result) => {
           if (!mounted.current) return;
           intent.current = undefined;
+          setAnswered((n) => n + 1);
           props.onDone(result);
         },
         (error: unknown) => {
@@ -74,6 +80,7 @@ export function useIntentCommand<B, R>(props: {
   return {
     sending,
     refusal,
+    answered,
     send,
     /** „Erneut senden“: exactly the body of the open intent, with its key. */
     retry: () => {

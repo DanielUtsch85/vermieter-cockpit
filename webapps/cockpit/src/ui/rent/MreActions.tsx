@@ -8,6 +8,7 @@ import { buttonClass, ErrorState, Notice, secondaryButtonClass } from '../states
 import { PAIR_NOT_SUGGESTED_AGAIN, rentRefusalText } from './rent-labels';
 import { TransactionLink } from './RentParts';
 import { useCommand } from '../forms/use-command';
+import { useDraftOf } from '../forms/draft-guard';
 
 type Action = 'writeBack' | 'release' | 'remove';
 
@@ -80,6 +81,8 @@ export function MreActions(props: {
       if (!(error instanceof ApiError && error.status === 412)) props.reload();
     },
   });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(reason, { answered: command.stage.kind === 'done' ? command.stage : undefined });
   const { stage } = command;
   useEffect(() => {
     if (stage.kind === 'refused' || stage.kind === 'done') answer.current?.focus();

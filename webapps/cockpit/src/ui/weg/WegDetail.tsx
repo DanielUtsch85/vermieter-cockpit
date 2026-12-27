@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { WithDraftBase } from '../forms/draft-base';
 import { ApiError } from '../../api/errors';
 import type { PageDto } from '../../api/transactions';
 import type { AmendWegInputDto, Read, VoidWegInputDto, WegDto, WegMembershipDto } from '../../api/wegs';
@@ -18,6 +19,7 @@ import { conflictReason, financialYearText, NO_MEMBERSHIP_TEXT, wegRefusalText, 
 import { WEG_SERVER_FIELDS, WegFields, wegProblemsOf } from './WegCreate';
 import { WegRefusalLinks, type WegHrefs } from './WegLinks';
 import { isHouse, partyText, unitText, type WegNames } from './names';
+import { useDraftOf } from '../forms/draft-guard';
 
 const TAB_LABELS: Readonly<Record<WegTab, string>> = {
   mitgliedschaften: 'Mitgliedschaften',
@@ -93,15 +95,20 @@ export function WegDetailView(props: {
             {weg.status === 'VOID' && weg.voidReason !== null && <span className="ml-2">{`Grund: „${weg.voidReason}“`}</span>}
           </DataRow>
         </dl>
-        <WegActions
-          weg={weg}
-          etag={read.data.etag}
-          memberships={items}
-          names={props.names}
-          hrefs={props.hrefs}
-          commands={props.commands}
-          onSettled={props.onSettled}
-        />
+        {/* §47.3 rule 6: while a draft is open, the WEG and the If-Match it started from, not a read in between. */}
+        <WithDraftBase value={weg} ifMatch={read.data.etag}>
+          {(base, etag) => (
+            <WegActions
+              weg={base}
+              etag={etag}
+              memberships={items}
+              names={props.names}
+              hrefs={props.hrefs}
+              commands={props.commands}
+              onSettled={props.onSettled}
+            />
+          )}
+        </WithDraftBase>
       </section>
       <nav aria-label="Teile der WEG">
         <ul className="flex flex-wrap gap-2">
@@ -228,6 +235,8 @@ function AmendPanel(props: {
   const [nothing, setNothing] = useState(false);
   const step = useConfirmStep<'amend'>();
   const command = useF4Command<'amend'>({ onSettled: props.onSettled, onAnswer: step.close, onChanged: props.onClose });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: command.stage.kind === 'done' ? command.stage : undefined });
   const checked = checkAmendWeg(weg, form);
   const refused = command.stage.kind === 'refused' ? command.stage.error : undefined;
   const set = <K extends keyof WegForm>(key: K, value: WegForm[K]) => {

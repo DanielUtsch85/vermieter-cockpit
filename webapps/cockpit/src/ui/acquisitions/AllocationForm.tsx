@@ -18,6 +18,7 @@ import { inputClass } from '../forms/input-class';
 import { problemText } from './acquisition-labels';
 import { comparisonMethodText, costRefusalText, dayText, keepsDraft, methodText, moneyText, remainingLifeText, reviewStateText } from './cost-labels';
 import { allParties, partyText, type AcquisitionNames } from './names';
+import { useDraftOf } from '../forms/draft-guard';
 
 /**
  * „Neue Aufteilung erfassen“ (acquisition.md amendment of 2026-12-25, VC-X-128 rule 8, decided question 1 variant B): the
@@ -120,6 +121,8 @@ export function AllocationCreatePanel(props: {
       props.onSettled();
     },
   });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: command.answered, active: open });
   if (!open) {
     return (
       <div id="aufteilung-neu">

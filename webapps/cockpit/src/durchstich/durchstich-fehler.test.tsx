@@ -27,6 +27,7 @@ import {
   type,
   useDurchstich,
   WRITE_BACK_NOW,
+  discardDraft,
 } from './walk.test-support';
 import { findSaved } from '../ui/technical.test-support';
 
@@ -73,6 +74,8 @@ describe('409: the action does not fit the server state (ALREADY_*, a write runn
     await correctDescription();
     expect(await screen.findByText(/Zuerst muss die Zuordnung unter Mieten → Abgleich aufgehoben werden/)).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'Mietzuordnung öffnen und aufheben' }), { button: 0 });
+    // The refused or open form keeps its draft (mre-integration.md §47.3 edge case 5): the Rückfrage, then „Verwerfen“.
+    await discardDraft();
     expect(await screen.findByRole('button', { name: 'Zuordnung aufheben' })).toBeTruthy();
     expect(commands(backend())).toEqual([`POST /api/v1/transactions/${t.id}/correct`]);
     expect([t.status, r.status]).toEqual(['CONFIRMED', 'CONFIRMED']);

@@ -2,7 +2,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { REALM_A } from '../transactions/fixtures.test-support';
-import { click, commands, go, openApp, release, requests, reverseBooking, twice, useDurchstich } from './walk.test-support';
+import { click, commands, discardDraft, go, openApp, release, requests, reverseBooking, twice, useDurchstich } from './walk.test-support';
 
 /**
  * „Stornieren“ in the Durchstich (Entscheidung des Projektinhabers, 2026-11-11; api-design.md §35.9): against the whole
@@ -74,6 +74,8 @@ describe('„Stornieren“ in the Durchstich (§35.9)', () => {
     expect([t.status, r.status]).toEqual(['CONFIRMED', 'CONFIRMED']);
     expect(commands(backend())).toEqual([`POST /api/v1/transactions/${t.id}/reverse`]);
     fireEvent.click(screen.getByRole('link', { name: 'Mietzuordnung öffnen und aufheben' }), { button: 0 });
+    // The refused or open form keeps its draft (mre-integration.md §47.3 edge case 5): the Rückfrage, then „Verwerfen“.
+    await discardDraft();
     await release('Doppelt gebuchte Zahlung');
     await screen.findByText('MRE: nicht übertragen');
     await go(detail);

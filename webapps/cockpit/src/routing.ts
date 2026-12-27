@@ -49,6 +49,9 @@
  * The paths under `…/mietabgleich`, the area's name until §37.10, are forwarded to `…/mieten` (`forwardedPath`).
  * „Alle Zeilen“ of an import's row table is `?zeilen=alle` of the import's URL (imports/row-view.ts).
  */
+import { pageLoad } from './navigation';
+import { guardedPageLoad } from './ui/forms/draft-guard';
+
 export const BASE_PATH = '/cockpit/';
 
 export type AreaId = 'uebersicht' | 'buchungen' | 'import' | 'mieten' | 'mieter' | 'objekte' | 'finanzierung' | 'kautionen' | 'weg' | 'erwerbe' | 'steuern';
@@ -563,12 +566,20 @@ export function reloadPage(): void {
   window.location.reload();
 }
 
-/** Leaves the Realm: a page load of the choice, so the previous Realm's data and requests are gone (ui-guide.md §11). */
+/**
+ * Leaves the Realm: a page load of the choice, so the previous Realm's data and requests are gone (ui-guide.md §11).
+ * With an open draft only after the Rückfrage (mre-integration.md §47.3 rule 2).
+ */
 export function leaveRealm(): void {
-  window.location.assign(BASE_PATH);
+  guardedPageLoad(() => pageLoad.assign(BASE_PATH));
 }
 
-/** Signs out in MRE and loads the start page, so nothing of the session stays in memory. */
+/**
+ * Signs out in MRE and loads the start page, so nothing of the session stays in memory. With an open draft only after
+ * the Rückfrage (mre-integration.md §47.3 rule 2); nothing is signed out before it.
+ */
 export function signOutAndReload(session: { signOut(): Promise<void> }): void {
-  void session.signOut().finally(leaveRealm);
+  guardedPageLoad(() => {
+    void session.signOut().finally(() => pageLoad.assign(BASE_PATH));
+  });
 }

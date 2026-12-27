@@ -15,6 +15,7 @@ import { buttonClass, Notice, secondaryButtonClass } from '../states';
 import { inputClass } from '../forms/input-class';
 import { acquisitionRefusalText, dayText, problemText } from './acquisition-labels';
 import { activeParties, allParties, partiesText, propertyText, type AcquisitionNames } from './names';
+import { useDraftOf } from '../forms/draft-guard';
 
 type Control = 'property' | 'price' | 'share' | 'contract' | 'transfer' | 'registry' | 'buyers' | 'sellers' | 'sources' | 'notes';
 
@@ -79,6 +80,8 @@ export function AcquisitionCreatePage(props: {
   const [opening, setOpening] = useState(false);
   const step = useConfirmStep<'create'>();
   const command = useIntentCommand({ run: props.create, newKey, onDone: props.onCreated, onRefused: step.close });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: command.answered });
   const checked = checkAcquisition(form);
   const refused = command.refusal?.error;
   const server = boundFieldErrors(refused, SERVER_FIELDS);

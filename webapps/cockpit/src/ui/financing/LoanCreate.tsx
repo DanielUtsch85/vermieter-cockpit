@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { newIdempotencyKey } from '../../api/client';
 import type { CreateLoanInputDto, LoanDto } from '../../api/loans';
 import type { CreatePartyInputDto, PartyDto } from '../../api/parties';
-import { checkLoan, EMPTY_LOAN_FORM, type LoanForm, type LoanProblem } from '../../financing/loan-draft';
+import { checkLoan, EMPTY_LOAN_FORM, type LoanForm } from '../../financing/loan-draft';
 import { formatBusinessDate } from '../../format/dates';
 import { formatMoney } from '../../format/money';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
@@ -15,57 +15,14 @@ import { LOAN_PROBLEM_TEXTS, financingRefusalText } from './financing-labels';
 import { boundFieldErrors, CommandRefusal, FormField, useIntentCommand } from '../forms/form-parts';
 import { acquisitionsOf, acquisitionText, partiesOf, partyName, pickerNote, type FinancingNames } from './names';
 import { PartyCreatePanel, type PartyRole } from './PartyCreate';
+import { useDraftOf } from '../forms/draft-guard';
+import { draftValues, fieldMaps, LOAN_CREATE_FIELDS, type LoanControl } from '../forms/fields';
 
-type Control =
-  'lender' | 'borrowers' | 'principal' | 'startDate' | 'disbursementDate' | 'maturityDate' | 'contractNumber' | 'acquisition' | 'references' | 'notes';
+type Control = LoanControl;
 
-const IDS: Readonly<Record<Control, string>> = {
-  lender: 'darlehen-kreditgeber',
-  borrowers: 'darlehen-nehmer',
-  principal: 'darlehen-betrag',
-  startDate: 'darlehen-vertragsdatum',
-  disbursementDate: 'darlehen-auszahlung',
-  maturityDate: 'darlehen-faelligkeit',
-  contractNumber: 'darlehen-vertragsnummer',
-  acquisition: 'darlehen-erwerb',
-  references: 'darlehen-nachweise',
-  notes: 'darlehen-notizen',
-};
-
-/** The names of `details.fields` (§41.1, dotted with an index, §58X) and the control each is bound to. */
-const SERVER_FIELDS: Readonly<Record<string, Control>> = {
-  lenderPartyId: 'lender',
-  borrowerPartyIds: 'borrowers',
-  'borrowerPartyIds.*': 'borrowers',
-  principalOriginal: 'principal',
-  'principalOriginal.amount': 'principal',
-  'principalOriginal.currency': 'principal',
-  startDate: 'startDate',
-  disbursementDate: 'disbursementDate',
-  maturityDate: 'maturityDate',
-  contractNumber: 'contractNumber',
-  acquisitionId: 'acquisition',
-  sourceReferences: 'references',
-  'sourceReferences.*': 'references',
-  notes: 'notes',
-};
-
-const PROBLEM_CONTROL: Readonly<Record<LoanProblem, Control>> = {
-  LENDER_MISSING: 'lender',
-  BORROWER_MISSING: 'borrowers',
-  TOO_MANY_BORROWERS: 'borrowers',
-  LENDER_IS_BORROWER: 'borrowers',
-  PRINCIPAL_MISSING: 'principal',
-  PRINCIPAL_INVALID: 'principal',
-  PRINCIPAL_NOT_POSITIVE: 'principal',
-  START_DATE_MISSING: 'startDate',
-  DISBURSEMENT_DATE_INVALID: 'disbursementDate',
-  MATURITY_DATE_INVALID: 'maturityDate',
-  CONTRACT_NUMBER_TOO_LONG: 'contractNumber',
-  TOO_MANY_REFERENCES: 'references',
-  REFERENCE_TOO_LONG: 'references',
-  NOTES_TOO_LONG: 'notes',
-};
+/** The ids, the server's field names and the problems per control, from the form's one field list (#625 step 2). */
+const { ids: IDS, serverFields: SERVER_FIELDS, problemControl: PROBLEM_CONTROL } = fieldMaps(LOAN_CREATE_FIELDS);
+const LABELS = Object.fromEntries(LOAN_CREATE_FIELDS.map((entry) => [entry.control, entry.label])) as Readonly<Record<Control, string>>;
 
 const dateText = (value: string | null | undefined) => (value === null || value === undefined ? 'nicht angegeben' : (formatBusinessDate(value) ?? value));
 
@@ -250,6 +207,8 @@ function LoanFormView(props: {
   const [tried, setTried] = useState(false);
   const step = useConfirmStep<'create'>();
   const command = useIntentCommand({ run: props.create, newKey: props.newKey, onDone: props.onCreated, onRefused: step.close });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(draftValues(LOAN_CREATE_FIELDS, form), { answered: command.answered });
   const { active, nameOf } = props;
   /** Which picker „Person anlegen“ is open for; one at a time. */
   const [opening, setOpening] = useState<PartyRole | undefined>(undefined);
@@ -382,7 +341,7 @@ function LoanFormView(props: {
       <fieldset disabled={locked} className="flex min-w-0 flex-col gap-4">
         <FormField
           id={IDS.lender}
-          label="Kreditgeber"
+          label={LABELS.lender}
           hint={pickerNote(props.names.parties, 'Personen') ?? 'Eine aktive Person oder Organisation des Bestands, etwa die Bank.'}
           problems={problems('lender')}
           server={server.get('lender')}
@@ -405,7 +364,7 @@ function LoanFormView(props: {
           aria-describedby={borrowerProblems.length === 0 ? undefined : `${IDS.borrowers}-fehler`}
           className="flex min-w-0 flex-col gap-1"
         >
-          <legend className="font-semibold">Darlehensnehmer</legend>
+          <legend className="font-semibold">{LABELS.borrowers}</legend>
           <ul aria-label="Personen als Darlehensnehmer" className="flex flex-col gap-1">
             {active.map((party) => (
               <li key={party.partyId}>
@@ -430,21 +389,21 @@ function LoanFormView(props: {
           {opener('Darlehensnehmer')}
         </fieldset>
         {panel('Darlehensnehmer', 'person-darlehensnehmer')}
-        {text('principal', 'Ursprungsbetrag in Euro', form.principal, 'principal', 'Der Betrag laut Vertrag, z. B. 250.000,00.')}
-        {text('startDate', 'Vertragsdatum', form.startDate, 'startDate', undefined, 'date')}
+        {text('principal', LABELS.principal, form.principal, 'principal', 'Der Betrag laut Vertrag, z. B. 250.000,00.')}
+        {text('startDate', LABELS.startDate, form.startDate, 'startDate', undefined, 'date')}
         {text(
           'disbursementDate',
-          'Auszahlung (optional)',
+          LABELS.disbursementDate,
           form.disbursementDate,
           'disbursementDate',
           'Ab der Auszahlung wird der ganze Betrag geschuldet; ohne Datum ab dem Vertragsdatum.',
           'date',
         )}
-        {text('maturityDate', 'Fälligkeit (optional)', form.maturityDate, 'maturityDate', undefined, 'date')}
-        {text('contractNumber', 'Vertragsnummer (optional)', form.contractNumber, 'contractNumber')}
+        {text('maturityDate', LABELS.maturityDate, form.maturityDate, 'maturityDate', undefined, 'date')}
+        {text('contractNumber', LABELS.contractNumber, form.contractNumber, 'contractNumber')}
         <FormField
           id={IDS.acquisition}
-          label="Finanzierter Erwerb (optional)"
+          label={LABELS.acquisition}
           {...(pickerNote(props.names.acquisitions, 'Erwerbe') === undefined ? {} : { hint: pickerNote(props.names.acquisitions, 'Erwerbe') ?? '' })}
           problems={[]}
           server={server.get('acquisition')}
@@ -461,12 +420,12 @@ function LoanFormView(props: {
         />
         {area(
           'references',
-          'Nachweise (optional)',
+          LABELS.references,
           form.sourceReferences,
           'sourceReferences',
           'Eine Zeile je Nachweis, etwa „Darlehensvertrag vom …“. Dokumente nennen, keine Personen.',
         )}
-        {area('notes', 'Notizen (optional)', form.notes, 'notes', 'Höchstens 2000 Zeichen.')}
+        {area('notes', LABELS.notes, form.notes, 'notes', 'Höchstens 2000 Zeichen.')}
       </fieldset>
       <Notice tone="info">
         <p>

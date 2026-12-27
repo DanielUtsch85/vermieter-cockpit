@@ -4,7 +4,7 @@ import { listMreRealmProperties } from '../api/properties';
 import { listMreTenants } from '../api/tenants';
 import { fetchRentDocument } from '../api/rent-documents';
 import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { createDeClient } from '../api/client';
 import { ApiError } from '../api/errors';
 import { fetchHealth, type HealthDto } from '../api/health';
@@ -94,6 +94,15 @@ export function RealmPage(props: {
   const realm = realms.data?.find((r) => r.id === props.realmId);
   const realmName = realm?.name;
 
+  // §47.3 edge case 8: a `403` (or another failure) of the access check after the area was shown in this Realm keeps the
+  // area mounted, hidden, `inert` and `aria-hidden`, so its drafts stay until the user leaves; a later successful check
+  // shows it again with them. Nothing of it is visible meanwhile; only `AccessProblem` is.
+  const shown = useRef<{ readonly realmId: string; readonly health: HealthDto } | undefined>(undefined);
+  if (health.isSuccess) shown.current = { realmId: props.realmId, health: health.data };
+  const kept = !health.isSuccess && health.isError && shown.current?.realmId === props.realmId ? shown.current.health : undefined;
+  const areaHealth = health.isSuccess ? health.data : kept;
+  const hidden = kept === undefined ? { className: 'contents' } : { hidden: true, inert: '', 'aria-hidden': true as const };
+
   const access = health.isPending ? (
     <LoadingState label="Zugriff auf den Bestand wird geprüft …" />
   ) : health.isError ? (
@@ -101,11 +110,21 @@ export function RealmPage(props: {
   ) : null;
 
   return (
-    <AppShell realmId={props.realmId} realmName={realmName} area={props.area} email={props.email} access={access} focusKey={props.path}>
-      {health.isSuccess && (
-        <SetupRealmContext.Provider value={props.realmId}>
-          <AreaContent {...props} client={client} realmName={realmName} realmMembers={realm?.registeredMembers} health={health.data} />
-        </SetupRealmContext.Provider>
+    <AppShell
+      realmId={props.realmId}
+      realmName={realmName}
+      area={props.area}
+      email={props.email}
+      access={access}
+      areaHidden={kept !== undefined}
+      focusKey={props.path}
+    >
+      {areaHealth !== undefined && (
+        <div {...hidden}>
+          <SetupRealmContext.Provider value={props.realmId}>
+            <AreaContent {...props} client={client} realmName={realmName} realmMembers={realm?.registeredMembers} health={areaHealth} />
+          </SetupRealmContext.Provider>
+        </div>
       )}
     </AppShell>
   );

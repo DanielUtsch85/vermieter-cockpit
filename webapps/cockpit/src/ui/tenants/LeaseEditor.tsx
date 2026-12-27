@@ -29,6 +29,7 @@ import { buttonClass, isRetryable, LoadingState, Notice, ReadProblem, secondaryB
 import { LeaseDifference, LeasePreviewText, LaufMre, AmountsFields } from './LeaseParts';
 import { LeaseRefusal } from './lease-refusal';
 import { tenantKeys } from './tenant-keys';
+import { useDraft, useDraftOf } from '../forms/draft-guard';
 
 const KINDS: readonly LeaseChangeKind[] = ['TERMINATE', 'EXTEND', 'AMOUNTS_FROM'];
 const inputClass = 'rounded-input border border-border bg-surface px-2 py-1';
@@ -199,6 +200,9 @@ function LeaseDialog(
   const [conflict, setConflict] = useState<EditableLease | undefined>(undefined);
   const [refusal, setRefusal] = useState<{ readonly error: unknown; readonly retry: boolean } | undefined>(undefined);
   const [sending, setSending] = useState(false);
+  // mre-integration.md §47.3 rule 1: the form's changed inputs, or its request on the way, are the page's draft.
+  useDraftOf(values);
+  useDraft(sending);
   const intent = useRef<Intent | undefined>(undefined);
   const inFlight = useRef(false);
   const mounted = useRef(true);

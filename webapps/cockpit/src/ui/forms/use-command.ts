@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { waitAfter } from '../../rent/reconciliation-rules';
+import { useDraft } from './draft-guard';
 
 /**
  * One explicit command of step 6 at a time (ui-guide.md §6.6, §7.3, §11): sent only from a click, one request per
  * click (a second click while one runs does nothing), nothing turned green before the answer, a late answer after the
  * page was left ignored. After a refusal that asks to wait (`Retry-After`, a write running in MRE, `REMOVAL_TOO_EARLY`)
- * the actions stay locked for that time; nothing is ever sent again by itself, there is no retry loop.
+ * the actions stay locked for that time; nothing is ever sent again by itself, there is no retry loop. A command on its
+ * way counts as a draft of the page (mre-integration.md §47.3 edge case 3): leaving asks the Rückfrage first.
  */
 export type CommandStage<A extends string, T> =
   | { readonly kind: 'idle' }
@@ -20,6 +22,7 @@ export function useCommand<A extends string, T>(options: {
 }) {
   const [stage, setStage] = useState<CommandStage<A, T>>({ kind: 'idle' });
   const [waiting, setWaiting] = useState(false);
+  useDraft(stage.kind === 'sending');
   const inFlight = useRef(false);
   const mounted = useRef(true);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

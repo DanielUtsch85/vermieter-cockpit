@@ -9,6 +9,7 @@ import { buttonClass, ErrorState, isRetryable, Notice, secondaryButtonClass } fr
 import { TechnicalDetails, versionText } from '../technical';
 import { MANUAL_ONLY, PAIR_NOT_SUGGESTED_AGAIN, rentRefusalText } from './rent-labels';
 import { useCommand } from '../forms/use-command';
+import { useDraftOf } from '../forms/draft-guard';
 
 const AMOUNT_TEXTS: Readonly<Record<Exclude<AmountCheck, { ok: true }>['problem'], string>> = {
   EMPTY: 'Bitte einen Betrag angeben.',
@@ -61,6 +62,8 @@ export function DecisionActions(props: {
       if (error instanceof ApiError && error.status === 409) props.reload();
     },
   });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf({ amount, reason }, { answered: command.stage.kind === 'done' ? command.stage : undefined });
   const { stage } = command;
   useEffect(() => {
     if (stage.kind === 'refused' || stage.kind === 'done') answer.current?.focus();

@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { WithDraftBase } from '../forms/draft-base';
 import { useState, type ReactNode } from 'react';
 import type { DeClient } from '../../api/client';
 import { ApiError } from '../../api/errors';
@@ -162,30 +163,45 @@ function ReconciliationPage(props: AreaProps & { readonly reconciliationId: stri
               onChanged={invalidate}
             />
           )}
-          <DecisionActions
-            reconciliation={first.reconciliation}
-            etag={first.etag}
-            stale={stale}
-            confirm={(amount, ifMatch) => confirmReconciliation(props.client, id, amount, ifMatch)}
-            reject={(reason, ifMatch) => rejectReconciliation(props.client, id, reason, ifMatch)}
-            onChanged={invalidate}
-            reload={reload}
-            superseded={laterStep}
-          />
-          <MreActions
-            realmId={props.realmId}
-            reconciliation={first.reconciliation}
-            etag={first.etag}
-            stale={stale}
-            writeBack={(ifMatch) => writeBackToMre(props.client, id, ifMatch)}
-            release={(reason, ifMatch) => releaseReconciliation(props.client, id, reason, ifMatch)}
-            remove={(ifMatch) => removeFromMre(props.client, id, ifMatch)}
-            onChanged={() => {
-              setLaterStep(true);
-              invalidate();
-            }}
-            reload={reload}
-          />
+          {/* §47.3 rule 6: while a draft is open, the reconciliation and the If-Match it started from, not a read in between. */}
+          <WithDraftBase value={first.reconciliation} ifMatch={first.etag}>
+            {(reconciliation, etag, follow) => (
+              <DecisionActions
+                reconciliation={reconciliation}
+                etag={etag}
+                stale={stale}
+                confirm={(amount, ifMatch) => confirmReconciliation(props.client, id, amount, ifMatch)}
+                reject={(reason, ifMatch) => rejectReconciliation(props.client, id, reason, ifMatch)}
+                onChanged={invalidate}
+                reload={() => {
+                  follow();
+                  reload();
+                }}
+                superseded={laterStep}
+              />
+            )}
+          </WithDraftBase>
+          <WithDraftBase value={first.reconciliation} ifMatch={first.etag}>
+            {(reconciliation, etag, follow) => (
+              <MreActions
+                realmId={props.realmId}
+                reconciliation={reconciliation}
+                etag={etag}
+                stale={stale}
+                writeBack={(ifMatch) => writeBackToMre(props.client, id, ifMatch)}
+                release={(reason, ifMatch) => releaseReconciliation(props.client, id, reason, ifMatch)}
+                remove={(ifMatch) => removeFromMre(props.client, id, ifMatch)}
+                onChanged={() => {
+                  setLaterStep(true);
+                  invalidate();
+                }}
+                reload={() => {
+                  follow();
+                  reload();
+                }}
+              />
+            )}
+          </WithDraftBase>
         </>
       )}
     </>

@@ -1,8 +1,9 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act as testingLibraryAct, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act as testingLibraryAct, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeAll, beforeEach, expect, vi } from 'vitest';
-import { navigate } from '../navigation';
+import { navigate, resetHistoryIndex } from '../navigation';
+import { resetDraftGuard } from '../ui/forms/draft-guard';
 import { createQueryClient } from '../query';
 import { createRealmLock, transactionPath } from '../routing';
 import { clearCacheWhenSessionEnds } from '../session/cache-binding';
@@ -73,6 +74,8 @@ export const ABGLEICH = `/cockpit/r/${REALM_A}/mieten/abgleich`;
 /** `keepAlive: false`: the App without the background renewal of Issue #366, as the cockpit was before it. */
 export async function openApp(backend: Backend, path: string, options: { readonly keepAlive?: false } = {}) {
   window.history.replaceState(null, '', path);
+  resetHistoryIndex();
+  resetDraftGuard();
   vi.stubGlobal('fetch', backend.fetch);
   const session = new Session(backend.mre);
   const queryClient = createQueryClient();
@@ -89,6 +92,11 @@ export async function openApp(backend: Backend, path: string, options: { readonl
 }
 
 export const go = (path: string) => act(() => navigate(path));
+/** „Verwerfen“ in the Rückfrage before a page change with an open draft (mre-integration.md §47.3 rule 2). */
+export const discardDraft = () =>
+  act(() => {
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Entwurf verwerfen?' })).getByRole('button', { name: 'Verwerfen' }));
+  });
 export const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 /** Two clicks on the same button in one event batch, before React renders it busy or disabled (a double click). */
 export const twice = async (name: string | RegExp) => {

@@ -142,7 +142,8 @@ describe('Alle Zeilen in the URL as zeilen=alle (Entscheidung des Projektinhaber
     expect(counters()).toEqual(['11', '12', '13', '14', '15']);
     // Replace, not push: no new history entry, the state of the entry kept.
     expect(window.history.length).toBe(entries);
-    expect(window.history.state).toEqual({ kept: 1 });
+    // The entry's state stays; its index is the one the page shows (mre-integration.md §47.3 rule 3).
+    expect(window.history.state).toMatchObject({ kept: 1 });
   });
 
   it('the toggle alone: on gives only zeilen=alle, off leaves no search part at all', () => {

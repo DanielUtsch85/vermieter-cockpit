@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react';
+import { ifMatchForVersion } from '../../api/client';
+import { WithDraftBase } from '../forms/draft-base';
 import { newIdempotencyKey } from '../../api/client';
 import type { OwnershipChangeDto, OwnershipChangeInputDto, OwnershipDto } from '../../api/ownerships';
 import { checkChange, checkClose, type NewOwnerRow, type OwnershipProblem } from '../../erwerbe/acquisition-draft';
@@ -11,6 +13,7 @@ import { buttonClass, Notice, secondaryButtonClass } from '../states';
 import { inputClass } from '../forms/input-class';
 import { acquisitionRefusalText, dayText, ownershipStatusLabel, problemText, refusalLines, refusalOwnershipIds, type RefusalNames } from './acquisition-labels';
 import { allParties, partyText, type AcquisitionNames } from './names';
+import { useDraftOf } from '../forms/draft-guard';
 
 /**
  * The parts the tab „Eigentum“ and the ownership page share (acquisition.md amendment of 2026-12-25, VC-X-128 rules 5,
@@ -137,6 +140,15 @@ export function RowActions(props: {
   readonly commands: RowCommands;
   readonly onSettled: () => void;
 }) {
+  // §47.3 rule 6: while a draft is open, the row (and so the If-Match of its version) it started from.
+  return (
+    <WithDraftBase value={props.row} ifMatch={ifMatchForVersion(props.row.version)}>
+      {(row) => <RowActionsOf {...props} row={row} />}
+    </WithDraftBase>
+  );
+}
+
+function RowActionsOf(props: Parameters<typeof RowActions>[0]) {
   const { row } = props;
   const owner = partyText(props.names, row.ownerPartyId);
   const moved = (after: OwnershipDto) => after.version !== row.version;
@@ -168,6 +180,8 @@ function CloseAction(props: {
   const [tried, setTried] = useState(false);
   const step = useConfirmStep<'close'>();
   const command = useF4Command<'close'>({ onSettled: props.onSettled, onAnswer: step.close, onChanged: () => setOpen(false) });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(day, { answered: command.stage.kind === 'done' ? command.stage : undefined, active: open });
   const checked = checkClose(day);
   const id = `zeile-${props.row.ownershipId}-beenden`;
   const answer = <CommandAnswer stage={command.stage} what="Nicht beendet" refusalText={acquisitionRefusalText} onReload={props.onSettled} />;
@@ -266,6 +280,8 @@ export function ChangePanel(props: {
       else setUnchanged(true);
     },
   });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf({ close, create, reason }, { answered: command.answered });
   const checked = checkChange({ close, create, reason }, props.effectiveDate, props.acquisitionId);
   const problems: readonly OwnershipProblem[] = tried && !checked.ok ? checked.problems : [];
   const edit = (next: () => void) => {

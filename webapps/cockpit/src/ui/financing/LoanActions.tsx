@@ -27,6 +27,8 @@ import { CommandAnswer, useF4Command, VoidAction, type RefusalHrefs } from '../f
 import { closingReasonText, F4_FIELD_TEXTS, LOAN_PROBLEM_TEXTS, financingRefusalText } from './financing-labels';
 import { boundFieldErrors, FormField } from '../forms/form-parts';
 import { partiesOf, partyName, type FinancingNames } from './names';
+import { useDraftOf } from '../forms/draft-guard';
+import { useDraftBase } from '../forms/draft-base';
 
 /**
  * The Loan's actions on its „Überblick“ (Issue #409, step F4; api-design.md §41 amendment of 2026-12-23, rule 3), only
@@ -60,11 +62,12 @@ export function LoanActions(props: {
   readonly onSettled: () => void;
 }) {
   const [panel, setPanel] = useState<Panel | undefined>(undefined);
-  const { loan } = props;
+  // §47.3 rule 6: while a draft is open, the Loan and the If-Match it started from, not a read in between.
+  const base = useDraftBase(props.loan, props.etag ?? ifMatchForVersion(props.loan.version));
+  const { value: loan, ifMatch } = base;
   if (loan.status !== 'ACTIVE') return null;
-  const ifMatch = props.etag ?? ifMatchForVersion(loan.version);
   const sent = (answer: LoanAnswer) => changedBy(loan.version, answer.loan.version);
-  return (
+  return base.provide(
     <section aria-labelledby="darlehen-aktionen" className="flex flex-col gap-4 rounded-card border border-border bg-surface p-6">
       <h2 id="darlehen-aktionen" className="text-section font-semibold">
         Darlehen ändern
@@ -119,7 +122,7 @@ export function LoanActions(props: {
           hrefs={props.hrefs}
         />
       )}
-    </section>
+    </section>,
   );
 }
 
@@ -182,6 +185,8 @@ function AmendPanel(props: {
   const [nothing, setNothing] = useState(false);
   const step = useConfirmStep<'amend'>();
   const command = useF4Command<'amend'>({ onSettled: props.onSettled, onAnswer: step.close, onChanged: props.onClose });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: command.stage.kind === 'done' ? command.stage : undefined });
   const checked = checkAmend(loan, form);
   const set = <K extends keyof AmendForm>(key: K, value: AmendForm[K]) => {
     setNothing(false);
@@ -399,6 +404,8 @@ function ClosePanel(props: {
   const [tried, setTried] = useState(false);
   const step = useConfirmStep<'close'>();
   const command = useF4Command<'close'>({ onSettled: props.onSettled, onAnswer: step.close, onChanged: props.onClose });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: command.stage.kind === 'done' ? command.stage : undefined });
   const checked = checkClose(form);
   const set = <K extends keyof CloseForm>(key: K, value: CloseForm[K]) => setForm((current) => ({ ...current, [key]: value }));
   const server = boundFieldErrors(command.stage.kind === 'refused' ? command.stage.error : undefined, CLOSE_SERVER);

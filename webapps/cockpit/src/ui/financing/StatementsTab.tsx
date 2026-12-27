@@ -17,6 +17,7 @@ import { ACTUAL_SOURCE, figureRefusalText, STATEMENT_PROBLEM_TEXTS } from './fig
 import { entryStatusLabel, loanStatusLabel, financingRefusalText } from './financing-labels';
 import { VoidAction } from '../forms/command-parts';
 import { boundFieldErrors, CommandRefusal, DataRow, FormField, OptionalText, useIntentCommand } from '../forms/form-parts';
+import { useDraftOf } from '../forms/draft-guard';
 
 type Control = 'statementDate' | 'balance' | 'source' | 'notes';
 
@@ -198,6 +199,8 @@ function StatementFormView(props: {
     },
     onRefused: step.close,
   });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: command.answered });
   const checked = checkStatement(form);
   const server = boundFieldErrors(command.refusal?.error, SERVER_FIELDS);
   const problems = (control: Control) =>

@@ -11,6 +11,7 @@ import { inputClass } from '../forms/input-class';
 import { dayText, groupText, wegRefusalText, yearPeriodText } from './weg-labels';
 import { classificationText, peakText, STATEMENT_PROBLEM_TEXTS } from './weg-statement-labels';
 import { CostLinesFields, ReserveFields, StatementInput, type Update } from './WegStatementLines';
+import { useDraftOf } from '../forms/draft-guard';
 
 export const AMOUNT_LABELS: Readonly<Record<StatementAmount, string>> = {
   recoverableSubtotal: 'Zwischensumme umlagefähig',
@@ -89,6 +90,8 @@ export function StatementFormPanel(props: {
   const step = useConfirmStep<'send'>();
   const intent = useIntentCommand({ run: props.create, newKey: props.newKey, onDone: props.onCreated, onRefused: step.close });
   const edit = useF4Command<'send'>({ onSettled: props.onSettled, onAnswer: step.close, onChanged: props.onClose });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: edit.stage.kind === 'done' ? edit.stage : intent.answered });
   const checked = checkStatement(form);
   const sending = mode.kind === 'edit' ? edit.sending : intent.sending;
   const refusal = mode.kind === 'edit' ? (edit.stage.kind === 'refused' ? edit.stage.error : undefined) : intent.refusal?.error;

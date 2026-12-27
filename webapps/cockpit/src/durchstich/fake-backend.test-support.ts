@@ -62,6 +62,11 @@ export interface Backend {
   /** Whether MRE answers (term reads, write-back, removal); its authenticator stays reachable. */
   mreUp: boolean;
   /**
+   * The `account.email` of the tokens MRE issues from now on (`EMAIL` by default); another one or none is another
+   * account for the cockpit (mre-integration.md §47.3 rule 5).
+   */
+  tokenEmail: string | undefined;
+  /**
    * MRE's `GET /api/v2/tenants` of Realm A, as `toOccupantData` answers it (§37.10); undefined: not served (the month
    * overview then shows its notice, as before).
    */
@@ -124,7 +129,11 @@ export function createBackend(real: RealMappings): Backend {
   const issue = () => {
     tokenNumber += 1;
     const issuedAt = Date.now();
-    const token = fakeJwt({ account: { email: EMAIL }, exp: Math.floor((issuedAt + MRE_ACCESS_LIFETIME_MS) / 1000), n: tokenNumber });
+    const token = fakeJwt({
+      account: backend.tokenEmail === undefined ? {} : { email: backend.tokenEmail },
+      exp: Math.floor((issuedAt + MRE_ACCESS_LIFETIME_MS) / 1000),
+      n: tokenNumber,
+    });
     tokens.set(token, issuedAt);
     cookieUntil = issuedAt + MRE_REFRESH_LIFETIME_MS;
     return token;
@@ -716,6 +725,7 @@ export function createBackend(real: RealMappings): Backend {
       for (const [id, t] of transactions) if (t.mreRealmId === REALM_A) transactions.delete(id);
     },
     mreUp: true,
+    tokenEmail: EMAIL,
     mreTenants: undefined,
     leaseDrifts: [],
     suggestRule: 'ANY_AMOUNT',
