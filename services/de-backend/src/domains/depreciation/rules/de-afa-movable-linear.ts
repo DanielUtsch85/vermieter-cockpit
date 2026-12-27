@@ -37,6 +37,13 @@ export interface MovableLinearParameters {
   readonly purchasePart: {
     readonly usefulLife: { readonly from: 'PURCHASE_PART_STATEMENT'; readonly unit: 'MONTHS' };
     readonly start: 'BUYER_ECONOMIC_TRANSFER_MONTH';
+    /**
+     * §59J amendment (VC-X-147, G4): only shared costs go by the price quota onto the part; a property-only cost stays on
+     * land and building (rule 1 and 2).
+     */
+    readonly costs: 'SHARED_BY_QUOTA_PROPERTY_ONLY_EXCLUDED';
+    /** §59J amendment (VC-X-147, G4): `PURCHASE_PART_TO_VERIFY` ends per Acquisition by the user's confirmation (rule 4). */
+    readonly toVerify: 'CONFIRMED_PER_ACQUISITION';
   };
 }
 
@@ -74,10 +81,18 @@ export const DE_AFA_MOVABLE_LINEAR_V1: RuleVersion<MovableLinearParameters> = {
     rounding: DE_AFA_BUILDING_LINEAR_V2.parameters.rounding,
     gwgHint: { netThreshold: '800.00', legalBasis: '§ 9 Abs. 1 S. 3 Nr. 7 S. 2 i. V. m. § 6 Abs. 2 S. 1–3 EStG', sammelposten: false },
     // §59J (VC-X-114; Entscheidung des Projektinhabers, 2026-12-22, questions 2 and 7): in place before the freeze point.
-    purchasePart: { usefulLife: { from: 'PURCHASE_PART_STATEMENT', unit: 'MONTHS' }, start: 'BUYER_ECONOMIC_TRANSFER_MONTH' },
+    // §59J amendment (VC-X-147, G4; Entscheidung des Projektinhabers, 2026-12-27, Abend, question 4): costs and toVerify
+    // in place before the freeze point.
+    purchasePart: {
+      usefulLife: { from: 'PURCHASE_PART_STATEMENT', unit: 'MONTHS' },
+      start: 'BUYER_ECONOMIC_TRANSFER_MONTH',
+      costs: 'SHARED_BY_QUOTA_PROPERTY_ONLY_EXCLUDED',
+      toVerify: 'CONFIRMED_PER_ACQUISITION',
+    },
   },
   source:
     'docs/germany/depreciation.md §5, §6 v0.2 (verified 29.10.2026); verification-checklist B6, B8, B9; phase-8-plan P8-D7; api-design §59B; Prüfbericht 01.11.2026, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01: Fragen 4, 10' +
     '; in place 2026-12-19: basis.laterItems.addition (api-design §59H, VC-X-101), Steuerrecherche 2026-12-18, S-C1 und S-C2, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-18' +
-    '; in place 2026-12-22: purchasePart (api-design §59J, VC-X-114), Steuerrecherche 2026-12-22, S-F1, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-22; Entscheidung des Projektinhabers, 2026-12-22',
+    '; in place 2026-12-22: purchasePart (api-design §59J, VC-X-114), Steuerrecherche 2026-12-22, S-F1, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-22; Entscheidung des Projektinhabers, 2026-12-22' +
+    '; in place 2026-12-27: purchasePart.costs and purchasePart.toVerify (api-design §59J Amendment of 2026-12-27, VC-X-147), Steuerrecherche 2026-12-27, S-G4, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-27; Entscheidung des Projektinhabers, 2026-12-27',
 };

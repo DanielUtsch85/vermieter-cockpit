@@ -8,6 +8,7 @@ import {
   type ClassificationReviewState,
   type CostStatus,
   type CreateClassificationOutcome,
+  type MovablePartShare,
   type NewCostClassification,
 } from '../../domains/acquisition/index.js';
 import type { AuditActor } from '../../shared/index.js';
@@ -108,6 +109,7 @@ export class PostgresAcquisitionCostClassificationRepository implements Acquisit
               review_state: classification.reviewState,
               advisor_party_id: advisor,
               notes: classification.notes,
+              movable_part_share: classification.movablePartShare,
               supersedes_id: current?.id ?? null,
               created_by: actor.actorId,
             })
@@ -207,6 +209,7 @@ export async function costClassificationsOf(
       'c.review_state',
       'c.advisor_party_id',
       'c.notes',
+      'c.movable_part_share',
       'c.supersedes_id',
       'c.superseded_at',
       'c.created_at',
@@ -241,6 +244,7 @@ export async function costClassificationsOf(
     reviewState: row.review_state as ClassificationReviewState,
     advisorPartyId: row.advisor_party_id,
     notes: row.notes,
+    movablePartShare: row.movable_part_share as MovablePartShare,
     supersedesId: row.supersedes_id,
     supersededAt: row.superseded_at,
     supersededById: row.superseded_by_id,
@@ -279,6 +283,8 @@ export function fromSnapshot(result: unknown): AcquisitionCostClassification {
   };
   return {
     ...s,
+    // A snapshot written before VC-X-147 carries no kind: its classification is `SHARED` (the column's default).
+    movablePartShare: (s as { movablePartShare?: MovablePartShare }).movablePartShare ?? 'SHARED',
     parts: s.parts.map((p) => ({ purpose: p.purpose, amount: fromNumericAmount(p.amount.amount, p.amount.currency) })),
     supersededAt: s.supersededAt === null ? null : new Date(s.supersededAt),
     createdAt: new Date(s.createdAt),

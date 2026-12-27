@@ -62,6 +62,8 @@ export interface CheckAllocation {
   readonly reviewState: string;
   readonly totalAllocableAmount: Money;
   readonly buildingAmount: Money;
+  /** §59J amendment (VC-X-147): the land amount, so the building basis takes a property-only cost by `B / (L + B)`. */
+  readonly landAmount?: Money;
 }
 
 export const NOT_COMPUTABLE_REASONS = [

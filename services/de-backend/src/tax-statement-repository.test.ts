@@ -591,6 +591,9 @@ describe.skipIf(databaseUrl === undefined)('the statements of the tax-year view 
           await withMigrationLock(() => (migrations['0078_import_batch_list_index'] as typeof migration).down(createDatabase(downPool) as never));
           // 0077 (VC-X-43, loan_allocation only) sorts after 0076: its own down first, not applied again.
           await withMigrationLock(() => (migrations['0077_loan_allocation_outside_letting'] as typeof migration).down(createDatabase(downPool) as never));
+          // 0092 (VC-X-147, a column on acquisition_cost_classification and the confirmation table) sorts after 0091: its own
+          // down first (no PROPERTY_ONLY classification and no confirmation here), not applied again.
+          await withMigrationLock(() => (migrations['0092_purchase_part_confirmation'] as typeof migration).down(createDatabase(downPool) as never));
           // 0091 (VC-X-24 Part 2, audit_record's erasure columns and the hold table) replaces 0076's column and guard: its own down first, not applied again.
           await withMigrationLock(() => (migrations['0091_audit_value_classes_and_holds'] as typeof migration).down(createDatabase(downPool) as never));
           await withMigrationLock(() => (migrations['0076_audit_record_pseudonymisation'] as typeof migration).down(createDatabase(downPool) as never));

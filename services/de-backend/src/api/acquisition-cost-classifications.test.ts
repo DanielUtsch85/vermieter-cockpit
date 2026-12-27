@@ -39,6 +39,7 @@ const classification: AcquisitionCostClassification = {
   reviewState: 'CONFIRMED',
   advisorPartyId: null,
   notes: null,
+  movablePartShare: 'SHARED',
   supersedesId: null,
   supersededAt: null,
   supersededById: null,
@@ -58,6 +59,7 @@ const dto = {
   reviewState: 'CONFIRMED',
   advisorPartyId: null,
   notes: null,
+  movablePartShare: 'SHARED',
   supersedesId: null,
   supersededAt: null,
   supersededById: null,
@@ -88,6 +90,7 @@ const body = {
   ],
   description: ' Notar: Kaufvertrag und Grundschuld ',
   sourceReferences: [' Rechnung 0000-SYN ', ''],
+  movablePartShare: 'SHARED',
   supersedes: null,
 };
 
@@ -113,6 +116,7 @@ describe('POST /api/v1/acquisitions/{id}/costs/{costId}/classifications (§59D)'
       reviewState: 'UNREVIEWED',
       advisorPartyId: null,
       notes: null,
+      movablePartShare: 'SHARED',
       supersedes: null,
       idempotencyKey: 'k1',
     });
@@ -137,6 +141,10 @@ describe('POST /api/v1/acquisitions/{id}/costs/{costId}/classifications (§59D)'
     const { supersedes: _s, ...withoutSupersedes } = body;
     expect(await fields(withoutSupersedes)).toEqual([{ field: 'supersedes', code: 'REQUIRED' }]);
     expect(await fields({ ...body, inputVat: 'DEDUCTIBLE' })).toEqual([{ field: 'inputVat', code: 'INVALID_FORMAT' }]);
+    // §59J amendment (VC-X-147, question 1): the kind is required on a new classification, and one of the two values.
+    const { movablePartShare: _m, ...withoutShare } = body;
+    expect(await fields(withoutShare)).toEqual([{ field: 'movablePartShare', code: 'REQUIRED' }]);
+    expect(await fields({ ...body, movablePartShare: 'SPLIT' })).toEqual([{ field: 'movablePartShare', code: 'INVALID_FORMAT' }]);
     // Counter-check: an advisor with ADVISOR_CONFIRMED and five parts pass validation (the command is not wired: 500 is not a 400).
     expect(
       (

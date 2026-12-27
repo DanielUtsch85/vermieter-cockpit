@@ -31,6 +31,8 @@ export interface ScheduleAllocation {
   readonly reviewState: string;
   readonly totalAllocableAmount: Money;
   readonly buildingAmount: Money;
+  /** §59J amendment (VC-X-147): the land amount, so a property-only cost goes by `B / (L + B)`; absent: `L + B` = `T`. */
+  readonly landAmount?: Money;
   /**
    * §58T (VC-X-44): what the plausibility check reads besides the above; set by the source. Without it (a fixture of
    * before) no plausibility flag is raised. It never enters a figure.
@@ -65,6 +67,14 @@ export interface ScheduleAcquisition {
   readonly sellerPartyIds: readonly string[];
   readonly costs: readonly ScheduleCost[];
   readonly allocation: ScheduleAllocation | null;
+  /**
+   * §59J amendment (VC-X-147, rule 4): the current fingerprint over the purchase parts' inputs and the `ACTIVE`
+   * confirmations of this Acquisition; set by the source where the allocation has a movable part. Absent: none.
+   */
+  readonly purchasePartConfirmation?: {
+    readonly currentFingerprint: string;
+    readonly active: readonly { readonly id: string; readonly fingerprint: string }[];
+  };
 }
 
 /** A `VALID` Ownership of the asset's PropertyReference. */

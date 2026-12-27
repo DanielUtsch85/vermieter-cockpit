@@ -277,7 +277,7 @@ export {
   listCostClassifications,
 } from './acquisition-cost-classifications.js';
 export type { CreateCostClassification, ListCostClassifications } from './acquisition-cost-classifications.js';
-export { CLASSIFICATION_PURPOSES, CLASSIFICATION_REVIEW_STATES, MAX_CLASSIFICATION_PARTS } from '../domains/acquisition/index.js';
+export { CLASSIFICATION_PURPOSES, CLASSIFICATION_REVIEW_STATES, MAX_CLASSIFICATION_PARTS, MOVABLE_PART_SHARES } from '../domains/acquisition/index.js';
 export type { AcquisitionCostClassification } from '../domains/acquisition/index.js';
 export {
   ConstructionPeriodInterestDeductibleError,
@@ -967,6 +967,17 @@ export type {
   PurchaseMethodAmendment,
   PurchaseMethodStatus,
 } from '../domains/depreciation/index.js';
+// VC-X-147 (api-design.md §59J amendment of 2026-12-27): the confirmation of an Acquisition's purchase parts.
+export {
+  NoMovablePartsError,
+  PurchasePartAllocationChangedError,
+  PurchasePartConfirmationNotFoundError,
+  confirmPurchaseParts,
+  listPurchasePartConfirmations,
+  withdrawPurchasePartConfirmation,
+} from './purchase-part-confirmations.js';
+export type { ConfirmPurchaseParts, ListPurchasePartConfirmations, WithdrawPurchasePartConfirmation } from './purchase-part-confirmations.js';
+export type { PurchasePartConfirmation } from '../domains/acquisition/index.js';
 // VC-X-28 (api-design.md §58E): acknowledgements and tax confirmations in the tax-year view.
 export {
   AttributionChangeAmbiguousError,

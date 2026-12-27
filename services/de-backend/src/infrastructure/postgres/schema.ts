@@ -197,6 +197,8 @@ export interface AcquisitionCostClassificationTable {
   review_state: string;
   advisor_party_id: string | null;
   notes: string | null;
+  /** §59J amendment (VC-X-147, migration 0092): `SHARED` or `PROPERTY_ONLY`; the default `SHARED` for rows of before. */
+  movable_part_share: Generated<string>;
   supersedes_id: string | null;
   superseded_at: Date | null;
   created_at: Generated<Date>;
@@ -1050,6 +1052,23 @@ export interface LoanAllocationTaxConfirmationTable {
   version: Generated<number>;
 }
 
+/** §59J amendment (VC-X-147, migration 0092): a user's confirmation of the purchase parts of one Acquisition. */
+export interface AcquisitionPurchasePartConfirmationTable {
+  id: Generated<string>;
+  mre_realm_id: string;
+  acquisition_id: string;
+  allocation_id: string;
+  fingerprint: string;
+  reason: string | null;
+  confirmed_at: Generated<Date>;
+  confirmed_by: string;
+  status: string;
+  withdrawn_at: Date | null;
+  withdrawn_by: string | null;
+  withdraw_reason: string | null;
+  version: Generated<number>;
+}
+
 export interface Database {
   property_reference: PropertyReferenceTable;
   audit_record: AuditRecordTable;
@@ -1101,4 +1120,5 @@ export interface Database {
   tax_year_acknowledgement_item: TaxYearAcknowledgementItemTable;
   tax_year_acknowledgement_part_item: TaxYearAcknowledgementPartItemTable;
   loan_allocation_tax_confirmation: LoanAllocationTaxConfirmationTable;
+  acquisition_purchase_part_confirmation: AcquisitionPurchasePartConfirmationTable;
 }

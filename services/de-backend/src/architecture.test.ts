@@ -499,7 +499,8 @@ describe('only validation.ts reads a request query (§58W test 8) or body (§58X
     }
     // Counter-check: the 90 parsers of the 95 JSON commands all use jsonBody (a few factories register several routes);
     // §37.11's amend (VC-X-98) is the 92nd, §37.12's send (VC-X-100) the 93rd, §37.13's lease amend (VC-X-103) the 94th;
-    // §37.15's acknowledgement of a returned rent (VC-X-137) the 91st parser.
-    expect(routes).toBe(91);
+    // §37.15's acknowledgement of a returned rent (VC-X-137) the 91st parser; the §59J amendment's confirm and withdraw of
+    // the purchase parts (VC-X-147) the 92nd and 93rd.
+    expect(routes).toBe(93);
   });
 });

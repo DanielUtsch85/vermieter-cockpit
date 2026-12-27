@@ -84,7 +84,13 @@ const PINNED: readonly (readonly [string, number, string])[] = [
   // enablement: the new `purchasePart` (the life from the buyer's statement in months, the start in the month of the
   // buyer's economic transfer) and the change note in its `source`. Every existing figure is unchanged (ACC8, §59H's
   // examples). Recording is still disabled. Before: @1 c7f30cb8…1cc (the counter-check below recomputes it).
-  ['DE_AFA_MOVABLE_LINEAR', 1, '147f9dc5e35ede88bda82fdd61de3b602ad0c063402ae87bc85d290fb77b2e7a'],
+  // Again for §59J's amendment of 2026-12-27 (VC-X-147, G4; Steuerrecherche 2026-12-27, S-G4, mündlich bestätigt durch
+  // den Steuerberater, laut Projektinhaber am 2026-12-27; Entscheidung des Projektinhabers, 2026-12-27, Abend, question 4:
+  // in place, the pin moved explicitly), before the first enablement: `purchasePart.costs` (only shared costs onto a
+  // part) and `purchasePart.toVerify` (the confirmation per Acquisition), with the change note in its `source`. Every
+  // figure without a property-only cost is unchanged. Recording is still disabled. Before: @1 147f9dc5…2e7a (the
+  // counter-check below recomputes it).
+  ['DE_AFA_MOVABLE_LINEAR', 1, '3ac0a376a709185c2396b72032a824132f662f95101d58cdfb03e228b308b1f5'],
   // A Phase-7 rule, pinned from §59D on (VC-X-42; §59D open question 3, decided by the owner on 2026-11-01): changed in
   // place by the parameter `costClassification` (Prüfbericht 2026-11-01, Fragen 10 und 24, mündlich bestätigt durch den
   // Steuerberater, laut Projektinhaber am 2026-11-01), with a change note in its `source`. Its freeze point is the
@@ -197,10 +203,19 @@ const ADDITION_NOTE =
 /** The change note of §59J (VC-X-114) in `DE_AFA_MOVABLE_LINEAR@1`'s `source`. */
 const PURCHASE_PART_NOTE =
   '; in place 2026-12-22: purchasePart (api-design §59J, VC-X-114), Steuerrecherche 2026-12-22, S-F1, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-22; Entscheidung des Projektinhabers, 2026-12-22';
-/** `DE_AFA_MOVABLE_LINEAR@1` as it was before §59J: without `purchasePart` and its change note. */
+/** The change note of §59J's amendment of 2026-12-27 (VC-X-147, G4) in `DE_AFA_MOVABLE_LINEAR@1`'s `source`. */
+const G4_NOTE =
+  '; in place 2026-12-27: purchasePart.costs and purchasePart.toVerify (api-design §59J Amendment of 2026-12-27, VC-X-147), Steuerrecherche 2026-12-27, S-G4, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-27; Entscheidung des Projektinhabers, 2026-12-27';
+/** `DE_AFA_MOVABLE_LINEAR@1` as it was before VC-X-147: without `purchasePart.costs`, `.toVerify` and their change note. */
+const beforeG4 = (v: typeof DE_AFA_MOVABLE_LINEAR_V1) => {
+  const { costs: _costs, toVerify: _toVerify, ...purchasePart } = v.parameters.purchasePart;
+  return { ...v, parameters: { ...v.parameters, purchasePart }, source: v.source.replace(G4_NOTE, '') } as unknown as typeof DE_AFA_MOVABLE_LINEAR_V1;
+};
+/** `DE_AFA_MOVABLE_LINEAR@1` as it was before §59J: without `purchasePart` and its change note (and before VC-X-147). */
 const beforePurchasePart = (v: typeof DE_AFA_MOVABLE_LINEAR_V1) => {
-  const { purchasePart: _added, ...parameters } = v.parameters;
-  return { ...v, parameters, source: v.source.replace(PURCHASE_PART_NOTE, '') } as unknown as typeof DE_AFA_MOVABLE_LINEAR_V1;
+  const old = beforeG4(v);
+  const { purchasePart: _added, ...parameters } = old.parameters;
+  return { ...old, parameters, source: old.source.replace(PURCHASE_PART_NOTE, '') } as unknown as typeof DE_AFA_MOVABLE_LINEAR_V1;
 };
 /** The change note of 2026-12-18 in `DE_LAND_BUILDING_PLAUSIBILITY@1`'s `source`. */
 const VERIFIED_NOTE =
@@ -627,15 +642,33 @@ describe('the frozen rule versions (§60)', () => {
     const v = DE_AFA_MOVABLE_LINEAR_V1;
     const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
     // Decided questions 2 and 7: the statement in months, from the buyer's month of economic transfer.
-    expect(v.parameters.purchasePart).toEqual({ usefulLife: { from: 'PURCHASE_PART_STATEMENT', unit: 'MONTHS' }, start: 'BUYER_ECONOMIC_TRANSFER_MONTH' });
+    expect(v.parameters.purchasePart).toEqual({
+      usefulLife: { from: 'PURCHASE_PART_STATEMENT', unit: 'MONTHS' },
+      start: 'BUYER_ECONOMIC_TRANSFER_MONTH',
+      costs: 'SHARED_BY_QUOTA_PROPERTY_ONLY_EXCLUDED',
+      toVerify: 'CONFIRMED_PER_ACQUISITION',
+    });
     expect(v.source).toContain(PURCHASE_PART_NOTE);
     expect(hash(beforePurchasePart(v))).toBe('c7f30cb8463559389339891ef678c28a534803160a00d0e4c00b86b0ff43b1cc');
     const changed = (purchasePart: unknown) => ({ ...v, parameters: { ...v.parameters, purchasePart } }) as unknown as typeof v;
+    const g4 = { costs: 'SHARED_BY_QUOTA_PROPERTY_ONLY_EXCLUDED', toVerify: 'CONFIRMED_PER_ACQUISITION' };
     for (const p of [
-      { usefulLife: { from: 'PURCHASE_PART_STATEMENT', unit: 'YEARS' }, start: 'BUYER_ECONOMIC_TRANSFER_MONTH' },
-      { usefulLife: { from: 'ASSET', unit: 'MONTHS' }, start: 'BUYER_ECONOMIC_TRANSFER_MONTH' },
-      { usefulLife: { from: 'PURCHASE_PART_STATEMENT', unit: 'MONTHS' }, start: 'ACQUIRED_ON' },
+      { usefulLife: { from: 'PURCHASE_PART_STATEMENT', unit: 'YEARS' }, start: 'BUYER_ECONOMIC_TRANSFER_MONTH', ...g4 },
+      { usefulLife: { from: 'ASSET', unit: 'MONTHS' }, start: 'BUYER_ECONOMIC_TRANSFER_MONTH', ...g4 },
+      { usefulLife: { from: 'PURCHASE_PART_STATEMENT', unit: 'MONTHS' }, start: 'ACQUIRED_ON', ...g4 },
     ]) {
+      expect(hash(changed(p))).not.toBe(hash(v));
+    }
+  });
+
+  it('counter-checks on a copy of the movable rule (§59J amendment, VC-X-147): without costs, toVerify and their change note the former pinned 147f9dc5…2e7a; each value moves the hash', () => {
+    const v = DE_AFA_MOVABLE_LINEAR_V1;
+    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
+    expect(v.source).toContain(G4_NOTE);
+    expect(hash(beforeG4(v))).toBe('147f9dc5e35ede88bda82fdd61de3b602ad0c063402ae87bc85d290fb77b2e7a');
+    const changed = (patch: Record<string, string>) =>
+      ({ ...v, parameters: { ...v.parameters, purchasePart: { ...v.parameters.purchasePart, ...patch } } }) as unknown as typeof v;
+    for (const p of [{ costs: 'ALL_BY_QUOTA' }, { toVerify: 'ADVISOR_ANSWER' }]) {
       expect(hash(changed(p))).not.toBe(hash(v));
     }
   });

@@ -18,6 +18,7 @@ import { purchaseChecksIn } from './depreciation-purchase-checks.js';
 import { currentVersionOf } from './depreciation-schedule-version-reads.js';
 import { comparisonOf, movablePartsOf } from './land-building-allocation-repository.js';
 import { fromNumericAmount } from './money-column.js';
+import { purchasePartFingerprint } from './purchase-part-confirmation-repository.js';
 import type { Database } from './schema.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -193,9 +194,37 @@ export async function readScheduleIn(
     trx,
     allocations.map((a) => a.id),
   );
+  // §59J amendment (VC-X-147, rule 4): the ACTIVE confirmations of the purchase parts, of these Acquisitions only.
+  const confirmations =
+    ids.length === 0
+      ? []
+      : await trx
+          .selectFrom('acquisition_purchase_part_confirmation')
+          .select(['id', 'acquisition_id', 'fingerprint'])
+          .where('acquisition_id', 'in', ids)
+          .where('mre_realm_id', '=', mreRealmId)
+          .where('status', '=', 'ACTIVE')
+          .orderBy('id')
+          .execute();
   const acquisitions = rows.map((r): ScheduleAcquisition => {
     const allocation = allocations.find((a) => a.acquisition_id === r.id);
+    const parts = allocation === undefined ? [] : (partsOf.get(allocation.id) ?? []);
+    const ownCosts = costs.filter((c) => c.acquisition_id === r.id);
+    const purchasePartConfirmation =
+      allocation === undefined || parts.length === 0
+        ? {}
+        : {
+            purchasePartConfirmation: {
+              currentFingerprint: purchasePartFingerprint(
+                allocation.id,
+                parts,
+                ownCosts.map((c) => ({ id: c.id, classification: classifications.get(c.id) ?? null })),
+              ),
+              active: confirmations.filter((c) => c.acquisition_id === r.id).map((c) => ({ id: c.id, fingerprint: c.fingerprint })),
+            },
+          };
     return {
+      ...purchasePartConfirmation,
       id: r.id,
       status: r.status,
       purchasePrice: fromNumericAmount(r.purchase_price, r.currency),
@@ -206,18 +235,16 @@ export async function readScheduleIn(
       ownershipAlignedAt: r.ownership_aligned_at,
       confirmedOwnershipStart: r.confirmed_ownership_start as BusinessDate | null,
       sellerPartyIds: sellers.filter((s) => s.acquisition_id === r.id).map((s) => s.party_id),
-      costs: costs
-        .filter((c) => c.acquisition_id === r.id)
-        .map((c) => {
-          const amount = fromNumericAmount(c.amount, c.currency);
-          return {
-            id: c.id,
-            category: c.category,
-            amount,
-            paymentStatus: paymentStatusOf(amount, fromNumericAmount(paidOf.get(c.id) ?? '0', c.currency)),
-            classification: classifications.get(c.id) ?? null,
-          };
-        }),
+      costs: ownCosts.map((c) => {
+        const amount = fromNumericAmount(c.amount, c.currency);
+        return {
+          id: c.id,
+          category: c.category,
+          amount,
+          paymentStatus: paymentStatusOf(amount, fromNumericAmount(paidOf.get(c.id) ?? '0', c.currency)),
+          classification: classifications.get(c.id) ?? null,
+        };
+      }),
       allocation:
         allocation === undefined
           ? null
@@ -227,13 +254,15 @@ export async function readScheduleIn(
               reviewState: allocation.review_state,
               totalAllocableAmount: fromNumericAmount(allocation.total, allocation.currency),
               buildingAmount: fromNumericAmount(allocation.building, allocation.currency),
+              // §59J amendment (VC-X-147): a property-only cost goes onto the building by B / (L + B).
+              landAmount: fromNumericAmount(allocation.land, allocation.currency),
               plausibility: {
                 landAmount: fromNumericAmount(allocation.land, allocation.currency),
                 effectiveDate: allocation.effective_date as BusinessDate,
                 comparison: comparisonOf(allocation),
                 deviationReason: allocation.deviation_reason,
               },
-              movableParts: partsOf.get(allocation.id) ?? [],
+              movableParts: parts,
             },
     };
   });

@@ -242,6 +242,7 @@ export const entered = (
   reviewState: 'CONFIRMED',
   advisorPartyId: null,
   notes: null,
+  movablePartShare: 'SHARED',
   supersedes,
   ...overrides,
 });
