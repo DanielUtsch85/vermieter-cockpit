@@ -54,7 +54,7 @@ Contributions written with the help of an AI coding agent are welcome under the 
 
 ## Review and merge
 
-- The project owner reviews every pull request ([`.github/CODEOWNERS`](.github/CODEOWNERS)) and merges it once CI is green and the open questions are decided.
+- The project owner reviews every pull request ([`.github/CODEOWNERS`](.github/CODEOWNERS)). A pull request is merged after the critical review's „Gut zum Merge“ on its current head, once CI is green and the open questions are decided; the review checks every decision listed under "Decided under standing authorization" against [`AGENTS.md` §33A](AGENTS.md#33a-standing-authorization-vollmacht), and a reserved question among them blocks the merge.
 - Questions the owner has to decide are asked in the pull request; the answer is recorded in the affected document as „Entscheidung des Projektinhabers“ with its date.
 - Notable changes are listed in [`CHANGELOG.md`](CHANGELOG.md).
 - Versions and tags follow [`docs/development/release.md`](docs/development/release.md). Only the project owner creates tags and releases; a contributor prepares the release pull request.
