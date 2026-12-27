@@ -95,7 +95,7 @@ export const systemClock = (): Date => new Date();
  * Verdrahtung); without it they get the system clock. Nothing in the environment or the configuration sets it.
  */
 export function createRepositories(db: Kysely<Database>, overrides: Partial<BackendRepositories> = {}, now: () => Date = systemClock): BackendRepositories {
-  const taxClassifications = overrides.taxClassifications ?? new PostgresTaxClassificationRepository(db);
+  const taxClassifications = overrides.taxClassifications ?? new PostgresTaxClassificationRepository(db, undefined, now);
   const built: BackendRepositories = {
     propertyReferences: new PostgresPropertyReferenceRepository(db),
     financialAccounts: new PostgresFinancialAccountRepository(db),
