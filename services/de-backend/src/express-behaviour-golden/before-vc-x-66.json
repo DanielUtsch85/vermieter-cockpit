@@ -45,7 +45,7 @@
     },
     "/api/v1/acquisitions/:acquisitionId/costs/:costId/classifications": {
       "requests": 51,
-      "sha256": "9063642ab7d23768c00ff25996d31311d957ebdf59b03b266bbf27d3ecba44b9",
+      "sha256": "00739b83b3f65e5a1c129292a11d3f070c65fd64f011e43e98e867c11125822d",
       "first": "OPTIONS /api/v1/acquisitions/0000f061-0000-4000-8000-000000000001/costs/0000f061-0000-4000-8000-000000000001/classifications []  -> 200 {cache-control: no-store; allow: POST,GET,HEAD; content-type: text/html; charset=utf-8; content-length: 13; etag: W/\"d-BVyHhJ9/eETU1VqxhQuV1zTNV1Q\"; connection: keep-alive; keep-alive: timeout=5} POST,GET,HEAD",
       "last": "POST /api/v1/acquisitions/0000f061-0000-4000-8000-000000000001/costs/not-an-id/classifications [content-type=application/json] \"{}\" -> 400 {cache-control: no-store; content-type: application/json; charset=utf-8; content-length: 134; etag: W/\"86-vSEHlEetVUSGIg6OdyT1qHhiGbU\"; connection: keep-alive; keep-alive: timeout=5} {\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"costId\",\"code\":\"INVALID_FORMAT\"}]}}}"
     },

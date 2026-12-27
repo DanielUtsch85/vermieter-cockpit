@@ -5,7 +5,14 @@
  * route the cockpit calls is missing, so a new backend state is checked (routes and DTOs, ui-guide.md §2) before the pin
  * moves. Moving the pin is a change of this file with that check, never a side effect.
  *
- * The pin is fd7136e, the `main` commit of the unlinked `CAPITALIZED` sources of the 15 % check (VC-X-138, #647;
+ * The pin is 34aa190, the backend commit of the incidental costs per kind and the purchase-part confirmation
+ * (VC-X-147; depreciation.md §59J amendment of 2026-12-27), with the check of ui-guide.md §2: three routes more, `GET` and
+ * `POST /acquisitions/{acquisitionId}/purchase-part-confirmations` and `POST …/{confirmationId}/withdraw` (189 → 192),
+ * none called by the cockpit (no AfA UI code); the cost classification (`POST …/costs/{costId}/classifications`, not
+ * called) requires `movablePartShare`, and the cost DTO's `classification` gains it (the cockpit does not read it). The
+ * DTOs of the 15 % check and the split per owner keep their shape; only an Acquisition with a movable part and a
+ * `PROPERTY_ONLY` cost gets another building basis. Commit of this pull request; it reaches `main` with the merge. Before
+ * it the pin was fd7136e, the `main` commit of the unlinked `CAPITALIZED` sources of the 15 % check (VC-X-138, #647;
  * taxation.md §58B amendment of 2026-12-26), on which „Steuern“ code PR 3 is built (VC-X-131 rule 9), with the check of
  * ui-guide.md §2: the inventory is byte for byte the one of 24f8dd7 (189 routes, no route added); since 24f8dd7 the
  * backend changed three DTOs the cockpit reads, all additively: the 15 % check (`GET
@@ -55,11 +62,11 @@
  * route more, `GET /rent-reconciliations/tenants/{mreTenantId}/history`, with its DTO `TenantHistoryDto`, 179 routes).
  */
 export const BACKEND_PIN = {
-  commit: 'fd7136e77f7ec34f1bebe2ac8ab0e0841d4ed24b',
+  commit: '34aa19033df67fad0c9d73c423a80ce49dd69a8c',
   /** `Routes: 189.` in the inventory. */
-  routes: 189,
+  routes: 192,
   /** SHA-256 of `docs/development/api-inventory.md` at the pinned commit. */
-  inventorySha256: '705b71f4c2648e7ba9381df137025d7990b010bb1155bf7de3358568df0133d6',
+  inventorySha256: 'f14d24167ba601e0c6e99e096e49cec1e6a2f3422f578e2d079fd41f66ba6052',
 } as const;
 
 /** Every DE route the cockpit calls, as the inventory names it (method, path with `:parameter`). */

@@ -213,6 +213,7 @@ export function useAcc8(name: `${string}_e2e`) {
           parts: [{ purpose: 'OWNERSHIP_TRANSFER', amount: eur(amount) }],
           description: 'Kosten der Eigentumsübertragung (synthetisch)',
           reviewState: 'CONFIRMED',
+          movablePartShare: 'SHARED',
           supersedes: null,
         })
       ).classificationId,

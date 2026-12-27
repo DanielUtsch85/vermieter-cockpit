@@ -1,5 +1,6 @@
 import { Money, type AuditActor } from '../../shared/index.js';
 import type { AcquisitionStatus } from './acquisition.js';
+import type { MovablePartShare } from './building-cost.js';
 import type { CostCategory, CostStatus } from './cost.js';
 
 /**
@@ -41,6 +42,11 @@ export interface ClassificationData {
   readonly reviewState: ClassificationReviewState;
   readonly advisorPartyId: string | null;
   readonly notes: string | null;
+  /**
+   * §59J amendment (VC-X-147, G4; Entscheidung des Projektinhabers, 2026-12-27, Abend, question 1): how the cost relates
+   * to movable parts, required on a new classification and frozen with it; a classification of before reads `SHARED`.
+   */
+  readonly movablePartShare: MovablePartShare;
   /** The current classification this one replaces; `null` for the first. */
   readonly supersedes: string | null;
 }
@@ -108,6 +114,7 @@ export function classificationFingerprint(c: NewCostClassification): string {
     c.advisorPartyId,
     c.notes,
     c.supersedes,
+    c.movablePartShare,
   ]);
 }
 

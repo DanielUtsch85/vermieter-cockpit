@@ -346,6 +346,8 @@ describe.skipIf(databaseUrl === undefined)('Phase 2 acceptance (roadmap exit)', 
       acquisitionId: draft.acquisitionId,
       costId: notaryFee,
       paymentId: pricePayment.paymentId,
+      // VC-X-147: no confirmation exists; Realm B never reaches one (the Acquisition answers first).
+      confirmationId: '0000f147-0000-4000-8000-000000000001',
     };
     type Row = { readonly expect: 404 | 'EMPTY_LIST' | 'OWN_REALM'; readonly body?: unknown };
     const routes: Record<string, Row> = {
@@ -391,9 +393,13 @@ describe.skipIf(databaseUrl === undefined)('Phase 2 acceptance (roadmap exit)', 
       // §59D (VC-X-42): the classification of a cost.
       'POST /acquisitions/:acquisitionId/costs/:costId/classifications': {
         expect: 404,
-        body: { parts: [{ purpose: 'OWNERSHIP_TRANSFER', amount: eur('1234.57') }], description: 'x', supersedes: null },
+        body: { parts: [{ purpose: 'OWNERSHIP_TRANSFER', amount: eur('1234.57') }], description: 'x', movablePartShare: 'SHARED', supersedes: null },
       },
       'GET /acquisitions/:acquisitionId/costs/:costId/classifications': { expect: 404 },
+      // §59J amendment of 2026-12-27 (VC-X-147): the confirmation of the purchase parts.
+      'POST /acquisitions/:acquisitionId/purchase-part-confirmations': { expect: 404, body: { allocationId: '0000f147-0000-4000-8000-000000000002' } },
+      'GET /acquisitions/:acquisitionId/purchase-part-confirmations': { expect: 404 },
+      'POST /acquisitions/:acquisitionId/purchase-part-confirmations/:confirmationId/withdraw': { expect: 404, body: { reason: 'x' } },
       'POST /acquisitions/:acquisitionId/payments': { expect: 404, body: { transactionId, acquisitionCostId: notaryFee, amount: eur('1.00') } },
       'POST /acquisitions/:acquisitionId/payments/:paymentId/unlink': { expect: 404, body: { reason: 'x' } },
       'GET /acquisitions/:acquisitionId/payments': { expect: 404 },

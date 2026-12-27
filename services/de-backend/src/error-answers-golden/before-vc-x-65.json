@@ -1045,10 +1045,10 @@
       "last": "{\"category\":\"BROKER\",\"amount\":{\"amount\":\"100.00\",\"currency\":\"EUR\"}} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}"
     },
     "POST /api/v1/acquisitions/:acquisitionId/costs/:costId/classifications": {
-      "requests": 1724,
-      "sha256": "fee081f3cc493f931b72cedac803982fd24c6c1265652a24e0435b22186f1564",
-      "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"parts\",\"code\":\"REQUIRED\"},{\"field\":\"description\",\"code\":\"REQUIRED\"},{\"field\":\"supersedes\",\"code\":\"REQUIRED\"}]}}}",
-      "last": "{\"parts\":[{\"purpose\":\"FINANCING\",\"amount\":{\"amount\":\"100.00\",\"currency\":\"EUR\"}}],\"description\":\"x\",\"supersedes\":null} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}"
+      "requests": 2805,
+      "sha256": "8b567a862ae49931ee6afc55a2f7bf968608f8b7c597c7629c4cbebb948f4110",
+      "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"parts\",\"code\":\"REQUIRED\"},{\"field\":\"description\",\"code\":\"REQUIRED\"},{\"field\":\"movablePartShare\",\"code\":\"REQUIRED\"},{\"field\":\"supersedes\",\"code\":\"REQUIRED\"}]}}}",
+      "last": "{\"parts\":[{\"purpose\":\"FINANCING\",\"amount\":{\"amount\":\"100.00\",\"currency\":\"EUR\"}}],\"description\":\"x\",\"supersedes\":null} -> 400 {\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"movablePartShare\",\"code\":\"REQUIRED\"}]}}}"
     },
     "POST /api/v1/acquisitions/:acquisitionId/costs/:costId/void": {
       "requests": 147,

@@ -746,6 +746,11 @@ Transaction to a cost or to the purchase price. Contract: api-design §27.2.
   part is `(classificationId, position 1–5)`; `createdTxid` binds the parts to their classification's transaction; the
   cost's response carries its current `classification` (or `null`); the recorded purchase component stores
   `costClassificationIds` (`cost_classification_ids`, the classifications that decided a counted or excluded cost).
+- **Implemented (VC-X-147, api-design §59J Amendment of 2026-12-27; migration 0092):** `movablePartShare`
+  (`movable_part_share`, `SHARED` | `PROPERTY_ONLY`) on each classification: required on a new one, `SHARED` by the
+  column's default for every row of before (no other backfill), frozen with the classification by 0054's guard. Only
+  a `SHARED` cost's parts in the basis go by the price quota onto a movable part; a `PROPERTY_ONLY` one stays on land
+  and building (`B / (L + B)` for the building).
 
 ---
 
@@ -815,6 +820,15 @@ Represent allocation of relevant Acquisition cost between land and building.
 **Phase 2 (P2-D9, api-design §27.3):** recorded as entered, never computed. `landAmount + buildingAmount = totalAllocableAmount` exactly; the percentages are derived (`landShare`, `buildingShare`), not stored. `effectiveDate` defaults to the Acquisition's transfer date. A correction is a new allocation that supersedes the current one (`supersedesId` on the new one; the old one keeps its data and gets `supersededAt`, its successor is derived); at most one is current per Acquisition. `documentIds` wait for documents; `advisorPartyId` is a Party of the Realm.
 
 **VC-7-03 (P7-D6, api-design §58B, implemented: migration 0047):** the current allocation, when `CONFIRMED` or `ADVISOR_CONFIRMED`, gives the ratio of the building's acquisition cost that the anschaffungsnahe check (§ 6 Abs. 1 Nr. 1a EStG) measures against: (price + `ACTIVE` costs without `FINANCING_RELATED`) × `buildingAmount` / `totalAllocableAmount`, rounded once to the cent. Without one, or unconfirmed, the check is `NOT_COMPUTABLE`. Nothing is stored on the allocation.
+
+**VC-X-147 (api-design §59J Amendment of 2026-12-27, implemented: migration 0092): `AcquisitionPurchasePartConfirmation`**
+(table `acquisition_purchase_part_confirmation`): a user's confirmation, per Acquisition, of its current allocation's
+movable parts (price assignment, cost split, remaining life), stored as the allocation id and a SHA-256 `fingerprint`
+over the parts (asset, amount, months, basis text) and every `ACTIVE` cost's current classification id and
+`movablePartShare`; `reason` optional; `ACTIVE` → `WITHDRAWN` (with `withdrawnAt`, `withdrawnBy`, `withdrawReason`,
+`version` + 1) as §58E's statements, never deleted; at most one `ACTIVE` per Acquisition and fingerprint. Realm-bound by
+composite keys; the insert guard admits only the current allocation with a part. While an `ACTIVE` one matches the
+current fingerprint, `PURCHASE_PART_TO_VERIFY` is informative.
 
 **VC-X-114 (api-design §59J, implemented: migration 0086):** an allocation may carry 0–10 **movable parts** (`movableParts`, table `land_building_allocation_movable_part`): each names a `SEPARATE_ASSET` of the Acquisition's PropertyReference, an `amount` (the share of the price for the buyer's part of that asset), `remainingUsefulLifeMonths` (1–1188) and `remainingUsefulLifeBasis`. The sum rule becomes `landAmount + buildingAmount + Σ movableParts.amount = totalAllocableAmount`, exactly, checked at commit; the parts are frozen with their allocation. A part lowers the building's share of the price and costs (the formula above, unchanged) and gives the asset a derived purchase part of the buyers (§59J rule 3); nothing is stored on the asset. `landShare` and `buildingShare` stay shares of the total; §58T compares against land + building.
 

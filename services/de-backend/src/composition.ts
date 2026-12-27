@@ -157,6 +157,9 @@ import {
   getTaxYearView,
   acknowledgeAttributionChange,
   confirmAllocationSet,
+  confirmPurchaseParts,
+  listPurchasePartConfirmations,
+  withdrawPurchasePartConfirmation,
   listAcknowledgements,
   listConfirmations,
   withdrawAcknowledgement,
@@ -262,6 +265,12 @@ export function createCommands(inputs: BackendInputs): AppCommands {
     costClassifications: {
       create: createCostClassification({ repository: r.costClassifications }),
       list: listCostClassifications({ repository: r.costClassifications }),
+    },
+    // VC-X-147 (§59J amendment of 2026-12-27, rule 4): the confirmation of an Acquisition's purchase parts.
+    purchasePartConfirmations: {
+      confirm: confirmPurchaseParts({ repository: r.purchasePartConfirmations }),
+      list: listPurchasePartConfirmations({ repository: r.purchasePartConfirmations }),
+      withdraw: withdrawPurchasePartConfirmation({ repository: r.purchasePartConfirmations }),
     },
     landBuildingAllocations: {
       create: createLandBuildingAllocation({ repository: r.landBuildingAllocations }),

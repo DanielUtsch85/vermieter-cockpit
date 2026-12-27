@@ -17,6 +17,7 @@ describe.skipIf(databaseUrl === undefined)('acquisition costs in the basis only 
       parts: parts.map(([purpose, amount]) => ({ purpose, amount: eur(amount) })),
       description: 'Rechnung (synthetisch)',
       reviewState,
+      movablePartShare: 'SHARED',
       supersedes,
     });
 
@@ -113,6 +114,7 @@ describe.skipIf(databaseUrl === undefined)('acquisition costs in the basis only 
         await call('POST', `/acquisitions/${w}/costs/${other}/classifications`, {
           parts: [{ purpose: 'FINANCING', amount: eur('3000.00') }],
           description: 'x',
+          movablePartShare: 'SHARED',
           supersedes: excluded.classificationId,
         })
       ).status,
@@ -122,6 +124,7 @@ describe.skipIf(databaseUrl === undefined)('acquisition costs in the basis only 
     const refused = await call('POST', `/acquisitions/${w}/costs/${financing}/classifications`, {
       parts: [{ purpose: 'OWNERSHIP_TRANSFER', amount: eur('1200.00') }],
       description: 'x',
+      movablePartShare: 'SHARED',
       supersedes: null,
     });
     expect(refused.status).toBe(422);
@@ -134,7 +137,7 @@ describe.skipIf(databaseUrl === undefined)('acquisition costs in the basis only 
         await call(
           'POST',
           path,
-          { parts: [{ purpose: 'FINANCING', amount: eur('3000.00') }], description: 'x', supersedes: counted.classificationId },
+          { parts: [{ purpose: 'FINANCING', amount: eur('3000.00') }], movablePartShare: 'SHARED', description: 'x', supersedes: counted.classificationId },
           { realm: REALM_B },
         )
       ).status,

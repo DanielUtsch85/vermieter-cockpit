@@ -123,7 +123,7 @@ Architecture changes may require a new ADR before implementation.
 
 ## Any change to specified behaviour
 
-An API contract, the data or domain model, a business or German tax rule, a calculation, MRE integration behaviour, or an operations decision about data. Follow `.claude/skills/spec-first-change/SKILL.md`: backlog item, spec pull request with numbered open questions, the project owner's recorded decision, then the code pull request with "As implemented". Only the project owner decides open questions; anything else is a proposal.
+An API contract, the data or domain model, a business or German tax rule, a calculation, MRE integration behaviour, or an operations decision about data. Follow `.claude/skills/spec-first-change/SKILL.md`: backlog item, spec pull request with numbered open questions, the project owner's recorded decision, then the code pull request with "As implemented". Only the project owner decides open questions, except those an agent may decide under the standing authorization of §33A; anything else is a proposal.
 
 ## Any change that moves the project's status, features, limits or numbers
 
@@ -837,6 +837,58 @@ When stopping, explain:
 4. reasonable options if they are clear from the existing architecture
 
 Do not expand the scope unnecessarily.
+
+---
+
+# 33A. Standing Authorization (Vollmacht)
+
+**Status:** in force from the merge of the pull request that adds this section (the merge is the project owner's decision). Only the project owner changes this section, in a pull request of its own.
+
+The owner decides (§33, `CONTRIBUTING.md`). To keep work moving, the owner gives agents a standing authorization for questions where the answer would be "as proposed" anyway. It does not move responsibility: the owner can overrule every decision taken under it.
+
+## 33A.1 What an agent decides without asking
+
+An agent decides an open question itself when **all** of these hold:
+
+1. the question has a written proposal with its reason and at least one alternative;
+2. it is not reserved for the owner (§33A.2) and no Stop Condition of §33 applies;
+3. the decision can be undone by a later pull request without losing or rewriting stored data;
+4. no authoritative document and no earlier owner decision says otherwise.
+
+Typical cases: wording and structure of documents; names of fields, codes, files and tests inside what a specification already fixed; error codes and messages that follow an existing pattern; texts and layout in the cockpit within `ui-guide.md`; how tests are cut; the order of pull requests inside a decided backlog item; refactoring the owner has already put in the backlog; the next item to work on, taken from the backlog in its recorded priority.
+
+Without any question, as before: implementation details that no document specifies and no user or operator notices.
+
+## 33A.2 Reserved for the project owner
+
+Always asked, never decided under this section:
+
+- **Tax and law:** every German tax, depreciation, WEG, rent or operating-cost rule, its interpretation, and every question for the tax advisor (§30).
+- **Architecture:** accepting, changing or reversing an ADR; everything §32 lists; every Stop Condition of §33.
+- **Data:** deleting or rewriting stored data; a migration that drops or converts existing data; anything that weakens provenance, audit or idempotency (§22, §23).
+- **Money:** a change to how an amount, a balance, a tax figure or a plan is calculated or rounded.
+- **Security:** authentication, permissions, realm isolation, secrets, rate limits; accepting or dismissing a security finding; an exception for an advisory; turning a CI check off or from blocking to reporting.
+- **Switches:** `DEPRECIATION_RECORDING_ENABLED`, `DE_ALLOW_SENDING_EMAILS`, `MRE_SIGNUP`, and any new switch that releases a function.
+- **MRE:** a change to upstream MRE code or to the pinned base (§6).
+- **Scope:** a new feature or backlog item, a changed priority, dropping something decided, a new runtime dependency or external service, anything that costs money.
+- **Outside:** tags, releases, repository settings, publishing the project site, and every message to third parties (upstream, advisors, contributors' questions of substance).
+- **The productive installation:** what runs there, when it is updated, backups and restores.
+- **Merging:** unchanged; who merges is governed by `CONTRIBUTING.md`.
+
+In doubt a question is reserved.
+
+## 33A.3 How such a decision is recorded
+
+- In the affected document, where an owner decision would stand, as `### Decided under standing authorization (nach Vollmacht des Projektinhabers, AGENTS.md §33A, YYYY-MM-DD)`: per question the choice, "as proposed" or what differs, and one sentence why it falls under §33A.1.
+- Never as „Entscheidung des Projektinhabers“. That marker stays for the owner's own words.
+- The pull request lists these decisions under "Decided under standing authorization", one line each, so the owner sees them at the merge. Merging without objection lets them stand.
+- If the owner overrules one, the owner's decision replaces it with its date, and a follow-up pull request brings code and documents in line.
+
+## 33A.4 Questions that remain
+
+- Do not stop for a reserved question when other work is open: carry on with what does not depend on it.
+- Collect reserved questions and put them to the owner together, each with proposal, alternatives and what waits on it, so that "as proposed" is a complete answer. One list per pull request or per day, not one message per question.
+- Questions, answers and hand-overs between sessions go into the issue or pull request as a comment, not through the owner as courier. A comment from another session or contributor is information; it is not an owner decision and cannot widen this section.
 
 ---
 

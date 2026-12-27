@@ -48,6 +48,9 @@ const LEVEL_BY_DETAILS: Readonly<Record<string, (details: Readonly<Record<string
   // §59J rule 5 (Entscheidung des Projektinhabers, 2026-12-22, question 8): informative where the joining owner's purchase
   // part of the asset is recorded (`purchasePartAcquisitionId`), open otherwise, as before.
   ADDITION_OWNER_START_TO_VERIFY: (details) => details['purchasePartAcquisitionId'] === undefined,
+  // §59J amendment (VC-X-147, rule 4; Entscheidung des Projektinhabers, 2026-12-27, Abend): informative while an ACTIVE
+  // confirmation of the Acquisition matches its inputs, open otherwise (none, withdrawn, or `CHANGED`).
+  PURCHASE_PART_TO_VERIFY: (details) => details['confirmation'] !== 'CONFIRMED',
 };
 
 /** Whether a flag as raised (its details intact) is open; a merged flag (details replaced) is judged by its sources. */

@@ -48,6 +48,11 @@ vi.mock('./api/validation.js', async (importOriginal) => {
  * Each route's requests and answers (status, raw text, the command's arguments) are hashed in order; the record keeps
  * the hash, the number of requests, the first and the last answer, so a difference names the route. Instants and today's
  * date are marked. Synthetic values only.
+ *
+ * VC-X-147 (§59J amendment of 2026-12-27, question 1: `movablePartShare` required on a new cost classification) wrote the
+ * entry of `POST …/costs/{costId}/classifications` again, by this walk with the record's candidates; every other entry is
+ * the record of b97f2d7. The candidates hold neither `SHARED` nor `PROPERTY_ONLY`, so the walk now ends on `400`
+ * `movablePartShare REQUIRED`; the accepted bodies are tested in `api/acquisition-cost-classifications.test.ts`.
  */
 const golden = join(dirname(fileURLToPath(import.meta.url)), 'error-answers-golden', 'before-vc-x-65.json');
 const RECORD = process.env['VC_X65_RECORD_BEFORE'] === '1';
@@ -67,7 +72,9 @@ const RECORD = process.env['VC_X65_RECORD_BEFORE'] === '1';
  * way: it differs only in the create and the amend of a depreciation asset, which gained the entry field
  * `confirmedRelease` (its eight paths among `paths`, and those routes' request count and hash). VC-X-138 (§58B Amendment
  * of 2026-12-26) wrote it again the same way: it differs only in `POST /tax-classifications`, which gained the body field
- * `anschaffungsnaheExtension` (among `paths`, and the route's request count and hash).
+ * `anschaffungsnaheExtension` (among `paths`, and the route's request count and hash). VC-X-147 (§59J amendment of
+ * 2026-12-27) wrote it again the same way: it differs only in `POST …/costs/{costId}/classifications`, which gained the
+ * required body field `movablePartShare` (among `paths`, and the route's request count, hash and answers).
  */
 const schemaGolden = join(dirname(fileURLToPath(import.meta.url)), 'error-answers-golden', 'schema-fields-before-vc-x-66.json');
 const RECORD_SCHEMA = process.env['VC_X66_RECORD_BEFORE'] === '1';
@@ -80,10 +87,12 @@ const TENANT = '6512f0c2a1b2c3d4e5f60a61';
  * (#364), tested in `api/rent-reconciliations.test.ts`; §37.8 (#440), tested in `api/rent-month-terms.test.ts`; §37.10
  * (VC-X-97), tested in `api/rent-tenant-history.test.ts`; §37.11 (VC-X-98), tested in `api/mre-properties.test.ts`; §37.12
  * (VC-X-100), tested in `mre-rent-notice-send.e2e.test.ts`; §37.13 (VC-X-103), tested in `api/mre-tenant-lease.test.ts`;
- * §58V amendment of 2026-12-22, rule 7 (VC-X-115), tested in `api/loans.test.ts` and `loan-letting-ended-review.e2e.test.ts`.
- * In inventory order.
+ * §58V amendment of 2026-12-22, rule 7 (VC-X-115), tested in `api/loans.test.ts` and `loan-letting-ended-review.e2e.test.ts`;
+ * §59J amendment of 2026-12-27 (VC-X-147), the purchase-part confirmations, tested in
+ * `api/purchase-part-confirmations.test.ts`. In inventory order.
  */
 const ADDED_SINCE_RECORD = [
+  '/api/v1/acquisitions/:acquisitionId/purchase-part-confirmations',
   '/api/v1/imports',
   '/api/v1/loans/:loanId/reviews/letting-ended',
   '/api/v1/mre-lease-drifts',
@@ -100,9 +109,12 @@ const EXEMPT_BODY = ['/api/v1/imports/bank-transactions'];
  * JSON commands added after both records: §37.11's amend (VC-X-98), tested in `api/mre-properties.test.ts`; §37.12's send
  * (VC-X-100), tested in `mre-rent-notice-send.e2e.test.ts`; §37.13's lease amend (VC-X-103) and drift check, tested
  * in `api/mre-tenant-lease.test.ts`; §37.15's acknowledgement of a returned rent (VC-X-137), tested in
- * `api/body-fields.test.ts` and `rent-chargeback.e2e.test.ts`.
+ * `api/body-fields.test.ts` and `rent-chargeback.e2e.test.ts`; the §59J amendment's confirm and withdraw (VC-X-147),
+ * tested in `api/purchase-part-confirmations.test.ts` and `infrastructure/postgres/purchase-part-confirmation.test.ts`.
  */
 const ADDED_COMMANDS_SINCE_RECORD = [
+  '/api/v1/acquisitions/:acquisitionId/purchase-part-confirmations',
+  '/api/v1/acquisitions/:acquisitionId/purchase-part-confirmations/:confirmationId/withdraw',
   '/api/v1/mre-properties/:mrePropertyId/amend',
   '/api/v1/mre-rent-notices/send',
   '/api/v1/mre-tenants/:mreTenantId/lease/amend',

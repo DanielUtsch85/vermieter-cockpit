@@ -22,6 +22,8 @@ import { REALM } from './api/transactions.test-support.js';
  * Re-recorded for VC-X-126 (api-design.md §16.2, Entscheidung des Projektinhabers, 2026-12-24) on Express 5 with the
  * label kept: every answer gains `cache-control: no-store`, and the four conditional requests on `/api/v1/health` that
  * matched its `ETag` answer `200` with the body instead of `304`; nothing else changed, `/health/live` keeps its `304`.
+ * Re-recorded for VC-X-147 (§59J amendment of 2026-12-27, question 1) the same way, label kept: only the hash of
+ * `…/costs/{costId}/classifications` moved (its `{}` body now also names the required `movablePartShare`); nothing else.
  * Every answer is kept as a line (request, status, every response header but `Date`, the raw body and the commands
  * reached), grouped by section, so a difference names the request. Synthetic values only.
  */
@@ -38,13 +40,17 @@ beforeAll(start);
 afterAll(stop);
 /**
  * Paths added after the record (api-design.md §32.6, #369; §37.7, #364; §37.8, #440; §37.10, VC-X-97; §37.11,
- * VC-X-98; §37.12, VC-X-100; §37.13, VC-X-103; §58V amendment of 2026-12-22, VC-X-115; §37.15, VC-X-137): they did not
+ * VC-X-98; §37.12, VC-X-100; §37.13, VC-X-103; §58V amendment of 2026-12-22, VC-X-115; §37.15, VC-X-137; §59J amendment
+ * of 2026-12-27, VC-X-147): they did not
  * exist on Express 4, so the record cannot hold them; their answers are tested in `api/imports.test.ts`,
  * `api/rent-reconciliations.test.ts`, `api/rent-month-terms.test.ts`, `api/rent-tenant-history.test.ts`,
  * `api/mre-properties.test.ts`, `mre-rent-notice-send.e2e.test.ts`, `api/mre-tenant-lease.test.ts`, `api/loans.test.ts`,
- * `loan-letting-ended-review.e2e.test.ts` and `rent-chargeback.e2e.test.ts`. The counter-check below keeps the list exact.
+ * `loan-letting-ended-review.e2e.test.ts`, `rent-chargeback.e2e.test.ts` and `api/purchase-part-confirmations.test.ts`. The
+ * counter-check below keeps the list exact.
  */
 const ADDED_SINCE_RECORD = [
+  '/api/v1/acquisitions/:acquisitionId/purchase-part-confirmations',
+  '/api/v1/acquisitions/:acquisitionId/purchase-part-confirmations/:confirmationId/withdraw',
   '/api/v1/imports',
   '/api/v1/loans/:loanId/reviews/letting-ended',
   '/api/v1/mre-lease-drifts',
