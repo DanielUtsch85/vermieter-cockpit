@@ -9,7 +9,7 @@ Please read [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) first. **Security problem
 To be transparent about where the code comes from and who decides:
 
 - **Most code is written by coding agents** (Claude), working from the specifications in `docs/` and the operating rules in [`AGENTS.md`](AGENTS.md). Their commits carry the agent as author or co-author.
-- **The project owner decides** scope, domain questions and every merge. Decisions are recorded in the documents they affect, marked „Entscheidung des Projektinhabers“ with a date. Questions the owner has handed to the agents are listed in [`AGENTS.md` §33A](AGENTS.md#33a-standing-authorization-vollmacht); such a decision is marked „nach Vollmacht des Projektinhabers“ and the owner can overrule it.
+- **The project owner decides** scope and domain questions; a pull request is merged after the critical review's „Gut zum Merge“ (see [Review and merge](#review-and-merge)). Decisions are recorded in the documents they affect, marked „Entscheidung des Projektinhabers“ with a date. Questions the owner has handed to the agents are listed in [`AGENTS.md` §33A](AGENTS.md#33a-standing-authorization-vollmacht); such a decision is marked „nach Vollmacht des Projektinhabers“ and the owner can overrule it.
 - **CI is the gate, for agents and people alike.** No change is merged unless build, typecheck, lint, format, file-size limit, the test suites (including database, contract and browser tests) and the pin checks are green; see [Continuous integration](#continuous-integration).
 - **German tax and WEG rules** are researched and, where noted, confirmed by a tax advisor. Who confirmed each point is listed in [`docs/germany/verification-checklist.md`](docs/germany/verification-checklist.md). The software does not give tax advice.
 
@@ -54,7 +54,7 @@ Contributions written with the help of an AI coding agent are welcome under the 
 
 ## Review and merge
 
-- The project owner reviews every pull request ([`.github/CODEOWNERS`](.github/CODEOWNERS)) and merges it once CI is green and the open questions are decided.
+- The project owner reviews every pull request ([`.github/CODEOWNERS`](.github/CODEOWNERS)). A pull request is merged after the critical review's „Gut zum Merge“ on its current head, once CI is green and the open questions are decided; the review checks every decision listed under "Decided under standing authorization" against [`AGENTS.md` §33A](AGENTS.md#33a-standing-authorization-vollmacht), and a reserved question among them blocks the merge.
 - Questions the owner has to decide are asked in the pull request; the answer is recorded in the affected document as „Entscheidung des Projektinhabers“ with its date.
 - Notable changes are listed in [`CHANGELOG.md`](CHANGELOG.md).
 - Versions and tags follow [`docs/development/release.md`](docs/development/release.md). Only the project owner creates tags and releases; a contributor prepares the release pull request.

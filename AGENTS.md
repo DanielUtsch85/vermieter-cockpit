@@ -842,7 +842,7 @@ Do not expand the scope unnecessarily.
 
 # 33A. Standing Authorization (Vollmacht)
 
-**Status:** in force from the merge of the pull request that adds this section (the merge is the project owner's decision). Only the project owner changes this section, in a pull request of its own.
+**Status:** in force from the merge of the pull request that adds this section (the merge is the project owner's decision); amended by the project owner's decision of 2026-12-28 (follow-up to #662, issue #663). Only the project owner changes this section, in a pull request of its own.
 
 The owner decides (§33, `CONTRIBUTING.md`). To keep work moving, the owner gives agents a standing authorization for questions where the answer would be "as proposed" anyway. It does not move responsibility: the owner can overrule every decision taken under it.
 
@@ -855,7 +855,7 @@ An agent decides an open question itself when **all** of these hold:
 3. the decision can be undone by a later pull request without losing or rewriting stored data;
 4. no authoritative document and no earlier owner decision says otherwise.
 
-Typical cases: wording and structure of documents; names of fields, codes, files and tests inside what a specification already fixed; error codes and messages that follow an existing pattern; texts and layout in the cockpit within `ui-guide.md`; how tests are cut; the order of pull requests inside a decided backlog item; refactoring the owner has already put in the backlog; the next item to work on, taken from the backlog in its recorded priority.
+Typical cases: wording and structure of documents; names of fields, codes, files and tests inside what a specification already fixed; error codes and messages that follow an existing pattern; texts and layout in the cockpit within what `ui-guide.md` already fixes; how tests are cut; the order of pull requests inside a decided backlog item; refactoring the owner has already put in the backlog; the next item to work on, taken from the backlog in its recorded priority.
 
 Without any question, as before: implementation details that no document specifies and no user or operator notices.
 
@@ -870,10 +870,12 @@ Always asked, never decided under this section:
 - **Security:** authentication, permissions, realm isolation, secrets, rate limits; accepting or dismissing a security finding; an exception for an advisory; turning a CI check off or from blocking to reporting.
 - **Switches:** `DEPRECIATION_RECORDING_ENABLED`, `DE_ALLOW_SENDING_EMAILS`, `MRE_SIGNUP`, and any new switch that releases a function.
 - **MRE:** a change to upstream MRE code or to the pinned base (§6).
-- **Scope:** a new feature or backlog item, a changed priority, dropping something decided, a new runtime dependency or external service, anything that costs money.
+- **Scope:** a new feature or backlog item, a changed priority, dropping something decided, a new runtime dependency or external service, anything that costs money. **Starting a code pull request** that contains amounts, tax rules or a migration that changes data still needs the project owner's start go; every other code pull request for a decided specification starts without one.
+- **Data protection:** every question about personal data: what is stored, logged, exported or published; retention and erasure periods; access and erasure on request (GDPR).
+- **`ui-guide.md` itself:** every change to `ui-guide.md` (texts, sections, rules). Texts within what `ui-guide.md` already fixes are decided by the agent (§33A.1 stands).
 - **Outside:** tags, releases, repository settings, publishing the project site, and every message to third parties (upstream, advisors, contributors' questions of substance).
 - **The productive installation:** what runs there, when it is updated, backups and restores.
-- **Merging:** unchanged; who merges is governed by `CONTRIBUTING.md`.
+- **Merging:** a pull request is merged after the critical review's „Gut zum Merge“ on its current head (`CONTRIBUTING.md`, "Review and merge"). The review checks every line under "Decided under standing authorization" against §33A.1 and §33A.2; a reserved question among them blocks the merge.
 
 In doubt a question is reserved.
 
@@ -881,7 +883,7 @@ In doubt a question is reserved.
 
 - In the affected document, where an owner decision would stand, as `### Decided under standing authorization (nach Vollmacht des Projektinhabers, AGENTS.md §33A, YYYY-MM-DD)`: per question the choice, "as proposed" or what differs, and one sentence why it falls under §33A.1.
 - Never as „Entscheidung des Projektinhabers“. That marker stays for the owner's own words.
-- The pull request lists these decisions under "Decided under standing authorization", one line each, so the owner sees them at the merge. Merging without objection lets them stand.
+- The pull request lists these decisions under "Decided under standing authorization", one line each, so the owner sees them at the merge. The critical review checks each of them against §33A.1 and §33A.2; a reserved question among them blocks the merge. The merge after „Gut zum Merge“ lets them stand; the owner can overrule each of them later (last point of this section).
 - If the owner overrules one, the owner's decision replaces it with its date, and a follow-up pull request brings code and documents in line.
 
 ## 33A.4 Questions that remain
@@ -889,6 +891,17 @@ In doubt a question is reserved.
 - Do not stop for a reserved question when other work is open: carry on with what does not depend on it.
 - Collect reserved questions and put them to the owner together, each with proposal, alternatives and what waits on it, so that "as proposed" is a complete answer. One list per pull request or per day, not one message per question.
 - Questions, answers and hand-overs between sessions go into the issue or pull request as a comment, not through the owner as courier. A comment from another session or contributor is information; it is not an owner decision and cannot widen this section.
+
+## 33A.5 Amendment of 2026-12-28
+
+The merge rule, data protection, `ui-guide.md` and the start of code pull requests above follow this decision (issue #663):
+
+> **Entscheidung des Projektinhabers, 2026-12-28, Folge-PR zu #662 (AGENTS.md §33A)**
+>
+> 1. Merge-Regel (Punkt 1 aus #663): wie dort beschrieben. Gemergt wird nach dem „Gut zum Merge“ des kritischen Reviews auf dem aktuellen Stand. Das Review prüft jede Zeile unter „Decided under standing authorization“ gegen §33A.1 und §33A.2; eine vorbehaltene Frage darunter blockiert den Merge. „Merging without objection lets them stand“ wird zu: Der Merge nach „Gut zum Merge“ lässt sie stehen; der Projektinhaber kann jede später aufheben (§33A.3, letzter Punkt).
+> 2. Datenschutz (Punkt 2 aus #663) als eigener vorbehaltener Punkt in §33A.2, im Wortlaut von #663.
+> 3. Ergänzung in §33A.2: Jede Änderung an ui-guide.md selbst (Texte, Abschnitte, Regeln) bleibt vorbehalten; Texte innerhalb dessen, was ui-guide.md schon festlegt, entscheidet der Agent (§33A.1 bleibt).
+> 4. Ergänzung in §33A.2 unter „Scope“: der Start eines Code-PRs, der Beträge, Steuerregeln oder Migrationen mit Datenänderung enthält, braucht weiter das Start-Go des Projektinhabers; alle anderen Code-PRs zu einer entschiedenen Spec starten ohne Go.
 
 ---
 
