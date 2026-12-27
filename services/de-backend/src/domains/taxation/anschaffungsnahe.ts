@@ -7,27 +7,15 @@ import {
   divideHalfUp,
   moneyOfCents,
   type BusinessDate,
-  type Money,
-  type RuleRef,
   type RuleRegistry,
   type RuleVersion,
 } from '../../shared/index.js';
-import { NO_RULE_COST_CLASSIFICATION, buildingAcquisitionCost, type BasisCost, type UnclassifiedCost } from '../acquisition/index.js';
-import {
-  NO_HAUSGELD,
-  mergeCostLines,
-  readHausgeld,
-  readRangeOf,
-  type HausgeldInput,
-  type MissingStatement,
-  type UnjudgedLine,
-} from './anschaffungsnahe-hausgeld.js';
-import { costLineSuggested, hausgeldAboveLines, type HausgeldAboveLine } from './anschaffungsnahe-hausgeld-above.js';
-import { withPreWarning, type PreWarningDetails } from './anschaffungsnahe-pre-warning.js';
-import { partInWindow, performedOutside, type Performance } from './performance.js';
+import { NO_RULE_COST_CLASSIFICATION, buildingAcquisitionCost, type BasisCost } from '../acquisition/index.js';
+import { NO_HAUSGELD, mergeCostLines, readHausgeld, readRangeOf, type HausgeldInput } from './anschaffungsnahe-hausgeld.js';
+import { costLineSuggested, hausgeldAboveLines } from './anschaffungsnahe-hausgeld-above.js';
+import { withPreWarning } from './anschaffungsnahe-pre-warning.js';
+import { partInWindow, performedOutside } from './performance.js';
 import { ANSCHAFFUNGSNAHE, type AnschaffungsnaheParameters } from './rules/de-anschaffungsnahe.js';
-import type { TreatmentPart } from './treatment-parts.js';
-import type { Origin, ReviewState, SourceType, TaxCategory, Treatment } from './vocabulary.js';
 
 /**
  * The anschaffungsnahe check per Acquisition (api-design.md §58B, P7-D6, § 6 Abs. 1 Nr. 1a EStG, checklist A2): the
@@ -37,215 +25,36 @@ import type { Origin, ReviewState, SourceType, TaxCategory, Treatment } from './
  * §59F (VC-X-38): it measures the period of performance, never the booking date, and decides by lower and upper bounds.
  */
 
-/** A counting source of the Acquisition's PropertyReference with its current meaning (the classification, else the default). */
-export interface CheckSource {
-  readonly sourceType: SourceType;
-  readonly sourceId: string;
-  readonly sourcePosition: number | null;
-  /** The booking date, the withdrawal's (or assumed) date, the use's date: shown, never the date of the work (§59F). */
-  readonly date: BusinessDate;
-  /** `BOOKING` for a split, else the WEG source's `dateSource`. */
-  readonly dateSource: string;
-  readonly taxYear: number;
-  readonly taxCategory: TaxCategory;
-  readonly treatment: Treatment | null;
-  readonly reviewState: ReviewState;
-  readonly origin: Origin;
-  readonly classificationId: string | null;
-  /** The source's gross amount, unsigned. */
-  readonly grossAmount: Money;
-  readonly direction: 'INFLOW' | 'OUTFLOW';
-  readonly netAmount: Money | null;
-  readonly annuallyRecurring: boolean;
-  readonly anschaffungsnaheAcquisitionId: string | null;
-  /** §59F (VC-X-38): the current classification's period of performance; `null` without one. */
-  readonly performance: Performance | null;
-  /** VC-X-38 Part 2: the current classification's partial treatment (on its anschaffungsnahe link); absent or `null` without. */
-  readonly treatmentParts?: readonly TreatmentPart[] | null;
-  /** The source's own flags carried into the check (an assumed withdrawal date). */
-  readonly sourceFlags: readonly { readonly code: string; readonly details: object }[];
-  /** §58M (VC-X-27): a cost line's statement period and account; `later` for a statement beyond the read range; VC-X-56: `itemized`. */
-  readonly costLine?: { readonly statementPeriod: Range; readonly account: string; readonly later: boolean; readonly itemized: boolean };
-}
-
-export interface CheckAcquisition {
-  readonly id: string;
-  readonly propertyReferenceId: string;
-  readonly status: string;
-  /**
-   * §58K (VC-X-34): the transfer of economic ownership, `economicTransferDate`; `null` without it. Never the contract
-   * date: without it the check is `NOT_COMPUTABLE`, `TRANSFER_DATE_MISSING`.
-   */
-  readonly transferDate: BusinessDate | null;
-  /** §58K: shown in the `TRANSFER_DATE_MISSING` flag, and the first year a check without a window is listed in. */
-  readonly contractDate: BusinessDate;
-  readonly acquiredShare: { readonly numerator: number; readonly denominator: number };
-  readonly purchasePrice: Money;
-}
-
-export interface CheckAllocation {
-  readonly id: string;
-  readonly reviewState: string;
-  readonly totalAllocableAmount: Money;
-  readonly buildingAmount: Money;
-}
-
-export const NOT_COMPUTABLE_REASONS = [
-  // §58K (VC-X-34): no `economicTransferDate`, so no window and no rule version; first, before NO_APPLICABLE_RULE.
-  'TRANSFER_DATE_MISSING',
-  'NO_APPLICABLE_RULE',
-  'ACQUISITION_NOT_CONFIRMED',
-  'NO_ALLOCATION',
-  'ALLOCATION_NOT_CONFIRMED',
-  'NO_BUILDING',
-  // §59D: only while the sum lies between 15 % of the two bounds.
-  'ACQUISITION_COST_UNCLASSIFIED',
-  // §59F: the sum's bounds (by the performance) lie on both sides of 15 %.
-  'PERFORMANCE_IN_WINDOW_UNKNOWN',
-  // §59F: not above by the upper bound, but an undated source lies outside the search range (sources not complete).
-  'SOURCES_OUTSIDE_SEARCH_RANGE',
-] as const;
-export type NotComputableReason = (typeof NOT_COMPUTABLE_REASONS)[number];
-export type CheckStatus = 'NOT_COMPUTABLE' | 'ABOVE_THRESHOLD' | 'NOT_ABOVE_THRESHOLD';
-export type NotFinalReason =
-  /** §58K (VC-X-34): no `economicTransferDate`; nothing but the date clears it. */
-  | 'TRANSFER_DATE_MISSING'
-  | 'GROSS_AMOUNTS'
-  | 'UNCLASSIFIED_SOURCES'
-  | 'WINDOW_OPEN'
-  | 'WEG_HAUSGELD_MAINTENANCE_NOT_COUNTED'
-  /** §58M (M7): a financial year of the read range without its `CONFIRMED` statement, or not ended. */
-  | 'WEG_STATEMENT_MISSING'
-  /** §58M (M6; VC-X-56 item 5): above, with a summed cost line not capitalised on this check. */
-  | 'HAUSGELD_MAINTENANCE_ABOVE_THRESHOLD'
-  /** VC-X-56 (item 6, D3): one of those lines is not itemised, so it is never capitalised. */
-  | 'HAUSGELD_LINE_NOT_ITEMIZED'
-  /** §59F: above, but whether each undated source is anschaffungsnah depends on its dates. */
-  | 'PERFORMANCE_IN_WINDOW_UNKNOWN'
-  /** §59F: an undated source outside the search range: the sources are not complete. */
-  | 'SOURCES_OUTSIDE_SEARCH_RANGE'
-  /** §59D: the outcome holds by the bounds, but `threshold` and `percentOfBasis` wait for the costs' classification. */
-  | 'ACQUISITION_COSTS_UNCLASSIFIED';
-
-export type CheckEntryFlag =
-  | { readonly code: 'VAT_NOT_SEPARATED'; readonly details: { readonly acquisitionId: string } }
-  | {
-      readonly code: 'ANSCHAFFUNGSNAHE_HERSTELLUNGSKOSTEN';
-      readonly details: { readonly acquisitionId: string; readonly final: boolean; readonly rule: RuleRef; readonly paidFromHausgeld?: true };
-    }
-  | { readonly code: 'ANSCHAFFUNGSNAHE_NO_LONGER_ABOVE'; readonly details: { readonly acquisitionId: string } }
-  | { readonly code: string; readonly details: object };
-
-export interface CheckEntry {
-  readonly sourceType: SourceType;
-  readonly sourceId: string;
-  readonly sourcePosition: number | null;
-  readonly date: BusinessDate;
-  readonly taxYear: number;
-  readonly taxCategory: TaxCategory;
-  readonly treatment: Treatment | null;
-  readonly reviewState: ReviewState;
-  readonly origin: Origin;
-  readonly classificationId: string | null;
-  readonly grossAmount: Money;
-  readonly netAmount: Money | null;
-  /** `netAmount`, else the gross amount; signed (an `INFLOW`, a refund, negative). */
-  readonly amountUsed: Money;
-  /** §59F: as stored, or `null`. */
-  readonly performance: Performance | null;
-  /** §59F: the part performed in the window, as bounds (equal when exact); `null` for `excluded` and `unclassified`. */
-  readonly inWindow: { readonly lower: Money; readonly upper: Money } | null;
-  readonly suggestedTreatment: 'CAPITALIZED' | null;
-  /** Why an `excluded` source is left out; `null` in the other lists. */
-  readonly reason: ExcludedReason | null;
-  /**
-   * §59F (the owner's decision 239-8, 2026-11-02): on an `unclassified` entry only, whether its date lies beyond the
-   * search range (within the outer bound); absent in the other lists.
-   */
-  readonly beyondSearchRange?: boolean;
-  /** §58M: on a cost line's entry only, its statement's period and the account as printed. */
-  readonly costLine?: { readonly statementPeriod: Range; readonly account: string };
-  readonly flags: readonly CheckEntryFlag[];
-}
-
-/** `ANNUALLY_RECURRING` (A2); `PERFORMED_OUTSIDE_WINDOW` (§59F): performed wholly outside, whatever its booking date. */
-export type ExcludedReason = 'ANNUALLY_RECURRING' | 'PERFORMED_OUTSIDE_WINDOW';
-
-export type CheckFlag =
-  | { readonly code: 'NOT_FINAL'; readonly details: { readonly reasons: readonly NotFinalReason[]; readonly note?: string } }
-  /** §58M narrows it to the unjudged lines (`lines`); a rule without `hausgeldMaintenance` names the statements only. */
-  | {
-      readonly code: 'WEG_HAUSGELD_MAINTENANCE_NOT_COUNTED';
-      readonly details: { readonly statementIds: readonly string[]; readonly lines?: readonly UnjudgedLine[] };
-    }
-  | { readonly code: 'WEG_STATEMENT_MISSING'; readonly details: { readonly missing: readonly MissingStatement[] } }
-  | { readonly code: 'HAUSGELD_MAINTENANCE_ANSCHAFFUNGSNAH'; readonly details: { readonly lines: readonly HausgeldAboveLine[] } }
-  | { readonly code: 'PARTIAL_ACQUISITION'; readonly details: { readonly acquiredShare: string } }
-  /** §58K (VC-X-34): open; the same code and details as §59A's component reason. */
-  | { readonly code: 'TRANSFER_DATE_MISSING'; readonly details: { readonly contractDate: BusinessDate } }
-  /** §58Y Part B (VC-X-99 P4): informative, never in `review`. */
-  | { readonly code: 'ANSCHAFFUNGSNAHE_APPROACHING_THRESHOLD'; readonly details: PreWarningDetails };
-
-export interface CheckBasis {
-  readonly allocationId: string;
-  readonly allocationReviewState: string;
-  readonly purchasePrice: Money;
-  /** The `ACTIVE` costs without the excluded categories. */
-  readonly acquisitionCosts: Money;
-  readonly totalAllocableAmount: Money;
-  readonly buildingAmount: Money;
-  /** Without the unclassified costs (the lower bound, §59D). */
-  readonly basisAmount: Money;
-  /** §59D: with the unclassified costs (the upper bound); equal to `basisAmount` without any. */
-  readonly basisAmountWithUnclassified: Money;
-  readonly unclassifiedCosts: readonly UnclassifiedCost[];
-}
-
-type Range = { readonly from: BusinessDate; readonly until: BusinessDate };
-
-export interface AnschaffungsnaheCheck {
-  readonly acquisitionId: string;
-  readonly propertyReferenceId: string;
-  readonly acquisitionStatus: string;
-  /** §58K: `economicTransferDate`, else `null` (the check then has no window). */
-  readonly transferDate: BusinessDate | null;
-  /** §58K: the view lists a check without a window in every year from this date's year on; not in the check's DTO. */
-  readonly contractDate: BusinessDate;
-  readonly window: Range | null;
-  /** §59F: where undated sources are summed in the upper bound, and how far undated ones are listed at all. */
-  readonly searchRange: Range | null;
-  readonly outerBound: Range | null;
-  readonly acquiredShare: { readonly numerator: number; readonly denominator: number };
-  readonly rule: RuleRef | null;
-  readonly status: CheckStatus;
-  readonly notComputableReason: NotComputableReason | null;
-  readonly basis: CheckBasis | null;
-  readonly thresholdPercent: number | null;
-  /** basis × percent / 100, exact (up to four places), never rounded; `null` when not computable. */
-  readonly threshold: string | null;
-  /** §59D: the threshold of `basisAmountWithUnclassified`, exact; `null` when equal to `threshold` or not computable. */
-  readonly thresholdWithUnclassified: string | null;
-  /** §59F: the lower bound of the sum (the parts certainly performed in the window). */
-  readonly sum: Money;
-  /** sum × acquiredShare, shown rounded half-up to the cent; the comparison uses the exact fraction. */
-  readonly attributableAmount: Money;
-  /** attributable / basis × 100, rounded half-even to two places (§87), for display only. */
-  readonly percentOfBasis: string | null;
-  /** §59F: the upper bound (with the undated sources of the search range); equal to the lower when nothing is open. */
-  readonly sumUpper: Money;
-  readonly attributableAmountUpper: Money;
-  readonly percentOfBasisUpper: string | null;
-  readonly sources: readonly CheckEntry[];
-  readonly excluded: readonly CheckEntry[];
-  readonly unclassified: readonly CheckEntry[];
-  /** §59F: summed sources without a performance in the search range (in the upper bound only). */
-  readonly undetermined: readonly CheckEntry[];
-  /** §59F: undated sources beyond the search range, within the outer bound: listed, never summed. */
-  readonly outsideSearchRange: readonly CheckEntry[];
-  readonly affectedYears: readonly number[] | null;
-  readonly final: boolean;
-  readonly flags: readonly CheckFlag[];
-}
+export { NOT_COMPUTABLE_REASONS } from './anschaffungsnahe-types.js';
+export type {
+  AnschaffungsnaheCheck,
+  CheckAcquisition,
+  CheckAllocation,
+  CheckBasis,
+  CheckEntry,
+  CheckEntryFlag,
+  CheckFlag,
+  CheckSource,
+  CheckStatus,
+  ExcludedReason,
+  NotComputableReason,
+  NotFinalReason,
+} from './anschaffungsnahe-types.js';
+import type {
+  AnschaffungsnaheCheck,
+  CheckAcquisition,
+  CheckAllocation,
+  CheckBasis,
+  CheckEntry,
+  CheckEntryFlag,
+  CheckFlag,
+  CheckSource,
+  CheckStatus,
+  ExcludedReason,
+  NotComputableReason,
+  NotFinalReason,
+  Range,
+} from './anschaffungsnahe-types.js';
 
 /** The rule applicable on the transfer date, typed. */
 export function anschaffungsnaheRuleOn(registry: RuleRegistry, transferDate: BusinessDate): RuleVersion<AnschaffungsnaheParameters> | undefined {
@@ -325,6 +134,14 @@ export function checkAnschaffungsnahe(
     !s.annuallyRecurring &&
     s.treatment !== null &&
     ((p?.countedTreatments ?? []).includes(s.treatment) || (s.treatment === 'CAPITALIZED' && s.anschaffungsnaheAcquisitionId === acquisition.id));
+  // §58B Amendment of 2026-12-26 (VC-X-138): `CAPITALIZED` without the link or the extension marker, by the rule's parameter.
+  const unlinkedSource = (s: CheckSource) =>
+    p?.unlinkedCapitalized === 'LISTED_UPPER_BOUND_NOT_FINAL' &&
+    erhaltung(s) &&
+    !s.annuallyRecurring &&
+    s.treatment === 'CAPITALIZED' &&
+    s.anschaffungsnaheAcquisitionId === null &&
+    s.anschaffungsnaheExtension !== true;
   const used = (s: CheckSource) => {
     const cents = centsOf(s.netAmount ?? s.grossAmount);
     return s.direction === 'INFLOW' ? -cents : cents;
@@ -337,6 +154,13 @@ export function checkAnschaffungsnahe(
   const performedOut: CheckSource[] = [];
   const recurring: CheckSource[] = [];
   const unclassified: { readonly s: CheckSource; readonly beyond: boolean }[] = [];
+  // VC-X-138: in the upper bound only (a refund in the lower bound only); `bounds` null when listed beyond the search range.
+  const unlinked: { readonly s: CheckSource; readonly bounds: Placed | null }[] = [];
+  const upperOnly = (s: CheckSource, b: { readonly lower: bigint; readonly upper: bigint }): Placed => ({
+    s,
+    lower: b.lower < 0n ? b.lower : 0n,
+    upper: b.upper > 0n ? b.upper : 0n,
+  });
   for (const s of window === null ? [] : mergeCostLines(input.sources, hausgeld?.sources ?? [])) {
     const w = window as Range;
     const overlaps = s.performance !== null && !performedOutside(s.performance, w);
@@ -358,6 +182,13 @@ export function checkAnschaffungsnahe(
       else if (within(outerBound, s.date)) unclassified.push({ s, beyond: true });
     } else if (erhaltung(s) && s.annuallyRecurring) {
       if (overlaps || undatedNear) recurring.push(s);
+    } else if (unlinkedSource(s)) {
+      // VC-X-138 rule 1: placed by its dates as a summed source is.
+      if (s.performance !== null) {
+        if (overlaps) unlinked.push({ s, bounds: upperOnly(s, partInWindow(s.performance, used(s), w)) });
+        else if (within(searchRange, s.date)) performedOut.push(s);
+      } else if (undatedNear) unlinked.push({ s, bounds: upperOnly(s, undatedBounds(used(s))) });
+      else if (within(outerBound, s.date)) unlinked.push({ s, bounds: null });
     } else if (!summedSource(s)) {
       continue;
     } else if (s.performance !== null) {
@@ -370,8 +201,11 @@ export function checkAnschaffungsnahe(
     }
   }
   const placed = [...summed, ...undetermined];
-  const sumCents = placed.reduce((total, x) => total + x.lower, 0n);
-  const sumUpperCents = placed.reduce((total, x) => total + x.upper, 0n);
+  const ownSumCents = placed.reduce((total, x) => total + x.lower, 0n);
+  const ownSumUpperCents = placed.reduce((total, x) => total + x.upper, 0n);
+  const unlinkedBounds = unlinked.flatMap((u) => (u.bounds === null ? [] : [u.bounds]));
+  const sumCents = unlinkedBounds.reduce((total, x) => total + x.lower, ownSumCents);
+  const sumUpperCents = unlinkedBounds.reduce((total, x) => total + x.upper, ownSumUpperCents);
 
   // The building's acquisition cost: the allocation's ratio applied to price + costs (open question 5), rounded once. One
   // function with the AfA schedule (§59A), in the Acquisition domain; the check keeps its own NO_APPLICABLE_RULE in front.
@@ -408,19 +242,27 @@ export function checkAnschaffungsnahe(
   // the dates and the classification; the sum's upper bound not above 15 % of the basis's lower bound is not above (and
   // final only with complete sources); in between the check is not computable. Never decided on a guess.
   const costOpen = cost.reason === 'ACQUISITION_COST_UNCLASSIFIED';
-  const datesOpen = sumCents !== sumUpperCents;
+  // The dates of the summed sources only: an unlinked source is open by its classification, never by its dates (VC-X-138).
+  const datesOpen = ownSumCents !== ownSumUpperCents;
   const basisLeavesOpen = (sum: bigint) => aboveOf(sum, basisCents) && !aboveOf(sum, upperCents);
+  const byBounds = (lower: bigint, upper: bigint): NotComputableReason | null => {
+    if (aboveOf(lower, upperCents)) return null;
+    if (!aboveOf(upper, basisCents)) return outside.length > 0 ? 'SOURCES_OUTSIDE_SEARCH_RANGE' : null;
+    return costOpen && (lower === upper || basisLeavesOpen(lower) || basisLeavesOpen(upper))
+      ? 'ACQUISITION_COST_UNCLASSIFIED'
+      : 'PERFORMANCE_IN_WINDOW_UNKNOWN';
+  };
   let notComputableReason: NotComputableReason | null;
   if (transfer === null) notComputableReason = 'TRANSFER_DATE_MISSING';
   else if (rule === undefined) notComputableReason = 'NO_APPLICABLE_RULE';
   else if (cost.reason !== null && !costOpen) notComputableReason = cost.reason;
-  else if (aboveOf(sumCents, upperCents)) notComputableReason = null;
-  else if (!aboveOf(sumUpperCents, basisCents)) notComputableReason = outside.length > 0 ? 'SOURCES_OUTSIDE_SEARCH_RANGE' : null;
-  else
+  else {
+    const reason = byBounds(sumCents, sumUpperCents);
+    // VC-X-138 rule 3: in between only by the unlinked sources (the summed ones decide alone) → CAPITALIZED_NOT_LINKED;
+    // else the existing reason keeps its place.
     notComputableReason =
-      costOpen && (!datesOpen || basisLeavesOpen(sumCents) || basisLeavesOpen(sumUpperCents))
-        ? 'ACQUISITION_COST_UNCLASSIFIED'
-        : 'PERFORMANCE_IN_WINDOW_UNKNOWN';
+      reason === 'PERFORMANCE_IN_WINDOW_UNKNOWN' && unlinked.length > 0 ? (byBounds(ownSumCents, ownSumUpperCents) ?? 'CAPITALIZED_NOT_LINKED') : reason;
+  }
   const above = notComputableReason === null && aboveOf(sumCents, upperCents);
   const status: CheckStatus = notComputableReason !== null ? 'NOT_COMPUTABLE' : above ? 'ABOVE_THRESHOLD' : 'NOT_ABOVE_THRESHOLD';
 
@@ -450,6 +292,8 @@ export function checkAnschaffungsnahe(
   if (datesOpen && status !== 'NOT_ABOVE_THRESHOLD') reasons.push('PERFORMANCE_IN_WINDOW_UNKNOWN');
   if (outside.length > 0) reasons.push('SOURCES_OUTSIDE_SEARCH_RANGE');
   if (cost.unclassifiedCosts.length > 0) reasons.push('ACQUISITION_COSTS_UNCLASSIFIED');
+  // VC-X-138 rule 5: for every status, until each is linked or marked as an extension.
+  if (unlinked.length > 0) reasons.push('CAPITALIZED_NOT_LINKED');
   const final = reasons.length === 0;
   const ruleRef = rule === undefined ? null : { ruleCode: rule.ruleCode, version: rule.version };
   const w = window ?? { from: acquisition.contractDate, until: acquisition.contractDate };
@@ -457,15 +301,15 @@ export function checkAnschaffungsnahe(
 
   const entry = (
     s: CheckSource,
-    list: 'SUMMED' | 'UNDETERMINED' | 'OUTSIDE' | 'OTHER',
+    list: 'SUMMED' | 'UNDETERMINED' | 'OUTSIDE' | 'UNLINKED' | 'OTHER',
     bounds: Placed | null,
-    reason: ExcludedReason | null = null,
+    reason: ExcludedReason | 'CAPITALIZED_NOT_LINKED' | null = null,
   ): CheckEntry => {
     const flags: CheckEntryFlag[] = [...s.sourceFlags];
     const counted = list === 'SUMMED' || list === 'UNDETERMINED';
     const inWindow = bounds === null ? null : { lower: moneyOfCents(bounds.lower), upper: moneyOfCents(bounds.upper) };
     if (counted && s.netAmount === null) flags.push({ code: 'VAT_NOT_SEPARATED', details: { acquisitionId: acquisition.id } });
-    if (list === 'UNDETERMINED' || (list === 'OUTSIDE' && s.performance === null)) {
+    if (list === 'UNDETERMINED' || ((list === 'OUTSIDE' || list === 'UNLINKED') && s.performance === null)) {
       flags.push({ code: 'PERFORMANCE_DATE_MISSING', details: { date: s.date, dateSource: s.dateSource } });
     }
     const straddles = list === 'SUMMED' && !whollyIn(s);
@@ -563,6 +407,7 @@ export function checkAnschaffungsnahe(
     unclassified: unclassified.map((u) => ({ ...entry(u.s, 'OTHER', null), beyondSearchRange: u.beyond })),
     undetermined: undetermined.map((x) => entry(x.s, 'UNDETERMINED', x)),
     outsideSearchRange: outside.map((s) => entry(s, 'OUTSIDE', null)),
+    unlinkedCapitalized: unlinked.map((u) => entry(u.s, 'UNLINKED', u.bounds, 'CAPITALIZED_NOT_LINKED')),
     affectedYears:
       status === 'ABOVE_THRESHOLD'
         ? [...new Set(sources.filter((e) => e.suggestedTreatment !== null).map((e) => e.taxYear))].sort((a, b) => a - b)

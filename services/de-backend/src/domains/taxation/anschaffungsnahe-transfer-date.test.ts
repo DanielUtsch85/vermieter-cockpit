@@ -112,6 +112,7 @@ describe('the check without economicTransferDate (§58K "The rule")', () => {
       unclassified: [],
       undetermined: [],
       outsideSearchRange: [],
+      unlinkedCapitalized: [],
       affectedYears: null,
       final: false,
       flags: [

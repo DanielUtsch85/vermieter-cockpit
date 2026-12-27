@@ -513,7 +513,11 @@ describe('the anschaffungsnahe check (§58B)', () => {
     expect(result.sources.map((s) => s.sourceId)).toEqual(['a', 'c', 'f']);
     expect(result.sum).toEqual(eur('3700.00'));
     expect(result.unclassified.map((s) => s.sourceId)).toEqual(['e']);
-    expect(result.flags[0]).toMatchObject({ code: 'NOT_FINAL', details: { reasons: ['GROSS_AMOUNTS', 'UNCLASSIFIED_SOURCES'] } });
+    // VC-X-138 (§58B Amendment of 2026-12-26): 'b' is CAPITALIZED without the link, so it is listed, in the upper bound
+    // only, and holds the check open (changed explicitly; before, it was skipped).
+    expect(result.unlinkedCapitalized.map((s) => s.sourceId)).toEqual(['b']);
+    expect(result.sumUpper).toEqual(eur('3900.00'));
+    expect(result.flags[0]).toMatchObject({ code: 'NOT_FINAL', details: { reasons: ['GROSS_AMOUNTS', 'UNCLASSIFIED_SOURCES', 'CAPITALIZED_NOT_LINKED'] } });
   });
 
   it('the window: the transfer day, the third anniversary, not the day before nor after; 29 February ends on 28 February', () => {
