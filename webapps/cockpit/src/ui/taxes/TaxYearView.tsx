@@ -12,6 +12,7 @@ import {
   afaCodesOf,
   BEFORE_AFA_TEXT,
   BEFORE_DEPRECIATION,
+  checkStatusText,
   flagText,
   REVIEW_STATE_TEXTS,
   taxCategoryText,
@@ -46,6 +47,57 @@ export interface ViewNames {
 
 export interface ViewHrefs {
   readonly owner: (ownerPartyId: string) => string;
+  /** Code PR 3 (rule 9): the 15 % check of an Acquisition under „Steuern“. */
+  readonly check?: (acquisitionId: string) => string;
+}
+
+/**
+ * Rule 9 (code PR 3): each Acquisition of the view's `acquisitions` with its status, window and `final` with its reasons
+ * as sent, and the link to its 15 % check (the entry's `href` names the route the check page reads).
+ */
+function Acquisitions({ view, hrefs }: { readonly view: TaxYearDto; readonly hrefs: ViewHrefs }) {
+  return (
+    <Section id="erwerbe" title="15 %-Prüfung je Erwerb">
+      {view.acquisitions.length === 0 ? (
+        <p className="text-muted">keine</p>
+      ) : (
+        <ul aria-label="Erwerbe" className="flex flex-col gap-2">
+          {view.acquisitions.map((a) => (
+            <li key={a.acquisitionId} className="flex flex-col gap-1 rounded-card border border-border bg-surface p-3">
+              <p>
+                Erwerb <IdText id={a.acquisitionId} /> · {checkStatusText(a.status) ?? a.status}
+              </p>
+              <p className="text-label">
+                Zeitraum{' '}
+                {a.window === null ? (
+                  <span className="text-muted">Nicht verfügbar</span>
+                ) : (
+                  <>
+                    <DateText value={a.window.from} /> bis <DateText value={a.window.until} />
+                  </>
+                )}
+              </p>
+              <p className="text-label">
+                {a.final ? 'Keine offenen Punkte nach den Regeln von DE' : 'Vorläufig'}
+                {a.notFinalReasons.length > 0 && (
+                  <>
+                    {': '}
+                    {a.notFinalReasons.map((reason, i) => (
+                      <span key={reason}>
+                        {i > 0 && ', '}
+                        <code className="font-mono">{reason}</code>
+                      </span>
+                    ))}
+                  </>
+                )}
+              </p>
+              {hrefs.check !== undefined && <Link href={hrefs.check(a.acquisitionId)}>Zur 15 %-Prüfung</Link>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
 }
 
 function Section({ id, title, children }: { readonly id: string; readonly title: string; readonly children: ReactNode }) {
@@ -339,6 +391,7 @@ export function TaxYearPage({
         <Section id="nicht-steuerlich" title="Nicht steuerlich">
           <ItemList items={view.notInView.items} realmId={realmId} ownerLevel={ownerLevel} label="Nicht steuerlich" />
         </Section>
+        <Acquisitions view={view} hrefs={hrefs} />
         {!ownerLevel && <Owners view={view} names={names} hrefs={hrefs} />}
         <Rules view={view} />
       </div>

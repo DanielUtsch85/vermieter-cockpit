@@ -65,6 +65,7 @@ import type {
 } from './weg-special-assessments.js';
 import type { acknowledgeBody, acknowledgementDto, confirmBody as createTaxConfirmationBody, confirmationDto } from './tax-statements.js';
 import type { advisorBody, classificationDto, createBody as createTaxClassificationBody, markBody } from './tax-classifications.js';
+import type { checkDto as anschaffungsnaheCheckDto } from './tax-meanings.js';
 import type { taxYearDto } from './tax-years.js';
 import type { amendMrePropertyBody } from './mre-properties.js';
 import type { sendRentNoticeBody } from './mre-rent-notices.js';
@@ -247,6 +248,13 @@ export type CreateTaxConfirmationInputDto = z.input<typeof createTaxConfirmation
  * VC-X-131 code PR 1): the tax-year view at the property or the owner level, exactly as the route answers it.
  */
 export type TaxYearDto = Wire<ReturnType<typeof taxYearDto>>;
+
+/**
+ * The 15 % check of an Acquisition as `GET /acquisitions/{acquisitionId}/anschaffungsnahe-herstellungskosten` answers it
+ * (taxation.md §58B, §58M, §59F; the amendment of 2026-12-26, VC-X-138: `unlinkedCapitalized`; the cockpit's area
+ * „Steuern“, VC-X-131 code PR 3, rule 9).
+ */
+export type AnschaffungsnaheCheckDto = Wire<ReturnType<typeof anschaffungsnaheCheckDto>>;
 
 /**
  * A tax classification as `GET /tax-classifications/{id}`, the history `GET /tax-classifications?sourceType=&sourceId=`

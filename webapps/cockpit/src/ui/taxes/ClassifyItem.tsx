@@ -18,6 +18,9 @@ import { reviewStateText, TAX_CATEGORY_CODES, taxCategoryText, TREATMENT_CODES, 
 import { taxRefusalText, useTaxCommands, type TaxCommands } from './tax-commands';
 import type { TaxYearItemDto } from './TaxItems';
 
+/** What classifying reads of an item: a view's item or, since code PR 3, an entry of the 15 % check (rule 9). */
+export type ClassifiableItem = Pick<TaxYearItemDto, 'sourceType' | 'sourceId' | 'sourcePosition' | 'classificationId' | 'taxCategory' | 'treatment'>;
+
 /**
  * Classifying an item (taxation.md amendment of 2026-12-25, VC-X-131 rule 7, decided question 5): the current
  * classification read by `GET /tax-classifications/{id}` (its `ETag` is the `If-Match` of the review steps), the
@@ -56,11 +59,11 @@ const dayOf = (moment: string | null) => {
   return Number.isNaN(time) ? 'unbekannt' : berlinDay.format(time);
 };
 
-const sourceOf = (item: TaxYearItemDto): TaxSource => ({ sourceType: item.sourceType, sourceId: item.sourceId, sourcePosition: item.sourcePosition });
+const sourceOf = (item: ClassifiableItem): TaxSource => ({ sourceType: item.sourceType, sourceId: item.sourceId, sourcePosition: item.sourcePosition });
 const idOf = (source: TaxSource) => `einordnen-${source.sourceId}-${source.sourcePosition ?? 0}`;
 
 /** „Einordnen“ below an item: opens the panel in place; without the view's commands nothing is shown. */
-export function ClassifyItem({ item }: { readonly item: TaxYearItemDto }) {
+export function ClassifyItem({ item }: { readonly item: ClassifiableItem }) {
   const commands = useTaxCommands();
   const [open, setOpen] = useState(false);
   if (commands === undefined) return null;
@@ -76,7 +79,7 @@ export function ClassifyItem({ item }: { readonly item: TaxYearItemDto }) {
   return <Panel item={item} commands={commands} onClose={() => setOpen(false)} />;
 }
 
-function Panel({ item, commands, onClose }: { readonly item: TaxYearItemDto; readonly commands: TaxCommands; readonly onClose: () => void }) {
+function Panel({ item, commands, onClose }: { readonly item: ClassifiableItem; readonly commands: TaxCommands; readonly onClose: () => void }) {
   const source = sourceOf(item);
   const id = idOf(source);
   const classificationId = item.classificationId;
@@ -182,7 +185,7 @@ interface Draft {
 }
 
 /** The body of „Neu einordnen“ from the draft, or the problems that keep „Weiter“ from opening the Rückfrage. */
-function bodyOf(item: TaxYearItemDto, draft: Draft, supersedes: string | null): { body?: CreateTaxClassificationInputDto; problems: string[] } {
+function bodyOf(item: ClassifiableItem, draft: Draft, supersedes: string | null): { body?: CreateTaxClassificationInputDto; problems: string[] } {
   const problems: string[] = [];
   const taxYear = takesTaxYear(item.sourceType) ? readYear(draft.taxYear) : { year: null };
   const refundOfYear = takesRefundYear(item.sourceType) ? readYear(draft.refundOfYear) : { year: null };
@@ -222,7 +225,7 @@ const yearDraft = (year: number | null | undefined) => (year === null || year ==
  * The draft of „Neu einordnen“: with a current classification its values (§56 replaces it whole, so a field left out
  * would be lost silently; review of #614, K1), else the item's line and treatment.
  */
-function draftOf(item: TaxYearItemDto, previous: TaxClassificationDto | null): Draft {
+function draftOf(item: ClassifiableItem, previous: TaxClassificationDto | null): Draft {
   if (previous === null) {
     return {
       taxCategory: item.taxCategory,
@@ -247,7 +250,7 @@ function draftOf(item: TaxYearItemDto, previous: TaxClassificationDto | null): D
 
 /** „Neu einordnen“: a new classification replacing the current one whole (§56), one `Idempotency-Key` per intent. */
 function CreateForm(props: {
-  readonly item: TaxYearItemDto;
+  readonly item: ClassifiableItem;
   readonly commands: TaxCommands;
   readonly previous: TaxClassificationDto | null;
   readonly id: string;

@@ -26,6 +26,7 @@ import {
   useTaxCommands,
   type TaxCommands,
 } from './tax-commands';
+import { changeKindText } from './tax-labels';
 import type { TaxFlagDto } from './TaxItems';
 
 /**
@@ -103,6 +104,18 @@ const movedText = (moved: MovedItem) =>
     ? `Anteil von ${partText(moved.partBefore)} auf ${partText(moved.partAfter)}`
     : `von ${yearText(moved.yearBefore)} nach ${yearText(moved.yearAfter)}`;
 
+/** A change's kind in German words with its code (code PR 3), else its code alone. */
+function KindText({ kind }: { readonly kind: string }) {
+  const words = changeKindText(kind);
+  return words === undefined ? (
+    <code className="font-mono">{kind}</code>
+  ) : (
+    <>
+      {words} <code className="font-mono text-label text-muted">({kind})</code>
+    </>
+  );
+}
+
 /** An acknowledgeable year flag: its code with „Hinweis von DE“ (rule 6), then each change. */
 export function ChangeFlag({ flag, entries }: { readonly flag: TaxFlagDto; readonly entries: readonly ChangeEntry[] }) {
   const commands = useTaxCommands();
@@ -115,7 +128,7 @@ export function ChangeFlag({ flag, entries }: { readonly flag: TaxFlagDto; reado
         {entries.map((entry) => (
           <li key={`${entry.auditRecordId}-${entry.kind ?? ''}`} className="rounded-card border border-border bg-surface p-3">
             <p>
-              Art <code className="font-mono">{entry.kind ?? flag.code}</code>, aufgezeichnet am {dayOf(entry.amendedAt ?? entry.recordedAt ?? entry.alignedAt)}
+              Art <KindText kind={entry.kind ?? flag.code} />, aufgezeichnet am {dayOf(entry.amendedAt ?? entry.recordedAt ?? entry.alignedAt)}
             </p>
             {(entry.items ?? []).length === 0 ? (
               <p className="text-label text-muted">verschiebt keinen Posten</p>
@@ -283,7 +296,7 @@ function ListPart({ commands }: { readonly commands: TaxCommands }) {
       {list.data.map((a) => (
         <li key={a.acknowledgementId} className="rounded-card border border-border bg-surface p-3">
           <p>
-            Art <code className="font-mono">{a.change.kind}</code>
+            Art <KindText kind={a.change.kind} />
             {`, zur Kenntnis genommen am ${dayOf(a.acknowledgedAt)}: ${a.reason}`}
           </p>
           {a.status === 'ACTIVE' ? (

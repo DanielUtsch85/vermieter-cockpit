@@ -3623,7 +3623,7 @@ Code pull request after the owner's go of 2026-12-20 („Go für den Code-PR zu 
 
 # 59J. A Purchase-Price Share for a Movable Asset at Acquisition (VC-X-114, implemented: migration 0086)
 
-**Status:** **implemented** (VC-X-114; the project owner's go of 2026-12-22, „Go für den Code-PR VC-X-114“; below, "As implemented (VC-X-114)", with migration 0086). The eight open questions are the project owner's decisions of 2026-12-22 (below, "Decided"): 1 and 3–8 as proposed, 2 differing in its sub-question (the remaining useful life in **months**). Productive AfA recording stays **disabled** (`DEPRECIATION_RECORDING_ENABLED` `false`, §60), **stage 3 stays locked**, and a run with a purchase part is refused until a spec of its own (As implemented 9; decided on the code PR, 2026-12-22, below; backlog VC-X-119). The code PR moved the two pins the decision names (`DE_AFA_MOVABLE_LINEAR@1` in place, `DE_RECORDING_STAGES@2` new); no switch moved.
+**Amendment of 2026-12-27 (VC-X-147, G4): decided** (Entscheidung des Projektinhabers, 2026-12-27, Abend; at the end of this section): incidental costs per kind shared or property-only, and `PURCHASE_PART_TO_VERIFY` ended per Acquisition by a confirmation. **Status:** **implemented** (VC-X-114; the project owner's go of 2026-12-22, „Go für den Code-PR VC-X-114“; below, "As implemented (VC-X-114)", with migration 0086). The eight open questions are the project owner's decisions of 2026-12-22 (below, "Decided"): 1 and 3–8 as proposed, 2 differing in its sub-question (the remaining useful life in **months**). Productive AfA recording stays **disabled** (`DEPRECIATION_RECORDING_ENABLED` `false`, §60), **stage 3 stays locked**, and a run with a purchase part is refused until a spec of its own (As implemented 9; decided on the code PR, 2026-12-22, below; backlog VC-X-119). The code PR moved the two pins the decision names (`DE_AFA_MOVABLE_LINEAR@1` in place, `DE_RECORDING_STAGES@2` new); no switch moved.
 
 **Why:** S-F1 of the tax research of 2026-12-22, **mündlich bestätigt durch den Steuerberater zum Dokument mit Prüfsumme `36ed073f…05f4`, laut Projektinhaber am 22.12.2026** ([`steuerrecherche-2026-12-22-abgleich.md`](../../germany/steuerrecherche-2026-12-22-abgleich.md), S-F1): a buyer who acquires a share of a property with an existing movable asset (the case of the research: a fitted kitchen, an Einbauküche, B8) has an acquisition cost of their own for that share of the asset. It belongs **exactly once** in an AfA of the asset of their own, over its **remaining useful life**, and **not** in the building basis (§ 7 Abs. 1 EStG; R 7.4 Abs. 9 S. 3 EStR for the start month). DE records no such share today (§59H "As implemented (VC-X-101)" 10): the price goes wholly into land and building (§27.3), so the building basis is too high by that share and the asset is missing from the buyer's AfA. `ADDITION_OWNER_START_TO_VERIFY` stays open until this is built.
 
@@ -3786,6 +3786,148 @@ Paths relative to `services/de-backend/src/`. Productive AfA recording stays **d
 > 3. **`PURCHASE_PART_OWNERS_UNKNOWN` als offener Grund, wenn die Käuferanteile nicht zum erworbenen Anteil aufsummieren:** behalten, offen, nicht informativ. Ein Anteil ohne eindeutige Eigentümer rechnet nicht stillschweigend weiter. In „As implemented“ festhalten, wodurch er verschwindet: die fehlenden Eigentumszeilen zum Erwerb.
 
 Worked in: 1 in "As implemented" 9, backlog VC-X-119 and the stage-3 checklist of `freigabe-afa-erfassung.md`; 2 in rule 3 and "As implemented" 10 (a); 3 in "As implemented" 10 (b).
+
+### Amendment of 2026-12-27: incidental costs per kind, and the confirmation per Acquisition (VC-X-147, G4, decided; migration: the next free number at implementation)
+
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-27, Abend; "Decided" at the end of this section): questions 1–5 as proposed. The start go for the code PR is given and takes effect after the merge of this spec and after the code PRs of G1 and G7 (order: G1, then G7, then G4). Productive AfA recording stays **disabled**, **stage 3 stays locked**, and AfA stages 2 and 3 stay locked (the owner, 2026-12-27). Recording a run with a purchase part stays refused (`PURCHASE_PART_NOT_RECORDABLE`, VC-X-119). No cockpit code: AfA UI code needs the owner's go of its own, so this is API and backend only.
+
+**What it amends:**
+- **Rule 2 and rule 3 (basis).** Today every cost in the basis is spread over land, building and the movable parts by the price quota. Each Acquisition cost now says whether it is **shared** (spread as today) or **directly attributed** to land and building, which never reaches a movable part.
+- **Rule 6 (`PURCHASE_PART_TO_VERIFY`).** It ends **per Acquisition** by a recorded confirmation of the user, instead of standing until an advisor's answer that has now been given (G4).
+- **`DE_AFA_MOVABLE_LINEAR@1`:** its `purchasePart` parameter gains the cost rule (open question 4).
+
+**Unchanged guarantees:**
+- **Figures:** every figure of an Acquisition **without** movable parts, byte for byte. With no movable part, shared and direct costs both land wholly on land and building, so `buildingAcquisitionCost` gives the same number.
+- **Default:** every existing cost classification reads as `SHARED`, which is today's rule, so every existing purchase part keeps its basis.
+- **Rule 4 (remaining useful life):** an own statement in months with evidence (decided question 2 of 2026-12-22; G4b confirms it as a method).
+- **Rule 3's start month:** the month of `economicTransferDate` (G4c confirms it).
+- **Other guarantees:** §58T's comparison; the stages (`DE_RECORDING_STAGES@2`); Realm isolation; `ui-guide.md` untouched.
+
+#### The decided basis (verbatim)
+
+Entscheidung des Projektinhabers, 2026-12-27 (Ergänzung): Fachbestätigung zur Steuerrecherche vom 27.12.2026:
+
+> 7. G4, Spec §59J: Nebenkosten je Kostenart „gemeinsam“ oder „direkt zugeordnet“; nur gemeinsame nach der Quote auf den beweglichen Anteil; PURCHASE_PART_TO_VERIFY je Erwerb durch Bestätigung des Nutzers erledigt. Nach 5 und 6.
+
+#### The legal basis (confirmed)
+
+Tax research of 2026-12-27, S-G4 (`docs/germany/steuerrecherche-2026-12-27.md`). The tax advisor confirmed it orally to the document with checksum `e2fa3171…a32e95`, according to the project owner on 2026-12-27, without deviation (`beratungsfragen.md` §12).
+- **G4a, Einzelfall:** directly attributable incidental costs follow their own asset; only genuinely shared costs are split, and the price quota is plausible for them. Financing costs are set aside beforehand.
+  - Example (invented): 20,000 € of costs, of which 12,000 € concern only land and building and 8,000 € are shared, on a kitchen part of 6,000 € of 200,000 €. The kitchen bears 240 € (not 600 €), and land and building bear 194,000 + 12,000 + 7,760 = 213,760 €.
+- **G4b, trifft zu:** a documented own estimate in months as the method; 54 months is an individual case.
+- **G4c, trifft zu:** the start in the month of acquisition (§ 7 Abs. 1 Satz 4 EStG).
+- **Consequence named by the research:** `PURCHASE_PART_TO_VERIFY` ends only after the price assignment, the cost split and the remaining life have been checked per Acquisition. The confirmed state carries into the following years, and a change re-opens the dependent years.
+
+#### As the code stands (main 1d600ba; paths relative to `services/de-backend/src/`)
+
+- **The basis formulas:** `domains/acquisition/building-cost.ts` (`buildingAcquisitionCost`). The building basis is (price + Σ costs in the basis) × `buildingAmount` / `totalAllocableAmount`, rounded half-up once. `domains/depreciation/purchase-part.ts` computes the part's basis the same way with the part's `amount`. A cost is in the basis by its classification's parts and their purposes (`treatCost`, `basisPurposes`). Financing costs are already outside twice: as the category `FINANCING_RELATED` (`excludedCostCategories`) and as the purpose `FINANCING` (only `OWNERSHIP_TRANSFER` is a `basisPurposes` entry).
+- **The cost categories:** `domains/acquisition/cost.ts`, `COST_CATEGORIES`: `REAL_ESTATE_TRANSFER_TAX`, `NOTARY`, `LAND_REGISTRY`, `BROKER`, `FINANCING_RELATED`, `OTHER`. A cost's classification (§27.2, `cost-classification.ts`) is superseded, never edited, and carries parts with purposes and a review state.
+- **The flag:** `PURCHASE_PART_TO_VERIFY` (open) stands on every year of a purchase part (`purchase-part.ts`). Nothing ends it.
+
+#### The rule (proposal)
+
+1. **Each cost classification says how the cost relates to movable parts.** The new field is `movablePartShare`:
+   - `SHARED`: spread by the price quota over land, building and every movable part, as today.
+   - `PROPERTY_ONLY`: attributed directly to land and building, so no movable part bears any of it.
+
+   The field is required on a new classification and is stored and frozen with it (open question 1). Existing classifications read as `SHARED` (no backfill of a value: the column's default, documented). It concerns only the parts in the basis; a part outside the basis (financing, by purpose) is in no basis, as today.
+2. **The bases.** For an allocation with total `T`, land `L`, building `B` and movable parts `Kᵢ` (`L + B + ΣKᵢ = T`), shared costs in the basis `S`, property-only costs in the basis `D`, and price `P`:
+   - **movable part i:** `(P + S) × Kᵢ / T`, rounded half-up once;
+   - **building:** `(P + S) × B / T + D × B / (L + B)`, the exact sum rounded half-up once.
+
+   Without movable parts `L + B = T`, so the building is `(P + S + D) × B / T`, which is today's number byte for byte. The 15 % check (§58B) reads the same building basis and moves with it. Land is never computed (as today).
+3. **A cost directly for the movable part** (for example a separate invoice for the kitchen's assessment): open question 2.
+4. **The confirmation per Acquisition** (the owner's decision: „je Erwerb durch Bestätigung des Nutzers erledigt“).
+   - **Route:** `POST /api/v1/acquisitions/{acquisitionId}/purchase-part-confirmations`, body `{ allocationId, reason? }`.
+   - **What it records:** the user confirms, for that Acquisition, the three points G4 names: the price assignment of its movable parts, the cost split of rule 1, and each part's remaining useful life.
+   - **Stored:** the allocation id and a **fingerprint** over what was confirmed. That is the allocation's movable parts (asset, amount, months, basis text) and the current classification id and `movablePartShare` of every cost of the Acquisition.
+   - **Effect:** while an `ACTIVE` confirmation's fingerprint equals the current one, `PURCHASE_PART_TO_VERIFY` on that Acquisition's parts is informative, for every year (the research: „den bestätigten Stand in den Folgejahren übernehmen“).
+   - **Lapse:** a superseded allocation or cost classification changes the fingerprint. The flag is open again and names the reason, `details.confirmation: "CHANGED"` (the research: „bei einer Änderung die abhängigen Jahre erneut prüfen“).
+   - **Answers and audit:** `409 NO_MOVABLE_PARTS` without parts; `409 CURRENT_ALLOCATION_CHANGED` when `allocationId` is not the current one. Withdraw as §58E. AuditRecords `PURCHASE_PART_CONFIRMED` and `…_WITHDRAWN`. Idempotency and the Realm as in §58E.
+5. **Who may confirm:** any user of the Realm (the owner's decision says „des Nutzers“). There is no advisor role and no review state of its own. This differs from an `ADVISOR_CONFIRMED` allocation (§27.3), which the confirmation neither needs nor changes.
+6. **`DE_AFA_MOVABLE_LINEAR@1`:** the parameter `purchasePart` gains `costs: 'SHARED_BY_QUOTA_PROPERTY_ONLY_EXCLUDED'` and `toVerify: 'CONFIRMED_PER_ACQUISITION'`, in place or as a new version (open question 4).
+7. **The other flags** of §59J are unchanged: `PURCHASE_PART_LIFE_EXCEEDS_ASSET`, `PURCHASE_PART_ASSET_VOID`, `PURCHASE_PART_OWNERS_UNKNOWN`, and `ADDITION_OWNER_START_TO_VERIFY` informative with a part. A confirmation never clears an open flag other than `PURCHASE_PART_TO_VERIFY`.
+
+#### Edge cases (proposal)
+
+1. **G4a's second case to the cent:** price 200,000.00, a kitchen part of 6,000.00, costs of 12,000.00 `PROPERTY_ONLY` and 8,000.00 `SHARED`. The part's basis is 6,240.00. Land and building together are 213,760.00, and the building's share follows `B`. The AfA from July to December over 54 months is 693.33.
+2. **All costs `SHARED`:** the part is 6,600.00 and the AfA 733.33, as the rule computes today.
+3. **No movable part:** the building basis is byte for byte today's, whatever `movablePartShare` says.
+4. **A cost split into parts by purpose** (some in the basis, some not): `movablePartShare` applies to its parts in the basis only.
+5. **A confirmation, then a superseded allocation with another amount:** the flag is open again (`CHANGED`). A new confirmation is needed.
+6. **A confirmation, then a cost classification superseded with the same `movablePartShare`:** the classification id is in the fingerprint, so the flag is open again, as every change re-opens (open question 3).
+7. **Two Acquisitions with parts on one asset** (§59J edge case 3): each is confirmed on its own.
+8. **A withdrawn confirmation:** the flag is open again.
+
+#### Effect on existing clients and tests
+
+- **Body:** additive. The cost classification gains a required field for new writes (open question 1). Today no client writes a cost classification: the cockpit calls `POST …/costs/{costId}/classifications` nowhere (its cost form sends category, amount, date, counterparty, sources and notes), and the Erwerbe area does not show a cost's classification (`acquisition.md`, VC-X-128, deviation h). So only API callers and tests send the field, and the cockpit needs no change. Showing or entering the classification in the cockpit is a later decision of its own (with a `ui-guide.md` go).
+- **New route and answers:** the confirmation route, its two error codes, the inventory and `architecture.test.ts`.
+- **Tests:** no figure of an existing test moves (all `SHARED`). ACC8 is checked in the code PR.
+
+#### Tests the implementation needs
+
+- **Domain:** the bases of rule 2 with edge cases 1–4, to the cent and with the sum against the price plus costs.
+- **The purchase part:** edge cases 1 and 2 through the schedule.
+- **The confirmation:**
+  - the fingerprint is stable over order, and moves for every input of rule 4;
+  - the flag is informative while it matches, open on `CHANGED`, open after a withdrawal (edge cases 5, 6 and 8);
+  - per Acquisition (edge case 7).
+- **Schema, past the repository:** the new column, its default and CHECK; the confirmation table's insert and frozen guards, with counter-checks; `down` and `up`.
+- **API:** the body field, the confirmation route's answers, `404` in another Realm.
+- **`frozen-rules.test.ts`:** the pin with a comment and a counter-check (or the new version's pin).
+
+#### Mutations (each alone must turn a test red)
+
+1. `PROPERTY_ONLY` costs spread onto the part.
+2. `PROPERTY_ONLY` costs spread by `B / T` instead of `B / (L + B)`.
+3. The building basis changed for an allocation without parts.
+4. The confirmation not in the flag's level (always open).
+5. The fingerprint without the cost classifications.
+6. A confirmation of another Acquisition clearing the flag.
+7. A withdrawn confirmation still counted.
+
+#### Migration
+
+The next free number at implementation:
+- `acquisition_cost_classification.movable_part_share text NOT NULL DEFAULT 'SHARED' CHECK (IN ('SHARED','PROPERTY_ONLY'))`, frozen with the classification;
+- the table `acquisition_purchase_part_confirmation` (Realm-scoped; composite keys to the Acquisition and the allocation; `fingerprint`; `status` `ACTIVE`/`WITHDRAWN`; insert and frozen guards as §58E's);
+- `down` refuses while a classification is `PROPERTY_ONLY` or a confirmation exists.
+
+#### Release note
+
+„Erwerbsnebenkosten lassen sich je Kosten als „gemeinsam“ (auf Boden, Gebäude und bewegliche Anteile nach Kaufpreisquote) oder „direkt zugeordnet“ (nur Boden und Gebäude) einordnen. Der offene Punkt „Kaufpreisanteil zu prüfen“ endet je Erwerb mit einer Bestätigung und öffnet sich wieder, wenn sich Aufteilung oder Kosten ändern.“
+
+#### Open questions (for the owner)
+
+1. **Where „je Kostenart“ is set, and its default.**
+   - **Proposal:** on each cost's classification (§27.2), required for new classifications, read as `SHARED` for existing ones. A cost is classified per Acquisition anyway, and two Acquisitions can differ (G4a: Grunderwerbsteuer is direct only where the kitchen was taken out of its base).
+   - **Alternative (a):** a fixed rule per category, for example `REAL_ESTATE_TRANSFER_TAX` property-only and the rest shared, with no input. Simpler, but wrong where the facts differ.
+   - **Alternative (b):** optional with `SHARED` as default. Nobody is asked for the kind, and a property-only cost entered without it would be spread onto the part unnoticed. (No client needs a change either way: today only the API writes a classification.)
+2. **A cost directly for a movable part.**
+   - **Proposal:** not in this step. The decision names two values, and such a cost is rare; a third value `MOVABLE_PART_ONLY` with an asset reference would follow with its own spec.
+   - **Alternative:** a third value now, naming the asset (`depreciationAssetId` of a part of the same allocation).
+3. **What a change re-opens.**
+   - **Proposal:** every change of an input (rule 4's fingerprint, edge case 6). It is simple and cautious.
+   - **Alternative:** only changes of amounts or `movablePartShare` (a fingerprint over values, not ids). Fewer re-confirmations, but a re-classification with other purposes would slip through unless the purposes are in it too.
+4. **`DE_AFA_MOVABLE_LINEAR@1` in place or a new version.**
+   - **Proposal:** in place, with the pin moved explicitly and the hash before in the comment, as VC-X-114 did. The AfA freeze point (the first productive enablement of recording) has not been reached, and no year has been recorded.
+   - **Alternative:** `@2` from a date, with `@1` keeping all costs shared. Only useful if a recorded version existed, and none can (recording disabled; `PURCHASE_PART_NOT_RECORDABLE`).
+5. **The confirmation's place in the cockpit.**
+   - **Proposal:** none now. AfA UI code needs the owner's go, and the route is reachable by the API only, as other AfA commands are today.
+   - **Alternative:** a button in the Erwerbe area. That is AfA UI code and needs the owner's go and a ui-guide line.
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-27, Abend)
+
+The owner's words (verbatim):
+
+„== 3. #650, G4-Spec (VC-X-147): Merge frei ==
+1 bis 5 wie vorgeschlagen: je Kostenposition, Pflicht bei neuen, bestehende „gemeinsam“; kein dritter Wert; jede Eingabeänderung öffnet wieder; DE_AFA_MOVABLE_LINEAR@1 in place mit ausdrücklich bewegter Prüfsumme; kein Knopf im Cockpit.“
+
+„== Start-Gos für die Code-PRs, je nach Merge der Spec ==
+G1 (VC-X-146), dann G7 (VC-X-24 Teil 2), dann G4 (VC-X-147). G1 und G7 vor dem Go-live. Der erste PR zu B7 hat sein Go und läuft dazwischen, wie es passt.“
+
+Per question, each **as proposed:** 1. `movablePartShare` on each cost's classification, required for new ones, existing ones read as `SHARED`; 2. no third value; 3. every change of an input re-opens the confirmation; 4. `DE_AFA_MOVABLE_LINEAR@1` in place, the pin moved explicitly with the hash before in the comment; 5. no button in the cockpit (the route is reachable by the API only).
 
 ---
 

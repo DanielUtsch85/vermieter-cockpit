@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { envelope, json } from '../../api/fetch.test-support';
-import { AREAS, MENU_AREAS, parseRoute, taxYearPath } from '../../routing';
+import { AREAS, MENU_AREAS, parseRoute, taxCheckPath, taxYearPath } from '../../routing';
 import { loadTaxFixtures, NORA, PROPERTY, view, YEAR, type TaxFixtures } from '../../taxes/fixtures.test-support';
 import { REALM_A } from '../../transactions/fixtures.test-support';
 import { settle } from '../financing/financing.test-support';
@@ -27,18 +27,24 @@ afterEach(cleanup);
 const viewCalls = (calls: readonly { url: string }[]) => calls.filter((c) => c.url.includes('/tax-years/'));
 
 describe('the paths (rule 1, test 5)', () => {
-  it('`/steuern` is the choice, `/steuern/{id}/{year}` the view; a malformed id, a year outside 2000–2100 or another segment is not found', () => {
-    // After „Erwerbe“, without a menu entry until code PR 3 (decided question 2).
+  it('`/steuern` is the choice, `/steuern/{id}/{year}` the view, `/steuern/erwerbe/{id}` the 15 % check; a malformed id, a year outside 2000–2100 or another segment is not found', () => {
+    // After „Erwerbe“, with its menu entry since code PR 3 (decided question 2).
     expect(AREAS.at(-1)).toBe(steuern);
     expect(AREAS.at(-2)?.id).toBe('erwerbe');
     expect(steuern?.label).toBe('Steuern');
-    expect(steuern?.menu).toBe(false);
-    expect(MENU_AREAS.some((a) => a.id === 'steuern')).toBe(false);
+    expect(steuern?.menu).toBeUndefined();
+    expect(MENU_AREAS.at(-1)).toBe(steuern);
+    expect(steuern?.available).toBe(
+      'Steuerjahressicht je Objekt und Eigentümer lesen, Posten einordnen, Änderungen zur Kenntnis nehmen und die 15 %-Prüfung je Erwerb, ohne AfA',
+    );
     const base = `/cockpit/r/${REALM_A}/steuern`;
     expect(parseRoute(base)).toMatchObject({ kind: 'area', area: steuern });
     expect(parseRoute(`${base}/${PROPERTY.toUpperCase()}/2025`)).toMatchObject({ kind: 'area', taxPropertyId: PROPERTY, taxYear: 2025 });
     expect(parseRoute(`${base}/${PROPERTY}/2000`)).toMatchObject({ taxYear: 2000 });
     expect(parseRoute(`${base}/${PROPERTY}/2100`)).toMatchObject({ taxYear: 2100 });
+    // Code PR 3 (rule 9): the 15 % check, its id lower-cased; never a year with it.
+    expect(parseRoute(`${base}/erwerbe/${PROPERTY.toUpperCase()}`)).toEqual({ kind: 'area', realmId: REALM_A, area: steuern, taxAcquisitionId: PROPERTY });
+    expect(taxCheckPath(REALM_A, PROPERTY)).toBe(`${base}/erwerbe/${PROPERTY}`);
     for (const bad of [
       `${base}/kein-objekt/2025`,
       `${base}/${PROPERTY}/1999`,
@@ -47,8 +53,9 @@ describe('the paths (rule 1, test 5)', () => {
       `${base}/${PROPERTY}/02025`,
       `${base}/${PROPERTY}`,
       `${base}/${PROPERTY}/2025/mehr`,
-      // The 15 % check comes with code PR 3.
-      `${base}/erwerbe/${PROPERTY}`,
+      `${base}/erwerbe`,
+      `${base}/erwerbe/abc`,
+      `${base}/erwerbe/${PROPERTY}/2025`,
     ]) {
       expect(parseRoute(bad), bad).toEqual({ kind: 'notFound' });
     }
