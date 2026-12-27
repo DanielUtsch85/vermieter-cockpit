@@ -77,6 +77,8 @@ export function RealmPage(props: {
   /** The tax-year view of „Steuern“ (`…/steuern/<propertyReferenceId>/<year>`; VC-X-131). */
   readonly taxPropertyId?: string | undefined;
   readonly taxYear?: number | undefined;
+  /** The 15 % check of „Steuern“ (`…/steuern/erwerbe/<acquisitionId>`; VC-X-131 rule 9, code PR 3). */
+  readonly taxAcquisitionId?: string | undefined;
   /** The URL's search part: the list's filters and page, the import's „Alle Zeilen“. */
   readonly search?: string;
   /** The URL's path: the focus moves to the page title when it changes (AppShell). */
@@ -141,6 +143,8 @@ function AreaContent(props: {
   /** The tax-year view of „Steuern“ (`…/steuern/<propertyReferenceId>/<year>`; VC-X-131). */
   readonly taxPropertyId?: string | undefined;
   readonly taxYear?: number | undefined;
+  /** The 15 % check of „Steuern“ (`…/steuern/erwerbe/<acquisitionId>`; VC-X-131 rule 9, code PR 3). */
+  readonly taxAcquisitionId?: string | undefined;
   readonly search?: string;
   readonly epoch: number;
   readonly health: HealthDto;
@@ -278,6 +282,7 @@ function AreaContent(props: {
           epoch={props.epoch}
           propertyReferenceId={props.taxPropertyId}
           year={props.taxYear}
+          acquisitionId={props.taxAcquisitionId}
           search={props.search ?? ''}
         />
       );

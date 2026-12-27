@@ -33,7 +33,8 @@
  *   /cockpit/r/<realmId>/erwerbe/eigentum/<propertyReferenceId>  the ownership of a property (`?stichtag=`, rule 6)
  *   /cockpit/r/<realmId>/steuern                 „Steuern“: the choice of a property and a year (taxation.md amendment of 2026-12-25, VC-X-131)
  *   /cockpit/r/<realmId>/steuern/<propertyReferenceId>/<year>  the tax-year view at the property level (`?eigentuemer=<partyId>`
- *                                                the owner level; code PR 1, the menu entry hidden)
+ *                                                the owner level)
+ *   /cockpit/r/<realmId>/steuern/erwerbe/<acquisitionId>  the 15 % check of an Acquisition (code PR 3, rule 9)
  *   /cockpit/r/<realmId>/einrichtung/konto     „Konto anlegen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/einrichtung/objekte   „Objekte verknüpfen“, a sub-page of the overview (Issue #365)
  *   /cockpit/r/<realmId>/finanzierung/neu                    „Darlehen anlegen“ (Issue #409, step F1)
@@ -64,9 +65,9 @@ export interface Area {
   readonly available?: string;
   /**
    * `false`: the area answers its URLs but has no menu entry and is not listed on the overview yet (ui-guide.md §3:
-   * „Menüpunkte für P1 erscheinen erst, wenn ihr Bereich fertig ist“): „Steuern“ until its code PR 3 (VC-X-131 rule 1,
-   * decided question 2). „Erwerbe“ was hidden until its code PR 3 (VC-X-128 rule 1, decided question 2), „Kautionen“ until
-   * its second code PR (VC-X-125, decided question 1).
+   * „Menüpunkte für P1 erscheinen erst, wenn ihr Bereich fertig ist“). No area is hidden today: „Steuern“ was until its
+   * code PR 3 (VC-X-131 rule 1, decided question 2), „Erwerbe“ until its code PR 3 (VC-X-128 rule 1, decided question 2),
+   * „Kautionen“ until its second code PR (VC-X-125, decided question 1).
    */
   readonly menu?: false;
 }
@@ -123,13 +124,12 @@ export const AREAS: readonly Area[] = [
     available:
       'Erwerbe anlegen, bestätigen und stornieren, Übergang und Eigentumswechsel erfassen, Kosten und Zahlungen verknüpfen, Boden-/Gebäudeaufteilung erfassen und die Verteilung je Eigentümer lesen',
   },
-  // VC-X-131 rule 1: after „Erwerbe“; no menu entry until code PR 3, which completes the area (decided question 2).
+  // VC-X-131 rule 1: after „Erwerbe“; in the menu since code PR 3, which completes the area (decided question 2).
   {
     id: 'steuern',
     label: 'Steuern',
     segment: 'steuern',
-    available: 'Steuerjahressicht je Objekt und Eigentümer lesen, ohne AfA',
-    menu: false,
+    available: 'Steuerjahressicht je Objekt und Eigentümer lesen, Posten einordnen, Änderungen zur Kenntnis nehmen und die 15 %-Prüfung je Erwerb, ohne AfA',
   },
 ];
 
@@ -226,9 +226,17 @@ const OWNERSHIP_SEGMENT = 'eigentum';
 /** The years the tax-year view takes (§58C: `OUT_OF_RANGE` outside 2000–2100); any other is not found without a request. */
 const TAX_YEAR = /^(20\d\d|2100)$/;
 
-/** „Steuern“ (VC-X-131 rule 1): `/steuern` and `/steuern/{propertyReferenceId}/{year}`; the 15 % check comes with code PR 3. */
+/** The segment of the 15 % check under „Steuern“ (`…/steuern/erwerbe/{acquisitionId}`, VC-X-131 rule 1, code PR 3). */
+const TAX_CHECK_SEGMENT = 'erwerbe';
+
+/** „Steuern“ (VC-X-131 rule 1): `/steuern`, `/steuern/{propertyReferenceId}/{year}` and `/steuern/erwerbe/{acquisitionId}`. */
 function taxRoute(realmId: string, area: Area, rest: readonly string[]): Route {
   const [id, year, ...extra] = rest;
+  if (id === TAX_CHECK_SEGMENT) {
+    return year !== undefined && extra.length === 0 && RESOURCE_ID.test(year)
+      ? { kind: 'area', realmId, area, taxAcquisitionId: year.toLowerCase() }
+      : { kind: 'notFound' };
+  }
   if (id === undefined || year === undefined || extra.length > 0 || !RESOURCE_ID.test(id) || !TAX_YEAR.test(year)) return { kind: 'notFound' };
   return { kind: 'area', realmId, area, taxPropertyId: id.toLowerCase(), taxYear: Number(year) };
 }
@@ -290,6 +298,8 @@ export type Route =
       /** The property and the year of the tax-year view of „Steuern“ (`…/steuern/<propertyReferenceId>/<year>`, VC-X-131 rule 1). */
       readonly taxPropertyId?: string;
       readonly taxYear?: number;
+      /** The Acquisition of the 15 % check of „Steuern“ (`…/steuern/erwerbe/<acquisitionId>`, VC-X-131 rule 9, code PR 3). */
+      readonly taxAcquisitionId?: string;
     }
   | { readonly kind: 'notFound' };
 
@@ -457,6 +467,11 @@ export function ownershipPath(realmId: string, propertyReferenceId: string, stic
 export function taxYearPath(realmId: string, propertyReferenceId: string, year: number, ownerPartyId?: string): string {
   const base = `${BASE_PATH}r/${encodeURIComponent(realmId)}/steuern/${encodeURIComponent(propertyReferenceId)}/${year}`;
   return ownerPartyId === undefined ? base : `${base}?${new URLSearchParams({ [OWNER_PARAM]: ownerPartyId }).toString()}`;
+}
+
+/** The 15 % check of an Acquisition under „Steuern“ (VC-X-131 rule 1 and rule 9, decided question 8). */
+export function taxCheckPath(realmId: string, acquisitionId: string): string {
+  return `${BASE_PATH}r/${encodeURIComponent(realmId)}/steuern/${TAX_CHECK_SEGMENT}/${encodeURIComponent(acquisitionId)}`;
 }
 
 /** The owner level of „Steuern“ is the query `eigentuemer` (VC-X-131 rule 1, decided question 1). */

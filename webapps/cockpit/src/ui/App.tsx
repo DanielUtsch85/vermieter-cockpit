@@ -104,6 +104,7 @@ export function App({
           newAcquisition={route.newAcquisition}
           ownershipPropertyId={route.ownershipPropertyId}
           taxPropertyId={route.taxPropertyId}
+          taxAcquisitionId={route.taxAcquisitionId}
           taxYear={route.taxYear}
           search={search}
           path={path}
