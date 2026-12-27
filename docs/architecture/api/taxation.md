@@ -1769,7 +1769,7 @@ Product decisions, written here in their meaning (AGENTS.md §13: the basis for 
 
 1. **Amended by the owner on 2026-11-04** (§58L open question 1; Entscheidung des Projektinhabers, 2026-11-04; reason: Prüfbericht 2026-11-01, Frage 22, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01): „The allocation follows the periods of use: each interest split over its interest period by the sets valid on each day (§58L); the payment decides the year (§58A).“ Implemented by VC-X-40 (§58L "As implemented (VC-X-40)"). *The decision of 2026-10-31, as amended:* „**The allocation that counts is the `LoanAllocation` set valid on the booking date** of the interest split. A later change never re-distributes earlier interest retroactively.“
 2. **The allocation must reflect the Loan's actual use** (taxation.md §5, checklist A1: Schuldzinsen count "soweit sie wirtschaftlich der Vermietung zuzuordnen sind"). No automatic equal split, and no derivation from purchase prices. **Refined by the owner on 2026-10-31 (third set; open question 1):** a recorded `PURCHASE_PRICE` set is not a derivation by the view but the Loan's recorded key (ADR-038), so it is applied like any complete set. With more than one property it is flagged open for review (`LOAN_ALLOCATION_BY_PURCHASE_PRICE_TO_VERIFY`) until its economic use and tax attribution are confirmed. The view itself still derives nothing from purchase prices where no set covers the booking date.
-3. **The distribution to owners follows the ownership shares on the booking date**: §58C's existing per-owner logic. **Amended (specified 2026-12-26, decided 2026-12-27, VC-X-139):** the distribution stays; when not every owner is a borrower, the item carries an open point (see „Amendment of 2026-12-26: interest when not every owner is a borrower“ below).
+3. **The distribution to owners follows the ownership shares on the booking date**: §58C's existing per-owner logic. **Amended (specified 2026-12-26, decided 2026-12-27, VC-X-139):** the distribution stays; when not every owner is a borrower, the item carries an open point (see „Amendment of 2026-12-26: interest when not every owner is a borrower“ below). **To be replaced (specified 2026-12-27, VC-X-146, open questions pending):** the interest of a Loan goes to its borrowers among the owners, by their shares on the booking date; owners who are not borrowers receive nothing (see „Amendment of 2026-12-27: interest goes to the borrowers among the owners“ below). Until that code is merged, decision 3 as amended holds.
 4. **The tax year follows the existing tax-year logic** (§58A): the booking year, the 10-day rule where it applies (`LOAN_INTEREST` is a regularly recurring category of `DE_CASH_TIMING@1`, its due date taken from the Loan's schedule) and the classification's `taxYear` override.
 5. **Without a valid allocation on the booking date, the interest stays visible as not attributed.** The view shows no estimated property amounts and never looks complete. `LOAN_INTEREST_NOT_ATTRIBUTED` stays, narrowed to exactly the unallocated interest, at its open level.
 6. **Cents are distributed by the existing method**, largest remainder, as the codebase does. The property shares sum exactly to the original amount, and nothing is counted twice.
@@ -2115,6 +2115,150 @@ None.
 4. Keine Sonderregel für Ehegatten.“
 
 Questions 1–4 as proposed. Question 1 makes the property-level `it.fails` of `tax-year-loan-interest-borrowers.test.ts` part of the code PR. Nothing here is confirmed by a professional: the distribution stays as it is and the flag keeps the year open.
+
+### Amendment of 2026-12-27: interest goes to the borrowers among the owners (VC-X-146, G1, specified: open questions pending; no migration proposed)
+
+**Status:** specified, open questions pending (below). The project owner reads this section himself before the merge (2026-12-27: it lifts decisions of his). The start go for the code PR comes after the merge.
+
+**What it amends:**
+- §58D decision 3 (the distribution to the owners by their shares on the booking date, also to co-owners without a Loan) is **replaced** for every interest item of a Loan.
+- §58V rule 10 (`financing.md`, decided question 6 of 2026-12-22: the days from the end of letting go to all owners of P on `E − 1`) is **replaced** by the same attribution.
+- The B5 amendment above (VC-X-139, the open flag `LOAN_INTEREST_ATTRIBUTION_TO_VERIFY`): its flag **lapses**. The owner's decision makes the B5 code PR lapse if this section is decided before it starts; otherwise that PR stays small.
+
+**Unchanged guarantees:**
+- **Property level:** the property's part of a split is unchanged, to the cent. It comes from §58L's day accrual over the sets, §41.6's `distribute`, `NOT_ATTRIBUTED` and the flags of the Loan's sets. Every property figure and total stays as today.
+- **Inputs:** no Loan, Ownership, allocation set, classification or acknowledgement is changed or written. The view still stores nothing.
+- **All owners are borrowers:** then nothing changes at either level, to the cent.
+- **Realm isolation:** the borrowers come from the same snapshot and Realm as the Loan's sets (`loanBorrowers`, §58V).
+- **Other items:** they keep §58C's distribution. That covers rent, costs, WEG items, deposits, § 82b folds and interest of a split without a Loan.
+
+#### The decided basis (verbatim)
+
+Entscheidung des Projektinhabers, 2026-12-27 (Ergänzung): Fachbestätigung zur Steuerrecherche vom 27.12.2026:
+
+> 5. G1, Spec §58D (neu, ersetzt Entscheidung 3 vom 01.11.2026): Zinsen eines Darlehens gehen an seine Darlehensnehmer, soweit sie Eigentümer des Objekts sind, untereinander nach ihren Eigentumsanteilen am Buchungstag; Eigentümer ohne Darlehensnehmerstellung erhalten nichts; ein Darlehensnehmer ohne Eigentum ergibt einen offenen Punkt am Objekt. Sind alle Eigentümer Darlehensnehmer, ändert sich nichts. §58V Frage 6 (Empfänger nach Vermietungsende) folgt derselben Zurechnung, Entscheidung vom 22.12.2026 aufgehoben. Der Hinweis aus B5 (VC-X-139) entfällt mit dieser Umsetzung; der B5-Code-PR entfällt, wenn die neue Spec vorher fertig ist, sonst wird er klein gehalten. Offene Fragen in der Spec: in place oder neue Version mit Stichtag; wie betroffene frühere Jahre je Person ausgewiesen werden (Kenntnisnahme-Fingerprint ändert sich); Verhalten bei ACKNOWLEDGED Jahren.
+
+The owner, in the same chat: „Die Specs zu G1 und G7 lese ich vor dem Merge selbst, weil beide Entscheidungen von mir aufheben.“
+
+#### The legal basis (confirmed)
+
+Tax research of 2026-12-27, S-G1 (`docs/germany/steuerrecherche-2026-12-27.md`). The tax advisor confirmed it orally to the document with checksum `e2fa3171…a32e95`, according to the project owner on 2026-12-27, without deviation (`steuerrecherche-2026-12-27-abgleich.md`; `beratungsfragen.md` §15).
+- **G1a, trifft zu:** a co-owner who alone takes up a Loan for the own share and bears its interest deducts it alone.
+- **G1b, trifft nicht zu:** the ownership quota alone does not settle it. Decisive are the financed acquisition, who owes the debt and who actually bears it.
+- **G1c, Einzelfall:** spouses with a joint account.
+- **G1d:** BFH 03.12.2024, IX R 2/24 states the general principle of personal attribution.
+
+The research names cases the rule below does not decide:
+- A finances B's share as well (G1b, third case).
+- A spouse is jointly liable (G1c).
+
+DE does not record these facts. They stay with the firm; see edge cases 6 and 7.
+
+#### As the code stands (main 1d600ba; paths relative to `services/de-backend/src/`)
+
+- **Booking-date owners:** `domains/taxation/tax-year-items.ts` (`deriveItem`). An attributed interest item's line cents go to P's `VALID` Ownerships on its share date: `participantsOn` and `shareOut` from `tax-year-shares.ts`, largest remainder, a tie to the larger share and then `ownerPartyId`. The Loan's borrowers are not read here.
+- **End of letting:** `domains/taxation/loan-letting-end.ts` (`receiversOf`, §58V rule 10). The days from `E` go to all owners on `E − 1`; the days before `E` go to the owners on the booking date.
+- **Fingerprints:** `domains/taxation/attribution-part-rule.ts` (`ownerCentsOf`, `receiversOfSides`). A §58G or §58P part item carries `receivers: { before, after }` only where rule 10 applies on a side, and they are hashed into the change fingerprint.
+- **`loanBorrowers`:** `domains/taxation/tax-year-view.ts`. The read carries the borrowers of every Loan of `loanAllocationSets` (since VC-X-115).
+- **B5 test:** `domains/taxation/tax-year-loan-interest-borrowers.test.ts` (B5, invented figures). P1 is owned by A and B at 1/2 each, Loan L has borrower A only, and 6,000.00 interest is booked in June 2027. Today A gets 3,000.00 and B 3,000.00. Two `it.fails` hold B5's flag, which lapses with this amendment.
+- **No rule version:** no `RuleVersion` governs the owner distribution of interest. It is code (§58C, P7-D7). The tax rules of `domains/taxation/rules/` do not name it.
+
+#### The rule (proposal)
+
+1. **Who receives.** For an attributed interest item of Loan L in P's view, the receivers are the owners of P who are among L's `borrowerPartyIds` on its share date. The share date is the date §58D and §58L use: the booking date, or `E − 1` for the days from the end of letting (rule 5). Each receiver's weight is its Ownership share divided by the sum of the receivers' shares. Example: borrowers A at 1/4 and B at 1/4 among owners A, B and C at 1/4, 1/4 and 1/2 receive 1/2 each.
+2. **Owners who are not borrowers** receive nothing of that item: no part, not even 0.00. They are not participants of it.
+3. **Cents.** `shareOut` over the receivers with their renormalised weights: largest remainder, a tie to the larger share and then `ownerPartyId` (P7-D7's order). The receivers' parts sum exactly to P's part.
+4. **All owners are borrowers:** the receivers are all participants, the weights are their shares (the sum is 1), and nothing changes.
+5. **The days from the end of letting** (§58V rule 10, replaced). P's part of the days from `E` goes to the borrowers among P's owners on `E − 1`, by rule 1. P's part of the days before `E` goes to the borrowers among the owners on the booking date. `E` itself is unchanged: the first day no borrower holds P. So on `E − 1` at least one borrower is an owner, and the days from `E` always have a receiver. This is §58V question 6 as first proposed on 2026-12-22.
+6. **A borrower who is no owner of P** on the share date, for example a spouse borrower, receives nothing in P's view. The item carries the new **open** item flag `LOAN_BORROWER_NOT_OWNER` with `details: { loanId, borrowersNotOwners }` (Party ids, sorted).
+   - The flag stands at the property level and in the views of P's owners.
+   - It keeps the year from being final at every level where it stands (VC-8-05: `final` only when `review.open` is empty).
+   - The proposed cockpit text is „Darlehensnehmer ohne Eigentum am Objekt“. The code PR adds it with the owner's go on `ui-guide.md`.
+   - The flag ends only when its condition is gone, by an amend of the Loan's borrowers or of the Ownerships.
+7. **No borrower among the owners** on the share date. This happens, for example, when the Loan's only borrower is the owner's spouse; rule 5's days from `E` never fall here. Then there is no receiver, and open question 4 decides.
+8. **The owner level** (`?ownerPartyId=`):
+   - The item appears in a receiver's view with its part, `share` as today (the Ownership's share, `{ ownershipId, share, amount }`). The part is no longer `share × P's part` when not every owner is a borrower; this is stated in the release note and the DTO's description.
+   - In a non-receiver's view the item is not listed. It still counts in P's property figure.
+   - An owner whose only part in `year` was an interest item no longer takes part in the year by it (`NOT_AN_OWNER_IN_YEAR`, `owners`, §58C step 4).
+9. **`CAPITALIZED` interest** (Bauzeitzinsen, §59E): open question 5.
+10. **Without `loanBorrowers`** in a read (not the view's, which always carries them): today's distribution. The view and the part change (§58G, §58P) read them, so view and fingerprints agree.
+11. **The fingerprints** (§58G, §58P). A part item carries `receivers` wherever this rule makes them differ from §58C's booking-date distribution, not only where rule 10 applies. The receivers are hashed, so a shift between owners alone shows a later change as moved (`partMoved`), as rule 10 does today. Open questions 2 and 3 decide what this does to the years acknowledged before.
+12. **B5's flag** `LOAN_INTEREST_ATTRIBUTION_TO_VERIFY` is not built. If the B5 code PR was merged before, this code PR removes it: the flag, its review-table row, its tests and its ui-guide line.
+
+#### Edge cases (proposal)
+
+1. **G1's example** (invented): P1 is owned by A and B at 1/2 each, Loan L has borrower A only, and 6,000.00 interest falls in 2027. A gets 6,000.00 and B nothing. P1's figure is 6,000.00 as today. No flag. The year is final where nothing else is open.
+2. **Both are borrowers:** 3,000.00 each, as today.
+3. **Three owners** A 1/4, B 1/4 and C 1/2, borrowers A and B, 1,000.01 interest: A 500.01 and B 500.00. C receives nothing. The tie goes to the larger share, then by `ownerPartyId`, so A first.
+4. **Two Loans on P:** A's own Loan goes to A, B's own Loan to B, and a joint Loan by A's and B's shares. Each Loan is judged alone (G1b, second case).
+5. **An owner change in the year:** each item is judged on its own share date. A buyer C who becomes a borrower by an amend of L receives from the booking dates on which C is an owner. The Loan's borrowers are its current ones for every date (open question 6).
+6. **A finances B's share as well** (G1b, third case): DE cannot see it. A's Loan goes wholly to A, by the recorded borrowers. The firm decides. The release note says that a Loan for another owner's share has to be recorded with its actual debtors.
+7. **A spouse who is co-borrower but no owner:** rule 6, the open flag. The owner-spouse receives the whole item.
+8. **The end of letting** (§58V rule 10's co-owner example, invented): P is owned by A 1/2 (borrower of L) and B 1/2 (no Loan). A sells to C, transfer 2028-04-01, so `E` = 2028-04-01. The days before `E` go to A only, and the days from `E` also to A only (the borrower among the owners on 2028-03-31). Today B receives half of both.
+9. **Interest not attributed, or attributed elsewhere:** unchanged. They are not in P's owners' parts.
+10. **`NOT_OWNED`** is never a receiver: a borrower without an Ownership is rule 6. A day without any Ownership of P keeps `OWNERSHIP_INCOMPLETE`, and its part goes to `NOT_OWNED` as today.
+
+#### Effect on existing clients and tests
+
+- **Figures that move:** owner-level figures where a Loan's borrowers are not all owners. Property-level figures never move.
+- **New code:** `LOAN_BORROWER_NOT_OWNER` in item flags, `review.open` and §58C's review table (level open). Additive.
+- **Tests:** existing tests with such Loans change their owner expectations explicitly in the code PR.
+  - Fixtures named so far: `tax-year-loan-interest-borrowers.test.ts`, `tax-year-loan-letting-end.test.ts`, `letting-end.test.ts` and the e2e `loan-letting-end.e2e.test.ts`.
+  - ACC7 and ACC8 are checked there, and the PR states whether a figure or a `final` moves.
+- **Fingerprints:** where the receivers enter a part fingerprint (rule 11), changes acknowledged before can stop matching (open questions 2 and 3).
+
+#### Tests the implementation needs
+
+- **Edge cases:** 1–10, each as a test of `buildTaxYearView` at the property and owner levels. The property figure is the same to the cent with and without the rule.
+- **Renormalised weights:** the three-owner case (edge case 3), with the cent and the tie.
+- **End of letting:** rule 5 in `loan-letting-end.ts` and `tax-year-loan-letting-end.test.ts`, edge case 8 to the cent.
+- **Rule 6's flag:** its `details`, its level and its count in `review.open`.
+- **Rule 11:**
+  - a part item with receivers when only the borrowers receive;
+  - a shift of the borrowers alone counts as moved;
+  - an acknowledgement as open question 3 decides.
+- **e2e:** over HTTP, a Loan with one borrower of two owners. Both owners' views show the figures, and an amend of the Loan's borrowers to both moves them back.
+- **B5's `it.fails`:** removed or rewritten to this rule. B5's flag is never raised (if B5 was merged: removed).
+
+#### Mutations (each alone must turn a test red)
+
+1. A non-borrower owner receives a part (today's distribution).
+2. The weights not renormalised (the receivers sum to less than P's part).
+3. Rule 5's days from `E` to all owners on `E − 1` (the decision of 2026-12-22).
+4. A borrower without ownership raises no flag.
+5. Rule 6's flag informative (the year final).
+6. The property part changed by the rule.
+7. The receivers left out of the part fingerprint (rule 11).
+
+#### Migration
+
+None proposed. The rule reads `loanBorrowers`, which the view and the part change already read. Open questions 2 and 3 would need one under some alternatives: a new acknowledgement kind widens 0071's CHECK.
+
+#### Release note
+
+„Zinsen eines Darlehens gehen jetzt an die Darlehensnehmer, soweit sie Eigentümer des Objekts sind, untereinander nach ihren Eigentumsanteilen. Miteigentümer ohne das Darlehen erhalten davon nichts. Ein Darlehen für den Anteil eines anderen Eigentümers ist mit seinen tatsächlichen Darlehensnehmern zu erfassen. Die Objektzahlen ändern sich nicht; die Zahlen je Eigentümer ändern sich für alle Jahre mit solchen Darlehen.“
+
+#### Open questions (for the owner)
+
+1. **In place or a new version with a cut-off date.**
+   - **Proposal:** in place, for every year, as one rule of the view with no `RuleVersion` (none governs the distribution today). This is a correction of DE's reading, confirmed by the advisor for the law as it stands; it is not a change of the law. No year has been filed from DE before the go-live, which is the Phase-7 freeze point.
+   - **Alternative:** a new rule `DE_LOAN_INTEREST_ATTRIBUTION`, with `@1` (all owners by their shares, `effectiveTo` the day before a cut-off date) and `@2` (the borrowers). Years before the cut-off keep today's figures. This only makes sense for years already filed with today's figures, and it keeps a reading the advisor called wrong (G1a) for those years.
+2. **How earlier years show the change per person.**
+   - **Proposal:** nothing beyond the new figures and the release note. The view derives on every read; before the go-live no year was filed from DE; after the go-live the rule no longer changes.
+   - **Alternative (a):** an informative item flag `LOAN_INTEREST_RECEIVERS_CHANGED` on each interest item whose receivers differ from §58C's distribution, with `details: { loanId, before: [{ ownerPartyId, amount }], after: [...] }`, at both levels. The view would compute both distributions.
+   - **Alternative (b):** the same flag at the open level, to be acknowledged per year with a new §58E kind (a migration widening 0071's CHECK).
+3. **Years with acknowledged changes** (`ACTIVE` §58E/§58G acknowledgements). The fingerprint of a part acknowledged before can change, because rule 11 hashes receivers in more cases.
+   - **Proposal:** accept it. Such a change shows as unacknowledged again and is acknowledged anew with the new receivers. This is the visibility the owner names („Kenntnisnahme-Fingerprint ändert sich“); a person sees the new distribution before the year is final again. Acknowledgements of the year-moving kinds (§58E Part 1) hash ids and years, not amounts, so they stay matched.
+   - **Alternative:** hash the receivers only where rule 10 applies, as today. Acknowledged changes then stay matched although their owners' figures moved, and nothing names it unless alternative 2(a) or (b) is chosen.
+4. **No borrower among the owners on the share date** (rule 7; for example the Loan's only borrower is the owner's spouse).
+   - **Proposal:** P's part goes to `NOT_OWNED` and the item carries rule 6's flag. P's figure is complete, the owners' figures are not, and the year is not final.
+   - **Alternative:** today's distribution to all owners on the share date, with the flag. Figures stay, but by the reading the advisor rejected.
+5. **`CAPITALIZED` interest** (Bauzeitzinsen, §59E).
+   - **Proposal:** the same receivers in the tax-year view's `capitalized` item. The AfA component's owner parts (§59E, depreciation) stay as today in this step: the §59B boundary stays (owner, 2026-12-27, point 4), and the AfA stages stay locked. A backlog row is added for the AfA side, and the code PR names it under „Not in this PR“.
+   - **Alternative:** a `CAPITALIZED` item keeps the booking-date owners until the AfA side follows, as §58V rule 10 decided for it. View and AfA then agree, but by the reading the advisor rejected.
+6. **A change of the borrowers over time** (G1, „Schuldnerwechsel“). §41.1's `borrowerPartyIds` has no validity period, and an amend applies to every date.
+   - **Proposal:** so in this step. An amend of the borrowers moves the owners' figures of every year, like a correction of the record, and the release note says so. A dated borrower history is a backlog row of its own, after the go-live.
+   - **Alternative:** a Loan's amend of `borrowerPartyIds` counts as an attribution input change (a new §58E kind, recorded after 31 December of the year), so a filed year shows it. This needs a migration widening 0071's CHECK.
 
 # 58E. Acknowledgements in the Tax-Year View (VC-X-28, implemented: migration 0060)
 
