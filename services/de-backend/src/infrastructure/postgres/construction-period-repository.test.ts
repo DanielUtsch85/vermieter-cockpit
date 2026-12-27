@@ -173,10 +173,9 @@ describe.skipIf(databaseUrl === undefined)('construction-period records and capi
       [loanSplit, '300.00', '3/5', loanRecord.id],
       [later, '270.01', '3/5', loanRecord.id],
     ]);
-    expect(ofP1.find((i) => i.sourceId === later)?.parts.map((p) => [p.participant, p.amount.amount])).toEqual([
-      [a, '162.01'],
-      [b, '108.00'],
-    ]);
+    // VC-X-148 (§59E "Amendment of 2026-12-28"): the Loan's only borrower owns nothing, so P1's part goes to NOT_OWNED
+    // (before: A 162.01, B 108.00 by the Ownership shares).
+    expect(ofP1.find((i) => i.sourceId === later)?.parts.map((p) => [p.participant, p.amount.amount])).toEqual([['NOT_OWNED', '270.01']]);
     const ofP2 = await sourcesOf(p2);
     expect(ofP2.map((i) => [i.sourceId, i.lineAmount.amount])).toEqual([
       [loanSplit, '200.00'],
@@ -200,6 +199,45 @@ describe.skipIf(databaseUrl === undefined)('construction-period records and capi
     expect((await sourcesOf(p2)).map((i) => i.lineAmount.amount)).toEqual(['200.00', '180.00']);
     // Realm isolation: another Realm reads nothing of P1.
     expect(await sourcesOf(p1, OTHER_REALM)).toEqual([]);
+  });
+
+  it('VC-X-148: the Loan read carries its borrowers; the owners’ parts follow them per PropertyReference (edge case 7); a borrower amend moves them; Realm isolation', async () => {
+    const [p1, p2] = [await ctx.propertyReference(), await ctx.propertyReference()];
+    const [a, b, c] = [await ctx.party('A'), await ctx.party('B'), await ctx.party('C')];
+    await ctx.owner(p1, a, [3, 5]);
+    await ctx.owner(p1, b, [2, 5]);
+    await ctx.owner(p2, c, [1, 1]);
+    // Borrowers B and C: A, an owner of P1, is none; C owns only P2.
+    const { loanId } = await ctx.loan(
+      [
+        [p1, 3n, 5n],
+        [p2, 2n, 5n],
+      ],
+      '2028-01-01',
+      REALM,
+      [b, c],
+    );
+    const loanRecord = await ctx.record(facts([p1, p2], { loanId }));
+    const {
+      splitIds: [s],
+    } = await ctx.booked([ctx.split('500.00', 'LOAN_INTEREST', { loanId })], '2028-03-31');
+    await ctx.stored(s as string, loanRecord.id);
+    const partsOf = async (pr: string, realm = REALM) =>
+      (await sourcesOf(pr, realm)).map((i) => [i.lineAmount.amount, i.parts.map((p) => [p.participant, p.amount.amount])]);
+    expect(await partsOf(p1)).toEqual([['300.00', [[b, '300.00']]]]);
+    expect(await partsOf(p2)).toEqual([['200.00', [[c, '200.00']]]]);
+    // A borrower amend (all of P1's owners borrowers): the parts by the Ownership shares again, in every year read.
+    await ctx.pool.query(`UPDATE loan SET borrower_party_ids = $2, version = version + 1 WHERE id = $1`, [loanId, [a, b, c]]);
+    expect(await partsOf(p1)).toEqual([
+      [
+        '300.00',
+        [
+          [a, '180.00'],
+          [b, '120.00'],
+        ],
+      ],
+    ]);
+    expect(await partsOf(p1, OTHER_REALM)).toEqual([]);
   });
 
   it('a classification stored before 0055 (no record) stays readable and flagged CONSTRUCTION_PERIOD_INTEREST_MISSING; a confirmed record without a building: NO_COMPONENT', async () => {

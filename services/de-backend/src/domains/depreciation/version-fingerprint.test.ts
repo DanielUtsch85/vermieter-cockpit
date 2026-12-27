@@ -3,7 +3,7 @@ import { Money, RuleRegistry } from '../../shared/index.js';
 import { canonicalJson, ruleVersionHash } from './fingerprint.js';
 import { DE_AFA_BUILDING_LINEAR_V2 } from './rules/de-afa-building-linear.js';
 import { DEPRECIATION_RULE_VERSIONS } from './rules/versions.js';
-import { acquisition, acc8, asset, capitalized, day, eur, life, ownership, B, C, X } from './schedule.test-support.js';
+import { acquisition, acc8, asset, capitalized, day, eur, life, ownership, A, B, C, X } from './schedule.test-support.js';
 import { EXTENSION, REPAIR, repair } from './schedule-items.test-support.js';
 import type { ScheduleInput } from './schedule-model.js';
 import { inputFingerprint } from './version-fingerprint.js';
@@ -146,4 +146,35 @@ describe('what counts as a change (§60)', () => {
       expect(fp(same, 2027)).toBe(fp(base, 2027));
     });
   }
+});
+
+/**
+ * VC-X-148 (§59E "Amendment of 2026-12-28", rule 7; Entscheidung des Projektinhabers, 2026-12-28, zu 4): the owner parts
+ * of a capitalised Loan interest component that follow the borrowers change the input fingerprint of the years from the
+ * component's first month, and `calculationVersion` stays the same value (1). The parts come ready-made from
+ * `infrastructure/`; this test touches neither the AfA stages nor `DEPRECIATION_RECORDING_ENABLED`.
+ */
+describe('VC-X-148: owner parts moved by the borrowers', () => {
+  const loan = { loan: { loanId: '0000bbbb-0000-4000-8000-000000000051', allocationSetId: '0000bbbb-0000-4000-8000-000000000052', share: '1/1' } };
+  const interest = (shares: readonly (readonly [string, string])[]) =>
+    acc8({ ownerships: owners, capitalizedItems: [capitalized(EXTENSION, '2027-05-15', '1000.00', shares, loan)] });
+  const everyOwner = interest([
+    [A, '3/5'],
+    [B, '2/5'],
+  ]);
+  const borrowerAlone = interest([[A, '1/1']]);
+
+  it('the input fingerprint changes from 2027 (the component’s first month), not in 2026; calculationVersion stays 1', () => {
+    expect(years(everyOwner, borrowerAlone)).toEqual([2027, 2028, 2029, 2030, 2031]);
+    const versions = [everyOwner, borrowerAlone].map((i) => live(i, registry, 2035).inputs.calculationVersion);
+    expect(versions).toEqual([1, 1]);
+  });
+
+  it('all owners borrowers: the same parts, the same fingerprint in every year', () => {
+    const same = interest([
+      [A, '3/5'],
+      [B, '2/5'],
+    ]);
+    expect(years(everyOwner, same)).toEqual([]);
+  });
 });

@@ -3,13 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { Money, RuleRegistry, centsOf, type BusinessDate } from '../../shared/index.js';
 import { withValidUntil, type LoanAllocationSet } from '../financing/index.js';
 import { yearOf } from './cash-timing.js';
+import { capitalizedSourcesOf } from './capitalized-items.js';
 import type { TaxMeaning } from './classification.js';
 import type { ConstructionPeriodView, InterestFacts } from './construction-period-interest.js';
 import { DE_CONSTRUCTION_PERIOD_INTEREST_V1 } from './rules/de-construction-period-interest.js';
 import { TAXATION_RULE_VERSIONS } from './rules/versions.js';
 import type { TaxYearDepreciationAsset } from './tax-year-depreciation.js';
 import { UNCHANGED, asset, component, depreciationOf, part } from './tax-year-depreciation.test-support.js';
-import { buildTaxYearView, type TaxYearRead, type TaxYearView, type ViewOwnership } from './tax-year-view.js';
+import { buildTaxYearView, loanInterestOf, type TaxYearRead, type TaxYearView, type ViewOwnership } from './tax-year-view.js';
 
 /**
  * §59E "The flag's lifecycle" in the tax-year view (VC-X-36; the owner's decision of 2026-11-01:
@@ -250,5 +251,95 @@ describe('§59E: interest booked on a PropertyReference (open question 3)', () =
     expect(ok.capitalized.items[0]?.flags.map((f) => f.code)).not.toContain('INTEREST_CAPITALIZED_CONDITIONS_MISSING');
     // Not the Loan flag: a PropertyReference's item is §59B's (NO_ASSET covers its basis).
     expect(ok.capitalized.items[0]?.flags.map((f) => f.code)).not.toContain('LOAN_INTEREST_CAPITALIZED_NOT_IN_BASIS');
+  });
+});
+
+/**
+ * VC-X-148 (§59E "Amendment of 2026-12-28", decided 2026-12-28, the required `BASIS_MISMATCH` test and "Both flags"): the
+ * component's owner bases are computed here by Taxation's `capitalizedSourcesOf` (the AfA side's input, as
+ * `capitalizedItemsIn` hands it to Depreciation) and put on the building's index; the view's item takes the borrowers by
+ * `borrowerReceivers` (VC-X-146). One Loan, owners A and B with 1/2 each, P's part 1,000.00.
+ */
+describe('VC-X-148: the view’s capitalised Loan item and the AfA component agree at the owner level', () => {
+  const D = `${'d'.repeat(8)}-0000-4000-8000-000000000000`;
+  const HALVES: ViewOwnership[] = OWNERS.map((o) => ({ ...o, share: { numerator: 1, denominator: 2 } }));
+  const m = { ...split(), amount: eur('1000.00') };
+  const r = record();
+  /** The component as the AfA side derives it: with the borrowers (VC-X-148), or read without them (before). */
+  const componentOf = (borrowerPartyIds: readonly string[] | undefined) => {
+    const [c] = loanInterestOf(
+      PR,
+      [{ item: { ...m, yearAmount: m.amount }, loanId: L, period: { from: m.bookingDate, until: m.bookingDate, source: 'LOAN_SCHEDULE' } }],
+      new Map([[L, SET]]),
+    );
+    if (c?.kind !== 'ATTRIBUTED') throw new Error(String(c?.kind));
+    const [item] = capitalizedSourcesOf(
+      [
+        {
+          meaning: m,
+          anschaffungsnaheAcquisitionId: null,
+          loan: { loanId: L, set: c.sets[0] ?? null, propertyCents: c.propertyCents, ...(borrowerPartyIds === undefined ? {} : { borrowerPartyIds }) },
+          interest: factsOf(m, r),
+        },
+      ],
+      HALVES,
+      PR,
+    ).items;
+    if (item === undefined) throw new Error('no source');
+    return { item, indexed: indexed(item.lineAmount.amount, Object.fromEntries(item.parts.map((p) => [p.participant, p.amount.amount]))) };
+  };
+  const viewWith = (borrowers: readonly string[], component: ReturnType<typeof componentOf>, level: string | null = null) =>
+    viewOf(
+      {
+        ...readOf({ assets: [building([component.indexed])] }),
+        ownerships: HALVES,
+        allocatedLoanInterest: [
+          { item: { ...m, yearAmount: m.amount }, loanId: L, period: { from: m.bookingDate, until: m.bookingDate, source: 'LOAN_SCHEDULE' } },
+        ],
+        interest: new Map([[SPLIT, factsOf(m, r)]]),
+        loanBorrowers: new Map([[L, borrowers]]),
+      },
+      level,
+    );
+  /** The view's owner level of `capitalized` (the item is the only one): each owner's and `NOT_OWNED`'s total, non-zero. */
+  const itemParts = (v: TaxYearView) =>
+    Object.fromEntries(
+      [
+        ...(v.owners ?? []).map((o) => [o.ownerPartyId, o.capitalized.total.amount] as const),
+        ...(v.notOwned === null ? [] : [['NOT_OWNED', v.notOwned.capitalized.total.amount] as const]),
+      ].filter(([, a]) => a !== '0.00'),
+    );
+  const codesOf = (v: TaxYearView) => (v.capitalized.items[0]?.flags ?? []).map((f) => f.code);
+
+  it('borrower A alone: before, the view gives A 1,000.00 and the component A 500.00 and B 500.00 (BASIS_MISMATCH); after, both A 1,000.00 to the cent (IN_BASIS)', () => {
+    const before = componentOf(undefined);
+    expect(Object.fromEntries(before.item.parts.map((p) => [p.participant, p.amount.amount]))).toEqual({ [A]: '500.00', [B]: '500.00' });
+    const vBefore = viewWith([A], before);
+    expect(itemParts(vBefore)).toEqual({ [A]: '1000.00' });
+    expect(notInBasis(vBefore)).toMatchObject({ reason: 'BASIS_MISMATCH' });
+    expect(vBefore.review.final).toBe(false);
+
+    const after = componentOf([A]);
+    expect(Object.fromEntries(after.item.parts.map((p) => [p.participant, p.amount.amount]))).toEqual({ [A]: '1000.00' });
+    for (const level of [null, A, B]) {
+      const v = viewWith([A], after, level);
+      expect([notInBasis(v), codesOf(v)], String(level)).toEqual([undefined, []]);
+    }
+    expect(itemParts(viewWith([A], after))).toEqual({ [A]: '1000.00' });
+  });
+
+  it('borrowers A and B (all owners): the parts and the result as before VC-X-148 (IN_BASIS either way)', () => {
+    expect(componentOf([A, B]).item.parts).toEqual(componentOf(undefined).item.parts);
+    expect(notInBasis(viewWith([A, B], componentOf([A, B])))).toBeUndefined();
+  });
+
+  it('no borrower among the owners (D owns nothing): NOT_OWNED on both sides, LOAN_BORROWER_NOT_OWNER on the item beside the component’s NOT_OWNED', () => {
+    const c = componentOf([D]);
+    expect(Object.fromEntries(c.item.parts.map((p) => [p.participant, p.amount.amount]))).toEqual({ NOT_OWNED: '1000.00' });
+    const v = viewWith([D], c);
+    expect(itemParts(v)).toEqual({ NOT_OWNED: '1000.00' });
+    expect(notInBasis(v)).toBeUndefined();
+    expect(v.capitalized.items[0]?.flags.find((f) => f.code === 'LOAN_BORROWER_NOT_OWNER')?.details).toEqual({ loanId: L, borrowersNotOwners: [D] });
+    expect(v.review.final).toBe(false);
   });
 });
