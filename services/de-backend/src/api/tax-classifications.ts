@@ -42,7 +42,8 @@ const POSITIONED = [...WEG_SOURCE_TYPES, 'WEG_STATEMENT_COST_LINE'] as const;
  * §58M: what a cost line's classification never takes (the Hausgeld is deducted when paid); VC-X-56: the anschaffungsnahe
  * link and a partial treatment only on its capitalisation on the check (the general rules below).
  */
-const NOT_FOR_COST_LINES = ['distributionYears', 'mostlyResidentialConfirmed', 'taxYear', 'refundOfYear'] as const;
+// VC-X-138: a cost line `CAPITALIZED` always carries the link (VC-X-56), so never the extension marker.
+const NOT_FOR_COST_LINES = ['distributionYears', 'mostlyResidentialConfirmed', 'taxYear', 'refundOfYear', 'anschaffungsnaheExtension'] as const;
 
 const taxYear = integerIn(2000, 2100);
 /** A reserve line's or a use's `position` (§58B). */
@@ -71,6 +72,8 @@ export const createBody = z
     distributionYears: integerIn(2, 5).nullish(),
     mostlyResidentialConfirmed: z.boolean().nullish(),
     anschaffungsnaheAcquisitionId: uuid.nullish(),
+    // VC-X-138 (§58B Amendment of 2026-12-26): a CAPITALIZED Erhaltung source without the link marked as an extension.
+    anschaffungsnaheExtension: z.boolean().optional(),
     // §59E: Bauzeitzinsen, a split's only.
     constructionPeriodInterestId: uuid.nullish(),
     // §59F: the period of performance.
@@ -128,6 +131,10 @@ export const createBody = z
     }
     if (given(body.anschaffungsnaheAcquisitionId) && !(body.treatment === 'CAPITALIZED' && erhaltung)) {
       issue(ctx, 'anschaffungsnaheAcquisitionId', 'NOT_ALLOWED_WITH_TREATMENT');
+    }
+    // VC-X-138: only with CAPITALIZED on an Erhaltung line, and never together with the link (open question 3).
+    if (body.anschaffungsnaheExtension === true && !(body.treatment === 'CAPITALIZED' && erhaltung && !given(body.anschaffungsnaheAcquisitionId))) {
+      issue(ctx, 'anschaffungsnaheExtension', 'NOT_ALLOWED_WITH_TREATMENT');
     }
     if (!treatmentFits(category, body.treatment)) issue(ctx, 'treatment', 'TAX_CATEGORY_TREATMENT_MISMATCH');
     if (given(body.performance)) {
@@ -227,6 +234,8 @@ export function taxationRoutes(commands: TaxationCommands): Router {
           distributionYears: body.distributionYears ?? undefined,
           mostlyResidentialConfirmed: body.mostlyResidentialConfirmed ?? undefined,
           anschaffungsnaheAcquisitionId: body.anschaffungsnaheAcquisitionId ?? undefined,
+          // VC-X-138: only when set, so a body without it keeps its request (and fingerprint).
+          anschaffungsnaheExtension: body.anschaffungsnaheExtension === true ? true : undefined,
           constructionPeriodInterestId: body.constructionPeriodInterestId ?? undefined,
           performance: body.performance ?? undefined,
           // Only when asked for, so a body without it keeps its request (and fingerprint).
@@ -338,6 +347,8 @@ export function classificationDto(c: TaxClassification) {
     distributionYears: c.distributionYears,
     mostlyResidentialConfirmed: c.mostlyResidentialConfirmed,
     anschaffungsnaheAcquisitionId: c.anschaffungsnaheAcquisitionId,
+    // VC-X-138: present (true) only when marked, so every other classification keeps its shape.
+    ...(c.anschaffungsnaheExtension === true ? { anschaffungsnaheExtension: true } : {}),
     constructionPeriodInterestId: c.constructionPeriodInterestId,
     performance: c.performance === null ? null : performanceJson(c.performance),
     // VC-X-38 Part 2: present only on a partial treatment (the window part CAPITALIZED, the rest DEDUCTIBLE).
