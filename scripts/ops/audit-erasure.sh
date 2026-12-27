@@ -2,13 +2,15 @@
 # Deletion request (Art. 17 DSGVO) against the history of one Party; docs/development/betrieb.md §12, api-design.md §58U.
 #
 #   scripts/ops/audit-erasure.sh <mreRealmId> <partyId>            # Probelauf (Standard): listet, schreibt nichts
-#   scripts/ops/audit-erasure.sh <mreRealmId> <partyId> --apply    # pseudonymisiert, was nach der Aufbewahrung fällig ist
+#   scripts/ops/audit-erasure.sh <mreRealmId> <partyId> --apply    # löscht E-Mail und Telefon sofort, Namen nach der Aufbewahrung
 #
-# Lists every AMENDED AuditRecord of the Party with its creation year, the end of its retention (31.12. of the creation
-# year + 10, Europe/Berlin), pseudonymised_at and the paths that would change. --apply replaces the personal values of
-# the records whose retention has ended by the marker [entfernt:v1], by the same code as the daily job; a record within
-# retention is listed and kept (§ 147 AO). The Party's current values are not touched. The request itself (who, when,
-# what) is filed outside this repository and outside the DE database; this script prints ids and dates only.
+# Lists every AMENDED AuditRecord of the Party with its creation year and, per class, the due date, the erasure time and
+# the paths, and the Party's holds (scripts/ops/audit-hold.sh). --apply replaces, by the marker [entfernt:v1] and by the
+# same code as the daily job (the replacement counts as a deletion): e-mail and phone of every record at once, whatever
+# their age; names and the registration number only where the retention has ended (31.12. of the creation year + 10,
+# Europe/Berlin) and no hold covers the creation year; otherwise they are listed and kept (§ 147 AO). The Party's
+# current values are not touched. The request itself (who, when, what) is filed outside this repository and outside the
+# DE database; this script prints ids and dates only.
 #
 # Runs `node dist/audit-erasure.js` inside the running de-backend container (it reads DATABASE_URL there).
 # Configuration (environment variables, all optional): COMPOSE_DIR, COMPOSE_CMD as in backup.sh; DE_BACKEND_SERVICE

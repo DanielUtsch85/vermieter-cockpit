@@ -112,8 +112,8 @@ export async function applyServiceGrants(query: Query, target: ServiceRoleTarget
   const tables = await tableNames(query, target.schema);
   if (tables.includes('audit_record')) {
     await query(`REVOKE UPDATE, DELETE ON ${schema}.audit_record FROM ${role}`);
-    // The pseudonymisation's columns only (§58U); 0076's guard still decides which rows and values.
-    await query(`GRANT UPDATE (metadata, pseudonymised_at) ON ${schema}.audit_record TO ${role}`);
+    // The erasure's columns only (§58U, migration 0091); its guard still decides which rows, classes and values.
+    await query(`GRANT UPDATE (metadata, contact_erased_at, identity_erased_at) ON ${schema}.audit_record TO ${role}`);
   }
   for (const table of MIGRATION_TABLES) {
     if (tables.includes(table)) await query(`REVOKE INSERT, UPDATE, DELETE ON ${schema}.${ident(table)} FROM ${role}`);
@@ -194,13 +194,14 @@ export async function checkServiceRole(query: Query, target: ServiceRoleTarget):
     const a = (
       await query(
         `SELECT has_table_privilege($1, $2, 'DELETE') AS del, has_table_privilege($1, $2, 'UPDATE') AS upd,
-                has_column_privilege($1, $2, 'metadata', 'UPDATE') AS meta, has_column_privilege($1, $2, 'pseudonymised_at', 'UPDATE') AS pse`,
+                has_column_privilege($1, $2, 'metadata', 'UPDATE') AS meta, has_column_privilege($1, $2, 'contact_erased_at', 'UPDATE')
+                AND has_column_privilege($1, $2, 'identity_erased_at', 'UPDATE') AS pse`,
         [target.role, audit],
       )
     ).rows[0] as { del: boolean; upd: boolean; meta: boolean; pse: boolean };
     if (a.del) findings.push('DELETE on audit_record');
     if (a.upd) findings.push('table-level UPDATE on audit_record');
-    if (!a.meta || !a.pse) findings.push('no UPDATE on audit_record (metadata, pseudonymised_at)');
+    if (!a.meta || !a.pse) findings.push('no UPDATE on audit_record (metadata, contact_erased_at, identity_erased_at)');
   }
   for (const table of MIGRATION_TABLES) {
     const name = `${ident(target.schema)}.${table}`;

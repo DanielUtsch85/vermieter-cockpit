@@ -189,8 +189,13 @@ describe.skipIf(databaseUrl === undefined)('the service role against the migrate
       ),
     ).toBe('accepted');
     expect(await attempt(pool, `UPDATE audit_record SET action = 'AMENDED'`)).toBe('42501');
+    // The erasure's columns (§58U Part 2, migration 0091): granted; the guard decides the rows.
+    expect(await attempt(pool, 'UPDATE audit_record SET metadata = metadata, contact_erased_at = now() WHERE false')).toBe('accepted');
+    expect(await attempt(pool, 'UPDATE audit_record SET metadata = metadata, identity_erased_at = now() WHERE false')).toBe('accepted');
     expect(await attempt(pool, 'DELETE FROM audit_record')).toBe('42501');
     expect(await attempt(pool, 'TRUNCATE audit_record')).toBe('42501');
+    // The holds (rule 5): the role may write them, their guard refuses removal.
+    expect(await attempt(pool, 'DELETE FROM audit_retention_hold WHERE false')).toBe('accepted');
     expect(await attempt(pool, 'ALTER TABLE audit_record DISABLE TRIGGER ALL')).toBe('42501');
     expect(await attempt(pool, 'DELETE FROM transaction_split WHERE false')).toBe('accepted');
     expect(await attempt(pool, 'DELETE FROM idempotency_key WHERE false')).toBe('accepted');
@@ -200,11 +205,11 @@ describe.skipIf(databaseUrl === undefined)('the service role against the migrate
     expect(await attempt(pool, 'CREATE TABLE t (x int)')).toBe('42501');
   });
 
-  it("test 3: the pseudonymisation runs under the role (§58U's job, column grant and guard)", async () => {
+  it("test 3: the erasure runs under the role (§58U's job, column grants and guard, both classes)", async () => {
     const party = await person('Erika Beispiel');
-    const id = await amend(party, { email: 'erika.neu@example.org' });
+    const id = await amend(party, { email: 'erika.neu@example.org', lastName: 'Muster' });
     await backdate([id], '2026-03-05T09:00:00Z');
-    expect(await pseudonymiseDueAuditRecords(createDatabase(asRole()), NOW_2037)).toBe(1);
+    expect(await pseudonymiseDueAuditRecords(createDatabase(asRole()), NOW_2037)).toEqual({ erased: 2, contact: 1, identity: 1, holds: 0 });
   });
 
   it('test 4: a schema restored without privileges has no rights for the role until the step runs', UNDER_LOCK, async () => {

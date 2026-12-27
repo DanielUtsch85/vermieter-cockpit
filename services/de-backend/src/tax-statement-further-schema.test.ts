@@ -180,6 +180,8 @@ describe.skipIf(databaseUrl === undefined)('the schema of 0064 past the reposito
         await withMigrationLock(() => (migrations['0078_import_batch_list_index'] as typeof migration).down(db()));
         // 0077 (VC-X-43, loan_allocation only) sorts after 0076: its own down first, not applied again.
         await withMigrationLock(() => (migrations['0077_loan_allocation_outside_letting'] as typeof migration).down(db()));
+        // 0091 (VC-X-24 Part 2, audit_record's erasure columns and the hold table) replaces 0076's column and guard: its own down first, not applied again.
+        await withMigrationLock(() => (migrations['0091_audit_value_classes_and_holds'] as typeof migration).down(db()));
         await withMigrationLock(() => (migrations['0076_audit_record_pseudonymisation'] as typeof migration).down(db()));
         await withMigrationLock(() => (migrations['0075_land_building_allocation_plausibility'] as typeof migration).down(db()));
         await withMigrationLock(() => (migrations['0074_idempotency_key_retention'] as typeof migration).down(db()));
