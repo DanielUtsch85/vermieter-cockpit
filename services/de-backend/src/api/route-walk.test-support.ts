@@ -54,6 +54,21 @@ export const PATH_VALUES: Readonly<Record<string, string>> = {
   year: '2027',
 };
 
+/** The required parameters of the routes that have any, at valid values (§58W's route table); shared with VC-X-141's walk over the composition. */
+export const REQUIRED_QUERY: Readonly<Record<string, string>> = {
+  'GET /api/v1/loans/:loanId/payment-proposal': `transactionId=${UUID}`,
+  'GET /api/v1/loans/:loanId/payments': 'year=2027',
+  // §58V amendment of 2026-12-22, rule 7 (VC-X-115): the PropertyReference of the review is required.
+  'GET /api/v1/loans/:loanId/reviews/letting-ended': `propertyReferenceId=${UUID}`,
+  'GET /api/v1/property-references/:propertyReferenceId/tax-meanings': 'year=2027',
+  'GET /api/v1/rent-reconciliations/split-proposal': `transactionId=${UUID}&mreTenantId=6512f0c2a1b2c3d4e5f60a61&mreRentTerm=2027010100`,
+  // §37.7 (b) (#364): the window is required.
+  'GET /api/v1/rent-reconciliations/terms/:mreTenantId': 'from=2027-01&to=2027-03',
+  'GET /api/v1/rental-contract-references': 'mreTenantId=6512f0c2a1b2c3d4e5f60a61',
+  'GET /api/v1/tax-classifications': `sourceType=TRANSACTION_SPLIT&sourceId=${UUID}`,
+  'GET /api/v1/transactions/:transactionId/settlement-proposal': `statementId=${UUID}`,
+};
+
 /** A malformed value per path parameter that is checked for its format (`ruleCode` is looked up, never malformed). */
 const MALFORMED: Readonly<Record<string, string>> = {
   code: 'x',

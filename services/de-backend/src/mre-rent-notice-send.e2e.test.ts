@@ -3,13 +3,12 @@ import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import { sha256Fingerprinter } from './infrastructure/hashing/index.js';
+import { testCommands } from './composition.test-support.js';
 import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre, type FakeRealm } from './integrations/mre/fake-mre.test-support.js';
-import { mrePrincipalVerifier, rentNoticeCommands } from './wiring.js';
+import { mrePrincipalVerifier } from './wiring.js';
 
 /**
  * §37.12 rule 4 end to end (VC-X-100), wired as in main.ts: the HTTP app, the MRE client and PostgreSQL against the fake
@@ -42,9 +41,7 @@ describe.skipIf(databaseUrl === undefined)('sending a rent notice through the DE
     const server = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        rentNotices: rentNoticeCommands(client, db, { DE_ALLOW_SENDING_EMAILS: enabled, MRE_TIMEOUT_MS }, sha256Fingerprinter),
-      }),
+      ...testCommands({ db, mre: client, config: { DE_ALLOW_SENDING_EMAILS: enabled, MRE_TIMEOUT_MS } }),
     }).listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));
     return { server, base: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
