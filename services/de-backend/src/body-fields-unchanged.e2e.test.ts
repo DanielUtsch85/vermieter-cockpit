@@ -43,7 +43,7 @@ function normalize(text: string, names: ReadonlyMap<string, string>): string {
 type Recorded = { status: number; contentType: string | null; location: string | null; etag: string | null; text: string };
 
 describe.skipIf(databaseUrl === undefined)('known bodies answer as before VC-X-69, refused ones read nothing (§58X)', () => {
-  const { ctx, call, eur, headers } = usePhase2App('body_fields_unchanged_e2e', { taxStatements: true });
+  const { ctx, call, eur, headers } = usePhase2App('body_fields_unchanged_e2e');
   let pool: pg.Pool;
   const names = new Map<string, string>();
   const ids: Record<string, string> = {};

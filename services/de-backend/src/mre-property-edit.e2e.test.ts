@@ -3,14 +3,12 @@ import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import { linkPropertyReference } from './application/index.js';
-import { PostgresPropertyReferenceRepository, createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre, type FakeRealm } from './integrations/mre/fake-mre.test-support.js';
-import { mrePropertyCommands } from './mre-property-edit.test-support.js';
-import { mrePrincipalVerifier, mrePropertyLookup } from './wiring.js';
+import { mrePrincipalVerifier } from './wiring.js';
 
 /**
  * §37.11 end to end (VC-X-98), wired as in main.ts: the HTTP app, the MRE client and PostgreSQL against the fake MRE that
@@ -69,11 +67,10 @@ describe.skipIf(databaseUrl === undefined)('editing an MRE property through the 
     mre = await startFakeMre(realms);
     const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
     const db = createDatabase(pool);
-    const references = { repository: new PostgresPropertyReferenceRepository(db), lookupMreProperty: mrePropertyLookup(client) };
     server = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({ propertyReferences: { link: linkPropertyReference(references) }, mreProperties: mrePropertyCommands(db, client) }),
+      ...testCommands({ db, mre: client }),
     }).listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

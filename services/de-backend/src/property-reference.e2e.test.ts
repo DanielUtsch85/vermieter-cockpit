@@ -3,12 +3,11 @@ import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import { linkPropertyReference, refreshPropertyReference } from './application/index.js';
-import { PostgresPropertyReferenceRepository, createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre } from './integrations/mre/fake-mre.test-support.js';
-import { mrePrincipalVerifier, mrePropertyLookup } from './wiring.js';
+import { mrePrincipalVerifier } from './wiring.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 
 /**
@@ -81,14 +80,11 @@ describe.skipIf(databaseUrl === undefined)('property-references link + refresh e
       },
     ]);
     const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
-    const deps = {
-      repository: new PostgresPropertyReferenceRepository(createDatabase(pool)),
-      lookupMreProperty: mrePropertyLookup(client),
-    };
+    const db = createDatabase(pool);
     server = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({ propertyReferences: { link: linkPropertyReference(deps), refresh: refreshPropertyReference(deps) } }),
+      ...testCommands({ db, mre: client }),
     }).listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
