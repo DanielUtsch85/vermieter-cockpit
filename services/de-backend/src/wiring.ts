@@ -10,6 +10,12 @@ import {
   getLettingEndedProposal,
   getLoan,
   getLoanReviews,
+  getMonthTerms,
+  getReturnHint,
+  acknowledgeReturn,
+  getTenantTerms,
+  getTenantHistory,
+  listRentTenants,
   listLoans,
   voidLoan,
   getMreProperty,
@@ -47,6 +53,8 @@ import {
   PostgresLoanRepository,
   PostgresLoanReviewRepository,
   PostgresRentNoticeSendStore,
+  PostgresRentReturnHints,
+  PostgresRentTenantTermQueries,
   tenantTermRecords,
   type Database,
 } from './infrastructure/postgres/index.js';
@@ -442,5 +450,24 @@ export function loanCommands(db: Kysely<Database>) {
     close: closeLoan({ repository }),
     reviews: getLoanReviews(reviews),
     lettingEndedProposal: getLettingEndedProposal(reviews),
+  };
+}
+
+/**
+ * The Tenant and term reads of §37.7 (#364: the Tenants from DE alone; a Tenant's terms from MRE's month reads beside
+ * DE's matches), §37.8 (#440: every term of a month, one MRE month read beside DE's matches of the month) and §37.10
+ * rule 4 (VC-X-97: a Tenant's every term, one MRE call beside every DE match of the Tenant), with the return hints of
+ * §37.15 (VC-X-137: computed on read; only their acknowledgement is stored). One wiring for `main.ts`.
+ */
+export function rentTermReads(db: Kysely<Database>, client: MreClient) {
+  const queries = new PostgresRentTenantTermQueries(db);
+  const hints = new PostgresRentReturnHints(db);
+  return {
+    tenants: listRentTenants({ queries }),
+    tenantTerms: getTenantTerms({ queries, lookupMreTenant: mreTenantLookup(client), readMreMonth: mreMonthReader(client) }),
+    monthTerms: getMonthTerms({ queries, readMreMonth: mreMonthReader(client), returnHints: hints }),
+    returnHint: getReturnHint({ hints }),
+    acknowledgeReturn: acknowledgeReturn({ hints }),
+    tenantHistory: getTenantHistory({ queries, readMreTenantRents: mreTenantRentsReader(client) }),
   };
 }

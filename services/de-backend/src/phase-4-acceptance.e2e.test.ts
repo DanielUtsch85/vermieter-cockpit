@@ -386,6 +386,8 @@ describe.skipIf(databaseUrl === undefined)('Phase 4 acceptance (roadmap exit)', 
       'POST /rent-reconciliations/:reconciliationId/release': [{ expect: 404, body: { reason: 'x' } }],
       'POST /rent-reconciliations/:reconciliationId/write-back-to-mre': [{ expect: 404 }],
       'POST /rent-reconciliations/:reconciliationId/remove-from-mre': [{ expect: 404 }],
+      // §37.15 (VC-X-137): A's reconciliation is unknown to B, before any hint is computed.
+      'POST /rent-reconciliations/:reconciliationId/acknowledge-return': [{ expect: 404, body: { returnTransactionId: r1 } }],
       'GET /rent-reconciliations/terms/:mreTenantId/:mreRentTerm': [
         { expect: (body) => expect(body).toMatchObject({ reconciliations: [], matchedTotal: eur('0.00'), mreStatus: 'NOT_RETURNED', mre: null }) },
       ],

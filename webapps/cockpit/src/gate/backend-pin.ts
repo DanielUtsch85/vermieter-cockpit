@@ -5,7 +5,12 @@
  * route the cockpit calls is missing, so a new backend state is checked (routes and DTOs, ui-guide.md §2) before the pin
  * moves. Moving the pin is a change of this file with that check, never a side effect.
  *
- * The pin is b04aa8e, the `main` commit the area „Erwerbe“ is built on (VC-X-128, code PR 1; acquisition.md amendment of
+ * The pin is 24f8dd7, the backend commit of the hint „Miete zurückgebucht, Zuordnung prüfen“ (VC-X-137;
+ * api/rent-reconciliation.md §37.15, decided 2026-12-27): one route more, `POST
+ * /rent-reconciliations/{reconciliationId}/acknowledge-return` (188 → 189), called by „Zur Kenntnis genommen, Zuordnung
+ * bleibt“; two DTOs the cockpit reads gained a field, additively: the month item `returnHints` and the single
+ * reconciliation read `returnHint`. No other route the cockpit calls changed. Commit of this pull request; it reaches
+ * `main` with the merge. Before it the pin was b04aa8e, the `main` commit the area „Erwerbe“ is built on (VC-X-128, code PR 1; acquisition.md amendment of
  * 2026-12-25, rule 13), with the check of ui-guide.md §2: the inventory is byte for byte the one of 5c0bbee (188 routes,
  * no route added); since 5c0bbee the backend changed two DTOs the cockpit reads, both additively: VC-X-123 (#590) added
  * `allocationRegime` to §27.1's Acquisition (read by the loan picker and now by „Erwerbe“) and to §27.3's allocation,
@@ -41,11 +46,11 @@
  * route more, `GET /rent-reconciliations/tenants/{mreTenantId}/history`, with its DTO `TenantHistoryDto`, 179 routes).
  */
 export const BACKEND_PIN = {
-  commit: 'b04aa8e06e383bc3bc5cdb1be57acb98d5522c56',
-  /** `Routes: 188.` in the inventory. */
-  routes: 188,
+  commit: '24f8dd70168cab378e62d4201e9899c7baf4840a',
+  /** `Routes: 189.` in the inventory. */
+  routes: 189,
   /** SHA-256 of `docs/development/api-inventory.md` at the pinned commit. */
-  inventorySha256: '108e8c39e47d83e6abdced938a0cbb2fd3b8220e0afaf61adfbaaed39dc7a134',
+  inventorySha256: '705b71f4c2648e7ba9381df137025d7990b010bb1155bf7de3358568df0133d6',
 } as const;
 
 /** Every DE route the cockpit calls, as the inventory names it (method, path with `:parameter`). */
@@ -111,6 +116,10 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   // „Monatsübersicht“ of the Mietabgleich (Issue #440; Entscheidung des Projektinhabers, 2026-12-10): every rent term of
   // a month, open terms first (api-design.md §37.8). A read; the reason of the pin (a new route and its DTO).
   ['GET', '/api/v1/rent-reconciliations/months/:month'],
+  // „Zur Kenntnis genommen, Zuordnung bleibt“ (VC-X-137; api/rent-reconciliation.md §37.15, Frage 1; Entscheidung des
+  // Projektinhabers, 2026-12-27): ends the hint „Miete zurückgebucht, Zuordnung prüfen“ of one reconciliation, audited;
+  // the reason of the pin (a new route).
+  ['POST', '/api/v1/rent-reconciliations/:reconciliationId/acknowledge-return'],
   // „Mieter“ (api-design.md §37.10 rule 4, VC-X-97; Entscheidung des Projektinhabers, 2026-12-12, decision 6): a
   // Tenant's rent history by its MRE id, MRE's state beside DE's coverage. A read; the reason of the pin (a new route and
   // its DTO). The names, contacts and the list come from MRE's own `GET /api/v2/tenants` in the browser, never from DE.

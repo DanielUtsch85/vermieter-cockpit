@@ -101,10 +101,6 @@ import {
   writeBackToMre,
   getReconciliationWithPresence,
   getRentSplitProposal,
-  getMonthTerms,
-  getTenantTerms,
-  getTenantHistory,
-  listRentTenants,
   removeFromMre,
   createBalanceStatement,
   createLoanTerms,
@@ -191,7 +187,6 @@ import {
   PostgresLoanTermsRepository,
   PostgresLoanAllocationRepository,
   PostgresRentReconciliationRepository,
-  PostgresRentTenantTermQueries,
   PostgresOwnerAllocationSource,
   PostgresAcquisitionRepository,
   PostgresFinancialCategoryRepository,
@@ -225,7 +220,6 @@ import {
   mreRentTermLookup,
   mreTenantDepositReader,
   mreMonthReader,
-  mreTenantRentsReader,
   mreRentBreakdownReader,
   mreWriteBackTermReader,
   mreWriteBackTermWriter,
@@ -234,6 +228,7 @@ import {
   mreEditCommands,
   rentNoticeCommands,
   loanCommands,
+  rentTermReads,
 } from './wiring.js';
 import { clientTagger, processLog, writeStdout } from './observability.js';
 
@@ -269,7 +264,6 @@ const loanTerms = new PostgresLoanTermsRepository(db);
 const loanAllocations = new PostgresLoanAllocationRepository(db);
 const loanDebt = new PostgresLoanDebtRepository(db);
 const rentReconciliations = new PostgresRentReconciliationRepository(db);
-const rentTenantTerms = new PostgresRentTenantTermQueries(db);
 const imports = new PostgresImportRepository(db);
 const transactions = new PostgresTransactionRepository(db);
 const unconfirmed = new PostgresUnconfirmedTransactionRepository(db);
@@ -466,13 +460,8 @@ const app = createApp({
       readBreakdown: mreRentBreakdownReader(mreClient),
       findLinkedPropertyReference: (mreRealmId, mrePropertyIds) => propertyReferences.repository.findLinkedIds(mreRealmId, mrePropertyIds),
     }),
-    // §37.7 (#364): the Tenants from DE alone; a Tenant's terms from MRE's month reads beside DE's matches.
-    tenants: listRentTenants({ queries: rentTenantTerms }),
-    tenantTerms: getTenantTerms({ queries: rentTenantTerms, lookupMreTenant: mreTenantLookup(mreClient), readMreMonth: mreMonthReader(mreClient) }),
-    // §37.8 (#440): every term of a month, one MRE month read beside DE's matches of the month.
-    monthTerms: getMonthTerms({ queries: rentTenantTerms, readMreMonth: mreMonthReader(mreClient) }),
-    // §37.10 rule 4 (VC-X-97): a Tenant's every term, one MRE call beside every DE match of the Tenant.
-    tenantHistory: getTenantHistory({ queries: rentTenantTerms, readMreTenantRents: mreTenantRentsReader(mreClient) }),
+    // §37.7, §37.8, §37.10 and the return hints of §37.15 (VC-X-137).
+    ...rentTermReads(db, mreClient),
     // §37.5: a removal waits one MRE timeout past the last lease (review on #82).
     removeFromMre: removeFromMre({
       repository: rentReconciliations,
