@@ -3623,7 +3623,7 @@ Code pull request after the owner's go of 2026-12-20 („Go für den Code-PR zu 
 
 # 59J. A Purchase-Price Share for a Movable Asset at Acquisition (VC-X-114, implemented: migration 0086)
 
-**Amendment of 2026-12-27 (VC-X-147, G4): specified, open questions pending** (at the end of this section): incidental costs per kind shared or property-only, and `PURCHASE_PART_TO_VERIFY` ended per Acquisition by a confirmation. **Status:** **implemented** (VC-X-114; the project owner's go of 2026-12-22, „Go für den Code-PR VC-X-114“; below, "As implemented (VC-X-114)", with migration 0086). The eight open questions are the project owner's decisions of 2026-12-22 (below, "Decided"): 1 and 3–8 as proposed, 2 differing in its sub-question (the remaining useful life in **months**). Productive AfA recording stays **disabled** (`DEPRECIATION_RECORDING_ENABLED` `false`, §60), **stage 3 stays locked**, and a run with a purchase part is refused until a spec of its own (As implemented 9; decided on the code PR, 2026-12-22, below; backlog VC-X-119). The code PR moved the two pins the decision names (`DE_AFA_MOVABLE_LINEAR@1` in place, `DE_RECORDING_STAGES@2` new); no switch moved.
+**Amendment of 2026-12-27 (VC-X-147, G4): decided** (Entscheidung des Projektinhabers, 2026-12-27, Abend; at the end of this section): incidental costs per kind shared or property-only, and `PURCHASE_PART_TO_VERIFY` ended per Acquisition by a confirmation. **Status:** **implemented** (VC-X-114; the project owner's go of 2026-12-22, „Go für den Code-PR VC-X-114“; below, "As implemented (VC-X-114)", with migration 0086). The eight open questions are the project owner's decisions of 2026-12-22 (below, "Decided"): 1 and 3–8 as proposed, 2 differing in its sub-question (the remaining useful life in **months**). Productive AfA recording stays **disabled** (`DEPRECIATION_RECORDING_ENABLED` `false`, §60), **stage 3 stays locked**, and a run with a purchase part is refused until a spec of its own (As implemented 9; decided on the code PR, 2026-12-22, below; backlog VC-X-119). The code PR moved the two pins the decision names (`DE_AFA_MOVABLE_LINEAR@1` in place, `DE_RECORDING_STAGES@2` new); no switch moved.
 
 **Why:** S-F1 of the tax research of 2026-12-22, **mündlich bestätigt durch den Steuerberater zum Dokument mit Prüfsumme `36ed073f…05f4`, laut Projektinhaber am 22.12.2026** ([`steuerrecherche-2026-12-22-abgleich.md`](../../germany/steuerrecherche-2026-12-22-abgleich.md), S-F1): a buyer who acquires a share of a property with an existing movable asset (the case of the research: a fitted kitchen, an Einbauküche, B8) has an acquisition cost of their own for that share of the asset. It belongs **exactly once** in an AfA of the asset of their own, over its **remaining useful life**, and **not** in the building basis (§ 7 Abs. 1 EStG; R 7.4 Abs. 9 S. 3 EStR for the start month). DE records no such share today (§59H "As implemented (VC-X-101)" 10): the price goes wholly into land and building (§27.3), so the building basis is too high by that share and the asset is missing from the buyer's AfA. `ADDITION_OWNER_START_TO_VERIFY` stays open until this is built.
 
@@ -3787,9 +3787,9 @@ Paths relative to `services/de-backend/src/`. Productive AfA recording stays **d
 
 Worked in: 1 in "As implemented" 9, backlog VC-X-119 and the stage-3 checklist of `freigabe-afa-erfassung.md`; 2 in rule 3 and "As implemented" 10 (a); 3 in "As implemented" 10 (b).
 
-### Amendment of 2026-12-27: incidental costs per kind, and the confirmation per Acquisition (VC-X-147, G4, specified: open questions pending; migration: the next free number at implementation)
+### Amendment of 2026-12-27: incidental costs per kind, and the confirmation per Acquisition (VC-X-147, G4, decided; migration: the next free number at implementation)
 
-**Status:** specified, open questions pending (below). The start go for the code PR comes after the merge. Productive AfA recording stays **disabled**, **stage 3 stays locked**, and AfA stages 2 and 3 stay locked (the owner, 2026-12-27). Recording a run with a purchase part stays refused (`PURCHASE_PART_NOT_RECORDABLE`, VC-X-119). No cockpit code: AfA UI code needs the owner's go of its own, so this is API and backend only.
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-27, Abend; "Decided" at the end of this section): questions 1–5 as proposed. The start go for the code PR is given and takes effect after the merge of this spec and after the code PRs of G1 and G7 (order: G1, then G7, then G4). Productive AfA recording stays **disabled**, **stage 3 stays locked**, and AfA stages 2 and 3 stay locked (the owner, 2026-12-27). Recording a run with a purchase part stays refused (`PURCHASE_PART_NOT_RECORDABLE`, VC-X-119). No cockpit code: AfA UI code needs the owner's go of its own, so this is API and backend only.
 
 **What it amends:**
 - **Rule 2 and rule 3 (basis).** Today every cost in the basis is spread over land, building and the movable parts by the price quota. Each Acquisition cost now says whether it is **shared** (spread as today) or **directly attributed** to land and building, which never reaches a movable part.
@@ -3916,6 +3916,18 @@ The next free number at implementation:
 5. **The confirmation's place in the cockpit.**
    - **Proposal:** none now. AfA UI code needs the owner's go, and the route is reachable by the API only, as other AfA commands are today.
    - **Alternative:** a button in the Erwerbe area. That is AfA UI code and needs the owner's go and a ui-guide line.
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-27, Abend)
+
+The owner's words (verbatim):
+
+„== 3. #650, G4-Spec (VC-X-147): Merge frei ==
+1 bis 5 wie vorgeschlagen: je Kostenposition, Pflicht bei neuen, bestehende „gemeinsam“; kein dritter Wert; jede Eingabeänderung öffnet wieder; DE_AFA_MOVABLE_LINEAR@1 in place mit ausdrücklich bewegter Prüfsumme; kein Knopf im Cockpit.“
+
+„== Start-Gos für die Code-PRs, je nach Merge der Spec ==
+G1 (VC-X-146), dann G7 (VC-X-24 Teil 2), dann G4 (VC-X-147). G1 und G7 vor dem Go-live. Der erste PR zu B7 hat sein Go und läuft dazwischen, wie es passt.“
+
+Per question, each **as proposed:** 1. `movablePartShare` on each cost's classification, required for new ones, existing ones read as `SHARED`; 2. no third value; 3. every change of an input re-opens the confirmation; 4. `DE_AFA_MOVABLE_LINEAR@1` in place, the pin moved explicitly with the hash before in the comment; 5. no button in the cockpit (the route is reachable by the API only).
 
 ---
 
