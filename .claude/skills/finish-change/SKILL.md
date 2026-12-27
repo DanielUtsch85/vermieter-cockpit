@@ -65,6 +65,9 @@ Search for what the change makes untrue, and fix it in the same pull request:
 - Only the project owner decides open questions; quote the decision verbatim with its date
   („Entscheidung des Projektinhabers, YYYY-MM-DD“). Anything decided by a contributor or an agent is a proposal, and an
   ADR from them is `Proposed`.
+- A question decided under the standing authorization (`AGENTS.md` §33A) is marked „nach Vollmacht des
+  Projektinhabers, AGENTS.md §33A, YYYY-MM-DD“ and listed in the pull request under "Decided under standing
+  authorization".
 - Questions the change leaves for the owner are listed in the pull request under "Decision for the owner", each with a
   proposal; they are not answered silently in the code.
 

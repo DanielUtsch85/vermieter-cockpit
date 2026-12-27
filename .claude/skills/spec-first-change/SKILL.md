@@ -71,6 +71,10 @@ open questions with their proposals.
   "Entscheidung des Projektinhabers". The same holds for ADRs: status `Proposed` until the owner accepts them.
 - If the change meets `AGENTS.md` §32, write or amend the ADR in `docs/architecture/architecture-decisions.md` (format:
   ADR-043 to ADR-045; English, with a German version where the owner wants one) before the code.
+- **Standing authorization:** a question that meets `AGENTS.md` §33A.1 and is not reserved by §33A.2 is decided by the
+  agent. Record it as `### Decided under standing authorization (nach Vollmacht des Projektinhabers, AGENTS.md §33A,
+  YYYY-MM-DD)`, never as "Entscheidung des Projektinhabers", and list it in the pull request (§33A.3). Reserved
+  questions are collected and asked together (§33A.4).
 - No decision, no code: an open question blocks the implementation of what it decides.
 
 ## 4. The code pull request

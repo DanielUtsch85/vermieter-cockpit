@@ -13,6 +13,7 @@ No real personal data anywhere in this pull request (names, IBANs, tax figures, 
 - Backlog item: <!-- e.g. VC-X-10, or "none" -->
 - Specification: <!-- e.g. api-design §37.4, or "spec PR, no code" -->
 - Owner decision: <!-- link or quote with date, or "none needed" -->
+- Decided under standing authorization (AGENTS.md §33A): <!-- one line per decision, or "none" -->
 
 ## Kind of change
 
