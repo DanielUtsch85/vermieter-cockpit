@@ -36,6 +36,8 @@ const OPEN_ITEM_FLAGS = new Set([
   'CONSTRUCTION_PERIOD_TREATMENT_MIXED',
   // VC-X-56 (open question 6): a capitalised cost line whose printed share and the key disagree.
   'LINE_SHARE_DIFFERS',
+  // VC-X-146 (§58D Amendment of 2026-12-27, rule 6, question 4): a borrower of the Loan who is no owner of P.
+  'LOAN_BORROWER_NOT_OWNER',
 ]);
 /** Every flag of the year is open (§58C's review table). */
 const OPEN_YEAR_FLAGS = new Set([

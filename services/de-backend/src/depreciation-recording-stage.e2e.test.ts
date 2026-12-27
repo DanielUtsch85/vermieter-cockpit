@@ -2,8 +2,7 @@ import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import { depreciationCommands } from './depreciation-commands.test-support.js';
+import { testCommands } from './composition.test-support.js';
 import type { RecordingStage } from './domains/depreciation/index.js';
 import { createDatabase } from './infrastructure/postgres/index.js';
 import {
@@ -50,7 +49,12 @@ describe.skipIf(databaseUrl === undefined)('release stages for recording (VC-X-4
       const app = createApp({
         isReady: async () => true,
         verifyPrincipal: mrePrincipalVerifier(client),
-        ...commandsWith({ depreciationAssets: depreciationCommands(createDatabase(ctx.pool), { recordingEnabled, releasedStage, now: () => NOW }) }),
+        ...testCommands({
+          db: createDatabase(ctx.pool),
+          mre: client,
+          config: { DEPRECIATION_RECORDING_ENABLED: recordingEnabled, DEPRECIATION_RECORDING_STAGE: releasedStage },
+          now: () => NOW,
+        }),
       });
       const server = app.listen(0, '127.0.0.1');
       await new Promise<void>((resolve) => server.once('listening', () => resolve()));

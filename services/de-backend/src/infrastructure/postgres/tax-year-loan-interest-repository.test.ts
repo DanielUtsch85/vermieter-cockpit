@@ -279,13 +279,18 @@ describe.skipIf(databaseUrl === undefined)('the interest of an allocated Loan in
 
     for (const owner of [null, anna]) {
       const v = await view(pr, 2027, owner);
-      expect(interestLine(v).items.map((i) => [i.sourceId, i.lineAmount?.amount, i.loanAllocation?.share])).toEqual([
-        [counted, '612.37', '1/1'],
-        [onSet, '25.00', '1/1'],
-        [second, '0.01', '1/1'],
-      ]);
-      expect(interestLine(v).total.amount).toBe('637.38');
-      expect(placed(v)).toHaveLength(3);
+      // VC-X-146 (§58D Amendment of 2026-12-27, rule 7): the Loans' borrower „Anna Darlehensnehmerin“ owns nothing, so the
+      // owner Anna receives no interest and her view lists no item (before: the same three items as P's view, 637.38).
+      const listed = owner === null ? [counted, onSet, second] : [];
+      expect(interestLine(v).items.map((i) => [i.sourceId, i.lineAmount?.amount, i.loanAllocation?.share])).toEqual(
+        [
+          [counted, '612.37', '1/1'],
+          [onSet, '25.00', '1/1'],
+          [second, '0.01', '1/1'],
+        ].filter(([sourceId]) => listed.includes(sourceId as string)),
+      );
+      expect(interestLine(v).total.amount).toBe(owner === null ? '637.38' : '0.00');
+      expect(placed(v)).toHaveLength(listed.length);
       expect(v.notAttributed.items.map((i) => [i.sourceId, i.notAttributed?.reason, i.notAttributed?.candidates])).toEqual([
         [beforeSet, 'NO_LOAN_ALLOCATION', [pr]],
       ]);
@@ -344,6 +349,16 @@ describe.skipIf(databaseUrl === undefined)('the interest of an allocated Loan in
       level: 'INFORMATIVE',
       details: { loanId, reason: 'NO_SCHEDULE', validAllocationSets: 1 },
     });
+    const borrowerOf = new Map<string, string>();
+    for (const { loanId } of [pricedLoan, manualLoan]) {
+      const row = await db.selectFrom('loan').select('borrower_party_ids').where('id', '=', loanId).executeTakeFirstOrThrow();
+      borrowerOf.set(loanId, row.borrower_party_ids[0] as string);
+    }
+    const notOwner = (loanId: string) => ({
+      code: 'LOAN_BORROWER_NOT_OWNER',
+      level: 'OPEN',
+      details: { loanId, borrowersNotOwners: [borrowerOf.get(loanId)] },
+    });
     for (const v of [v1, v2]) {
       for (const item of items(v, pricedLoan.loanId)) {
         expect(item.flags).toEqual([
@@ -353,9 +368,14 @@ describe.skipIf(databaseUrl === undefined)('the interest of an allocated Loan in
             details: { loanId: pricedLoan.loanId, allocationSetId: pricedLoan.setId, confirmation: null },
           },
           unknown(pricedLoan.loanId),
+          // VC-X-146 (rule 6 as decided on the code PR): the borrower „Anna Darlehensnehmerin“ owns none of the Loan's
+          // PropertyReferences, so the open flag on every item with a part (before: no such flag); a part of 0.00 has no receiver.
+          ...(item.lineAmount?.amount === '0.00' ? [] : [notOwner(pricedLoan.loanId)]),
         ]);
       }
-      for (const item of items(v, manualLoan.loanId)) expect(item.flags).toEqual([unknown(manualLoan.loanId)]);
+      // VC-X-146 (rule 6): the same open flag on the MANUAL Loan's items (before: INTEREST_PERIOD_UNKNOWN alone).
+      for (const item of items(v, manualLoan.loanId))
+        expect(item.flags).toEqual([unknown(manualLoan.loanId), ...(item.lineAmount?.amount === '0.00' ? [] : [notOwner(manualLoan.loanId)])]);
       expect(v.review.open.map((o) => o.code)).not.toContain('INTEREST_PERIOD_UNKNOWN');
       expect(v.review.open).toContainEqual({ code: 'LOAN_ALLOCATION_BY_PURCHASE_PRICE_TO_VERIFY', count: 4 });
     }

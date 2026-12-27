@@ -134,9 +134,19 @@ const FLAG_TEXTS: Readonly<Record<string, string>> = {
   NEEDS_REVIEW: 'Zu prüfen',
   UNATTRIBUTED_ITEMS: 'Nicht zugeordnet',
   OWNERSHIP_INCOMPLETE: 'Nicht zugeordneter Anteil',
+  // VC-X-146 (ui-guide §6.13; Go des Projektinhabers, 2026-12-27, Abend, Frage 4 zu #648).
+  LOAN_BORROWER_NOT_OWNER: 'Darlehensnehmer ohne Eigentum am Objekt',
 };
 
 export const flagText = (code: string): string | undefined => FLAG_TEXTS[code];
+
+/** A flag's sentence under its label (ui-guide §6.13: what DE found, what the user can do), where the guide gives one. */
+const FLAG_SENTENCES: Readonly<Record<string, string>> = {
+  LOAN_BORROWER_NOT_OWNER:
+    'Ein Darlehensnehmer dieses Darlehens ist am maßgeblichen Tag nicht Eigentümer des Objekts; DE rechnet ihm keine Zinsen zu. Prüfen Sie die Darlehensnehmer des Darlehens und die Eigentumsanteile; wer die Zinsen tatsächlich trägt, klären Sie mit Ihrer Kanzlei.',
+};
+
+export const flagSentence = (code: string): string | undefined => FLAG_SENTENCES[code];
 
 /** A key of a flag's `details` in words where the amendment names it (edge case `LOAN_INTEREST_NOT_ATTRIBUTED`). */
 export function detailKeyText(code: string, key: string): string {

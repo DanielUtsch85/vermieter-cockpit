@@ -3,21 +3,17 @@ import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import { getAnschaffungsnaheCheck, getDepreciationSchedule } from './application/index.js';
+import { testCommands } from './composition.test-support.js';
 import {
   PostgresAcquisitionCostRepository,
   PostgresAcquisitionRepository,
   PostgresDepreciationAssetRepository,
-  PostgresDepreciationScheduleSource,
   PostgresLandBuildingAllocationRepository,
   PostgresOwnershipRepository,
   PostgresPartyRepository,
-  PostgresTaxClassificationRepository,
   createDatabase,
   migrateToLatest,
 } from './infrastructure/postgres/index.js';
-import { sha256Fingerprinter } from './infrastructure/hashing/index.js';
 import { classifyAsTransfer } from './infrastructure/postgres/acquisition-cost-classification.test-support.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { HttpMreClient } from './integrations/mre/index.js';
@@ -123,18 +119,7 @@ describe.skipIf(databaseUrl === undefined)('the schedule of the purchase (VC-8-0
     const app = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        depreciationAssets: {
-          schedule: getDepreciationSchedule({
-            source: new PostgresDepreciationScheduleSource(db, new PostgresTaxClassificationRepository(db).capitalizedSources, now),
-            now,
-            recordingEnabled: false,
-            releasedStage: 1,
-            fingerprinter: sha256Fingerprinter,
-          }),
-        },
-        taxation: { anschaffungsnahe: getAnschaffungsnaheCheck({ repository: new PostgresTaxClassificationRepository(db), now }) },
-      }),
+      ...testCommands({ db, mre: client, now }),
     });
     server = app.listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));

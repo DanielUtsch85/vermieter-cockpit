@@ -522,6 +522,7 @@ Ergänzt §6.11 für den Bereich „Steuern“ (P2, nach den P1-Bereichen; api-d
 - Keine AfA-Zeilen und kein AfA-Block. Ergebnis und Summe der Werbungskosten nur bei der Grundlage `BEFORE_DEPRECIATION`, mit dem Satz „Ergebnis vor AfA. Die AfA zeigt das Cockpit noch nicht.“ Bei `AFTER_DEPRECIATION` und `PARTIAL_DEPRECIATION` an beiden Stellen kein Betrag, sondern der Satz „Ergebnis und Summe der Werbungskosten enthalten eine vorläufige AfA, die das Cockpit noch nicht zeigt; beide erscheinen erst mit der AfA-Oberfläche.“
 - Einordnen mit Rückfrage wie in Schritt F4 der Finanzierung (If-Match, Idempotency-Key, 412 behält den Entwurf); „Vom Steuerberater bestätigt“ nur als Erfassung „laut Eingabe“.
 - Hinweise: ein Satz, was DE festgestellt hat, ein Satz, was der Nutzer in DE tun kann; Fragen zum Einzelfall gehen an die Kanzlei.
+- **`LOAN_BORROWER_NOT_OWNER`** (offener Punkt am Zinsposten eines Darlehens, api/taxation.md §58D, Ergänzung vom 2026-12-27, Regel 6, VC-X-146; Bezeichnung „Darlehensnehmer ohne Eigentum am Objekt“; Go des Projektinhabers, 2026-12-27, Abend, Frage 4 zu #648): „Ein Darlehensnehmer dieses Darlehens ist am maßgeblichen Tag nicht Eigentümer des Objekts; DE rechnet ihm keine Zinsen zu. Prüfen Sie die Darlehensnehmer des Darlehens und die Eigentumsanteile; wer die Zinsen tatsächlich trägt, klären Sie mit Ihrer Kanzlei.“
 - Die Steuerbestätigung einer Darlehenszuordnung bleibt in „Finanzierung“.
 
 ## 7. Client-Architektur und Authentifizierung

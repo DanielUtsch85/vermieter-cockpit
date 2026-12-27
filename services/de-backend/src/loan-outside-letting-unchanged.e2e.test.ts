@@ -362,6 +362,10 @@ describe.skipIf(databaseUrl === undefined)('existing allocation sets unchanged b
             : r,
       ]),
     );
+    // VC-X-146 (§58D Amendment of 2026-12-27, Entscheidung des Projektinhabers, 2026-12-27): the record's owner figures of
+    // P1 moved explicitly, by a patch of only those values: every Loan's borrowers are O1 and O3, so O1 receives P1's whole
+    // part (2027 205.00, 2028 225.00; before: O1 and O2 102.50 and 112.50 each) and O2 nothing; P3's L1 item carries
+    // LOAN_BORROWER_NOT_OWNER for O1, who owns none of L1's PropertyReferences (rule 6 as decided on the code PR).
     const before = JSON.parse(readFileSync(golden, 'utf8')) as Record<string, unknown>;
     expect(Object.keys(after)).toEqual(Object.keys(before));
     for (const key of Object.keys(before)) expect((after as Record<string, unknown>)[key], key).toEqual(before[key]);
