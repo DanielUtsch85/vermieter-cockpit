@@ -3,36 +3,13 @@ import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
 import { conditional } from './api/conditional-read.test-support.js';
-import {
-  amendDeposit,
-  confirmTransaction,
-  createDeposit,
-  createFinancialAccount,
-  createManualTransaction,
-  getDeposit,
-  getTransaction,
-  listDeposits,
-  setTransactionSplits,
-  voidDeposit,
-  closeDeposit,
-  reopenDeposit,
-  type MreTenantDepositReader,
-} from './application/index.js';
-import {
-  PostgresFinancialAccountRepository,
-  PostgresSecurityDepositRepository,
-  PostgresTransactionQueries,
-  PostgresTransactionRepository,
-  PostgresTransactionSplitRepository,
-  createDatabase,
-  migrateToLatest,
-} from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
-import { HttpMreClient } from './integrations/mre/index.js';
+import { HttpMreClient, type MreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre } from './integrations/mre/fake-mre.test-support.js';
-import { mrePrincipalVerifier, mreTenantDepositReader } from './wiring.js';
+import { mrePrincipalVerifier } from './wiring.js';
 
 /**
  * VC-5-01 end to end (api-design.md §47.1), wired as in main.ts against the fake MRE: the amount defaults to MRE's
@@ -91,34 +68,17 @@ describe.skipIf(databaseUrl === undefined)('SecurityDeposit (VC-5-01) end to end
       { _id: REALM_B, name: 'B', members: member, applications: [], tenants: [{ _id: T_B, name: 'Mieter B', guaranty: 900 }] },
     ]);
     const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
-    const reader = mreTenantDepositReader(client);
-    const db = createDatabase(pool);
-    const deposits = new PostgresSecurityDepositRepository(db);
-    const countedReader: MreTenantDepositReader = async (...args) => {
-      tenantReads += 1;
-      return reader(...args);
-    };
+    // §96A: the deposits' MRE Tenant reads are counted on the client; only the deposit reader calls readTenantDeposit.
+    const counted: MreClient = Object.assign(Object.create(client) as MreClient, {
+      readTenantDeposit: async (...args: Parameters<MreClient['readTenantDeposit']>) => {
+        tenantReads += 1;
+        return client.readTenantDeposit(...args);
+      },
+    });
     const app = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        securityDeposits: {
-          create: createDeposit({ repository: deposits, readMreTenant: countedReader }),
-          get: getDeposit({ repository: deposits, readMreTenant: countedReader }),
-          list: listDeposits({ repository: deposits }),
-          amend: amendDeposit({ repository: deposits }),
-          void: voidDeposit({ repository: deposits }),
-          close: closeDeposit({ repository: deposits }),
-          reopen: reopenDeposit({ repository: deposits }),
-        },
-        financialAccounts: { create: createFinancialAccount({ repository: new PostgresFinancialAccountRepository(db) }) },
-        transactions: {
-          createManual: createManualTransaction({ repository: new PostgresTransactionRepository(db) }),
-          setSplits: setTransactionSplits({ repository: new PostgresTransactionSplitRepository(db) }),
-          confirm: confirmTransaction({ repository: new PostgresTransactionRepository(db) }),
-          get: getTransaction({ queries: new PostgresTransactionQueries(db) }),
-        },
-      }),
+      ...testCommands({ db: createDatabase(pool), mre: counted }),
     });
     server = app.listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));
