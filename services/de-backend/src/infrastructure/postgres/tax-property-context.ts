@@ -317,6 +317,7 @@ export function wegCheckSource(meaning: WegTaxMeaning, classification: TaxClassi
     netAmount: meaning.netAmount,
     annuallyRecurring: classification?.annuallyRecurring ?? false,
     anschaffungsnaheAcquisitionId: classification?.anschaffungsnaheAcquisitionId ?? null,
+    anschaffungsnaheExtension: classification?.anschaffungsnaheExtension === true,
     performance: meaning.performance,
     treatmentParts: meaning.treatmentParts ?? null,
     sourceFlags: meaning.flags.filter((f) => f.code === 'WITHDRAWAL_DATE_ASSUMED'),
