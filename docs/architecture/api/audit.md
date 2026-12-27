@@ -24,7 +24,7 @@ Commands changing canonical state should preserve:
 
 # 58U. Retention and Pseudonymisation of Personal Data in AuditRecords (VC-X-24, implemented: migration 0076)
 
-**Status:** **implemented** (VC-X-24, migration 0076, PR #297; below, "As implemented (VC-X-24)"). **Amendment of 2026-12-27 (VC-X-24 Part 2, G7): specified, open questions pending** (at the end of this section): e-mail and phone two years after the change and on request at once, holds per Party and year, the marker counts as deletion. Until its code is merged, the rules below hold as written. **Open questions 1–11 decided by the owner on 2026-11-06** (verbatim under "Open questions (decided)" at the end of this section; Entscheidung des Projektinhabers, 2026-11-06): 1–3 and 5–11 as proposed; **4 by alternative (a)**: no key and no keyed token; each personal value due is replaced by the fixed marker `[entfernt:v1]`. With it `AUDIT_PSEUDONYM_KEY` and its `betrieb.md` §9.5 section do not exist, the guard (rule 6) checks the marker pattern, and rule 9 reduces to the owner's sentence. This document keeps the term „pseudonymisiert“; **no key exists**, nothing can be recovered from the marker, and the personal reference ends. The body below is amended accordingly (rules 1–9, the example, the tests, the mutations, the release note). Backlog VC-X-24 (review note on #38; `technology.md` §37 "retention/deletion policy"); go-live checklist issue #281, item 3. **Migration:** **0076** (`0076_audit_record_pseudonymisation`; verified at implementation: main 2448278 ends at 0075 and no remote branch carries a 0076). **Routes:** none (`?include=audit` is backlog VC-X-64, decision 11). Productive AfA recording stays **disabled**; nothing here touches it, and no unconfirmed tax assumption reads as released by it: the ten years are the owner's decision, not a confirmation by the tax advisor (decision 5 and advisor question 6 in `docs/germany/beratungsfragen.md`).
+**Status:** **implemented** (VC-X-24, migration 0076, PR #297; below, "As implemented (VC-X-24)"). **Amendment of 2026-12-27 (VC-X-24 Part 2, G7): decided** (Entscheidung des Projektinhabers, 2026-12-27, Abend; at the end of this section): e-mail and phone two years after the change and on request at once, holds per Party and year, the marker counts as deletion. Until its code is merged, the rules below hold as written. **Open questions 1–11 decided by the owner on 2026-11-06** (verbatim under "Open questions (decided)" at the end of this section; Entscheidung des Projektinhabers, 2026-11-06): 1–3 and 5–11 as proposed; **4 by alternative (a)**: no key and no keyed token; each personal value due is replaced by the fixed marker `[entfernt:v1]`. With it `AUDIT_PSEUDONYM_KEY` and its `betrieb.md` §9.5 section do not exist, the guard (rule 6) checks the marker pattern, and rule 9 reduces to the owner's sentence. This document keeps the term „pseudonymisiert“; **no key exists**, nothing can be recovered from the marker, and the personal reference ends. The body below is amended accordingly (rules 1–9, the example, the tests, the mutations, the release note). Backlog VC-X-24 (review note on #38; `technology.md` §37 "retention/deletion policy"); go-live checklist issue #281, item 3. **Migration:** **0076** (`0076_audit_record_pseudonymisation`; verified at implementation: main 2448278 ends at 0075 and no remote branch carries a 0076). **Routes:** none (`?include=audit` is backlog VC-X-64, decision 11). Productive AfA recording stays **disabled**; nothing here touches it, and no unconfirmed tax assumption reads as released by it: the ten years are the owner's decision, not a confirmation by the tax advisor (decision 5 and advisor question 6 in `docs/germany/beratungsfragen.md`).
 
 **What it adds:** a rule for **which** values in the history of `AMENDED` AuditRecords are personal, **what** pseudonymising them means, **when** it happens (the ten years of § 147 Abs. 4 AO counted from the end of the record's creation year), the **database guard** that makes `audit_record` immutable except for that one write, the AuditRecord that documents the write, an **operations procedure** for a deletion request (`docs/development/betrieb.md`, new section at implementation), the effect on **backups**, and the shape of `?include=audit` of §58S (deferred, backlog VC-X-64).
 
@@ -218,9 +218,9 @@ Paths relative to `services/de-backend/src/`.
 | M21 | `stageAudit` not re-enabling the guard (review on #297) | `audit-stage.test-support.ts` | schema | red (1) |
 | M22 | `retentionEndedOn` fixed to `2036-12-31` (review on #297) | `audit-retention.ts` | job | red (1) |
 
-### Amendment of 2026-12-27: contact values two years, holds per Party and year, the marker as deletion (VC-X-24 Part 2, G7, specified: open questions pending; migration: the next free number at implementation)
+### Amendment of 2026-12-27: contact values two years, holds per Party and year, the marker as deletion (VC-X-24 Part 2, G7, decided; migration: the next free number at implementation)
 
-**Status:** specified, open questions pending (below). The project owner reads this section himself before the merge (2026-12-27: it lifts decisions of his of 2026-11-06). The start go for the code PR comes after the merge. To be built **before the go-live** (the owner's decision).
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-27, Abend; "Decided" at the end of this section): read by the project owner before the merge, as he asked; questions 1–6 as proposed. The start go for the code PR is given and takes effect after the merge of this spec and after the G1 code PR (order: G1, then G7, then G4). To be built **before the go-live** (the owner's decision).
 
 **What it amends:** rules 1–9 above, decided on 2026-11-06.
 - **Rule 3 (when a value is due) splits in two.**
@@ -374,3 +374,15 @@ The next free number at implementation:
 6. **Hold by creation year or by tax year.**
    - **Proposal:** by the record's creation year `Y` (rule 5). It is the year the ten years count from, and it is what the job can decide.
    - **Alternative:** by the tax year whose assessment is open, which DE cannot map to an audit record of a Party without a rule of its own (G7a: „Unterlagenbezug“).
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-27, Abend)
+
+The owner read this section himself before the merge. His words (verbatim):
+
+„== 2. #649, G7-Spec (VC-X-24 Teil 2): gelesen, Merge frei ==
+1 bis 6 wie vorgeschlagen: ab dem Zeitpunkt der Änderung; zwei Spalten; Sperre nur für Namen und Registernummer; AUDIT_VALUES_ERASED neu, alte Einträge bleiben; Satz in betrieb.md §12 mit Verweis aus §4; Sperre nach Entstehungsjahr.“
+
+„== Start-Gos für die Code-PRs, je nach Merge der Spec ==
+G1 (VC-X-146), dann G7 (VC-X-24 Teil 2), dann G4 (VC-X-147). G1 und G7 vor dem Go-live. Der erste PR zu B7 hat sein Go und läuft dazwischen, wie es passt.“
+
+Per question, each **as proposed:** 1. two years from the moment of the change; 2. two columns, one per class; 3. a hold delays only names and the registration number; 4. the new action `AUDIT_VALUES_ERASED` for new writes, old `AUDIT_PSEUDONYMISED` records stay; 5. the vouchers sentence in `betrieb.md` §12 with a link from §4; 6. the hold by the record's creation year.
