@@ -80,6 +80,29 @@ describe.skipIf(databaseUrl === undefined)('a returned rent against PostgreSQL (
     expect((await hintOf(full.reconciliationId))?.returnTransactionId).toBe(out);
   });
 
+  it('a return split into rent and another category counts with its total; only one rent split is needed', async () => {
+    const may = await paid('2027-05-01', '2027050100', { iban: 'DE00000000000000000106', amount: '1000.00', rent: '800.00' });
+    const out = await transaction([split('800.00', 'RENT_BASE'), split('200.00', 'OTHER_EXPENSE')], {
+      direction: 'OUTFLOW',
+      bookingDate: '2027-05-07',
+      iban: 'DE00000000000000000106',
+    });
+    expect((await hintOf(may.reconciliationId))?.returnTransactionId).toBe(out);
+  });
+
+  it('a released match makes no candidate: the older confirmed inflow keeps the hint', async () => {
+    const iban = 'DE00000000000000000117';
+    const april = await paid('2027-04-01', '2027040100', { iban });
+    const may = await paid('2027-05-01', '2027050100', { iban });
+    expect((await ctx.repository.release(may.reconciliationId, REALM, 'Falscher Monat', new Date(), actor)).kind).toBe('RELEASED');
+    const out = await returned('2027-05-05', { iban });
+    expect(await hintOf(april.reconciliationId)).toEqual({
+      reconciliationId: april.reconciliationId,
+      returnTransactionId: out,
+      returnBookingDate: '2027-05-05',
+    });
+  });
+
   it('one transfer matched to two months: both carry the hint; released, the hint ends', async () => {
     const t = await transaction([split('800.00')], { bookingDate: '2027-05-01', iban: 'DE00000000000000000104' });
     const april = (await created(match(t, '400.00', '2027040100'))).id;

@@ -1252,6 +1252,19 @@ The owner's decisions of 2026-12-15, 2026-12-18 and 2026-12-19 on §59H (Entsche
 | **Stage 3:** an asset with a link marked `ADDITION` raises `MOVABLE_ASSET_LATER_ADDITION` whatever the link's date | RST |
 | **The rule in place:** `DE_AFA_MOVABLE_LINEAR@1` with `basis.laterItems.addition`; the pin moved explicitly, the counter-check rebuilds the old hash | FRZ |
 
+## 54. Rent reconciliation: a returned rent (VC-X-137, api/rent-reconciliation.md §37.15)
+
+`RH` = `domains/rent-reconciliation/return-hint.test.ts`; `RHS` = `infrastructure/postgres/rent-return-hint-store.test.ts`; `RCB` = `rent-chargeback.e2e.test.ts`.
+
+| Invariant | Tests |
+|---|---|
+| The hint is derived on read, never stored: same IBAN on both sides (not null), same total, the inflow at most 60 days before, the newest only; only `CONFIRMED` reconciliations carry it | RH; RHS "the return of the newest …", "no IBAN …", "the mixed inflow …", "a released match …" |
+| The hint changes nothing else: status, `matchedAmount`, coverage and MRE stay | RHS "acknowledged: … the reconciliation is unchanged"; RCB "after the return, May stays MATCHED …" |
+| An acknowledgement only for the hint the reconciliation carries now; one per pair, audited once; never changed or removed (database-enforced, 0089) | RHS "acknowledged …", "only the hint it carries now …", "append-only …" |
+| Realm isolation: a return of another Realm gives no hint; the acknowledgement's keys carry the Realm | RHS "a return in Realm B …", "append-only: … composite keys …" |
+
+Counter-checked (13 mutants, each red; listed in §37.15 „As implemented (VC-X-137)“ item 10).
+
 ## Keeping this current
 
 A new invariant gets a schema-level test when the schema can express it, a

@@ -39,6 +39,8 @@ describe('a returned rent (§37.15)', () => {
     expect(hints([ret({ counterpartyIban: null })], [inflow('in', '2027-05-01')])).toEqual({});
     expect(hints([ret()], [inflow('in', '2027-05-01', { counterpartyIban: null })])).toEqual({});
     expect(hints([ret()], [inflow('in', '2027-05-01', { counterpartyIban: 'DE00000000000000000003' })])).toEqual({});
+    // Both without IBAN: two unknowns are never the same account.
+    expect(hints([ret({ counterpartyIban: null })], [inflow('in', '2027-05-01', { counterpartyIban: null })])).toEqual({});
   });
 
   it('the same IBAN and amount in three consecutive months: only the newest before the return', () => {
