@@ -6,7 +6,7 @@ import { IdText } from '../IdText';
 import { Link } from '../Link';
 import { ClassifyItem } from './ClassifyItem';
 import { hinweisOf } from './Hinweise';
-import { dateSourceText, detailKeyText, flagText, originText, reviewStateText, sourceTypeText, treatmentText } from './tax-labels';
+import { dateSourceText, detailKeyText, flagSentence, flagText, originText, reviewStateText, sourceTypeText, treatmentText } from './tax-labels';
 
 /**
  * An item of the tax-year view and the flags of an item or of the year (taxation.md amendment of 2026-12-25, VC-X-131
@@ -68,6 +68,7 @@ function loanIdOf(details: unknown): string | undefined {
 /** One flag: its text or its code with „Hinweis von DE“, an item flag's level, and its details. */
 export function FlagEntry({ flag, realmId }: { readonly flag: TaxFlagDto & { readonly level?: string }; readonly realmId?: string }) {
   const text = flagText(flag.code);
+  const sentence = flagSentence(flag.code);
   // VC-X-131 code PR 3 (rules 6 and 9): the §6.11 text where it applies, with the code; its details stay shown as given.
   const hinweis = realmId === undefined ? undefined : hinweisOf(flag, realmId);
   const loanId = flag.code === TO_VERIFY && realmId !== undefined ? loanIdOf(flag.details) : undefined;
@@ -88,6 +89,7 @@ export function FlagEntry({ flag, realmId }: { readonly flag: TaxFlagDto & { rea
         {flag.level === 'OPEN' && <span className="text-label"> (offen)</span>}
         {flag.level === 'INFORMATIVE' && <span className="text-label"> (Information)</span>}
       </p>
+      {sentence !== undefined && <p>{sentence}</p>}
       {hinweis !== undefined && <div className="flex flex-col gap-1">{hinweis}</div>}
       <FlagDetails code={flag.code} details={flag.details} />
       {loanId !== undefined && realmId !== undefined && (

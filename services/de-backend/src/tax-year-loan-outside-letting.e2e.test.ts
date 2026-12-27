@@ -150,11 +150,13 @@ describe.skipIf(databaseUrl === undefined)('a Loan partly used outside letting (
       [ids['S2'], '5/8', null],
     ]);
     const owners = v1.owners?.map((o: View) => [o.ownerPartyId, o.werbungskosten.total.amount]);
-    expect(owners).toEqual([
-      [OA, '281.26'],
-      [OB, '281.25'],
-    ]);
-    expect(v2.owners?.map((o: View) => [o.ownerPartyId, o.werbungskosten.total.amount])).toEqual([[OC, '337.50']]);
+    // VC-X-146 (§58D Amendment of 2026-12-27, rule 1): L's only borrower is OA, so OA receives P1's whole part
+    // (before: OA 281.26, OB 281.25).
+    expect(owners).toEqual([[OA, '562.51']]);
+    // VC-X-146 (rule 7, question 4): P2's owner OC is no borrower of L, so P2's part goes to NOT_OWNED (before: OC 337.50).
+    // OA owns P1, which L's sets name: no LOAN_BORROWER_NOT_OWNER (rule 6 as decided on the code PR).
+    expect([v2.owners?.map((o: View) => [o.ownerPartyId, o.werbungskosten.total.amount]), v2.notOwned?.werbungskosten.total.amount]).toEqual([[], '337.50']);
+    expect(JSON.stringify([v1, v2])).not.toContain('LOAN_BORROWER_NOT_OWNER');
     for (const v of [v1, v2, await view(P1, 2027, OA), await view(P1, 2027, OB), await view(P2, 2027, OC)]) {
       expect(v.flags.find((f: View) => f.code === 'LOAN_INTEREST_OUTSIDE_LETTING')?.details).toEqual({
         loanIds: [ids['L']],
@@ -165,8 +167,9 @@ describe.skipIf(databaseUrl === undefined)('a Loan partly used outside letting (
       expect(v.review.open.map((o: View) => o.code)).not.toContain('LOAN_INTEREST_OUTSIDE_LETTING');
       expect(v.notAttributed.items).toEqual([]);
     }
-    // The owner level: A's and B's parts of P1's part only.
-    expect(lineOf(await view(P1, 2027, OA), 'LOAN_INTEREST').items.map((i: View) => i.lineAmount?.amount)).toEqual(['112.51', '168.75']);
+    // The owner level: A's part of P1's part only. VC-X-146 (rule 1): OA, L's only borrower, receives P1's whole part
+    // (before: '112.51' and '168.75', OA's half).
+    expect(lineOf(await view(P1, 2027, OA), 'LOAN_INTEREST').items.map((i: View) => i.lineAmount?.amount)).toEqual(['225.01', '337.50']);
     // §58C follow-up (Entscheidung des Projektinhabers, 2026-11-09): the generic walk over the views with outsideLetting.
     for (const v of [v1, v2, await view(P1, 2027, OA)]) itemFlagKinds(v);
     // 2028: nothing of 2027, no flag.

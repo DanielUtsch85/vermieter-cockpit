@@ -53,9 +53,9 @@ export function inBuildingBasis(dep: TaxYearDepreciation, d: Derived): 'IN_BASIS
   if (found.length > 1 || c === undefined || c.basis === undefined || c.basis === null || c.partBases === undefined) return 'BASIS_MISMATCH';
   if (centsOf(c.basis) !== d.lineCents) return 'BASIS_MISMATCH';
   const bases = new Map(c.partBases.map((p) => [p.participant, centsOf(p.amount)] as const));
-  const keys = new Set([...bases.keys(), ...d.participants.map((p) => p.key)]);
-  const parts = new Map(d.participants.map((p) => [p.key, d.parts.get(p.key) ?? 0n] as const));
-  for (const key of keys) if ((bases.get(key) ?? 0n) !== (parts.get(key) ?? 0n)) return 'BASIS_MISMATCH';
+  // VC-X-146: a receiver may be `NOT_OWNED` without being a participant (rule 7), so the parts' keys count too.
+  const keys = new Set([...bases.keys(), ...d.participants.map((p) => p.key), ...d.parts.keys()]);
+  for (const key of keys) if ((bases.get(key) ?? 0n) !== (d.parts.get(key) ?? 0n)) return 'BASIS_MISMATCH';
   return 'IN_BASIS';
 }
 

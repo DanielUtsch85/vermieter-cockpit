@@ -89,7 +89,10 @@ describe.skipIf(databaseUrl === undefined)('capitalised Loan interest in the AfA
       await api.confirm(w2.acquisitionId);
       const building2 = await api.building(p2, [w2.acquisitionId]);
       const bank = await api.party('Bank Beispiel (synthetisch)');
-      const loanId = (await post('/loans', { lenderPartyId: bank, borrowerPartyIds: [a, b], principalOriginal: eur('80000.00'), startDate: '2026-07-01' }))
+      // VC-X-146 (§58D Amendment of 2026-12-27): C, P2's owner, is a borrower too (before: A and B only), so each part
+      // goes to the owners as the AfA components' owner parts do; with A and B alone P2's capitalised part would go to
+      // NOT_OWNED and §59E's check would find LOAN_INTEREST_CAPITALIZED_NOT_IN_BASIS until VC-X-148.
+      const loanId = (await post('/loans', { lenderPartyId: bank, borrowerPartyIds: [a, b, c], principalOriginal: eur('80000.00'), startDate: '2026-07-01' }))
         .loanId;
       const set = await post(`/loans/${loanId}/allocations`, {
         validFrom: '2026-07-01',

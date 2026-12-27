@@ -382,3 +382,4 @@ export type {
   ViewFlag,
   ViewOwnership,
 } from './tax-year-view.js';
+export type { BorrowerHolding } from './tax-year-letting-end.js';

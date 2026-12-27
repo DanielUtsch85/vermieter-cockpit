@@ -22,7 +22,7 @@ import {
 import type { InterestFacts } from './construction-period-interest.js';
 import { withInterestFlags, withLoanInterestFlags } from './tax-year-interest.js';
 import { leveledFlag, reviewOf, ruleVersionsOf } from './tax-year-review.js';
-import { lettingEndInView } from './tax-year-letting-end.js';
+import { lettingEndInView, type BorrowerHolding } from './tax-year-letting-end.js';
 import { OWNERSHIP_EXTENDED_FLAG, ownershipAlignmentChanges, ownershipAlignmentEntry, type OwnershipAlignmentFact } from './ownership-alignment-changes.js';
 import { OWNERSHIP_START_FLAG, ownershipStartChanges, ownershipStartEntry, type OwnershipStartFact } from './ownership-start-changes.js';
 import type { TaxYearAcquisition, TaxYearItem, TaxYearTotals, TaxYearView, ViewFlag } from './tax-year-response.js';
@@ -127,6 +127,11 @@ export interface TaxYearRead {
    * from the same snapshot; absent: no end of letting is derived.
    */
   readonly loanBorrowers?: ReadonlyMap<string, readonly string[]>;
+  /**
+   * VC-X-146 (§58D Amendment of 2026-12-27, rule 6 as decided on the code PR): the `VALID` Ownerships of each Loan's
+   * borrowers on the other PropertyReferences its sets name, from the same snapshot; absent: none.
+   */
+  readonly loanBorrowerHoldings?: ReadonlyMap<string, readonly BorrowerHolding[]>;
   /** VC-8-05: every `ACTIVE` asset's live schedule of `year` and its `CURRENT` recorded version, from the same snapshot. */
   readonly depreciation: TaxYearDepreciation;
   /**
@@ -208,7 +213,14 @@ export function buildTaxYearView(
   // §58D, §58L: the interest of the allocated Loans, by the sets on each day of each split's interest period.
   const loanCases = loanInterestOf(read.propertyReferenceId, read.allocatedLoanInterest, read.loanAllocationSets);
   // VC-X-115: the end of letting of each Loan for P (the review, rule 9's splits, rule 10's receivers).
-  const lettingEnd = lettingEndInView(read.propertyReferenceId, loanCases, read.loanAllocationSets, read.loanBorrowers, read.ownerships);
+  const lettingEnd = lettingEndInView(
+    read.propertyReferenceId,
+    loanCases,
+    read.loanAllocationSets,
+    read.loanBorrowers,
+    read.ownerships,
+    read.loanBorrowerHoldings,
+  );
   const attributedLoans = loanCases
     .filter((c): c is Extract<LoanInterestCase, { kind: 'ATTRIBUTED' }> => c.kind === 'ATTRIBUTED')
     .map((c) => {

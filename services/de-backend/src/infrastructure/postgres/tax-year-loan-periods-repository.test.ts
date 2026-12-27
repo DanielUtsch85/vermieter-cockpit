@@ -287,8 +287,10 @@ describe.skipIf(databaseUrl === undefined)('loan interest by periods of use in t
         { from: '2027-03-16', until: '2027-03-31', allocationSetId: l.setIds[1], share: '1/2' },
       ],
     });
-    expect(interestItems(await view(p1, 2027, a)).map((i) => i.lineAmount?.amount)).toEqual(['115.00', '75.00']);
-    expect(interestItems(await view(p1, 2027, b)).map((i) => i.lineAmount?.amount)).toEqual(['115.00', '75.00']);
+    // VC-X-146 (§58D Amendment of 2026-12-27, rule 7): the Loan's borrower „Anna Darlehensnehmerin“ owns nothing, so the
+    // owners A and B receive no interest and their views list no item (before: '115.00' and '75.00' in each).
+    expect(interestItems(await view(p1, 2027, a)).map((i) => i.lineAmount?.amount)).toEqual([]);
+    expect(interestItems(await view(p1, 2027, b)).map((i) => i.lineAmount?.amount)).toEqual([]);
     // §58G's partOn over the same read: the view's figures, at every candidate (one function).
     for (const pr of [p1, p2]) {
       const r = await read(pr, 2027);
@@ -380,7 +382,8 @@ describe.skipIf(databaseUrl === undefined)('loan interest by periods of use in t
     expect([item?.taxYear, item?.lineAmount?.amount, item?.flags.map((f) => f.code)]).toEqual([
       2027,
       '150.00',
-      ['ATTRIBUTED_BY_10_DAY_RULE', 'INTEREST_PERIOD_DEVIATES_FROM_SCHEDULE'],
+      // VC-X-146 (rule 6 as decided on the code PR): the borrower owns none of the Loan's PropertyReferences: the open flag (before: absent).
+      ['ATTRIBUTED_BY_10_DAY_RULE', 'INTEREST_PERIOD_DEVIATES_FROM_SCHEDULE', 'LOAN_BORROWER_NOT_OWNER'],
     ]);
     expect(interestItems(await view(p2, 2027)).find((i) => i.sourceId === jan)?.lineAmount?.amount).toBe('160.00');
     expect(interestItems(await view(p1, 2028)).find((i) => i.sourceId === jan)).toBeUndefined();
