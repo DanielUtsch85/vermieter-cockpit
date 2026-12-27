@@ -223,6 +223,18 @@ describe('the list, one main link per row (Issue #353 des Projektinhabers, 2026-
   });
 });
 
+describe('the hint of an older open month (§37.14 rule 3, VC-X-136)', () => {
+  it('a suggestion with OLDER_TERM_OPEN names the month; one without the hint says nothing of it', async () => {
+    const hinted = read({ confidence: 'MEDIUM', suggestionHint: 'OLDER_TERM_OPEN', olderOpenTerm: '2026020100' });
+    area({ [DETAIL]: [() => json(200, hinted)], [TX_GET]: [() => json(200, detail({ status: 'CONFIRMED' }))] }, `${AREA}/${REC}`);
+    expect(await screen.findByText('Beim selben Mieter ist ein älterer Monat offen: Februar 2026.', { exact: true })).toBeTruthy();
+    cleanup();
+    area({ [DETAIL]: [() => json(200, read())], [TX_GET]: [() => json(200, detail({ status: 'CONFIRMED' }))] }, `${AREA}/${REC}`);
+    await screen.findByRole('link', { name: 'Buchung öffnen' });
+    expect(screen.queryByText(/älterer Monat offen/)).toBeNull();
+  });
+});
+
 describe('no MRE write by rendering, refetch, tab change or remount (ui-guide.md §11)', () => {
   it('a confirmed, not written match: mount, render again, refetch, change tabs, remount: zero commands; only the click sends', async () => {
     const detailAnswer = () => json(200, read({ ...confirmed() }), { etag: '"2"' });

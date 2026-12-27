@@ -189,7 +189,9 @@ describe.skipIf(databaseUrl === undefined)('a returned rent against PostgreSQL (
     expect(TENANT).toBeDefined();
   });
 
-  it('down of 0089 refused while an acknowledgement exists; on a fresh schema down then up', { timeout: 30_000 }, async () => {
+  // A fresh schema runs every migration under the migration lock, which the files running in parallel hold too: under the
+  // load of the full suite that takes longer than 30 s (review on #645, K1). The same limit and pool as 0088's test.
+  it('down of 0089 refused while an acknowledgement exists; on a fresh schema down then up', { timeout: 120_000 }, async () => {
     const m0089 = migrations['0089_rent_return_acknowledgement'] as { up: (db: never) => Promise<void>; down: (db: never) => Promise<void> };
     await expect(withMigrationLock(() => m0089.down(createDatabase(pool) as never))).rejects.toThrow(/down of 0089 refused/);
     const schema = testSchemaName('rent_return_ack_down_test');
@@ -197,7 +199,7 @@ describe.skipIf(databaseUrl === undefined)('a returned rent against PostgreSQL (
     await admin.connect();
     await admin.query(`CREATE SCHEMA "${schema}"`);
     await admin.end();
-    const fresh = new pg.Pool({ connectionString: databaseUrl, options: `-c search_path=${schema}` });
+    const fresh = new pg.Pool({ connectionString: databaseUrl, options: `-c search_path=${schema}`, max: 2 });
     try {
       await migrateToLatest(fresh, { migrationTableSchema: schema });
       await withMigrationLock(() => m0089.down(createDatabase(fresh) as never));
@@ -206,6 +208,10 @@ describe.skipIf(databaseUrl === undefined)('a returned rent against PostgreSQL (
       expect((await fresh.query(`SELECT to_regclass('rent_return_acknowledgement') AS t`)).rows[0].t).toBe('rent_return_acknowledgement');
     } finally {
       await fresh.end();
+      const drop = new pg.Client({ connectionString: databaseUrl });
+      await drop.connect();
+      await drop.query(`DROP SCHEMA "${schema}" CASCADE`);
+      await drop.end();
     }
   });
 });

@@ -56,6 +56,7 @@ Decisions P4-D1, P4-D2, P4-D3 and P4-D7 (release and the correction rule) of `do
   - `transactionId`, `mreTenantId`, `mreRentTerm`;
   - `matchedAmount` (Money as §31);
   - `confidence`, `suggestionReason` (`null` until VC-4-03);
+  - `suggestionHint`, `olderOpenTerm`: `OLDER_TERM_OPEN` and the older open term's key on a suggestion capped by §37.14 rule 3, else both `null` (VC-X-136);
   - `confirmedAt`, `confirmedBy` (the acting MRE user's email);
   - `releasedAt`, `releasedBy`, `releaseReason` (`null` unless `RELEASED`);
   - `notes`;
@@ -270,7 +271,7 @@ Decision P4-D5 of `docs/development/phase-4-plan.md`, BR-RENT-006/007. Two deriv
 
 ## 37.3 Suggestions: suggest, confirm, reject (VC-4-03, implemented: migration 0031)
 
-**Amendment decided (VC-X-136, Entscheidung des Projektinhabers, 2026-12-27):** a late rent and the month in the purpose text, [§37.14](#3714-a-late-rent-and-the-month-in-the-purpose-text-vc-x-136-decided-migration-for-the-hint-column).
+**Amendment implemented (VC-X-136, Entscheidung des Projektinhabers, 2026-12-27):** a late rent and the month in the purpose text, [§37.14](#3714-a-late-rent-and-the-month-in-the-purpose-text-vc-x-136-implemented-migration-0088).
 
 Decisions P4-D4 and P4-D5 of `docs/development/phase-4-plan.md`, BR-RENT-004. A suggestion is a stored `SUGGESTED` reconciliation: it never counts, never consumes cash and never changes MRE. A human confirms or rejects it. Confirmation runs the checks of §37.1 again, so a stale suggestion can never confirm wrong cash.
 
@@ -2773,9 +2774,9 @@ Code PR (3): the Cockpit. No backend change but the client types (`client-contra
 
 ---
 
-## 37.14 A late rent and the month in the purpose text (VC-X-136, decided: migration for the hint column)
+## 37.14 A late rent and the month in the purpose text (VC-X-136, implemented: migration 0088)
 
-**Status:** decided (Entscheidung des Projektinhabers, 2026-12-27, below): questions 1–5 as proposed. Question 4 takes the column `suggestion_hint` (a migration, the next free number at implementation) and `olderOpenTerm` in the DTO; the owner gave the go for the ui-guide line, which the code PR adds. Start go for the code PR after this spec is merged. Reported in #615.
+**Status:** implemented (below, „As implemented (VC-X-136)“), as decided by the owner on 2026-12-27: questions 1–5 as proposed; migration 0088 with the hint columns, `suggestionHint` and `olderOpenTerm` in the DTO, the ui-guide line with the owner's go. Reported in #615.
 
 **What it amends:** §37.3, step 3 ("The month in the purpose text", "`confidence`"). **Unchanged guarantees:** a suggestion is never authoritative and needs the user's confirm (§37.3); only exact amounts; the pairs already handled; the neighbouring months only for the uniqueness check, with one exception: rule 1 may suggest the term of the month before `from` when the purpose text names exactly that month (below); the walk in order from an anchor; Realm isolation; nothing is written to MRE by a suggestion.
 
@@ -2841,6 +2842,19 @@ The two expected rows are `it.fails` in that file: they pass while the wrong ans
 
 Questions 1–5 as proposed. The ui-guide line with the text „Beim selben Mieter ist ein älterer Monat offen: {Monat}.“ is added by the code PR (the owner's go is above).
 
+
+### As implemented (VC-X-136)
+
+1. **Where:** `domains/rent-reconciliation/suggestion.ts` (`suggestPairs`, `monthsInText`); persistence in `infrastructure/postgres/rent-suggestion-store.ts` and `rent-reconciliation-rows.ts`; the DTO in `api/rent-reconciliations.ts`; the cockpit line in `webapps/cockpit/src/ui/rent/ReconciliationDetail.tsx` with `olderTermOpenText` (`rent-labels.ts`).
+2. **Question 1:** `monthsInText` also reads `MM.YY` and `MM/YY` with a year from 20 to 99 as 20YY, not when the two digits belong to a date (a dot before, or a dot or slash with a digit after), and not when „Uhr“ follows (any case, with or without spaces): `10.45 UHR` is the execution time after the execution date, never October 2045 (review on #644; a test with minutes from 20, and the #127 case with `10.45 UHR` unchanged). A name without a year and a full date stay unread.
+3. **Rule 1 and question 3:** a candidate whose text names months reaches the terms of a named month in the run (the window and the month before `from`, question 5) with an open amount equal to its available rent cash, of a Tenant it already fits (amount and booking window) in a term of the run, or of a Tenant whose IBAN history names its IBAN. A term of the named month alone does not make its Tenant reachable. Those terms replace the candidate's fits, with `EXACT_AMOUNT_PURPOSE_MONTH`; the uniqueness check runs as before. A reached term of the month before `from` is suggested although `inWindow` is false; the month after `to` is never reached, and a fit there stays a blocking edge only.
+4. **Rule 2 and question 2:** the named months that fit (a fit of the candidate or a reached term) are counted as months, so a month named twice is one. None, or more than one: the candidate gets no suggestion, and its fits stay in the graph and block (also against the walk in order, which stops at it). Exactly one: that month.
+5. **Rule 3:** for a suggestion whose candidate's text names no month, the oldest term of the same Tenant in the run (window and the month before `from`) with an earlier month, an open amount above zero, and neither a suggestion of this run nor an open suggestion, caps `confidence` at `MEDIUM` and gives `suggestionHint = OLDER_TERM_OPEN` with `olderOpenTerm` = its key. The walk in order is unchanged.
+6. **Question 4, migration 0088 (`0088_rent_suggestion_hint`):** two nullable columns instead of one: `suggestion_hint` (`OLDER_TERM_OPEN`) and `older_open_term` (the term key), since the DTO's `olderOpenTerm` must be read back from the row. One CHECK: both or none, only `OLDER_TERM_OPEN`, only on a row created as a suggestion (`suggestion_reason` set), the older term a key earlier than the row's own. A trigger of its own keeps both fixed after creation, so 0033's frozen-fields function is unchanged. Existing rows keep `NULL`; a stored suggestion is not rewritten. `down` refuses while a row carries a hint. The AuditRecord `SUGGESTED` carries both values in its metadata.
+7. **Cockpit:** the detail of a reconciliation shows under „Vorschlag“ the line „Beim selben Mieter ist ein älterer Monat offen: {Monat}.“, the month as „Januar 2027“ (ui-guide.md §6.6, Go des Projektinhabers, 2026-12-27).
+8. **No legal reference** in a text, a code or this section about which debt a payment settles (rule 4).
+9. **Tests:** `suggestion-late-payer.test.ts` (the two `it.fails` of #615 and the month before `from` now `it`; the three „today“ cases removed); `suggestion-month-text.test.ts` (question 1; rule 1 inside and outside the window, with and without history, two candidates, the month after `to`, question 3; rule 2 with a settled month, a month without a term, a partly paid month, the blocking edge; question 2 with one and with two fitting months and a month named twice; rule 3 with and without history, the older month settled, the oldest month and the month before `from`, a month suggested in the run or with an open suggestion, a named month); the #125 walk cases in `suggestion.test.ts` unchanged; `rent-suggestion-hint-schema.test.ts` (the CHECK with counter-checks, fixed after creation with a step passing, the repository writes and reads the hint, `down` refused with a hint, `down` and `up` on an empty table); `rent-area.test.tsx` (the line in the detail, none without the hint). Existing expectations changed explicitly: the full object in `suggestion.test.ts` and the AuditRecord metadata in `rent-suggestion-store.test.ts` carry the two new `null` fields.
+10. **Mutations,** each alone against these tests, each turning tests red: rule 1 only inside the booking window (7 red); rule 2 back to „text ignored“ (6); rule 3 without the cap (3); the hint dropped (3); a month named twice counted as two months (2); the month before `from` not suggested (1); the trigger of 0088 dropped (2, schema test); the exclusion of a clock time before „Uhr“ dropped (4).
 ---
 
 ## 37.15 A returned rent: the hint „Miete zurückgebucht, Zuordnung prüfen“ (VC-X-137, implemented: migration 0089)

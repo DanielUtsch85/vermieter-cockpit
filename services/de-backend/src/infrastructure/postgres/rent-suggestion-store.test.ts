@@ -42,6 +42,8 @@ describe.skipIf(databaseUrl === undefined)('RentPaymentReconciliation suggestion
       matchedAmount: eur(amount),
       confidence: 'MEDIUM' as const,
       suggestionReason: 'EXACT_AMOUNT' as const,
+      suggestionHint: null,
+      olderOpenTerm: null,
     });
     const suggested = async (transactionId: string, amount = '800.00', term = '2027050100', tenant = SUG_REALM_TENANT) => {
       const [written] = await repository.writeSuggestions(REALM, [suggestion(transactionId, amount, term, tenant)], actor);
@@ -144,6 +146,8 @@ describe.skipIf(databaseUrl === undefined)('RentPaymentReconciliation suggestion
             matchedAmount: { amount: '800.00', currency: 'EUR' },
             confidence: 'MEDIUM',
             suggestionReason: 'EXACT_AMOUNT',
+            suggestionHint: null,
+            olderOpenTerm: null,
           },
         },
       ]);

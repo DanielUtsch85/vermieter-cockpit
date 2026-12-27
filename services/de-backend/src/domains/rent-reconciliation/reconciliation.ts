@@ -30,6 +30,9 @@ export interface RentPaymentReconciliation {
   readonly matchedAmount: Money;
   readonly confidence: string | null;
   readonly suggestionReason: string | null;
+  /** §37.14 rule 3 (VC-X-136): `OLDER_TERM_OPEN` with the older open term's key, or both `null`. */
+  readonly suggestionHint: string | null;
+  readonly olderOpenTerm: string | null;
   readonly confirmedAt: Date | null;
   readonly confirmedBy: string | null;
   readonly releasedAt: Date | null;

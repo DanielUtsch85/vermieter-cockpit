@@ -166,6 +166,8 @@ export async function writeSuggestions(
             currency: suggestion.matchedAmount.currency,
             confidence: suggestion.confidence,
             suggestion_reason: suggestion.suggestionReason,
+            suggestion_hint: suggestion.suggestionHint,
+            older_open_term: suggestion.olderOpenTerm,
             created_by: actor.actorId,
           })
           .onConflict((oc) => oc.columns(['transaction_id', 'mre_tenant_id', 'mre_rent_term']).where('status', '=', 'SUGGESTED').doNothing())
@@ -182,6 +184,8 @@ export async function writeSuggestions(
             matchedAmount: created.matchedAmount.toJSON(),
             confidence: created.confidence,
             suggestionReason: created.suggestionReason,
+            suggestionHint: created.suggestionHint,
+            olderOpenTerm: created.olderOpenTerm,
           },
         });
         written.push(created);

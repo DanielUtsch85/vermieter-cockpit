@@ -10,13 +10,19 @@ import { Money, type BusinessDate } from '../../shared/index.js';
 export const SUGGESTION_REASONS = ['EXACT_AMOUNT', 'EXACT_AMOUNT_IBAN_HISTORY', 'EXACT_AMOUNT_PURPOSE_MONTH', 'EXACT_AMOUNT_IN_ORDER'] as const;
 export type SuggestionReason = (typeof SUGGESTION_REASONS)[number];
 export type Confidence = 'HIGH' | 'MEDIUM';
+/** §37.14 rule 3 (VC-X-136): the suggestion is capped at `MEDIUM` because the Tenant has an older month open. */
+export const SUGGESTION_HINTS = ['OLDER_TERM_OPEN'] as const;
+export type SuggestionHint = (typeof SUGGESTION_HINTS)[number];
 
 /** An MRE term with its open amount (MRE's amount due − DE's `CONFIRMED` matches for it). */
 export interface SuggestionTerm {
   readonly mreTenantId: string;
   readonly mreRentTerm: string;
   readonly openAmount: Money;
-  /** False for the month before `from` and after `to`: read for the uniqueness check only, never suggested. */
+  /**
+   * False for the month before `from` and after `to`: read for the uniqueness check; never suggested, except the month
+   * before `from` when the purpose text names exactly that month (§37.14 rule 1, VC-X-136).
+   */
   readonly inWindow: boolean;
 }
 
@@ -51,6 +57,9 @@ export interface Suggestion extends SuggestionPair {
   readonly matchedAmount: Money;
   readonly confidence: Confidence;
   readonly suggestionReason: SuggestionReason;
+  /** §37.14 rule 3: `OLDER_TERM_OPEN` with the older open term's key, or both `null`. */
+  readonly suggestionHint: SuggestionHint | null;
+  readonly olderOpenTerm: string | null;
 }
 
 const termKey = (p: { readonly mreTenantId: string; readonly mreRentTerm: string }) => `${p.mreTenantId}/${p.mreRentTerm}`;
@@ -95,7 +104,8 @@ const NAMED_MONTH = new RegExp(
 
 /**
  * The months (`YYYYMM`) a purpose text names (#125): `MM.YYYY`, `MM/YYYY`, `YYYY-MM`, or a German month name with a
- * four-digit year (`Oktober 2026`, `Okt. 2026`). A name without a year is not read: `Jan` and `August` are first names.
+ * four-digit year (`Oktober 2026`, `Okt. 2026`); since VC-X-136 (§37.14, Frage 1) also `MM.YY` and `MM/YY` with a
+ * two-digit year from 20 to 99, read as 20YY. A name without a year is not read: `Jan` and `August` are first names.
  * A full date (`DD.MM.YYYY`, `YYYY-MM-DD`) is not read either: in a German transfer it is mostly the execution date
  * (`DATUM 28.09.2027, 10.15 UHR`), which names the month before for a tenant who pays early (review on #127).
  */
@@ -106,6 +116,11 @@ export function monthsInText(text: string | null): ReadonlySet<string> {
     if (month >= 1 && month <= 12) months.add(`${year}${String(month).padStart(2, '0')}`);
   };
   for (const m of text.matchAll(/(?<!\d)(?<!\.)(?<!\/)(\d{1,2})[./](\d{4})(?!\d)/g)) add(m[2] as string, Number(m[1]));
+  // `MM.YY`, `MM/YY`: not part of a date (`28.09.27`: a dot before; `09.27.2027`: a dot or a digit after), and not a
+  // clock time (`10.45 UHR`, `11.20Uhr`: the execution time after the execution date, review on #644).
+  for (const m of text.matchAll(/(?<!\d)(?<!\.)(?<!\/)(\d{1,2})[./](\d{2})(?!\d)(?![./]\d)(?!\s*uhr)/gi)) {
+    if (Number(m[2]) >= 20) add(`20${m[2] as string}`, Number(m[1]));
+  }
   for (const m of text.matchAll(/(?<!\d)(\d{4})-(\d{2})(?![\d-])/g)) add(m[1] as string, Number(m[2]));
   for (const m of text.matchAll(NAMED_MONTH)) {
     const name = (m[1] as string).toLowerCase();
@@ -134,8 +149,10 @@ interface Edge extends SuggestionPair {
   readonly candidate?: SuggestionCandidate;
   readonly term?: SuggestionTerm;
   readonly history: boolean;
-  /** The purpose text's month removed the candidate's other fits (#125). */
+  /** The purpose text's month removed the candidate's other fits (#125) or reached its term (§37.14 rule 1). */
   readonly purposeMonth?: boolean;
+  /** §37.14 rule 1 reached the month before `from`: suggested although `inWindow` is false. */
+  readonly beforeFrom?: boolean;
   readonly inOrder?: boolean;
 }
 
@@ -158,14 +175,49 @@ export function suggestPairs(input: SuggestionInput): readonly Suggestion[] {
       fits.push({ ...pair, candidate, term, history: hasHistory(term.mreTenantId, candidate.counterpartyIban) });
     }
   }
-  // The purpose text's month (#125): a candidate whose text names the month of some of its fits keeps only those.
+  // The run's months (Frage 5 of §37.14): rule 1 and rule 3 look at the window and the month before `from`.
+  const firstMonth = input.terms
+    .filter((t) => t.inWindow)
+    .map((t) => monthOf(t.mreRentTerm))
+    .sort()[0];
+  const monthBeforeFrom = firstMonth === undefined ? undefined : nextMonth(firstMonth, -1);
+  const inRun = (t: SuggestionTerm) => t.inWindow || monthOf(t.mreRentTerm) === monthBeforeFrom;
+  // Candidates whose text speaks against every fit, or names more than one fitting month: their edges stay in the graph
+  // and block, but they are never suggested (§37.14 rule 2, Frage 2).
+  const blocked = new Set<string>();
+  // The purpose text's month (#125, §37.14 rules 1 and 2).
   for (const candidate of input.candidates) {
     const named = monthsInText(candidate.description);
+    if (named.size === 0) continue;
     const own = fits.filter((e) => e.transactionId === candidate.transactionId);
-    const kept = own.filter((e) => named.has(monthOf(e.mreRentTerm)));
-    if (kept.length === 0 || kept.length === own.length) continue;
+    // Rule 1 reaches only a Tenant the Transaction already fits (amount and booking window) in some term of the run, or
+    // whose IBAN history names its IBAN (Frage 3); a term of the named month alone does not make its Tenant reachable.
+    const tenants = new Set([
+      ...own.filter((e) => e.term !== undefined && inRun(e.term)).map((e) => e.mreTenantId),
+      ...input.history.filter((h) => candidate.counterpartyIban !== null && h.counterpartyIban === candidate.counterpartyIban).map((h) => h.mreTenantId),
+    ]);
+    const reached: Edge[] = input.terms
+      .filter((t) => inRun(t) && named.has(monthOf(t.mreRentTerm)) && tenants.has(t.mreTenantId))
+      .filter((t) => t.openAmount.isPositive() && candidate.available.equals(t.openAmount))
+      .map((t) => ({
+        transactionId: candidate.transactionId,
+        mreTenantId: t.mreTenantId,
+        mreRentTerm: t.mreRentTerm,
+        candidate,
+        term: t,
+        history: hasHistory(t.mreTenantId, candidate.counterpartyIban),
+      }))
+      .filter((e) => !handled.has(pairKey(e)) && !open.has(pairKey(e)) && !own.some((o) => pairKey(o) === pairKey(e)));
+    const kept = [...own.filter((e) => named.has(monthOf(e.mreRentTerm))), ...reached];
+    const months = new Set(kept.map((e) => monthOf(e.mreRentTerm)));
+    if (months.size !== 1) {
+      // None of the named months fits (rule 2), or more than one does (Frage 2): no suggestion for this candidate.
+      blocked.add(candidate.transactionId);
+      continue;
+    }
+    if (reached.length === 0 && kept.length === own.length) continue;
     for (const e of own) fits.splice(fits.indexOf(e), 1);
-    fits.push(...kept.map((e) => ({ ...e, purposeMonth: true })));
+    fits.push(...kept.map((e) => ({ ...e, purposeMonth: true, beforeFrom: e.term?.inWindow === false && monthOf(e.mreRentTerm) === monthBeforeFrom })));
   }
   // Open suggestions are edges whether or not their amounts still match: they block, they are never written.
   const openEdges: Edge[] = input.open.map((p) => ({ ...p, history: false }));
@@ -180,31 +232,46 @@ export function suggestPairs(input: SuggestionInput): readonly Suggestion[] {
     return (e: Edge) => byTransaction.get(e.transactionId) === 1 && byTerm.get(termKey(e)) === 1;
   };
 
+  const suggestable = (e: Edge) => !blocked.has(e.transactionId);
   const uniqueIn = degrees([...fits, ...openEdges]);
-  const unique = fits.filter(uniqueIn);
+  const unique = fits.filter((e) => uniqueIn(e) && suggestable(e));
   const rest = fits.filter((e) => !uniqueIn(e));
   const historyFits = rest.filter((e) => e.history);
   const uniqueInHistory = degrees([...historyFits, ...openEdges]);
-  const decided = historyFits.filter(uniqueInHistory);
-  const inOrder = assignInOrder(input, fits, [...unique, ...decided], openEdges);
+  const decided = historyFits.filter((e) => uniqueInHistory(e) && suggestable(e));
+  const inOrder = assignInOrder(input, fits, [...unique, ...decided], openEdges, blocked);
+  const chosen = [...unique, ...decided, ...inOrder].filter((e) => e.term?.inWindow === true || e.beforeFrom === true);
 
-  return [...unique, ...decided, ...inOrder]
-    .filter((e) => e.term?.inWindow === true)
-    .map((e): Suggestion => ({
-      transactionId: e.transactionId,
-      mreTenantId: e.mreTenantId,
-      mreRentTerm: e.mreRentTerm,
-      matchedAmount: e.term?.openAmount ?? Money.zero('EUR'),
-      confidence: e.history ? 'HIGH' : 'MEDIUM',
-      suggestionReason:
-        e.inOrder === true
-          ? 'EXACT_AMOUNT_IN_ORDER'
-          : e.purposeMonth === true
-            ? 'EXACT_AMOUNT_PURPOSE_MONTH'
-            : e.history
-              ? 'EXACT_AMOUNT_IBAN_HISTORY'
-              : 'EXACT_AMOUNT',
-    }))
+  // Rule 3 (§37.14): no month named, and the Tenant has an older open term in the run that gets no suggestion: at most
+  // `MEDIUM`, with the oldest such term as the hint. Terms with an open suggestion count as handled.
+  const suggestedTerms = new Set([...chosen, ...openEdges].map(termKey));
+  const olderOpen = (e: Edge): SuggestionTerm | undefined =>
+    input.terms
+      .filter((t) => t.mreTenantId === e.mreTenantId && monthOf(t.mreRentTerm) < monthOf(e.mreRentTerm) && inRun(t))
+      .filter((t) => t.openAmount.isPositive() && !suggestedTerms.has(termKey(t)))
+      .sort((a, b) => (a.mreRentTerm < b.mreRentTerm ? -1 : a.mreRentTerm > b.mreRentTerm ? 1 : 0))[0];
+
+  return chosen
+    .map((e): Suggestion => {
+      const older = monthsInText(e.candidate?.description ?? null).size === 0 ? olderOpen(e) : undefined;
+      return {
+        transactionId: e.transactionId,
+        mreTenantId: e.mreTenantId,
+        mreRentTerm: e.mreRentTerm,
+        matchedAmount: e.term?.openAmount ?? Money.zero('EUR'),
+        confidence: e.history && older === undefined ? 'HIGH' : 'MEDIUM',
+        suggestionHint: older === undefined ? null : 'OLDER_TERM_OPEN',
+        olderOpenTerm: older?.mreRentTerm ?? null,
+        suggestionReason:
+          e.inOrder === true
+            ? 'EXACT_AMOUNT_IN_ORDER'
+            : e.purposeMonth === true
+              ? 'EXACT_AMOUNT_PURPOSE_MONTH'
+              : e.history
+                ? 'EXACT_AMOUNT_IBAN_HISTORY'
+                : 'EXACT_AMOUNT',
+      };
+    })
     .sort((a, b) =>
       a.transactionId !== b.transactionId ? (a.transactionId < b.transactionId ? -1 : 1) : termKey(a) < termKey(b) ? -1 : termKey(a) > termKey(b) ? 1 : 0,
     );
@@ -222,7 +289,13 @@ export function suggestPairs(input: SuggestionInput): readonly Suggestion[] {
  * - has no open suggestion; nor has the term.
  * The walk stops at the first month that has no such candidate.
  */
-function assignInOrder(input: SuggestionInput, fits: readonly Edge[], decided: readonly Edge[], openEdges: readonly Edge[]): Edge[] {
+function assignInOrder(
+  input: SuggestionInput,
+  fits: readonly Edge[],
+  decided: readonly Edge[],
+  openEdges: readonly Edge[],
+  blocked: ReadonlySet<string>,
+): Edge[] {
   const usedTransactions = new Set([...decided, ...openEdges].map((e) => e.transactionId));
   const usedTerms = new Set([...decided, ...openEdges].map(termKey));
   const assigned: Edge[] = [];
@@ -244,7 +317,7 @@ function assignInOrder(input: SuggestionInput, fits: readonly Edge[], decided: r
           .filter((e) => termKey(e) === termKey(term) && !usedTransactions.has(e.transactionId))
           .map((e) => e.candidate as SuggestionCandidate)
           .sort(byDateThenId)[0];
-        if (pick === undefined || pick.counterpartyIban === null || (iban !== null && pick.counterpartyIban !== iban)) break;
+        if (pick === undefined || blocked.has(pick.transactionId) || pick.counterpartyIban === null || (iban !== null && pick.counterpartyIban !== iban)) break;
         const ownFits = fits.filter((e) => e.transactionId === pick.transactionId);
         if (ownFits.some((e) => e.mreTenantId !== tenant || (e.mreRentTerm < term.mreRentTerm && isOpen(e.term)))) break;
         const edge = ownFits.find((e) => termKey(e) === termKey(term)) as Edge;

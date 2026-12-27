@@ -2,6 +2,7 @@ import { ApiError } from '../../api/errors';
 import { formatDecimal } from '../../format/money';
 import { formatTimestamp } from '../../format/dates';
 import type { CodeLabel, Tone } from '../transactions/labels';
+import { monthName } from '../../rent/month-overview';
 
 /**
  * German labels of step 6 (ui-guide.md §4.4, §6.6). Status and write-back state are two separate badges; a code the
@@ -74,6 +75,12 @@ export function mrePaymentTypeText(code: string | null): string {
 
 export const confidenceText = (code: string | null): string =>
   code === null ? 'keine (manuelle Zuordnung)' : Object.hasOwn(CONFIDENCE, code) ? (CONFIDENCE[code] ?? code) : `unbekannt (${code})`;
+/**
+ * §37.14 rule 3 (VC-X-136): the hint `OLDER_TERM_OPEN` with the older open term (ui-guide.md, Go des Projektinhabers,
+ * 2026-12-27). `2027010100` → „Beim selben Mieter ist ein älterer Monat offen: Januar 2027.“
+ */
+export const olderTermOpenText = (term: string): string =>
+  `Beim selben Mieter ist ein älterer Monat offen: ${monthName(`${term.slice(0, 4)}-${term.slice(4, 6)}`)}.`;
 export const suggestionReasonText = (code: string | null): string =>
   code === null
     ? 'Kein Vorschlag (manuelle Zuordnung)'

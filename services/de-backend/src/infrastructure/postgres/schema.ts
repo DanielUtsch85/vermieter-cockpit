@@ -493,6 +493,9 @@ export interface RentPaymentReconciliationTable {
   currency: string;
   confidence: string | null;
   suggestion_reason: string | null;
+  /** VC-X-136 (§37.14 rule 3): `OLDER_TERM_OPEN` and the older open term's key, both or none (migration 0088). */
+  suggestion_hint: string | null;
+  older_open_term: string | null;
   confirmed_at: Date | null;
   confirmed_by: string | null;
   released_at: Date | null;
