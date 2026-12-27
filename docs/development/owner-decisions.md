@@ -403,3 +403,110 @@ v5.0.1 (`deny-licenses` „deprecated for possible removal in the next major rel
   pre-release with the tag on `cf94f9a` (the then current `main`; only documents and CI after the release commit
   `6674be34d38c66a82a21ed0a3a324451258697bf`); the rule „only the project owner tags“ stays unchanged everywhere (#568
   closed unmerged).
+
+## 11. Decisions of 2026-12-27
+
+Three decisions of the project owner of 2026-12-27, handed over in the chat, recorded verbatim.
+
+### The spec pull requests B1–B7
+
+The decisions on the open questions of the spec pull requests #633, #634, #636, #638, #639, #641 and #642, the merges and
+the order of the code pull requests:
+
+> Entscheidung des Projektinhabers, 2026-12-27, zu den Spec-PRs B1–B7
+>
+> == #633 (B1, update.sh, VC-X-135): alle sechs wie vorgeschlagen, eine Ergänzung ==
+> 1. Schreibstopp am Proxy: Caddy antwortet auf alles außer GET/HEAD mit 503 und Retry-After, geschaltet über eine Datei ohne Neustart; Anmeldung und Sitzungserneuerung bleiben offen. Ergänzung: Läuft der Stack ohne Proxy, bricht das Skript vor dem Bau mit klarer Meldung ab; ein Update ohne Schreibstopp gibt es nicht.
+> 2. Dauer: nach dem Bau bis nach den Prüfungen; bei Fehler bis zur Entscheidung über den Rückweg.
+> 3. Bestehender 503-Text des Cockpits; nach Fehler fragt das Skript nach dem Rückweg.
+> 4. Datei $UPDATE_LOG_DIR/geprueft; kein Git-Tag.
+> 5. Gate in compose-smoke mit absichtlich kaputter Migration.
+> 6. Gebaute Images bleiben, wenn die Sicherung scheitert.
+>
+> == #634 (B2, Monat im Verwendungszweck, VC-X-136): alle fünf wie vorgeschlagen ==
+> 1. Heutige Schreibweisen plus MM.YY und MM/YY; Monatsname ohne Jahr und volles Datum bleiben ungelesen.
+> 2. Zwei Monate: genau ein passender gilt; mehrere passende oder keiner: kein Vorschlag.
+> 3. Regel 1 erreicht nur einen Mieter, zu dem die Buchung im Lauf passt oder dessen IBAN-Historie passt.
+> 4. Spalte suggestion_hint mit Migration, olderOpenTerm im DTO. Go für die ui-guide-Zeile mit dem Text „Beim selben Mieter ist ein älterer Monat offen: {Monat}.“
+> 5. Fenster des Laufs plus der Monat davor.
+>
+> == #636 (B3, Rücklastschrift, VC-X-137): alle fünf wie vorgeschlagen ==
+> 1. Hinweis endet mit Freigabe der Zuordnung oder Kenntnisnahme („Zur Kenntnis genommen, Zuordnung bleibt“, auditiert), was zuerst kommt; Migration für die Kenntnisnahme.
+> 2. Kandidat: gleicher Gesamtbetrag der Überweisung, gleiche IBAN auf beiden Seiten, Eingang höchstens 60 Tage vor der Rückbuchung, nur der jüngste.
+> 3. Hinweis beim Lesen berechnet, nur die Kenntnisnahme gespeichert.
+> 4. Rückbuchungen vor dem Code-PR bekommen den Hinweis auch.
+> 5. Am Termin in der Monatsansicht mit „Zuordnung ansehen“ und „Rückbuchung ansehen“. Go für die ui-guide-Zeile mit dem Text „Miete zurückgebucht, Zuordnung prüfen“.
+>
+> == #638 (B4, CAPITALIZED ohne Verknüpfung, VC-X-138): alle fünf wie vorgeschlagen ==
+> 1. Nur MAINTENANCE und WEG_SPENDING.
+> 2. Eine unverknüpfte Ausgabe im Fenster hält das Ergebnis offen, auch wenn sie die Grenze nicht erreichen kann.
+> 3. Neues Feld anschaffungsnaheExtension: true mit Migration.
+> 4. DE_ANSCHAFFUNGSNAHE@1 an Ort und Stelle mit Änderungsnotiz und neuem Pin (vor dem Einfrierpunkt).
+> 5. Keine bestehende Einordnung wird geändert; Betroffene erscheinen ab dem Code-PR in der Liste.
+> Ablauf (obere Schranke, NOT_COMPUTABLE mit CAPITALIZED_NOT_LINKED, NOT_FINAL) wie beschrieben. Die Frage an die Kanzlei (Katalog G2) läuft parallel; ihre Antwort kann die Zweiteilung ändern, nicht den Umbau.
+>
+> == #639 (B5, Zinsen bei Miteigentum, VC-X-139): alle vier wie vorgeschlagen ==
+> 1. Hinweis auch auf Objektebene.
+> 2. Bei allen Eigentümern.
+> 3. Endet nur, wenn jeder Eigentümer Darlehensnehmer ist; eine Bestätigung erst nach Antwort der Kanzlei (Katalog G1) mit eigener Spec.
+> 4. Keine Sonderregel für Ehegatten.
+>
+> == #641 (B6, offener Entwurf, VC-X-140): 1–5 wie vorgeschlagen, Frage 6 Go ==
+> 1. Entwurf: geänderte Eingabe, offene Rückfrage mit Entwurf, laufende Anfrage.
+> 2. Texte „Entwurf verwerfen?“, „Auf dieser Seite sind Eingaben nicht gespeichert. Sie gehen verloren, wenn Sie die Seite verlassen.“, „Weiter bearbeiten“, „Verwerfen“.
+> 3. Zurück: Adresse zurücksetzen und fragen.
+> 4. Dasselbe Konto: E-Mail im Token; fehlende oder abweichende E-Mail gilt als anderes Konto (sichere Richtung).
+> 5. Feldliste an LoanCreate.tsx im selben Code-PR; andere Formulare, wenn sie ohnehin angefasst werden.
+> 6. Go für den Ersatzsatz in ui-guide §7.2 wie in §47.3 Frage 6 vorgeschlagen und für die Zeile mit den Texten aus Frage 2 in §7.4.
+>
+> == #642 (B7, eine Verdrahtung, VC-X-141): alle sechs wie vorgeschlagen ==
+> 1. createCommands(inputs): AppCommands; main.ts ruft createApp selbst.
+> 2. Nur die Einstellungen, die die Befehle lesen.
+> 3. Zwischenspeicher der Anmeldeprüfung bleibt in main.ts.
+> 4. Die vier Texttests zur Startreihenfolge bleiben.
+> 5. Jedes Paar mit gleicher Signatur in einer Gruppe, im Code-PR einzeln aufgelistet.
+> 6. Erster PR: ganze Verdrahtung plus Tests des Mietbereichs; danach ein PR je Bereich.
+>
+> == Merges und Start-Gos ==
+> Alle sieben Spec-PRs mergen nach Einarbeitung und „Gut zum Merge“.
+> Start-Go für die Code-PRs in dieser Reihenfolge, jeweils nach Merge der Spec: B1 (#633), B2 (#634), B3 (#636), B4 (#638), B5 (#639), B6 (#641, nach #640), B7 erster PR (#642). Die Folge-PRs je Bereich zu B7 brauchen kein eigenes Go, solange sie nur Tests umstellen.
+> Steuern-Code-PR 3 nach B4.
+
+### Steuern code PR 3 and the items that wait
+
+> Entscheidung des Projektinhabers, 2026-12-27
+>
+> 1. Steuern-Code-PR 3 (VC-X-131; 15-%-Prüfung, §6.11-Texte, Menüpunkt, deutsche Wörter für die Änderungsarten): Start-Go hiermit, wirksam mit dem Merge des B4-Code-PRs (VC-X-138). Kein weiteres Go nötig.
+> 2. VC-X-45 (AfA-Stufen 2 und 3), VC-X-38 Teil 2, VC-X-139-Bestätigung: warten auf die Antworten der Kanzlei zum Katalog vom 26.12.2026. Keine Vorarbeit.
+> 3. VC-X-71 (Wartezeit bei Übertragung an MRE): Der Praxistest ist meine Aufgabe; ich mache ihn am Go-live-Tag mit den zwei Geräten zusammen mit der Prüfung nach §93A Regel 10.
+> 4. VC-X-87 Frage 1, VC-X-96, VC-X-142, VC-X-143: nach dem Go-live, keine Entscheidung jetzt. Zu VC-X-143 gilt vorab: Die §59B-Grenze (Treffpunkt von Steuer und AfA nur in infrastructure/) bleibt, bis ich sie ausdrücklich aufhebe.
+
+### The tax research of 2026-12-27 (G1–G7)
+
+Handed over together with the document it decides on (SHA-256 `e2fa3171…a32e95`) and the question catalog of
+2026-12-26. The record, the document unchanged with its checksum file, the comparison with DE per question and the
+decision verbatim: `docs/germany/steuerrecherche-2026-12-27-abgleich.md`; the question catalog:
+`docs/germany/beratungsfragen-2026-12-26.md`.
+
+> Entscheidung des Projektinhabers, 2026-12-27 (Ergänzung): Fachbestätigung zur Steuerrecherche vom 27.12.2026
+>
+> Der Steuerberater hat alle Bewertungen G1–G7 mündlich zum Dokument mit Prüfsumme e2fa31714053ad99d70818928c628d191f049561ad5d6ca36e8adcecb6a32e95 bestätigt, laut Projektinhaber am 27.12.2026, ohne Abweichung.
+>
+> == Ablage (Doku-PR, ergänzt) ==
+> - steuerrecherche-2026-12-27.md: Status „vom Steuerberater geprüft und freigegeben, mündlich zum Dokument mit Prüfsumme e2fa3171…a32e95, laut Projektinhaber am 27.12.2026“.
+> - beratungsfragen.md: je Abschnitt „Antwort (Steuerrecherche 27.12.2026; mündlich bestätigt durch den Steuerberater zum Dokument mit Prüfsumme e2fa3171…a32e95, laut Projektinhaber am 27.12.2026)“. §§ 2 und 12 geschlossen; § 3 geschlossen bis auf die Angabe Buchungstag/Valuta (Punkt 4); §§ 6 und 7 geschlossen mit Umsetzung VC-X-24 (Punkt 7); neue Abschnitte 13 (G1), 14 (G2), 15 (G5) mit Antwort und Umsetzungsverweis.
+> - verification-checklist.md: betroffene Zeilen mit „Fachperson, 27.12.2026 (mündlich zum Dokument mit Prüfsumme e2fa3171…a32e95)“.
+> - owner-decisions: neuer Abschnitt mit dieser Entscheidung.
+>
+> == Specs mit Go, in dieser Reihenfolge ==
+> 5. G1, Spec §58D (neu, ersetzt Entscheidung 3 vom 01.11.2026): Zinsen eines Darlehens gehen an seine Darlehensnehmer, soweit sie Eigentümer des Objekts sind, untereinander nach ihren Eigentumsanteilen am Buchungstag; Eigentümer ohne Darlehensnehmerstellung erhalten nichts; ein Darlehensnehmer ohne Eigentum ergibt einen offenen Punkt am Objekt. Sind alle Eigentümer Darlehensnehmer, ändert sich nichts. §58V Frage 6 (Empfänger nach Vermietungsende) folgt derselben Zurechnung, Entscheidung vom 22.12.2026 aufgehoben. Der Hinweis aus B5 (VC-X-139) entfällt mit dieser Umsetzung; der B5-Code-PR entfällt, wenn die neue Spec vorher fertig ist, sonst wird er klein gehalten. Offene Fragen in der Spec: in place oder neue Version mit Stichtag; wie betroffene frühere Jahre je Person ausgewiesen werden (Kenntnisnahme-Fingerprint ändert sich); Verhalten bei ACKNOWLEDGED Jahren.
+> 6. G7, Spec VC-X-24: Historie von E-Mail und Telefon zwei Jahre ab Änderung, auf Antrag sofort; Namen und Registernummer zehn Jahre; Sperren je Partei und Jahr statt je Realm, vom Projektinhaber gesetzt; Buchungsbelege acht Jahre als Satz in betrieb.md; Marker-Ersetzung gilt als Löschung und wird so dokumentiert. Vor dem Go-live.
+> 7. G4, Spec §59J: Nebenkosten je Kostenart „gemeinsam“ oder „direkt zugeordnet“; nur gemeinsame nach der Quote auf den beweglichen Anteil; PURCHASE_PART_TO_VERIFY je Erwerb durch Bestätigung des Nutzers erledigt. Nach 5 und 6.
+>
+> == Code-Gos ==
+> Die Code-PRs zu 5, 6 und 7 brauchen je ein Start-Go nach Merge der Spec. Punkte 1 bis 4 aus der Entscheidung von heute Vormittag bleiben wie entschieden; B4 nach Einarbeitung von Punkt 1.
+
+Added in the chat: „Die Specs zu G1 und G7 lese ich vor dem Merge selbst, weil beide Entscheidungen von mir aufheben. Und
+die AfA-Stufen 2 und 3 bleiben gesperrt; die Fragen dafür (VC-X-35) waren nicht Teil dieser Runde.“ The sections 13, 14
+and 15 of `beratungsfragen.md` existed since 2026-12-26 in a different order (13 is G5, 14 is G2, 15 is G1); their
+numbers stay, since specs, backlog and issues refer to them.

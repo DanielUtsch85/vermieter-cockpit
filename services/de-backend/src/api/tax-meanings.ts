@@ -302,6 +302,8 @@ function checkDto(c: AnschaffungsnaheCheck) {
     unclassified: c.unclassified.map((e) => ({ ...entryDto(e), beyondSearchRange: e.beyondSearchRange === true })),
     undetermined: c.undetermined.map(entryDto),
     outsideSearchRange: c.outsideSearchRange.map(entryDto),
+    // §58B Amendment of 2026-12-26 (VC-X-138): CAPITALIZED Erhaltung sources without the link (reason CAPITALIZED_NOT_LINKED).
+    unlinkedCapitalized: c.unlinkedCapitalized.map(entryDto),
     affectedYears: c.affectedYears,
     final: c.final,
     flags: flagsDto(c.flags),

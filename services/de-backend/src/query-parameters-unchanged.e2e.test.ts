@@ -32,6 +32,9 @@ import { databaseUrl, REALM_A, REALM_B, usePhase2App } from './phase-2-acceptanc
  * VC-X-123 (§58T amendment of 2026-12-23) added `allocationRegime` to the Acquisition DTO: the record differs only by
  * `,"allocationRegime":"BFH_CASE_LAW"` after `contractDate` in the three answers with ACQ1 (its contract of 2020), and
  * its `/tax-rules` answer by the new rule `DE_LAND_BUILDING_ALLOCATION_REGIME` (`@1`, `@2`), every other rule unchanged.
+ * VC-X-138 (§58B Amendment of 2026-12-26) changed `DE_ANSCHAFFUNGSNAHE@1` in place: the record's `/tax-rules` answer
+ * carries its `unlinkedCapitalized` and the note in its `source` (the only change of the record; the payments answer kept
+ * as recorded).
  */
 const golden = join(dirname(fileURLToPath(import.meta.url)), 'query-parameters-golden', 'before-vc-x-61.json');
 const RECORD = process.env['VC_X61_RECORD_BEFORE'] === '1';

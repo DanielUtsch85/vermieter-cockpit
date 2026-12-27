@@ -114,7 +114,12 @@ const PINNED: readonly (readonly [string, number, string])[] = [
   // `hausgeldMaintenance.lines` gains MAINTENANCE/CAPITALIZED, `aboveThreshold` becomes the capitalisation of an
   // itemised line, and the change note in its `source`. Before the documented go-live, so in place. Hash davor:
   // cc6c1494…f2c2 (the counter-check below recomputes it).
-  ['DE_ANSCHAFFUNGSNAHE', 1, '0152f9a90222a3d2eede5c5b7e733707360f1c60b73b0d85d6dc9462531a5c47'],
+  // Again for VC-X-138 (§58B Amendment of 2026-12-26; Entscheidung des Projektinhabers, 2026-12-27, questions 1–5 as
+  // proposed): the parameter `unlinkedCapitalized` (a `CAPITALIZED` Erhaltung source without the link is listed, in the
+  // upper bound only, and holds the check `NOT_FINAL`) and the change note in its `source`. The reading is research, not
+  // confirmed by a professional (beratungsfragen.md §14). Before the documented go-live, so in place. Before:
+  // 0152f9a9…5c47 (the counter-check below recomputes it).
+  ['DE_ANSCHAFFUNGSNAHE', 1, 'b59b3661aed4c7baa2a5fddfc3cb9508e71a5b387cadc6138e31ed09cda612c3'],
   // New with §59E (VC-X-36, decided by the owner on 2026-11-01; Prüfbericht 2026-11-01, Frage 23, mündlich bestätigt
   // durch den Steuerberater, laut Projektinhaber am 2026-11-01): a classification's `treatmentRule`, so pinned from its
   // first commit on; a change is `@2` (§59E "Frozen rules"). The AfA rules and DE_CATEGORY_DEFAULTS@1 are unchanged.
@@ -152,8 +157,17 @@ const LEGAL_BASIS_BEFORE_FUNDSTELLE = '§ 6 Abs. 1 Nr. 1a EStG; BMF 20.10.2017, 
 /** The change note VC-X-56 (§58M Amendment) added to `DE_ANSCHAFFUNGSNAHE@1`'s `source`. */
 const VC_X_56_NOTE =
   '; VC-X-56 in place: hausgeldMaintenance.lines MAINTENANCE/CAPITALIZED and aboveThreshold, Steuerrecherche 2026-12-18, D1–D4 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18); Entscheidung des Projektinhabers 2026-12-18 und 2026-12-20, api-design §58M Amendment VC-X-56';
-/** `DE_ANSCHAFFUNGSNAHE@1` as it was before VC-X-56: no capitalised line, manual review above 15 %, no change note. */
-const beforeVcx56 = (v: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNGSNAHE_V1 => {
+/** The change note VC-X-138 (§58B Amendment of 2026-12-26) added to `DE_ANSCHAFFUNGSNAHE@1`'s `source`. */
+const VC_X_138_NOTE =
+  '; VC-X-138 in place: unlinkedCapitalized, Anweisung des Projektinhabers 2026-12-26 (B4) und Entscheidung des Projektinhabers 2026-12-27, api/taxation.md §58B Amendment of 2026-12-26; BFH 14.06.2016, IX R 25/14 (Recherche 2026-12-13, nicht von einer Fachperson bestätigt; beratungsfragen.md §14)';
+/** `DE_ANSCHAFFUNGSNAHE@1` as it was before VC-X-138: without `unlinkedCapitalized` and its change note. */
+const beforeVcx138 = (v: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNGSNAHE_V1 => {
+  const { unlinkedCapitalized: _withdrawn, ...parameters } = v.parameters;
+  return { ...v, parameters, source: v.source.replace(VC_X_138_NOTE, '') };
+};
+/** `DE_ANSCHAFFUNGSNAHE@1` as it was before VC-X-56: no capitalised line, manual review above 15 %, no change note (and before VC-X-138). */
+const beforeVcx56 = (rule: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNGSNAHE_V1 => {
+  const v = beforeVcx138(rule);
   const q = v.parameters.hausgeldMaintenance;
   if (q === undefined) return v;
   const lines = q.lines.filter((line) => !(line.taxCategory === 'MAINTENANCE' && line.treatment === 'CAPITALIZED'));
@@ -560,6 +574,18 @@ describe('the frozen rule versions (§60)', () => {
     expect(hash({ ...v, parameters: { ...v.parameters, hausgeldMaintenance: oneLess } } as typeof v)).not.toBe(hash(v));
     expect(hash(beforeVcx56(v))).toBe('cc6c149486bfe810ab8a4b65ccb489ee542f6c67356acf2643198a6f7df2fec2');
     expect(hash({ ...v, effectiveTo: '2040-01-01' as BusinessDate })).toBe(hash(v));
+  });
+
+  it('counter-checks on a copy of the check rule (VC-X-138, §58B Amendment of 2026-12-26): another unlinkedCapitalized value, or none, changes the hash; without it and its note the former pinned 0152f9a9…5c47', () => {
+    const v = DE_ANSCHAFFUNGSNAHE_V1;
+    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
+    expect(v.parameters.unlinkedCapitalized).toBe('LISTED_UPPER_BOUND_NOT_FINAL');
+    expect(v.source).toContain(VC_X_138_NOTE);
+    const other = { ...v, parameters: { ...v.parameters, unlinkedCapitalized: 'LISTED_ONLY' } } as unknown as typeof v;
+    expect(hash(other)).not.toBe(hash(v));
+    const { unlinkedCapitalized: _withdrawn, ...without } = v.parameters;
+    expect(hash({ ...v, parameters: without })).not.toBe(hash(v));
+    expect(hash(beforeVcx138(v))).toBe('0152f9a90222a3d2eede5c5b7e733707360f1c60b73b0d85d6dc9462531a5c47');
   });
 
   it('counter-checks on a copy of the plausibility rule (2026-12-18): with verified false and without the change note the former pinned 7d8049fd…cef5', () => {
