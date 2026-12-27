@@ -97,13 +97,15 @@ const EXEMPT_BODY = ['/api/v1/imports/bank-transactions'];
 /**
  * JSON commands added after both records: §37.11's amend (VC-X-98), tested in `api/mre-properties.test.ts`; §37.12's send
  * (VC-X-100), tested in `mre-rent-notice-send.e2e.test.ts`; §37.13's lease amend (VC-X-103) and drift check, tested
- * in `api/mre-tenant-lease.test.ts`.
+ * in `api/mre-tenant-lease.test.ts`; §37.15's acknowledgement of a returned rent (VC-X-137), tested in
+ * `api/body-fields.test.ts` and `rent-chargeback.e2e.test.ts`.
  */
 const ADDED_COMMANDS_SINCE_RECORD = [
   '/api/v1/mre-properties/:mrePropertyId/amend',
   '/api/v1/mre-rent-notices/send',
   '/api/v1/mre-tenants/:mreTenantId/lease/amend',
   '/api/v1/mre-tenants/:mreTenantId/lease/drift-checked',
+  '/api/v1/rent-reconciliations/:reconciliationId/acknowledge-return',
 ];
 const EXEMPT_QUERY = ['/health/live', '/health/ready'];
 
