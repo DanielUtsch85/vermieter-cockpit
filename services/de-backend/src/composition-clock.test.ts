@@ -1,7 +1,7 @@
 import pg from 'pg';
 import { describe, expect, it } from 'vitest';
 import type { DepreciationAsset, ScheduleRead } from './application/index.js';
-import type { BackendRepositories } from './composition-repositories.js';
+import { createRepositories, systemClock, type BackendRepositories } from './composition-repositories.js';
 import { testCommands } from './composition.test-support.js';
 import { createDatabase } from './infrastructure/postgres/index.js';
 import { HttpMreClient } from './integrations/mre/index.js';
@@ -86,6 +86,32 @@ describe('createCommands: the injected clock reaches every command that takes on
     const schedule = await commands.depreciationAssets.schedule({ principal, assetId: ASSET, ownerPartyId: null });
     expect(schedule.computedOn).toBe('2027-01-01' as BusinessDate);
     expect(schedule.range).toEqual({ from: 2027, to: 2027, truncated: false });
+    await pool.end();
+  });
+});
+
+/** The repositories that read the clock themselves (§96A, "As implemented (VC-X-141, clock in the wiring)"). */
+const CLOCKED = ['depreciationAssets', 'depreciationScheduleSource', 'scheduleVersions', 'transactionExport', 'propertyExportSnapshots'] as const;
+const clockOf = (repositories: BackendRepositories, name: (typeof CLOCKED)[number]) => (repositories[name] as unknown as { readonly now: () => Date }).now;
+
+describe('createRepositories: the clock in the wiring (Entscheidung des Projektinhabers, 2026-12-27, condition 3)', () => {
+  it('without the parameter every repository that reads the clock gets the system clock', async () => {
+    const pool = new pg.Pool({ connectionString: 'postgres://unused:unused@127.0.0.1:1/unused' });
+    const repositories = createRepositories(createDatabase(pool));
+    for (const name of CLOCKED) {
+      expect(clockOf(repositories, name), name).toBe(systemClock);
+      const before = Date.now();
+      const read = clockOf(repositories, name)().getTime();
+      expect(read, name).toBeGreaterThanOrEqual(before);
+      expect(read, name).toBeLessThanOrEqual(Date.now());
+    }
+    await pool.end();
+  });
+
+  it('a clock passed to the wiring reaches each of them', async () => {
+    const pool = new pg.Pool({ connectionString: 'postgres://unused:unused@127.0.0.1:1/unused' });
+    const repositories = createRepositories(createDatabase(pool), {}, () => FIXED);
+    for (const name of CLOCKED) expect(clockOf(repositories, name)(), name).toEqual(FIXED);
     await pool.end();
   });
 });

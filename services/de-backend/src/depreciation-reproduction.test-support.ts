@@ -13,16 +13,18 @@ import {
 import { businessDayOf } from './domains/ledger/index.js';
 import { TAX_RULES } from './domains/tax-rules/index.js';
 import { ScheduleVersionRefusedError } from './application/index.js';
-import { depreciationCommands } from './depreciation-commands.test-support.js';
+import { createRepositories } from './composition-repositories.js';
+import { testCommands } from './composition.test-support.js';
 import { sha256Fingerprinter } from './infrastructure/hashing/index.js';
-import { PostgresDepreciationScheduleSource, PostgresScheduleVersionRepository, PostgresTaxClassificationRepository } from './infrastructure/postgres/index.js';
 import { expectStoredAsPlanned } from './infrastructure/postgres/depreciation-schedule-version.test-support.js';
 import type { Database } from './infrastructure/postgres/schema.js';
+import { HttpMreClient } from './integrations/mre/index.js';
 
 /**
  * VC-X-35 (api-design.md §60 "As implemented (VC-8-04)" 13): the reproduction from the database for an e2e scenario of
- * §59A or §59B. Built with the recording switch on, in test-only wiring as ACC8's (`depreciationCommands`, no
- * environment variable), on the scenario's own database, with its own clock (a recorded year is never after today):
+ * §59A or §59B. Built with the recording switch on, on the wiring of `main.ts` (`testCommands`, VC-X-141 §96A; the switch
+ * and the stage as `config`, no environment variable), on the scenario's own database, with its own clock (a recorded
+ * year is never after today), which the wiring also hands the repositories (§96A, clock in the wiring):
  *
  * 1. the schedule's input fingerprint of `throughYear`, and the record command (use case and repository, switch on);
  * 2. the version read back from the database in a fresh snapshot, row by row (`PostgresScheduleVersionRepository.find`),
@@ -38,10 +40,10 @@ import type { Database } from './infrastructure/postgres/schema.js';
  */
 export function reproductionFromDatabase(db: Kysely<Database>, now: () => Date) {
   // Every stage released (test-only, VC-X-45): the reproduction is checked on every scenario, the stage gate elsewhere.
-  const commands = depreciationCommands(db, { recordingEnabled: true, releasedStage: 3, now });
-  const capitalizedSources = new PostgresTaxClassificationRepository(db).capitalizedSources;
-  const versions = new PostgresScheduleVersionRepository(db, capitalizedSources, now);
-  const source = new PostgresDepreciationScheduleSource(db, capitalizedSources, now);
+  // The depreciation commands reach no MRE; the client points nowhere.
+  const mre = new HttpMreClient({ apiBaseUrl: 'http://127.0.0.1:1/api', timeoutMs: 50 });
+  const commands = testCommands({ db, mre, now, config: { DEPRECIATION_RECORDING_ENABLED: true, DEPRECIATION_RECORDING_STAGE: 3 } }).depreciationAssets;
+  const { scheduleVersions: versions, depreciationScheduleSource: source } = createRepositories(db, {}, now);
   const principalOf = (mreRealmId: string) => ({ email: 'anna@example.com', mreRealmId, mreRole: 'administrator' });
   const reason = (throughYear: number) => `AfA laut Einkommensteuererklärung ${throughYear} (synthetisch)`;
 
