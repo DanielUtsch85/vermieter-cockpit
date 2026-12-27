@@ -16,7 +16,7 @@ const [A, B, D] = ['0000b146-0000-4000-8000-0000000000ca', '0000b146-0000-4000-8
 const BANK = '0000b146-0000-4000-8000-0000000000c9';
 
 describe.skipIf(databaseUrl === undefined)('the interest of a Loan goes to its borrowers among the owners (VC-X-146)', { timeout: 30_000 }, () => {
-  const { ctx, call, json, eur } = usePhase2App('tax_year_loan_interest_borrowers_e2e', { taxStatements: true });
+  const { ctx, call, json, eur } = usePhase2App('tax_year_loan_interest_borrowers_e2e');
   let pool: pg.Pool;
   const created = async (path: string, body: unknown, key: string) =>
     (await json<Record<string, string>>(await call(REALM_A, 'POST', path, body), 201))[key] as string;
