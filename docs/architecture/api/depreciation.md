@@ -1972,7 +1972,7 @@ Implemented as specified above, with these deviations and readings (the conserva
 
 # 59E. Capitalised Loan interest in the AfA basis (VC-X-36, implemented: migration 0055; excluded for this portfolio, lock implemented: no migration)
 
-**Status:** **excluded for this portfolio** („ausgeschlossen für diesen Bestand“, Entscheidung des Projektinhabers, 2026-12-18, zu Frage 23): a new capitalisation of interest is refused, specified in "Amendment: capitalisation excluded for this portfolio" at the end of this section (open questions pending). Before that: implemented (migration 0055; VC-X-36; open questions 1–9 decided by the owner on 2026-11-01: each as proposed, below; deviations in "As implemented (VC-X-36)" at the end of this section). **Migration 0055** (planned as 0056 after §58E's 0055; 0053 is §59C's, 0054 §59D's): the next free number at implementation, as §59C says; Kysely's Migrator refuses a name sorting before an applied one, so §58E moves to 0056; §59F's 0057 stays. It amends §58D (the flag `LOAN_INTEREST_CAPITALIZED_NOT_IN_BASIS`: when it is raised and when it is dropped), §59B ("Which items count", the adapter `capitalizedSources`, the component's `source`), §56 (one new check on create) and §60 (the stored item component and its fingerprint). §58D's attribution, §58C's placement, signs and per-owner arithmetic, §59B's start, rate, pools and refunds, and the rule for `final` are unchanged.
+**Amendment of 2026-12-28 (VC-X-148):** the owner parts of capitalised Loan interest follow the borrowers, specified, open questions pending (at the end of this section). **Status:** **excluded for this portfolio** („ausgeschlossen für diesen Bestand“, Entscheidung des Projektinhabers, 2026-12-18, zu Frage 23): a new capitalisation of interest is refused, specified in "Amendment: capitalisation excluded for this portfolio" at the end of this section (open questions pending). Before that: implemented (migration 0055; VC-X-36; open questions 1–9 decided by the owner on 2026-11-01: each as proposed, below; deviations in "As implemented (VC-X-36)" at the end of this section). **Migration 0055** (planned as 0056 after §58E's 0055; 0053 is §59C's, 0054 §59D's): the next free number at implementation, as §59C says; Kysely's Migrator refuses a name sorting before an applied one, so §58E moves to 0056; §59F's 0057 stays. It amends §58D (the flag `LOAN_INTEREST_CAPITALIZED_NOT_IN_BASIS`: when it is raised and when it is dropped), §59B ("Which items count", the adapter `capitalizedSources`, the component's `source`), §56 (one new check on create) and §60 (the stored item component and its fingerprint). §58D's attribution, §58C's placement, signs and per-owner arithmetic, §59B's start, rate, pools and refunds, and the rule for `final` are unchanged.
 
 **Why a section of its own, after §59B:** VC-X-36 is a backlog item of its own, decided by the owner on 2026-11-01 (§58D open question 4, fourth set) and informed by the tax review of the same day (`docs/germany/pruefbericht-2026-11-01.md`, question 23; mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01). §59B keeps its statements and points here where they change. (PR #224 adds §59C and §59D after §59B; this section is numbered §59E so the two do not collide.)
 
@@ -2266,6 +2266,133 @@ Code PR #548 (step 6 of the order in `owner-decisions.md` §9). No migration (00
 4. **Existing classifications** are read as before (`LOAN_INTEREST_CAPITALIZED_NOT_IN_BASIS` and §59E's flags); the tests build them past the repository (`stored` in `construction-period.test-support.ts`, a SQL insert in `loan-interest-capitalized.e2e.test.ts`), as stored before the lock.
 5. **Tests:** `construction-period-repository.test.ts`: `CAPITALIZED` on a Loan's interest split with no record and with each kind of record (valid, unconfirmed, deductible, another Loan's, void, unknown, another Realm's), on the line `FINANCING_COSTS` or `MAINTENANCE`, and on a PropertyReference's `LOAN_INTEREST` split → each the lock, nothing written; a maintenance split naming a record still `CONSTRUCTION_PERIOD_INTEREST_MISMATCH`; `DEDUCTIBLE` accepted; the concurrency test now runs with `DEDUCTIBLE` naming the record (the record's lock order is unchanged). `api/construction-period-interest.test.ts`: the classification's answer and the record create and `/confirm` answers exactly, the repository never called. `loan-interest-capitalized.e2e.test.ts`: the create, three classification attempts and `/confirm` refused through the API with the exact answers, nothing written; R and its capitalised classifications then stored past the API, and the counter-check of 2026, the example of 2028, the variant, the amend through the API and Realm isolation as before (figures unchanged).
 6. **Mutations, each turning a test red:** drop the lock; put it after `constructionPeriodCheck`; decide interest by the requested line `LOAN_INTEREST` only; let the record's `/confirm` pass.
+
+
+### Amendment of 2026-12-28: the owner parts of capitalised Loan interest follow the borrowers (VC-X-148, specified: no migration; open questions pending)
+
+**Status:** specified, **open questions pending** (below). It is the AfA side of VC-X-146 (`api/taxation.md` §58D, "Amendment of 2026-12-27", question 5 and "As implemented (VC-X-146)" items 6 and 9). Nothing of it is built. Capitalisation of Loan interest stays **excluded for this portfolio** ("Amendment: capitalisation excluded for this portfolio" above), recording stays disabled (`DEPRECIATION_RECORDING_ENABLED`), and AfA stages 2 and 3 stay locked. None of that changes here.
+
+**What it amends:** "What becomes a capitalised source" (the owners' parts of a Loan source) and "The flag's lifecycle" (`BASIS_MISMATCH` from a borrower difference). §58D's attribution to P (P's part of the split) and §59B's start, rate, pools, end and refunds stay unchanged, and so does the rule for `final`. The lock of 2026-12-18 stays as well, along with `DE_CONSTRUCTION_PERIOD_INTEREST@1`, `DE_AFA_BUILDING_LINEAR@1`, `@2` and `DE_AFA_MOVABLE_LINEAR@1`, and their pins.
+
+**Unchanged guarantees:**
+- **P's part:** the component's basis stays P's part, to the cent. The sum over all owners and `NOT_OWNED` stays P's part.
+- **Exactly once:** the component exists exactly once.
+- **Realm isolation** holds as before.
+- **Other components:** an item that is not Loan interest is untouched.
+- **All owners borrowers:** a Loan whose owners are all its borrowers keeps every figure and every fingerprint.
+
+#### The decided basis (verbatim)
+
+Entscheidung des Projektinhabers, 2026-12-27, Abend, on #648 (`api/taxation.md` §58D, "Decided (Entscheidung des Projektinhabers, 2026-12-27, Abend)"):
+
+„5. Aktivierte Zinsen: wie vorgeschlagen (Steuersicht folgt, AfA-Anteile bleiben, Backlog-Zeile).“
+
+The proposal it accepts (`api/taxation.md` §58D Amendment, open question 5): „the same receivers in the tax-year view's `capitalized` item. The AfA component's owner parts (§59E, depreciation) stay as today in this step: the §59B boundary stays (owner, 2026-12-27, point 4), and the AfA stages stay locked. A backlog row is added for the AfA side, and the code PR names it under „Not in this PR“.“
+
+Backlog row VC-X-148 (planned, Entscheidung des Projektinhabers, 2026-12-27, Abend, Punkt 1.5): „AfA side of VC-X-146: the owner parts of capitalised interest (§59E) follow the borrowers among the owners, as the tax-year view's `capitalized` item does. Not before the §59B boundary and the AfA stages allow it.“
+
+#### As the code stands (main `357e63d`; paths relative to `services/de-backend/src/`)
+
+1. **The source.** `infrastructure/postgres/capitalized-loan-interest.ts`, `capitalizedLoanInterestOf`, reads the counting `LOAN_INTEREST` splits with a `loanId` and a current `CAPITALIZED` classification, attributes each to P with Taxation's `loanInterestOf`, and returns `loan: { loanId, set, propertyCents }`. It reads **no borrowers**.
+2. **The owners' parts.** `infrastructure/postgres/capitalized-items.ts`, `capitalizedItemsIn`, reads P's `VALID` Ownerships and calls Taxation's `capitalizedItemsOf` (`domains/taxation/capitalized-items.ts`). That function gives every source, a Loan's included, §58C's parts over the participants on the booking date (`participantsOn`, `shareOut`). So **every owner of P** on the booking date receives a part of a capitalised Loan interest component, in proportion to the Ownership share, borrower or not.
+3. **The schedule.** `domains/depreciation/schedule-items.ts` takes the item's parts as they come, because the share date of a Loan source is its booking date. `itemPartsOn` (`domains/depreciation/item-shares.ts`) recomputes parts only for a §59H addition. A `NOT_OWNED` part raises the open component flag `CAPITALIZED_ITEM_NOT_OWNED`.
+4. **The fingerprints.** `domains/depreciation/version-fingerprint.ts` hashes each component's `parts` (participant, share, basis). A change of the parts changes the input fingerprint of the years from the component's first month.
+5. **The tax side** (VC-X-146, #655). `domains/taxation/loan-letting-end.ts`, `borrowerReceivers`, renormalises the owners' part over the owners who are among the Loan's `borrowerPartyIds`. If none of them is a borrower, the owners' part goes to `NOT_OWNED`. The view's `capitalized` item takes these receivers (`withReceivers`, `domains/taxation/tax-year-letting-end.ts`).
+6. **The gap.** Where not every owner is a borrower, the view's item and the AfA component differ at the owner level. `inBuildingBasis` (`domains/taxation/tax-year-interest.ts`) then finds `BASIS_MISMATCH`, and the open `LOAN_INTEREST_CAPITALIZED_NOT_IN_BASIS` stands ("As implemented (VC-X-146)" item 6). The property level agrees.
+7. **The §59B boundary.** Depreciation imports nothing of Taxation (`architecture.test.ts`). Items 1 and 2 already run in `infrastructure/`, where both meet. Depreciation receives the parts ready-made.
+8. **In the portfolio:** no such component exists. A new capitalisation of interest is refused (`capitalization-lock.ts`), and stored `CAPITALIZED` interest classifications exist only in tests. `loan-interest-capitalized.e2e.test.ts` makes P2's owner a borrower too, so its figures did not move with VC-X-146.
+
+#### The rule (proposal)
+
+1. **The receivers.** The owners' parts of a capitalised Loan interest source of P are computed over the **same receivers** as the view's `capitalized` item:
+   - the owners of P on the booking date who are among the Loan's `borrowerPartyIds`;
+   - each with the Ownership share divided by the sum of the receivers' shares;
+   - the cents by §58C's `shareOut`.
+   This is exactly `borrowerReceivers`. An owner who is no borrower receives no part, not even 0.00.
+2. **Where it is computed.** In `infrastructure/`:
+   - `capitalizedLoanInterestOf` also reads the Loan's `borrowerPartyIds` and passes them with the source (`loan.borrowerPartyIds`);
+   - `capitalizedItemsOf` applies `borrowerReceivers` to a Loan source's participants, the same function the view uses.
+   Depreciation's code is unchanged and still receives the parts ready-made, so the §59B boundary holds (open question 2).
+3. **No borrower among the owners** on the booking date. The owners' part goes to `NOT_OWNED`, as on the tax side (VC-X-146 rule 7). The component carries `CAPITALIZED_ITEM_NOT_OWNED` (open) with the `NOT_OWNED` basis, and the year is not final (open question 3).
+4. **A borrower who owns nothing of P** receives nothing here. The view's item carries `LOAN_BORROWER_NOT_OWNER` (VC-X-146). The component gets no flag of its own (open question 3).
+5. **The share date stays the booking date.** Today's borrowers apply to every date: there is no dated borrower history before VC-X-149, which is decided for after the go-live.
+6. **The flag.** Where the view's item and the component now agree, `inBuildingBasis` finds `IN_BASIS`. `LOAN_INTEREST_CAPITALIZED_NOT_IN_BASIS` then falls only by §59E's existing lifecycle: the conditions, a component on an `ACTIVE` building, the same basis at both levels. `BASIS_MISMATCH` stays defensive and is never expected.
+7. **Fingerprints.** A component's `parts` change where not every owner is a borrower. So its input fingerprint changes for the years from its first month, and `calculationVersion` is not raised (open question 4). A Loan whose owners are all borrowers keeps every fingerprint.
+8. **No rule version moves.** No `RuleVersion` and no pinned hash change, as for VC-X-146 question 1 (open question 5).
+
+#### Edge cases (proposal; synthetic figures)
+
+The setting for 1–3: P has owners A 1/4, B 1/4 and C 1/2. A Loan L names P alone. Its interest split S of 1,000.00, booked on 2026-05-15, is classified `CAPITALIZED` with a `VALID`, confirmed record naming P and L, so P's part is 1,000.00.
+
+1. **Borrowers A and B.** The receivers are A and B with 1/2 each: A 500.00, B 500.00, C receives no part. Today the parts are A 250.00, B 250.00 and C 500.00. The component's basis stays 1,000.00. The view's item and the component agree (`IN_BASIS`).
+2. **Borrowers A, B and C.** The parts are A 250.00, B 250.00 and C 500.00, unchanged, and the fingerprint is unchanged.
+3. **Borrower A alone.** A receives 1,000.00. B and C receive nothing.
+4. **Cents.** Owners A 1/3 and B 1/3, C 1/3, borrowers A and B, P's part 100.01. A and B each get 1/2: A 50.01 and B 50.00 by largest remainder, the tie going to the larger share and then `ownerPartyId`, as §58C does. The sum is 100.01.
+5. **No borrower among the owners.** The only borrower is a spouse D without an Ownership. `NOT_OWNED` receives 1,000.00, and the component carries `CAPITALIZED_ITEM_NOT_OWNED` with `notOwnedBasis` 1,000.00. The view's item carries `LOAN_BORROWER_NOT_OWNER`. The year is not final.
+6. **Incomplete Ownerships.** A 1/4 and B 1/4, the rest not owned, borrower A. `NOT_OWNED` keeps 500.00 and A receives 500.00, as VC-X-146 "As implemented" item 2 reads rule 1.
+7. **A Loan over P1 and P2.** Each PropertyReference's part follows the borrowers among its own owners. A borrower who owns only P2 receives nothing on P1's building.
+8. **A borrower amend.** The receivers of every year move, as on the tax side (VC-X-146 question 6). A recorded version, which does not exist in production, would show the component as `INPUTS_CHANGED`.
+9. **A PropertyReference's own interest split** (no `loanId`) has no borrowers and keeps its parts.
+
+#### Effect on existing clients and tests
+
+- **Answers:** no new field and no route. The parts of an AfA component change, at the owner level only, where not every owner is a Loan's borrower. P's figures do not change.
+- **Tests:** the tests that build capitalised Loan interest with an owner who is no borrower change their owner figures explicitly, each with a comment line. The code PR names every changed figure.
+  - Today no such test is known: `loan-interest-capitalized.e2e.test.ts` makes every owner a borrower.
+  - The code PR checks `domains/taxation/capitalized-items.test.ts`, `domains/taxation/tax-year-interest.test.ts`, `infrastructure/postgres/capitalized-loan-interest*.test.ts`, `loan-interest-capitalized.e2e.test.ts` and ACC8 (`phase-8-acceptance`). ACC8 has no Loan with a non-borrower owner.
+
+#### Tests the implementation needs
+
+- **Domain** (`domains/taxation/capitalized-items.test.ts`): edge cases 1–6 and 9, to the cent, with the sum of the parts equal to P's part in every case.
+- **View against component** (`domains/taxation/tax-year-interest.test.ts`): with borrowers A and B, `inBuildingBasis` is `IN_BASIS`. Without the change it would be `BASIS_MISMATCH`, which is the counter-check.
+- **Postgres** (`infrastructure/postgres/`): `capitalizedLoanInterestOf` carries the Loan's borrowers, and edge case 7 against the database.
+- **E2E** (`loan-interest-capitalized.e2e.test.ts`, a variant in which P2's owner is no borrower):
+  - the schedule's owner level through the API;
+  - the flag falling where the record and the component allow it;
+  - a borrower amend moving the parts (edge case 8);
+  - Realm B gets 404.
+- **Fingerprint** (`domains/depreciation/version-fingerprint.test.ts`): parts moved by the borrowers change the input fingerprint. All owners borrowers: the fingerprint is unchanged.
+
+#### Mutations (each alone must turn a test red)
+
+1. `capitalizedItemsOf` ignores the borrowers (today's parts).
+2. The weights are not renormalised (a borrower receives the share times P's part).
+3. No borrower among the owners gives the part to every owner instead of `NOT_OWNED`.
+4. The parts are left out of the component fingerprint.
+5. The borrowers are applied to a PropertyReference's own interest split as well.
+
+#### Migration
+
+None. The borrowers are read from `loan` (§41.1) in the existing snapshot.
+
+#### Release note
+
+None for users of this portfolio, because capitalised Loan interest is refused here. For the record, in CHANGELOG under "Changed": „Aktivierte Darlehenszinsen: Die AfA-Anteile der Eigentümer folgen den Darlehensnehmern unter ihnen, wie in der Steuersicht.“
+
+#### Open questions (for the owner)
+
+1. **Build it now, or wait?**
+   - **Proposal:** decide the spec now, and build the code PR before the go-live as a small PR without a migration. It closes the known `BASIS_MISMATCH` gap between view and AfA, and it changes no figure of the portfolio, where capitalisation is refused. The backlog row's condition „Not before the §59B boundary and the AfA stages allow it“ holds as follows:
+     - the boundary is kept (rule 2: Depreciation's code is unchanged, and the parts come from `infrastructure/` as today);
+     - no stage is released, because the schedule is a derived read and recording stays off.
+   - **Alternative a:** leave the code until capitalisation is allowed again for some portfolio. The gap stays visible as the open `LOAN_INTEREST_CAPITALIZED_NOT_IN_BASIS` in tests only.
+   - **Alternative b:** wait for the release of an AfA stage.
+2. **Where the borrowers are applied** (the §59B boundary).
+   - **Proposal:** in `infrastructure/`, with Taxation's `borrowerReceivers` in `capitalizedItemsOf`. It is one function for the view and the basis, as §59E "One function for the view and the basis" requires, and Depreciation is unchanged.
+   - **Alternative:** Depreciation computes its own receivers from the borrowers passed with the source, with a copy of the method as `item-shares.ts` has for §59H. That is two implementations of one rule.
+3. **No borrower among the owners, and the borrower without ownership.**
+   - **Proposal:** the owners' part goes to `NOT_OWNED` with the existing `CAPITALIZED_ITEM_NOT_OWNED`, as on the tax side. No new flag on the component: the view's item carries `LOAN_BORROWER_NOT_OWNER`.
+   - **Alternative:** a new component flag mirroring `LOAN_BORROWER_NOT_OWNER`. That needs a new code, an entry in the review table and its own ui-guide text.
+4. **Fingerprints and recorded versions.**
+   - **Proposal:** the moved parts change the input fingerprint (rule 7), and `calculationVersion` stays. No productive version exists, because recording is off.
+   - **Alternative:** raise `calculationVersion`, so that every recorded version, of which there are none, would read as computed by an older calculation.
+5. **Rule version.**
+   - **Proposal:** none, in place, as VC-X-146 question 1. It is the attribution of an existing amount, not a parameter of an AfA rule.
+   - **Alternative:** a new version of a rule that would carry the borrower rule. No AfA rule has a parameter for it today.
+
+#### Decided under standing authorization (nach Vollmacht des Projektinhabers, AGENTS.md §33A, 2026-12-28)
+
+- **Place of the section:** an amendment at the end of §59E, with no section of its own; the alternative was a new §59K. It is editorial and reversible, and it touches no stored data (§33A.1). All questions of amounts and AfA above stay open for the owner (§33A.2).
 
 ---
 
