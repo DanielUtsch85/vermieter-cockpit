@@ -1,4 +1,11 @@
-import { NO_RULE_COST_CLASSIFICATION, buildingAcquisitionCost, buildingCostReasonDetails, largestRemainder, ownershipStart } from '../acquisition/index.js';
+import {
+  NO_RULE_COST_CLASSIFICATION,
+  buildingAcquisitionCost,
+  buildingCostReasonDetails,
+  confirmationStateOf,
+  largestRemainder,
+  ownershipStart,
+} from '../acquisition/index.js';
 import { ExactDecimal, RoundingMode, addDays, centsOf, moneyOfCents, type Money, type RuleVersion } from '../../shared/index.js';
 import { ONE, ZERO, add, byText, cmp, div, frac, monthLabel, monthOf, ofShare, sub, yearOfDate, type Frac } from './exact.js';
 import { itemComponentOf } from './item-component.js';
@@ -59,7 +66,10 @@ export interface PurchasePartScope {
   readonly buildingRule: RuleVersion<BuildingLinearParameters> | undefined;
 }
 
-/** §59J's flags on a purchase part: open `PURCHASE_PART_TO_VERIFY`, `PURCHASE_PART_ASSET_VOID`; informative `PURCHASE_PART_LIFE_EXCEEDS_ASSET`. */
+/**
+ * §59J's flags on a purchase part: open `PURCHASE_PART_ASSET_VOID`; informative `PURCHASE_PART_LIFE_EXCEEDS_ASSET`;
+ * `PURCHASE_PART_TO_VERIFY` open, informative while confirmed (VC-X-147, `schedule-review.ts`).
+ */
 export const PURCHASE_PART_KIND_CODES = ['PURCHASE_PART_TO_VERIFY', 'PURCHASE_PART_LIFE_EXCEEDS_ASSET', 'PURCHASE_PART_ASSET_VOID'] as const;
 
 /** `PURCHASE_PART:<acquisitionId>`: one component per Acquisition and asset (each asset at most once per allocation). */
@@ -110,9 +120,10 @@ export function purchasePartWorks(ctx: ItemContext, acquisitions: readonly Sched
     if (start !== null && (supportedFrom === null || start < supportedFrom || movable?.parameters.purchasePart === undefined)) {
       reasons.push({ code: 'NO_APPLICABLE_RULE', details: { firstMonth: startMonth === null ? null : monthLabel(startMonth), supportedFrom } });
     }
-    // Rule 3: the building's formula with the part's amount in the building's place (the costs shared in proportion).
+    // Rule 3: the building's formula with the part's amount in the building's place (the costs shared in proportion);
+    // §59J amendment (VC-X-147, rule 2): only the shared costs, `(P + S) × Kᵢ / T`.
     const cost = buildingAcquisitionCost(
-      { acquisition: a, costs: a.costs, allocation: { ...allocation, buildingAmount: part.amount } },
+      { acquisition: a, costs: a.costs, allocation: { ...allocation, buildingAmount: part.amount }, target: 'MOVABLE_PART' },
       {
         excludedCostCategories: building?.basis.excludedCostCategories ?? [],
         confirmedAllocationReviewStates: building?.basis.allocationReviewStates ?? [],
@@ -176,8 +187,21 @@ export function purchasePartWorks(ctx: ItemContext, acquisitions: readonly Sched
       return { ...p, rate: lastMonth === null ? null : remainingLifeRate(ctx, months, lastMonth), poolKey: `${o.partyId}|${componentId}` };
     });
 
-    // Rule 6, decided question 5: open on every year until the advisor confirms the reading (beratungsfragen §12).
-    flags.push({ code: 'PURCHASE_PART_TO_VERIFY', details: { acquisitionId: a.id, remainingUsefulLifeMonths: months } });
+    // Rule 6, as amended on 2026-12-27 (VC-X-147, rule 4): informative on every year while an ACTIVE confirmation of this
+    // Acquisition matches the current inputs (`confirmation: CONFIRMED`); open otherwise, `CHANGED` where one no longer does.
+    const confirmed =
+      a.purchasePartConfirmation === undefined
+        ? { kind: 'NONE' as const }
+        : confirmationStateOf(a.purchasePartConfirmation.currentFingerprint, a.purchasePartConfirmation.active);
+    flags.push({
+      code: 'PURCHASE_PART_TO_VERIFY',
+      details: {
+        acquisitionId: a.id,
+        remainingUsefulLifeMonths: months,
+        ...(confirmed.kind === 'CONFIRMED' ? { confirmation: 'CONFIRMED', confirmationId: confirmed.confirmationId } : {}),
+        ...(confirmed.kind === 'CHANGED' ? { confirmation: 'CHANGED' } : {}),
+      },
+    });
     // Rule 4: a statement longer than the asset's own remaining months (months compared with months), informative.
     if (assetRemainingMonths !== null && assetLast !== null && months > assetRemainingMonths) {
       flags.push({
@@ -229,7 +253,8 @@ export function purchasePartWorks(ctx: ItemContext, acquisitions: readonly Sched
 
 /** §60B rule 2: the costs as a basis treated them, as on a purchase (`version-inputs.ts`): ids sorted, totals in cents. */
 function costInputs(treated: ReturnType<typeof buildingAcquisitionCost>['costs']): PurchasePartScope['costs'] {
-  const counted = treated.filter((c) => c.inBasis.isPositive());
+  // §59J amendment (VC-X-147): a property-only cost is in no part's basis; its classification still names it below.
+  const counted = treated.filter((c) => c.inBasis.isPositive() && c.movablePartShare === 'SHARED');
   const excluded = treated.filter((c) => c.excluded.isPositive());
   const sum = (amounts: readonly Money[]) => amounts.reduce((s, m) => s + centsOf(m), 0n);
   return {

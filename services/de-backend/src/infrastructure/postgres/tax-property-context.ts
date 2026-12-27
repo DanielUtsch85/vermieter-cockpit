@@ -239,7 +239,14 @@ export async function acquisitionsOf(
     );
     const allocation = await trx
       .selectFrom('land_building_allocation')
-      .select(['id', 'review_state', 'currency', sql<string>`total_allocable_amount::text`.as('total'), sql<string>`building_amount::text`.as('building')])
+      .select([
+        'id',
+        'review_state',
+        'currency',
+        sql<string>`total_allocable_amount::text`.as('total'),
+        sql<string>`land_amount::text`.as('land'),
+        sql<string>`building_amount::text`.as('building'),
+      ])
       .where('acquisition_id', '=', r.id)
       .where('superseded_at', 'is', null)
       .executeTakeFirst();
@@ -267,6 +274,8 @@ export async function acquisitionsOf(
               reviewState: allocation.review_state,
               totalAllocableAmount: fromNumericAmount(allocation.total, allocation.currency),
               buildingAmount: fromNumericAmount(allocation.building, allocation.currency),
+              // §59J amendment (VC-X-147): a property-only cost goes onto the building by B / (L + B).
+              landAmount: fromNumericAmount(allocation.land, allocation.currency),
             },
     });
   }

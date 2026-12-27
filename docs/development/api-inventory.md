@@ -8,7 +8,7 @@ Implemented routes only: a route in `docs/architecture/api-design.md` that is no
 Contracts, payloads and error codes are in `api-design.md`; the business routes need `Authorization: Bearer <MRE token>` and
 `organizationid: <mreRealmId>` (`mre-integration.md` §47.2).
 
-Routes: 189.
+Routes: 192.
 
 | Method | Path |
 |---|---|
@@ -31,6 +31,9 @@ Routes: 189.
 | GET | `/api/v1/acquisitions/:acquisitionId/payments` |
 | POST | `/api/v1/acquisitions/:acquisitionId/payments` |
 | POST | `/api/v1/acquisitions/:acquisitionId/payments/:paymentId/unlink` |
+| GET | `/api/v1/acquisitions/:acquisitionId/purchase-part-confirmations` |
+| POST | `/api/v1/acquisitions/:acquisitionId/purchase-part-confirmations` |
+| POST | `/api/v1/acquisitions/:acquisitionId/purchase-part-confirmations/:confirmationId/withdraw` |
 | GET | `/api/v1/construction-period-interest` |
 | POST | `/api/v1/construction-period-interest` |
 | GET | `/api/v1/construction-period-interest/:recordId` |
@@ -225,6 +228,9 @@ Routes: 189.
 - GET `/api/v1/acquisitions/:acquisitionId/payments`
 - POST `/api/v1/acquisitions/:acquisitionId/payments`
 - POST `/api/v1/acquisitions/:acquisitionId/payments/:paymentId/unlink`
+- GET `/api/v1/acquisitions/:acquisitionId/purchase-part-confirmations`
+- POST `/api/v1/acquisitions/:acquisitionId/purchase-part-confirmations`
+- POST `/api/v1/acquisitions/:acquisitionId/purchase-part-confirmations/:confirmationId/withdraw`
 
 ### `construction-period-interest`
 

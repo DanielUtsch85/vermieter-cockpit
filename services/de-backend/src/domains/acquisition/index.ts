@@ -147,7 +147,14 @@ export type {
   OwnerAllocationSource,
   OwnerPart,
 } from './owner-allocation.js';
-export { BUILDING_COST_REASONS, NO_RULE_COST_CLASSIFICATION, buildingAcquisitionCost, buildingCostReasonDetails, treatCost } from './building-cost.js';
+export {
+  BUILDING_COST_REASONS,
+  MOVABLE_PART_SHARES,
+  NO_RULE_COST_CLASSIFICATION,
+  buildingAcquisitionCost,
+  buildingCostReasonDetails,
+  treatCost,
+} from './building-cost.js';
 export type {
   BasisAcquisition,
   BasisAllocation,
@@ -155,9 +162,11 @@ export type {
   BasisCostClassification,
   BasisCostTreatment,
   BasisPolicy,
+  BasisTarget,
   BuildingAcquisitionCost,
   BuildingCostReason,
   CostClassificationParameters,
+  MovablePartShare,
   UnclassifiedCost,
 } from './building-cost.js';
 export {
@@ -181,3 +190,12 @@ export type {
   CreateClassificationOutcome,
   NewCostClassification,
 } from './cost-classification.js';
+export { confirmationStateOf, purchasePartConfirmationText } from './purchase-part-confirmation.js';
+export type {
+  ConfirmPurchasePartOutcome,
+  PurchasePartConfirmation,
+  PurchasePartConfirmationInputs,
+  PurchasePartConfirmationRepository,
+  PurchasePartConfirmationState,
+  WithdrawPurchasePartOutcome,
+} from './purchase-part-confirmation.js';

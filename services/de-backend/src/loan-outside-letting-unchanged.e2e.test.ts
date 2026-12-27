@@ -324,7 +324,8 @@ describe.skipIf(databaseUrl === undefined)('existing allocation sets unchanged b
     // Columns added after the record by 0080 (VC-X-102, §59I), 0082 (VC-X-110, §59F), 0084 (VC-X-111, §59I amendment, a new table) and
     // 0086 (VC-X-114, §59J, a new table; no value in this fixture) and 0087 (VC-X-119, §60B, columns on the version component;
     // no value in this fixture) and 0089 (VC-X-137, §37.15, a new table; no row in this fixture) and 0091 (VC-X-24 Part 2,
-    // §58U, a new table; no hold in this fixture): not part of the record.
+    // §58U, a new table; no hold in this fixture) and 0092 (VC-X-147, §59J amendment, a new table; no confirmation in this
+    // fixture; its text column `movable_part_share` is not summed): not part of the record.
     for (const added of [
       'depreciation_schedule_version_component.movable_part_amount',
       'depreciation_schedule_version_component.movable_part_position',
@@ -341,6 +342,8 @@ describe.skipIf(databaseUrl === undefined)('existing allocation sets unchanged b
       'rent_return_acknowledgement.count',
       'audit_retention_hold.count',
       'audit_retention_hold.year',
+      'acquisition_purchase_part_confirmation.count',
+      'acquisition_purchase_part_confirmation.version',
     ]) {
       expect(sums[added]).toBe('0');
       delete sums[added];

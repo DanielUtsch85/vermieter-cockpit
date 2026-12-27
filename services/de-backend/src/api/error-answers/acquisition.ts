@@ -20,6 +20,9 @@ import {
   type AlignBlocker,
   PaymentRefusedError,
   MovablePartAssetRefusedError,
+  NoMovablePartsError,
+  PurchasePartAllocationChangedError,
+  PurchasePartConfirmationNotFoundError,
   ReviewStateNotAllowedError,
   TransferDateAlreadySetError,
   TransferDateBeforeContractDateError,
@@ -94,6 +97,17 @@ export const ACQUISITION_ANSWERS = [
       currentAllocationId: error.currentAllocationId,
     }),
   ),
+  // §59J amendment of 2026-12-27 (VC-X-147, rule 4): the confirmation of the purchase parts.
+  on(PurchasePartAllocationChangedError, (error) =>
+    answer(409, 'CONFLICT', 'allocationId does not name the current allocation.', {
+      reason: 'CURRENT_ALLOCATION_CHANGED',
+      currentAllocationId: error.currentAllocationId,
+    }),
+  ),
+  on(NoMovablePartsError, (error) =>
+    answer(409, 'CONFLICT', 'The current allocation has no movable part to confirm.', { reason: 'NO_MOVABLE_PARTS', allocationId: error.allocationId }),
+  ),
+  on(PurchasePartConfirmationNotFoundError, (error) => answer(404, 'NOT_FOUND', 'Confirmation not found.', { confirmationId: error.confirmationId })),
   // §58T rule 3 (VC-X-44; Entscheidung des Projektinhabers, 2026-11-06): refused, never downgraded.
   on(ReviewStateNotAllowedError, (error) =>
     answer(422, 'REVIEW_STATE_NOT_ALLOWED', 'ADVISOR_CONFIRMED is not allowed when the supersede changes only the reason.', {

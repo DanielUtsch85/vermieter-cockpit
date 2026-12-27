@@ -4,6 +4,7 @@ import {
   CLASSIFICATION_PURPOSES,
   CLASSIFICATION_REVIEW_STATES,
   MAX_CLASSIFICATION_PARTS,
+  MOVABLE_PART_SHARES,
   type AcquisitionCostClassification,
   type CreateCostClassification,
   type ListCostClassifications,
@@ -42,6 +43,8 @@ const body = z
     reviewState: reviewState.optional(),
     advisorPartyId: uuid.nullish(),
     notes: optionalText(2000).nullish(),
+    // §59J amendment (VC-X-147, G4; Entscheidung des Projektinhabers, 2026-12-27, Abend, question 1): required on new ones.
+    movablePartShare: z.enum(MOVABLE_PART_SHARES),
     supersedes: uuid.nullable(),
   })
   .strict();
@@ -91,6 +94,7 @@ export function costClassificationRoutes(commands: CostClassificationCommands): 
         reviewState: b.reviewState ?? 'UNREVIEWED',
         advisorPartyId: b.advisorPartyId ?? null,
         notes: b.notes ?? null,
+        movablePartShare: b.movablePartShare,
         supersedes: b.supersedes,
         ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
       })
@@ -132,6 +136,7 @@ export function classificationDto(c: AcquisitionCostClassification) {
     reviewState: c.reviewState,
     advisorPartyId: c.advisorPartyId,
     notes: c.notes,
+    movablePartShare: c.movablePartShare,
     supersedesId: c.supersedesId,
     supersededAt: c.supersededAt?.toISOString() ?? null,
     supersededById: c.supersededById,

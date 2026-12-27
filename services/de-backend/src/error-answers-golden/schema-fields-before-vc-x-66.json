@@ -47,11 +47,11 @@
       "paths": ["amount", "incurredDate", "counterpartyPartyId", "sourceReferences", "notes", "documentId", "taxClassificationId"]
     },
     "POST /api/v1/acquisitions/:acquisitionId/costs/:costId/classifications": {
-      "requests": 422,
-      "sha256": "cf2837c5aecb213cb5e26d5de6d9bebc68c29d49088d91316ab3e140ace6e74e",
-      "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
-      "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
-      "paths": ["parts", "parts.0.amount", "sourceReferences", "reviewState", "advisorPartyId", "notes"]
+      "requests": 492,
+      "sha256": "c5c69ceb6d9ec87b1faef28b59b96a1c028ff1921760cdbc13747987abb2e9f3",
+      "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"movablePartShare\",\"code\":\"REQUIRED\"}]}}}",
+      "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"movablePartShare\",\"code\":\"REQUIRED\"}]}}}",
+      "paths": ["parts", "parts.0.amount", "sourceReferences", "reviewState", "advisorPartyId", "notes", "movablePartShare"]
     },
     "POST /api/v1/acquisitions/:acquisitionId/costs/:costId/void": {
       "requests": 2,
