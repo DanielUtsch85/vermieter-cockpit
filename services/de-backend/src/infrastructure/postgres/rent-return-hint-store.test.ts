@@ -208,10 +208,14 @@ describe.skipIf(databaseUrl === undefined)('a returned rent against PostgreSQL (
       expect((await fresh.query(`SELECT to_regclass('rent_return_acknowledgement') AS t`)).rows[0].t).toBe('rent_return_acknowledgement');
     } finally {
       await fresh.end();
-      const drop = new pg.Client({ connectionString: databaseUrl });
-      await drop.connect();
-      await drop.query(`DROP SCHEMA "${schema}" CASCADE`);
-      await drop.end();
+      // Under the migration lock: Kysely's Migrator in a parallel file introspects every schema and fails when one is
+      // dropped meanwhile (migrate.ts, MIGRATION_ADVISORY_LOCK).
+      await withMigrationLock(async () => {
+        const drop = new pg.Client({ connectionString: databaseUrl });
+        await drop.connect();
+        await drop.query(`DROP SCHEMA "${schema}" CASCADE`);
+        await drop.end();
+      });
     }
   });
 });
