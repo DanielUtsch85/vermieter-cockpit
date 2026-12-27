@@ -1,5 +1,6 @@
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { propertiesNamedBy, withValidUntil, type LettingEndedInputs, type LoanReviewRepository, type SaleFacts } from '../../domains/financing/index.js';
+import type { BorrowerHolding } from '../../domains/taxation/index.js';
 import type { BusinessDate } from '../../shared/index.js';
 import { setsOf } from './loan-allocation-repository.js';
 import { tenuresOf } from './loan-allocation-letting-end.js';
@@ -61,6 +62,54 @@ export async function loanBorrowersOf(trx: Transaction<Database>, mreRealmId: st
     .orderBy('id')
     .execute();
   return new Map(rows.map((r) => [r.id, [...r.borrower_party_ids]]));
+}
+
+/**
+ * VC-X-146 (§58D Amendment of 2026-12-27, rule 6 as decided on the code PR, Entscheidung des Projektinhabers,
+ * 2026-12-27): the `VALID` Ownerships of each Loan's borrowers on the PropertyReferences other than P that any of its
+ * given sets names, in the caller's snapshot and the Realm, keyed by `loanId`; a Loan without any is absent.
+ */
+export async function loanBorrowerHoldingsOf(
+  trx: Transaction<Database>,
+  mreRealmId: string,
+  propertyReferenceId: string,
+  borrowers: ReadonlyMap<string, readonly string[]>,
+  sets: ReadonlyMap<string, readonly { readonly allocations: readonly { readonly propertyReferenceId: string }[] }[]>,
+): Promise<Map<string, BorrowerHolding[]>> {
+  const holdings = new Map<string, BorrowerHolding[]>();
+  for (const [loanId, partyIds] of borrowers) {
+    const others = [...new Set((sets.get(loanId) ?? []).flatMap((s) => s.allocations.map((a) => a.propertyReferenceId)))]
+      .filter((id) => id !== propertyReferenceId)
+      .sort();
+    if (others.length === 0 || partyIds.length === 0) continue;
+    const rows = await trx
+      .selectFrom('ownership')
+      .select([
+        'id',
+        'owner_party_id',
+        'property_reference_id',
+        sql<string>`to_char(valid_from, 'YYYY-MM-DD')`.as('valid_from'),
+        sql<string | null>`to_char(valid_until, 'YYYY-MM-DD')`.as('valid_until'),
+      ])
+      .where('mre_realm_id', '=', mreRealmId)
+      .where('status', '=', 'VALID')
+      .where('property_reference_id', 'in', others)
+      .where('owner_party_id', 'in', [...partyIds])
+      .orderBy('id')
+      .execute();
+    if (rows.length > 0)
+      holdings.set(
+        loanId,
+        rows.map((r) => ({
+          id: r.id,
+          partyId: r.owner_party_id,
+          propertyReferenceId: r.property_reference_id,
+          validFrom: r.valid_from as BusinessDate,
+          validUntil: r.valid_until as BusinessDate | null,
+        })),
+      );
+  }
+  return holdings;
 }
 
 /** The `CONFIRMED` Acquisitions of P in the Realm with their sellers, the price as text (exact). */

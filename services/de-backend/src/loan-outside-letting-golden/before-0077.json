@@ -722,7 +722,7 @@
           },
           "werbungskosten": {
             "total": {
-              "amount": "102.50",
+              "amount": "205.00",
               "currency": "EUR"
             },
             "lines": [
@@ -730,7 +730,7 @@
                 "line": "LOAN_INTEREST",
                 "taxCategory": "LOAN_INTEREST",
                 "total": {
-                  "amount": "102.50",
+                  "amount": "205.00",
                   "currency": "EUR"
                 },
                 "itemCount": 3,
@@ -888,269 +888,7 @@
           },
           "result": {
             "amount": {
-              "amount": "-102.50",
-              "currency": "EUR"
-            },
-            "kind": "LOSS",
-            "basis": "BEFORE_DEPRECIATION"
-          },
-          "capitalized": {
-            "total": {
-              "amount": "0.00",
-              "currency": "EUR"
-            }
-          }
-        },
-        {
-          "ownerPartyId": "O2",
-          "ownershipIds": ["OWN-1-2"],
-          "einnahmen": {
-            "total": {
-              "amount": "0.00",
-              "currency": "EUR"
-            },
-            "lines": [
-              {
-                "line": "RENT",
-                "taxCategory": "RENT",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "OPERATING_COST_ADVANCES",
-                "taxCategory": "OPERATING_COST_ADVANCES",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "OPERATING_COST_SETTLEMENT",
-                "taxCategory": "OPERATING_COST_SETTLEMENT",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "OTHER_INCOME",
-                "taxCategory": "OTHER_INCOME",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "RETAINED_DEPOSIT_RENT",
-                "taxCategory": "RETAINED_DEPOSIT_RENT",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "RETAINED_DEPOSIT_DAMAGES",
-                "taxCategory": "RETAINED_DEPOSIT_DAMAGES",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "REFUNDS_OF_EARLIER_YEARS",
-                "taxCategory": "REFUNDS_OF_EARLIER_YEARS",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              }
-            ]
-          },
-          "werbungskosten": {
-            "total": {
-              "amount": "102.50",
-              "currency": "EUR"
-            },
-            "lines": [
-              {
-                "line": "LOAN_INTEREST",
-                "taxCategory": "LOAN_INTEREST",
-                "total": {
-                  "amount": "102.50",
-                  "currency": "EUR"
-                },
-                "itemCount": 3,
-                "subtotals": null
-              },
-              {
-                "line": "FINANCING_COSTS",
-                "taxCategory": "FINANCING_COSTS",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "WEG_HAUSGELD",
-                "taxCategory": "WEG_HAUSGELD",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "WEG_SPENDING",
-                "taxCategory": "WEG_SPENDING",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": {
-                  "immediate": {
-                    "amount": "0.00",
-                    "currency": "EUR"
-                  },
-                  "distributed82b": {
-                    "amount": "0.00",
-                    "currency": "EUR"
-                  }
-                }
-              },
-              {
-                "line": "MAINTENANCE",
-                "taxCategory": "MAINTENANCE",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": {
-                  "immediate": {
-                    "amount": "0.00",
-                    "currency": "EUR"
-                  },
-                  "distributed82b": {
-                    "amount": "0.00",
-                    "currency": "EUR"
-                  }
-                }
-              },
-              {
-                "line": "ADMINISTRATION",
-                "taxCategory": "ADMINISTRATION",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "INSURANCE",
-                "taxCategory": "INSURANCE",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "PROPERTY_TAX",
-                "taxCategory": "PROPERTY_TAX",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "BANK_FEES",
-                "taxCategory": "BANK_FEES",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "TAX_ADVICE",
-                "taxCategory": "TAX_ADVICE",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "TRAVEL",
-                "taxCategory": "TRAVEL",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "OTHER_EXPENSE",
-                "taxCategory": "OTHER_EXPENSE",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "AFA_BUILDING",
-                "taxCategory": null,
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "AFA_SEPARATE_ASSETS",
-                "taxCategory": null,
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              }
-            ]
-          },
-          "result": {
-            "amount": {
-              "amount": "-102.50",
+              "amount": "-205.00",
               "currency": "EUR"
             },
             "kind": "LOSS",
@@ -1377,7 +1115,7 @@
       },
       "werbungskosten": {
         "total": {
-          "amount": "102.50",
+          "amount": "205.00",
           "currency": "EUR"
         },
         "lines": [
@@ -1385,7 +1123,7 @@
             "line": "LOAN_INTEREST",
             "taxCategory": "LOAN_INTEREST",
             "total": {
-              "amount": "102.50",
+              "amount": "205.00",
               "currency": "EUR"
             },
             "itemCount": 3,
@@ -1405,7 +1143,7 @@
                   "currency": "EUR"
                 },
                 "lineAmount": {
-                  "amount": "16.67",
+                  "amount": "33.34",
                   "currency": "EUR"
                 },
                 "taxCategory": "LOAN_INTEREST",
@@ -1434,7 +1172,7 @@
                   "ownershipId": "OWN-1-1",
                   "share": "1/2",
                   "amount": {
-                    "amount": "16.67",
+                    "amount": "33.34",
                     "currency": "EUR"
                   }
                 },
@@ -1481,7 +1219,7 @@
                   "currency": "EUR"
                 },
                 "lineAmount": {
-                  "amount": "62.50",
+                  "amount": "125.00",
                   "currency": "EUR"
                 },
                 "taxCategory": "LOAN_INTEREST",
@@ -1510,7 +1248,7 @@
                   "ownershipId": "OWN-1-1",
                   "share": "1/2",
                   "amount": {
-                    "amount": "62.50",
+                    "amount": "125.00",
                     "currency": "EUR"
                   }
                 },
@@ -1592,7 +1330,7 @@
                   "currency": "EUR"
                 },
                 "lineAmount": {
-                  "amount": "23.33",
+                  "amount": "46.66",
                   "currency": "EUR"
                 },
                 "taxCategory": "LOAN_INTEREST",
@@ -1621,7 +1359,7 @@
                   "ownershipId": "OWN-1-1",
                   "share": "1/2",
                   "amount": {
-                    "amount": "23.33",
+                    "amount": "46.66",
                     "currency": "EUR"
                   }
                 },
@@ -1849,7 +1587,7 @@
       },
       "result": {
         "amount": {
-          "amount": "-102.50",
+          "amount": "-205.00",
           "currency": "EUR"
         },
         "kind": "LOSS",
@@ -2156,7 +1894,7 @@
       },
       "werbungskosten": {
         "total": {
-          "amount": "102.50",
+          "amount": "0.00",
           "currency": "EUR"
         },
         "lines": [
@@ -2164,285 +1902,12 @@
             "line": "LOAN_INTEREST",
             "taxCategory": "LOAN_INTEREST",
             "total": {
-              "amount": "102.50",
+              "amount": "0.00",
               "currency": "EUR"
             },
-            "itemCount": 3,
+            "itemCount": 0,
             "subtotals": null,
-            "items": [
-              {
-                "sourceType": "TRANSACTION_SPLIT",
-                "sourceId": "T3-S1",
-                "sourcePosition": null,
-                "transactionId": "T3",
-                "date": "2027-03-31",
-                "dateSource": "BOOKING",
-                "taxYear": 2027,
-                "direction": "OUTFLOW",
-                "amount": {
-                  "amount": "100.00",
-                  "currency": "EUR"
-                },
-                "lineAmount": {
-                  "amount": "16.67",
-                  "currency": "EUR"
-                },
-                "taxCategory": "LOAN_INTEREST",
-                "treatment": "DEDUCTIBLE",
-                "reviewState": "SUGGESTED",
-                "origin": "DEFAULT",
-                "classificationId": null,
-                "rule": {
-                  "ruleCode": "DE_CATEGORY_DEFAULTS",
-                  "version": 1
-                },
-                "treatmentRule": null,
-                "attribution": {
-                  "rule": {
-                    "ruleCode": "DE_CASH_TIMING",
-                    "version": 1
-                  },
-                  "bookingYear": 2027,
-                  "proposedYear": 2027,
-                  "overridden": false
-                },
-                "refund": null,
-                "distribution": null,
-                "suggestion": null,
-                "share": {
-                  "ownershipId": "OWN-1-2",
-                  "share": "1/2",
-                  "amount": {
-                    "amount": "16.67",
-                    "currency": "EUR"
-                  }
-                },
-                "flags": [],
-                "loanAllocation": {
-                  "loanId": "L2",
-                  "interestPeriod": {
-                    "from": "2027-03-01",
-                    "until": "2027-03-31",
-                    "source": "LOAN_SCHEDULE"
-                  },
-                  "segments": [
-                    {
-                      "from": "2027-03-01",
-                      "until": "2027-03-31",
-                      "allocationSetId": "S2A",
-                      "basis": "MANUAL",
-                      "share": "1/3"
-                    }
-                  ],
-                  "allocationSetId": "S2A",
-                  "validFrom": "2027-02-01",
-                  "validUntil": "2027-04-15",
-                  "basis": "MANUAL",
-                  "share": "1/3",
-                  "propertyPart": {
-                    "amount": "33.34",
-                    "currency": "EUR"
-                  },
-                  "taxConfirmation": null
-                }
-              },
-              {
-                "sourceType": "TRANSACTION_SPLIT",
-                "sourceId": "T4-S1",
-                "sourcePosition": null,
-                "transactionId": "T4",
-                "date": "2027-04-30",
-                "dateSource": "BOOKING",
-                "taxYear": 2027,
-                "direction": "OUTFLOW",
-                "amount": {
-                  "amount": "300.00",
-                  "currency": "EUR"
-                },
-                "lineAmount": {
-                  "amount": "62.50",
-                  "currency": "EUR"
-                },
-                "taxCategory": "LOAN_INTEREST",
-                "treatment": "DEDUCTIBLE",
-                "reviewState": "SUGGESTED",
-                "origin": "DEFAULT",
-                "classificationId": null,
-                "rule": {
-                  "ruleCode": "DE_CATEGORY_DEFAULTS",
-                  "version": 1
-                },
-                "treatmentRule": null,
-                "attribution": {
-                  "rule": {
-                    "ruleCode": "DE_CASH_TIMING",
-                    "version": 1
-                  },
-                  "bookingYear": 2027,
-                  "proposedYear": 2027,
-                  "overridden": false
-                },
-                "refund": null,
-                "distribution": null,
-                "suggestion": null,
-                "share": {
-                  "ownershipId": "OWN-1-2",
-                  "share": "1/2",
-                  "amount": {
-                    "amount": "62.50",
-                    "currency": "EUR"
-                  }
-                },
-                "flags": [
-                  {
-                    "code": "PROPERTY_PART_CHANGED",
-                    "details": [
-                      {
-                        "kind": "LOAN_ALLOCATION_SET_ADDED",
-                        "entityType": "LoanAllocationSet",
-                        "entityId": "S2B",
-                        "loanId": "L2",
-                        "allocationSetId": "S2B",
-                        "validFrom": "2027-04-16",
-                        "auditRecordId": "id-1",
-                        "amendedAt": "<instant>",
-                        "changeFingerprint": "fingerprint-2",
-                        "acknowledgement": null,
-                        "stateBefore": "ATTRIBUTED",
-                        "partBefore": {
-                          "amount": "100.00",
-                          "currency": "EUR"
-                        },
-                        "stateAfter": "ATTRIBUTED",
-                        "partAfter": {
-                          "amount": "125.00",
-                          "currency": "EUR"
-                        }
-                      }
-                    ]
-                  }
-                ],
-                "loanAllocation": {
-                  "loanId": "L2",
-                  "interestPeriod": {
-                    "from": "2027-04-01",
-                    "until": "2027-04-30",
-                    "source": "LOAN_SCHEDULE"
-                  },
-                  "segments": [
-                    {
-                      "from": "2027-04-01",
-                      "until": "2027-04-15",
-                      "allocationSetId": "S2A",
-                      "basis": "MANUAL",
-                      "share": "1/3"
-                    },
-                    {
-                      "from": "2027-04-16",
-                      "until": "2027-04-30",
-                      "allocationSetId": "S2B",
-                      "basis": "MANUAL",
-                      "share": "1/2"
-                    }
-                  ],
-                  "allocationSetId": null,
-                  "validFrom": null,
-                  "validUntil": null,
-                  "basis": null,
-                  "share": "5/12",
-                  "propertyPart": {
-                    "amount": "125.00",
-                    "currency": "EUR"
-                  },
-                  "taxConfirmation": null
-                }
-              },
-              {
-                "sourceType": "TRANSACTION_SPLIT",
-                "sourceId": "T5-S1",
-                "sourcePosition": null,
-                "transactionId": "T5",
-                "date": "2027-05-31",
-                "dateSource": "BOOKING",
-                "taxYear": 2027,
-                "direction": "OUTFLOW",
-                "amount": {
-                  "amount": "77.77",
-                  "currency": "EUR"
-                },
-                "lineAmount": {
-                  "amount": "23.33",
-                  "currency": "EUR"
-                },
-                "taxCategory": "LOAN_INTEREST",
-                "treatment": "DEDUCTIBLE",
-                "reviewState": "SUGGESTED",
-                "origin": "DEFAULT",
-                "classificationId": null,
-                "rule": {
-                  "ruleCode": "DE_CATEGORY_DEFAULTS",
-                  "version": 1
-                },
-                "treatmentRule": null,
-                "attribution": {
-                  "rule": {
-                    "ruleCode": "DE_CASH_TIMING",
-                    "version": 1
-                  },
-                  "bookingYear": 2027,
-                  "proposedYear": 2027,
-                  "overridden": false
-                },
-                "refund": null,
-                "distribution": null,
-                "suggestion": null,
-                "share": {
-                  "ownershipId": "OWN-1-2",
-                  "share": "1/2",
-                  "amount": {
-                    "amount": "23.33",
-                    "currency": "EUR"
-                  }
-                },
-                "flags": [
-                  {
-                    "code": "LOAN_ALLOCATION_BY_PURCHASE_PRICE_TO_VERIFY",
-                    "details": {
-                      "loanId": "L3",
-                      "allocationSetId": "S3",
-                      "confirmation": null
-                    }
-                  }
-                ],
-                "loanAllocation": {
-                  "loanId": "L3",
-                  "interestPeriod": {
-                    "from": "2027-05-01",
-                    "until": "2027-05-31",
-                    "source": "LOAN_SCHEDULE"
-                  },
-                  "segments": [
-                    {
-                      "from": "2027-05-01",
-                      "until": "2027-05-31",
-                      "allocationSetId": "S3",
-                      "basis": "PURCHASE_PRICE",
-                      "share": "10000000/16666667"
-                    }
-                  ],
-                  "allocationSetId": "S3",
-                  "validFrom": "2027-01-01",
-                  "validUntil": null,
-                  "basis": "PURCHASE_PRICE",
-                  "share": "10000000/16666667",
-                  "propertyPart": {
-                    "amount": "46.66",
-                    "currency": "EUR"
-                  },
-                  "taxConfirmation": null
-                }
-              }
-            ]
+            "items": []
           },
           {
             "line": "FINANCING_COSTS",
@@ -2628,10 +2093,10 @@
       },
       "result": {
         "amount": {
-          "amount": "-102.50",
+          "amount": "0.00",
           "currency": "EUR"
         },
-        "kind": "LOSS",
+        "kind": "ZERO",
         "basis": "BEFORE_DEPRECIATION"
       },
       "capitalized": {
@@ -2797,14 +2262,10 @@
           },
           {
             "code": "PROPERTY_PART_CHANGED",
-            "count": 2
-          },
-          {
-            "code": "LOAN_INTEREST_NOT_ATTRIBUTED",
             "count": 1
           },
           {
-            "code": "LOAN_ALLOCATION_BY_PURCHASE_PRICE_TO_VERIFY",
+            "code": "LOAN_INTEREST_NOT_ATTRIBUTED",
             "count": 1
           },
           {
@@ -2814,7 +2275,7 @@
         ],
         "info": [],
         "reviewStates": {
-          "SUGGESTED": 4,
+          "SUGGESTED": 1,
           "USER_CONFIRMED": 0,
           "ADVISOR_CONFIRMED": 0,
           "NEEDS_REVIEW": 0
@@ -2827,7 +2288,7 @@
           "title": "Steuerjahr des Zu- und Abflusses (10-Tage-Regel)",
           "legalBasis": "§ 11 Abs. 1 S. 2 und Abs. 2 S. 2 EStG",
           "status": "ACTIVE",
-          "itemCount": 4
+          "itemCount": 1
         },
         {
           "ruleCode": "DE_CATEGORY_DEFAULTS",
@@ -2835,7 +2296,7 @@
           "title": "Steuerliche Bedeutung der Kategorien (Vorschlag)",
           "legalBasis": "§ 8, § 9, § 11, § 21 EStG",
           "status": "ACTIVE",
-          "itemCount": 4
+          "itemCount": 1
         }
       ]
     }
@@ -3311,7 +2772,7 @@
           },
           "werbungskosten": {
             "total": {
-              "amount": "112.50",
+              "amount": "225.00",
               "currency": "EUR"
             },
             "lines": [
@@ -3319,7 +2780,7 @@
                 "line": "LOAN_INTEREST",
                 "taxCategory": "LOAN_INTEREST",
                 "total": {
-                  "amount": "112.50",
+                  "amount": "225.00",
                   "currency": "EUR"
                 },
                 "itemCount": 1,
@@ -3477,269 +2938,7 @@
           },
           "result": {
             "amount": {
-              "amount": "-112.50",
-              "currency": "EUR"
-            },
-            "kind": "LOSS",
-            "basis": "BEFORE_DEPRECIATION"
-          },
-          "capitalized": {
-            "total": {
-              "amount": "0.00",
-              "currency": "EUR"
-            }
-          }
-        },
-        {
-          "ownerPartyId": "O2",
-          "ownershipIds": ["OWN-1-2"],
-          "einnahmen": {
-            "total": {
-              "amount": "0.00",
-              "currency": "EUR"
-            },
-            "lines": [
-              {
-                "line": "RENT",
-                "taxCategory": "RENT",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "OPERATING_COST_ADVANCES",
-                "taxCategory": "OPERATING_COST_ADVANCES",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "OPERATING_COST_SETTLEMENT",
-                "taxCategory": "OPERATING_COST_SETTLEMENT",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "OTHER_INCOME",
-                "taxCategory": "OTHER_INCOME",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "RETAINED_DEPOSIT_RENT",
-                "taxCategory": "RETAINED_DEPOSIT_RENT",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "RETAINED_DEPOSIT_DAMAGES",
-                "taxCategory": "RETAINED_DEPOSIT_DAMAGES",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "REFUNDS_OF_EARLIER_YEARS",
-                "taxCategory": "REFUNDS_OF_EARLIER_YEARS",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              }
-            ]
-          },
-          "werbungskosten": {
-            "total": {
-              "amount": "112.50",
-              "currency": "EUR"
-            },
-            "lines": [
-              {
-                "line": "LOAN_INTEREST",
-                "taxCategory": "LOAN_INTEREST",
-                "total": {
-                  "amount": "112.50",
-                  "currency": "EUR"
-                },
-                "itemCount": 1,
-                "subtotals": null
-              },
-              {
-                "line": "FINANCING_COSTS",
-                "taxCategory": "FINANCING_COSTS",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "WEG_HAUSGELD",
-                "taxCategory": "WEG_HAUSGELD",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "WEG_SPENDING",
-                "taxCategory": "WEG_SPENDING",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": {
-                  "immediate": {
-                    "amount": "0.00",
-                    "currency": "EUR"
-                  },
-                  "distributed82b": {
-                    "amount": "0.00",
-                    "currency": "EUR"
-                  }
-                }
-              },
-              {
-                "line": "MAINTENANCE",
-                "taxCategory": "MAINTENANCE",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": {
-                  "immediate": {
-                    "amount": "0.00",
-                    "currency": "EUR"
-                  },
-                  "distributed82b": {
-                    "amount": "0.00",
-                    "currency": "EUR"
-                  }
-                }
-              },
-              {
-                "line": "ADMINISTRATION",
-                "taxCategory": "ADMINISTRATION",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "INSURANCE",
-                "taxCategory": "INSURANCE",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "PROPERTY_TAX",
-                "taxCategory": "PROPERTY_TAX",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "BANK_FEES",
-                "taxCategory": "BANK_FEES",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "TAX_ADVICE",
-                "taxCategory": "TAX_ADVICE",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "TRAVEL",
-                "taxCategory": "TRAVEL",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "OTHER_EXPENSE",
-                "taxCategory": "OTHER_EXPENSE",
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "AFA_BUILDING",
-                "taxCategory": null,
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              },
-              {
-                "line": "AFA_SEPARATE_ASSETS",
-                "taxCategory": null,
-                "total": {
-                  "amount": "0.00",
-                  "currency": "EUR"
-                },
-                "itemCount": 0,
-                "subtotals": null
-              }
-            ]
-          },
-          "result": {
-            "amount": {
-              "amount": "-112.50",
+              "amount": "-225.00",
               "currency": "EUR"
             },
             "kind": "LOSS",
@@ -3909,7 +3108,7 @@
       },
       "werbungskosten": {
         "total": {
-          "amount": "112.50",
+          "amount": "225.00",
           "currency": "EUR"
         },
         "lines": [
@@ -3917,7 +3116,7 @@
             "line": "LOAN_INTEREST",
             "taxCategory": "LOAN_INTEREST",
             "total": {
-              "amount": "112.50",
+              "amount": "225.00",
               "currency": "EUR"
             },
             "itemCount": 1,
@@ -3937,7 +3136,7 @@
                   "currency": "EUR"
                 },
                 "lineAmount": {
-                  "amount": "112.50",
+                  "amount": "225.00",
                   "currency": "EUR"
                 },
                 "taxCategory": "LOAN_INTEREST",
@@ -3966,7 +3165,7 @@
                   "ownershipId": "OWN-1-1",
                   "share": "1/2",
                   "amount": {
-                    "amount": "112.50",
+                    "amount": "225.00",
                     "currency": "EUR"
                   }
                 },
@@ -4185,7 +3384,7 @@
       },
       "result": {
         "amount": {
-          "amount": "-112.50",
+          "amount": "-225.00",
           "currency": "EUR"
         },
         "kind": "LOSS",
@@ -4365,7 +3564,7 @@
       },
       "werbungskosten": {
         "total": {
-          "amount": "112.50",
+          "amount": "0.00",
           "currency": "EUR"
         },
         "lines": [
@@ -4373,89 +3572,12 @@
             "line": "LOAN_INTEREST",
             "taxCategory": "LOAN_INTEREST",
             "total": {
-              "amount": "112.50",
+              "amount": "0.00",
               "currency": "EUR"
             },
-            "itemCount": 1,
+            "itemCount": 0,
             "subtotals": null,
-            "items": [
-              {
-                "sourceType": "TRANSACTION_SPLIT",
-                "sourceId": "T7-S1",
-                "sourcePosition": null,
-                "transactionId": "T7",
-                "date": "2028-01-31",
-                "dateSource": "BOOKING",
-                "taxYear": 2028,
-                "direction": "OUTFLOW",
-                "amount": {
-                  "amount": "449.99",
-                  "currency": "EUR"
-                },
-                "lineAmount": {
-                  "amount": "112.50",
-                  "currency": "EUR"
-                },
-                "taxCategory": "LOAN_INTEREST",
-                "treatment": "DEDUCTIBLE",
-                "reviewState": "SUGGESTED",
-                "origin": "DEFAULT",
-                "classificationId": null,
-                "rule": {
-                  "ruleCode": "DE_CATEGORY_DEFAULTS",
-                  "version": 1
-                },
-                "treatmentRule": null,
-                "attribution": {
-                  "rule": {
-                    "ruleCode": "DE_CASH_TIMING",
-                    "version": 1
-                  },
-                  "bookingYear": 2028,
-                  "proposedYear": 2028,
-                  "overridden": false
-                },
-                "refund": null,
-                "distribution": null,
-                "suggestion": null,
-                "share": {
-                  "ownershipId": "OWN-1-2",
-                  "share": "1/2",
-                  "amount": {
-                    "amount": "112.50",
-                    "currency": "EUR"
-                  }
-                },
-                "flags": [],
-                "loanAllocation": {
-                  "loanId": "L2",
-                  "interestPeriod": {
-                    "from": "2028-01-01",
-                    "until": "2028-01-31",
-                    "source": "LOAN_SCHEDULE"
-                  },
-                  "segments": [
-                    {
-                      "from": "2028-01-01",
-                      "until": "2028-01-31",
-                      "allocationSetId": "S2B",
-                      "basis": "MANUAL",
-                      "share": "1/2"
-                    }
-                  ],
-                  "allocationSetId": "S2B",
-                  "validFrom": "2027-04-16",
-                  "validUntil": null,
-                  "basis": "MANUAL",
-                  "share": "1/2",
-                  "propertyPart": {
-                    "amount": "225.00",
-                    "currency": "EUR"
-                  },
-                  "taxConfirmation": null
-                }
-              }
-            ]
+            "items": []
           },
           {
             "line": "FINANCING_COSTS",
@@ -4641,10 +3763,10 @@
       },
       "result": {
         "amount": {
-          "amount": "-112.50",
+          "amount": "0.00",
           "currency": "EUR"
         },
-        "kind": "LOSS",
+        "kind": "ZERO",
         "basis": "BEFORE_DEPRECIATION"
       },
       "capitalized": {
@@ -4700,30 +3822,13 @@
         ],
         "info": [],
         "reviewStates": {
-          "SUGGESTED": 1,
+          "SUGGESTED": 0,
           "USER_CONFIRMED": 0,
           "ADVISOR_CONFIRMED": 0,
           "NEEDS_REVIEW": 0
         }
       },
-      "ruleVersions": [
-        {
-          "ruleCode": "DE_CASH_TIMING",
-          "version": 1,
-          "title": "Steuerjahr des Zu- und Abflusses (10-Tage-Regel)",
-          "legalBasis": "§ 11 Abs. 1 S. 2 und Abs. 2 S. 2 EStG",
-          "status": "ACTIVE",
-          "itemCount": 1
-        },
-        {
-          "ruleCode": "DE_CATEGORY_DEFAULTS",
-          "version": 1,
-          "title": "Steuerliche Bedeutung der Kategorien (Vorschlag)",
-          "legalBasis": "§ 8, § 9, § 11, § 21 EStG",
-          "status": "ACTIVE",
-          "itemCount": 1
-        }
-      ]
+      "ruleVersions": []
     }
   },
   "loans of P1": {
@@ -8690,6 +7795,13 @@
                       "reason": "NO_SCHEDULE",
                       "validAllocationSets": 1
                     }
+                  },
+                  {
+                    "code": "LOAN_BORROWER_NOT_OWNER",
+                    "details": {
+                      "loanId": "L1",
+                      "borrowersNotOwners": ["O1"]
+                    }
                   }
                 ],
                 "loanAllocation": {
@@ -9506,6 +8618,10 @@
             "count": 1
           },
           {
+            "code": "LOAN_BORROWER_NOT_OWNER",
+            "count": 1
+          },
+          {
             "code": "NO_ASSET",
             "count": 1
           }
@@ -9706,6 +8822,13 @@
                       "loanId": "L1",
                       "reason": "NO_SCHEDULE",
                       "validAllocationSets": 1
+                    }
+                  },
+                  {
+                    "code": "LOAN_BORROWER_NOT_OWNER",
+                    "details": {
+                      "loanId": "L1",
+                      "borrowersNotOwners": ["O1"]
                     }
                   }
                 ],
@@ -10271,6 +9394,10 @@
           },
           {
             "code": "LOAN_INTEREST_NOT_ATTRIBUTED",
+            "count": 1
+          },
+          {
+            "code": "LOAN_BORROWER_NOT_OWNER",
             "count": 1
           },
           {

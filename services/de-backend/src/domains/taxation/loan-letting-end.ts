@@ -140,12 +140,13 @@ export function receiversOf(
   bookingDate: BusinessDate,
   end: BusinessDate,
   borrowerPartyIds?: readonly string[],
+  ownsAllocatedElsewhere: (partyId: string, day: BusinessDate) => boolean = () => false,
 ): { readonly participants: Participant[]; readonly parts: Map<string, bigint>; readonly borrowersNotOwners: string[] } {
   const sign = cents < 0n ? -1n : 1n;
   const fromCents = sign * (split.from < 0n ? -split.from : split.from);
-  const sides: { cents: bigint; participants: Participant[] }[] = [
-    { cents: cents - fromCents, participants: participantsOn(ownerships, bookingDate) },
-    { cents: fromCents, participants: participantsOn(ownerships, addDays(end, -1)) },
+  const sides: { cents: bigint; day: BusinessDate; participants: Participant[] }[] = [
+    { cents: cents - fromCents, day: bookingDate, participants: participantsOn(ownerships, bookingDate) },
+    { cents: fromCents, day: addDays(end, -1), participants: participantsOn(ownerships, addDays(end, -1)) },
   ].filter((s) => s.cents !== 0n);
   const participants: Participant[] = [];
   const parts = new Map<string, bigint>();
@@ -154,7 +155,10 @@ export function receiversOf(
     for (const p of side.participants) if (!participants.some((q) => q.key === p.key)) participants.push(p);
     const picked =
       borrowerPartyIds === undefined ? { receivers: side.participants, borrowersNotOwners: [] } : borrowerReceivers(side.participants, borrowerPartyIds);
-    for (const b of picked.borrowersNotOwners) notOwners.add(b);
+    // Rule 6 as decided on the code PR (Entscheidung des Projektinhabers, 2026-12-27): only a borrower who owns none of
+    // the Loan's allocated PropertyReferences on the share date raises the flag; one owning another of them receives
+    // nothing here, without a flag.
+    for (const b of picked.borrowersNotOwners) if (!ownsAllocatedElsewhere(b, side.day)) notOwners.add(b);
     for (const [key, part] of shareOut(side.cents, picked.receivers)) parts.set(key, (parts.get(key) ?? 0n) + part);
   }
   return { participants, parts, borrowersNotOwners: [...notOwners].sort() };

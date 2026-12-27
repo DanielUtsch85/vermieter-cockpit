@@ -278,6 +278,58 @@ describe('VC-X-146: the interest of a Loan goes to its borrowers among the owner
     expect([itemCodes(a), added(a, A), a.review.final]).toEqual([['LOAN_BORROWER_NOT_OWNER'], ['LOAN_BORROWER_NOT_OWNER'], false]);
   });
 
+  // Rule 6 as decided on the code PR (Entscheidung des Projektinhabers, 2026-12-27, Variante 1): a Loan over P1 (A, B)
+  // and P2 (C) with borrowers A, B and C. Each borrower owns one of the Loan's PropertyReferences, so neither view flags.
+  const JOINT = setsOf({
+    [L]: [
+      set({
+        validFrom: '2027-01-01',
+        shares: [
+          [P1, '1/2'],
+          [P2, '1/2'],
+        ],
+      }),
+    ],
+  });
+  const ALL = new Map([[L, [A, B, C]]]);
+  const holding = (o: ViewOwnership, propertyReferenceId: string) => ({ ...o, propertyReferenceId });
+  const HOLDINGS_P1 = new Map([[L, OWNERS[P2]!.map((o) => holding(o, P2))]]);
+  const HOLDINGS_P2 = new Map([[L, OWNERS[P1]!.map((o) => holding(o, P1))]]);
+
+  it('rule 6 as decided: a borrower owning another PropertyReference of the Loan receives nothing here and raises no flag', () => {
+    const p1 = viewOf(readOf(P1, [split], JOINT, { loanBorrowers: ALL, loanBorrowerHoldings: HOLDINGS_P1 }));
+    const p2 = viewOf(readOf(P2, [split], JOINT, { loanBorrowers: ALL, loanBorrowerHoldings: HOLDINGS_P2 }));
+    expect([line(p1).total.amount, ownersOf(p1), notOwnerFlags(p1)]).toEqual([
+      '3000.00',
+      [
+        [A, '1500.00'],
+        [B, '1500.00'],
+      ],
+      [],
+    ]);
+    expect([line(p2).total.amount, ownersOf(p2), notOwnerFlags(p2)]).toEqual(['3000.00', [[C, '3000.00']], []]);
+    expect([openCodes(p1), openCodes(p2)].flat()).not.toContain('LOAN_BORROWER_NOT_OWNER');
+  });
+
+  it('rule 6 as decided: an Ownership of another PropertyReference counts only on its days and while the Loan’s set names it', () => {
+    // C's Ownership of P2 ended before the booking date: C owns none of the Loan's PropertyReferences then, so the flag.
+    const ended = new Map([[L, [holding(own(C, '1/1', '2026-01-01', '2027-05-31'), P2)]]]);
+    expect(notOwnerFlags(viewOf(readOf(P1, [split], JOINT, { loanBorrowers: ALL, loanBorrowerHoldings: ended })))).toEqual([
+      { code: 'LOAN_BORROWER_NOT_OWNER', level: 'OPEN', details: { loanId: L, borrowersNotOwners: [C] } },
+    ]);
+    // A set naming only P1: C's Ownership of P2 is no Ownership of the Loan's PropertyReferences, so the flag.
+    expect(notOwnerFlags(viewOf(readOf(P1, [split], sets, { loanBorrowers: ALL, loanBorrowerHoldings: HOLDINGS_P1 })))).toEqual([
+      { code: 'LOAN_BORROWER_NOT_OWNER', level: 'OPEN', details: { loanId: L, borrowersNotOwners: [C] } },
+    ]);
+  });
+
+  it('rule 6 as decided: the spouse without any Ownership still raises the open flag beside a borrower of the other property', () => {
+    const spouse = '0000dddd-0000-4000-8000-000000000001';
+    const v = viewOf(readOf(P1, [split], JOINT, { loanBorrowers: new Map([[L, [A, B, C, spouse]]]), loanBorrowerHoldings: HOLDINGS_P1 }));
+    expect(notOwnerFlags(v)).toEqual([{ code: 'LOAN_BORROWER_NOT_OWNER', level: 'OPEN', details: { loanId: L, borrowersNotOwners: [spouse] } }]);
+    expect([openCodes(v), v.review.final]).toEqual([expect.arrayContaining(['LOAN_BORROWER_NOT_OWNER']), false]);
+  });
+
   it('rule 7 and question 4: no borrower among the owners: P1’s part to NOT_OWNED, the open flag, OWNERSHIP_INCOMPLETE; P1 unchanged', () => {
     const spouse = '0000dddd-0000-4000-8000-000000000001';
     const v = viewOf(readOf(P1, [split], sets, { loanBorrowers: new Map([[L, [spouse]]]) }));

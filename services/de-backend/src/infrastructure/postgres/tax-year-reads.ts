@@ -22,7 +22,7 @@ import { Money, type BusinessDate } from '../../shared/index.js';
 import type { CapitalizedSourcesReader } from './capitalized-items.js';
 import { attributionInputOf } from './attribution-reads.js';
 import { partChangeInputOf, viewOwnershipsOf } from './part-reads.js';
-import { loanBorrowersOf } from './loan-review-reads.js';
+import { loanBorrowerHoldingsOf, loanBorrowersOf } from './loan-review-reads.js';
 import { capitalizedLoanInterestOf, refOf } from './capitalized-loan-interest.js';
 import { interestFactsIn } from './construction-period-reads.js';
 import { setsOfLoans } from './loan-allocation-repository.js';
@@ -118,6 +118,8 @@ export async function readTaxYear(
     const parts = await partChangeInputOf(trx, wide, mreRealmId, year, { propertyReferenceId, registry, today });
     // VC-X-115: the borrowers of the view's Loans, for the end of letting of P (§58V amendment of 2026-12-22).
     const loanBorrowers = await loanBorrowersOf(trx, mreRealmId, [...loans.loanAllocationSets.keys()].sort());
+    // VC-X-146 (rule 6 as decided on the code PR): the borrowers' Ownerships on the Loans' other PropertyReferences.
+    const loanBorrowerHoldings = await loanBorrowerHoldingsOf(trx, mreRealmId, propertyReferenceId, loanBorrowers, loans.loanAllocationSets);
     // §59E: the conditions' facts of the listed and the attributed interest splits, in this snapshot.
     const interest = await interestFactsIn(trx, registry, mreRealmId, [
       ...entries.flatMap((e) => (e.item.sourceType === 'TRANSACTION_SPLIT' ? [refOf(e.item, null)] : [])),
@@ -158,6 +160,7 @@ export async function readTaxYear(
       parts,
       ...loans,
       loanBorrowers,
+      loanBorrowerHoldings,
       depreciation,
       interest,
       proposedSplits: proposed,

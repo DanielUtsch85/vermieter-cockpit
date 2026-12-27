@@ -1,11 +1,11 @@
 import type { BusinessDate } from '../../shared/index.js';
-import type { LettingEndedReview, LoanAllocationSetView } from '../financing/index.js';
+import { setOn, type LettingEndedReview, type LoanAllocationSetView } from '../financing/index.js';
 import type { TaxMeaning } from './classification.js';
 import { LOAN_BORROWER_NOT_OWNER, LOAN_LETTING_ENDED_REVIEW, receiversOf, reviewOfPair, splitAtLettingEnd } from './loan-letting-end.js';
 import type { Derived } from './tax-year-items.js';
 import type { LoanInterestCase, LoanInterestSplit } from './tax-year-loan-interest.js';
 import type { ViewFlag } from './tax-year-response.js';
-import type { ViewOwnership } from './tax-year-shares.js';
+import { covers, type ViewOwnership } from './tax-year-shares.js';
 
 /**
  * The tax-year view of P after the end of letting of a Loan (api-design.md §58V "Amendment of 2026-12-22", rules 6, 9
@@ -31,6 +31,18 @@ export interface LettingEndInView {
 }
 
 /**
+ * VC-X-146 (§58D Amendment of 2026-12-27, rule 6 as decided on the code PR): a `VALID` Ownership of a borrower of a Loan
+ * on a PropertyReference that one of the Loan's sets names, as the view reads it.
+ */
+export interface BorrowerHolding {
+  readonly id: string;
+  readonly partyId: string;
+  readonly propertyReferenceId: string;
+  readonly validFrom: BusinessDate;
+  readonly validUntil: BusinessDate | null;
+}
+
+/**
  * Each Loan's review for P (rule 6, Financing's `lettingEndedReviews` over P's Ownerships of the snapshot), and what the
  * view does with it. Without `borrowers` (a read that does not carry them) nothing changes.
  */
@@ -40,6 +52,7 @@ export function lettingEndInView(
   sets: ReadonlyMap<string, readonly LoanAllocationSetView[]>,
   borrowers: ReadonlyMap<string, readonly string[]> | undefined,
   ownerships: readonly ViewOwnership[],
+  borrowerHoldings?: ReadonlyMap<string, readonly BorrowerHolding[]>,
 ): LettingEndInView {
   const reviews = new Map<string, LettingEndedReview>();
   for (const [loanId, loanSets] of sets) {
@@ -63,6 +76,16 @@ export function lettingEndInView(
     if (c.kind !== 'ELSEWHERE' || end === undefined || c.segments === undefined || c.segments.length === 0) return [];
     return c.segments.every((s) => s.set.allocations.length === 0 && s.set.validFrom >= end) ? [c.split] : [];
   });
+  // Rule 6 as decided on the code PR: does a borrower hold a `VALID` Ownership, on the day, of another PropertyReference
+  // that the Loan's set of that day names? Without `borrowerHoldings`: never (the rule as written).
+  const ownsAllocatedElsewhere =
+    (loanId: string) =>
+    (partyId: string, day: BusinessDate): boolean => {
+      const allocated = setOn(sets.get(loanId) ?? [], day)?.allocations.map((a) => a.propertyReferenceId) ?? [];
+      return (borrowerHoldings?.get(loanId) ?? []).some(
+        (h) => h.partyId === partyId && h.propertyReferenceId !== propertyReferenceId && allocated.includes(h.propertyReferenceId) && covers(h, day),
+      );
+    };
   const withReceivers = (derived: Derived, c: Extract<LoanInterestCase, { kind: 'ATTRIBUTED' }>): Derived => {
     const place = derived.placement.place;
     // A part outside the lines and `capitalized` has no receivers. VC-X-146 (§58D Amendment of 2026-12-27, question 5,
@@ -80,6 +103,7 @@ export function lettingEndInView(
       bookingDate,
       split === null || end === undefined ? bookingDate : end,
       borrowerPartyIds,
+      ownsAllocatedElsewhere(c.split.loanId),
     );
     // Rule 6: an open item flag naming the borrowers who are no owner of P on a share date of the item.
     const flags =
