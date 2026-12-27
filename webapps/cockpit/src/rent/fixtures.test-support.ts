@@ -54,7 +54,11 @@ export function reconciliation(overrides: Partial<RentReconciliationDto> = {}): 
   };
 }
 
-export const read = (overrides: Partial<RentReconciliationDto> = {}): RentReconciliationReadDto => ({ ...reconciliation(overrides), mrePresence: null });
+export const read = (overrides: Partial<RentReconciliationDto> = {}): RentReconciliationReadDto => ({
+  ...reconciliation(overrides),
+  mrePresence: null,
+  returnHint: null,
+});
 
 /** A suggestion confirmed with the amount given (version + 1), as the server answers `confirm`. */
 export function confirmed(amount = '850.00', overrides: Partial<RentReconciliationDto> = {}): RentReconciliationDto {
@@ -269,6 +273,7 @@ export function monthTerms(overrides: Partial<MonthTermsDto> = {}): MonthTermsDt
         openAmount: eurValue('650.00'),
         mre: { state: 'NOT_PAID', totalAmount: eurValue('650.00'), balance: eurValue('0.00'), payment: eurValue('0.00') },
         notices: [],
+        returnHints: [],
       },
       {
         mreTenantId: TENANT,
@@ -285,6 +290,7 @@ export function monthTerms(overrides: Partial<MonthTermsDto> = {}): MonthTermsDt
           { document: 'rentcall_reminder', sentAt: '2026-03-08T09:00:00.000Z' },
           { document: 'rentcall', sentAt: '2026-03-01T07:00:00.000Z' },
         ],
+        returnHints: [],
       },
       {
         mreTenantId: TENANT,
@@ -297,6 +303,7 @@ export function monthTerms(overrides: Partial<MonthTermsDto> = {}): MonthTermsDt
         openAmount: null,
         mre: null,
         notices: null,
+        returnHints: [],
       },
       {
         mreTenantId: TENANT_3,
@@ -309,6 +316,7 @@ export function monthTerms(overrides: Partial<MonthTermsDto> = {}): MonthTermsDt
         openAmount: eurValue('-100.00'),
         mre: { state: 'PAID', totalAmount: eurValue('800.00'), balance: eurValue('0.00'), payment: eurValue('900.00') },
         notices: [],
+        returnHints: [],
       },
       {
         mreTenantId: TENANT_4,
@@ -322,6 +330,7 @@ export function monthTerms(overrides: Partial<MonthTermsDto> = {}): MonthTermsDt
         // MRE counts an old debt of 700.00 in (§37.9 edge case 3): partially paid laut MRE, matched laut Bankabgleich.
         mre: { state: 'PARTIALLY_PAID', totalAmount: eurValue('1400.00'), balance: eurValue('700.00'), payment: eurValue('700.00') },
         notices: [],
+        returnHints: [],
       },
     ],
     totals: { amountDue: eurValue('3000.00'), matchedTotal: eurValue('1900.00'), openAmount: eurValue('1200.00'), overpaidAmount: eurValue('100.00') },

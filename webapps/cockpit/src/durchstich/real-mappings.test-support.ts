@@ -74,7 +74,7 @@ export interface RealMappings {
   readonly batchSummary: (b: unknown) => ImportBatchSummaryDto;
   readonly reviewItem: (i: unknown, conflicts: ReadonlyMap<string, unknown>) => ReviewItemDto;
   readonly reconciliation: (r: unknown) => RentReconciliationDto;
-  readonly reconciliationRead: (read: { reconciliation: unknown; mrePresence: null }) => RentReconciliationReadDto;
+  readonly reconciliationRead: (read: { reconciliation: unknown; mrePresence: null }, returnHint: null) => RentReconciliationReadDto;
   readonly suggest: (result: {
     from: string;
     to: string;

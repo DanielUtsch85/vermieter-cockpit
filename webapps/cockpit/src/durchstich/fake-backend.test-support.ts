@@ -643,7 +643,7 @@ export function createBackend(real: RealMappings): Backend {
       if (method === 'GET' && sub === undefined) {
         // `checkMre` would call MRE; the cockpit never asks for it (§11), so the fake refuses it loudly.
         if (search.has('checkMre')) return envelope(400, 'VALIDATION_ERROR', { fields: [{ field: 'checkMre', code: 'NOT_EXPECTED' }] });
-        return json(200, real.reconciliationRead({ reconciliation: r, mrePresence: null }), { etag: `"${r.version}"` });
+        return json(200, real.reconciliationRead({ reconciliation: r, mrePresence: null }, null), { etag: `"${r.version}"` });
       }
       if (method === 'POST' && sub !== undefined) return recCommand(r, sub, headers, body);
     }

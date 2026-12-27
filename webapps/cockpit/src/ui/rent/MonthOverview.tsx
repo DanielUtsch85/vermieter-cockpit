@@ -25,6 +25,7 @@ import { coverageShortText } from './rent-labels';
 import { TermDate } from './RentParts';
 import { SentNotices, TermDocuments, type ReadTermDocument } from './RentDocuments';
 import { SendNotice, type NoticeSending } from './SendNotice';
+import { MonthReturnHints } from './ReturnHint';
 
 type Item = MonthTermsDto['items'][number];
 
@@ -147,6 +148,8 @@ function Rows(props: {
             {/* §37.12 rule 2: the notices MRE recorded as sent, beside MRE's state; nothing when MRE gave no state. */}
             <SentNotices notices={i.notices} />
           </div>
+          {/* §37.15 Frage 5: on the term, with „Zuordnung ansehen“ and „Rückbuchung ansehen“; coverage stays as it is. */}
+          <MonthReturnHints realmId={props.realmId} hints={i.returnHints} />
           <p className="text-label text-muted">
             {'Mieter in MRE '}
             <IdText id={i.mreTenantId} />

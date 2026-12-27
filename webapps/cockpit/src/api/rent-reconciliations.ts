@@ -172,6 +172,20 @@ export function releaseReconciliation(client: DeClient, reconciliationId: string
 }
 
 /**
+ * „Zur Kenntnis genommen, Zuordnung bleibt“: `POST …/{id}/acknowledge-return` with `{ returnTransactionId }` (§37.15
+ * Frage 1). Ends the hint for that return, stored and audited; the reconciliation itself, its version and MRE stay as
+ * they are. The answer is the read of this reconciliation, `returnHint` now `null` or another return's.
+ */
+export async function acknowledgeReturn(client: DeClient, reconciliationId: string, returnTransactionId: string): Promise<ReconciliationRead> {
+  const { data, etag } = await client.post<RentReconciliationReadDto>(apiPath`/rent-reconciliations/${reconciliationId}/acknowledge-return`, {
+    body: { returnTransactionId },
+  });
+  checkReconciliation(client, data, reconciliationId);
+  if (data.returnHint !== null && data.returnHint.returnTransactionId === returnTransactionId) throw unexpected('The hint of this return was not ended.');
+  return { reconciliation: data, etag: etag ?? ifMatchForVersion(data.version) };
+}
+
+/**
  * „An MRE übertragen“: `POST …/{id}/write-back-to-mre` without a body (§37.4). Only ever called from the user's click on
  * that button. The answer is this reconciliation, still `CONFIRMED`, `WRITTEN`.
  */
