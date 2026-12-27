@@ -220,7 +220,7 @@ Paths relative to `services/de-backend/src/`.
 
 ### Amendment of 2026-12-27: contact values two years, holds per Party and year, the marker as deletion (VC-X-24 Part 2, G7, implemented: migration 0091)
 
-**Status:** **implemented** (VC-X-24 Part 2, migration 0091, PR #G7PR; "As implemented (VC-X-24 Part 2)" at the end of this section). Decided by the project owner on 2026-12-27, Abend ("Decided" below): read by the project owner before the merge, as he asked; questions 1–6 as proposed. To be built **before the go-live** (the owner's decision).
+**Status:** **implemented** (VC-X-24 Part 2, migration 0091, PR #658; "As implemented (VC-X-24 Part 2)" at the end of this section). Decided by the project owner on 2026-12-27, Abend ("Decided" below): read by the project owner before the merge, as he asked; questions 1–6 as proposed. To be built **before the go-live** (the owner's decision).
 
 **What it amends:** rules 1–9 above, decided on 2026-11-06.
 - **Rule 3 (when a value is due) splits in two.**
@@ -389,7 +389,7 @@ Per question, each **as proposed:** 1. two years from the moment of the change; 
 
 #### As implemented (VC-X-24 Part 2)
 
-Migration **0091** (`0091_audit_value_classes_and_holds`; verified at implementation: main 3b046df ends at 0090), PR #G7PR. Paths relative to `services/de-backend/src/`.
+Migration **0091** (`0091_audit_value_classes_and_holds`; verified at implementation: main 3b046df ends at 0090), PR #658. Paths relative to `services/de-backend/src/`.
 
 - **The classes and dates:** `domains/audit/personal-fields.ts`: `AUDIT_FIELD_CLASSES` (`CONTACT`: `email`, `phone`; `IDENTITY`: the five names), `auditContactDueFrom` (the same Berlin wall clock two calendar years later, 29 February as 28 February), `isAuditContactDue`, `isAuditClassDue(class, occurredAt, now, held)` (a hold delays only `IDENTITY`), `eraseAuditMetadata(entityType, class, metadata)`; `AUDIT_PERSONAL_FIELDS` stays their union. The identity dates are the existing `auditDueFrom` and `auditRetentionCutoff`.
 - **Migration 0091:** `contact_erased_at` and `identity_erased_at` replace `pseudonymised_at` (values moved, see deviation 3); `audit_metadata_erased(entity_type, value_class, old, new)` replaces `audit_metadata_pseudonymised`; `audit_record_guard()` is replaced (rule 4); the indexes `audit_record_contact_due_idx` and `audit_record_identity_due_idx` replace `audit_record_retention_idx`; the table `audit_retention_hold` with its CHECKs, the composite foreign key to `party (id, mre_realm_id)` and the guard `audit_retention_hold_guard()` on insert, update, delete and truncate. `down` refuses while a record has `contact_erased_at` without `identity_erased_at` or a hold exists, then moves `identity_erased_at` back and restores 0076's function, guard and index verbatim (the test compares `pg_get_functiondef` and the index definitions with a schema migrated to 0090). The down chains of three schema tests and the record-exclusion list of `loan-outside-letting-unchanged.e2e.test.ts` (the new table) are extended.
