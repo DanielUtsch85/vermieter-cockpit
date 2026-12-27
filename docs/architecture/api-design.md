@@ -3495,6 +3495,174 @@ Integration endpoints additionally require MRE contract tests.
 
 ---
 
+# 96A. One Wiring for the Server and the Acceptance Tests (VC-X-141, decided: no migration)
+
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-27, below): questions 1–6 as proposed. Start go for the first code PR (the whole wiring and the tests of the rent area) after this spec is merged and after B1–B6; the follow-up PRs per area need no go of their own as long as they only switch tests. Before the go-live.
+
+**What it amends.**
+- §96 (API Test Strategy): the end-to-end and acceptance tests run the commands as the server wires them, not a copy of that wiring.
+- `services/de-backend/src/main.ts`: it keeps configuration, start checks, start and shutdown. The wiring of the commands moves out.
+
+**Unchanged guarantees.**
+- No route, answer, status, header or error code changes. `docs/development/api-inventory.md` stays as it is (`yarn api:inventory:check`).
+- No migration, no rule version, no switch.
+- The start order stays: config, the start checks, the two background jobs with their first run awaited, then `listen`; the shutdown stops them in the same order.
+- No container framework for dependencies: plain functions (Anweisung, see below).
+
+### The decided basis (verbatim)
+
+„B7. #622 Verdrahtung. Vorgabe: eine Funktion, die alle Befehle verdrahtet (Name und Schnittstelle schlägt die Spec vor); main.ts behält Konfiguration, Startprüfungen, Start und Herunterfahren; die Abnahmetests rufen dieselbe Funktion auf und bauen nichts mehr nach; Tests, die main.ts als Text lesen, entfallen, wo ein Aufruf dasselbe prüft. Ein Test, der Ablehnen und Lösen einer Mietzuordnung unterscheidet. Kein Container-Framework. Vor dem Go-live, nach B1–B6.“ (Anweisung des Projektinhabers, 2026-12-26)
+
+### As the code stands (main `c8b7d51`)
+
+1. **`main.ts` (599 lines) is the composition root and runs on import.**
+   - It builds 27 repositories directly (more inside `wiring.ts`) on one Kysely instance and one `HttpMreClient`.
+   - It passes them to `createApp` (`api/app.ts`, `AppDependencies extends AppCommands`): 32 groups of commands, about 170 commands wired one by one.
+   - `wiring.ts` already holds the MRE adapters and two groups (`loanCommands(db)`, `rentNoticeCommands(…)`).
+2. **No test runs `main.ts`.** Five tests read it as text and look for strings:
+   - `main-start-checks.test.ts` (VC-X-63): no migration in `main.ts`; `exitUnlessFitToStart` awaited before the first job and before `listen`.
+   - `main-idempotency-cleanup.test.ts` (VC-X-12): the cleanup starts after the start checks, its first run is awaited, it stops on shutdown.
+   - `main-audit-pseudonymisation.test.ts` (VC-X-24): the same for the pseudonymisation.
+   - `main-listen.test.ts` (VC-X-66): the `listen` callback throws a listen error.
+   - `main-rate-limit-wiring.test.ts` (VC-X-10): the limiter takes the three settings from the config and goes into `createApp`.
+3. **The tests build the wiring again.** 47 `*.e2e.test.ts` files and two support files (`phase-2-acceptance.test-support.ts`, `phase-8-acceptance.test-support.ts`) call `createApp` with their own wiring:
+   - each against a real test database;
+   - MRE is a fake HTTP server (`startFakeMre`) behind a real `HttpMreClient`;
+   - groups a test does not need come from `unusedCommands` (`api/app.test-support.ts`).
+4. **Reproduced.** In `main.ts` the two lines `release: releaseReconciliation(…)` and `reject: rejectReconciliation(…)` of `rentReconciliations` were swapped, from a backup copy and restored from it afterwards. The result:
+   - `yarn typecheck` stays green: both have the same signature.
+   - `rent-reconciliation.e2e.test.ts`, `phase-3-acceptance`, `phase-4-acceptance`, `slice-1-acceptance`, `main-start-checks.test.ts` and `wiring.test.ts` all stay green: 6 files, 32 tests.
+   - In production „Aufheben“ would then reject and „Ablehnen“ would release.
+
+   **No `it.fails` here:** a test that fails today would have to call the function this section proposes, and that function does not exist yet. The reproduction is this mutation. In the code PR it must turn a test red (mutation 1).
+
+### The rule (proposal)
+
+1. **One function wires every command.** `services/de-backend/src/composition.ts`:
+   ```ts
+   export interface BackendInputs {
+     readonly db: Kysely<Database>;
+     /** `HttpMreClient` in production; in tests the same client against the fake MRE server. */
+     readonly mre: MreClient;
+     /** The settings the commands read (`DE_ALLOW_SENDING_EMAILS`, `DEPRECIATION_RECORDING_*`, …), typed as a `Pick` of `Config`. */
+     readonly config: CommandConfig;
+     /** The clock; production passes none, so `() => new Date()`. */
+     readonly now?: () => Date;
+     /** Tests only (edge case 3): a named repository replaced, e.g. one with an injected failure. Production passes none. */
+     readonly overrides?: Partial<BackendRepositories>;
+   }
+   export function createCommands(inputs: BackendInputs): AppCommands;
+   ```
+   - It builds every repository and every command group of `AppCommands` from these inputs, and nothing else.
+   - `wiring.ts` keeps the MRE adapters and the existing groups; `createCommands` calls them.
+   - `BackendRepositories` names each repository `createCommands` builds (one field per repository); `overrides` replaces exactly the named ones, everything else is built as in production.
+   - `verifyPrincipal` is **not** part of it: it belongs to `AppDependencies`, not to `AppCommands` (`api/app.ts`). `main.ts` builds it with its cache (rule 2, question 3); a test passes `mrePrincipalVerifier(mre)` with the same client, as today.
+2. **`main.ts` keeps configuration, start checks, start and shutdown.** It reads the config, opens the pool, runs `exitUnlessFitToStart`, and calls `createCommands({ db, mre: new HttpMreClient(…), config })`. It then calls `createApp` with the commands and with what only the running server has:
+   - `isReady` (the pool);
+   - `verifyPrincipal` with its cache (`cachingPrincipalVerifier`; question 3);
+   - `requestLog` (stdout);
+   - `rateLimiter` (from the config).
+
+   The two background jobs, `listen` and the shutdown stay in `main.ts` as today.
+3. **The acceptance tests call the same function.**
+   - Every `*.e2e.test.ts` and acceptance support file that wires commands calls `createCommands({ db, mre, config, now })` with:
+     - its test database;
+     - an `HttpMreClient` against `startFakeMre`;
+     - a test config;
+     - and, where it needs one, a fixed clock.
+   - They replace only MRE and the clock (and, in edge case 3, the one injected part), nothing of the wiring. `unusedCommands` is no longer used by these tests.
+   - Unit tests of a single route (`api/*.test.ts`) keep their stubs: they test the route, not the wiring. The same holds for `api/route-walk.test-support.ts`, which walks every route with stubs from `unusedCommands`.
+4. **Text tests go where a call checks the same.**
+   - `main-rate-limit-wiring.test.ts` is replaced by a call: `createApp` with the limiter `main.ts` builds answers `429` after the configured number of sign-ins. The limiter is built by a small exported `rateLimiterFrom(config)`, which `main.ts` calls.
+   - The other four check the order of start and shutdown in a module that runs on import. No call can check that without starting the process, so they stay (question 4).
+5. **The test that tells declining from releasing.**
+   - `rent-reconciliation-commands.e2e.test.ts` creates one reconciliation per command over the API, on the wiring of rule 3.
+   - It checks that `POST …/release` ends in `RELEASED` and `POST …/reject` in `REJECTED`, each with its own audit event.
+   - The same pattern covers every other pair of commands with the same signature in one group (question 5). The code PR finds them by reading the command types and lists each pair with its test.
+
+### Edge cases (proposal)
+
+1. **A command that needs a setting** (`rentNotices` reads `DE_ALLOW_SENDING_EMAILS`; depreciation reads `DEPRECIATION_RECORDING_ENABLED` and `_STAGE`). The test config sets these explicitly; no test changes them in the production config. Agents never change the real switches.
+2. **A test that needs a second Realm or a broken MRE:** the fake MRE server already serves that. The wiring stays the same.
+3. **A test that today passes a different repository or command group** (for example one with an injected failure): it calls `createCommands` as well and replaces exactly that one part, never the rest of the wiring:
+   - a repository through `overrides` (`createCommands({ db, mre, config, overrides: { rentReconciliations: failing } })`);
+   - a command group by spreading (`{ ...createCommands(inputs), rentNotices: failingNotices }`).
+
+   The code PR names each such case with its reason. None may differ in more than MRE, the clock and that one injected part.
+4. **The background jobs** (idempotency cleanup, pseudonymisation) are not commands. They stay in `main.ts` with their own tests.
+5. **`createCommands` called twice on one database** (two apps in one test): allowed; nothing in it holds state across calls apart from the database.
+
+### Effect on existing clients and tests
+
+- **Clients:** none.
+- **Tests:**
+  - 47 e2e files and two support files lose their own wiring. Each keeps its assertions unchanged.
+  - One text test is replaced (rule 4); one new test file is added (rule 5).
+- **Size:** `main.ts` shrinks by roughly 300 lines, and `composition.ts` takes them. `yarn size:check` applies to both. If `composition.ts` exceeds the limit, it is split by area (`composition/rent.ts`, …), each with a plain function.
+- **Splitting:** if the code PR grows too large, it is split by area, in the issue's words „Wird der PR zu groß, teile ihn nach Bereichen auf“. The first PR moves the wiring and switches the acceptance tests of the rent area; later PRs switch the other areas.
+
+### Tests the implementation needs
+
+1. Rule 5, with each pair of the same signature in a group as its own case.
+2. Every wired group of `AppCommands` is reached once through the HTTP app built from `createCommands`. A route-inventory style test checks that no group is `unusedCommands` in the composition.
+3. Rule 4: the limiter as built from the config answers `429` at the configured limit.
+4. The four remaining `main-*.test.ts` stay green on the new `main.ts`.
+5. The whole `yarn test` with the database, `api:inventory:check` unchanged.
+6. `overrides` (edge case 3): a test replaces one repository and sees its failure; every other repository is the production one.
+
+### Mutations (each alone must turn a test red)
+
+1. `release` and `reject` of `rentReconciliations` swapped in `composition.ts` (the issue's experiment).
+2. One more same-signature pair swapped per area named in rule 5.
+3. One group left out of `createCommands` (TypeScript catches it; still listed so the type stays exact).
+4. The limiter built with `requests` and `signin` swapped.
+5. `overrides` ignored, or applied to a different repository than named.
+
+### Migration
+
+None.
+
+### Release note
+
+None; nothing changes for users or operators. `CHANGELOG.md` gets a line under „Changed“ only if the owner wants internal changes listed.
+
+### Open questions
+
+1. **Name and shape.**
+   - **Proposal:** `createCommands(inputs): AppCommands` in `composition.ts`; `main.ts` calls `createApp` itself.
+   - **Alternative:** `createBackend(inputs): Express`, which also builds the app. The tests would then get the app directly, but `main.ts` would have to pass `requestLog`, `rateLimiter` and `isReady` through it.
+2. **The config the commands see.**
+   - **Proposal:** a `Pick` of `Config` with exactly the settings the commands read.
+   - **Alternative:** the whole `Config`: simpler, but a test must then fill in database and port settings it does not use.
+3. **The principal cache.**
+   - **Proposal:** it stays in `main.ts`; the tests use `mrePrincipalVerifier` without a cache, as today.
+   - **Alternative:** `createCommands` returns the cached verifier too, so the tests also run the cache. Then each test must wait for or clear the cache when it changes a membership in the fake MRE.
+4. **The four text tests on start order.**
+   - **Proposal:** they stay; only the rate-limit test is replaced.
+   - **Alternative:** move start and shutdown into an exported `start(deps)` that tests can call with fakes. That widens this item beyond the instruction („main.ts behält … Start und Herunterfahren“).
+5. **Which pairs rule 5 covers.**
+   - **Proposal:** every pair of commands with the same signature in one group, found by reading the types in the code PR.
+   - **Alternative:** only `release`/`reject`, as the instruction names it. The other pairs would stay unguarded.
+6. **One PR or one per area.**
+   - **Proposal:** the first PR moves all the wiring and switches the rent area's tests. One further PR per area switches its tests.
+   - **Alternative:** one PR for everything (about 50 test files).
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-27)
+
+„== #642 (B7, eine Verdrahtung, VC-X-141): alle sechs wie vorgeschlagen ==
+1. createCommands(inputs): AppCommands; main.ts ruft createApp selbst.
+2. Nur die Einstellungen, die die Befehle lesen.
+3. Zwischenspeicher der Anmeldeprüfung bleibt in main.ts.
+4. Die vier Texttests zur Startreihenfolge bleiben.
+5. Jedes Paar mit gleicher Signatur in einer Gruppe, im Code-PR einzeln aufgelistet.
+6. Erster PR: ganze Verdrahtung plus Tests des Mietbereichs; danach ein PR je Bereich.“
+
+and, from the same decision: „Die Folge-PRs je Bereich zu B7 brauchen kein eigenes Go, solange sie nur Tests umstellen.“
+
+Questions 1–6 as proposed. Two clarifications from the review of the spec PR, inside the decided questions 1 and 3: `createCommands` keeps the signature `(inputs): AppCommands` and does not build `verifyPrincipal` (rule 1; `main.ts` builds it with its cache); and a test with an injected failure replaces its one part through the optional input `overrides` or by spreading the result, never with its own wiring (edge case 3).
+
+---
+
 # 97. Contract Tests Against MRE
 
 At minimum:
