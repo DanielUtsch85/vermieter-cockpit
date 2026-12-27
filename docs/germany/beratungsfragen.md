@@ -22,6 +22,8 @@
 
 **Stand 26.12.2026:** Neue Fragen für die nächste Runde (Anweisung des Projektinhabers, 2026-12-26, zu den Issues #615–#629; den Katalog stellt der Projektinhaber zusammen): Abschnitt 13 (verbilligte oder unentgeltliche Überlassung, #618). Die Fragen zur 15-%-Prüfung (#619) und zur Zurechnung der Zinsen bei Miteigentum (#620) kommen mit ihren Spec-PRs unter demselben Datum dazu.
 
+**Stand 27.12.2026:** Die Fragen §§ 2, 3, 6, 7, 12 und 13 bis 15 gingen als Fragenkatalog vom 26.12.2026 ([`beratungsfragen-2026-12-26.md`](beratungsfragen-2026-12-26.md), G1–G7) an die Beratung. Die Antworten, eine Steuerrecherche zu 27 Teilfragen, hat der Steuerberater geprüft und freigegeben, mündlich zum Dokument mit Prüfsumme `e2fa3171…a32e95`, laut Projektinhaber am 27.12.2026, ohne Abweichung; Dokument und Abgleich: [`steuerrecherche-2026-12-27-abgleich.md`](steuerrecherche-2026-12-27-abgleich.md). §§ 2 und 12 sind geschlossen, § 3 bis auf die Angabe Buchungstag / Wertstellung, §§ 6 und 7 mit Umsetzung VC-X-24; §§ 13 bis 15 tragen Antwort und Umsetzungsverweis (je Abschnitt unten). Die Reihenfolge des Katalogs (G1, G2, G5) weicht von den Nummern dieser Seite ab; die Nummern bleiben: § 13 ist G5, § 14 ist G2, § 15 ist G1.
+
 **Stand 15.12.2026:** Eine Steuerrecherche beantwortet dieselben elf Fragen (R-A1 bis R-D1); der Projektinhaber hat sie am 15.12.2026 übergeben („Bitte als Antworten auf die Steuerfragen einloggen!“). Die Notiz mit Wortlaut und Abgleich gegen DE ist [`steuerrecherche-2026-12-15.md`](steuerrecherche-2026-12-15.md). Je Abschnitt steht die Antwort unten als „Antwort (Recherche 15.12.2026)“. Der Projektinhaber hat sie am 15.12.2026 eingeordnet: „Recherche, keine Fachbestätigung“ (kein Live-Abgleich der amtlichen Texte; sie zitiert bei B1 noch BMF 20.10.2017 und kennt das Schreiben vom 26.01.2026 nicht). Sie bestätigt nichts im Sinne der Prüfliste oder des Freigabeprotokolls. Seine Entscheidungen vom 15.12.2026 zu P1, P5 bis P8 und §59G Frage 2 stehen in der Notiz, Abschnitt 3. Was sie offenlässt, bleibt als Frage an die Kanzlei stehen.
 
 ---
@@ -82,6 +84,10 @@
 
 **Antwort (Recherche 15.12.2026, R-A1 und R-B4; [`steuerrecherche-2026-12-15.md`](steuerrecherche-2026-12-15.md); keine Fachperson):** Zehn Prozentpunkte sind als interner Anlass zur Sichtprüfung vertretbar, keine steuerliche Toleranzschwelle; eine symmetrische Warnung ist als Datenprüfung plausibel; entscheidend ist die Qualität des Vergleichswerts (BMF-Arbeitshilfe nur Orientierung, im Streitfall objektbezogene Wertermittlung). Vertragliche Aufteilung, Nebenkosten nach Kaufpreisanteilen mit Vorrang direkter Zuordnung und gesonderte Finanzierungskosten wie DE. **Weiter offen:** eine Zahl für die relative Abweichung, ab wann ein Gutachten, § 6f EStG (seit 23.12.2026 in Kraft, Fragen oben), die mitübernommene Rücklage, das Sachwertverfahren. `@1` bleibt bei 10 Prozentpunkten; die Umstellung auf die relative Abweichung entfällt (Entscheidung des Projektinhabers, 2026-12-15: „`@1` bleibt bei 10 Prozentpunkten, die Umstellung auf die relative Abweichung entfällt, die relative Anzeige bleibt informativ daneben.“). Die Fragen oben bleiben Gesprächsstoff für die Kanzlei, treiben aber keine Änderung mehr.
 
+**Antwort (Steuerrecherche 27.12.2026, S-G3; mündlich bestätigt durch den Steuerberater zum Dokument mit Prüfsumme `e2fa3171…a32e95`, laut Projektinhaber am 27.12.2026; [`steuerrecherche-2026-12-27-abgleich.md`](steuerrecherche-2026-12-27-abgleich.md)):** G3a trifft nicht zu in dieser Kombination: Eine wirtschaftlich tragfähige Vertragsaufteilung hat Vorrang (§ 6f Abs. 1); das Ergebnis der BMF-Arbeitshilfe ist nach Abs. 3 Satz 1 aber auch als Besteuerungsgrundlage zulässig, nicht nur Plausibilisierung; ohne verwertbare Vertragsaufteilung Werte nach Abs. 2 unter Berücksichtigung der ImmoWertV. G3b Einzelfall: keine feste Grenze für ein „grundsätzliches Verfehlen“, keine belegte Verwaltungsschwelle; zehn Prozentpunkte als konfigurierbarer Prüfanlass vertretbar. G3c trifft zu für den Nachweis nach Abs. 3 Sätze 2 und 3 (Gutachten nach persönlicher Vorortbesichtigung, öffentlich bestellter und vereidigter oder nach DIN EN ISO/IEC 17024 zertifizierter Sachverständiger); ein bloßer Unterschied zwischen Vertrag und Arbeitshilfe löst diesen Nachweisweg nicht aus. G3d trifft zu: maßgeblich ist der rechtswirksam geschlossene obligatorische Vertrag (§ 52 Abs. 14b), nicht der Übergang. G3e trifft zu: Altverträge bis 22.12.2026 bleiben bei der BFH-Rechtsprechung, auch bei Übergang 2027. **Folge für DE:** Die Auswahl des Regimes nach dem Vertragsdatum (VC-X-123) stimmt; keine Zahl ändert sich; die Schwelle bleibt. Der Wortlaut des Gutachtenhinweises sollte an den Nachweisweg nach Abs. 3 anknüpfen (Vorschlag im Dokument); eine Änderung ist nicht entschieden.
+
+**Geschlossen (27.12.2026).**
+
 ---
 
 ## 3. Die 10-Tage-Regel bei angenommener Fälligkeit (A4)
@@ -102,6 +108,10 @@
 **Nachfrage (Recherche 13.12.2026, R-D1; [`recherche-2026-12-13.md`](recherche-2026-12-13.md)):** Die Recherche bejaht die Frage als eigene Ableitung: Auch viertel-, halb- und jährliche Zinsen sind regelmäßig wiederkehrend (BFH XI R 48/05, VIII R 47/70); abgewichen wird nur, wenn die Zinsen wirtschaftlich zum anderen Jahr gehören und Fälligkeit und Zahlung beide im Fenster liegen (BFH X R 2/21), ohne Verlängerung wegen eines Wochenendes (H 11 EStH). Das deckt sich mit `DE_CASH_TIMING@1`. Offen und an die Kanzlei: Zinsperioden über den Jahreswechsel (z. B. 15.10. bis 14.01.), Fälligkeiten, die eine Bankarbeitstag-Klausel ins Fenster oder heraus schiebt, der Abflusstag bei SEPA-Lastschrift, und ob die Jahresbescheinigung der Bank oder der Kontoauszug maßgeblich ist.
 
 **Antwort (Recherche 15.12.2026, R-D1; [`steuerrecherche-2026-12-15.md`](steuerrecherche-2026-12-15.md); keine Fachperson):** Wahrscheinlich anwendbar auch bei viertel-, halb- und jährlichen Zinsen, sofern sie regelmäßig wiederkehren; Zahlung und Fälligkeit beide im Zehn-Tage-Zeitraum (BFH X R 2/21); eine unmittelbare BFH-Entscheidung zu längeren Intervallen fehlt. Deckt sich mit `DE_CASH_TIMING@1`. **Weiter offen:** die Sonderfälle oben (Zinsperioden über den Jahreswechsel, Bankarbeitstag, SEPA-Lastschrift, Jahresbescheinigung oder Kontoauszug).
+
+**Antwort (Steuerrecherche 27.12.2026, S-G6; mündlich bestätigt durch den Steuerberater zum Dokument mit Prüfsumme `e2fa3171…a32e95`, laut Projektinhaber am 27.12.2026; [`steuerrecherche-2026-12-27-abgleich.md`](steuerrecherche-2026-12-27-abgleich.md)):** G6a trifft zu: Auch viertel-, halb- und jährliche Zinsen können regelmäßig wiederkehrend sein; Fälligkeit und Abfluss müssen beide im Zeitraum vom 22.12. bis einschließlich 10.01. liegen; ohne Fälligkeit keine automatische Verschiebung. G6b Einzelfall: Bei der SEPA-Lastschrift ist die tatsächliche Belastung des Zahlungskontos der Ausgangspunkt, die Wertstellung dient der Zinsberechnung. G6c trifft zu, wenn die Klausel die rechtliche Fälligkeit auf den nächsten Bankarbeitstag verlegt; verschiebt sich nur der Einzug, bleibt die vereinbarte Fälligkeit; der Zehntageszeitraum verlängert sich nicht. G6d trifft nicht zu als allgemeine Regel: grundsätzlich das Abflussjahr, bei erfüllter Ausnahme das wirtschaftliche Bezugsjahr; keine taggenaue Aufteilung einer laufenden Zinszahlung (im Beispiel fällig 14.01.2028, gezahlt 2028: vollständig 2028). G6e Einzelfall: Einzelabrechnung oder Darlehenskonto für den Zinsanteil, die Jahresbescheinigung als Kontrollsumme. **Folge für DE:** `DE_CASH_TIMING@1` stimmt, keine Rechenänderung (VC-X-53 bestätigt).
+
+**Geschlossen (27.12.2026) bis auf die Angabe Buchungstag / Wertstellung je Zinszahlung (G6b); über sie wird nach dem Go-live entschieden (Entscheidung des Projektinhabers, 2026-12-27, Punkt 4).**
 
 ---
 
@@ -199,7 +209,9 @@
 
 **Warum es zählt:** Ist eine Frist offen, könnte die Historie für eine Prüfung noch gebraucht werden; dann bräuchte es eine Sperre je Realm.
 
-**Offen.**
+**Antwort (Steuerrecherche 27.12.2026, S-G7a, S-G7c; mündlich bestätigt durch den Steuerberater zum Dokument mit Prüfsumme `e2fa3171…a32e95`, laut Projektinhaber am 27.12.2026; [`steuerrecherche-2026-12-27-abgleich.md`](steuerrecherche-2026-12-27-abgleich.md)):** G7a trifft zu, soweit die konkrete Unterlage aufbewahrungspflichtig und für eine Steuer mit noch laufender Festsetzungsfrist bedeutsam ist (§ 147 Abs. 3 Satz 5 AO; Ablaufhemmungen nach § 171 AO können erheblich sein). Ein offener Vorgang sperrt nur die Daten, die für ihn erheblich sind; empfohlen sind Sperren nach Person oder Gemeinschaft, Jahren und Unterlagenbezug statt einer Sperre für den ganzen Datenbereich. Eine irreversible Ersetzung durch Marker ist wie eine Löschung zu behandeln. G7c trifft zu: Buchungsbelege seit 01.01.2025 grundsätzlich acht Jahre; für Änderungen von Kontaktdaten folgt daraus keine eigene Frist.
+
+**Geschlossen (27.12.2026); Umsetzung Spec VC-X-24** (Entscheidung des Projektinhabers, 2026-12-27, Punkt 6): Namen und Registernummer zehn Jahre; Sperren je Partei und Jahr statt je Realm, vom Projektinhaber gesetzt; Buchungsbelege acht Jahre als Satz in `betrieb.md`; die Marker-Ersetzung gilt als Löschung und wird so dokumentiert. Bis zum Code-PR gilt die Lesart oben.
 
 ## 7. Fällt die Historie von E-Mail und Telefon überhaupt unter § 147 AO? (VC-X-24)
 
@@ -211,7 +223,9 @@
 
 **Warum es zählt:** E-Mail und Telefon sind keine steuerlichen Zahlen; dürfen sie früher weg, würde das Skript sie auf Antrag sofort ersetzen und die zehn Jahre gälten nur noch für die Namen.
 
-**Offen.**
+**Antwort (Steuerrecherche 27.12.2026, S-G7b; mündlich bestätigt durch den Steuerberater zum Dokument mit Prüfsumme `e2fa3171…a32e95`, laut Projektinhaber am 27.12.2026; [`steuerrecherche-2026-12-27-abgleich.md`](steuerrecherche-2026-12-27-abgleich.md)):** Einzelfall: Reine frühere Kontaktwerte ohne Nachweisfunktion unterliegen typischerweise keiner eigenständigen steuerlichen Zehnjahrespflicht; sie können bei entfallenem Zweck früher zu löschen sein, auch ohne Antrag. Wo eine E-Mail selbst Nachweis ist (Vertrag, Rechnung, erhebliche Korrespondenz), ist die Originalunterlage getrennt zu schützen. Eine pauschale Speicherung aller Felder für zehn Jahre allein aus Projektpräferenz ist datenschutzrechtlich nicht hinreichend begründet (Art. 5, 17, 18 DSGVO).
+
+**Geschlossen (27.12.2026); Umsetzung Spec VC-X-24** (Entscheidung des Projektinhabers, 2026-12-27, Punkt 6): Historie von E-Mail und Telefon zwei Jahre ab Änderung, auf Antrag sofort. Bis zum Code-PR gilt die Lesart oben.
 
 ## 8. Darlehen teils außerhalb der Vermietung: Entwicklung der Anteile über die Laufzeit (Prüfbericht Frage 21; VC-X-43)
 
@@ -281,7 +295,9 @@
 
 **Was die Software tut:** seit VC-X-114 (`api-design.md` §59J, „As implemented“): Der Anteil erhält seinen Anteil an den Nebenkosten nach derselben Formel wie das Gebäude und wird über die angegebene Restnutzungsdauer in Monaten ab dem Erwerbsmonat abgeschrieben. Jedes Jahr mit einem solchen Anteil trägt den offenen Hinweis `PURCHASE_PART_TO_VERIFY`, bis diese Frage beantwortet ist; die Jahre bleiben vorläufig.
 
-**Offen: für die nächste Runde mit dem Steuerberater.**
+**Antwort (Steuerrecherche 27.12.2026, S-G4; mündlich bestätigt durch den Steuerberater zum Dokument mit Prüfsumme `e2fa3171…a32e95`, laut Projektinhaber am 27.12.2026; [`steuerrecherche-2026-12-27-abgleich.md`](steuerrecherche-2026-12-27-abgleich.md)):** (a) Einzelfall: Direkt zurechenbare Anschaffungsnebenkosten folgen ihrem Wirtschaftsgut; nur tatsächlich gemeinsame Erwerbskosten sind nach der Kaufpreisquote aufzuteilen (Beispiel: bei 20.000 € Nebenkosten, alle gemeinsam, 600 € auf die Küche; sind nur 8.000 € gemeinsam, 240 €); Finanzierungskosten vorher aussondern. (b) Trifft zu als Methode: Eine belegte eigene Schätzung der Restnutzungsdauer in Monaten ist möglich; die konkrete Dauer ist Einzelfall und mit Einbaudokument, Zustand und erwarteter weiterer Nutzung zu belegen. (c) Trifft zu: Die AfA des Käufers auf seinen Anteil beginnt im Erwerbsmonat (§ 7 Abs. 1 Satz 4 EStG). `PURCHASE_PART_TO_VERIFY` erst nach Prüfung von Kaufpreiszuordnung, Kostenaufteilung und Restdauer je Erwerb erledigen.
+
+**Geschlossen (27.12.2026); Umsetzung Spec §59J** (Entscheidung des Projektinhabers, 2026-12-27, Punkt 7, nach den Specs zu Punkt 5 und 6): Nebenkosten je Kostenart „gemeinsam“ oder „direkt zugeordnet“; nur gemeinsame nach der Quote auf den beweglichen Anteil; `PURCHASE_PART_TO_VERIFY` je Erwerb durch Bestätigung des Nutzers erledigt. Bis zum Code-PR rechnet DE wie oben, und der Hinweis bleibt offen.
 
 **Stand 26.12.2026** (Anweisung des Projektinhabers, 2026-12-26, E): §13 (A2) und §14 (B4) sind neu für die nächste Runde; §15 (B5) folgt mit dessen Spec-PR.
 
@@ -293,7 +309,9 @@
 
 **Was die Software tut:** Sie zieht die Werbungskosten einer Einheit voll ab und prüft die Grenze nicht. Neben „Keine offenen Punkte nach den Regeln von DE“ steht im Cockpit der Satz „Nicht von DE geprüft: verbilligte oder unentgeltliche Überlassung (§ 21 Abs. 2 EStG).“ (Anweisung des Projektinhabers, 2026-12-26, A2).
 
-**Offen: für die nächste Runde mit dem Steuerberater.**
+**Antwort (Steuerrecherche 27.12.2026, S-G5; mündlich bestätigt durch den Steuerberater zum Dokument mit Prüfsumme `e2fa3171…a32e95`, laut Projektinhaber am 27.12.2026; [`steuerrecherche-2026-12-27-abgleich.md`](steuerrecherche-2026-12-27-abgleich.md)):** G5a trifft zu für die Grenzen bei auf Dauer angelegter Wohnungsvermietung seit 2021: unter 50 % der ortsüblichen Marktmiete Abzug im entgeltlichen Verhältnis, 50 % bis unter 66 % bei positiver Totalüberschussprognose voll, sonst anteilig, ab 66 % voller Abzug; Einzelfall für den Betrag im Beispiel, weil die Kaltmieten allein die Quote nicht bestimmen. G5b trifft zu: Bruttomieten vergleichen (Kaltmiete plus umlagefähige Betriebskosten). G5c trifft zu für einen anwendbaren Mietspiegel mit seiner Spanne; sonst Mietdatenbank, Gutachten oder mindestens drei vergleichbare Wohnungen. G5d trifft nicht zu als Grundlage für eine abschließende Zahl: empfohlen ist je Einheit und Nutzungszeitraum ein Status „geprüft voll“, „geprüft anteilig“, „unentgeltlich“ oder „offen“; bei „offen“ die Summe als ungeprüft ausweisen; die Kürzung umfasst auch zugehörige AfA und Schuldzinsen.
+
+**Beantwortet (27.12.2026); Umsetzung VC-X-134 (P2, eigener Spec-PR).** Eine neue Entscheidung ist damit nicht verbunden; bis dahin bleibt es beim Satz im Cockpit.
 
 ---
 
@@ -305,7 +323,9 @@
 
 **Was die Software tut:** Heute überspringt die Prüfung eine solche Ausgabe; sie steht weder in der Summe noch in einer Liste, und das Ergebnis kann final sein. Nach der Spezifikation erscheint sie als „unbestimmt“ und hält das Ergebnis offen, bis der Nutzer sie mit dem Erwerb verknüpft (zählt) oder als Erweiterung einordnet (zählt nicht).
 
-**Offen: für die nächste Runde mit dem Steuerberater.**
+**Antwort (Steuerrecherche 27.12.2026, S-G2; mündlich bestätigt durch den Steuerberater zum Dokument mit Prüfsumme `e2fa3171…a32e95`, laut Projektinhaber am 27.12.2026; [`steuerrecherche-2026-12-27-abgleich.md`](steuerrecherche-2026-12-27-abgleich.md)):** G2a trifft zu: Instandsetzungs- und Modernisierungsarbeiten zählen im Dreijahresfenster auch dann zur 15-%-Summe, wenn sie als wesentliche Verbesserung schon Herstellungskosten sind (BFH IX R 25/14); eine manuelle Verknüpfung mit dem Erwerb ist keine steuerliche Voraussetzung. Im Beispiel 34.000 € = 17 %, also über der Grenze; eine richtig aktivierte Modernisierung nicht doppelt erfassen. G2b trifft nicht zu als vollständige Auswahlregel: Neben Erweiterung (§ 255 Abs. 2 HGB) und jährlich üblicher Wartung fallen nachweislich später durch Dritte oder Zufall entstandene Schäden heraus, und bewegliche Küche, reine Finanzierung oder Mieterabfindung sind keine Bauleistung am Gebäude. G2c trifft nicht zu für die Zweiteilung: Es reichen die Zustände „zählt“, „zählt nicht“ und „offen“, mit Grund und bei gemischten Rechnungen den Teilbeträgen. Bei unklarer Zuordnung die Prüfung nicht als abgeschlossen ausweisen; bei einem späteren Grenzwechsel Vorjahre und AfA neu berechnen.
+
+**Beantwortet (27.12.2026); Umsetzung B4, VC-X-138** (`api/taxation.md` §58B, Ergänzung vom 26.12.2026): Die drei Zustände entsprechen in DE der Verknüpfung mit dem Erwerb (zählt), der Markierung als Erweiterung (zählt nicht) und der unverknüpften Ausgabe (offen). Eine Unterscheidung weiterer Gründe für „zählt nicht“ ist nicht entschieden.
 
 ---
 
@@ -317,4 +337,6 @@
 
 **Was die Software tut:** Sie verteilt die Zinsen nach den Eigentumsanteilen am Buchungstag, auch auf Miteigentümer ohne Darlehen (im Beispiel A und B je 3.000 €). Nach der Spezifikation trägt sie dabei den offenen Punkt „Zurechnung der Zinsen zu prüfen“, und das Jahr ist nicht abgeschlossen. Die Verteilung ändert sich erst nach der Antwort der Kanzlei.
 
-**Offen: für die nächste Runde mit dem Steuerberater.**
+**Antwort (Steuerrecherche 27.12.2026, S-G1; mündlich bestätigt durch den Steuerberater zum Dokument mit Prüfsumme `e2fa3171…a32e95`, laut Projektinhaber am 27.12.2026; [`steuerrecherche-2026-12-27-abgleich.md`](steuerrecherche-2026-12-27-abgleich.md)):** (a) trifft zu: Finanziert A allein den Erwerb seines Hälfteanteils, schuldet und trägt er die Zinsen, sind die 6.000 € allein seine Werbungskosten (bei einer Feststellung Sonderwerbungskosten); die Objektsumme bleibt gleich, A und B verschieben sich um je 3.000 €. (b) trifft nicht zu: Die Eigentumsquote ist nur bei gemeinschaftlich verursachten und getragenen Aufwendungen der Ausgangspunkt; zu würdigen sind finanzierter Erwerb, Schuldnerschaft und tatsächliche Last einschließlich interner Ausgleichsansprüche. (c) Einzelfall: Beim Oder-Konto von Ehegatten gilt die Zahlung ohne besondere Abrede regelmäßig für Rechnung des Schuldners; eingetragene Lebenspartner sind gleichgestellt (§ 2 Abs. 8 EStG), unverheiratete Paare nicht automatisch. (d) trifft zu für den allgemeinen Grundsatz der persönlichen Zurechnung (BFH IX R 2/24, Gründe II.1). Nach dem Vermietungsende reicht die Eigentümerliste des Vortags allein nicht.
+
+**Beantwortet (27.12.2026); Umsetzung Spec §58D** (Entscheidung des Projektinhabers, 2026-12-27, Punkt 5; ersetzt §58D Entscheidung 3 vom 01.11.2026): Zinsen eines Darlehens gehen an seine Darlehensnehmer, soweit sie Eigentümer des Objekts sind, untereinander nach ihren Eigentumsanteilen am Buchungstag; Eigentümer ohne Darlehensnehmerstellung erhalten nichts; ein Darlehensnehmer ohne Eigentum ergibt einen offenen Punkt am Objekt. §58V Frage 6 folgt derselben Zurechnung. Bis zum Code-PR verteilt DE wie oben.
