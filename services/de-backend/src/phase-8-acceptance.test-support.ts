@@ -1,82 +1,15 @@
-import { sha256Fingerprinter } from './infrastructure/hashing/index.js';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, beforeAll, expect } from 'vitest';
 import type { Express } from 'express';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import {
-  cancelAcquisition,
-  changeOwnership,
-  confirmAcquisition,
-  confirmAnnualStatement,
-  confirmTransaction,
-  createAnnualStatement,
-  createAcquisition,
-  createAcquisitionCost,
-  createCostClassification,
-  constructionPeriodInterestCommands,
-  listAcquisitionCosts,
-  listCostClassifications,
-  createFinancialAccount,
-  createLandBuildingAllocation,
-  exportProperty,
-  listLandBuildingAllocations,
-  createLoan,
-  createLoanAllocation,
-  createLoanTerms,
-  voidLoanTerms,
-  acknowledgeAttributionChange,
-  withdrawAcknowledgement,
-  createManualTransaction,
-  createMembership,
-  createOwnership,
-  createParty,
-  createSpecialAssessment,
-  createTaxClassification,
-  createWeg,
-  getAcquisition,
-  listAcquisitions,
-  listPropertyAcquisitions,
-  getAnschaffungsnaheCheck,
-  getTaxYearView,
-  linkPropertyReference,
-  recordEconomicTransferDate,
-  alignOwnershipsToTransfer,
-  refreshPropertyReference,
-  replaceAssessmentUses,
-  setTransactionSplits,
-} from './application/index.js';
-import { depreciationCommands } from './depreciation-commands.test-support.js';
-import {
-  PostgresAcquisitionCostClassificationRepository,
-  PostgresConstructionPeriodInterestRepository,
-  PostgresAcquisitionCostRepository,
-  PostgresAcquisitionRepository,
-  PostgresFinancialAccountRepository,
-  PostgresLandBuildingAllocationRepository,
-  PostgresPropertyExportSnapshots,
-  PostgresLoanAllocationRepository,
-  PostgresLoanRepository,
-  PostgresLoanTermsRepository,
-  PostgresTaxStatementRepository,
-  PostgresOwnershipRepository,
-  PostgresPartyRepository,
-  PostgresPropertyReferenceRepository,
-  PostgresTaxClassificationRepository,
-  PostgresTransactionRepository,
-  PostgresTransactionSplitRepository,
-  PostgresWegAnnualStatementRepository,
-  PostgresWegRepository,
-  PostgresWegSpecialAssessmentRepository,
-  createDatabase,
-  migrateToLatest,
-} from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre } from './integrations/mre/fake-mre.test-support.js';
-import { mrePrincipalVerifier, mrePropertyLookup } from './wiring.js';
+import { mrePrincipalVerifier } from './wiring.js';
 import { standardMethodBody } from './infrastructure/postgres/depreciation-method.test-support.js';
 import { insertConfirmedAsBeforeVcX34 } from './infrastructure/postgres/legacy-acquisition.test-support.js';
 
@@ -152,83 +85,18 @@ export function useAcc8(name: `${string}_e2e`) {
     ]);
     const client = new HttpMreClient({ apiBaseUrl: ctx.mre.apiBaseUrl, timeoutMs: 2000 });
     const db = createDatabase(ctx.pool);
-    const propertyReferences = { repository: new PostgresPropertyReferenceRepository(db), lookupMreProperty: mrePropertyLookup(client) };
-    const acquisitions = new PostgresAcquisitionRepository(db);
-    const ownerships = new PostgresOwnershipRepository(db);
-    const wegs = new PostgresWegRepository(db);
-    const assessments = new PostgresWegSpecialAssessmentRepository(db);
-    const transactions = new PostgresTransactionRepository(db);
-    const classifications = new PostgresTaxClassificationRepository(db);
     for (const recordingEnabled of [false, true]) {
       const app = createApp({
         isReady: async () => true,
         verifyPrincipal: mrePrincipalVerifier(client),
-        ...commandsWith({
-          propertyReferences: { link: linkPropertyReference(propertyReferences), refresh: refreshPropertyReference(propertyReferences) },
-          parties: { create: createParty({ repository: new PostgresPartyRepository(db) }) },
-          ownerships: { create: createOwnership({ repository: ownerships }), change: changeOwnership({ repository: ownerships }) },
-          acquisitions: {
-            create: createAcquisition({ repository: acquisitions }),
-            get: getAcquisition({ repository: acquisitions }),
-            // VC-X-123: both lists, for `allocationRegime` on every read of the Acquisition DTO.
-            list: listAcquisitions({ repository: acquisitions }),
-            listForPropertyReference: listPropertyAcquisitions({ repository: acquisitions, propertyReferences: propertyReferences.repository }),
-            cancel: cancelAcquisition({ repository: acquisitions, now }),
-            confirm: confirmAcquisition({ repository: acquisitions, now }),
-            // §58N (VC-X-52): recording the transfer of economic ownership later.
-            recordEconomicTransferDate: recordEconomicTransferDate({ repository: acquisitions, now }),
-            alignOwnershipsToTransfer: alignOwnershipsToTransfer({ repository: acquisitions, now }),
-          },
-          acquisitionCosts: {
-            createCost: createAcquisitionCost({ repository: new PostgresAcquisitionCostRepository(db) }),
-            listCosts: listAcquisitionCosts({ repository: new PostgresAcquisitionCostRepository(db) }),
-          },
-          constructionPeriodInterest: constructionPeriodInterestCommands(new PostgresConstructionPeriodInterestRepository(db)),
-          costClassifications: {
-            create: createCostClassification({ repository: new PostgresAcquisitionCostClassificationRepository(db) }),
-            list: listCostClassifications({ repository: new PostgresAcquisitionCostClassificationRepository(db) }),
-          },
-          landBuildingAllocations: {
-            create: createLandBuildingAllocation({ repository: new PostgresLandBuildingAllocationRepository(db) }),
-            // §58T (VC-X-44): the history with each allocation's flags, and the export showing them.
-            list: listLandBuildingAllocations({ repository: new PostgresLandBuildingAllocationRepository(db) }),
-          },
-          exports: { property: exportProperty({ snapshots: new PostgresPropertyExportSnapshots(db) }) },
-          wegs: { createWeg: createWeg({ repository: wegs }), createMembership: createMembership({ repository: wegs }) },
-          // VC-X-56 (open question 9): a statement superseded over HTTP after a line of it was capitalised.
-          wegAnnualStatements: {
-            create: createAnnualStatement({ repository: new PostgresWegAnnualStatementRepository(db) }),
-            confirm: confirmAnnualStatement({ repository: new PostgresWegAnnualStatementRepository(db) }),
-          },
-          wegSpecialAssessments: {
-            create: createSpecialAssessment({ repository: assessments, now }),
-            replaceUses: replaceAssessmentUses({ repository: assessments, now }),
-          },
-          financialAccounts: { create: createFinancialAccount({ repository: new PostgresFinancialAccountRepository(db) }) },
-          transactions: {
-            createManual: createManualTransaction({ repository: transactions }),
-            setSplits: setTransactionSplits({ repository: new PostgresTransactionSplitRepository(db) }),
-            confirm: confirmTransaction({ repository: transactions }),
-          },
-          loans: { create: createLoan({ repository: new PostgresLoanRepository(db) }) },
-          loanTerms: {
-            create: createLoanTerms({ repository: new PostgresLoanTermsRepository(db) }),
-            void: voidLoanTerms({ repository: new PostgresLoanTermsRepository(db) }),
-          },
-          loanAllocations: { create: createLoanAllocation({ repository: new PostgresLoanAllocationRepository(db) }) },
-          taxation: {
-            create: createTaxClassification({ repository: classifications, now }),
-            anschaffungsnahe: getAnschaffungsnaheCheck({ repository: classifications, now }),
-            taxYear: getTaxYearView({ repository: classifications, now, fingerprinter: sha256Fingerprinter }),
-          },
-          // VC-X-28 (§58E): the statements, for the e2e test of a year leaving and reaching `final` again (ACC8 itself uses none).
-          taxStatements: {
-            acknowledge: acknowledgeAttributionChange({ repository: new PostgresTaxStatementRepository(db), fingerprinter: sha256Fingerprinter }),
-            withdrawAcknowledgement: withdrawAcknowledgement({ repository: new PostgresTaxStatementRepository(db) }),
-          },
-          // Stage 2 (VC-X-45, §60A), stated here, test-only: ACC8 records the building's own capitalised items and the
-          // separate asset (MOVABLE_ASSET); the kitchen no longer raises the building (236-1), but stage 1 does not suffice.
-          depreciationAssets: depreciationCommands(db, { recordingEnabled, releasedStage: 2, now }),
+        // VC-X-141 (§96A): the wiring of main.ts, its clock reaching the commands and the repositories that read one
+        // (clock in the wiring). Stage 2 (VC-X-45, §60A), stated here, test-only: ACC8 records the building's own
+        // capitalised items and the separate asset (MOVABLE_ASSET); stage 1 does not suffice.
+        ...testCommands({
+          db,
+          mre: client,
+          now,
+          config: { DEPRECIATION_RECORDING_ENABLED: recordingEnabled, DEPRECIATION_RECORDING_STAGE: 2 },
         }),
       });
       const server = app.listen(0, '127.0.0.1');

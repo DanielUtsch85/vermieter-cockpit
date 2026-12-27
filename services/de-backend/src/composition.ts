@@ -215,7 +215,7 @@ export interface BackendInputs {
 /** §96A rule 1: every command group of `AppCommands`, from these inputs and nothing else. */
 export function createCommands(inputs: BackendInputs): AppCommands {
   const { db, mre, config } = inputs;
-  const r = createRepositories(db, inputs.overrides);
+  const r = createRepositories(db, inputs.overrides, inputs.now);
   const clock = inputs.now === undefined ? {} : { now: inputs.now };
   const fingerprinter = sha256Fingerprinter;
   const propertyReferences = { repository: r.propertyReferences, lookupMreProperty: mrePropertyLookup(mre) };
