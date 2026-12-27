@@ -3,6 +3,7 @@ import type { DeClient } from '../../api/client';
 import { ApiError } from '../../api/errors';
 import type { PartyDto } from '../../api/loans';
 import { useF4Command } from '../forms/command-parts';
+import { useFollowCurrent } from '../forms/draft-guard';
 import type { CommandStage } from '../forms/use-command';
 import { ErrorState, Notice, secondaryButtonClass } from '../states';
 
@@ -90,12 +91,17 @@ export function StaleAnswer({ error, text }: { readonly error: unknown; readonly
  * the classification again and keeps the draft (edge case „Concurrent change“), every other answer reads them again too.
  */
 export function useTaxCommand<A extends string>(props: { readonly settle: () => void; readonly onAnswer: () => void; readonly onChanged: () => void }) {
+  // §47.3 rule 6: after a `412` the draft's base takes the version read next, so „erneut senden“ sends that one.
+  const follow = useFollowCurrent();
   return useF4Command<A>({
     onSettled: props.settle,
     onAnswer: props.onAnswer,
     onChanged: props.onChanged,
     onRefused: (error) => {
-      if (is412(error)) props.settle();
+      if (is412(error)) {
+        follow();
+        props.settle();
+      }
     },
   });
 }

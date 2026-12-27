@@ -3,6 +3,7 @@ import { reviewTaxClassification, type ReadClassification, type ReviewStep } fro
 import { checkReason } from '../../rent/reconciliation-rules';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
 import { ReasonField } from '../forms/command-parts';
+import { useDraftOf } from '../forms/draft-guard';
 import { buttonClass, secondaryButtonClass } from '../states';
 import { inputClass } from '../forms/input-class';
 import { CLASSIFICATION_CHANGED, TaxCommandAnswer, useTaxCommand, type TaxCommands } from './tax-commands';
@@ -34,6 +35,8 @@ function StepFrame(props: {
   readonly fields?: ReactNode;
   /** What the Rückfrage quotes. */
   readonly summary: ReactNode;
+  /** The step's inputs: changed while open, they are the page's draft (§47.3 rule 1). */
+  readonly draft: unknown;
   /** Whether the fields allow „Weiter“ (checked once pressed). */
   readonly check: () => boolean;
   readonly send: () => Promise<boolean>;
@@ -51,6 +54,7 @@ function StepFrame(props: {
       props.onReset();
     },
   });
+  useDraftOf(props.draft, { answered: command.stage.kind === 'done' ? command.stage : undefined, active: open });
   const answer = <TaxCommandAnswer stage={command.stage} what={props.what} staleText={CLASSIFICATION_CHANGED} />;
   if (!open) {
     return (
@@ -121,6 +125,7 @@ export function ConfirmClassification(props: StepProps) {
       confirmLabel="Ja, Einordnung bestätigen"
       sendingLabel="Wird bestätigt …"
       what="Nicht bestätigt"
+      draft={null}
       summary={<p>Die Einordnung gilt danach als von Ihnen bestätigt. Sie bleibt im Verlauf sichtbar.</p>}
       check={() => true}
       send={sendStep(props, { kind: 'confirm' })}
@@ -148,6 +153,7 @@ export function AdvisorConfirmClassification(props: StepProps) {
       confirmLabel="Ja, so erfassen"
       sendingLabel="Wird erfasst …"
       what="Nicht erfasst"
+      draft={{ advisor, note }}
       fields={
         <>
           <label htmlFor={`${id}-person`} className="font-semibold">
@@ -199,6 +205,7 @@ export function MarkNeedsReview(props: StepProps) {
       confirmLabel="Ja, zur Prüfung markieren"
       sendingLabel="Wird markiert …"
       what="Nicht markiert"
+      draft={reason}
       fields={<ReasonField id={`${props.id}-pruefen-grund`} value={reason} tried={tried} onChange={setReason} />}
       summary={
         <>

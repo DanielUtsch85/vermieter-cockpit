@@ -5,11 +5,14 @@ import {
   getTaxClassification,
   listClassificationHistory,
   type CreateTaxClassificationInputDto,
+  type ReadClassification,
   type TaxClassificationDto,
   type TaxSource,
 } from '../../api/tax-classifications';
 import { realmKey } from '../../query';
 import { ConfirmStep, useConfirmStep } from '../ConfirmStep';
+import { WithDraftBase } from '../forms/draft-base';
+import { useDraftOf } from '../forms/draft-guard';
 import { CommandRefusal, useIntentCommand } from '../forms/form-parts';
 import { buttonClass, LoadingState, ReadProblem, secondaryButtonClass } from '../states';
 import { inputClass } from '../forms/input-class';
@@ -105,26 +108,12 @@ function Panel({ item, commands, onClose }: { readonly item: ClassifiableItem; r
       ) : current.status === 'error' ? (
         <ReadProblem error={current.error} onRetry={() => void current.refetch()} />
       ) : read === undefined ? null : (
-        <>
-          <p>
-            {`${taxCategoryText(read.classification.taxCategory)} · ${treatmentText(read.classification.treatment)} · ${reviewStateText(read.classification.reviewState)}`}
-          </p>
-          {read.classification.supersededBy === null && (
-            <div className="flex flex-col gap-3">
-              {read.classification.reviewState === 'NEEDS_REVIEW' && <ConfirmClassification commands={commands} read={read} id={id} />}
-              <AdvisorConfirmClassification commands={commands} read={read} id={id} />
-              {read.classification.reviewState !== 'NEEDS_REVIEW' && <MarkNeedsReview commands={commands} read={read} id={id} />}
-            </div>
-          )}
-        </>
+        // §47.3 rule 6: while a draft below is open, its steps and „Neu einordnen“ keep the classification they began on.
+        <WithDraftBase value={read} ifMatch={read.ifMatch}>
+          {(base) => <ReadPart item={item} commands={commands} read={base} id={id} />}
+        </WithDraftBase>
       )}
-      {classificationId === null ? (
-        <CreateForm item={item} commands={commands} previous={null} id={id} />
-      ) : read === undefined ? null : usesApiOnlyFields(read.classification) ? (
-        <p className="text-muted">{API_ONLY_TEXT}</p>
-      ) : (
-        <CreateForm item={item} commands={commands} previous={read.classification} id={id} />
-      )}
+      {classificationId === null && <CreateForm item={item} commands={commands} previous={null} id={id} />}
       <History history={history} />
       <div>
         <button type="button" className={secondaryButtonClass} onClick={onClose}>
@@ -132,6 +121,29 @@ function Panel({ item, commands, onClose }: { readonly item: ClassifiableItem; r
         </button>
       </div>
     </section>
+  );
+}
+
+function ReadPart(props: { readonly item: ClassifiableItem; readonly commands: TaxCommands; readonly read: ReadClassification; readonly id: string }) {
+  const { item, commands, read, id } = props;
+  return (
+    <>
+      <p>
+        {`${taxCategoryText(read.classification.taxCategory)} · ${treatmentText(read.classification.treatment)} · ${reviewStateText(read.classification.reviewState)}`}
+      </p>
+      {read.classification.supersededBy === null && (
+        <div className="flex flex-col gap-3">
+          {read.classification.reviewState === 'NEEDS_REVIEW' && <ConfirmClassification commands={commands} read={read} id={id} />}
+          <AdvisorConfirmClassification commands={commands} read={read} id={id} />
+          {read.classification.reviewState !== 'NEEDS_REVIEW' && <MarkNeedsReview commands={commands} read={read} id={id} />}
+        </div>
+      )}
+      {usesApiOnlyFields(read.classification) ? (
+        <p className="text-muted">{API_ONLY_TEXT}</p>
+      ) : (
+        <CreateForm item={item} commands={commands} previous={read.classification} id={id} />
+      )}
+    </>
   );
 }
 
@@ -277,6 +289,8 @@ function CreateForm(props: {
       commands.settle();
     },
   });
+  // §47.3 rule 1: the changed inputs of the open form are the page's draft.
+  useDraftOf(draft, { answered: command.answered, active: open });
   const change = (patch: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...patch }));
     command.changed();
