@@ -35,7 +35,7 @@ import {
   voidStatement,
 } from '../../api/weg-statements';
 import { berlinToday } from '../../financing/figure-params';
-import { navigate } from '../../navigation';
+import { navigate, navigateAfterSave } from '../../navigation';
 import { realmKey } from '../../query';
 import { AREAS, areaPath, newWegPath, propertyPath, transactionPath, wegEntryPath, wegPath, type WegTab } from '../../routing';
 import { chooseMembership, membershipSearch, readMembershipParam } from '../../weg/membership-choice';
@@ -139,7 +139,7 @@ export function WegArea(
         create={(body, key) => createWeg(props.client, body, key)}
         onCreated={(weg) => {
           settle();
-          navigate(hrefs.weg(weg.wegId));
+          navigateAfterSave(hrefs.weg(weg.wegId));
         }}
         listHref={listHref()}
         {...(props.newKey === undefined ? {} : { newKey: props.newKey })}
@@ -271,7 +271,7 @@ function WegPage(
         };
         if (props.wegTab === 'jahresabrechnung') {
           const openStatement = (s: { readonly membershipId: string; readonly statementId: string }) =>
-            navigate(props.hrefs.statement(props.wegId, s.membershipId, s.statementId));
+            navigateAfterSave(props.hrefs.statement(props.wegId, s.membershipId, s.statementId));
           if (props.wegEntryId !== undefined) {
             const statementId = props.wegEntryId;
             return (
@@ -312,7 +312,7 @@ function WegPage(
           );
         }
         const openAssessment = (a: { readonly membershipId: string; readonly assessmentId: string }) =>
-          navigate(props.hrefs.assessment(props.wegId, a.membershipId, a.assessmentId));
+          navigateAfterSave(props.hrefs.assessment(props.wegId, a.membershipId, a.assessmentId));
         if (props.wegEntryId !== undefined) {
           const assessmentId = props.wegEntryId;
           return (

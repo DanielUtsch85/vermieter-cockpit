@@ -10,6 +10,7 @@ import { inputClass } from '../forms/input-class';
 import { ReasonField, VoidAction, type VoidLabels } from '../forms/command-parts';
 import { CommandRefusal, useIntentCommand } from '../forms/form-parts';
 import { financingRefusalText } from './financing-labels';
+import { useDraftOf } from '../forms/draft-guard';
 
 /**
  * The tax confirmation of an allocation set (Issue #409, step F4; api-design.md §41 amendment of 2026-12-23, rule 6;
@@ -151,6 +152,8 @@ function ConfirmForm(props: TaxConfirmationProps & { readonly nameOf: (partyId: 
       props.onSettled();
     },
   });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf({ reason, advisor }, { answered: command.answered, active: open });
   const trimmed = reason.trim();
   const body: CreateTaxConfirmationInputDto = advisor === '' ? { reason: trimmed } : { reason: trimmed, advisorPartyId: advisor };
   const choosable = props.parties.filter((p) => p.status === 'ACTIVE');

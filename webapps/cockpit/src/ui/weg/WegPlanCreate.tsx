@@ -22,6 +22,7 @@ import { buttonClass, secondaryButtonClass } from '../states';
 import { inputClass } from '../forms/input-class';
 import { COST_LINE_PROBLEM_TEXTS, dayText, groupText, PLAN_NOT_AMENDED_TEXT, PLAN_PROBLEM_TEXTS, wegRefusalText, yearPeriodText } from './weg-labels';
 import type { WegHrefs } from './WegLinks';
+import { useDraftOf } from '../forms/draft-guard';
 
 type Control = 'year' | 'from' | 'resolution' | 'due' | PlanAmount | 'lines' | 'sources' | 'notes';
 
@@ -95,6 +96,8 @@ export function PlanCreateForm(props: {
   const [tried, setTried] = useState(false);
   const step = useConfirmStep<'plan'>();
   const command = useIntentCommand({ run: props.create, newKey: props.newKey, onDone: props.onDone, onRefused: step.close });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: command.answered });
   const checked = checkCreatePlan(form);
   const server = boundFieldErrors(command.refusal?.error, SERVER_FIELDS);
   const problems = (control: Control) =>

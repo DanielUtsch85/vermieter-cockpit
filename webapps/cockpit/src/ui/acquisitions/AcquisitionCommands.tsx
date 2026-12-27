@@ -12,6 +12,7 @@ import { inputClass } from '../forms/input-class';
 import { acquisitionRefusalText, dayText, problemText, type RefusalNames } from './acquisition-labels';
 import { partyText, type AcquisitionNames } from './names';
 import { RefusalList, type OwnershipHrefs } from './OwnershipParts';
+import { useDraftOf } from '../forms/draft-guard';
 
 /**
  * The commands of the tab „Überblick“ (acquisition.md amendment of 2026-12-25, VC-X-128 rules 4 and 10): „Übergang
@@ -65,6 +66,8 @@ function EvidencePanel(props: {
       props.onSettled();
     },
   });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: command.answered, active: open });
   const checked = transfer ? checkTransfer(form) : checkAlign(form);
   const problems = (key: 'date' | 'sources' | 'notes') =>
     tried && !checked.ok

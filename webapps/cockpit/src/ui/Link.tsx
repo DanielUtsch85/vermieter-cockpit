@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { onLinkClick } from '../navigation';
+import { onLinkClick, onReloadLinkClick } from '../navigation';
 
 /**
  * The one text link of the cockpit (ui-guide.md §4.3; Issue #353 des Projektinhabers, 2026-11-12, point 10). A plain
@@ -31,7 +31,7 @@ export function Link(props: {
       title={props.title}
       aria-label={props['aria-label']}
       rel={props.rel}
-      onClick={props.reload === true ? undefined : (event) => onLinkClick(event, href)}
+      onClick={props.reload === true ? (event) => onReloadLinkClick(event, href) : (event) => onLinkClick(event, href)}
     >
       {props.children}
     </a>

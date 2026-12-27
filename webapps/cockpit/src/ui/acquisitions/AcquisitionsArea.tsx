@@ -38,7 +38,7 @@ import { listPropertyReferences } from '../../api/transactions';
 import { dayBefore } from '../../erwerbe/acquisition-draft';
 import { readAcquisitionListParams, toAcquisitionApiQuery, toAcquisitionSearch, type AcquisitionListParams } from '../../erwerbe/acquisition-list-params';
 import { berlinToday } from '../../financing/figure-params';
-import { navigate } from '../../navigation';
+import { navigate, navigateAfterSave } from '../../navigation';
 import { realmKey } from '../../query';
 import { acquisitionPath, AREAS, areaPath, loanPath, newAcquisitionPath, ownershipPath, transactionPath, type AcquisitionTab } from '../../routing';
 import { PageTitle } from '../PageTitle';
@@ -123,7 +123,7 @@ export function AcquisitionsArea(
         create={(body, key) => createAcquisition(props.client, body, key)}
         onCreated={(acquisition) => {
           settle();
-          navigate(acquisitionPath(props.realmId, acquisition.acquisitionId));
+          navigateAfterSave(acquisitionPath(props.realmId, acquisition.acquisitionId));
         }}
         createParty={(body, key) => createParty(props.client, body, key)}
         onPartyCreated={() => void queryClient.invalidateQueries({ queryKey: transactionKeys.parties(props.realmId, props.epoch) })}

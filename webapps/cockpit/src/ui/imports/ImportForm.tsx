@@ -19,6 +19,7 @@ import { buttonClass, ErrorState, isRetryable, Notice, secondaryButtonClass } fr
 import { TechnicalDetails } from '../technical';
 import { importRefusalText } from './import-labels';
 import { ImportSteps } from './ImportSteps';
+import { useDraft, useDraftOf } from '../forms/draft-guard';
 
 type Stage =
   | { readonly kind: 'idle' }
@@ -48,6 +49,9 @@ export function ImportForm(props: {
   const [encoding, setEncoding] = useState<ImportEncoding>('utf-8');
   const [file, setFile] = useState<File | undefined>(undefined);
   const [stage, setStage] = useState<Stage>({ kind: 'idle' });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs, or its request on the way, are the page's draft.
+  useDraftOf({ accountId, presetName, encoding, file });
+  useDraft(stage.kind === 'sending');
   const inFlight = useRef(false);
   const mounted = useRef(true);
   const problem = useRef<HTMLDivElement>(null);

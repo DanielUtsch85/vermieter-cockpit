@@ -15,6 +15,7 @@ import { transactionKeys } from '../transactions/TransactionsArea';
 import { accountStatusLabel } from '../transactions/labels';
 import { ACCOUNT_PROBLEM_TEXTS, accountRefusalText } from './setup-labels';
 import { SETUP_LABELS } from './setup-links';
+import { useDraft, useDraftOf } from '../forms/draft-guard';
 
 /** The inputs a server's field error is bound to (`details.fields`, api-design.md §29.2); the rest stays in the summary. */
 const FIELDS = { accountType: 'konto-art', displayName: 'konto-name', iban: 'konto-iban' } as const;
@@ -138,6 +139,9 @@ function AccountForm(props: {
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
   const [refusal, setRefusal] = useState<{ readonly error: unknown; readonly retry: boolean } | undefined>(undefined);
+  // mre-integration.md §47.3 rule 1: the form's changed inputs, or its request on the way, are the page's draft.
+  useDraftOf({ accountType, displayName, iban });
+  useDraft(sending);
   const intent = useRef<Intent | undefined>(undefined);
   const inFlight = useRef(false);
   const mounted = useRef(true);

@@ -76,6 +76,8 @@ describe('empty choices say what is missing and link to where it comes from', ()
     expect(link.getAttribute('href')).toBe(OBJEKTE);
     expectMreLink(hint);
     fireEvent.click(link, { button: 0 });
+    // The changed reference type is a draft: the Rückfrage first (mre-integration.md §47.3 rule 2).
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Entwurf verwerfen?' })).getByRole('button', { name: 'Verwerfen' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Objekte verknüpfen' })).toBeTruthy();
   });
 

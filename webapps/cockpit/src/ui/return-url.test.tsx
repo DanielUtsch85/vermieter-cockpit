@@ -118,9 +118,10 @@ describe('the way back after an expired session (#319 question 5, check 12)', ()
     await screen.findByText('Liste alt');
     const before = backend.state.lists.length;
     await expireOnNextRequest(backend, queryClient);
-    // The sign-in page takes the content's place; the URL stays as it was, nothing of the list is shown.
+    // The sign-in lies over the page (mre-integration.md §47.3 rule 5); the URL stays as it was, nothing of the list is
+    // visible: the page is hidden under it.
     expect(here()).toBe(DEEP);
-    expect(screen.queryByText('Liste alt')).toBeNull();
+    expect(screen.getByText('Liste alt').closest('[hidden]')).not.toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Hauptnavigation' })).toBeNull();
     signInAgain();
     await screen.findByText('Liste neu');

@@ -12,6 +12,7 @@ import { dayText, END_PROBLEM_TEXTS, MEMBERSHIP_AMEND_PROBLEM_TEXTS, NOT_AMENDAB
 import { WegRefusalLinks, type WegHrefs } from './WegLinks';
 import { PanelButtons, SourcesAndNotes, untilText, type MembershipCommands } from './WegMemberships';
 import { unitText, type WegNames } from './names';
+import { useDraftOf } from '../forms/draft-guard';
 
 /**
  * The commands of one membership (weg.md amendment of 2026-12-24, VC-X-127 rule 4): „Korrigieren“ (Quellen and Notizen
@@ -98,6 +99,8 @@ function AmendPanel(props: {
   const [nothing, setNothing] = useState(false);
   const step = useConfirmStep<'amend'>();
   const command = useF4Command<'amend'>({ onSettled: props.onSettled, onAnswer: step.close, onChanged: props.onClose });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: command.stage.kind === 'done' ? command.stage : undefined });
   const checked = checkAmendMembership(membership, form);
   const server = boundFieldErrors(command.stage.kind === 'refused' ? command.stage.error : undefined, AMEND_SERVER);
   const problems = (control: string) =>
@@ -184,6 +187,8 @@ function EndPanel(props: {
   const [tried, setTried] = useState(false);
   const step = useConfirmStep<'end'>();
   const command = useF4Command<'end'>({ onSettled: props.onSettled, onAnswer: step.close, onChanged: props.onClose, onRefused: props.onRefused });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(until, { answered: command.stage.kind === 'done' ? command.stage : undefined });
   const checked = checkEndMembership(until);
   const server = boundFieldErrors(command.stage.kind === 'refused' ? command.stage.error : undefined, { validUntil: 'until' });
   return (

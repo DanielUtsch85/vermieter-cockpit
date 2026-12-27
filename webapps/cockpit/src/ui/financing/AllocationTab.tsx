@@ -21,6 +21,7 @@ import { laterIdOf } from './later-id';
 import { boundFieldErrors, CommandRefusal, DataRow, FormField, OptionalText, TextList, useIntentCommand } from '../forms/form-parts';
 import type { ReviewIntent } from './LettingEndedReviews';
 import { pickerNote, propertyNameIn, propertyText } from './names';
+import { useDraftOf } from '../forms/draft-guard';
 
 type Control = 'validFrom' | 'rows' | 'outside' | 'evidence' | 'notes';
 
@@ -285,6 +286,8 @@ function AllocationFormView(props: {
     },
     onRefused: step.close,
   });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: command.answered });
   const checked = checkAllocation(form);
   const server = boundFieldErrors(command.refusal?.error, SERVER_FIELDS);
   const problems = (control: Control) =>

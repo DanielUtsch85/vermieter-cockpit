@@ -6,6 +6,7 @@ import { Link } from '../Link';
 import { useCommand, type CommandStage } from './use-command';
 import { buttonClass, ErrorState, isRetryable, Notice, secondaryButtonClass } from '../states';
 import { inputClass } from './input-class';
+import { useDraftOf } from './draft-guard';
 
 /**
  * The pattern every command of step F4 shares (Issue #409; api-design.md §41 amendment of 2026-12-23, rule 1): the form in
@@ -222,6 +223,8 @@ export function VoidAction(props: {
       setTried(false);
     },
   });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(reason, { answered: command.stage.kind === 'done' ? command.stage : undefined, active: open });
   const { stage } = command;
   const answer = (
     <CommandAnswer

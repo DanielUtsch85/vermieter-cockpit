@@ -17,6 +17,7 @@ import { CorrectionRefusal, ReversalResult } from './CorrectionResult';
 import { statusLabel } from './labels';
 import { Field } from './SplitRows';
 import { inputClass } from '../forms/input-class';
+import { useDraft, useDraftOf } from '../forms/draft-guard';
 
 /** What was sent: „Erneut senden“ sends exactly this again, body, `If-Match` and key (ui-guide.md §7.3, §11). */
 interface Sent {
@@ -66,6 +67,9 @@ export function ReverseForm(props: ReverseFormProps) {
   const [sending, setSending] = useState(false);
   const [refusal, setRefusal] = useState<Refusal | undefined>(undefined);
   const [result, setResult] = useState<ReversalResultDto | undefined>(undefined);
+  // mre-integration.md §47.3 rule 1: the form's changed inputs, or its request on the way, are the page's draft.
+  useDraftOf(reason, { answered: result, active: open && result === undefined });
+  useDraft(sending);
   const step = useConfirmStep<'reverse'>();
   const intent = useRef<CorrectionIntent | undefined>(undefined);
   const inFlight = useRef(false);

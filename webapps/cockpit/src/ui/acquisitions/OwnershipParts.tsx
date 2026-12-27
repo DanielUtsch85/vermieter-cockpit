@@ -11,6 +11,7 @@ import { buttonClass, Notice, secondaryButtonClass } from '../states';
 import { inputClass } from '../forms/input-class';
 import { acquisitionRefusalText, dayText, ownershipStatusLabel, problemText, refusalLines, refusalOwnershipIds, type RefusalNames } from './acquisition-labels';
 import { allParties, partyText, type AcquisitionNames } from './names';
+import { useDraftOf } from '../forms/draft-guard';
 
 /**
  * The parts the tab „Eigentum“ and the ownership page share (acquisition.md amendment of 2026-12-25, VC-X-128 rules 5,
@@ -168,6 +169,8 @@ function CloseAction(props: {
   const [tried, setTried] = useState(false);
   const step = useConfirmStep<'close'>();
   const command = useF4Command<'close'>({ onSettled: props.onSettled, onAnswer: step.close, onChanged: () => setOpen(false) });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(day, { answered: command.stage.kind === 'done' ? command.stage : undefined, active: open });
   const checked = checkClose(day);
   const id = `zeile-${props.row.ownershipId}-beenden`;
   const answer = <CommandAnswer stage={command.stage} what="Nicht beendet" refusalText={acquisitionRefusalText} onReload={props.onSettled} />;
@@ -266,6 +269,8 @@ export function ChangePanel(props: {
       else setUnchanged(true);
     },
   });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf({ close, create, reason }, { answered: command.answered });
   const checked = checkChange({ close, create, reason }, props.effectiveDate, props.acquisitionId);
   const problems: readonly OwnershipProblem[] = tried && !checked.ok ? checked.problems : [];
   const edit = (next: () => void) => {

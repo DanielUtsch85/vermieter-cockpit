@@ -20,6 +20,7 @@ import {
   suggestOctober,
   type,
   useDurchstich,
+  discardDraft,
 } from './walk.test-support';
 import { TERM_OCT } from './fake-backend.test-support';
 import { findSaved } from '../ui/technical.test-support';
@@ -201,6 +202,8 @@ describe('heading order on every page of the walk (Issue #353 des Projektinhaber
     click('Abbrechen');
 
     await go(ABGLEICH);
+    // The refused or open form keeps its draft (mre-integration.md §47.3 edge case 5): the Rückfrage, then „Verwerfen“.
+    await discardDraft();
     await suggestOctober();
     await screen.findByText('1 neuer Vorschlag für 2026-10 bis 2026-10.');
     await expectOutline('rent list', 'Abgleich');

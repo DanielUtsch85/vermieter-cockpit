@@ -25,6 +25,7 @@ import { inputClass } from '../forms/input-class';
 import { problemText } from './acquisition-labels';
 import { costCategoryText, costRefusalText, dayText, moneyText } from './cost-labels';
 import { allParties, partyText, type AcquisitionNames } from './names';
+import { useDraftOf } from '../forms/draft-guard';
 
 /**
  * „Kosten erfassen“ and „Zahlung verknüpfen“ (acquisition.md amendment of 2026-12-25, VC-X-128 rules 7 and 10, decided
@@ -129,6 +130,8 @@ export function CostCreatePanel(props: {
       props.onSettled();
     },
   });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: command.answered, active: open });
   if (!open) return <Opener id="kosten-erfassen" label="Kosten erfassen" onOpen={() => setOpen(true)} />;
   const checked = checkCost(form, props.acquisition.purchasePrice.currency);
   const server = boundFieldErrors(command.refusal?.error, COST_SERVER);
@@ -270,6 +273,8 @@ export function PaymentLinkPanel(props: {
       props.onSettled();
     },
   });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf({ range, form }, { answered: command.answered, active: open });
   if (!open) return <Opener id="zahlung-verknuepfen" label="Zahlung verknüpfen" onOpen={() => setOpen(true)} />;
   const checked = checkPayment(form, props.acquisition.purchasePrice.currency);
   const problems = (keys: readonly PaymentProblem[]) =>

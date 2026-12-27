@@ -23,6 +23,7 @@ import { buttonClass, Notice, secondaryButtonClass } from '../states';
 import { inputClass } from '../forms/input-class';
 import { AMEND_PROBLEM_TEXTS, CLOSE_PROBLEM_TEXTS, dayText, depositClosingReasonText, depositRefusalText } from './deposit-labels';
 import { accountName, depositAccounts, tenantText, type DepositNames } from './names';
+import { useDraftOf } from '../forms/draft-guard';
 
 /**
  * The deposit's commands (api-design.md §47 amendment of 2026-12-23, VC-X-125 rule 5) in the pattern of step F4: the form in
@@ -160,6 +161,8 @@ function AmendPanel(props: {
   const [nothing, setNothing] = useState(false);
   const step = useConfirmStep<'amend'>();
   const command = useF4Command<'amend'>({ onSettled: props.onSettled, onAnswer: step.close, onChanged: props.onClose });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: command.stage.kind === 'done' ? command.stage : undefined });
   const checked = checkAmendDeposit(deposit, form);
   const notesOnly = deposit.status === 'CLOSED';
   const set = <K extends keyof AmendDepositForm>(key: K, value: AmendDepositForm[K]) => {
@@ -330,6 +333,8 @@ function ClosePanel(props: {
   const [tried, setTried] = useState(false);
   const step = useConfirmStep<'close'>();
   const command = useF4Command<'close'>({ onSettled: props.onSettled, onAnswer: step.close, onChanged: props.onClose });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: command.stage.kind === 'done' ? command.stage : undefined });
   const checked = checkCloseDeposit(form);
   const set = <K extends keyof CloseDepositForm>(key: K, value: CloseDepositForm[K]) => setForm((current) => ({ ...current, [key]: value }));
   const server = boundFieldErrors(command.stage.kind === 'refused' ? command.stage.error : undefined, CLOSE_SERVER);

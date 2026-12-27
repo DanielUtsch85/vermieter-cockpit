@@ -15,6 +15,7 @@ import { inputClass } from '../forms/input-class';
 import { acquisitionRefusalText, completenessText, dayText, problemText, type RefusalNames } from './acquisition-labels';
 import { activeParties, partyText, propertyText, type AcquisitionNames } from './names';
 import { ChangePanel, OwnershipTable, RefusalList, RowActions, type OwnershipHrefs, type RowCommands } from './OwnershipParts';
+import { useDraftOf } from '../forms/draft-guard';
 
 /** The page's own parameters: `?stichtag=YYYY-MM-DD` (default today) and `?seite=` of the history (rule 6). */
 export function readOwnershipParams(search: string, today: string): { readonly stichtag: string; readonly page: number } {
@@ -185,6 +186,8 @@ function CreatePanel(props: {
       props.onClose();
     },
   });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: command.answered });
   const checked = checkOwnership(form, props.propertyReferenceId);
   const set = <K extends keyof OwnershipForm>(key: K, value: string) => {
     command.changed();

@@ -29,6 +29,7 @@ import { inputClass } from '../forms/input-class';
 import { dayText, wegRefusalText } from './weg-labels';
 import { instalmentCodeText, PURPOSE_NOTE, purposeText, USES_NOTE } from './weg-statement-labels';
 import { StatementInput } from './WegStatementLines';
+import { useDraftOf } from '../forms/draft-guard';
 
 const PROBLEM_TEXTS: Readonly<Record<AssessmentProblemCode, string>> = {
   MISSING: 'Pflichtangabe.',
@@ -103,6 +104,8 @@ export function AssessmentFormPanel(props: {
     onRefused: step.close,
   });
   const amend = useF4Command<'send'>({ onSettled: props.onSettled, onAnswer: step.close, onChanged: props.onClose });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: amend.stage.kind === 'done' ? amend.stage : intent.answered });
   const created = mode.kind === 'create' ? checkCreateAssessment(form) : undefined;
   const amended = mode.kind === 'amend' ? checkAmendAssessment(form) : undefined;
   const checked = created ?? amended;
@@ -308,6 +311,8 @@ export function UsesFormPanel(props: {
   const [tried, setTried] = useState(false);
   const step = useConfirmStep<'uses'>();
   const command = useF4Command<'uses'>({ onSettled: props.onSettled, onAnswer: step.close, onChanged: props.onClose });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(uses, { answered: command.stage.kind === 'done' ? command.stage : undefined });
   const checked = checkUses(uses);
   const server = boundFieldErrors(command.stage.kind === 'refused' ? command.stage.error : undefined, SERVER_FIELDS);
   const problems = (at: string) => (tried && !checked.ok ? checked.problems.filter((p) => p.at === at).map((p) => PROBLEM_TEXTS[p.code]) : []);

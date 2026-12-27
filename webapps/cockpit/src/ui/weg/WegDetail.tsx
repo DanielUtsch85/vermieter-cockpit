@@ -18,6 +18,7 @@ import { conflictReason, financialYearText, NO_MEMBERSHIP_TEXT, wegRefusalText, 
 import { WEG_SERVER_FIELDS, WegFields, wegProblemsOf } from './WegCreate';
 import { WegRefusalLinks, type WegHrefs } from './WegLinks';
 import { isHouse, partyText, unitText, type WegNames } from './names';
+import { useDraftOf } from '../forms/draft-guard';
 
 const TAB_LABELS: Readonly<Record<WegTab, string>> = {
   mitgliedschaften: 'Mitgliedschaften',
@@ -228,6 +229,8 @@ function AmendPanel(props: {
   const [nothing, setNothing] = useState(false);
   const step = useConfirmStep<'amend'>();
   const command = useF4Command<'amend'>({ onSettled: props.onSettled, onAnswer: step.close, onChanged: props.onClose });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(form, { answered: command.stage.kind === 'done' ? command.stage : undefined });
   const checked = checkAmendWeg(weg, form);
   const refused = command.stage.kind === 'refused' ? command.stage.error : undefined;
   const set = <K extends keyof WegForm>(key: K, value: WegForm[K]) => {

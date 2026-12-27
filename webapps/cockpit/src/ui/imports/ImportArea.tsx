@@ -11,7 +11,7 @@ import {
 } from '../../api/imports';
 import { listFinancialAccounts } from '../../api/transactions';
 import { formatTimestamp } from '../../format/dates';
-import { navigate } from '../../navigation';
+import { navigate, navigateAfterSave } from '../../navigation';
 import { realmKey } from '../../query';
 import { AREAS, areaPath, importBatchPath } from '../../routing';
 import { Link } from '../Link';
@@ -70,7 +70,7 @@ export function ImportArea(props: {
     queryClient.setQueryData(importKeys.batch(props.realmId, props.epoch, batch.importBatchId), batch);
     void queryClient.invalidateQueries({ queryKey: transactionKeys.all(props.realmId, props.epoch) });
     void queryClient.invalidateQueries({ queryKey: importKeys.historyAll(props.realmId, props.epoch) });
-    navigate(importBatchPath(props.realmId, batch.importBatchId));
+    navigateAfterSave(importBatchPath(props.realmId, batch.importBatchId));
   };
   const here = importArea === undefined ? '' : areaPath(props.realmId, importArea);
   return (

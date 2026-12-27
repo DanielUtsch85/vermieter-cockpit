@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { loanPath } from '../routing';
 import { PROPERTY, REALM_A, REALM_B } from '../transactions/fixtures.test-support';
 import { BANK_NAME, BORROWER_NAME, FOREIGN_BANK_NAME, INACTIVE_NAME } from './fake-financing.test-support';
-import { click, go, openApp, requests, settle, type, useDurchstich } from './walk.test-support';
+import { click, discardDraft, go, openApp, requests, settle, type, useDurchstich } from './walk.test-support';
 
 /**
  * Finanzierung, step F1 (Issue #409; ui-guide.md §6.8) through the whole cockpit: from the navigation to a Loan with
@@ -231,6 +231,8 @@ describe('the refusals of the routes reach the right input (real schemas and rea
     click('Periode jetzt anhängen');
     expect((await screen.findByRole('alert')).textContent).toContain('Die Periode beginnt vor dem Schuldbeginn des Darlehens (01.02.2026).');
     fireEvent.click(screen.getByRole('link', { name: 'Zuordnung' }));
+    // The refused or open form keeps its draft (mre-integration.md §47.3 edge case 5): the Rückfrage, then „Verwerfen“.
+    await discardDraft();
     await screen.findByRole('form', { name: 'Zuordnung anhängen' });
     type(label('Gültig ab'), '2026-02-01');
     type(label('Objekt 1'), PROPERTY);

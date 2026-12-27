@@ -28,6 +28,7 @@ import { WegFlags } from './WegFlags';
 import type { WegHrefs } from './WegLinks';
 import { AMOUNT_LABELS, StatementFormPanel } from './WegStatementForm';
 import { periodText, PeakText, type StatementReads } from './WegStatements';
+import { useDraftOf } from '../forms/draft-guard';
 
 export interface StatementCommands {
   readonly create: (membershipId: string, body: WegAnnualStatementInputDto, key: string) => Promise<WegAnnualStatementDto>;
@@ -359,6 +360,8 @@ function ConfirmAction(props: Parameters<typeof Body>[0] & { readonly other: { r
       if (typeof id === 'string') setExisting(id);
     },
   });
+  // mre-integration.md §47.3 rule 1: the form's changed inputs are the page's draft.
+  useDraftOf(supersede, { answered: command.stage.kind === 'done' ? command.stage : undefined });
   const candidate = props.other?.id ?? existing;
   const candidateText =
     props.other === undefined
