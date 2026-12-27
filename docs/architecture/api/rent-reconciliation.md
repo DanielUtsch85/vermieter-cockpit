@@ -268,6 +268,8 @@ Decision P4-D5 of `docs/development/phase-4-plan.md`, BR-RENT-006/007. Two deriv
 
 ## 37.3 Suggestions: suggest, confirm, reject (VC-4-03, implemented: migration 0031)
 
+**Amendment decided (VC-X-136, Entscheidung des Projektinhabers, 2026-12-27):** a late rent and the month in the purpose text, [§37.14](#3714-a-late-rent-and-the-month-in-the-purpose-text-vc-x-136-decided-migration-for-the-hint-column).
+
 Decisions P4-D4 and P4-D5 of `docs/development/phase-4-plan.md`, BR-RENT-004. A suggestion is a stored `SUGGESTED` reconciliation: it never counts, never consumes cash and never changes MRE. A human confirms or rejects it. Confirmation runs the checks of §37.1 again, so a stale suggestion can never confirm wrong cash.
 
 - **Domain owner and authorization:** as §37.1.
@@ -845,6 +847,8 @@ As specified above, with open questions 2–4 read as their proposals until the 
 
 
 ## 37.8 The month overview: every rent term of a month with its open amount (#440, VC-X-86, implemented: no migration)
+
+**Amendment decided (VC-X-137, Entscheidung des Projektinhabers, 2026-12-27):** a returned rent and its hint, [§37.15](#3715-a-returned-rent-the-hint-miete-zurückgebucht-zuordnung-prüfen-vc-x-137-decided-migration-for-the-acknowledgement).
 
 **Status:** **implemented in #447** (VC-X-86), backend and cockpit in one pull request; see "As implemented (VC-X-86)" at the end of this section. One read, no write, no migration, no new MRE call. The nine open questions were decided by the owner on 2026-12-10, eight as proposed and question 5 (the order) changed; see "Decisions (Entscheidung des Projektinhabers, 2026-12-10)". The rules below are the decided rules, with the order and the counter as written there.
 
@@ -2765,6 +2769,144 @@ Code PR (3): the Cockpit. No backend change but the client types (`client-contra
 14. **Tests:** client (`api/mre-tenant-lease.test.ts`), the counter (`api/open-tasks.test.ts`, and on the overview with the stateful fake in `durchstich-offene-aufgaben.test.tsx`: hidden at zero, one links the Tenant, two the list, a failed read shown), the pure preview (`rent/lease-change.test.ts`), and the components (`ui/tenants/lease-editor.test.tsx`: each dialog, the counts, the terms one by one, the `ConfirmStep`, `412` and „Neu laden“, the drift `Notice`, refusals with the same key for a retry, the termination sentence, an incomplete lease, „Geprüft“ with its `409`, and no name in any DE request). Mutations run, each red: the preview's range without its first month, a new key on every send, `409 NEWER_DRIFT` not read, the overview never linking the single Tenant, any `ETag` accepted, the termination sentence dropped, a `412` not read as a conflict, the drift `Notice` not kept, and the match taken from `reconciliationCount`; after the review of #508: `disabled={false}` put back (red), the `leaseTypeId` row dropped (red), the property left out of the line text (red); the send's own guard removed alone stays green, because the disabled button already stops the send (a second guard, kept on purpose).
 
 ---
+
+## 37.14 A late rent and the month in the purpose text (VC-X-136, decided: migration for the hint column)
+
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-27, below): questions 1–5 as proposed. Question 4 takes the column `suggestion_hint` (a migration, the next free number at implementation) and `olderOpenTerm` in the DTO; the owner gave the go for the ui-guide line, which the code PR adds. Start go for the code PR after this spec is merged. Reported in #615.
+
+**What it amends:** §37.3, step 3 ("The month in the purpose text", "`confidence`"). **Unchanged guarantees:** a suggestion is never authoritative and needs the user's confirm (§37.3); only exact amounts; the pairs already handled; the neighbouring months only for the uniqueness check, with one exception: rule 1 may suggest the term of the month before `from` when the purpose text names exactly that month (below); the walk in order from an anchor; Realm isolation; nothing is written to MRE by a suggestion.
+
+**The decided basis (verbatim):** „B2. #615 Mietabgleich. Vorgaben: Nennt der Verwendungszweck genau einen offenen Monat, gewinnt er, auch außerhalb des Fensters. Widerspricht der Text allen Treffern: kein Vorschlag. Nennt der Text keinen Monat und ist beim selben Mieter ein älterer Monat offen: höchstens MEDIUM mit Hinweis. Kein Bezug auf § 366 BGB in Texten oder Doku. Offene Fragen: welche Monatsschreibweisen erkannt werden, Verhalten bei zwei genannten Monaten.“ (Anweisung des Projektinhabers, 2026-12-26)
+
+**Reproduced (Grundsatz 1):** `services/de-backend/src/domains/rent-reconciliation/suggestion-late-payer.test.ts`, with `suggestPairs` directly. One Tenant with a known IBAN, January and February 2027 each open with 800.00 €, one payment of 800.00 € on 2 February 2027:
+
+| Purpose text | Today | Expected |
+|---|---|---|
+| empty | February, `HIGH` | February, at most `MEDIUM`, with a hint (January is open) |
+| „Miete Januar 2027“ | February, `HIGH` | January |
+
+The two expected rows are `it.fails` in that file: they pass while the wrong answer lasts. The code PR turns them into `it`.
+
+**As the code stands** (main `8f15712`, `domains/rent-reconciliation/suggestion.ts`):
+
+- A pair fits only inside the term's booking window (`bookingWindow`: the 15th of the month before to the last day of the month). For a payment on 2 February the January term is outside, so it is never a fit.
+- The month of the text is applied after the fits are built, and only to them (`kept.length === 0 … continue`). A text that names a month outside every fit's month is therefore ignored, and the other fits stand.
+- `confidence` is `HIGH` for every history fit, whatever else is open for the Tenant.
+
+**The rule (proposal):**
+
+1. **One named open month wins.** If the purpose text names exactly one month M (`monthsInText`, question 1), and the Transaction's available rent cash equals the open amount of a term of month M of a Tenant with whom the Transaction could fit by amount, the candidate's only fit is that term, also when the booking date lies outside M's booking window. "With whom it could fit" means a Tenant the Transaction fits by amount in some term of the run, or a history fit for its IBAN (question 3). Its `suggestionReason` is `EXACT_AMOUNT_PURPOSE_MONTH`; `confidence` as §37.3. Then the uniqueness check runs as today, so two candidates naming the same month still suggest nothing.
+2. **A text against every fit: no suggestion.** If the text names one or more months, and none of them is the month of a fit or an open term reachable by rule 1, the candidate gets no suggestion at all (today its fits stand). Its edges still block in the graph, so it does not make another pair unique.
+3. **No month named, an older month open: at most `MEDIUM`, with a hint.** If the text names no month and the suggested term's Tenant has an open term (open amount > 0) of an earlier month, inside the run or the month before `from` (question 5), the suggestion's `confidence` is `MEDIUM` even for a history fit, and it carries the hint `OLDER_TERM_OPEN` with that month (question 4). The walk in order is unchanged: it starts only where the month before is done, so this applies to it only for months further back.
+4. **No legal reference** in a text, a code or this document about which debt a payment settles.
+5. **The months read** stay those of §37.3 unless question 1 decides otherwise.
+
+**Edge cases (proposal):**
+
+- The named month is settled (open ≤ 0) or handled for this pair: rule 1 does not apply; rule 2 applies (the text names no open month), so no suggestion.
+- The named month's term has a different open amount (a partial payment): no exact fit, so rule 2, no suggestion; the user matches by hand.
+- The named month lies after the booking window (a payment far ahead): rule 1 applies as well, within the range of question 5.
+- **The month before `from` named** (`inWindow: false`), the case of #615 in a run for February alone: rule 1 applies, and its term **is** suggested (the one exception to „never suggested“ of §37.3). Without it, a run for February would leave the January rent of #615 without a suggestion. The month after `to` named: no suggestion; the candidate blocks (question 5 keeps rule 1 to the window and the month before `from`).
+- Two Tenants with the same open amount for the named month: not unique, nothing suggested (as today).
+
+**Effect on existing clients and tests:** answers of `POST /rent-reconciliations/suggest` change in the three cases above. Existing tests in `suggestion.test.ts` that expect `HIGH` with an older open month, or a suggestion against the text, change explicitly (listed in the code PR). A stored `SUGGESTED` reconciliation is not rewritten.
+
+**Tests the implementation needs:** the two `it.fails` cases as `it`; rule 1 with the named month inside and outside the window, with history and without; rule 1 with two candidates naming the same month (nothing); rule 1 with the named month as the month before `from` (`inWindow: false`, suggested) and as the month after `to` (not suggested); rule 2 with a text naming a settled month, a month without a term, a neighbouring month; rule 3 with and without history, with the older month settled (no cap), with the hint's month; the walk unchanged (the existing #125 cases); the hint in the DTO, the database (if question 4 takes a column) and the cockpit text.
+
+**Mutations (each alone, each turns a test red):** rule 1 only inside the window (today); rule 2 back to "text ignored"; rule 3 without the cap; the hint dropped; rule 1 taking a month the text names twice as two months; the `inWindow` filter left as it is (the month before `from` not suggested).
+
+**Migration:** none, unless question 4 takes a column (then the next free number at implementation).
+
+**Release note:** „Nennt der Verwendungszweck einer Mietzahlung genau einen offenen Monat, schlägt DE diesen Monat vor, auch wenn die Zahlung erst im Folgemonat kam. Ist bei demselben Mieter ein älterer Monat offen, ist der Vorschlag höchstens „mittel“ und nennt diesen Monat.“
+
+**Open questions:**
+
+1. **Which spellings of a month are read?** **Proposal:** those of §37.3 (`MM.YYYY`, `MM/YYYY`, `YYYY-MM`, a German month name with a four-digit year), plus `MM.YY` and `MM/YY` with a two-digit year from 20 to 99 read as 20YY. A name without a year stays unread (first names), a full date stays unread (execution date). **Alternatives:** (a) unchanged; (b) also a German month name without a year, the year taken from the booking date (wrong around the year's end, and `Jan`, `August` are names).
+2. **Two months named.** **Proposal:** a text naming two or more months never picks one: if exactly one of them is the month of a fit (or an open term reachable by rule 1), that one is taken, as today's rule keeps the fits whose month is named; if more than one is, nothing is suggested for the candidate; if none, rule 2. **Alternatives:** (a) two named months always mean "no suggestion" (simpler; also drops „Miete Februar 2027, Nachzahlung Januar 2027“ where only one fits); (b) the earliest named open month wins.
+3. **Which Tenant rule 1 may reach.** **Proposal:** only a Tenant the Transaction already fits by amount in some term of the run, or whose IBAN history names the Transaction's IBAN. **Alternative:** any Tenant of the Realm with that open amount in month M (wider; more chances for a wrong Tenant).
+4. **How the hint is carried.** **Proposal:** a nullable column `suggestion_hint` on the reconciliation (code `OLDER_TERM_OPEN`) and `olderOpenTerm` (the term key) in the DTO; the cockpit shows „Beim selben Mieter ist ein älterer Monat offen: {Monat}.“ (a ui-guide line, which needs the owner's go). Needs a migration. **Alternative:** no stored hint; the cockpit derives it from the month overview (§37.8) on display (no migration, but the suggestion alone does not say why it is `MEDIUM`).
+5. **How far back an older month counts, and how far rule 1 reaches.** **Proposal:** the months of the run's window and the month before `from` (as the neighbouring months today), for both; rule 1 suggests the month before `from` (edge cases), the month after `to` never. **Alternative (c):** rule 1 only inside the run's window: then a run for February alone does not solve #615, only a run for January and February does. **Alternatives:** (a) twelve months back; (b) every open term of the Tenant (more reads from MRE).
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-27)
+
+„== #634 (B2, Monat im Verwendungszweck, VC-X-136): alle fünf wie vorgeschlagen ==
+1. Heutige Schreibweisen plus MM.YY und MM/YY; Monatsname ohne Jahr und volles Datum bleiben ungelesen.
+2. Zwei Monate: genau ein passender gilt; mehrere passende oder keiner: kein Vorschlag.
+3. Regel 1 erreicht nur einen Mieter, zu dem die Buchung im Lauf passt oder dessen IBAN-Historie passt.
+4. Spalte suggestion_hint mit Migration, olderOpenTerm im DTO. Go für die ui-guide-Zeile mit dem Text „Beim selben Mieter ist ein älterer Monat offen: {Monat}.“
+5. Fenster des Laufs plus der Monat davor.“
+
+Questions 1–5 as proposed. The ui-guide line with the text „Beim selben Mieter ist ein älterer Monat offen: {Monat}.“ is added by the code PR (the owner's go is above).
+
+---
+
+## 37.15 A returned rent: the hint „Miete zurückgebucht, Zuordnung prüfen“ (VC-X-137, decided: migration for the acknowledgement)
+
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-27, below): questions 1–5 as proposed. The hint is computed on read; only the acknowledgement „Zur Kenntnis genommen, Zuordnung bleibt“ is stored and audited (a migration, the next free number at implementation). The owner gave the go for the ui-guide line, which the code PR adds. Start go for the code PR after this spec is merged. Reported in #616. The number §37.15 follows §37.14 of the open spec PR for VC-X-136 (#634); if that one does not merge first, the numbers stay as they are.
+
+**What it amends:** §37.8 (the month overview) and §37.1's read of a reconciliation; the cockpit's rents month view (§37.9). **Unchanged guarantees:** a `CONFIRMED` reconciliation stays `CONFIRMED` until the user releases it (§37.1); nothing is released, rejected or changed automatically; nothing is written to or removed from MRE (§37.4, §37.5); the coverage, the open amount and the totals of §37.8 stay as they are; the cash book and the tax year already count the outflow and do not change; only `INFLOW` Transactions can be matched (`TRANSACTION_NOT_INFLOW`); Realm isolation.
+
+**The decided basis (verbatim):** „B3. #616 Rücklastschrift, erste Stufe: Hinweis „Miete zurückgebucht, Zuordnung prüfen“ mit Links auf Zuordnungen gleicher IBAN und Betrag. Keine automatische Freigabe, keine MRE-Änderung. Offene Frage: wann der Hinweis endet.“ (Anweisung des Projektinhabers, 2026-12-26)
+
+**Reproduced (Grundsatz 1):** `services/de-backend/src/rent-chargeback.e2e.test.ts`, wired as in `main.ts` against a fake MRE and PostgreSQL. A rent inflow of 800.00 € on 1 May 2027 is matched to May. Then an outflow of 800.00 € on 5 May 2027 in `RENT_BASE` is confirmed, with the same synthetic IBAN as the inflow (set on both before confirming, since a manual Transaction has none). Afterwards `GET /rent-reconciliations/months/2027-05` still answers May with `coverage: "MATCHED"`, `openAmount` 0.00, and no word of the return. The expected hint is `it.fails` in that file; the code PR turns it into `it`.
+
+**As the code stands** (main `80a327f`):
+
+- A reconciliation is created only for an `INFLOW` (`domains/rent-reconciliation/reconciliation.ts`, `TRANSACTION_NOT_INFLOW`). A confirmed `OUTFLOW` in a rent category touches no reconciliation, no coverage read and no suggestion.
+- The month overview (§37.8) sums `CONFIRMED` matches per term; it reads no outflow.
+
+**The rule (proposal):**
+
+1. **A returned rent** is a counted `OUTFLOW` Transaction (§37.1's "counted": `CONFIRMED` or `RECONCILED`, not a reversal) with at least one split in a rent category (P4-D3, the categories of rent cash).
+2. **Its candidate** is found in two steps (question 2):
+   - **matching inflows:** the Realm's counted `INFLOW` Transactions with at least one `CONFIRMED` reconciliation whose **amount equals the return's amount** (the Transactions' totals, `amount`, not their splits: a bank return reverses the whole transfer, whatever categories either side was split into), whose `counterparty_iban_raw` **equals the return's, both not null** (B3: „gleicher IBAN und Betrag“; a return or an inflow without IBAN has no candidate), and whose booking date lies at most 60 days before the return's;
+   - **the newest of them:** of the matching inflows only the one with the latest booking date before the return (then the larger id) is the candidate. A tenant who pays the same amount from the same IBAN every month has two or three matching inflows in 60 days, and the bank returns one transfer, almost always the last one; without this step the hint would also stand at every month before, which was not returned.
+   - All `CONFIRMED` reconciliations of that inflow carry the hint (one transfer matched to two months: both).
+3. **The hint:** each candidate reconciliation carries the hint `RENT_RETURNED` with the return's `transactionId` and booking date, as long as question 1 says it lasts. The hint changes nothing else: status, `matchedAmount`, coverage, open amount and MRE stay.
+4. **Where it shows (question 3):**
+   - in the month overview (§37.8) per term: `returnHints`, a list of `{ reconciliationId, returnTransactionId, returnBookingDate }`, empty when there is none;
+   - in the reconciliation read (§37.1) as `returnHint` (null or the same object);
+   - in the cockpit's month view (§37.9) on the term: „Miete zurückgebucht, Zuordnung prüfen“, with a link to each candidate reconciliation and to the return. A new ui-guide line needs the owner's go.
+5. **No automatic step:** DE never releases, rejects or splits the reconciliation, and never writes to MRE because of a hint. The user releases by hand (§37.1) and removes the payment from MRE (§37.5) if it was written back.
+
+**Edge cases (proposal):**
+
+- **The usual case, the same rent every month:** the inflows of earlier months match too; only the newest before the return is the candidate (rule 2). If the bank returned an older one, the hint stands at the wrong month and the user finds the right one by the return's date; question 2 has the alternative.
+- **A mixed inflow** (1,000.00 € in, split 800.00 € rent and 200.00 € other costs; 1,000.00 € returned): the totals match, so its reconciliation carries the hint, whatever the splits of the return are. A return of 800.00 € alone against that inflow: no candidate (rule 2 compares totals).
+- One transfer matched to two months: both reconciliations carry the hint.
+- The return is corrected or reversed later: it is no longer counted, so the hint ends.
+- The candidate is already `RELEASED`: no hint (only `CONFIRMED` ones).
+- A refund of an overpayment, booked as an outflow in a rent category, looks like a return: the hint appears; the user confirms by ending it (question 1).
+
+**Effect on existing clients and tests:** the month overview and the reconciliation read get one field each (additive); the schema snapshots for those answers are re-recorded for that field only. Existing answers without a return are unchanged except for the empty field.
+
+**Tests the implementation needs:** the `it.fails` case as `it`; a return without IBAN and an inflow without IBAN (no hint); the same IBAN and amount in three consecutive months (only the newest carries it); the mixed inflow of 1,000.00 € with 800.00 € rent, returned in full (hint) and returned with 800.00 € (no hint); an amount that differs by a cent (no hint); a return more than 60 days later (no hint); a `RELEASED` candidate (no hint); two candidates; the return corrected (hint gone); the hint's end as question 1 decides; Realm isolation (a return in Realm B gives no hint in Realm A); no MRE request and no write besides the hint (audit count); the cockpit text and links.
+
+**Mutations (each alone, each turns a test red):** the IBAN condition dropped; a missing IBAN accepted; every matching inflow taken, not the newest; the splits compared instead of the totals; the amount compared with a tolerance; the 60 days dropped; `RELEASED` counted; the hint shown in another Realm; the hint changing `coverage`.
+
+**Migration:** none, if the hint is computed on read and ends by question 1's option (a) or (c); one, if it ends by an acknowledgement (question 1 (b)), then the next free number at implementation.
+
+**Release note:** „Bucht die Bank eine Miete zurück, zeigt DE beim Mietmonat den Hinweis „Miete zurückgebucht, Zuordnung prüfen“ mit den passenden Zuordnungen. DE gibt nichts automatisch frei und ändert nichts in MRE.“
+
+**Open questions:**
+
+1. **When does the hint end?** **Proposal:** (a) when the candidate reconciliation is released, or (b) when the user acknowledges it („Zur Kenntnis genommen, Zuordnung bleibt“, stored with time and user, audited), whichever comes first. Needs a migration for (b). **Alternatives:** (c) only when the reconciliation is released (no migration; a refund of an overpayment keeps the hint for good); (d) after a fixed time (no migration; a missed hint disappears silently).
+2. **What makes a candidate?** **Proposal:** as B3 says, the same IBAN (both not null) and the same amount, compared as the two Transactions' totals; the inflow at most 60 days before the return; of the matching inflows only the newest before the return. **Alternatives:** (a) when the return has no IBAN, the amount alone (goes beyond B3: more false hints with several tenants paying the same rent, but a manual or imported return without IBAN also gets one); (b) the rent splits of the return compared with `matchedAmount` (a return classified only partly as rent would still find its month; a mixed inflow returned in full would not); (c) every matching inflow, the newest first and the others as further links (the right month is always among them, at the cost of a hint at every earlier month); (d) another window than 60 days.
+3. **Where is the hint carried?** **Proposal:** computed on read in §37.8 and §37.1 (no stored hint), with the acknowledgement of question 1 (b) as its own table. **Alternative:** a stored hint row written when the outflow is confirmed (also for a return confirmed before the code exists only by a backfill).
+4. **Returns confirmed before the code PR:** **Proposal:** the computed hint covers them too, from the day the code runs. **Alternative:** only returns confirmed afterwards.
+5. **The cockpit text and its place:** **Proposal:** on the term in the month view, the text „Miete zurückgebucht, Zuordnung prüfen“ and links „Zuordnung ansehen“ and „Rückbuchung ansehen“; a new ui-guide line (needs the owner's go). **Alternative:** also a count on the start page.
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-27)
+
+„== #636 (B3, Rücklastschrift, VC-X-137): alle fünf wie vorgeschlagen ==
+1. Hinweis endet mit Freigabe der Zuordnung oder Kenntnisnahme („Zur Kenntnis genommen, Zuordnung bleibt“, auditiert), was zuerst kommt; Migration für die Kenntnisnahme.
+2. Kandidat: gleicher Gesamtbetrag der Überweisung, gleiche IBAN auf beiden Seiten, Eingang höchstens 60 Tage vor der Rückbuchung, nur der jüngste.
+3. Hinweis beim Lesen berechnet, nur die Kenntnisnahme gespeichert.
+4. Rückbuchungen vor dem Code-PR bekommen den Hinweis auch.
+5. Am Termin in der Monatsansicht mit „Zuordnung ansehen“ und „Rückbuchung ansehen“. Go für die ui-guide-Zeile mit dem Text „Miete zurückgebucht, Zuordnung prüfen“.“
+
+Questions 1–5 as proposed. The ui-guide line with the text „Miete zurückgebucht, Zuordnung prüfen“ is added by the code PR (the owner's go is above).
+
 
 # 38. Rent Match Suggestion
 

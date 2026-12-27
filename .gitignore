@@ -22,3 +22,7 @@ coverage/
 e2e-results/
 # The MRE tenantapi overlay replaces a compiled file of the pinned image (issue #398, deploy/mre-tenantapi).
 !deploy/mre-tenantapi/services/tenantapi/dist/
+
+# The write stop of scripts/ops/update.sh (VC-X-135, betrieb.md §9.6.3): the directory is in Git, the switch file is not,
+# so the working copy stays clean while an update holds the stop.
+/deploy/schreibstopp/aktiv

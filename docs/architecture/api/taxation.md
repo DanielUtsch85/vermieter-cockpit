@@ -612,7 +612,7 @@ A derived read per Acquisition, never stored; one `REPEATABLE READ READ ONLY` sn
   - `treatment` `DEDUCTIBLE` or `DISTRIBUTED_82B` (Erhaltungsaufwand), or
   - `treatment` `CAPITALIZED` with `anschaffungsnaheAcquisitionId` naming this Acquisition (a capitalisation that follows this check, below).
   
-  A `CAPITALIZED` source without it is Herstellungskosten of its own (an extension, § 255 HGB) and is not summed (taxation.md §6).
+  A `CAPITALIZED` source without it is Herstellungskosten of its own (an extension, § 255 HGB) and is not summed (taxation.md §6). **Amended (specified 2026-12-26, decided 2026-12-27, VC-X-138):** without a person's decision it is listed and holds the check open; see „Amendment of 2026-12-26: a capitalised source in the window without a link“ below.
 - **Counted when judged (§58M, VC-X-27, implemented: migration 0068).** Since VC-X-27 the judged maintenance lines of the `CONFIRMED` statements are a source of the check only (dated by their performance, §59F); `WEG_HAUSGELD_MAINTENANCE_NOT_COUNTED` names only the unjudged `NON_RECOVERABLE` lines, and `WEG_STATEMENT_MISSING` a financial year of the read range without its statement. The paragraph below is the text before VC-X-27, kept for the record.
 - **Not summed, and said so: maintenance paid from the Hausgeld (before VC-X-27).** A WEG often pays repairs to the common property from the running Hausgeld (a maintenance cost line of the plan and the statement, §50), not from the reserve. The owner's share is Erhaltungsaufwand and counts for § 6 Abs. 1 Nr. 1a EStG as much as a withdrawal does. This check does not read statement cost lines (§58B "Never counted twice"; Hausgeld splits are `WEG_HAUSGELD`, never `MAINTENANCE`), so such repairs are missing from the sum. Wherever the PropertyReference has a WEG membership (§49.2) with a `CONFIRMED`, current statement whose period overlaps the window, the result is `NOT_FINAL` with the reason `WEG_HAUSGELD_MAINTENANCE_NOT_COUNTED` (`details.statementIds`), even when it is `NOT_ABOVE_THRESHOLD`. Counting them is open question 12 (review on #167).
 - **The date measured is the booking date** (or the withdrawal's or use's date), while the law measures when the work was **carried out** (BMF 26.01.2026, BStBl I S. 272, Abschnitt III, Rn. 62–65 (ersetzt BMF 20.10.2017; Randnummern bestätigt 18.12.2026, `docs/germany/steuerrecherche-2026-12-18.md` S-B1)): a repair carried out in the third year but paid after it counts, one ordered before the transfer and paid after it does not. Near the edges this is where the 15 % can tip, so each source dated within 90 days of the window's start or end carries the flag `DATE_IS_BOOKING_DATE` (`details: { edge: "START" | "END", date }`), and the result is `NOT_FINAL` with the reason `DATES_NEAR_WINDOW_EDGE` while one does. An optional `performedOn` is open question 9 (review on #167). **Window end (confirmed 18.12.2026, S-B1a):** DE treats the transfer as happening during the day, so the window runs to the same calendar day three years later; a transfer agreed „zum 01.03., 0:00 Uhr“ ends the window on the last day of February three years later (§§ 187 Abs. 2, 188 Abs. 2 BGB, § 108 AO). An optional flag for that case is backlog VC-X-109, built only when a real case needs it.
@@ -824,6 +824,113 @@ Code PR #548 (step 6 of the order in `owner-decisions.md` §9), after the owner'
 6. **Mutations, each turning a test red:** compare all years instead of one first year; compare across PropertyReferences; make the flag open; count splits only. "Count a superseded classification" has no place to apply: the read carries only the current classification of each source (§55), so a superseded one never reaches the function.
 
 ---
+
+### Amendment of 2026-12-26: a capitalised source in the window without a link (VC-X-138, #619, decided: migration for `anschaffungsnaheExtension`, the next free number at implementation)
+
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-27, below): questions 1–5 as proposed, the course (upper bound, `NOT_COMPUTABLE` with `CAPITALIZED_NOT_LINKED`, `NOT_FINAL`) as described. `DE_ANSCHAFFUNGSNAHE@1` changes in place with a change note and a new pin (before the freeze point). The question to the tax advisor (Katalog G2, `beratungsfragen.md` §14) runs in parallel; its answer can change the two-way split, not the rebuild. Start go for the code PR after this spec is merged; Steuern code PR 3 (the 15 % check in the cockpit, §58C Amendment of 2026-12-25) follows it.
+
+**What it amends:** the summed sources of the anschaffungsnahe check (above, „The anschaffungsnahe check“): the sentence „A `CAPITALIZED` source without it is Herstellungskosten of its own (an extension, § 255 HGB) and is not summed (taxation.md §6).“ no longer holds without a person's decision. Also the check's DTO (a new list), its `NOT_FINAL` reasons and its `NOT_COMPUTABLE` reasons, and the classification's fields (open question 3).
+
+**Unchanged guarantees:**
+- The check never changes a classification. It suggests, and a person decides (§58B, P7-D6).
+- A source capitalised on this check (`anschaffungsnaheAcquisitionId` this Acquisition) is summed as today. A source capitalised on another Acquisition is that check's („only once“, §58B, VC-X-56) and stays skipped here.
+- Annually recurring work, `UNCLASSIFIED` sources, the search range, the outer bound and the strip after the window (§59F, §58B) are as today.
+- The threshold, the basis (§59A, §59D) and the bounds logic („only the bounds decide“, §59F) are unchanged.
+- WEG statement cost lines are unchanged: a cost line `MAINTENANCE`/`CAPITALIZED` without `anschaffungsnaheAcquisitionId` is refused today (`REQUIRED`, VC-X-56), so it can never be such a source.
+- No figure in the Werbungskosten or the AfA basis moves by this amendment. Only the check's lists, bounds, status and `final` change.
+
+#### The decided basis (verbatim)
+
+Anweisung des Projektinhabers, 2026-12-26, B4:
+
+> B4. #619 15-%-Prüfung. Vorgaben: Eine CAPITALIZED-Ausgabe im Dreijahresfenster ohne Verknüpfung erscheint in der Prüfung als „unbestimmt“ und hält das Ergebnis offen (final false), bis der Nutzer sie als Erweiterung (zählt nicht) oder als zählend einordnet. Standardhebung zählt (BFH IX R 25/14; Recherche 2026-12-13). Frage an den Steuerberater in beratungsfragen.md. Steuern-Code-PR 3 wartet auf diese Spec.
+
+#### As the code stands (main 8d930aa; paths relative to `services/de-backend/src/`)
+
+- `domains/taxation/anschaffungsnahe.ts`, `checkAnschaffungsnahe`: `summedSource(s)` is true for an Erhaltung line (`taxCategories` of the rule: `MAINTENANCE`, `WEG_SPENDING`) that is not annually recurring and whose treatment is in `countedTreatments` (`DEDUCTIBLE`, `DISTRIBUTED_82B`) or is `CAPITALIZED` with `anschaffungsnaheAcquisitionId` this Acquisition. Every other classified source falls into `else if (!summedSource(s)) continue;`: it is in no list, no bound and no reason.
+- The rule `DE_ANSCHAFFUNGSNAHE@1` (`domains/taxation/rules/de-anschaffungsnahe.ts`) has no parameter for such a source; the skip is in the code.
+- **Reproduced on main** (`domains/taxation/anschaffungsnahe-capitalized-unlinked.test.ts`, the issue's invented figures): threshold 29,700.00; a Standardhebung of 24,000.00 `MAINTENANCE`/`CAPITALIZED` without a link and painting of 10,000.00 `MAINTENANCE`/`DEDUCTIBLE`, both performed in April 2027, the window closed. Today: sum 10,000.00, `NOT_ABOVE_THRESHOLD`, `final: true`, the raise in no list. Linked to the Acquisition: 34,000.00, `ABOVE_THRESHOLD`. The expected outcome is edge case 1 below (in `unlinkedCapitalized` with `CAPITALIZED_NOT_LINKED`, `sum` 10,000.00 and `sumUpper` 34,000.00, `NOT_COMPUTABLE` with `CAPITALIZED_NOT_LINKED`, `final: false`), an `it.fails` until the code PR. Result: 2 passed, 1 expected fail.
+
+#### The legal basis (research, not confirmed by a professional)
+
+- § 6 Abs. 1 Nr. 1a Satz 1 EStG counts the Aufwendungen für Instandsetzungs- und Modernisierungsmaßnahmen within three years. Satz 2 excludes „Aufwendungen für Erweiterungen im Sinne des § 255 Abs. 2 Satz 1 HGB“ and annually usual Erhaltungsarbeiten.
+- BFH 14.06.2016, IX R 25/14: the sum includes Schönheitsreparaturen and the costs of a Standardhebung. The project's research of 2026-12-13 (`docs/germany/recherche-2026-12-13.md`, the anschaffungsnahe item) reads it the same way. „Bestätigt durch“: Recherche.
+- So a source the user capitalised **because** it raises the standard counts, and only an extension does not. DE cannot tell the two apart from `CAPITALIZED` alone. The question for the advisor is `beratungsfragen.md` §14.
+
+#### The rule (proposal)
+
+1. **Which sources.** A classified source (`origin` `CLASSIFICATION`) with a `taxCategory` of the rule's `taxCategories` (`MAINTENANCE`, `WEG_SPENDING`), `treatment` `CAPITALIZED`, no `anschaffungsnaheAcquisitionId`, not annually recurring, and no extension marker (rule 4). It is placed by its dates as a summed source is (§59F): performed in the window, undated in the search range, or undated beyond it within the outer bound.
+2. **Listed, „unbestimmt“.** The check lists it in a new list `unlinkedCapitalized` (DTO, additive), each entry as the other lists' entries with `reason: "CAPITALIZED_NOT_LINKED"`. It is a list of its own rather than `undetermined` with a new reason because the two are resolved differently: an undated source by a performance date (§59F), this one by a classification (rule 4). The cockpit shows the list under „Unbestimmt“; its texts are Steuern code PR 3's and need the owner's go on `ui-guide.md` there.
+3. **In the upper bound only.** Its amount (net, else gross, as `used`) enters `sumUpper`, never `sum`. With §59F's bounds:
+   - the lower bound above the threshold: `ABOVE_THRESHOLD`, as today;
+   - the upper bound not above: `NOT_ABOVE_THRESHOLD`;
+   - in between: `NOT_COMPUTABLE` with the new reason `CAPITALIZED_NOT_LINKED`, when no undated source or unclassified cost holds the gap open as well. Otherwise the existing reason keeps its place, and `CAPITALIZED_NOT_LINKED` follows it in the order.
+4. **Classifying it.** The user either links it to the Acquisition (`anschaffungsnaheAcquisitionId`, as today; it then counts) or marks it as an extension (open question 3; it then counts nowhere in the check, as today's skip). Either is a new classification that supersedes the current one (§56).
+5. **Holds the result open.** While one exists, the check is `NOT_FINAL` with the new reason `CAPITALIZED_NOT_LINKED`, **for every status**, including `NOT_ABOVE_THRESHOLD` by the upper bound. Through the check's `final`, the tax-year view's years in `affectedYears` are not final either (§58C, as for every other reason).
+6. **The rule version.** A new parameter of `DE_ANSCHAFFUNGSNAHE@1`, `unlinkedCapitalized: "LISTED_UPPER_BOUND_NOT_FINAL"`, with a change note in `source`; the pinned hash in `frozen-rules.test.ts` is updated with a comment and the hash before (open question 4).
+
+#### Edge cases (proposal)
+
+1. **The issue's example:** 10,000.00 in `sum`, 34,000.00 in `sumUpper`; threshold 29,700.00, so in between: `NOT_COMPUTABLE`, `CAPITALIZED_NOT_LINKED`, `final: false`, the raise in `unlinkedCapitalized`.
+2. **Small enough not to matter:** painting 10,000.00 and an unlinked raise of 5,000.00: `sumUpper` 15,000.00, `NOT_ABOVE_THRESHOLD`, but `final: false` with `CAPITALIZED_NOT_LINKED` (rule 5; the owner's „hält das Ergebnis offen“). Alternative in open question 2.
+3. **Already above without it:** summed sources of 30,000.00 and an unlinked raise: `ABOVE_THRESHOLD`, `final: false`. The suggestion `CAPITALIZED` of §58B goes to the summed sources as today; the unlinked one is already `CAPITALIZED` and gets no suggestion.
+4. **Linked afterwards:** it moves into `sources` and `sum`; `CAPITALIZED_NOT_LINKED` disappears if it was the last one.
+5. **Marked as an extension afterwards:** in no list and no bound, as today's skip; the reason disappears if it was the last one.
+6. **Capitalised on another Acquisition** of the same PropertyReference: skipped here as today („only once“).
+7. **Outside the outer bound**, or performed wholly outside the window and dated outside the search range: not listed, as a summed source would not be.
+8. **Another `taxCategory`** with `CAPITALIZED` (for example `OTHER_EXPENSE`): not read, as today (open question 1).
+9. **The window still open** (`WINDOW_OPEN`): both reasons stand side by side.
+10. **A refund** (`INFLOW`) of such a source: placed and signed as a summed source's refund is (`used`).
+
+#### Effect on existing clients and tests
+
+- The DTO gains `unlinkedCapitalized` (additive) and the reason values `CAPITALIZED_NOT_LINKED` in `NOT_FINAL.details.reasons` and in `notComputableReason`. A client that lists the reasons shows a new one.
+- A check that was `final` with such a source becomes `NOT_FINAL` or `NOT_COMPUTABLE`. Existing tests with a `CAPITALIZED` source without a link in the window are reviewed and their expectations changed explicitly in the code PR (none of ACC7's figures is expected to move; the code PR states it).
+- The cockpit shows the new list and reason only from Steuern code PR 3 on; before, the year is just „nicht final“.
+
+#### Tests the implementation needs
+
+- The reproduction turns from `it.fails` into `it`; the edge cases 1–10 each as a unit test of `checkAnschaffungsnahe`.
+- Rule 4 through the API: a create with `anschaffungsnaheAcquisitionId` and one with the extension marker each clear the list, the reason, and (if last) `final: false`.
+- The order of the `NOT_COMPUTABLE` reasons (rule 3) with an undated source and with an unclassified acquisition cost.
+- `frozen-rules.test.ts`: the new pin with its comment and a counter-check that changing `unlinkedCapitalized` moves the hash.
+- The extension marker (if a field): the schema test past the repository with its counter-check, and `down` then `up` (db-migration skill).
+
+#### Mutations (each alone must turn a test red)
+
+1. The source in `sum` instead of `sumUpper` only.
+2. The source not listed in `unlinkedCapitalized`.
+3. `CAPITALIZED_NOT_LINKED` left out of the reasons when the status is `NOT_ABOVE_THRESHOLD`.
+4. The extension marker ignored (the source stays listed after it).
+5. A source capitalised on another Acquisition listed here.
+
+#### Migration
+
+The extension marker needs a column of `tax_classification` and its guard (only with `CAPITALIZED`, `MAINTENANCE` or `WEG_SPENDING`, and never with `anschaffungsnaheAcquisitionId`): the next free number at implementation. None if open question 3 is decided as alternative (b).
+
+#### Release note
+
+„Die 15-%-Prüfung zeigt Herstellungskosten im Dreijahresfenster, die nicht mit dem Erwerb verknüpft sind, als unbestimmt. Das Ergebnis bleibt offen, bis jede davon mit dem Erwerb verknüpft oder als Erweiterung eingeordnet ist.“
+
+#### Open questions (for the owner)
+
+1. **Which categories.** **Proposal:** only the rule's `taxCategories` (`MAINTENANCE`, `WEG_SPENDING`), the only ones that can carry `anschaffungsnaheAcquisitionId` today. **Alternatives:** (a) every expense line with `CAPITALIZED` (`isExpenseLine`), so a raise filed under `OTHER_EXPENSE` is caught too; the link would then have to be allowed on those lines as well (a further change of §58B's field rules).
+2. **A small unlinked source.** **Proposal:** it holds the result open even when the upper bound stays below the threshold (rule 5), as the instruction says. **Alternatives:** (a) only when the upper bound would be above (`NOT_FINAL` only then): fewer open years, but a person never looked at the source; (b) only listed, never `NOT_FINAL`.
+3. **How the user says „Erweiterung“.** **Proposal:** a new optional field of the classification, `anschaffungsnaheExtension: true` (only with `CAPITALIZED`, `MAINTENANCE` or `WEG_SPENDING`, never with `anschaffungsnaheAcquisitionId`; `400 NOT_ALLOWED_WITH_TREATMENT` otherwise), stored, audited in `TAX_CLASSIFIED`, with a migration. **Alternatives:** (a) a value of a new field `anschaffungsnaheDecision` (`COUNTS` / `EXTENSION`), with `COUNTS` requiring the link; (b) no new field: an extension is classified with another `taxCategory` (for example `OTHER_EXPENSE`/`CAPITALIZED`), no migration, but the category is then used for a meaning it does not name, and alternative 1 (a) would catch it again.
+4. **Rule version.** **Proposal:** in place on `DE_ANSCHAFFUNGSNAHE@1` with a change note and the pin updated (before the freeze point, as VC-X-27, VC-X-38 Part 2 and VC-X-56 did). **Alternative:** `@2` from a date; then checks of earlier transfers would keep today's skip, which the instruction does not want.
+5. **Existing classifications.** **Proposal:** none is changed; a source already `CAPITALIZED` without a link is listed from the code PR on and waits for the user. **Alternative:** a one-time list in the release note of the affected checks (no data change).
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-27)
+
+„== #638 (B4, CAPITALIZED ohne Verknüpfung, VC-X-138): alle fünf wie vorgeschlagen ==
+1. Nur MAINTENANCE und WEG_SPENDING.
+2. Eine unverknüpfte Ausgabe im Fenster hält das Ergebnis offen, auch wenn sie die Grenze nicht erreichen kann.
+3. Neues Feld anschaffungsnaheExtension: true mit Migration.
+4. DE_ANSCHAFFUNGSNAHE@1 an Ort und Stelle mit Änderungsnotiz und neuem Pin (vor dem Einfrierpunkt).
+5. Keine bestehende Einordnung wird geändert; Betroffene erscheinen ab dem Code-PR in der Liste.
+Ablauf (obere Schranke, NOT_COMPUTABLE mit CAPITALIZED_NOT_LINKED, NOT_FINAL) wie beschrieben. Die Frage an die Kanzlei (Katalog G2) läuft parallel; ihre Antwort kann die Zweiteilung ändern, nicht den Umbau.“
+
+Questions 1–5 as proposed, and rules 1–6 as specified above. „Steuern-Code-PR 3 nach B4.“ (same decision): the cockpit's 15 % check follows the code PR of this amendment. Nothing here is confirmed by a professional: the result stays `NOT_FINAL` and the question to the advisor stays open (`beratungsfragen.md` §14).
 
 # 58C. Tax-Year View (VC-7-04, implemented: migration 0048)
 
@@ -1662,7 +1769,7 @@ Product decisions, written here in their meaning (AGENTS.md §13: the basis for 
 
 1. **Amended by the owner on 2026-11-04** (§58L open question 1; Entscheidung des Projektinhabers, 2026-11-04; reason: Prüfbericht 2026-11-01, Frage 22, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01): „The allocation follows the periods of use: each interest split over its interest period by the sets valid on each day (§58L); the payment decides the year (§58A).“ Implemented by VC-X-40 (§58L "As implemented (VC-X-40)"). *The decision of 2026-10-31, as amended:* „**The allocation that counts is the `LoanAllocation` set valid on the booking date** of the interest split. A later change never re-distributes earlier interest retroactively.“
 2. **The allocation must reflect the Loan's actual use** (taxation.md §5, checklist A1: Schuldzinsen count "soweit sie wirtschaftlich der Vermietung zuzuordnen sind"). No automatic equal split, and no derivation from purchase prices. **Refined by the owner on 2026-10-31 (third set; open question 1):** a recorded `PURCHASE_PRICE` set is not a derivation by the view but the Loan's recorded key (ADR-038), so it is applied like any complete set. With more than one property it is flagged open for review (`LOAN_ALLOCATION_BY_PURCHASE_PRICE_TO_VERIFY`) until its economic use and tax attribution are confirmed. The view itself still derives nothing from purchase prices where no set covers the booking date.
-3. **The distribution to owners follows the ownership shares on the booking date**: §58C's existing per-owner logic.
+3. **The distribution to owners follows the ownership shares on the booking date**: §58C's existing per-owner logic. **Amended (specified 2026-12-26, decided 2026-12-27, VC-X-139):** the distribution stays; when not every owner is a borrower, the item carries an open point (see „Amendment of 2026-12-26: interest when not every owner is a borrower“ below).
 4. **The tax year follows the existing tax-year logic** (§58A): the booking year, the 10-day rule where it applies (`LOAN_INTEREST` is a regularly recurring category of `DE_CASH_TIMING@1`, its due date taken from the Loan's schedule) and the classification's `taxYear` override.
 5. **Without a valid allocation on the booking date, the interest stays visible as not attributed.** The view shows no estimated property amounts and never looks complete. `LOAN_INTEREST_NOT_ATTRIBUTED` stays, narrowed to exactly the unallocated interest, at its open level.
 6. **Cents are distributed by the existing method**, largest remainder, as the codebase does. The property shares sum exactly to the original amount, and nothing is counted twice.
@@ -1913,6 +2020,101 @@ No route, parameter, status code or order of checks changes. The response of §5
 - **Mutations run** (each applied alone, the §58D tests, `tax-year-view.test.ts` and ACC7 run, the code restored), all red: the set chosen by the tax year's 31 December, by today, or as the latest `VALID` set; a `VOID` set used; the interest distributed as one total per set (red in the domain test's "rounding" and the repository test's two properties of one set); ties between properties by the larger share (the domain test's "rounding" and the example); the owners' parts from split × allocation × ownership in one step; the owners taken on the tax year's first or last day; a missing set replaced by the next set, the previous set or an equal split; a multi-entry `PURCHASE_PRICE` set left not attributed, or applied without its flag; the flag raised on a `MANUAL` or a one-entry set, made informative, or made confirmable by a `USER_CONFIRMED` classification; `LOAN_INTEREST_NOT_ATTRIBUTED` raised for all the Loans' interest (#171's scope), not raised, or made informative; `LOAN_INTEREST_CAPITALIZED_NOT_IN_BASIS` dropped; not attributed interest counted in `UNATTRIBUTED_ITEMS`; Loan items not counted toward the cap; the sets read in their own transaction (the repository test's "one snapshot"). **The Realm filter dropped from the set read** turns only the repository test's "the plans" red, which asserts the filter on the statement: 0026's composite keys keep another Realm's set from naming the Loan, so no data can tell the difference (an equivalent mutant by behaviour).
 
 ---
+
+### Amendment of 2026-12-26: interest when not every owner is a borrower (VC-X-139, #620, decided: no migration)
+
+**Status:** decided (Entscheidung des Projektinhabers, 2026-12-27, below): questions 1–4 as proposed. The flag ends only when every owner is a borrower; a confirmation by a person comes only after the tax advisor's answer (Katalog G1, `beratungsfragen.md` §15), with its own spec. Start go for the code PR after this spec is merged.
+
+**What it amends:** §58D "Flags and levels" and "The effect on `final`": a new open item flag. **Decision 3 stays**: the distribution to the owners by their ownership shares on the booking date, also to co-owners without a Loan, is unchanged, and so is §58V's rule 10 for the days from the end of letting.
+
+**Unchanged guarantees:**
+- No figure moves. The property part, the owners' parts, the cents (largest remainder) and every total are as today.
+- Neither a Loan nor an Ownership nor a classification is changed.
+- Interest not attributed, interest attributed elsewhere, and the other flags of an interest item (§58D, §58L, §58V, §59E) are unchanged.
+- Realm isolation: the borrowers are read from the same snapshot and Realm as the Loan's sets (`loanBorrowers`, §58V).
+
+#### The decided basis (verbatim)
+
+Anweisung des Projektinhabers, 2026-12-26, B5:
+
+> B5. #620 Zinsen bei Miteigentum. §58D Entscheidung 3 bleibt vorerst. Vorgabe: offener Punkt auf Eigentümerebene „Zurechnung der Zinsen zu prüfen“, wenn nicht alle Eigentümer des Objekts Darlehensnehmer sind; das Jahr wird damit nicht final. Keine Änderung der Verteilung ohne Antwort der Kanzlei. Frage an den Steuerberater in beratungsfragen.md mit BFH IX R 2/24.
+
+#### As the code stands (main 8d930aa; paths relative to `services/de-backend/src/`)
+
+- `domains/taxation/tax-year-view.ts`: the read carries `loanBorrowers` (the borrowers of each Loan of `loanAllocationSets`, §58V). Only the end of letting (`tax-year-letting-end.ts`) reads it; the attributed interest items do not.
+- An attributed interest item goes to P's `VALID` Ownerships on its booking date by `shareOut` (§58D "Per owner"), whoever the borrowers are.
+- **Reproduced on main** (`domains/taxation/tax-year-loan-interest-borrowers.test.ts`, invented figures): P1 owned by A and B at 1/2 each; Loan L with borrower A only; a `MANUAL` set 1/1 on P1; 6,000.00 interest in June 2027. Today: A 3,000.00, B 3,000.00. The view's open points are the same as with A and B both borrowers, so nothing names the attribution. The expected outcome is in two `it.fails` until the code PR. **At the owner level** (decided by B5), in the views of A and of B, there is a new open point only when B is not a borrower, and each keeps 3,000.00. **At the property level**, the same point appears only if open question 1 is decided as proposed; otherwise that case is dropped. Result: 1 passed, 2 expected fail.
+
+#### The legal basis (research, not confirmed by a professional)
+
+- BFH 03.12.2024, IX R 2/24: interest on a Loan taken up by one co-owner is that co-owner's Werbungskosten; the court did not allow it as far as it falls on a co-ownership share given away. The judgment decides the case of a gift, not every case of a single borrower.
+- Whether interest of a Loan taken up by one co-owner for the own share is that co-owner's alone, and what holds for spouses and for a jointly used Loan, is the question for the advisor (`beratungsfragen.md` §15). „Bestätigt durch“: Recherche.
+
+#### The rule (proposal)
+
+1. **When.** An attributed interest item of Loan L in P's view (§58D, the case „Attributed“) whose participants (P's `VALID` Ownerships on its share date, the date §58D and §58L use) include an owner who is **not** among L's `borrowerPartyIds`.
+2. **The flag.** The item carries the new **open** item flag `LOAN_INTEREST_ATTRIBUTION_TO_VERIFY` with `details: { loanId, ownersNotBorrowers }` (the Party ids, sorted). The cockpit text is „Zurechnung der Zinsen zu prüfen“ (code PR, with the owner's go on `ui-guide.md`).
+3. **Levels.** At the owner level (`?ownerPartyId=`), the item carries it in **every** owner's view, the borrowers' and the others'. Both figures depend on the same open attribution. At the property level, it carries it too (open question 1).
+4. **Not final.** As an open item flag, it enters `review.open` and keeps the year from being final at the levels where it stands (VC-8-05: `final` only when `review.open` is empty).
+5. **No change of the distribution** and no confirmation in this step. The flag disappears only when its condition is gone: every owner is a borrower, by an amend of the Loan or of the Ownerships (open question 3).
+6. **Without `loanBorrowers`** (a read that does not carry them): no flag, as §58V's end of letting. The view's read carries them since VC-X-115, so in practice always.
+
+#### Edge cases (proposal)
+
+1. **The issue's example:** A 3,000.00 and B 3,000.00 as today, each with the flag; the year not final at both levels.
+2. **All owners are borrowers**, plus a borrower who is no owner (a spouse, for example): no flag (rule 1 asks only whether every owner is a borrower).
+3. **One owner, and the Loan's borrower is someone else** (for example the spouse): the flag, `ownersNotBorrowers` = the owner.
+4. **An owner change in the year:** each item is judged by its own participants (its share date), so a split before the change can carry the flag and one after it not.
+5. **`NOT_OWNED`** (no Ownership on the share date) is no owner: it never puts the flag on its own. With `OWNERSHIP_INCOMPLETE` already open, both stand.
+6. **The days from the end of letting** (§58V rule 10): the receivers on `E − 1` are judged the same way, by the participants of that part.
+7. **Interest not attributed, or attributed elsewhere:** no flag. The first already holds the year open; the second is not in P's view.
+8. **A `CAPITALIZED` interest item** (Bauzeitzinsen): the flag stands beside `LOAN_INTEREST_CAPITALIZED_NOT_IN_BASIS`.
+9. **An acknowledgement of the year (§58E)** does not clear the flag. An open flag stays open, as for every other open flag.
+
+#### Effect on existing clients and tests
+
+- A new code in item flags, in `review.open` and in the review table of §58C (level open). Additive.
+- Years with a Loan whose borrowers are not all owners become not final. Existing tests whose fixtures have such a Loan are reviewed in the code PR and their expectations changed explicitly. ACC7's and ACC8's Loans are checked there; the code PR states whether a figure or a `final` moves.
+
+#### Tests the implementation needs
+
+- The reproduction turns from `it.fails` into `it`; the edge cases 1–9 each as a test of `buildTaxYearView`, at both levels.
+- The flag's `details` and its count in `review.open`; its row in the review table.
+- The distribution unchanged to the cent in every case (the same figures with and without the flag).
+- A read without `loanBorrowers`: no flag.
+
+#### Mutations (each alone must turn a test red)
+
+1. The flag raised when every owner is a borrower.
+2. The flag only on the non-borrower's view (rule 3).
+3. The flag informative instead of open (the year final).
+4. The distribution changed to the borrowers only.
+5. `NOT_OWNED` counted as an owner who is not a borrower.
+
+#### Migration
+
+None.
+
+#### Release note
+
+„Zinsen eines Darlehens, das nicht alle Eigentümer aufgenommen haben, tragen den offenen Punkt „Zurechnung der Zinsen zu prüfen“. Die Verteilung nach Eigentumsanteilen bleibt, bis die Kanzlei geantwortet hat; das Jahr ist bis dahin nicht abgeschlossen.“
+
+#### Open questions (for the owner)
+
+1. **Also at the property level?** **Proposal:** yes (rule 3). The property's figure itself is right, but its owners' lines rest on the same open attribution, and the property view shows them. **Alternative:** only at the owner level, as the instruction's words „auf Eigentümerebene“ can also be read; the property year could then be final while its owners' years are not.
+2. **All owners' views or only the non-borrowers'?** **Proposal:** all (rule 3), since the borrower's figure is too low by the same amount if the attribution changes. **Alternative:** only the views of `ownersNotBorrowers`.
+3. **How the flag ends.** **Proposal:** only when the condition is gone (rule 5), until the firm has answered; then a spec of its own (for example a recorded confirmation per Loan, as §58E). **Alternatives:** (a) a confirmation per Loan and year now (with a migration); (b) the year acknowledgement of §58E clears it.
+4. **Spouses.** **Proposal:** no special case before the advisor's answer; spouses are owners and borrowers like anyone else. **Alternative:** none proposed, because DE does not record marriage.
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-27)
+
+„== #639 (B5, Zinsen bei Miteigentum, VC-X-139): alle vier wie vorgeschlagen ==
+1. Hinweis auch auf Objektebene.
+2. Bei allen Eigentümern.
+3. Endet nur, wenn jeder Eigentümer Darlehensnehmer ist; eine Bestätigung erst nach Antwort der Kanzlei (Katalog G1) mit eigener Spec.
+4. Keine Sonderregel für Ehegatten.“
+
+Questions 1–4 as proposed. Question 1 makes the property-level `it.fails` of `tax-year-loan-interest-borrowers.test.ts` part of the code PR. Nothing here is confirmed by a professional: the distribution stays as it is and the flag keeps the year open.
 
 # 58E. Acknowledgements in the Tax-Year View (VC-X-28, implemented: migration 0060)
 
