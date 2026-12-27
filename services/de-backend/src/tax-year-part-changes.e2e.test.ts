@@ -3,39 +3,8 @@ import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import {
-  acknowledgeAttributionChange,
-  confirmAllocationSet,
-  confirmTransaction,
-  createFinancialAccount,
-  createLoan,
-  createLoanAllocation,
-  createLoanTerms,
-  createManualTransaction,
-  createParty,
-  getTaxYearView,
-  listAcknowledgements,
-  listConfirmations,
-  setTransactionSplits,
-  voidLoanAllocation,
-  withdrawAcknowledgement,
-  withdrawConfirmation,
-} from './application/index.js';
-import { sha256Fingerprinter } from './infrastructure/hashing/index.js';
-import {
-  PostgresFinancialAccountRepository,
-  PostgresLoanAllocationRepository,
-  PostgresLoanRepository,
-  PostgresLoanTermsRepository,
-  PostgresPartyRepository,
-  PostgresTaxClassificationRepository,
-  PostgresTaxStatementRepository,
-  PostgresTransactionRepository,
-  PostgresTransactionSplitRepository,
-  createDatabase,
-  migrateToLatest,
-} from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { rowsSnapshot } from './infrastructure/postgres/tax-year-view.test-support.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { HttpMreClient } from './integrations/mre/index.js';
@@ -79,34 +48,10 @@ describe.skipIf(databaseUrl === undefined)('backdated allocation sets in the tax
     ]);
     const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
     const db = createDatabase(pool);
-    const transactions = new PostgresTransactionRepository(db);
-    const terms = new PostgresLoanTermsRepository(db);
-    const allocations = new PostgresLoanAllocationRepository(db);
-    const statements = new PostgresTaxStatementRepository(db);
     const app = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        parties: { create: createParty({ repository: new PostgresPartyRepository(db) }) },
-        financialAccounts: { create: createFinancialAccount({ repository: new PostgresFinancialAccountRepository(db) }) },
-        transactions: {
-          createManual: createManualTransaction({ repository: transactions }),
-          setSplits: setTransactionSplits({ repository: new PostgresTransactionSplitRepository(db) }),
-          confirm: confirmTransaction({ repository: transactions }),
-        },
-        loans: { create: createLoan({ repository: new PostgresLoanRepository(db) }) },
-        loanTerms: { create: createLoanTerms({ repository: terms }) },
-        loanAllocations: { create: createLoanAllocation({ repository: allocations }), void: voidLoanAllocation({ repository: allocations }) },
-        taxation: { taxYear: getTaxYearView({ repository: new PostgresTaxClassificationRepository(db), fingerprinter: sha256Fingerprinter }) },
-        taxStatements: {
-          acknowledge: acknowledgeAttributionChange({ repository: statements, fingerprinter: sha256Fingerprinter }),
-          listAcknowledgements: listAcknowledgements({ repository: statements }),
-          withdrawAcknowledgement: withdrawAcknowledgement({ repository: statements }),
-          confirm: confirmAllocationSet({ repository: statements }),
-          listConfirmations: listConfirmations({ repository: statements }),
-          withdrawConfirmation: withdrawConfirmation({ repository: statements }),
-        },
-      }),
+      ...testCommands({ db, mre: client }),
     });
     server = app.listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));

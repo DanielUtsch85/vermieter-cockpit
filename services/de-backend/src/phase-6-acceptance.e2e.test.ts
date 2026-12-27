@@ -4,70 +4,12 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Express } from 'express';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import {
-  amendMembership,
-  amendSpecialAssessment,
-  amendWeg,
-  confirmAnnualStatement,
-  confirmTransaction,
-  createAnnualStatement,
-  createEconomicPlan,
-  createFinancialAccount,
-  createManualTransaction,
-  createMembership,
-  createSpecialAssessment,
-  createWeg,
-  endMembership,
-  getAnnualStatement,
-  getEconomicPlan,
-  getFinancialCategory,
-  getHausgeldProposal,
-  getMembership,
-  getSettlementProposal,
-  getSpecialAssessment,
-  getStatementComparison,
-  getTransaction,
-  getWeg,
-  importBankStatement,
-  linkPropertyReference,
-  listAnnualStatements,
-  listEconomicPlans,
-  listFinancialCategories,
-  listMemberships,
-  listSpecialAssessments,
-  listWegs,
-  readUnitMemberships,
-  refreshPropertyReference,
-  replaceAnnualStatement,
-  replaceAssessmentUses,
-  setTransactionSplits,
-  voidAnnualStatement,
-  voidEconomicPlan,
-  voidMembership,
-  voidSpecialAssessment,
-  voidWeg,
-} from './application/index.js';
-import {
-  PostgresFinancialAccountRepository,
-  PostgresFinancialCategoryRepository,
-  PostgresImportRepository,
-  PostgresPropertyReferenceRepository,
-  PostgresTransactionQueries,
-  PostgresTransactionRepository,
-  PostgresTransactionSplitRepository,
-  PostgresWegAnnualStatementRepository,
-  PostgresWegEconomicPlanRepository,
-  PostgresWegRepository,
-  PostgresWegSpecialAssessmentRepository,
-  createDatabase,
-  migrateToLatest,
-} from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
-import { findBankStatementAdapter } from './integrations/bank-import/index.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre } from './integrations/mre/fake-mre.test-support.js';
-import { mrePrincipalVerifier, mrePropertyLookup } from './wiring.js';
+import { mrePrincipalVerifier } from './wiring.js';
 
 /**
  * VC-6-06: the Phase-6 exit of `docs/roadmap.md` as one acceptance run through the HTTP API (ACC6, invariant-suite.md
@@ -122,68 +64,10 @@ describe.skipIf(databaseUrl === undefined)('Phase 6 acceptance (roadmap exit)', 
     ]);
     const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
     const db = createDatabase(pool);
-    const propertyReferences = { repository: new PostgresPropertyReferenceRepository(db), lookupMreProperty: mrePropertyLookup(client) };
-    const wegs = new PostgresWegRepository(db);
-    const plans = new PostgresWegEconomicPlanRepository(db);
-    const statements = new PostgresWegAnnualStatementRepository(db);
-    const assessments = new PostgresWegSpecialAssessmentRepository(db);
-    const accounts = new PostgresFinancialAccountRepository(db);
-    const transactions = new PostgresTransactionRepository(db);
-    const categories = new PostgresFinancialCategoryRepository(db);
     app = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        propertyReferences: { link: linkPropertyReference(propertyReferences), refresh: refreshPropertyReference(propertyReferences) },
-        wegs: {
-          createWeg: createWeg({ repository: wegs }),
-          getWeg: getWeg({ repository: wegs }),
-          listWegs: listWegs({ repository: wegs }),
-          amendWeg: amendWeg({ repository: wegs }),
-          voidWeg: voidWeg({ repository: wegs }),
-          createMembership: createMembership({ repository: wegs }),
-          getMembership: getMembership({ repository: wegs }),
-          listMemberships: listMemberships({ repository: wegs }),
-          readUnitMemberships: readUnitMemberships({ repository: wegs }),
-          amendMembership: amendMembership({ repository: wegs }),
-          endMembership: endMembership({ repository: wegs }),
-          voidMembership: voidMembership({ repository: wegs }),
-        },
-        wegEconomicPlans: {
-          create: createEconomicPlan({ repository: plans }),
-          get: getEconomicPlan({ repository: plans }),
-          list: listEconomicPlans({ repository: plans }),
-          void: voidEconomicPlan({ repository: plans }),
-          hausgeldProposal: getHausgeldProposal({ repository: plans }),
-        },
-        wegAnnualStatements: {
-          create: createAnnualStatement({ repository: statements }),
-          get: getAnnualStatement({ repository: statements }),
-          list: listAnnualStatements({ repository: statements }),
-          replace: replaceAnnualStatement({ repository: statements }),
-          confirm: confirmAnnualStatement({ repository: statements }),
-          void: voidAnnualStatement({ repository: statements }),
-          comparison: getStatementComparison({ repository: statements }),
-          settlementProposal: getSettlementProposal({ repository: statements }),
-        },
-        wegSpecialAssessments: {
-          create: createSpecialAssessment({ repository: assessments }),
-          get: getSpecialAssessment({ repository: assessments }),
-          list: listSpecialAssessments({ repository: assessments }),
-          amend: amendSpecialAssessment({ repository: assessments }),
-          replaceUses: replaceAssessmentUses({ repository: assessments }),
-          void: voidSpecialAssessment({ repository: assessments }),
-        },
-        financialAccounts: { create: createFinancialAccount({ repository: accounts }) },
-        imports: { importStatement: importBankStatement({ imports: new PostgresImportRepository(db), accounts, findAdapter: findBankStatementAdapter }) },
-        transactions: {
-          createManual: createManualTransaction({ repository: transactions }),
-          setSplits: setTransactionSplits({ repository: new PostgresTransactionSplitRepository(db) }),
-          confirm: confirmTransaction({ repository: transactions }),
-          get: getTransaction({ queries: new PostgresTransactionQueries(db) }),
-        },
-        financialCategories: { list: listFinancialCategories({ categories }), get: getFinancialCategory({ categories }) },
-      }),
+      ...testCommands({ db, mre: client }),
     });
     server = app.listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));

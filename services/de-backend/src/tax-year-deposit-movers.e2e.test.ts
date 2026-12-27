@@ -3,45 +3,14 @@ import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import {
-  acknowledgeAttributionChange,
-  closeDeposit,
-  confirmTransaction,
-  correctTransaction,
-  createDeposit,
-  createFinancialAccount,
-  createManualTransaction,
-  createReconciliation,
-  createTaxClassification,
-  getTaxMeaning,
-  getTaxYearView,
-  listAcknowledgements,
-  releaseReconciliation,
-  reopenDeposit,
-  reverseTransaction,
-  setTransactionSplits,
-  withdrawAcknowledgement,
-} from './application/index.js';
-import { sha256Fingerprinter } from './infrastructure/hashing/index.js';
-import {
-  PostgresCorrectionRepository,
-  PostgresFinancialAccountRepository,
-  PostgresRentReconciliationRepository,
-  PostgresSecurityDepositRepository,
-  PostgresTaxClassificationRepository,
-  PostgresTaxStatementRepository,
-  PostgresTransactionRepository,
-  PostgresTransactionSplitRepository,
-  createDatabase,
-  migrateToLatest,
-} from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { rowsSnapshot } from './infrastructure/postgres/tax-year-view.test-support.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre } from './integrations/mre/fake-mre.test-support.js';
 import { codes, type Json as View } from './phase-8-acceptance.test-support.js';
-import { mrePrincipalVerifier, mreRentTermLookup, mreTenantDepositReader } from './wiring.js';
+import { mrePrincipalVerifier } from './wiring.js';
 import { stageAudit } from './infrastructure/postgres/audit-stage.test-support.js';
 
 /**
@@ -91,43 +60,10 @@ describe.skipIf(databaseUrl === undefined)('the deposit s other movers (VC-X-50)
     ]);
     const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
     const db = createDatabase(pool);
-    const transactions = new PostgresTransactionRepository(db);
-    const reconciliations = new PostgresRentReconciliationRepository(db);
-    const deposits = new PostgresSecurityDepositRepository(db);
-    const classifications = new PostgresTaxClassificationRepository(db);
-    const statements = new PostgresTaxStatementRepository(db);
     const app = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        financialAccounts: { create: createFinancialAccount({ repository: new PostgresFinancialAccountRepository(db) }) },
-        transactions: {
-          createManual: createManualTransaction({ repository: transactions }),
-          setSplits: setTransactionSplits({ repository: new PostgresTransactionSplitRepository(db) }),
-          confirm: confirmTransaction({ repository: transactions }),
-          correct: correctTransaction({ repository: new PostgresCorrectionRepository(db) }),
-          reverse: reverseTransaction({ repository: new PostgresCorrectionRepository(db) }),
-        },
-        rentReconciliations: {
-          create: createReconciliation({ repository: reconciliations, lookupMreRentTerm: mreRentTermLookup(client) }),
-          release: releaseReconciliation({ repository: reconciliations }),
-        },
-        securityDeposits: {
-          create: createDeposit({ repository: deposits, readMreTenant: mreTenantDepositReader(client) }),
-          close: closeDeposit({ repository: deposits }),
-          reopen: reopenDeposit({ repository: deposits }),
-        },
-        taxation: {
-          create: createTaxClassification({ repository: classifications }),
-          taxMeaning: getTaxMeaning({ repository: classifications }),
-          taxYear: getTaxYearView({ repository: classifications, fingerprinter: sha256Fingerprinter }),
-        },
-        taxStatements: {
-          acknowledge: acknowledgeAttributionChange({ repository: statements, fingerprinter: sha256Fingerprinter }),
-          listAcknowledgements: listAcknowledgements({ repository: statements }),
-          withdrawAcknowledgement: withdrawAcknowledgement({ repository: statements }),
-        },
-      }),
+      ...testCommands({ db, mre: client }),
     });
     server = app.listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));

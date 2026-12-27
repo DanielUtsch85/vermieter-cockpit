@@ -4,49 +4,8 @@ import type { Express } from 'express';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import {
-  closeOwnership,
-  confirmAcquisition,
-  confirmAnnualStatement,
-  confirmTransaction,
-  createAcquisition,
-  createAcquisitionCost,
-  createAnnualStatement,
-  createFinancialAccount,
-  createLandBuildingAllocation,
-  createManualTransaction,
-  createMembership,
-  createOwnership,
-  createParty,
-  createSpecialAssessment,
-  createTaxClassification,
-  createWeg,
-  getAnschaffungsnaheCheck,
-  getTaxMeaning,
-  getUseTaxMeaning,
-  getWithdrawalTaxMeaning,
-  listTaxClassificationHistory,
-  listTaxMeanings,
-  replaceAssessmentUses,
-  setTransactionSplits,
-} from './application/index.js';
-import {
-  PostgresAcquisitionCostRepository,
-  PostgresAcquisitionRepository,
-  PostgresFinancialAccountRepository,
-  PostgresLandBuildingAllocationRepository,
-  PostgresOwnershipRepository,
-  PostgresPartyRepository,
-  PostgresTaxClassificationRepository,
-  PostgresTransactionRepository,
-  PostgresTransactionSplitRepository,
-  PostgresWegAnnualStatementRepository,
-  PostgresWegRepository,
-  PostgresWegSpecialAssessmentRepository,
-  createDatabase,
-  migrateToLatest,
-} from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre } from './integrations/mre/fake-mre.test-support.js';
@@ -85,44 +44,10 @@ describe.skipIf(databaseUrl === undefined)('WEG spending, Erhaltungsaufwand and 
     ]);
     const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
     const db = createDatabase(pool);
-    const wegs = new PostgresWegRepository(db);
-    const statements = new PostgresWegAnnualStatementRepository(db);
-    const assessments = new PostgresWegSpecialAssessmentRepository(db);
-    const transactions = new PostgresTransactionRepository(db);
-    const acquisitions = new PostgresAcquisitionRepository(db);
-    const ownerships = new PostgresOwnershipRepository(db);
-    const classifications = new PostgresTaxClassificationRepository(db);
     app = createApp({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        parties: { create: createParty({ repository: new PostgresPartyRepository(db) }) },
-        ownerships: { create: createOwnership({ repository: ownerships }), close: closeOwnership({ repository: ownerships }) },
-        acquisitions: { create: createAcquisition({ repository: acquisitions }), confirm: confirmAcquisition({ repository: acquisitions }) },
-        acquisitionCosts: { createCost: createAcquisitionCost({ repository: new PostgresAcquisitionCostRepository(db) }) },
-        landBuildingAllocations: { create: createLandBuildingAllocation({ repository: new PostgresLandBuildingAllocationRepository(db) }) },
-        wegs: { createWeg: createWeg({ repository: wegs }), createMembership: createMembership({ repository: wegs }) },
-        wegAnnualStatements: { create: createAnnualStatement({ repository: statements }), confirm: confirmAnnualStatement({ repository: statements }) },
-        wegSpecialAssessments: {
-          create: createSpecialAssessment({ repository: assessments }),
-          replaceUses: replaceAssessmentUses({ repository: assessments }),
-        },
-        financialAccounts: { create: createFinancialAccount({ repository: new PostgresFinancialAccountRepository(db) }) },
-        transactions: {
-          createManual: createManualTransaction({ repository: transactions }),
-          setSplits: setTransactionSplits({ repository: new PostgresTransactionSplitRepository(db) }),
-          confirm: confirmTransaction({ repository: transactions }),
-        },
-        taxation: {
-          create: createTaxClassification({ repository: classifications }),
-          history: listTaxClassificationHistory({ repository: classifications }),
-          taxMeaning: getTaxMeaning({ repository: classifications }),
-          withdrawalTaxMeaning: getWithdrawalTaxMeaning({ repository: classifications }),
-          useTaxMeaning: getUseTaxMeaning({ repository: classifications }),
-          anschaffungsnahe: getAnschaffungsnaheCheck({ repository: classifications }),
-          taxMeanings: listTaxMeanings({ repository: classifications }),
-        },
-      }),
+      ...testCommands({ db, mre: client }),
     });
     server = app.listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));

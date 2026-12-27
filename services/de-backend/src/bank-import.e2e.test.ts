@@ -3,16 +3,8 @@ import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import { createFinancialAccount, getImportBatch, importBankStatement, listImportBatches, listReviewItems, resolveReviewItem } from './application/index.js';
-import {
-  PostgresFinancialAccountRepository,
-  PostgresImportBatchQueries,
-  PostgresImportRepository,
-  createDatabase,
-  migrateToLatest,
-} from './infrastructure/postgres/index.js';
-import { findBankStatementAdapter } from './integrations/bank-import/index.js';
+import { testCommands } from './composition.test-support.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre } from './integrations/mre/fake-mre.test-support.js';
 import { mrePrincipalVerifier } from './wiring.js';
@@ -60,21 +52,11 @@ describe.skipIf(databaseUrl === undefined)('bank import end to end', () => {
       { _id: REALM_B, name: 'B', members: member, applications: [] },
     ]);
     const db = createDatabase(pool);
-    const accounts = new PostgresFinancialAccountRepository(db);
-    const imports = new PostgresImportRepository(db);
+    const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
     server = createApp({
       isReady: async () => true,
-      verifyPrincipal: mrePrincipalVerifier(new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 })),
-      ...commandsWith({
-        financialAccounts: { create: createFinancialAccount({ repository: accounts }) },
-        imports: {
-          importStatement: importBankStatement({ imports, accounts, findAdapter: findBankStatementAdapter }),
-          getBatch: getImportBatch({ imports }),
-          listBatches: listImportBatches({ queries: new PostgresImportBatchQueries(db) }),
-          listReviewItems: listReviewItems({ imports }),
-          resolveReviewItem: resolveReviewItem({ imports }),
-        },
-      }),
+      verifyPrincipal: mrePrincipalVerifier(client),
+      ...testCommands({ db, mre: client }),
     }).listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
