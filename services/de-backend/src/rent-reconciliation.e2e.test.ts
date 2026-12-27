@@ -3,53 +3,13 @@ import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import {
-  confirmTransaction,
-  createFinancialAccount,
-  createManualTransaction,
-  createReconciliation,
-  getReconciliation,
-  listReconciliations,
-  releaseReconciliation,
-  getTermCoverage,
-  getTransactionCoverage,
-  getTransaction,
-  listPropertyReferenceTransactions,
-  listTransactions,
-  suggestReconciliations,
-  confirmReconciliation,
-  rejectReconciliation,
-  writeBackToMre,
-  getReconciliationWithPresence,
-  getRentSplitProposal,
-  removeFromMre,
-  reverseTransaction,
-  setTransactionSplits,
-} from './application/index.js';
-import {
-  PostgresCorrectionRepository,
-  PostgresFinancialAccountRepository,
-  PostgresRentReconciliationRepository,
-  PostgresPropertyReferenceRepository,
-  PostgresTransactionQueries,
-  PostgresTransactionRepository,
-  PostgresTransactionSplitRepository,
-  createDatabase,
-  migrateToLatest,
-} from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { writeBackToMre, removeFromMre } from './application/index.js';
+import { PostgresRentReconciliationRepository, PostgresPropertyReferenceRepository, createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre, type FakeRealm } from './integrations/mre/fake-mre.test-support.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
-import {
-  mreMonthReader,
-  mrePrincipalVerifier,
-  mreRentTermLookup,
-  mreRentTermReader,
-  mreRentBreakdownReader,
-  mreWriteBackTermReader,
-  mreWriteBackTermWriter,
-} from './wiring.js';
+import { mrePrincipalVerifier, mreWriteBackTermReader, mreWriteBackTermWriter } from './wiring.js';
 
 /**
  * VC-4-01 end to end (api-design.md §37.1), wired as in main.ts, against a fake MRE and PostgreSQL: the MRE term read
@@ -190,58 +150,13 @@ describe.skipIf(databaseUrl === undefined)('rent reconciliation end to end', () 
     ]);
     const db = createDatabase(pool);
     const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
-    const transactions = new PostgresTransactionRepository(db);
     const reconciliations = new PostgresRentReconciliationRepository(db);
     repositoryForCrash = reconciliations;
     clientForCrash = client;
     const commands = (lookupClient: HttpMreClient) => ({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        rentReconciliations: {
-          create: createReconciliation({ repository: reconciliations, lookupMreRentTerm: mreRentTermLookup(lookupClient) }),
-          get: getReconciliation({ repository: reconciliations }),
-          list: listReconciliations({ repository: reconciliations }),
-          release: releaseReconciliation({ repository: reconciliations }),
-          termCoverage: getTermCoverage({ repository: reconciliations, readMreRentTerm: mreRentTermReader(lookupClient) }),
-          transactionCoverage: getTransactionCoverage({ repository: reconciliations }),
-          suggest: suggestReconciliations({ repository: reconciliations, readMreMonth: mreMonthReader(lookupClient) }),
-          confirm: confirmReconciliation({ repository: reconciliations, readMreRentTerm: mreRentTermReader(lookupClient) }),
-          reject: rejectReconciliation({ repository: reconciliations }),
-          writeBack: writeBackToMre({
-            repository: reconciliations,
-            readTerm: mreWriteBackTermReader(lookupClient),
-            writeTerm: mreWriteBackTermWriter(lookupClient),
-            leaseMs: 300,
-          }),
-          getWithPresence: getReconciliationWithPresence({ repository: reconciliations, readTerm: mreWriteBackTermReader(lookupClient) }),
-          splitProposal: getRentSplitProposal({
-            queries: new PostgresTransactionQueries(db),
-            readBreakdown: mreRentBreakdownReader(lookupClient),
-            findLinkedPropertyReference: (realm, ids) => new PostgresPropertyReferenceRepository(db).findLinkedIds(realm, ids),
-          }),
-          removeFromMre: removeFromMre({
-            repository: reconciliations,
-            readTerm: mreWriteBackTermReader(lookupClient),
-            writeTerm: mreWriteBackTermWriter(lookupClient),
-            leaseMs: 300,
-            marginMs: 0,
-          }),
-        },
-        financialAccounts: { create: createFinancialAccount({ repository: new PostgresFinancialAccountRepository(db) }) },
-        transactions: {
-          createManual: createManualTransaction({ repository: transactions }),
-          confirm: confirmTransaction({ repository: transactions }),
-          setSplits: setTransactionSplits({ repository: new PostgresTransactionSplitRepository(db) }),
-          reverse: reverseTransaction({ repository: new PostgresCorrectionRepository(db) }),
-          get: getTransaction({ queries: new PostgresTransactionQueries(db) }),
-          list: listTransactions({ queries: new PostgresTransactionQueries(db) }),
-          listForPropertyReference: listPropertyReferenceTransactions({
-            queries: new PostgresTransactionQueries(db),
-            propertyReferences: new PostgresPropertyReferenceRepository(db),
-          }),
-        },
-      }),
+      ...testCommands({ db, mre: lookupClient }),
     });
     server = createApp(commands(client)).listen(0, '127.0.0.1');
     // The same app, but the rent term read goes to an MRE that is down (nothing listens on port 1).
@@ -662,7 +577,9 @@ describe.skipIf(databaseUrl === undefined)('rent reconciliation end to end', () 
     const early = await call(REALM_E, 'POST', `/rent-reconciliations/${r.reconciliationId}/remove-from-mre`);
     expect(early.status).toBe(409);
     expect(((await early.json()) as { error: unknown }).error).toMatchObject({ details: { reason: 'REMOVAL_TOO_EARLY' } });
-    await pause(350);
+    // The lease and then the removal's margin of one MRE timeout (VC-X-141: 300 ms and 150 ms from the test config of
+    // `createCommands`; before, this suite wired a margin of 0).
+    await pause(500);
     const patches = mre.patches.length;
     const res = await call(REALM_E, 'POST', `/rent-reconciliations/${r.reconciliationId}/remove-from-mre`, {}, { 'if-match': '"4"' });
     expect(res.status).toBe(200);

@@ -1,0 +1,486 @@
+import type { Kysely } from 'kysely';
+import type { AppCommands } from './api/index.js';
+import { createRateLimiter, type RateLimiter, type RequestLogOptions } from './api/index.js';
+import {
+  closeFinancialAccount,
+  exportProperty,
+  exportTransactions,
+  confirmTransaction,
+  correctTransaction,
+  reverseTransaction,
+  getTransaction,
+  listPropertyReferenceTransactions,
+  listTransactions,
+  amendTransaction,
+  ignoreTransaction,
+  restoreTransaction,
+  amendParty,
+  createFinancialAccount,
+  getFinancialAccount,
+  getPropertyReference,
+  listFinancialAccounts,
+  listPropertyReferences,
+  createParty,
+  amendDepreciationAsset,
+  confirmDepreciationAsset,
+  createDepreciationAsset,
+  getDepreciationAsset,
+  getDepreciationSchedule,
+  getScheduleVersion,
+  listScheduleVersions,
+  recordScheduleVersion,
+  listPropertyDepreciationAssets,
+  voidDepreciationAsset,
+  deactivateParty,
+  createExternalReference,
+  endExternalReference,
+  listExternalReferences,
+  changeOwnership,
+  cancelAcquisition,
+  confirmAcquisition,
+  recordEconomicTransferDate,
+  alignOwnershipsToTransfer,
+  createCostClassification,
+  constructionPeriodInterestCommands,
+  createLandBuildingAllocation,
+  listCostClassifications,
+  listLandBuildingAllocations,
+  getOwnerAllocation,
+  createAcquisitionCost,
+  voidAcquisitionCost,
+  listAcquisitionCosts,
+  linkAcquisitionPayment,
+  unlinkAcquisitionPayment,
+  listAcquisitionPayments,
+  createDeposit,
+  getDeposit,
+  listDeposits,
+  amendDeposit,
+  voidDeposit,
+  closeDeposit,
+  reopenDeposit,
+  createEconomicPlan,
+  getEconomicPlan,
+  listEconomicPlans,
+  voidEconomicPlan,
+  getHausgeldProposal,
+  amendSpecialAssessment,
+  createSpecialAssessment,
+  getSpecialAssessment,
+  listSpecialAssessments,
+  replaceAssessmentUses,
+  voidSpecialAssessment,
+  confirmAnnualStatement,
+  createAnnualStatement,
+  getAnnualStatement,
+  getSettlementProposal,
+  getStatementComparison,
+  listAnnualStatements,
+  replaceAnnualStatement,
+  voidAnnualStatement,
+  createWeg,
+  getWeg,
+  listWegs,
+  amendWeg,
+  voidWeg,
+  createMembership,
+  getMembership,
+  listMemberships,
+  readUnitMemberships,
+  amendMembership,
+  endMembership,
+  voidMembership,
+  createReconciliation,
+  getReconciliation,
+  listReconciliations,
+  releaseReconciliation,
+  getTermCoverage,
+  getTransactionCoverage,
+  suggestReconciliations,
+  confirmReconciliation,
+  rejectReconciliation,
+  writeBackToMre,
+  getReconciliationWithPresence,
+  getRentSplitProposal,
+  removeFromMre,
+  createBalanceStatement,
+  createLoanTerms,
+  getLoanPayments,
+  getRemainingDebt,
+  listBalanceStatements,
+  voidBalanceStatement,
+  listLoanTerms,
+  voidLoanTerms,
+  getLoanSchedule,
+  getPaymentProposal,
+  createLoanAllocation,
+  getLoanAllocationOn,
+  listLoanAllocations,
+  listPropertyLoans,
+  voidLoanAllocation,
+  createAcquisition,
+  getAcquisition,
+  listAcquisitions,
+  listPropertyAcquisitions,
+  closeOwnership,
+  createOwnership,
+  getOwnership,
+  readPropertyOwnerships,
+  voidOwnership,
+  getParty,
+  listParties,
+  createManualTransaction,
+  getFinancialCategory,
+  getImportBatch,
+  listImportBatches,
+  importBankStatement,
+  linkPropertyReference,
+  listFinancialCategories,
+  listReviewItems,
+  refreshPropertyReference,
+  resolveReviewItem,
+  setTransactionSplits,
+  createTaxClassification,
+  getTaxClassification,
+  getTaxMeaning,
+  getDepositTaxMeaning,
+  getAnschaffungsnaheCheck,
+  getUseTaxMeaning,
+  getWithdrawalTaxMeaning,
+  createRentalContractReference,
+  getRentalContractReference,
+  listRentalContractReferences,
+  amendRentalContractReference,
+  getTaxRule,
+  listTaxClassificationHistory,
+  listTaxMeanings,
+  getTaxYearView,
+  acknowledgeAttributionChange,
+  confirmAllocationSet,
+  listAcknowledgements,
+  listConfirmations,
+  withdrawAcknowledgement,
+  withdrawConfirmation,
+  listTaxRules,
+  reviewTaxClassification,
+} from './application/index.js';
+import type { Config } from './config.js';
+import type { Database } from './infrastructure/postgres/index.js';
+import { createRepositories, type BackendRepositories } from './composition-repositories.js';
+
+export type { BackendRepositories } from './composition-repositories.js';
+import { sha256Fingerprinter } from './infrastructure/hashing/index.js';
+import { findBankStatementAdapter } from './integrations/bank-import/index.js';
+import type { MreClient } from './integrations/mre/index.js';
+import { clientTagger, writeStdout } from './observability.js';
+import {
+  loanCommands,
+  mreEditCommands,
+  mreMonthReader,
+  mrePropertyLookup,
+  mreRentBreakdownReader,
+  mreRentTermLookup,
+  mreRentTermReader,
+  mreTenantDepositReader,
+  mreTenantLookup,
+  mreWriteBackTermReader,
+  mreWriteBackTermWriter,
+  rentNoticeCommands,
+  rentTermReads,
+} from './wiring.js';
+
+/**
+ * VC-X-141 (api-design.md §96A; Entscheidung des Projektinhabers, 2026-12-27): the one wiring of every command, for
+ * `main.ts` and the acceptance tests alike. `main.ts` keeps configuration, start checks, start and shutdown and calls
+ * `createApp` itself with these commands and what only the running server has (§96A rules 1 and 2). `CommandConfig`:
+ * exactly the settings the commands read (§96A question 2).
+ */
+export type CommandConfig = Pick<Config, 'DE_ALLOW_SENDING_EMAILS' | 'DEPRECIATION_RECORDING_ENABLED' | 'DEPRECIATION_RECORDING_STAGE' | 'MRE_TIMEOUT_MS'>;
+
+export interface BackendInputs {
+  readonly db: Kysely<Database>;
+  /** `HttpMreClient` in production; in tests the same client against the fake MRE server. */
+  readonly mre: MreClient;
+  /** The settings the commands read (`DE_ALLOW_SENDING_EMAILS`, `DEPRECIATION_RECORDING_*`, `MRE_TIMEOUT_MS`). */
+  readonly config: CommandConfig;
+  /** The clock; production passes none, so `() => new Date()`. Reaches every command that takes one. */
+  readonly now?: () => Date;
+  /** Tests only (§96A edge case 3): a named repository replaced, e.g. one with an injected failure. Production passes none. */
+  readonly overrides?: Partial<BackendRepositories>;
+}
+
+/** §96A rule 1: every command group of `AppCommands`, from these inputs and nothing else. */
+export function createCommands(inputs: BackendInputs): AppCommands {
+  const { db, mre, config } = inputs;
+  const r = createRepositories(db, inputs.overrides);
+  const clock = inputs.now === undefined ? {} : { now: inputs.now };
+  const fingerprinter = sha256Fingerprinter;
+  const propertyReferences = { repository: r.propertyReferences, lookupMreProperty: mrePropertyLookup(mre) };
+  return {
+    propertyReferences: {
+      link: linkPropertyReference({ ...propertyReferences, ...clock }),
+      refresh: refreshPropertyReference({ ...propertyReferences, ...clock }),
+      get: getPropertyReference({ repository: r.propertyReferences }),
+      list: listPropertyReferences({ repository: r.propertyReferences }),
+    },
+    // §37.11 (VC-X-98) and §37.13 (VC-X-103): MRE's property and a Tenant's lease, read from the Realm's lists and changed by a PATCH under
+    // the caller's own token; §37.12 (VC-X-100): the sending.
+    ...mreEditCommands(mre, db, fingerprinter, inputs.now),
+    rentNotices: rentNoticeCommands(mre, db, config, fingerprinter, inputs.now),
+    parties: {
+      create: createParty({ repository: r.parties }),
+      get: getParty({ repository: r.parties }),
+      list: listParties({ repository: r.parties }),
+      amend: amendParty({ repository: r.parties }),
+      deactivate: deactivateParty({ repository: r.parties, ...clock }),
+    },
+    externalReferences: {
+      create: createExternalReference({ repository: r.externalReferences, lookupMreTenant: mreTenantLookup(mre) }),
+      end: endExternalReference({ repository: r.externalReferences, ...clock }),
+      list: listExternalReferences({ repository: r.externalReferences }),
+    },
+    ownerships: {
+      create: createOwnership({ repository: r.ownerships }),
+      get: getOwnership({ repository: r.ownerships }),
+      close: closeOwnership({ repository: r.ownerships }),
+      void: voidOwnership({ repository: r.ownerships, ...clock }),
+      read: readPropertyOwnerships({ repository: r.ownerships }),
+      change: changeOwnership({ repository: r.ownerships }),
+    },
+    acquisitions: {
+      create: createAcquisition({ repository: r.acquisitions }),
+      get: getAcquisition({ repository: r.acquisitions }),
+      list: listAcquisitions({ repository: r.acquisitions }),
+      listForPropertyReference: listPropertyAcquisitions({ repository: r.acquisitions, propertyReferences: r.propertyReferences }),
+      cancel: cancelAcquisition({ repository: r.acquisitions, ...clock }),
+      confirm: confirmAcquisition({ repository: r.acquisitions, ...clock }),
+      recordEconomicTransferDate: recordEconomicTransferDate({ repository: r.acquisitions, ...clock }),
+      alignOwnershipsToTransfer: alignOwnershipsToTransfer({ repository: r.acquisitions, ...clock }),
+    },
+    ownerAllocation: { get: getOwnerAllocation({ source: r.ownerAllocationSource }) },
+    constructionPeriodInterest: constructionPeriodInterestCommands(r.constructionPeriodInterest),
+    costClassifications: {
+      create: createCostClassification({ repository: r.costClassifications }),
+      list: listCostClassifications({ repository: r.costClassifications }),
+    },
+    landBuildingAllocations: {
+      create: createLandBuildingAllocation({ repository: r.landBuildingAllocations }),
+      list: listLandBuildingAllocations({ repository: r.landBuildingAllocations }),
+    },
+    acquisitionCosts: {
+      createCost: createAcquisitionCost({ repository: r.acquisitionCosts }),
+      voidCost: voidAcquisitionCost({ repository: r.acquisitionCosts, ...clock }),
+      listCosts: listAcquisitionCosts({ repository: r.acquisitionCosts }),
+      linkPayment: linkAcquisitionPayment({ repository: r.acquisitionCosts }),
+      unlinkPayment: unlinkAcquisitionPayment({ repository: r.acquisitionCosts, ...clock }),
+      listPayments: listAcquisitionPayments({ repository: r.acquisitionCosts }),
+    },
+    loans: loanCommands(db, inputs.now),
+    securityDeposits: {
+      create: createDeposit({ repository: r.securityDeposits, readMreTenant: mreTenantDepositReader(mre) }),
+      get: getDeposit({ repository: r.securityDeposits, readMreTenant: mreTenantDepositReader(mre) }),
+      list: listDeposits({ repository: r.securityDeposits }),
+      amend: amendDeposit({ repository: r.securityDeposits }),
+      void: voidDeposit({ repository: r.securityDeposits, ...clock }),
+      close: closeDeposit({ repository: r.securityDeposits }),
+      reopen: reopenDeposit({ repository: r.securityDeposits }),
+    },
+    wegs: {
+      createWeg: createWeg({ repository: r.wegs }),
+      getWeg: getWeg({ repository: r.wegs }),
+      listWegs: listWegs({ repository: r.wegs }),
+      amendWeg: amendWeg({ repository: r.wegs }),
+      voidWeg: voidWeg({ repository: r.wegs, ...clock }),
+      createMembership: createMembership({ repository: r.wegs }),
+      getMembership: getMembership({ repository: r.wegs }),
+      listMemberships: listMemberships({ repository: r.wegs }),
+      readUnitMemberships: readUnitMemberships({ repository: r.wegs }),
+      amendMembership: amendMembership({ repository: r.wegs }),
+      endMembership: endMembership({ repository: r.wegs }),
+      voidMembership: voidMembership({ repository: r.wegs, ...clock }),
+    },
+    wegEconomicPlans: {
+      create: createEconomicPlan({ repository: r.wegPlans }),
+      get: getEconomicPlan({ repository: r.wegPlans }),
+      list: listEconomicPlans({ repository: r.wegPlans }),
+      void: voidEconomicPlan({ repository: r.wegPlans, ...clock }),
+      hausgeldProposal: getHausgeldProposal({ repository: r.wegPlans }),
+    },
+    wegAnnualStatements: {
+      create: createAnnualStatement({ repository: r.wegStatements }),
+      get: getAnnualStatement({ repository: r.wegStatements }),
+      list: listAnnualStatements({ repository: r.wegStatements }),
+      replace: replaceAnnualStatement({ repository: r.wegStatements }),
+      confirm: confirmAnnualStatement({ repository: r.wegStatements, ...clock }),
+      void: voidAnnualStatement({ repository: r.wegStatements, ...clock }),
+      comparison: getStatementComparison({ repository: r.wegStatements }),
+      settlementProposal: getSettlementProposal({ repository: r.wegStatements }),
+    },
+    wegSpecialAssessments: {
+      create: createSpecialAssessment({ repository: r.wegAssessments, ...clock }),
+      get: getSpecialAssessment({ repository: r.wegAssessments, ...clock }),
+      list: listSpecialAssessments({ repository: r.wegAssessments, ...clock }),
+      amend: amendSpecialAssessment({ repository: r.wegAssessments, ...clock }),
+      replaceUses: replaceAssessmentUses({ repository: r.wegAssessments, ...clock }),
+      void: voidSpecialAssessment({ repository: r.wegAssessments, ...clock }),
+    },
+    taxation: {
+      create: createTaxClassification({ repository: r.taxClassifications, ...clock }),
+      get: getTaxClassification({ repository: r.taxClassifications, ...clock }),
+      history: listTaxClassificationHistory({ repository: r.taxClassifications, ...clock }),
+      review: reviewTaxClassification({ repository: r.taxClassifications, ...clock }),
+      taxMeaning: getTaxMeaning({ repository: r.taxClassifications, ...clock }),
+      depositTaxMeaning: getDepositTaxMeaning({ repository: r.taxClassifications, ...clock }),
+      withdrawalTaxMeaning: getWithdrawalTaxMeaning({ repository: r.taxClassifications, ...clock }),
+      useTaxMeaning: getUseTaxMeaning({ repository: r.taxClassifications, ...clock }),
+      anschaffungsnahe: getAnschaffungsnaheCheck({ repository: r.taxClassifications, ...clock }),
+      taxMeanings: listTaxMeanings({ repository: r.taxClassifications, ...clock }),
+      taxYear: getTaxYearView({ repository: r.taxClassifications, fingerprinter, ...clock }),
+      listRules: listTaxRules({ ...clock }),
+      getRule: getTaxRule({ ...clock }),
+    },
+    taxStatements: {
+      acknowledge: acknowledgeAttributionChange({ repository: r.taxStatements, fingerprinter, ...clock }),
+      listAcknowledgements: listAcknowledgements({ repository: r.taxStatements }),
+      withdrawAcknowledgement: withdrawAcknowledgement({ repository: r.taxStatements }),
+      confirm: confirmAllocationSet({ repository: r.taxStatements }),
+      listConfirmations: listConfirmations({ repository: r.taxStatements }),
+      withdrawConfirmation: withdrawConfirmation({ repository: r.taxStatements }),
+    },
+    rentalContractReferences: {
+      create: createRentalContractReference({ repository: r.rentalContractReferences, lookupMreTenant: mreTenantLookup(mre) }),
+      get: getRentalContractReference({ repository: r.rentalContractReferences }),
+      list: listRentalContractReferences({ repository: r.rentalContractReferences }),
+      amend: amendRentalContractReference({ repository: r.rentalContractReferences }),
+    },
+    depreciationAssets: {
+      create: createDepreciationAsset({ repository: r.depreciationAssets }),
+      get: getDepreciationAsset({ repository: r.depreciationAssets, ...clock }),
+      listForPropertyReference: listPropertyDepreciationAssets({ repository: r.depreciationAssets, ...clock }),
+      amend: amendDepreciationAsset({ repository: r.depreciationAssets }),
+      confirm: confirmDepreciationAsset({ repository: r.depreciationAssets }),
+      void: voidDepreciationAsset({ repository: r.depreciationAssets, ...clock }),
+      schedule: getDepreciationSchedule({
+        source: r.depreciationScheduleSource,
+        recordingEnabled: config.DEPRECIATION_RECORDING_ENABLED,
+        releasedStage: config.DEPRECIATION_RECORDING_STAGE,
+        fingerprinter,
+        ...clock,
+      }),
+      recordVersion: recordScheduleVersion({
+        repository: r.scheduleVersions,
+        recordingEnabled: config.DEPRECIATION_RECORDING_ENABLED,
+        releasedStage: config.DEPRECIATION_RECORDING_STAGE,
+        fingerprinter,
+        ...clock,
+      }),
+      listVersions: listScheduleVersions({ repository: r.scheduleVersions }),
+      getVersion: getScheduleVersion({ repository: r.scheduleVersions, fingerprinter, ...clock }),
+    },
+    rentReconciliations: {
+      create: createReconciliation({ repository: r.rentReconciliations, lookupMreRentTerm: mreRentTermLookup(mre) }),
+      get: getReconciliation({ repository: r.rentReconciliations }),
+      list: listReconciliations({ repository: r.rentReconciliations }),
+      release: releaseReconciliation({ repository: r.rentReconciliations, ...clock }),
+      termCoverage: getTermCoverage({ repository: r.rentReconciliations, readMreRentTerm: mreRentTermReader(mre) }),
+      transactionCoverage: getTransactionCoverage({ repository: r.rentReconciliations }),
+      suggest: suggestReconciliations({ repository: r.rentReconciliations, readMreMonth: mreMonthReader(mre) }),
+      confirm: confirmReconciliation({ repository: r.rentReconciliations, readMreRentTerm: mreRentTermReader(mre) }),
+      reject: rejectReconciliation({ repository: r.rentReconciliations, ...clock }),
+      // §37.4: the lease outlives a PATCH still in flight, assuming MRE finishes a request within twice the timeout.
+      writeBack: writeBackToMre({
+        repository: r.rentReconciliations,
+        readTerm: mreWriteBackTermReader(mre),
+        writeTerm: mreWriteBackTermWriter(mre),
+        leaseMs: 2 * config.MRE_TIMEOUT_MS,
+      }),
+      getWithPresence: getReconciliationWithPresence({ repository: r.rentReconciliations, readTerm: mreWriteBackTermReader(mre) }),
+      splitProposal: getRentSplitProposal({
+        queries: r.transactionQueries,
+        readBreakdown: mreRentBreakdownReader(mre),
+        findLinkedPropertyReference: (mreRealmId, mrePropertyIds) => r.propertyReferences.findLinkedIds(mreRealmId, mrePropertyIds),
+      }),
+      // §37.7, §37.8, §37.10 and the return hints of §37.15 (VC-X-137).
+      ...rentTermReads(db, mre),
+      // §37.5: a removal waits one MRE timeout past the last lease (review on #82).
+      removeFromMre: removeFromMre({
+        repository: r.rentReconciliations,
+        readTerm: mreWriteBackTermReader(mre),
+        writeTerm: mreWriteBackTermWriter(mre),
+        leaseMs: 2 * config.MRE_TIMEOUT_MS,
+        marginMs: config.MRE_TIMEOUT_MS,
+      }),
+    },
+    loanTerms: {
+      create: createLoanTerms({ repository: r.loanTerms }),
+      void: voidLoanTerms({ repository: r.loanTerms, ...clock }),
+      list: listLoanTerms({ repository: r.loanTerms }),
+      schedule: getLoanSchedule({ repository: r.loanTerms }),
+      proposal: getPaymentProposal({ repository: r.loanTerms }),
+    },
+    loanDebt: {
+      remainingDebt: getRemainingDebt({ repository: r.loanDebt, ...clock }),
+      payments: getLoanPayments({ repository: r.loanDebt, ...clock }),
+      createStatement: createBalanceStatement({ repository: r.loanDebt, ...clock }),
+      voidStatement: voidBalanceStatement({ repository: r.loanDebt, ...clock }),
+      listStatements: listBalanceStatements({ repository: r.loanDebt, ...clock }),
+    },
+    loanAllocations: {
+      create: createLoanAllocation({ repository: r.loanAllocations }),
+      void: voidLoanAllocation({ repository: r.loanAllocations, ...clock }),
+      list: listLoanAllocations({ repository: r.loanAllocations }),
+      on: getLoanAllocationOn({ repository: r.loanAllocations }),
+      propertyLoans: listPropertyLoans({ repository: r.loanAllocations }),
+    },
+    financialAccounts: {
+      create: createFinancialAccount({ repository: r.financialAccounts }),
+      close: closeFinancialAccount({ repository: r.financialAccounts, ...clock }),
+      get: getFinancialAccount({ repository: r.financialAccounts }),
+      list: listFinancialAccounts({ repository: r.financialAccounts }),
+    },
+    transactions: {
+      createManual: createManualTransaction({ repository: r.transactions }),
+      confirm: confirmTransaction({ repository: r.transactions }),
+      correct: correctTransaction({ repository: r.corrections }),
+      reverse: reverseTransaction({ repository: r.corrections }),
+      get: getTransaction({ queries: r.transactionQueries }),
+      list: listTransactions({ queries: r.transactionQueries }),
+      listForPropertyReference: listPropertyReferenceTransactions({ queries: r.transactionQueries, propertyReferences: r.propertyReferences }),
+      amend: amendTransaction({ repository: r.unconfirmedTransactions }),
+      ignore: ignoreTransaction({ repository: r.unconfirmedTransactions }),
+      restore: restoreTransaction({ repository: r.unconfirmedTransactions }),
+      setSplits: setTransactionSplits({ repository: r.transactionSplits }),
+    },
+    imports: {
+      importStatement: importBankStatement({ imports: r.imports, accounts: r.financialAccounts, findAdapter: findBankStatementAdapter }),
+      getBatch: getImportBatch({ imports: r.imports }),
+      // §32.6 (#369): the Realm's imports, newest first.
+      listBatches: listImportBatches({ queries: r.importBatchQueries }),
+      listReviewItems: listReviewItems({ imports: r.imports }),
+      resolveReviewItem: resolveReviewItem({ imports: r.imports }),
+    },
+    financialCategories: {
+      list: listFinancialCategories({ categories: r.financialCategories }),
+      get: getFinancialCategory({ categories: r.financialCategories }),
+    },
+    // VC-X-04 (§58S): both exports read in one snapshot each, from DE's rows only (no MRE call).
+    exports: {
+      transactions: exportTransactions({ queries: r.transactionExport }),
+      property: exportProperty({ snapshots: r.propertyExportSnapshots }),
+    },
+  };
+}
+
+/** VC-X-10 (§93A rules 6–9), §96A rule 4: the limiter from the three settings; `main.ts` calls it and passes it to `createApp`. */
+export function rateLimiterFrom(config: Pick<Config, 'DE_RATE_LIMIT_SIGNIN' | 'DE_RATE_LIMIT_REQUESTS' | 'DE_RATE_LIMIT_REQUESTS_PER_MINUTE'>): RateLimiter {
+  return createRateLimiter({
+    signin: config.DE_RATE_LIMIT_SIGNIN,
+    requests: config.DE_RATE_LIMIT_REQUESTS,
+    requestsPerMinute: config.DE_RATE_LIMIT_REQUESTS_PER_MINUTE,
+  });
+}
+
+/** VC-X-10 (§93A rule 8): the request log on stdout, the client address from the trusted proxy only. */
+export function requestLogFrom(config: Pick<Config, 'DE_TRUSTED_PROXY'>, write: (line: string) => void = writeStdout): RequestLogOptions {
+  return { write, clientKey: clientTagger(), trustedProxy: config.DE_TRUSTED_PROXY };
+}

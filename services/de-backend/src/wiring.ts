@@ -313,7 +313,7 @@ export function mrePropertyWriter(client: MreClient): MrePropertyWriter {
   };
 }
 
-/** §37.11's read and amend of an MRE property (VC-X-98), as main.ts and the acceptance suites wire them. */
+/** §37.11's read and amend of an MRE property (VC-X-98), as `composition.ts` and the acceptance suites wire them. */
 export function mrePropertyCommands(client: MreClient, store: MrePropertyAmendStore, fingerprinter: Fingerprinter, now?: () => Date) {
   const readProperty = mreEditablePropertyReader(client);
   return {
@@ -343,7 +343,7 @@ export function mreLeaseWriter(client: MreClient): MreLeaseWriter {
 }
 
 /**
- * §37.13's read and amend of an MRE Tenant's lease (VC-X-103), as main.ts and the acceptance suites wire them: the record
+ * §37.13's read and amend of an MRE Tenant's lease (VC-X-103), as `composition.ts` and the acceptance suites wire them: the record
  * store and DE's records of the Tenant's terms on `db`.
  */
 export function mreTenantLeaseCommands(client: MreClient, db: Kysely<Database>, fingerprinter: Fingerprinter) {
@@ -365,10 +365,10 @@ export function mreTenantLeaseCommands(client: MreClient, db: Kysely<Database>, 
   };
 }
 
-/** The editors of MRE's own records through DE: §37.11's property (VC-X-98) and §37.13's lease (VC-X-103), as main.ts wires them. */
-export function mreEditCommands(client: MreClient, db: Kysely<Database>, fingerprinter: Fingerprinter) {
+/** The editors of MRE's own records through DE: §37.11's property (VC-X-98) and §37.13's lease (VC-X-103), as `composition.ts` wires them. */
+export function mreEditCommands(client: MreClient, db: Kysely<Database>, fingerprinter: Fingerprinter, now?: () => Date) {
   return {
-    mreProperties: mrePropertyCommands(client, new PostgresMrePropertyAmendStore(db), fingerprinter),
+    mreProperties: mrePropertyCommands(client, new PostgresMrePropertyAmendStore(db), fingerprinter, now),
     mreTenantLeases: mreTenantLeaseCommands(client, db, fingerprinter),
   };
 }
@@ -438,15 +438,16 @@ function mreError(error: unknown): unknown {
  * §41.1's Loan commands over the database, with the review reads of §58V's amendment of 2026-12-22 (rules 6 and 7,
  * VC-X-115): one wiring for `main.ts` and the acceptance apps.
  */
-export function loanCommands(db: Kysely<Database>) {
+export function loanCommands(db: Kysely<Database>, now?: () => Date) {
   const repository = new PostgresLoanRepository(db);
+  const clock = now === undefined ? {} : { now };
   const reviews = { repository: new PostgresLoanReviewRepository(db) };
   return {
     create: createLoan({ repository }),
     get: getLoan({ repository }),
     list: listLoans({ repository }),
     amend: amendLoan({ repository }),
-    void: voidLoan({ repository }),
+    void: voidLoan({ repository, ...clock }),
     close: closeLoan({ repository }),
     reviews: getLoanReviews(reviews),
     lettingEndedProposal: getLettingEndedProposal(reviews),
@@ -457,7 +458,7 @@ export function loanCommands(db: Kysely<Database>) {
  * The Tenant and term reads of §37.7 (#364: the Tenants from DE alone; a Tenant's terms from MRE's month reads beside
  * DE's matches), §37.8 (#440: every term of a month, one MRE month read beside DE's matches of the month) and §37.10
  * rule 4 (VC-X-97: a Tenant's every term, one MRE call beside every DE match of the Tenant), with the return hints of
- * §37.15 (VC-X-137: computed on read; only their acknowledgement is stored). One wiring for `main.ts`.
+ * §37.15 (VC-X-137: computed on read; only their acknowledgement is stored). One wiring for `composition.ts`.
  */
 export function rentTermReads(db: Kysely<Database>, client: MreClient) {
   const queries = new PostgresRentTenantTermQueries(db);

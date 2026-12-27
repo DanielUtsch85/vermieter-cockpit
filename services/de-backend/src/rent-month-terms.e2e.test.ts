@@ -3,21 +3,12 @@ import type { Server } from 'node:http';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './api/index.js';
-import { commandsWith } from './api/app.test-support.js';
-import { confirmTransaction, createFinancialAccount, createManualTransaction, createReconciliation, setTransactionSplits } from './application/index.js';
-import {
-  PostgresFinancialAccountRepository,
-  PostgresRentReconciliationRepository,
-  PostgresTransactionRepository,
-  PostgresTransactionSplitRepository,
-  createDatabase,
-  migrateToLatest,
-} from './infrastructure/postgres/index.js';
+import { testCommands } from './composition.test-support.js';
+import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre, type FakeRealm } from './integrations/mre/fake-mre.test-support.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
-import { rentTenantTermCommands } from './rent-tenant-terms.test-support.js';
-import { mrePrincipalVerifier, mreRentTermLookup } from './wiring.js';
+import { mrePrincipalVerifier } from './wiring.js';
 
 /**
  * §37.8 end to end (#440, VC-X-86), wired as in main.ts, against a fake MRE and PostgreSQL: every term of a month from
@@ -81,22 +72,10 @@ describe.skipIf(databaseUrl === undefined)('the month overview end to end (§37.
     mre = await startFakeMre([realmA, realmB]);
     const db = createDatabase(pool);
     const client = new HttpMreClient({ apiBaseUrl: mre.apiBaseUrl, timeoutMs: 2000 });
-    const transactions = new PostgresTransactionRepository(db);
     const commands = (readClient: HttpMreClient) => ({
       isReady: async () => true,
       verifyPrincipal: mrePrincipalVerifier(client),
-      ...commandsWith({
-        rentReconciliations: {
-          create: createReconciliation({ repository: new PostgresRentReconciliationRepository(db), lookupMreRentTerm: mreRentTermLookup(client) }),
-          ...rentTenantTermCommands(db, readClient),
-        },
-        financialAccounts: { create: createFinancialAccount({ repository: new PostgresFinancialAccountRepository(db) }) },
-        transactions: {
-          createManual: createManualTransaction({ repository: transactions }),
-          confirm: confirmTransaction({ repository: transactions }),
-          setSplits: setTransactionSplits({ repository: new PostgresTransactionSplitRepository(db) }),
-        },
-      }),
+      ...testCommands({ db, mre: readClient }),
     });
     server = createApp(commands(client)).listen(0, '127.0.0.1');
     // The same app, but the month read asks an MRE that is down (nothing listens on port 1).
