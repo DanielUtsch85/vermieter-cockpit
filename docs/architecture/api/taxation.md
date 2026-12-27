@@ -988,7 +988,7 @@ Its legal basis is the tax research of 2026-12-27, G2c (`docs/germany/steuerrech
    - `COUNTS`: the source is summed as a linked one is (`sources`, `sum` and `sumUpper`). Which check counts it is open question 4.
    - `EXCLUDED`: in no bound; listed in `excluded` with the reason `ANSCHAFFUNGSNAHE_EXCLUDED` and the stored `exclusionReason` (today a marked source is in no list). For a deductible source this takes it out of `sum` and `sumUpper`; its Werbungskosten are unchanged.
    - `OPEN`, or the field absent: as an unlinked source today (rules 1–3 and 5 of the Amendment of 2026-12-26).
-4. **`ANNUAL_MAINTENANCE`** is accepted only together with `annuallyRecurring: true` and only on a capitalised source (rule 2), so the two never say different things (decided question 3).
+4. **`ANNUAL_MAINTENANCE` and `annuallyRecurring`.** `ANNUAL_MAINTENANCE` is accepted only together with `annuallyRecurring: true` and only on a capitalised source (rule 2), so the two never say different things (decided question 3). The reverse holds too (decided under standing authorization, below): with `annuallyRecurring: true`, `COUNTS` and `OPEN` are `400 NOT_ALLOWED` at `anschaffungsnaheTreatment`, and `EXCLUDED` is accepted only with `ANNUAL_MAINTENANCE` (another reason `400 NOT_ALLOWED` at `anschaffungsnaheExclusionReason`). A recurring source stays excluded by §58B as documented (`excluded` with `ANNUALLY_RECURRING`); the field can never count it or hold it open. A recurring `DEDUCTIBLE` source takes the field not at all (rule 2 allows it only `LATER_DAMAGE` or `NOT_BUILDING_WORK`).
 5. **Refunds.** A refund (`INFLOW`) is classified on its own and its treatment applies to it: `COUNTS` lowers `sum` and `sumUpper`, `EXCLUDED` is skipped, `OPEN` enters the lower bound only. DE does not check that a refund carries its expense's treatment (open question 5).
 6. **The rule version** (open question 10): `DE_ANSCHAFFUNGSNAHE@1` in place: `unlinkedCapitalized` keeps its value, a new parameter `treatment: { values: ["COUNTS", "EXCLUDED", "OPEN"], exclusionReasons: ["EXTENSION", "ANNUAL_MAINTENANCE", "LATER_DAMAGE", "NOT_BUILDING_WORK"] }` and a change note in `source`; the pin in `frozen-rules.test.ts` moves with a comment and the hash before.
 7. **The order of checks of a create:** the field rules (`400`, rules 1, 2 and 4); then `422 ITEMIZED_EVIDENCE_REQUIRED` and `422 EXCLUSION_EVIDENCE_REQUIRED`, in this order; then §58B's checks with the Acquisition as today; then `supersedes`.
@@ -1013,17 +1013,18 @@ Invented figures; threshold 29,700.00 (15 % of a building's acquisition cost of 
 13. **The same without evidence:** `422 EXCLUSION_EVIDENCE_REQUIRED`, nothing stored.
 14. **`DEDUCTIBLE` with `COUNTS`, `OPEN`, `EXTENSION` or `ANNUAL_MAINTENANCE`:** `400 NOT_ALLOWED_WITH_TREATMENT` (at the treatment, or at the reason); `DISTRIBUTED_82B` with `EXCLUDED`: the same.
 15. **A deductible source `EXCLUDED` outside every window:** stored; no check reads it; the tax-year view's figures are as without the field.
+16. **`annuallyRecurring: true` with `COUNTS` or `OPEN`:** `400 NOT_ALLOWED` at `anschaffungsnaheTreatment`; with `EXCLUDED`/`EXTENSION` (or `LATER_DAMAGE`, `NOT_BUILDING_WORK`): `400 NOT_ALLOWED` at `anschaffungsnaheExclusionReason`; with `EXCLUDED`/`ANNUAL_MAINTENANCE` on a capitalised source: stored, and the check lists the source in `excluded` with `ANNUALLY_RECURRING` as today, its sums unchanged.
 
 #### Migration (proposal; the next free number at implementation)
 
-- `tax_classification` gains `anschaffungsnahe_treatment` (`text`, NULL or one of the three values) and `anschaffungsnahe_exclusion_reason` (`text`, NULL or one of the four reasons), with a CHECK: the reason exactly with `EXCLUDED`; the treatment only on `MAINTENANCE` or `WEG_SPENDING` without `anschaffungsnahe_acquisition_id`, with `CAPITALIZED` (any value) or with `DEDUCTIBLE` (only `EXCLUDED` with `LATER_DAMAGE` or `NOT_BUILDING_WORK`) (rule 2); `ANNUAL_MAINTENANCE` only with `CAPITALIZED` and `annually_recurring`. The evidence of rule 2 is the command's, as `ITEMIZED_EVIDENCE_REQUIRED` is (no CHECK on `source_references`).
+- `tax_classification` gains `anschaffungsnahe_treatment` (`text`, NULL or one of the three values) and `anschaffungsnahe_exclusion_reason` (`text`, NULL or one of the four reasons), with a CHECK: the reason exactly with `EXCLUDED`; the treatment only on `MAINTENANCE` or `WEG_SPENDING` without `anschaffungsnahe_acquisition_id`, with `CAPITALIZED` (any value) or with `DEDUCTIBLE` (only `EXCLUDED` with `LATER_DAMAGE` or `NOT_BUILDING_WORK`) (rule 2); `ANNUAL_MAINTENANCE` only with `CAPITALIZED` and `annually_recurring`; with `annually_recurring` only `EXCLUDED`/`ANNUAL_MAINTENANCE` (rule 4). The evidence of rule 2 is the command's, as `ITEMIZED_EVIDENCE_REQUIRED` is (no CHECK on `source_references`).
 - The rows with `anschaffungsnahe_extension = true` get `EXCLUDED`/`EXTENSION` (the owner's „true → EXCLUDED/EXTENSION“), in the migration's transaction; then the CHECK `tax_classification_anschaffungsnahe_extension_fit` and the column are dropped and `tax_classification_weg_source_fixed()` freezes the two new columns instead. This converts stored rows; it is open question 6 with its alternatives.
 - `down` refuses while a row carries another value than `EXCLUDED`/`EXTENSION`; otherwise it restores the column and its CHECK, sets it on those rows, restores 0090's guard and drops the two columns.
 
 #### Tests the implementation needs
 
 - `domains/taxation/anschaffungsnahe-treatment.test.ts`: edge cases 1–6, 11, 12 and 15 on `checkAnschaffungsnahe`, each value of the field with the issue's figures, the reason in `excluded`.
-- `anschaffungsnahe-treatment.e2e.test.ts` (over HTTP): the field rules (edge cases 7–9, 13 and 14), each value stored, read back and audited, a superseding classification moving the source between the lists, the replay (edge case 10), the order of checks (rule 7).
+- `anschaffungsnahe-treatment.e2e.test.ts` (over HTTP): the field rules (edge cases 7–9, 13, 14 and 16), each value stored, read back and audited, a superseding classification moving the source between the lists, the replay (edge case 10), the order of checks (rule 7).
 - `infrastructure/postgres/anschaffungsnahe-treatment-schema.test.ts` (db-migration skill): the CHECK past the repository with its counter-checks, the backfill of a row with the marker, the frozen fields both ways, `down` refused, `down` then `up`.
 - `frozen-rules.test.ts`: the new pin with its comment and the counter-check.
 - The records of `query-parameters-unchanged` (`/tax-rules`) and `error-answers-unchanged` written again, each differing only there; the existing VC-X-138 tests and ACC8 changed explicitly from the marker to `EXCLUDED`/`EXTENSION`.
@@ -1040,6 +1041,7 @@ Invented figures; threshold 29,700.00 (15 % of a building's acquisition cost of 
 8. `EXCLUDED` on a deductible source ignored by the check (edge case 12).
 9. The evidence not required on a deductible source (edge case 13).
 10. `COUNTS` or `OPEN` accepted on a deductible source, or `LATER_DAMAGE` refused there (edge case 14).
+11. `COUNTS` or `OPEN` accepted with `annuallyRecurring: true` (edge case 16).
 
 #### Tests and fixtures that hold immediately deductible expenses in a window (decided question 2: named explicitly)
 
@@ -1099,6 +1101,7 @@ Per question:
 #### Decided under standing authorization (nach Vollmacht des Projektinhabers, AGENTS.md §33A, 2026-12-28)
 
 - **The code name `EXCLUSION_EVIDENCE_REQUIRED`** of the `422` the owner ordered „nach dem Muster von ITEMIZED_EVIDENCE_REQUIRED“, with a message and `details: {}` as that one. Alternatives: `ANSCHAFFUNGSNAHE_EVIDENCE_REQUIRED`; reusing `ITEMIZED_EVIDENCE_REQUIRED` (a wrong meaning). Reversible before the code PR's merge; only the name within the decided pattern.
+- **`annuallyRecurring: true` with `COUNTS` or `OPEN` is `400`** (rule 4, edge case 16; Codex finding on #664): §58B excludes a recurring source, so `COUNTS` would contradict it, and `OPEN` is decided by that exclusion already; with `EXCLUDED` only `ANNUAL_MAINTENANCE`. It changes no sum: the recurring exclusion stays as documented. The code `NOT_ALLOWED` is an existing one of the field rules. Alternative: `COUNTS` overrides the exclusion (it would change a sum, so it is reserved and not taken). Reversible before the code PR's merge. It does not contradict decided question 3, which binds `ANNUAL_MAINTENANCE` to `annuallyRecurring: true`; this adds the other direction.
 - **No window check at the create of a deductible source** (rule 2, last item): the field is stored, and only a check whose window holds the source reads it. Alternative: a `422` when no Acquisition's window holds the source (a read of every Acquisition at the create, and a refusal of a classification that becomes relevant once an Acquisition is entered). Reversible; no data is lost either way.
 
 # 58C. Tax-Year View (VC-7-04, implemented: migration 0048)
