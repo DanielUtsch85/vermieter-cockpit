@@ -271,6 +271,17 @@ describe('the anschaffungsnahe treatment of a source (§58B Amendment of 2026-12
       expect(ids(check([early], { acquisition: first, others: [second] }).sources)).toEqual(['RAISE']);
       const elsewhere = check([early], { acquisition: second, others: [first] });
       expect([elsewhere.sources, elsewhere.unlinkedCapitalized, elsewhere.excluded, elsewhere.sum.amount]).toEqual([[], [], [], '0.00']);
+      // Performed 2029-08 and booked in the first's search range: only the second window holds it; skipped in the first.
+      const later = { ...both, date: day('2029-08-20'), taxYear: 2029, ...performed('2029-08-01', '2029-08-15') };
+      expect(ids(check([later], { acquisition: second, others: [first] }).sources)).toEqual(['RAISE']);
+      const skipped = check([later], { acquisition: first, others: [second] });
+      expect([skipped.sources, skipped.unlinkedCapitalized, skipped.excluded, skipped.outsideSearchRange, skipped.sum.amount]).toEqual([
+        [],
+        [],
+        [],
+        [],
+        '0.00',
+      ]);
       // Performed after both windows but booked in the search ranges: PERFORMED_OUTSIDE_WINDOW in each.
       const late = { ...both, date: day('2029-12-20'), taxYear: 2029, ...performed('2030-07-01', '2030-07-15') };
       for (const [acquisition, other] of [
@@ -318,5 +329,8 @@ describe('the anschaffungsnahe treatment of a source (§58B Amendment of 2026-12
       JSON.stringify([...head, { vcx138p2: ['EXCLUDED', 'LATER_DAMAGE'] }]),
     );
     expect(classificationFingerprint({ ...base, anschaffungsnaheTreatment: null })).toBe(JSON.stringify(head));
+    // An explicit OPEN is its own request, not the same as no field.
+    expect(classificationFingerprint({ ...base, anschaffungsnaheTreatment: 'OPEN' })).toBe(JSON.stringify([...head, { vcx138p2: ['OPEN', null] }]));
+    expect(classificationFingerprint(base)).toBe(JSON.stringify(head));
   });
 });

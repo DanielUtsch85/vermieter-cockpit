@@ -37,7 +37,7 @@ const request = (sourceId: string, overrides: Partial<NewTaxClassification> = {}
 const EXCLUDED_EXTENSION = { anschaffungsnaheTreatment: 'EXCLUDED', anschaffungsnaheExclusionReason: 'EXTENSION' } as const;
 
 function fixtures(name: `${string}_test`) {
-  const { ctx, split, booked, propertyReference, acquisition } = useTaxWegDatabase(name);
+  const { ctx, split, booked, propertyReference, acquisition, member, statement } = useTaxWegDatabase(name);
   const h = {} as { pool: pg.Pool; classifications: PostgresTaxClassificationRepository };
   beforeAll(() => {
     Object.assign(h, { pool: ctx.pool, classifications: ctx.classifications });
@@ -74,11 +74,11 @@ function fixtures(name: `${string}_test`) {
         ),
     );
   };
-  return { h, created, raise, audit, rolledBack };
+  return { h, created, raise, audit, rolledBack, member, statement };
 }
 
 describe.skipIf(databaseUrl === undefined)('the anschaffungsnahe treatment (§58B Amendment of 2026-12-27, VC-X-138 Part 2, migration 0093)', () => {
-  const { h, created, raise, audit, rolledBack } = fixtures('anschaffungsnahe_treatment_schema_test');
+  const { h, created, raise, audit, rolledBack, member, statement } = fixtures('anschaffungsnahe_treatment_schema_test');
   const today = day('2029-08-01');
 
   describe('through the repository', () => {
@@ -203,6 +203,57 @@ describe.skipIf(databaseUrl === undefined)('the anschaffungsnahe treatment (§58
       for (const value of ['COUNTS', 'OPEN'] as const) {
         expect((await created(request((await raise()).sourceId, { anschaffungsnaheTreatment: value }))).anschaffungsnaheTreatment).toBe(value);
       }
+    });
+
+    it('a WEG statement cost line never takes the field, past the API: DEDUCTIBLE EXCLUDED/LATER_DAMAGE refused by the CHECK; without it accepted', async () => {
+      const line = {
+        position: 3,
+        account: 'Instandsetzung Fassade',
+        group: 'NON_RECOVERABLE',
+        allocationKey: 'MEA',
+        allocationTotal: null,
+        allocationShare: null,
+        totalAmount: eur('2000.00'),
+        unitShare: eur('2000.00'),
+        classification: null,
+      } as const;
+      const st = await statement((await member()).membershipId, {
+        financialYear: 2027,
+        periodFrom: day('2027-01-01'),
+        periodUntil: day('2027-12-31'),
+        costLines: [line],
+      });
+      const insert = (values: Record<string, unknown>) => {
+        const row: Record<string, unknown> = {
+          mre_realm_id: REALM,
+          source_type: 'WEG_STATEMENT_COST_LINE',
+          tax_category: 'MAINTENANCE',
+          treatment: 'DEDUCTIBLE',
+          review_state: 'USER_CONFIRMED',
+          rule_code: 'DE_ANSCHAFFUNGSNAHE',
+          rule_version: 1,
+          created_by: 'x',
+          weg_annual_statement_id: st,
+          weg_cost_line_position: 3,
+          weg_cost_line_unit_share: '2000.00',
+          ...values,
+        };
+        const columns = Object.keys(row);
+        return h.pool
+          .query(
+            `INSERT INTO tax_classification (${columns.join(', ')}) VALUES (${columns.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`,
+            Object.values(row),
+          )
+          .then(
+            (r) => r.rows[0].id as string,
+            (error) => reasonOf(error),
+          );
+      };
+      for (const reason of ['LATER_DAMAGE', 'NOT_BUILDING_WORK']) {
+        expect(await insert({ anschaffungsnahe_treatment: 'EXCLUDED', anschaffungsnahe_exclusion_reason: reason })).toBe(fit);
+      }
+      // Counter-check: the same line without the field is accepted.
+      expect(await insert({})).toMatch(/^[0-9a-f-]{36}$/);
     });
 
     it('the two fields never change (0083’s frozen guard, extended by 0093), either way', async () => {
