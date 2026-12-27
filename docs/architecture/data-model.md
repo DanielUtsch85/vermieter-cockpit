@@ -1084,6 +1084,7 @@ MRE payment records answer whether an operational rent obligation is considered 
 - `mreTenantId`, `mreRentTerm`: MRE's term key `YYYYMMDDHH` (P4-D1)
 - `matchedAmount`: Money, > 0, EUR
 - `confidence`, `suggestionReason`: only on a suggestion (VC-4-03)
+- `suggestionHint`, `olderOpenTerm`: `OLDER_TERM_OPEN` and the older open term's key, both or none, only on a suggestion, fixed after creation (VC-X-136, api-design §37.14, migration 0088)
 - `confirmedAt`, `confirmedBy`; `releasedAt`, `releasedBy`, `releaseReason`
 - `notes`
 - `mreWriteBackState` and its fields (VC-4-04, P4-D6)

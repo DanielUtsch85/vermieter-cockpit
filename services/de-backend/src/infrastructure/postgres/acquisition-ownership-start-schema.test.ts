@@ -227,6 +227,9 @@ describe.skipIf(databaseUrl === undefined)('the schema of 0073 past the reposito
         // applied again (defs lists the schema's functions and indexes).
         // 0085 (VC-X-115, a column on loan_allocation_set and 0077's two functions replaced) sorts after 0084: its own down
         // first (no set wholly outside letting here), not applied again.
+        // 0088 (VC-X-136, the hint columns of a suggestion and their own trigger) sorts after 0087: its own down first (no
+        // hint here), not applied again.
+        await withMigrationLock(() => (migrations['0088_rent_suggestion_hint'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never));
         // 0087 (VC-X-119, a recorded version's purchase part: columns and CHECKs on the version component) sorts after
         // 0086: its own down first (no recorded part here), not applied again.
         await withMigrationLock(() =>

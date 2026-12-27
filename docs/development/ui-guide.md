@@ -325,6 +325,8 @@ Bei Timeout nicht einfach behaupten, dass nichts importiert wurde. Bekannte Batc
 
 GET /rent-reconciliations liefert Referenzen, nicht alle Objekt- und Mieternamen. Labels nicht aus IDs raten; vorhandene Referenzdaten/Integration nutzen. Vorschlag kann gemindert, aber nicht erhöht bestätigt werden.
 
+Trägt ein Vorschlag den Hinweis `OLDER_TERM_OPEN` (api-design §37.14 Regel 3), zeigt das Detail unter „Vorschlag“: „Beim selben Mieter ist ein älterer Monat offen: {Monat}.“ ({Monat} aus `olderOpenTerm`, z. B. „Januar 2027“; Go des Projektinhabers, 2026-12-27, VC-X-136).
+
 Vorschlagslauf gibt skipped.unconfirmed und skipped.noRentCash zurück: bei leerer Liste die Ursache erklären und zu Buchungen führen. „Keine Vorschläge“ heißt nicht „Alle Mieten bezahlt“.
 
 Abdeckungsansicht:

@@ -30,6 +30,8 @@ export const COLUMNS = [
   'currency',
   'confidence',
   'suggestion_reason',
+  'suggestion_hint',
+  'older_open_term',
   'confirmed_at',
   'confirmed_by',
   'released_at',
@@ -65,6 +67,8 @@ export interface ReconciliationRow {
   currency: string;
   confidence: string | null;
   suggestion_reason: string | null;
+  suggestion_hint: string | null;
+  older_open_term: string | null;
   confirmed_at: Date | null;
   confirmed_by: string | null;
   released_at: Date | null;
@@ -188,6 +192,8 @@ export function toReconciliation(row: ReconciliationRow): RentPaymentReconciliat
     matchedAmount: fromNumericAmount(row.matched_amount, row.currency),
     confidence: row.confidence,
     suggestionReason: row.suggestion_reason,
+    suggestionHint: row.suggestion_hint,
+    olderOpenTerm: row.older_open_term,
     confirmedAt: row.confirmed_at,
     confirmedBy: row.confirmed_by,
     releasedAt: row.released_at,

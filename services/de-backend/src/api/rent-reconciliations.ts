@@ -430,6 +430,8 @@ export function toDto(r: RentPaymentReconciliation) {
     matchedAmount: r.matchedAmount.toJSON(),
     confidence: r.confidence,
     suggestionReason: r.suggestionReason,
+    suggestionHint: r.suggestionHint,
+    olderOpenTerm: r.olderOpenTerm,
     confirmedAt: r.confirmedAt?.toISOString() ?? null,
     confirmedBy: r.confirmedBy,
     releasedAt: r.releasedAt?.toISOString() ?? null,

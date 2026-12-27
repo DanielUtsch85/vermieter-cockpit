@@ -29,6 +29,8 @@ export function reconciliation(overrides: Partial<RentReconciliationDto> = {}): 
     matchedAmount: { amount: '850.00', currency: 'EUR' },
     confidence: 'MEDIUM',
     suggestionReason: 'EXACT_AMOUNT',
+    suggestionHint: null,
+    olderOpenTerm: null,
     confirmedAt: null,
     confirmedBy: null,
     releasedAt: null,
