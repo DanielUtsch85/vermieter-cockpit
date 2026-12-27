@@ -116,8 +116,9 @@ export function monthsInText(text: string | null): ReadonlySet<string> {
     if (month >= 1 && month <= 12) months.add(`${year}${String(month).padStart(2, '0')}`);
   };
   for (const m of text.matchAll(/(?<!\d)(?<!\.)(?<!\/)(\d{1,2})[./](\d{4})(?!\d)/g)) add(m[2] as string, Number(m[1]));
-  // `MM.YY`, `MM/YY`: not part of a date (`28.09.27`: a dot before; `09.27.2027`: a dot or a digit after).
-  for (const m of text.matchAll(/(?<!\d)(?<!\.)(?<!\/)(\d{1,2})[./](\d{2})(?!\d)(?![./]\d)/g)) {
+  // `MM.YY`, `MM/YY`: not part of a date (`28.09.27`: a dot before; `09.27.2027`: a dot or a digit after), and not a
+  // clock time (`10.45 UHR`, `11.20Uhr`: the execution time after the execution date, review on #644).
+  for (const m of text.matchAll(/(?<!\d)(?<!\.)(?<!\/)(\d{1,2})[./](\d{2})(?!\d)(?![./]\d)(?!\s*uhr)/gi)) {
     if (Number(m[2]) >= 20) add(`20${m[2] as string}`, Number(m[1]));
   }
   for (const m of text.matchAll(/(?<!\d)(\d{4})-(\d{2})(?![\d-])/g)) add(m[1] as string, Number(m[2]));

@@ -215,6 +215,13 @@ describe('early payers (#125)', () => {
       ['t2', '2027090100', 'EXACT_AMOUNT_IN_ORDER'],
       ['t3', '2027100100', 'EXACT_AMOUNT_IN_ORDER'],
     ]);
+    // The same with an execution time from minute 20 (review on #644): `10.45` is a time, never October 2045.
+    const late = months.map((m, i) => tx(`t${i + 1}`, `2027-0${7 + i}-28`, '800.00', IBAN, `MIETE DATUM 28.0${7 + i}.2027, 10.45 UHR`));
+    expect(suggestPairs(input({ terms, candidates: late })).map((s) => [s.transactionId, s.mreRentTerm, s.suggestionReason])).toEqual([
+      ['t1', '2027080100', 'EXACT_AMOUNT_IN_ORDER'],
+      ['t2', '2027090100', 'EXACT_AMOUNT_IN_ORDER'],
+      ['t3', '2027100100', 'EXACT_AMOUNT_IN_ORDER'],
+    ]);
   });
 
   it('on-time payments are unaffected: still EXACT_AMOUNT, unique by their windows', () => {
@@ -243,6 +250,7 @@ describe('monthsInText (#125)', () => {
       '',
       'Zahlung vom 01.10.2026',
       'DATUM 28.09.2027, 10.15 UHR',
+      'DATUM 28.09.2027, 10.45 UHR',
       '28/09/2027',
       'am 2027-09-28',
       'Miete Oktober',

@@ -45,6 +45,19 @@ describe('monthsInText (Frage 1)', () => {
     expect([...monthsInText('09.27.2027')]).toEqual([]);
   });
 
+  it('does not read a clock time before „Uhr“ as MM.YY, in any case, with or without a space (review on #644)', () => {
+    for (const text of ['DATUM 02.02.2027, 10.45 UHR', '09.31 Uhr', '11.20UHR', '10/45 uhr', '12.59   Uhr']) expect([...monthsInText(text)]).toEqual([]);
+    // Counter-check: the same digits without „Uhr“ are a month.
+    expect([...monthsInText('Miete 10.45')]).toEqual(['204510']);
+  });
+
+  it('a payment with the execution time from minute 20 keeps its suggestion (review on #644)', () => {
+    const one = (time: string) =>
+      input({ terms: [term(X, '2027020100')], candidates: [tx('t1', '2027-02-02', `MIETE DATUM 02.02.2027, ${time} UHR`)], history: historyX });
+    expect(show(one('10.45'))).toEqual(['t1→X/2027020100:HIGH:EXACT_AMOUNT_IBAN_HISTORY']);
+    expect(show(one('10.45'))).toEqual(show(one('10.15')));
+  });
+
   it('keeps the spellings of §37.3 and still leaves a name without a year and a full date unread', () => {
     expect([...monthsInText('01.2027 2027-02 März 2027')].sort()).toEqual(['202701', '202702', '202703']);
     expect([...monthsInText('Miete Januar')]).toEqual([]);
