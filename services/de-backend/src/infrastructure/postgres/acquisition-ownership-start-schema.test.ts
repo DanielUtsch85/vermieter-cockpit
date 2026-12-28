@@ -227,6 +227,11 @@ describe.skipIf(databaseUrl === undefined)('the schema of 0073 past the reposito
         // applied again (defs lists the schema's functions and indexes).
         // 0085 (VC-X-115, a column on loan_allocation_set and 0077's two functions replaced) sorts after 0084: its own down
         // first (no set wholly outside letting here), not applied again.
+        // 0093 (VC-X-138 Part 2, two columns on tax_classification for 0090's, and 0083's frozen guard) sorts after 0092: its own
+        // down first (no anschaffungsnahe treatment here), not applied again.
+        await withMigrationLock(() =>
+          (migrations['0093_anschaffungsnahe_treatment'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never),
+        );
         // 0092 (VC-X-147, a column on acquisition_cost_classification and the confirmation table) sorts after 0091: its own
         // down first (no PROPERTY_ONLY classification and no confirmation here), not applied again.
         await withMigrationLock(() =>

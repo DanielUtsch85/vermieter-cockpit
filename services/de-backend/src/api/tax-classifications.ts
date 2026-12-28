@@ -1,7 +1,10 @@
 import express, { type Response, type Router } from 'express';
 import { z } from 'zod';
 import {
+  ANSCHAFFUNGSNAHE_EXCLUSION_REASONS,
+  ANSCHAFFUNGSNAHE_TREATMENTS,
   CREATE_REVIEW_STATES,
+  DEDUCTIBLE_EXCLUSION_REASONS,
   SOURCE_TYPES,
   TAX_CATEGORIES,
   TREATMENTS,
@@ -42,8 +45,15 @@ const POSITIONED = [...WEG_SOURCE_TYPES, 'WEG_STATEMENT_COST_LINE'] as const;
  * §58M: what a cost line's classification never takes (the Hausgeld is deducted when paid); VC-X-56: the anschaffungsnahe
  * link and a partial treatment only on its capitalisation on the check (the general rules below).
  */
-// VC-X-138: a cost line `CAPITALIZED` always carries the link (VC-X-56), so never the extension marker.
-const NOT_FOR_COST_LINES = ['distributionYears', 'mostlyResidentialConfirmed', 'taxYear', 'refundOfYear', 'anschaffungsnaheExtension'] as const;
+// VC-X-138 Part 2: a cost line `CAPITALIZED` always carries the link (VC-X-56), so never the anschaffungsnahe treatment.
+const NOT_FOR_COST_LINES = [
+  'distributionYears',
+  'mostlyResidentialConfirmed',
+  'taxYear',
+  'refundOfYear',
+  'anschaffungsnaheTreatment',
+  'anschaffungsnaheExclusionReason',
+] as const;
 
 const taxYear = integerIn(2000, 2100);
 /** A reserve line's or a use's `position` (§58B). */
@@ -72,8 +82,10 @@ export const createBody = z
     distributionYears: integerIn(2, 5).nullish(),
     mostlyResidentialConfirmed: z.boolean().nullish(),
     anschaffungsnaheAcquisitionId: uuid.nullish(),
-    // VC-X-138 (§58B Amendment of 2026-12-26): a CAPITALIZED Erhaltung source without the link marked as an extension.
-    anschaffungsnaheExtension: z.boolean().optional(),
+    // VC-X-138 Part 2 (§58B Amendment of 2026-12-27): how the check takes the source; `anschaffungsnaheExtension` is gone,
+    // an unknown field of the strict body (decided question 7; §58X answers it 400 INVALID_FORMAT at the field).
+    anschaffungsnaheTreatment: z.enum(ANSCHAFFUNGSNAHE_TREATMENTS).nullish(),
+    anschaffungsnaheExclusionReason: z.enum(ANSCHAFFUNGSNAHE_EXCLUSION_REASONS).nullish(),
     // §59E: Bauzeitzinsen, a split's only.
     constructionPeriodInterestId: uuid.nullish(),
     // §59F: the period of performance.
@@ -132,10 +144,7 @@ export const createBody = z
     if (given(body.anschaffungsnaheAcquisitionId) && !(body.treatment === 'CAPITALIZED' && erhaltung)) {
       issue(ctx, 'anschaffungsnaheAcquisitionId', 'NOT_ALLOWED_WITH_TREATMENT');
     }
-    // VC-X-138: only with CAPITALIZED on an Erhaltung line, and never together with the link (open question 3).
-    if (body.anschaffungsnaheExtension === true && !(body.treatment === 'CAPITALIZED' && erhaltung && !given(body.anschaffungsnaheAcquisitionId))) {
-      issue(ctx, 'anschaffungsnaheExtension', 'NOT_ALLOWED_WITH_TREATMENT');
-    }
+    anschaffungsnaheFieldIssues(body, erhaltung, given(body.anschaffungsnaheAcquisitionId)).forEach(([path, code]) => issue(ctx, path, code));
     if (!treatmentFits(category, body.treatment)) issue(ctx, 'treatment', 'TAX_CATEGORY_TREATMENT_MISMATCH');
     if (given(body.performance)) {
       const performanceIssue = performanceFieldIssue(body);
@@ -159,6 +168,42 @@ export const createBody = z
       issue(ctx, 'constructionPeriodInterestId', 'NOT_ALLOWED');
     }
   });
+
+/**
+ * VC-X-138 Part 2 (§58B Amendment of 2026-12-27, rules 1, 2 and 4): the field rules of `anschaffungsnaheTreatment` and
+ * its reason. All three values on a `CAPITALIZED` Erhaltung line without the link; on a `DEDUCTIBLE` one only `EXCLUDED`
+ * with `LATER_DAMAGE` or `NOT_BUILDING_WORK` (decided question 2; its evidence is the command's, 422); elsewhere never.
+ * `ANNUAL_MAINTENANCE` only with `annuallyRecurring: true`, and a recurring source only `EXCLUDED`/`ANNUAL_MAINTENANCE`.
+ */
+function anschaffungsnaheFieldIssues(
+  body: {
+    readonly treatment: string | null;
+    readonly annuallyRecurring?: boolean | undefined;
+    readonly anschaffungsnaheTreatment?: string | null | undefined;
+    readonly anschaffungsnaheExclusionReason?: string | null | undefined;
+  },
+  erhaltung: boolean,
+  linked: boolean,
+): (readonly [string, string])[] {
+  const value = body.anschaffungsnaheTreatment ?? null;
+  const reason = body.anschaffungsnaheExclusionReason ?? null;
+  const TREATMENT = 'anschaffungsnaheTreatment';
+  const REASON = 'anschaffungsnaheExclusionReason';
+  if (value === null) return reason === null ? [] : [[REASON, 'NOT_ALLOWED_WITH_TREATMENT']];
+  const capitalized = body.treatment === 'CAPITALIZED' && erhaltung && !linked;
+  const deductible = body.treatment === 'DEDUCTIBLE' && erhaltung;
+  if (!capitalized && !deductible) return [[TREATMENT, 'NOT_ALLOWED_WITH_TREATMENT']];
+  if (value !== 'EXCLUDED') {
+    if (deductible) return [[TREATMENT, 'NOT_ALLOWED_WITH_TREATMENT']];
+    if (body.annuallyRecurring === true) return [[TREATMENT, 'NOT_ALLOWED']];
+    return reason === null ? [] : [[REASON, 'NOT_ALLOWED_WITH_TREATMENT']];
+  }
+  if (reason === null) return [[REASON, 'REQUIRED']];
+  if (deductible && !has(DEDUCTIBLE_EXCLUSION_REASONS, reason)) return [[REASON, 'NOT_ALLOWED_WITH_TREATMENT']];
+  // A recurring deductible source takes the field not at all: its two reasons are not ANNUAL_MAINTENANCE (rule 4).
+  if (body.annuallyRecurring === true) return reason === 'ANNUAL_MAINTENANCE' ? [] : [[REASON, 'NOT_ALLOWED']];
+  return reason === 'ANNUAL_MAINTENANCE' ? [[REASON, 'NOT_ALLOWED_WITH_TREATMENT']] : [];
+}
 
 const emptyBody = z.object({}).strict().optional();
 export const advisorBody = z
@@ -234,8 +279,9 @@ export function taxationRoutes(commands: TaxationCommands): Router {
           distributionYears: body.distributionYears ?? undefined,
           mostlyResidentialConfirmed: body.mostlyResidentialConfirmed ?? undefined,
           anschaffungsnaheAcquisitionId: body.anschaffungsnaheAcquisitionId ?? undefined,
-          // VC-X-138: only when set, so a body without it keeps its request (and fingerprint).
-          anschaffungsnaheExtension: body.anschaffungsnaheExtension === true ? true : undefined,
+          // VC-X-138 Part 2: only when given, so a body without them keeps its request (and fingerprint).
+          anschaffungsnaheTreatment: body.anschaffungsnaheTreatment ?? undefined,
+          anschaffungsnaheExclusionReason: body.anschaffungsnaheExclusionReason ?? undefined,
           constructionPeriodInterestId: body.constructionPeriodInterestId ?? undefined,
           performance: body.performance ?? undefined,
           // Only when asked for, so a body without it keeps its request (and fingerprint).
@@ -347,8 +393,9 @@ export function classificationDto(c: TaxClassification) {
     distributionYears: c.distributionYears,
     mostlyResidentialConfirmed: c.mostlyResidentialConfirmed,
     anschaffungsnaheAcquisitionId: c.anschaffungsnaheAcquisitionId,
-    // VC-X-138: present (true) only when marked, so every other classification keeps its shape.
-    ...(c.anschaffungsnaheExtension === true ? { anschaffungsnaheExtension: true } : {}),
+    // VC-X-138 Part 2: present only when stored, so every other classification keeps its shape.
+    ...(c.anschaffungsnaheTreatment === undefined ? {} : { anschaffungsnaheTreatment: c.anschaffungsnaheTreatment }),
+    ...(c.anschaffungsnaheExclusionReason === undefined ? {} : { anschaffungsnaheExclusionReason: c.anschaffungsnaheExclusionReason }),
     constructionPeriodInterestId: c.constructionPeriodInterestId,
     performance: c.performance === null ? null : performanceJson(c.performance),
     // VC-X-38 Part 2: present only on a partial treatment (the window part CAPITALIZED, the rest DEDUCTIBLE).

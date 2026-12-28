@@ -6,7 +6,7 @@ import { PROPERTIES, databaseUrl, eur, useAcc8, type Json } from './phase-8-acce
  * a link“, rule 4; Anweisung des Projektinhabers, 2026-12-26, B4; Entscheidung des Projektinhabers, 2026-12-27). The
  * issue's figures (#619): threshold 29,700.00 (building 198,000.00 × 15 %), transfer 2026-03-15; a Standardhebung of
  * 24,000.00 `MAINTENANCE`/`CAPITALIZED` without the link and painting of 10,000.00 `DEDUCTIBLE`, both performed in April
- * 2027, read with the window closed. The raise is listed and holds the check open; marked as an extension it drops out;
+ * 2027, read with the window closed. The raise is listed and holds the check open; classed `EXCLUDED`/`EXTENSION` (VC-X-138 Part 2) it leaves the bounds;
  * linked to the Acquisition it is summed. The reading is research, not confirmed by a professional (beratungsfragen.md
  * §14). Synthetic data only.
  */
@@ -57,6 +57,8 @@ describe.skipIf(databaseUrl === undefined)('a capitalised source without a link 
     expect([ids(open.sources), reasons(open)]).toEqual([[paint], ['CAPITALIZED_NOT_LINKED']]);
 
     // The field rules (400, nothing written): only with CAPITALIZED on an Erhaltung line, and never with the link.
+    // Changed explicitly with VC-X-138 Part 2 (§58B Amendment of 2026-12-27): the marker is `anschaffungsnaheTreatment`
+    // `EXCLUDED`/`EXTENSION` now; the old field is refused as an unknown field (decided question 7: §58X's 400 INVALID_FORMAT at it).
     const fields = async (body: Record<string, unknown>) =>
       (
         await json(
@@ -64,21 +66,31 @@ describe.skipIf(databaseUrl === undefined)('a capitalised source without a link 
           400,
         )
       ).error.details.fields;
-    const refused = [{ field: 'anschaffungsnaheExtension', code: 'NOT_ALLOWED_WITH_TREATMENT' }];
-    expect(await fields({ ...raiseBody, treatment: 'DEDUCTIBLE', anschaffungsnaheExtension: true })).toEqual(refused);
-    expect(await fields({ ...raiseBody, treatment: 'CAPITALIZED', anschaffungsnaheAcquisitionId: q, anschaffungsnaheExtension: true })).toEqual(refused);
-    expect(await fields({ sourceId: raise, taxCategory: 'OTHER_EXPENSE', treatment: 'CAPITALIZED', anschaffungsnaheExtension: true })).toContainEqual(
-      refused[0],
-    );
+    const extensionFields = { anschaffungsnaheTreatment: 'EXCLUDED', anschaffungsnaheExclusionReason: 'EXTENSION' };
+    const refused = [{ field: 'anschaffungsnaheExclusionReason', code: 'NOT_ALLOWED_WITH_TREATMENT' }];
+    expect(await fields({ ...raiseBody, treatment: 'DEDUCTIBLE', ...extensionFields })).toEqual(refused);
+    const linkedRefused = [{ field: 'anschaffungsnaheTreatment', code: 'NOT_ALLOWED_WITH_TREATMENT' }];
+    expect(await fields({ ...raiseBody, treatment: 'CAPITALIZED', anschaffungsnaheAcquisitionId: q, ...extensionFields })).toEqual(linkedRefused);
+    expect(await fields({ sourceId: raise, taxCategory: 'OTHER_EXPENSE', treatment: 'CAPITALIZED', ...extensionFields })).toContainEqual(linkedRefused[0]);
+    expect(await fields({ ...raiseBody, treatment: 'CAPITALIZED', anschaffungsnaheExtension: true })).toEqual([
+      { field: 'anschaffungsnaheExtension', code: 'INVALID_FORMAT' },
+    ]);
 
-    // Marked as an extension: in no list, the reason gone, NOT_ABOVE_THRESHOLD by the painting alone.
-    const extension = await classify({ ...raiseBody, treatment: 'CAPITALIZED', anschaffungsnaheExtension: true, supersedes: unlinked });
+    // Classed EXCLUDED/EXTENSION: in no bound, listed in excluded, the reason gone, NOT_ABOVE_THRESHOLD by the painting alone.
+    const extension = await classify({ ...raiseBody, treatment: 'CAPITALIZED', ...extensionFields, supersedes: unlinked });
     // Stored and audited (TAX_CLASSIFIED); the harness serves no GET of a classification, so read past the API.
-    const stored = await api.pool().query(`SELECT anschaffungsnahe_extension AS e FROM tax_classification WHERE id = $1`, [extension]);
+    const stored = await api
+      .pool()
+      .query(`SELECT anschaffungsnahe_treatment AS t, anschaffungsnahe_exclusion_reason AS r FROM tax_classification WHERE id = $1`, [extension]);
     const audit = await api.pool().query(`SELECT metadata FROM audit_record WHERE entity_id = $1 AND action = 'TAX_CLASSIFIED'`, [extension]);
-    expect([stored.rows[0].e, audit.rows[0].metadata.anschaffungsnaheExtension]).toEqual([true, true]);
+    expect([
+      stored.rows[0].t,
+      stored.rows[0].r,
+      audit.rows[0].metadata.anschaffungsnaheTreatment,
+      audit.rows[0].metadata.anschaffungsnaheExclusionReason,
+    ]).toEqual(['EXCLUDED', 'EXTENSION', 'EXCLUDED', 'EXTENSION']);
     const before = await api.pool().query(`SELECT metadata FROM audit_record WHERE entity_id = $1 AND action = 'TAX_CLASSIFIED'`, [unlinked]);
-    expect(before.rows[0].metadata).not.toHaveProperty('anschaffungsnaheExtension');
+    expect(before.rows[0].metadata).not.toHaveProperty('anschaffungsnaheTreatment');
     const skipped = await api.check(q);
     expect([skipped.status, skipped.sum.amount, skipped.sumUpper.amount, skipped.unlinkedCapitalized, reasons(skipped)]).toEqual([
       'NOT_ABOVE_THRESHOLD',
@@ -87,6 +99,7 @@ describe.skipIf(databaseUrl === undefined)('a capitalised source without a link 
       [],
       [],
     ]);
+    expect(skipped.excluded.map((e: Json) => [e.sourceId, e.reason, e.exclusionReason])).toEqual([[raise, 'ANSCHAFFUNGSNAHE_EXCLUDED', 'EXTENSION']]);
     expect(skipped.final).toBe(true);
 
     // Linked to the Acquisition instead: summed, 34,000.00 above the threshold.

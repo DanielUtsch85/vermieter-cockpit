@@ -4,7 +4,10 @@
  * cash; it never writes it. See docs/development/coding-guidelines.md §3.
  */
 export {
+  ANSCHAFFUNGSNAHE_EXCLUSION_REASONS,
+  ANSCHAFFUNGSNAHE_TREATMENTS,
   CREATE_REVIEW_STATES,
+  DEDUCTIBLE_EXCLUSION_REASONS,
   DEPOSIT_TAX_CATEGORIES,
   ERHALTUNG_TAX_CATEGORIES,
   INCOME_TAX_CATEGORIES,
@@ -22,6 +25,8 @@ export {
   treatmentFits,
 } from './vocabulary.js';
 export type {
+  AnschaffungsnaheExclusionReason,
+  AnschaffungsnaheTreatment,
   CreateReviewState,
   MeaningSourceType,
   Origin,

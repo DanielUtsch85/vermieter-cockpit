@@ -286,12 +286,14 @@ describe.skipIf(databaseUrl === undefined)('Phase 8 acceptance (roadmap exit)', 
     ]);
     // Updated explicitly with VC-X-138 (§58B Amendment of 2026-12-26): the item is Herstellungskosten of its own, not linked
     // to W's check, so it is marked as an extension; unmarked it would be listed in `unlinkedCapitalized` and hold W's check
-    // open (`CAPITALIZED_NOT_LINKED`). No figure of ACC8 moves.
+    // open (`CAPITALIZED_NOT_LINKED`). No figure of ACC8 moves. Changed explicitly with VC-X-138 Part 2 (§58B Amendment of
+    // 2026-12-27): the marker is `EXCLUDED`/`EXTENSION` now (the item is listed in W's `excluded`, still in no bound).
     await classify({
       sourceId: odd,
       taxCategory: 'MAINTENANCE',
       treatment: 'CAPITALIZED',
-      anschaffungsnaheExtension: true,
+      anschaffungsnaheTreatment: 'EXCLUDED',
+      anschaffungsnaheExclusionReason: 'EXTENSION',
       supersedes: oddUndated,
       performance: { from: '2027-12-01', until: '2027-12-30' },
     });

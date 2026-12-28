@@ -127,6 +127,7 @@ function sourcesOf(
   splits: readonly TaxMeaning[],
   set: LoanAllocationSetView,
   r: ConstructionPeriodView | null = record(),
+  borrowerPartyIds?: readonly string[],
 ): CapitalizedSourceInput[] {
   const cases = loanInterestOf(
     pr,
@@ -144,7 +145,7 @@ function sourcesOf(
           {
             meaning: splits[i] as TaxMeaning,
             anschaffungsnaheAcquisitionId: null,
-            loan: { loanId: L, set: c.sets[0] ?? null, propertyCents: c.propertyCents },
+            loan: { loanId: L, set: c.sets[0] ?? null, propertyCents: c.propertyCents, ...(borrowerPartyIds === undefined ? {} : { borrowerPartyIds }) },
             interest: factsOf(splits[i] as TaxMeaning, r),
           },
         ],
@@ -269,5 +270,66 @@ describe('§59E: exactly once per part of P, never the whole split, never elsewh
       if (named.length === prs.length) expect(total, `run ${run}`).toBe(centsOf(split.amount));
       else expect(total <= centsOf(split.amount), `run ${run}`).toBe(true);
     }
+  });
+});
+
+/**
+ * VC-X-148 (§59E "Amendment of 2026-12-28", decided 2026-12-28): a Loan source's owners' parts follow the borrowers among
+ * the owners on the booking date, by the view's own `borrowerReceivers`; edge cases 1–7 and 9 to the cent, the sum of the
+ * parts always P's part. P1 has A 1/4, B 1/4 and C 1/2; the Loan's set names P1 alone; S of 1,000.00 is booked in the
+ * record's period (2028-05-15; the spec's 2026 is only the setting's date). D is a borrower without an Ownership.
+ */
+describe('VC-X-148: the owners’ parts of a capitalised Loan interest follow the borrowers', () => {
+  const D = `${'d'.repeat(8)}-0000-4000-8000-000000000000`;
+  const ALONE = setOf([[P1, 1n, 1n]]);
+  const ABC = [own(A, 1, 4, '2028-01-01'), own(B, 1, 4, '2028-01-01'), own(C, 1, 2, '2028-01-01')];
+  const s = interest('1000.00', '2028-05-15');
+  const itemOf = (borrowers: readonly string[] | undefined, owners: readonly ViewOwnership[] = ABC, m: TaxMeaning = s, set = ALONE) => {
+    const [item] = capitalizedSourcesOf(sourcesOf(P1, [m], set, record(), borrowers), owners, P1).items;
+    const sum = (item?.parts ?? []).reduce((x, p) => x + centsOf(p.amount), 0n);
+    expect(sum, 'the parts sum to P’s part').toBe(item === undefined ? 0n : centsOf(item.lineAmount));
+    return item;
+  };
+
+  it.each([
+    ['1: borrowers A and B; C receives no part, not even 0.00', [A, B], { [A]: '500.00', [B]: '500.00' }],
+    ['2: borrowers A, B and C; the parts as before', [A, B, C], { [A]: '250.00', [B]: '250.00', [C]: '500.00' }],
+    ['3: borrower A alone', [A], { [A]: '1000.00' }],
+    ['5: no borrower among the owners (D owns nothing): NOT_OWNED', [D], { NOT_OWNED: '1000.00' }],
+    ['before VC-X-148 (no borrowers read): every owner', undefined, { [A]: '250.00', [B]: '250.00', [C]: '500.00' }],
+  ] as const)('edge case %s', (_name, borrowers, parts) => {
+    const item = itemOf(borrowers);
+    expect(partsOf(item)).toEqual(parts);
+    expect(item?.lineAmount.amount).toBe('1000.00');
+  });
+
+  it('edge case 4: cents by largest remainder over the receivers, the tie to the ownerPartyId order (A 50.01, B 50.00)', () => {
+    const thirds = [own(A, 1, 3, '2028-01-01'), own(B, 1, 3, '2028-01-01'), own(C, 1, 3, '2028-01-01')];
+    expect(partsOf(itemOf([A, B], thirds, interest('100.01', '2028-05-15')))).toEqual({ [A]: '50.01', [B]: '50.00' });
+  });
+
+  it('edge case 6: incomplete Ownerships keep NOT_OWNED’s part; borrower A receives the owners’ part', () => {
+    expect(partsOf(itemOf([A], [own(A, 1, 4, '2028-01-01'), own(B, 1, 4, '2028-01-01')]))).toEqual({ [A]: '500.00', NOT_OWNED: '500.00' });
+  });
+
+  it('edge case 7: a Loan over P1 and P2; a borrower who owns only P2 receives nothing on P1', () => {
+    const S = setOf([
+      [P1, 3n, 5n],
+      [P2, 2n, 5n],
+    ]);
+    const m = interest('500.00', '2028-03-31');
+    const p1 = capitalizedSourcesOf(sourcesOf(P1, [m], S, record(), [B, C]), OWNERS[P1] as ViewOwnership[], P1).items[0];
+    const p2 = capitalizedSourcesOf(sourcesOf(P2, [m], S, record(), [B, C]), OWNERS[P2] as ViewOwnership[], P2).items[0];
+    expect([partsOf(p1), partsOf(p2)]).toEqual([{ [B]: '300.00' }, { [C]: '200.00' }]);
+  });
+
+  it('edge case 9: a PropertyReference’s own interest split has no borrowers and keeps §58C’s parts, beside a Loan source', () => {
+    const ownSplit = { ...interest('200.00', '2028-05-15'), propertyReferenceId: P1 };
+    const both = [
+      ...sourcesOf(P1, [s], ALONE, record(), [A]),
+      { meaning: ownSplit, anschaffungsnaheAcquisitionId: null, loan: null, interest: { ...factsOf(ownSplit, record({ loanId: null })), loanId: null } },
+    ];
+    const items = capitalizedSourcesOf(both, ABC, P1).items;
+    expect(items.map(partsOf)).toEqual([{ [A]: '1000.00' }, { [A]: '50.00', [B]: '50.00', [C]: '100.00' }]);
   });
 });

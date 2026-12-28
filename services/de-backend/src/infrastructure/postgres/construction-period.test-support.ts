@@ -64,8 +64,16 @@ export interface ConstructionContext {
   propertyReference(realm?: string): Promise<string>;
   party(name: string, realm?: string): Promise<string>;
   owner(pr: string, partyId: string, share: [number, number], validFrom?: string): Promise<void>;
-  /** A Loan of the Realm, with a `MANUAL` set from `validFrom` when shares are given. */
-  loan(shares: readonly (readonly [string, bigint, bigint])[] | null, validFrom?: string, realm?: string): Promise<{ loanId: string; setId: string | null }>;
+  /**
+   * A Loan of the Realm, with a `MANUAL` set from `validFrom` when shares are given; its borrowers `borrowerPartyIds`, by
+   * default one party who owns nothing (VC-X-148: the owners' parts of capitalised interest then go to `NOT_OWNED`).
+   */
+  loan(
+    shares: readonly (readonly [string, bigint, bigint])[] | null,
+    validFrom?: string,
+    realm?: string,
+    borrowerPartyIds?: readonly string[],
+  ): Promise<{ loanId: string; setId: string | null }>;
   appendSet(loanId: string, shares: readonly (readonly [string, bigint, bigint])[], validFrom: string, realm?: string): Promise<string>;
   /** A confirmed OUTFLOW with the splits given; the split ids in order. */
   booked(splits: SplitInput[], bookingDate: string, realm?: string): Promise<{ tx: string; splitIds: string[] }>;
@@ -172,12 +180,12 @@ export function useConstructionDatabase(name: `${string}_test`): ConstructionCon
       if (outcome.kind !== 'CREATED') throw new Error(outcome.kind);
       return outcome.set.id;
     };
-    ctx.loan = async (shares, validFrom = '2028-01-01', realm = REALM) => {
+    ctx.loan = async (shares, validFrom = '2028-01-01', realm = REALM, borrowerPartyIds) => {
       const created = await loans.create(
         {
           mreRealmId: realm,
           lenderPartyId: await ctx.party('Bank Beispiel', realm),
-          borrowerPartyIds: [await ctx.party('Anna Darlehensnehmerin', realm)],
+          borrowerPartyIds: borrowerPartyIds === undefined ? [await ctx.party('Anna Darlehensnehmerin', realm)] : [...borrowerPartyIds],
           principalOriginal: eur('100000.00'),
           startDate: day('2026-01-01'),
           disbursementDate: null,

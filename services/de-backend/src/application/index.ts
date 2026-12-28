@@ -764,6 +764,7 @@ export {
 export {
   PerformanceEvidenceRequiredError,
   ItemizedEvidenceRequiredError,
+  ExclusionEvidenceRequiredError,
   PerformanceNotAllowedError,
   PerformanceOutOfRangeError,
   PerformanceProgressExceedsAmountError,
@@ -785,7 +786,10 @@ export type {
   TaxRuleView,
 } from './tax-classifications.js';
 export {
+  ANSCHAFFUNGSNAHE_EXCLUSION_REASONS,
+  ANSCHAFFUNGSNAHE_TREATMENTS,
   CREATE_REVIEW_STATES,
+  DEDUCTIBLE_EXCLUSION_REASONS,
   DEPOSIT_TAX_CATEGORIES,
   ERHALTUNG_TAX_CATEGORIES,
   ORIGINS,

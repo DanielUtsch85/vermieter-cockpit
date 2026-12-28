@@ -800,8 +800,12 @@ export interface TaxClassificationTable {
   interest_period_until: Generated<string | null>;
   /** VC-X-56 (0083, §58M Amendment): a `MAINTENANCE` cost line's measures evidenced one by one; `CAPITALIZED` needs it. */
   cost_line_itemized: Generated<boolean>;
-  /** VC-X-138 (0090): a `CAPITALIZED` Erhaltung source without the link, marked as an extension. */
-  anschaffungsnahe_extension: Generated<boolean>;
+  /**
+   * VC-X-138 Part 2 (0093, §58B Amendment of 2026-12-27): `COUNTS`, `EXCLUDED` or `OPEN`, and with `EXCLUDED` its reason;
+   * 0090's `anschaffungsnahe_extension` became `EXCLUDED`/`EXTENSION`.
+   */
+  anschaffungsnahe_treatment: Generated<string | null>;
+  anschaffungsnahe_exclusion_reason: Generated<string | null>;
 }
 
 /** §59F (VC-X-38 Part 2, migration 0062): the two parts of a partial treatment, summing to the source's amount. */

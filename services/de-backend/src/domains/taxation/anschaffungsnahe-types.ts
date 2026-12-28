@@ -5,7 +5,7 @@ import type { HausgeldAboveLine } from './anschaffungsnahe-hausgeld-above.js';
 import type { PreWarningDetails } from './anschaffungsnahe-pre-warning.js';
 import type { Performance } from './performance.js';
 import type { TreatmentPart } from './treatment-parts.js';
-import type { Origin, ReviewState, SourceType, TaxCategory, Treatment } from './vocabulary.js';
+import type { AnschaffungsnaheExclusionReason, AnschaffungsnaheTreatment, Origin, ReviewState, SourceType, TaxCategory, Treatment } from './vocabulary.js';
 
 // The types of the anschaffungsnahe check (§58B, §59F), in a file of their own (the size limit; VC-X-138).
 
@@ -30,8 +30,12 @@ export interface CheckSource {
   readonly netAmount: Money | null;
   readonly annuallyRecurring: boolean;
   readonly anschaffungsnaheAcquisitionId: string | null;
-  /** §58B Amendment of 2026-12-26 (VC-X-138): the classification marks the source as an extension; absent means false. */
-  readonly anschaffungsnaheExtension?: boolean;
+  /**
+   * §58B Amendment of 2026-12-27 (VC-X-138 Part 2): the classification's anschaffungsnahe treatment and, with `EXCLUDED`,
+   * its reason; absent or `null` as `OPEN`.
+   */
+  readonly anschaffungsnaheTreatment?: AnschaffungsnaheTreatment | null;
+  readonly anschaffungsnaheExclusionReason?: AnschaffungsnaheExclusionReason | null;
   /** §59F (VC-X-38): the current classification's period of performance; `null` without one. */
   readonly performance: Performance | null;
   /** VC-X-38 Part 2: the current classification's partial treatment (on its anschaffungsnahe link); absent or `null` without. */
@@ -82,6 +86,8 @@ export const NOT_COMPUTABLE_REASONS = [
   'SOURCES_OUTSIDE_SEARCH_RANGE',
   // §58B Amendment of 2026-12-26 (VC-X-138): only an unlinked CAPITALIZED source holds the gap open; after the others.
   'CAPITALIZED_NOT_LINKED',
+  // VC-X-138 Part 2 (rule 3): a `COUNTS` source the windows of several Acquisitions hold; after CAPITALIZED_NOT_LINKED.
+  'COUNTS_SEVERAL_ACQUISITIONS',
 ] as const;
 export type NotComputableReason = (typeof NOT_COMPUTABLE_REASONS)[number];
 export type CheckStatus = 'NOT_COMPUTABLE' | 'ABOVE_THRESHOLD' | 'NOT_ABOVE_THRESHOLD';
@@ -105,7 +111,9 @@ export type NotFinalReason =
   /** §59D: the outcome holds by the bounds, but `threshold` and `percentOfBasis` wait for the costs' classification. */
   | 'ACQUISITION_COSTS_UNCLASSIFIED'
   /** §58B Amendment of 2026-12-26 (VC-X-138): an Erhaltung source `CAPITALIZED` without the link, for every status. */
-  | 'CAPITALIZED_NOT_LINKED';
+  | 'CAPITALIZED_NOT_LINKED'
+  /** VC-X-138 Part 2 (rule 3): a `COUNTS` source without the link held by several Acquisitions' checks, for every status. */
+  | 'COUNTS_SEVERAL_ACQUISITIONS';
 
 export type CheckEntryFlag =
   | { readonly code: 'VAT_NOT_SEPARATED'; readonly details: { readonly acquisitionId: string } }
@@ -136,8 +144,13 @@ export interface CheckEntry {
   /** §59F: the part performed in the window, as bounds (equal when exact); `null` for `excluded` and `unclassified`. */
   readonly inWindow: { readonly lower: Money; readonly upper: Money } | null;
   readonly suggestedTreatment: 'CAPITALIZED' | null;
-  /** Why an `excluded` source is left out, or `CAPITALIZED_NOT_LINKED` in `unlinkedCapitalized`; `null` in the other lists. */
-  readonly reason: ExcludedReason | 'CAPITALIZED_NOT_LINKED' | null;
+  /**
+   * Why an `excluded` source is left out, or `CAPITALIZED_NOT_LINKED` (VC-X-138 Part 2: or `COUNTS_SEVERAL_ACQUISITIONS`)
+   * in `unlinkedCapitalized`; `null` in the other lists.
+   */
+  readonly reason: ExcludedReason | UnlinkedReason | null;
+  /** VC-X-138 Part 2: on an `excluded` entry with `ANSCHAFFUNGSNAHE_EXCLUDED` only, the stored reason; absent elsewhere. */
+  readonly exclusionReason?: AnschaffungsnaheExclusionReason;
   /**
    * §59F (the owner's decision 239-8, 2026-11-02): on an `unclassified` entry only, whether its date lies beyond the
    * search range (within the outer bound); absent in the other lists.
@@ -148,8 +161,12 @@ export interface CheckEntry {
   readonly flags: readonly CheckEntryFlag[];
 }
 
-/** `ANNUALLY_RECURRING` (A2); `PERFORMED_OUTSIDE_WINDOW` (§59F): performed wholly outside, whatever its booking date. */
-export type ExcludedReason = 'ANNUALLY_RECURRING' | 'PERFORMED_OUTSIDE_WINDOW';
+/**
+ * `ANNUALLY_RECURRING` (A2); `PERFORMED_OUTSIDE_WINDOW` (§59F): performed wholly outside, whatever its booking date;
+ * `ANSCHAFFUNGSNAHE_EXCLUDED` (VC-X-138 Part 2): a person classed it `EXCLUDED`, with its reason.
+ */
+export type ExcludedReason = 'ANNUALLY_RECURRING' | 'PERFORMED_OUTSIDE_WINDOW' | 'ANSCHAFFUNGSNAHE_EXCLUDED';
+export type UnlinkedReason = 'CAPITALIZED_NOT_LINKED' | 'COUNTS_SEVERAL_ACQUISITIONS';
 
 export type CheckFlag =
   | { readonly code: 'NOT_FINAL'; readonly details: { readonly reasons: readonly NotFinalReason[]; readonly note?: string } }

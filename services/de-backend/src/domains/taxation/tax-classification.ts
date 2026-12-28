@@ -1,7 +1,15 @@
 import type { BusinessDate, Money, RuleRef } from '../../shared/index.js';
 import type { Performance } from './performance.js';
 import type { TreatmentPart } from './treatment-parts.js';
-import type { CreateReviewState, SourceType, StoredReviewState, TaxCategory, Treatment } from './vocabulary.js';
+import type {
+  AnschaffungsnaheExclusionReason,
+  AnschaffungsnaheTreatment,
+  CreateReviewState,
+  SourceType,
+  StoredReviewState,
+  TaxCategory,
+  Treatment,
+} from './vocabulary.js';
 
 /**
  * TaxClassification (data-model.md §36, api-design.md §55–§58A, phase-7-plan P7-D2, P7-D4): the stored interpretation
@@ -52,10 +60,12 @@ export interface TaxClassification {
   /** A capitalisation that follows the anschaffungsnahe check of this Acquisition. */
   readonly anschaffungsnaheAcquisitionId: string | null;
   /**
-   * VC-X-138 (§58B Amendment of 2026-12-26): a `CAPITALIZED` Erhaltung source without the link that a person marked as an
-   * extension (§ 255 Abs. 2 Satz 1 HGB), so the check skips it. Present (`true`) only when marked.
+   * VC-X-138 Part 2 (§58B Amendment of 2026-12-27): how the anschaffungsnahe check takes this source (`COUNTS`,
+   * `EXCLUDED`, `OPEN`), and with `EXCLUDED` its reason. Present only when stored; a row marked as an extension before
+   * migration 0093 reads `EXCLUDED`/`EXTENSION`.
    */
-  readonly anschaffungsnaheExtension?: true;
+  readonly anschaffungsnaheTreatment?: AnschaffungsnaheTreatment;
+  readonly anschaffungsnaheExclusionReason?: AnschaffungsnaheExclusionReason;
   /** §59E: the construction-period record (Bauzeitzinsen) of an interest split classified `CAPITALIZED` or `DEDUCTIBLE`. */
   readonly constructionPeriodInterestId: string | null;
   /** §59F (VC-X-38): when the work was carried out; `null` when not stated (every classification before 0058). */
@@ -105,8 +115,10 @@ export interface NewTaxClassification {
   readonly distributionYears?: number | null;
   readonly mostlyResidentialConfirmed?: boolean | null;
   readonly anschaffungsnaheAcquisitionId?: string | null;
-  /** VC-X-138 (§58B Amendment of 2026-12-26): the extension marker; omitted means `false`. */
-  readonly anschaffungsnaheExtension?: boolean;
+  /** VC-X-138 Part 2 (§58B Amendment of 2026-12-27): omitted means not stated (as `OPEN` in the check). */
+  readonly anschaffungsnaheTreatment?: AnschaffungsnaheTreatment | null;
+  /** Required with `EXCLUDED`, refused otherwise (the API's field rules). */
+  readonly anschaffungsnaheExclusionReason?: AnschaffungsnaheExclusionReason | null;
   /** §59E: splits only; omitted means `null`. */
   readonly constructionPeriodInterestId?: string | null;
   /** §59F: omitted means `null`. */
@@ -150,8 +162,11 @@ export function classificationFingerprint(c: NewTaxClassification): string {
   const partial = c.partialTreatment === true ? [{ vcx38p2: true }] : [];
   // VC-X-56's itemised line only when stated, so a key stored before still replays.
   const itemized = c.itemized === true ? [{ vcx56: true }] : [];
-  // VC-X-138's extension marker only when set, so a key stored before still replays.
-  const extension = c.anschaffungsnaheExtension === true ? [{ vcx138: true }] : [];
+  // VC-X-138's extension marker is `EXCLUDED`/`EXTENSION` now and keeps its part, so a key stored with the marker still
+  // replays (Part 2, decided question 6); every other value its own, and none without the field.
+  const treatment = c.anschaffungsnaheTreatment ?? null;
+  const reason = c.anschaffungsnaheExclusionReason ?? null;
+  const extension = treatment === null ? [] : treatment === 'EXCLUDED' && reason === 'EXTENSION' ? [{ vcx138: true }] : [{ vcx138p2: [treatment, reason] }];
   // §58L's interest period only when given, so a key stored before VC-X-40 still replays.
   const period = (c.interestPeriod ?? null) === null ? [] : [{ vcx40: [c.interestPeriod?.from, c.interestPeriod?.until] }];
   // VC-7-01's fingerprint unchanged without the years, so a key stored before VC-7-02 still replays.

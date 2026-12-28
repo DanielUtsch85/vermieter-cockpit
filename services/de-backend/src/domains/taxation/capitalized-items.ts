@@ -2,6 +2,7 @@ import { centsOf, moneyOfCents, type BusinessDate, type Money } from '../../shar
 import type { LoanAllocationSetView } from '../financing/index.js';
 import type { TaxMeaning } from './classification.js';
 import { STRICT_INTEREST_POLICY, interestReasonOf, type InterestFacts, type InterestReason } from './construction-period-interest.js';
+import { borrowerReceivers } from './loan-letting-end.js';
 import { participantsOn, placementOf, shareOut, signedCents, type ViewOwnership } from './tax-year-view.js';
 import { grossPartOf, partAmountOf } from './treatment-parts.js';
 import type { ReviewState, TaxCategory, Treatment } from './vocabulary.js';
@@ -22,9 +23,16 @@ export interface CapitalizedSourceInput {
    * §59E: a Loan's interest split attributed to the PropertyReference by §58D and §58L (`loanInterestOf`: the sets over
    * its interest period, P's part by one `distribute` over the weights); absent or `null` for a split of the
    * PropertyReference. `set` is the one set covering the whole period; `null` when the period spans several sets (§58L
-   * open question 9: no source, `SEVERAL_ALLOCATION_SETS`; 0055 stores one set per component).
+   * open question 9: no source, `SEVERAL_ALLOCATION_SETS`; 0055 stores one set per component). `borrowerPartyIds`: the
+   * Loan's borrowers (§41.1); VC-X-148 (§59E "Amendment of 2026-12-28", rule 1): the owners' parts follow them as the
+   * view's `capitalized` item does (`borrowerReceivers`). Absent: every owner receives a part (the rule before VC-X-148).
    */
-  readonly loan?: { readonly loanId: string; readonly set: LoanAllocationSetView | null; readonly propertyCents: bigint } | null;
+  readonly loan?: {
+    readonly loanId: string;
+    readonly set: LoanAllocationSetView | null;
+    readonly propertyCents: bigint;
+    readonly borrowerPartyIds?: readonly string[];
+  } | null;
   /** §59E: the conditions' facts of an interest split (`isInterestSplit`); absent or `null` for every other source. */
   readonly interest?: InterestFacts | null;
 }
@@ -152,7 +160,12 @@ export function capitalizedSourcesOf(
     const amount =
       loan === null ? (partAmountOf(meaning.treatmentParts, 'CAPITALIZED') ?? meaning.amount) : moneyOfCents(loan.propertyCents, meaning.amount.currency);
     const lineCents = signedCents({ amount, direction: split ? meaning.direction : null, taxCategory: meaning.taxCategory }, placement);
-    const participants = participantsOn(ownerships, date);
+    // VC-X-148 (§59E "Amendment of 2026-12-28", rules 1–4, decided 2026-12-28): a Loan source's owners' part goes to the
+    // owners among the Loan's borrowers, by the view's own function, so view and component agree to the cent; without a
+    // borrower among the owners, to `NOT_OWNED` (`CAPITALIZED_ITEM_NOT_OWNED` on the component). A PropertyReference's own
+    // split has no borrowers and keeps §58C's parts. The share date stays the booking date (rule 5).
+    const onDate = participantsOn(ownerships, date);
+    const participants = loan?.borrowerPartyIds === undefined ? onDate : borrowerReceivers(onDate, loan.borrowerPartyIds).receivers;
     const parts = shareOut(lineCents, participants);
     const entry = loan?.set?.allocations.find((a) => a.propertyReferenceId === propertyReferenceId);
     // A Loan source reaches P only through P's entry of the covering set (§58D's ATTRIBUTED): anything else is a bug.

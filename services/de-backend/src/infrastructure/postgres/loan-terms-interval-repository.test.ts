@@ -473,6 +473,8 @@ describe.skipIf(databaseUrl === undefined)('the payment interval through Postgre
             // 0075 (VC-X-44, land_building_allocation only) sorts after 0074: its own down first, not applied again.
             // 0076 (VC-X-24, audit_record only) sorts after 0075: its own down first, not applied again.
             // 0078 (VC-X-74, an index on import_batch only) sorts after 0077: its own down first, not applied again.
+            // 0093 (VC-X-138 Part 2, two columns on tax_classification for 0090's, and 0083's frozen guard) sorts after 0092: its own down first (no anschaffungsnahe treatment here), not applied again.
+            await (migrations['0093_anschaffungsnahe_treatment'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never);
             // 0092 (VC-X-147, a column on acquisition_cost_classification and the confirmation table) sorts after 0091: its own
             // down first (no PROPERTY_ONLY classification and no confirmation here), not applied again.
             await (migrations['0092_purchase_part_confirmation'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never);
@@ -514,7 +516,7 @@ describe.skipIf(databaseUrl === undefined)('the payment interval through Postgre
             await migration.down(createDatabase(down) as never);
           });
           await down.query(
-            `DELETE FROM kysely_migration WHERE name IN ('0070_loan_terms_payment_interval', '0071_tax_year_loan_schedule_part_kinds', '0072_ownership_extend_to_economic_transfer', '0073_ownership_start_on_confirm', '0074_idempotency_key_retention', '0075_land_building_allocation_plausibility', '0076_audit_record_pseudonymisation', '0077_loan_allocation_outside_letting', '0078_import_batch_list_index', '0079_import_batch_continuity_missing', '0080_shorter_life_first_open_year', '0081_depreciation_asset_item_role', '0082_schedule_version_year_parts', '0083_hausgeld_cost_line_capitalized', '0084_shorter_life_released_values', '0085_loan_allocation_letting_end', '0086_land_building_allocation_movable_part', '0087_schedule_version_purchase_part', '0088_rent_suggestion_hint', '0089_rent_return_acknowledgement', '0090_anschaffungsnahe_extension', '0091_audit_value_classes_and_holds', '0092_purchase_part_confirmation')`,
+            `DELETE FROM kysely_migration WHERE name IN ('0070_loan_terms_payment_interval', '0071_tax_year_loan_schedule_part_kinds', '0072_ownership_extend_to_economic_transfer', '0073_ownership_start_on_confirm', '0074_idempotency_key_retention', '0075_land_building_allocation_plausibility', '0076_audit_record_pseudonymisation', '0077_loan_allocation_outside_letting', '0078_import_batch_list_index', '0079_import_batch_continuity_missing', '0080_shorter_life_first_open_year', '0081_depreciation_asset_item_role', '0082_schedule_version_year_parts', '0083_hausgeld_cost_line_capitalized', '0084_shorter_life_released_values', '0085_loan_allocation_letting_end', '0086_land_building_allocation_movable_part', '0087_schedule_version_purchase_part', '0088_rent_suggestion_hint', '0089_rent_return_acknowledgement', '0090_anschaffungsnahe_extension', '0091_audit_value_classes_and_holds', '0092_purchase_part_confirmation', '0093_anschaffungsnahe_treatment')`,
           );
           expect(await frozenDef()).toBe(original);
           expect(

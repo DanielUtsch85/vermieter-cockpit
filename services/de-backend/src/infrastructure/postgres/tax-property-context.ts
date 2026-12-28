@@ -326,7 +326,8 @@ export function wegCheckSource(meaning: WegTaxMeaning, classification: TaxClassi
     netAmount: meaning.netAmount,
     annuallyRecurring: classification?.annuallyRecurring ?? false,
     anschaffungsnaheAcquisitionId: classification?.anschaffungsnaheAcquisitionId ?? null,
-    anschaffungsnaheExtension: classification?.anschaffungsnaheExtension === true,
+    anschaffungsnaheTreatment: classification?.anschaffungsnaheTreatment ?? null,
+    anschaffungsnaheExclusionReason: classification?.anschaffungsnaheExclusionReason ?? null,
     performance: meaning.performance,
     treatmentParts: meaning.treatmentParts ?? null,
     sourceFlags: meaning.flags.filter((f) => f.code === 'WITHDRAWAL_DATE_ASSUMED'),
@@ -342,7 +343,20 @@ export function checksOf(
   registry: RuleRegistry,
   hausgeld?: HausgeldInput,
 ): AnschaffungsnaheCheck[] {
-  return inputs.map((input) => checkAnschaffungsnahe({ ...input, sources, statements, ...(hausgeld === undefined ? {} : { hausgeld }), today }, registry));
+  // VC-X-138 Part 2 (rule 3): each check knows the other Acquisitions of the PropertyReference („only once“ for COUNTS).
+  return inputs.map((input) =>
+    checkAnschaffungsnahe(
+      {
+        ...input,
+        sources,
+        statements,
+        ...(hausgeld === undefined ? {} : { hausgeld }),
+        today,
+        otherAcquisitions: inputs.filter((other) => other !== input).map((other) => other.acquisition),
+      },
+      registry,
+    ),
+  );
 }
 
 /** A meaning with its § 82b parts (by the owners on its date) and the checks' flags and suggestion. */
