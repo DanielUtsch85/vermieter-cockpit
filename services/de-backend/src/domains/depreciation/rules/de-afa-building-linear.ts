@@ -177,6 +177,15 @@ export interface ShorterUsefulLifeParameters {
    */
   readonly residualValue: 'CARRIED_FORWARD_ROUNDED';
   /**
+   * §59I "Amendment: the yearly amount of the residual spread" (VC-X-150; Entscheidung des Projektinhabers, 2026-12-28,
+   * Punkt 3 and #683): from `S` each owner part shows the fixed yearly amount `round(R_i × 12 ÷ N)` (a switch year with
+   * `k` months `round(R_i × k ÷ N)`, a reduced share by its weighted months), the remainder in the last held year; the
+   * same for a later cost spread to the same `L` (`subsequentCostRate.shorterLife`, #683 question 5). The only value:
+   * the cumulative rounding before VC-X-150 is removed from the type (#683 question 4: „Vor dem Einfrieren soll der
+   * Regeltyp nur Werte tragen, die produktiv gelten.“). The band years keep their cumulative rounding (`rounding`).
+   */
+  readonly spreadAmounts: 'FIXED_YEARLY_REMAINDER_IN_LAST_YEAR';
+  /**
    * The base month of a late evidence: the Stichtag's month (`FROM_VALUATION_MONTH`; §59I rule 3, Entscheidung des
    * Projektinhabers, 2026-12-15: „keine Januar-Regel“); `FROM_JANUARY` (January of the Stichtag's year, the decision of
    * 2026-11-02 that §59I replaces) stays implemented for the test registry of §59G.
@@ -251,7 +260,7 @@ const CONFIRMED = 'Prüfbericht 01.11.2026, mündlich bestätigt durch den Steue
 /** The parameters both versions share (§59A); only the bands and `verified` differ. */
 /** §59G (VC-X-41): Prüfbericht Frage 8 and the owner's decisions of 2026-11-02 (Part 1 and Part 2). */
 const SHORTER_LIFE_SOURCE =
-  'Prüfbericht 2026-11-01, Frage 8 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); Entscheidungen des Projektinhabers vom 2026-11-02 (api-design §59G Teil 1 und Teil 2: Fragen 2, 3, 4, 5, 8, 11); Entscheidung des Projektinhabers vom 2026-12-15 (api-design §59I: Umstellung zum Stichtag, frühestens im ersten offenen Jahr); Entscheidung des Projektinhabers vom 2026-12-20 (api-design §59I Nachtrag: die Freigabe bestätigt Umstellungsmonat, Restwert je Eigentümer und letzten Monat; Steuerrecherche 2026-12-18, S-A1, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18)';
+  'Prüfbericht 2026-11-01, Frage 8 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); Entscheidungen des Projektinhabers vom 2026-11-02 (api-design §59G Teil 1 und Teil 2: Fragen 2, 3, 4, 5, 8, 11); Entscheidung des Projektinhabers vom 2026-12-15 (api-design §59I: Umstellung zum Stichtag, frühestens im ersten offenen Jahr); Entscheidung des Projektinhabers vom 2026-12-20 (api-design §59I Nachtrag: die Freigabe bestätigt Umstellungsmonat, Restwert je Eigentümer und letzten Monat; Steuerrecherche 2026-12-18, S-A1, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18); Entscheidung des Projektinhabers vom 2026-12-28 (api-design §59I Nachtrag VC-X-150: fester Jahresbetrag ab dem Umstellungsmonat, Rest im letzten Jahr, auch für nachträgliche Kosten über die Restnutzungsdauer; Steuerrecherche 2026-12-28, H1a und H2a, mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 2026-12-28)';
 
 const COMMON = {
   // §59G Parts 1 and 2 (VC-X-41), taken into both versions in place before the first productive enablement (§60 open
@@ -265,6 +274,8 @@ const COMMON = {
     evidenceBeforeContractYear: 'NOT_COMPUTABLE',
     fromEvidenceYear: 'RESIDUAL_OVER_REMAINING_LIFE',
     residualValue: 'CARRIED_FORWARD_ROUNDED',
+    // §59I amendment (VC-X-150; Entscheidung des Projektinhabers, 2026-12-28, #683): in place before the first enablement.
+    spreadAmounts: 'FIXED_YEARLY_REMAINDER_IN_LAST_YEAR',
     evidenceYearCounts: 'FROM_VALUATION_MONTH',
     switchNotBefore: 'FIRST_OPEN_YEAR',
     lastMonthFrom: 'STICHTAG',

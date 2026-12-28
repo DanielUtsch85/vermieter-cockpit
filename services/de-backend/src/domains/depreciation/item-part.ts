@@ -60,6 +60,12 @@ export interface PartRate {
    * the switch, the band before it), so every part of the pool ends in `L`; undefined for a rate of whole years.
    */
   readonly stepOf?: (m: number, used: Frac) => Frac;
+  /**
+   * §59I amendment rule 8 (VC-X-150; Entscheidung des Projektinhabers, 2026-12-28, #683, question 5): a part spread to
+   * `L` from `from` (`max(S, its first month)`) shows fixed yearly amounts from there, the remainder in the year of `L`
+   * (`item-pools.ts` `fixedYearlyReading`); absent on every other rate.
+   */
+  readonly spread?: { readonly from: number; readonly lastMonth: number };
 }
 
 export interface Reading {
@@ -70,6 +76,8 @@ export interface Reading {
   lastMonth: number | null;
   /** The month in which the part's consumed fraction reached 1. */
   exhaustedMonth: number | null;
+  /** VC-X-150: the part's consumed fraction before its first month from `PartRate.spread.from` (the walk records it). */
+  spreadUsed?: Frac;
 }
 
 export interface ItemPart {
@@ -460,6 +468,7 @@ export function spreadRate(
   return {
     kind: 'SHORTER_USEFUL_LIFE',
     usefulLifeYears: c.usefulLifeYears,
+    spread: { from, lastMonth: c.lastMonth },
     annualOf: (y) => {
       const annual = band.annualOf(y);
       if (annual === undefined || y < yearOfMonth(from)) return annual;

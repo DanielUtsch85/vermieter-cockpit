@@ -1,5 +1,6 @@
-import type { RuleVersion } from '../../shared/index.js';
-import { ONE, ZERO, add, cmp, div, minF, monthLabel, monthOf, mul, rateOfYear, sub, yearOfDate, yearOfMonth, type Frac } from './exact.js';
+import { divideHalfUp, type RuleVersion } from '../../shared/index.js';
+import { fixedYearlyAmounts } from './fixed-yearly-spread.js';
+import { ONE, ZERO, add, cmp, div, frac, minF, monthLabel, monthOf, mul, rateOfYear, sub, yearOfDate, yearOfMonth, type Frac } from './exact.js';
 import { AFA_BUILDING_LINEAR, type BuildingLinearParameters } from './rules/de-afa-building-linear.js';
 import type { Flag } from './schedule-model.js';
 import type { Part, Work } from './purchase-work.js';
@@ -54,7 +55,8 @@ export function walkPools(ctx: ItemContext, works: readonly ItemWork[]): void {
   }
   for (const members of pools.values()) {
     // Each part's own series (PER_ITEM_SERIES), and the pooled reading.
-    for (const { w, p } of members) p.perItem = walk([{ p, refund: p.basisCents < 0n, componentId: w.componentId }], [], false).get(p) as Reading;
+    for (const { w, p } of members)
+      p.perItem = fixedYearlyReading(p, walk([{ p, refund: p.basisCents < 0n, componentId: w.componentId }], [], false).get(p) as Reading);
     // A separate asset is never pooled (§59B): its items share one start and one rate, so each is its own series. §59G
     // Part 2: a shorter-life pool neither (every part ends in the purchase's `L`, so there is no overflow, and
     // POOLED_BASIS and PER_ITEM_SERIES give the same figures, without SUBSEQUENT_COST_END_TO_VERIFY).
@@ -70,7 +72,7 @@ export function walkPools(ctx: ItemContext, works: readonly ItemWork[]): void {
       true,
       ctx,
     );
-    for (const { p } of members) p.pooled = pooled.get(p) as Reading;
+    for (const { p } of members) p.pooled = fixedYearlyReading(p, pooled.get(p) as Reading);
     const exhausted = pooled.firstExhausted;
 
     // A purchase not computable: the pool's figures are known only while it runs, up to its nominal last month.
@@ -164,6 +166,33 @@ export function walkPools(ctx: ItemContext, works: readonly ItemWork[]): void {
   }
 }
 
+/**
+ * §59I amendment rule 8 (VC-X-150; Entscheidung des Projektinhabers, 2026-12-28, #683, question 5, differing): a later
+ * cost spread to the purchase's `L` shows, from `T = max(S, its first month)`, per owner part `K_i` the fixed yearly
+ * amount `round(K_i × Σ f ÷ N_K)` (`N_K = L − T + 1`), the remainder in its last year with a held month, rounded on its
+ * own (`fixedYearlyAmounts`, as the residual's). `K_i` is the part's value left at `T`, carried forward rounded as the
+ * residual value is (`basis − round(basis · used)`, §59G open question 3). The months before `T` keep the band and their
+ * cumulative rounding; a year's months share its amount by their held fractions, so only the year ends are exact cents.
+ */
+function fixedYearlyReading(p: ItemPart, reading: Reading): Reading {
+  const spread = p.rate?.spread;
+  if (spread === undefined) return reading;
+  const months = [...reading.monthly.keys()].filter((m) => m >= spread.from).sort((a, b) => a - b);
+  if (months.length === 0) return reading;
+  if (reading.spreadUsed === undefined) throw new Error('VC-X-150: a spread part has months from its first spread month but no consumed fraction');
+  const used = reading.spreadUsed;
+  const value = p.basisCents - divideHalfUp(p.basisCents * used.n, used.d);
+  const fractions = new Map<number, Frac>();
+  for (const m of months) fractions.set(yearOfMonth(m), add(fractions.get(yearOfMonth(m)) ?? ZERO, p.fractionAt(m)));
+  const amounts = fixedYearlyAmounts(value, spread.lastMonth - spread.from + 1, fractions);
+  const monthly = new Map(reading.monthly);
+  for (const m of months) {
+    const inYear = fractions.get(yearOfMonth(m)) as Frac;
+    monthly.set(m, mul(frac(amounts.get(yearOfMonth(m)) ?? 0n, 1n), div(p.fractionAt(m), inYear)));
+  }
+  return { ...reading, monthly };
+}
+
 type WalkResult = Map<ItemPart, Reading> & { firstExhausted?: { componentId: string; month: number } | null };
 
 /** The month-by-month walk of one pool (or of one part alone). */
@@ -250,6 +279,8 @@ function walk(
       const before = used.get(p) as Frac;
       used.set(p, add(before, total));
       const reading = result.get(p) as Reading;
+      const spread = p.rate?.spread;
+      if (spread !== undefined && m >= spread.from && reading.spreadUsed === undefined) reading.spreadUsed = before;
       if (cmp(before, ONE) < 0 && cmp(add(before, total), ONE) >= 0) {
         reading.exhaustedMonth = m;
         if (result.firstExhausted === null && pooled) result.firstExhausted = { componentId, month: m };

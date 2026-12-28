@@ -7,6 +7,7 @@ import type { ScheduleAcquisition, ScheduleInput, ScheduleOwnership } from './sc
 import { heldOn, type Part, type Work } from './purchase-work.js';
 import { releaseBlockOf } from './release-values.js';
 import { heldAtSwitch, residualStopOf } from './residual-value.js';
+import { fixedYearlyAmounts } from './fixed-yearly-spread.js';
 
 /**
  * The owners' tenure in the purchase components (api-design.md §59A, §28.1A; P8-D8, P8-D9): the still-held fraction
@@ -162,25 +163,45 @@ export function accumulateMonths(
   /**
    * §59G Part 2 (open question 3, decided 2026-11-02): from `S` the owner's carried-forward residual value
    * `R_i = b_i − round(b_i · C_i(S − 1))` (the Restbuchwert shown, no retroactive change by a new rounding) is spread
-   * evenly over the months through the component's last month `L`, each weighted by the still-held fraction.
+   * over the months through the component's last month `L`, each weighted by the still-held fraction. §59I amendment
+   * (VC-X-150; Entscheidung des Projektinhabers, 2026-12-28, #683): each year shows the fixed amount
+   * `round(R_i × Σ f ÷ N)` and the last held year the remainder (`fixedYearlyAmounts`); a year's months share its amount
+   * by their fractions, so only the year ends are exact cents.
    */
   spread?: { readonly switchMonth: number; readonly basisCents: bigint },
 ): void {
   if (w.firstMonth === null || w.lastMonth === null) return;
+  const lastMonth = w.lastMonth;
   let cumulative = ZERO;
-  let step: Frac | null = null;
-  for (let m = w.firstMonth; m <= w.lastMonth; m++) {
+  // §59I amendment (VC-X-150): from `S` the owner's years show fixed amounts, the remainder in the last held year.
+  let plan: { shown: bigint; b: bigint; amounts: Map<number, bigint>; fractions: Map<number, Frac>; before: Map<number, bigint> } | null = null;
+  let heldInYear = ZERO;
+  for (let m = w.firstMonth; m <= lastMonth; m++) {
     const f = fractionAt(m);
     if (spread !== undefined && m >= spread.switchMonth) {
-      if (step === null) {
+      if (plan === null) {
         const b = spread.basisCents;
+        // `R_i = b_i − round(b_i · C_i(S − 1))`, the Restbuchwert shown (§59G open question 3): the years before keep
+        // their own exact cumulative; every year from `year(S)` then rounds to `shown + Σ` the fixed amounts exactly.
         const shown = b === 0n ? 0n : divideHalfUp(b * cumulative.n, cumulative.d);
-        // The spread starts from the rounded amount shown, as a fraction of the basis, so every later year rounds to
-        // `shown + R_i · G / (12·n)` exactly; the years before keep their own exact cumulative.
-        cumulative = b === 0n ? cumulative : frac(shown, b);
-        step = b === 0n ? ZERO : frac(b - shown, b * BigInt(w.lastMonth - spread.switchMonth + 1));
+        const fractions = new Map<number, Frac>();
+        for (let k = spread.switchMonth; k <= lastMonth; k++) fractions.set(yearOfMonth(k), add(fractions.get(yearOfMonth(k)) ?? ZERO, fractionAt(k)));
+        const amounts = fixedYearlyAmounts(b - shown, lastMonth - spread.switchMonth + 1, fractions);
+        const before = new Map<number, bigint>();
+        let sum = shown;
+        for (const [year, amount] of [...amounts.entries()].sort(([x], [y]) => x - y)) {
+          before.set(year, sum);
+          sum += amount;
+        }
+        plan = { shown, b, amounts, fractions, before };
       }
-      cumulative = add(cumulative, mul(f, step));
+      const year = yearOfMonth(m);
+      if (m === spread.switchMonth || yearOfMonth(m - 1) !== year) heldInYear = ZERO;
+      heldInYear = add(heldInYear, f);
+      const inYear = plan.fractions.get(year) ?? ZERO;
+      const amount = plan.amounts.get(year) ?? 0n;
+      const partial = cmp(inYear, ZERO) > 0 ? mul(frac(amount, 1n), div(heldInYear, inYear)) : ZERO;
+      cumulative = plan.b === 0n ? cumulative : add(frac(plan.before.get(year) ?? plan.shown, plan.b), div(partial, frac(plan.b, 1n)));
     } else {
       cumulative = add(cumulative, mul(f, w.monthly.get(m) ?? ZERO));
     }

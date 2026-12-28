@@ -45,17 +45,23 @@ describe('the purchase under Part 2 (§59G "Example", the Part 2 column)', () =>
     for (const [year, amountA, amountB, status] of rows.slice(3)) {
       expect([year, amountA, amountB, status]).toEqual([year, a.get(year), b.get(year), 'CALCULATED']);
     }
-    // §59G's figures, literally.
+    // §59G's figures, literally, as §59I's amendment of 2026-12-28 states them (VC-X-150, rewritten explicitly): the fixed
+    // yearly amount through 2058, the remainder in 2059. Before VC-X-150 (cumulative): A 4,123.64 and 4,123.63
+    // alternating, B 2,749.09 with 2,749.10 in 2032, 2043 and 2054.
     const at = (year: number) => rows.find(([y]) => y === year)?.slice(1, 3);
     expect([at(2027), at(2028)]).toEqual([
       ['4123.64', '2749.09'],
-      ['4123.63', '2749.09'],
+      ['4123.64', '2749.09'],
     ]);
-    expect([2032, 2043, 2054].map((y) => at(y)?.[1])).toEqual(['2749.10', '2749.10', '2749.10']);
-    expect([at(2058)?.[0], at(2059)?.[0]]).toEqual(['4123.63', '4123.64']);
+    expect(rows.slice(3, -1).every(([, x, y]) => x === '4123.64' && y === '2749.09')).toBe(true);
+    expect([2032, 2043, 2054].map((y) => at(y)?.[1])).toEqual(['2749.09', '2749.09', '2749.09']);
+    expect([at(2058), at(2059)]).toEqual([
+      ['4123.64', '2749.09'],
+      ['4123.52', '2749.12'],
+    ]);
     expect([sumOf(rows.map(([, x]) => x)), sumOf(rows.map(([, , x]) => x))]).toEqual(['144000.00', '96000.00']);
     const c = component(derive(example([gutachten('2027-05-20')])));
-    expect([amount(ownerIn(yearOf(c, 2058), A)?.residualValue), amount(ownerIn(yearOf(c, 2059), A)?.residualValue)]).toEqual(['4123.64', '0.00']);
+    expect([amount(ownerIn(yearOf(c, 2058), A)?.residualValue), amount(ownerIn(yearOf(c, 2059), A)?.residualValue)]).toEqual(['4123.52', '0.00']);
     expect(c.end).toEqual({ lastYear: 2059, lastMonth: '2059-12' });
     expect(c.flags).toEqual([
       {
