@@ -3694,7 +3694,7 @@ The owner in chat on 2026-12-19:
 
 # 59I. The Switch to a Shorter Useful Life at the Stichtag, Not Before the First Open Year (VC-X-102, implemented: migration 0080)
 
-**Amended by VC-X-150: specified and decided 2026-12-28** (the yearly amount of the residual spread fixed per year with the remainder in the last year; Entscheidung des Projektinhabers, 2026-12-28, Punkt 3; "Amendment: the yearly amount of the residual spread" at the end of this section). **Amended by VC-X-111: specified and decided 2026-12-20, implemented (migration 0084)** (open questions 1–6 decided by the owner, all as proposed; the release confirms the three values `S`, `R_i` and `L`; "Amendment: the release confirms the three values" at the end of this section, with its "As implemented (VC-X-111)"). **Status:** specified and decided (VC-X-102; Entscheidung des Projektinhabers, 2026-12-15: all seven open questions as proposed, with two additions to 1 and 6; "Decided" at the end of this section); **implemented (VC-X-102, migration 0080; deviations in "As implemented (VC-X-102)" at the end of this section)**. It re-presents §59G open question 2 as the owner asked on 2026-12-15 (below) and replaces the January rule of §59G "The reading" case 2 and of "As implemented (VC-X-41 Part 2)" 1 and 2. **Stage 3 stays locked** („Stufe 3 bleibt gesperrt“): a late evidence stays a stage-3 criterion (§60A), and nothing here enables recording (`DEPRECIATION_RECORDING_ENABLED` stays `false`, §60) or ticks the release protocol (`docs/development/freigabe-afa-erfassung.md`). **Migration 0080:** `first_open_year` on the shorter-life entry, `shorter_life_first_open_year` and `shorter_life_evidence_date` on the stored version component, and 0061's guard relaxed for a late document ("As implemented (VC-X-102)" 6, 8, 9).
+**Amended by VC-X-155: specified 2026-12-28, decided 2026-12-29** (a read-only entry sheet per late entry; "Amendment: a read-only entry sheet per late entry" at the end of this section). **Amended by VC-X-150: specified and decided 2026-12-28** (the yearly amount of the residual spread fixed per year with the remainder in the last year; Entscheidung des Projektinhabers, 2026-12-28, Punkt 3; "Amendment: the yearly amount of the residual spread" at the end of this section). **Amended by VC-X-111: specified and decided 2026-12-20, implemented (migration 0084)** (open questions 1–6 decided by the owner, all as proposed; the release confirms the three values `S`, `R_i` and `L`; "Amendment: the release confirms the three values" at the end of this section, with its "As implemented (VC-X-111)"). **Status:** specified and decided (VC-X-102; Entscheidung des Projektinhabers, 2026-12-15: all seven open questions as proposed, with two additions to 1 and 6; "Decided" at the end of this section); **implemented (VC-X-102, migration 0080; deviations in "As implemented (VC-X-102)" at the end of this section)**. It re-presents §59G open question 2 as the owner asked on 2026-12-15 (below) and replaces the January rule of §59G "The reading" case 2 and of "As implemented (VC-X-41 Part 2)" 1 and 2. **Stage 3 stays locked** („Stufe 3 bleibt gesperrt“): a late evidence stays a stage-3 criterion (§60A), and nothing here enables recording (`DEPRECIATION_RECORDING_ENABLED` stays `false`, §60) or ticks the release protocol (`docs/development/freigabe-afa-erfassung.md`). **Migration 0080:** `first_open_year` on the shorter-life entry, `shorter_life_first_open_year` and `shorter_life_evidence_date` on the stored version component, and 0061's guard relaxed for a late document ("As implemented (VC-X-102)" 6, 8, 9).
 
 **What it amends:** §59G "The reading" case 2 (the switch month `S` and the last month `L`), §59G "Part 2" (the residual value per owner, the declared AfA's year, the later costs' `S`), §59G "Reasons, flags and the response" (one release item, one reason), the parameter `shorterUsefulLife.evidenceYearCounts` and `lateEvidenceRelease` of `DE_AFA_BUILDING_LINEAR@1` and `@2`, and §59 (one field of the entry).
 
@@ -4242,6 +4242,140 @@ Per question:
 4. **As proposed:** `confirmedValues` takes the new value, the pins of `@1` and `@2` move in place (rule 6). The hash "before" in each pin comment is the one on main when the code PR is written (after VC-X-150 and, for `@1`, VC-X-151, whichever is merged by then), not the hashes this section names under "As the code stands".
 5. **As proposed:** the H1c template stays with the Kanzlei's written statement and the entry sheet (VC-X-155); DE's text gains only the forecast part (rule 2).
 6. **As proposed, with one addition:** the wording is rule 2's. When the cockpit shows the forecast sentence (rule 2: "when it gets one, it shows the same text"), that counts as the owner's go for `ui-guide.md`. So the cockpit PR that shows it may enter the text there without a further go. The proposal's "no change to `ui-guide.md`" holds for this amendment, since the cockpit has no AfA screen yet.
+
+### Amendment: a read-only entry sheet per late entry (VC-X-155, decided: no migration)
+
+**Status:** specified on 2026-12-28, **decided** on 2026-12-29 (Entscheidung des Projektinhabers, 2026-12-29: open questions 1–6 and 8 as proposed, 7 as proposed with additions, which rule 8 now carries; below, "Decided"). No code yet; the code PR comes next. The project owner gave the go for this specification with point 4 of his decision of 2026-12-28 on the tax research H1–H8 ("The decided basis" below); a code pull request starts after its open questions are decided and this specification is merged. Backlog VC-X-155. A prerequisite of stage 3 (`docs/development/freigabe-afa-erfassung.md`, stage 3). **Stage 3 stays locked**, `DEPRECIATION_RECORDING_ENABLED` stays `false` (§60); nothing here records, releases or ticks anything.
+
+**What it amends:** §59I "Amendment: the release confirms the three values" (VC-X-111): the schedule's block `shorterUsefulLifeRelease` gains a reference to the sheet (rule 7), and a new read-only route serves the sheet (rule 1). **Unchanged guarantees:** no calculation changes (`S`, `R_i`, `L`, every yearly figure come from §59I as amended by VC-X-150, spec #683); no rule parameter changes, so **no pinned hash moves** (`frozen-rules.test.ts`); no stored fact changes; the release (`confirmedRelease`, `RELEASE_VALUES_DIFFER`, `SHORTER_USEFUL_LIFE_RELEASE_VALUES_CHANGED`) works as today unless open question 6 is decided for a stored sheet checksum; Realm isolation as on every depreciation route (`404` from another Realm first). The cockpit gets no AfA screen by this amendment (the AfA UI is the owner's, `docs/development/ui-guide.md`, row „AfA-Oberflächen“: open).
+
+**Related specifications in flight:** VC-X-150 (spec #683, the yearly amount and the rounding: fixed annual amount, the remainder in the last year), VC-X-154 (spec #687, the release also confirms the prognosis for the switch year), VC-X-151 (spec #684, `DE_AFA_BUILDING_LINEAR@1`). The sheet shows the values as those amendments define them; it computes nothing of its own.
+
+#### The decided basis (verbatim)
+
+Entscheidung des Projektinhabers, 2026-12-28, zur Steuerrecherche AfA vom 28.12.2026 (H1–H8), point 4:
+
+> 4. H1b, Eintragsblatt: Spec für ein lesendes Blatt je §59I-Eintrag mit den Angaben aus H1b (Objekt, Eigentümer, Erwerb, Basis; je Vorjahr erklärte und anerkannte AfA mit Belegverweis; erstes offenes Jahr mit Grund; Gutachten mit Stichtag, Ersteller, Qualifikation, Methode; S, R, L, Monatszahl, Jahres- und Schlussbetrag, Rundung, Versionsstand, Prüfsumme des Blatts). Voraussetzung von Stufe 3; Eintrag in freigabe-afa-erfassung.md. Spec nach dem Go-live, Go hiermit.
+
+and point 1 of the same decision, which fixes the form of the confirmation the sheet serves:
+
+> 1. H1c, Form für Stufe 3: Die Bestätigung je Eintrag braucht für einen produktiven Eintrag eine schriftliche Erklärung der Kanzlei (E-Mail genügt), nicht die mündliche Form. freigabe-afa-erfassung.md, Zeile „Bestätigung §59G Fragen 2 und 11“, entsprechend; die Vorlage aus H1c wird der Freigabetext von §59I. Die mündliche Form zum Dokument mit Prüfsumme bleibt für Recherchedokumente.
+
+The go-live date the words „nach dem Go-live“ refer to was cancelled by the owner's decision of the evening of 2026-12-28 („Alle Entscheidungen mit „nach dem Go-live“ gelten ab sofort, in der jeweils genannten Reihenfolge.“); this specification is written now in that order. The research answer H1b itself (`docs/germany/steuerrecherche-2026-12-28.md`, „H1b · Genügen Blatt, Gutachten und Bescheide?“, answered „Einzelfall“; filed by docs PR #686) lists the facts and documents point 4 condenses; the H1c template names „Eintragsblatt [Version, SHA-256]“.
+
+#### As the code stands (main `05e5eea`)
+
+Paths relative to `services/de-backend/src/`.
+
+- **What an entry holds** (`domains/depreciation/asset.ts`, `ShorterUsefulLife`): `acquisitionId`, `usefulLifeYears`, the evidence (`source` free text, `date` the document's date, `documentReference`, `valuationDate` the Stichtag), `reviewState`, `advisorPartyId`, `releaseNote`, `declaredAfa` (per owner **one cumulative amount through `YE − 1`** with an `evidenceReference`, `api/depreciation-asset-dto.ts`: `partyId`, `throughYear`, `amount`, `evidenceReference`), `firstOpenYear` (the year only, no reason), and since VC-X-111 the released values. **Not held as separate facts:** the author and the qualification of the expert opinion and its method (only as part of `source` if the user wrote them there), the declared AfA **per year**, the recognised and a corrected AfA, the reason for the first open year, the start of letting.
+- **What the schedule shows** (`GET /depreciation-assets/{assetId}/schedule`): per purchase component with a late entry the block `shorterUsefulLifeRelease` (§59I VC-X-111 rule 1: `switchMonth`, `lastMonth`, `firstOpenYear`, `valuationDate`, `residualValues` per part, `text`, `state`), the yearly amounts per owner, the rule versions applied and the component's purchase basis (§59A).
+- **Downloads that exist:** the JSON export of a PropertyReference (`api/exports.ts`, `GET /property-references/{id}/export.json`: `Content-Disposition: attachment`, `Cache-Control: no-store`, a generated-at header and a format header) and the transactions CSV. **No document generator in the DE backend:** DE renders no PDF today; the operational stack's own document service belongs to MRE and is not used by DE (and stays so: a new dependency on it is MRE scope, §33A.2).
+- **The cockpit** has no AfA screen; no release dialog exists.
+
+#### The rule (proposal)
+
+1. **The route.** `GET /depreciation-assets/{assetId}/shorter-life-entries/{acquisitionId}/entry-sheet.md` (open question 1) returns the sheet of that asset's late entry for that Acquisition as **`text/markdown; charset=utf-8`**, `Content-Disposition: attachment; filename="eintragsblatt-{assetId}-{acquisitionId}.md"`, `Cache-Control: no-store`, and the header **`X-Entry-Sheet-SHA256`** with the SHA-256 (lower-case hex) of exactly the bytes of the body. Read-only, idempotent, no body, no `Idempotency-Key`. `404 NOT_FOUND` for an asset of another Realm (first) or an unknown asset; `404 NOT_FOUND` (`details: { acquisitionId }`) when the asset has no shorter-life entry for that Acquisition; `422 ENTRY_SHEET_NOT_APPLICABLE` (`details: { acquisitionId, reason }`) when the entry is not a late entry (`FROM_START`, no block) — the sheet exists only where §59I needs a release with `firstOpenYear`.
+2. **Deterministic.** The body contains **no generation time** and nothing that changes without a change of a fact or a rule: the same facts, rule versions and code give the same bytes and the same checksum (open question 2). Its "Stand" is the schedule's own identity: the `calculationVersion`, the rule versions applied (`DE_AFA_BUILDING_LINEAR@n` with its `ruleVersionHash`) and the sheet's format version `entry-sheet; version=1`. A changed fact gives a different checksum; this is what makes „Prüfsumme des unveränderten Eintragsblatts“ (H1b) testable by the Kanzlei with any SHA-256 tool.
+3. **Content, in this order** (German, headings fixed; the wording of fixed texts is open question 4):
+   1. **Kopf:** „Eintragsblatt §59I“, format version, `calculationVersion`, rule versions with hashes; the sentence „DE rechnet und zeigt; DE prüft weder Fristen noch Gutachten. Das Blatt ist keine Steuerberatung.“
+   2. **Objekt und Erwerb:** the PropertyReference's display name (cached, non-authoritative, as the schedule shows it), the Acquisition (its id, contract date, economic transfer date, acquired share), the start month of the AfA `F`, the owners with their parts (`partKey`, the share, the name as DE holds the Party, or „nicht zugeordnet“).
+   3. **Basis:** the building basis of the purchase component as §59A computes it (purchase price share for the building after the land/building allocation, the share of acquisition costs, later capitalised costs where §59G adds them), each with the amount and where it comes from (allocation method, the source the allocation names).
+   4. **Vorjahre (bis {S − 1}):** per owner DE's declared AfA through `YE − 1` with its `evidenceReference`, DE's own computed AfA for the same years and the difference (`DECLARED_AFA_DIFFERS` named if open). Rows DE does not hold are printed as such, not invented (rule 4).
+   5. **Erstes offenes Jahr:** `firstOpenYear` and „Grund: {Angabe der Freigabe}“ (rule 4).
+   6. **Gutachten:** Stichtag (`valuationDate`), document date, `source`, `documentReference`; author, qualification and method as rule 4 says.
+   7. **Werte:** `S` (month), `R_i` per part, `L` (month, inclusive), the number of months `L − S + 1`, the yearly amount per part and the final year's amount per part, as §59I as amended by VC-X-150 computes them; the rounding stated in words („Jahresbetrag = round(R_i × 12 ÷ N), Wechseljahr anteilig, Rest im letzten Jahr“, as decided there); the switch year and, once VC-X-154 is decided, its prognosis line.
+   8. **Freigabe:** the state of the block (`NOT_RELEASED`, `RELEASED`, `VALUES_CHANGED`) and, when released, the stored values and the release note; the H1c template with the values DE knows filled in and the rest left as `[…]` (open question 5).
+   9. **Beizufügen:** a fixed list of the documents H1b names that DE does not hold (Anlagen V, AfA-Verzeichnisse, Bescheide und Feststellungsbescheide, Abweichungserläuterungen, das Gutachten selbst).
+4. **What DE does not hold stays visible as missing.** For each fact of H1b that DE has no field for (per-year declared, recognised and corrected AfA; the reason for the first open year; the author, qualification and method of the expert opinion; the start of letting), the sheet prints „in DE nicht erfasst; mit der Erklärung der Kanzlei beizufügen“. **No new entry fields and no migration** in this amendment (open question 3); the sheet reads what DE has.
+5. **Per owner and part,** as §59I computes; a part with `R_i` 0.00 is listed with 0.00 (VC-X-111 edge case 1).
+6. **Amounts and months** as the release text formats them (VC-X-111 rule 2: „273.000,00 €“, „Juli 2024“); dates as `TT.MM.JJJJ`. The Markdown is plain (headings, lists, one table per owner); no HTML, no links, no images.
+7. **The schedule points to the sheet.** The block `shorterUsefulLifeRelease` gains `entrySheet: { path, sha256, version }` (`path` the route of rule 1, `sha256` the checksum the route would return now). Additive; a client that ignores it is unaffected.
+8. **Personal data** (decided 2026-12-29, open question 7). The sheet carries the user's own data: the owners' names, the property's display name, amounts, document references. It carries **no tenant data and no tenant name** (DE holds none, mre-integration §20.1). It is produced on request, not stored, not logged (the route logs as every route does: method, path, status, no body), sent with `Cache-Control: no-store` as every API answer, and leaves DE only when the user downloads and sends it. **Any record of the download names ids only** (`assetId`, `acquisitionId`), never a name, an amount or the body: the request log line already does that, since the path holds only the two ids. Like the exports (api-design §58S), the route writes **no AuditRecord** (Entscheidung des Projektinhabers, 2026-12-29, below in "Decided": „Kein AuditRecord für den Download, wie bei den Exporten (§58S); die Logzeile nennt nur Ids.“).
+9. **Not a PDF.** DE renders the sheet as Markdown; a PDF needs a generator DE does not have (open question 8).
+
+#### Edge cases (proposal)
+
+1. **`firstOpenYear` missing:** the sheet is served; `S`, `R_i` and the yearly amounts read „nicht bestimmbar: erstes offenes Jahr fehlt“; `L` is shown (it does not depend on `O`).
+2. **`S > L`** (`SHORTER_USEFUL_LIFE_ENDED_BEFORE_OPEN_YEAR`): the sheet is served and says that no residual value is left to distribute; no yearly amounts.
+3. **The schedule refuses for another reason** (`SCHEDULE_NOT_COMPLETE` with a reason before §59I, e.g. a missing allocation): `422 ENTRY_SHEET_NOT_APPLICABLE` with `reason` the schedule's first reason; no partial sheet.
+4. **A released entry whose values moved** (`SHORTER_USEFUL_LIFE_RELEASE_VALUES_CHANGED`): the sheet shows both the stored and the computed values, marked, and a new checksum.
+5. **Several late entries on one asset** (one per Acquisition): one sheet each; the route names the Acquisition.
+6. **A part not owned** (`NOT_OWNED`): not reached on a purchase (VC-X-111 "As implemented" 4); if a separate asset ever has one, it reads „nicht zugeordnet“.
+7. **A Party without a name** or a PropertyReference without cached display data: printed as its id.
+
+#### Effect on existing clients and tests
+
+Additive: a new route and one new field in the schedule's block. No existing answer changes. `api-inventory.md` gains the route (`yarn api:inventory`); `architecture.test.ts`, `error-answers-unchanged` and `express-behaviour-unchanged` (ADDED lists) and `phase-4-acceptance` (Realm B probe) are extended as for every new route.
+
+#### Tests the implementation needs
+
+1. The sheet of the owner's synthetic H1 example (291,000.00 over 282 months from January 2026, `L` June 2049, the yearly amounts of VC-X-150) byte for byte against a stored expected file, and its checksum.
+2. Determinism: two requests give the same bytes and checksum; a changed fact (the declared AfA, the release note, the Stichtag, the allocation) changes both.
+3. The header equals SHA-256 of the body; `entrySheet.sha256` of the schedule equals it.
+4. Two owners (3/5 and 2/5) and a part with 0.00; `firstOpenYear` missing; `S > L`; a released entry; `VALUES_CHANGED`.
+5. Every „in DE nicht erfasst“ line of rule 4 present; nothing invented.
+6. `404` from another Realm before any other answer; `404` without an entry; `422 ENTRY_SHEET_NOT_APPLICABLE` for `FROM_START` and for a refused schedule.
+7. `Cache-Control: no-store`, `Content-Disposition`, `Content-Type`.
+8. The frozen-rules test unchanged (no pin moves).
+
+#### Mutations (each alone must turn a test red)
+
+1. A generation time in the body. 2. The checksum over the JSON instead of the body bytes. 3. One owner's part dropped. 4. `L` printed exclusive. 5. A missing fact printed as empty instead of „in DE nicht erfasst“. 6. The Realm check after the entry lookup. 7. The yearly amount from the cumulative rounding instead of VC-X-150's.
+
+#### Migration
+
+**None** under the proposals (the sheet reads stored facts and computes nothing new). Open questions 3 and 6, if decided for new fields or a stored checksum, each need one (the next free number at implementation) and an additive column; no existing row changes.
+
+#### Release note
+
+„Für jeden späten Nachweis einer kürzeren Nutzungsdauer (§59I) kann DE ein Eintragsblatt als Datei ausgeben, mit Prüfsumme, zur Bestätigung durch die Kanzlei. Es rechnet nichts Neues und schaltet nichts frei.“
+
+#### Open questions
+
+1. **The route.** **Proposal:** `GET /depreciation-assets/{assetId}/shorter-life-entries/{acquisitionId}/entry-sheet.md`, a download like the JSON export. **Alternatives:** (a) a field `entrySheet` with the Markdown inside the schedule's block (no new route, but the schedule grows and the checksum is over a JSON string, not a file); (b) a JSON route with the structured content and the text, the client saving the file (two forms to keep equal).
+2. **Determinism, no generation time.** **Proposal:** as rule 2, so the checksum names a state, not a moment. **Alternative:** a generation time in the body (each download a new checksum; the Kanzlei's statement then names one download).
+3. **Facts DE does not hold** (per-year declared, recognised and corrected AfA; reason for the first open year; author, qualification, method; start of letting). **Proposal:** printed as „in DE nicht erfasst; beizufügen“, no new fields, no migration; the documents travel with the sheet. **Alternatives:** (a) new optional fields on the entry (`firstOpenYearReason`, `evidence.author`, `evidence.qualification`, `evidence.method`) with a migration; (b) the declared AfA per year instead of cumulative (a contract change of §59G Part 2 and a migration). Both are reserved (tax content of the entry; a migration).
+4. **The fixed German texts** of the sheet (headings, the disclaimer of 3.1, the lines of rule 4 and edge cases 1–2). **Proposal:** as written above. **Alternative:** the owner's own wording. They are texts of an output, not of the cockpit; if the owner wants them in `ui-guide.md`, that is a change of `ui-guide.md` and reserved for the owner.
+5. **The H1c template on the sheet.** **Proposal:** printed with the values DE knows filled in (object, owners, acquisition, switch year, `S`, `R_i`, `L`, the sheet's version; the checksum cannot be inside the file it covers, so the line reads „Eintragsblatt [Version {v}, SHA-256 siehe Begleitangabe]“) and the rest left as `[…]` for the Kanzlei. **Alternative:** no template on the sheet; the template stays in `freigabe-afa-erfassung.md` only.
+6. **Binding the release to the sheet.** **Proposal:** not in this amendment: the release keeps confirming the values (VC-X-111), and the release note names the sheet's checksum by text. **Alternative:** `confirmedRelease` gains `entrySheetSha256`, compared with the current checksum and stored (a migration; a moved fact then also ends the release by the checksum).
+7. **Personal data on the sheet (reserved: data protection).** **Proposal:** names of owners and the property's display name on the sheet, since the Kanzlei needs them and the user sends the sheet; not stored, not logged. **Alternatives:** (a) part keys and ids only, names added by the user; (b) a query switch `?names=false`.
+8. **PDF.** **Proposal:** Markdown only; a PDF later only if the Kanzlei asks for it. **Alternative:** a PDF now, which needs a renderer: a new runtime dependency (reserved: scope) or the MRE document service (reserved: MRE).
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-29)
+
+> == #688 (VC-X-155, Eintragsblatt) ==
+> 1–6 und 8 wie vorgeschlagen: Markdown-Download mit Prüfsummen-Kopf; deterministisch ohne Erzeugungszeit; fehlende Fakten als „in DE nicht erfasst; beizufügen“, keine neuen Felder, keine Migration; feste Texte wie in der Spec; H1c-Vorlage auf dem Blatt mit […] für Unbekanntes; keine Bindung der Freigabe an die Prüfsumme (Freigabetext nennt sie); nur Markdown.
+> 7. Datenschutz: ja, Eigentümernamen und Anzeigename des Objekts auf dem Blatt; nur auf Anfrage erzeugt, nicht gespeichert, nicht protokolliert, Cache-Control: no-store wie jede API-Antwort; keine Mieterdaten, kein Mietername (§20.1). Der Download-Eintrag im Audit nennt nur Ids.
+
+Per question:
+
+1. **As proposed:** the Markdown download of rule 1, with the checksum header `X-Entry-Sheet-SHA256`.
+2. **As proposed:** deterministic, no generation time (rule 2).
+3. **As proposed:** missing facts are printed as „in DE nicht erfasst; beizufügen“ (rule 4). No new fields, no migration.
+4. **As proposed:** the fixed texts as written in this section.
+5. **As proposed:** the H1c template on the sheet, with `[…]` for what DE does not know (rule 3.8).
+6. **As proposed:** the release is not bound to the checksum; the release text (the release note) names it.
+7. **As proposed, with additions,** which rule 8 now carries:
+   - owners' names and the property's display name on the sheet;
+   - produced on request, not stored, not logged;
+   - `Cache-Control: no-store`;
+   - no tenant data and no tenant name;
+   - a record of the download names ids only; this is replaced by the owner's later words below: no AuditRecord for the download, the log line names only ids.
+8. **As proposed:** Markdown only.
+
+**Replacing the last sentence of answer 7 (Entscheidung des Projektinhabers, 2026-12-29, on the question whether the download writes an AuditRecord):**
+
+> == #688 (VC-X-155) ==
+> Kein AuditRecord für den Download, wie bei den Exporten (§58S); die Logzeile nennt nur Ids. Mein Satz vom 29.12. „Der Download-Eintrag im Audit nennt nur Ids“ ist damit ersetzt.
+
+So the sentence „Der Download-Eintrag im Audit nennt nur Ids“ of answer 7 above is **replaced**: the route writes no AuditRecord (as the exports, §58S), and the request log line names only `assetId` and `acquisitionId` (rule 8). A test of the code PR shows that a download leaves the audit log unchanged.
+
+Tests to add to "Tests the implementation needs":
+
+9. The sheet contains no tenant name and no tenant id, even when the property has tenancies.
+10. The log line of the route holds no name and no amount.
+11. A download writes no AuditRecord (the audit log is unchanged before and after).
+
 
 ---
 
