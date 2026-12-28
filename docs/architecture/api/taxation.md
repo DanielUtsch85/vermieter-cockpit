@@ -1158,7 +1158,7 @@ The two lines of `ui-guide.md` §6.11 carry these texts word for word; the cockp
 
 # 58C. Tax-Year View (VC-7-04, implemented: migration 0048)
 
-**Status:** implemented (VC-7-04, migration 0048; VC-7-05 review on #171). **Amended by VC-X-157: specified, open questions pending** (§ 82b, an owner reduces their share during a distribution; "Amendment: § 82b, an owner reduces their share during a distribution" at the end of this section). **Amended by VC-8-05: implemented, no migration** (the AfA in the view, `result.basis`, `final`; section "VC-8-05: the AfA in the view" below and its "As implemented (VC-8-05)"; builds on §60 (VC-8-04, implemented with the recording switch off, so productive AfA figures stay a provisional preview and no productive year with AfA is final until recording is enabled)). **Amended by VC-X-29: implemented** (the interest of an allocated Loan in the figures, `LOAN_INTEREST_NOT_ATTRIBUTED` narrowed; §58D). **Amended by VC-X-28: specified, not implemented** (acknowledgements of `ATTRIBUTION_INPUT_CHANGED`, the flag widened to reconciliations and Loan terms, the confirmation of a multi-entry `PURCHASE_PRICE` set; §58E).
+**Status:** implemented (VC-7-04, migration 0048; VC-7-05 review on #171). **Amended by VC-X-157: specified and decided 2026-12-29** (§ 82b, an owner reduces their share during a distribution, and the year of the fold at a full sale; "Amendment: § 82b, an owner reduces their share during a distribution" at the end of this section). **Amended by VC-8-05: implemented, no migration** (the AfA in the view, `result.basis`, `final`; section "VC-8-05: the AfA in the view" below and its "As implemented (VC-8-05)"; builds on §60 (VC-8-04, implemented with the recording switch off, so productive AfA figures stay a provisional preview and no productive year with AfA is final until recording is enabled)). **Amended by VC-X-29: implemented** (the interest of an allocated Loan in the figures, `LOAN_INTEREST_NOT_ATTRIBUTED` narrowed; §58D). **Amended by VC-X-28: specified, not implemented** (acknowledgements of `ATTRIBUTION_INPUT_CHANGED`, the flag widened to reconciliations and Loan terms, the confirmation of a multi-entry `PURCHASE_PRICE` set; §58E).
 
 Decisions P7-D7 and P7-D8 of `docs/development/phase-7-plan.md` (`docs/product/reports.md` §2.2; `docs/germany/taxation.md` §3–§7, §10; domain-model §45, §47; checklist A1, A4, A5, A10–A12). VC-7-01 to VC-7-03 give every source a **tax meaning** and a tax year (§55, §58A, §58B). VC-7-04 adds the one read that turns them into Einkünfte aus Vermietung und Verpachtung: per PropertyReference and tax year, and per owner. It is derived on every read and never stored (P7-D8; snapshots are Phase 9's, ADR-040). It writes nothing: no cash, no split, no classification, no AuditRecord (ADR-006). The AfA block stayed empty in Phase 7; VC-8-05 fills it (below).
 
@@ -1978,16 +1978,16 @@ Implemented as specified above, with the owner's decisions of 2026-10-31 (second
 10. **Mutations run** (each alone, the suite red, restored): the AfA lines left out of the Werbungskosten total, or added twice; `capitalized.total` added to the Werbungskosten; `result.basis` left at `BEFORE_DEPRECIATION`, or `AFTER_DEPRECIATION` with a gap; a component reason dropped (no gap); `NO_ASSET` dropped; the owners' AfA re-split by the parts' shares of the property's figure; the recorded version's amounts shown in place of the derived ones; `DEPRECIATION_SCHEDULE_NOT_RECORDED`, `RECORDED_VERSION_NOT_REPRODUCIBLE`, `LOAN_INTEREST_NOT_ATTRIBUTED` or a gap reason treated as informative; every Depreciation code treated as open (`final` never reachable: Example 3); the adapter run in its own transaction (the snapshot test); a `VOID` asset read; the AfA components not counted toward the cap. **The Realm filter of the adapter's asset read survives** as an equivalent mutant: `depreciation_asset`'s composite key to `property_reference (id, mre_realm_id)` admits no asset of another Realm on the PropertyReference, which `readTaxYear` has already read in the caller's Realm (as §60's single version read, "As implemented (VC-8-04)" 11).
 11. **Follow-up: the level on the AfA item flags** (Entscheidung des Projektinhabers, 2026-11-07; §58T "Follow-up: the level on the AfA item flags"): each flag of an AfA item (`werbungskosten.lines[]` `AFA_BUILDING` / `AFA_SEPARATE_ASSETS`, `items[].flags[]`) is now `{ code, level, details }`, the level as the schedule raised it; nothing else of the view changed.
 
-### Amendment: § 82b, an owner reduces their share during a distribution (VC-X-157, specified: migration at implementation)
+### Amendment: § 82b, an owner reduces their share during a distribution (VC-X-157, decided: migration at implementation)
 
-**Status:** **specified, open questions pending** (questions 1–6 below, all reserved for the owner: a tax rule, how amounts are rounded, an acknowledgement kind and its migration; none decided under standing authorization). Spec go and the start go for the code PR after this spec's merge: Entscheidung des Projektinhabers, 2026-12-28, zur Steuerrecherche H1–H8, point 10 and "Reihenfolge" („Start-Gos für die Code-PRs zu 3, 9 und 10 hiermit nach Merge der jeweiligen Spec“). **Until the code is merged DE's behaviour stays** (point 10: „Bis zum Code bleibt DE's Verhalten“), and `docs/germany/beratungsfragen.md` §5 stays open (point 10: „§ 5 bleibt offen“). Backlog VC-X-157.
+**Status:** **specified and decided** (questions 1–6 decided by the owner on 2026-12-29: 2–6 as proposed, **1 differently**: the year of the fold is the year of the first day with the smaller share, for a partial and a full sale alike; "Decided" at the end of this amendment; none decided under standing authorization). Spec go and the start go for the code PR after this spec's merge: Entscheidung des Projektinhabers, 2026-12-28, zur Steuerrecherche H1–H8, point 10 and "Reihenfolge" („Start-Gos für die Code-PRs zu 3, 9 und 10 hiermit nach Merge der jeweiligen Spec“). **Until the code is merged DE's behaviour stays** (point 10: „Bis zum Code bleibt DE's Verhalten“), and `docs/germany/beratungsfragen.md` §5 stays open (point 10: „§ 5 bleibt offen“). Backlog VC-X-157.
 
-**What it amends:** this section's "Per owner (P7-D7)", the bullets "An owner's tenure (for § 82b)" and "§ 82b, the per-owner fold", and "§ 82b parts in the view" (`DISTRIBUTION_FOLDED_PER_OWNER`); §58B's open question 10 as VC-7-04 answered it; §58E Part 2 (a new acknowledgement kind, question 4). It closes the limit `beratungsfragen.md` §5 describes for DE today („eine bloße Anteilsänderung ohne Verkauf faltet nichts“) once implemented.
+**What it amends:** this section's "Per owner (P7-D7)", the bullets "An owner's tenure (for § 82b)" and "§ 82b, the per-owner fold", and "§ 82b parts in the view" (`DISTRIBUTION_FOLDED_PER_OWNER`); §58B's open question 10 as VC-7-04 answered it; §58E Part 2 (a new acknowledgement kind, question 4). It closes the limit `beratungsfragen.md` §5 describes for DE today („eine bloße Anteilsänderung ohne Verkauf faltet nichts“) once implemented. **By the decision of 2026-12-29 (question 1) it also amends the existing fold at a full sale**: the year a tenure's fold goes to is the year of the day after its last `validUntil`, no longer the year of `validUntil` ("One year rule for both cases" below).
 
 **Unchanged guarantees:**
 - §58B's per-property list and its `yearAmount`: the property's parts are not changed; only the owners' parts in the view move between years.
 - The participants of a § 82b source are the owners on the source's date (the share date), as today: **the buyer receives nothing** (point 10: „der Käufer erhält nichts“).
-- A tenure that ends within the distribution (the whole share sold) folds as today (§ 82b Abs. 2 EStDV; Prüfbericht 2026-11-01, Frage 19).
+- A tenure that ends within the distribution (the whole share sold) folds as today (§ 82b Abs. 2 EStDV; Prüfbericht 2026-11-01, Frage 19), **except for the year the fold goes to** (decided 2026-12-29, question 1): the year of the day after the tenure's last `validUntil`. The amounts folded stay those of today.
 - **No reduction by months** (point 10: „keine Monatskürzung“): the date within the year changes nothing.
 - An owner whose share grows, or stays, during the distribution keeps their parts in their years, as today.
 - For every item, year and owner, the owners' parts plus `NOT_OWNED` sum exactly to the property's; each owner's parts over all years sum to that owner's share of the source.
@@ -2013,7 +2013,7 @@ The research (`docs/germany/steuerrecherche-2026-12-28.md`, H6; mündlich bestä
 
 #### The rule (proposal; the parts point 10 fixes are marked „decided“)
 
-1. **When it applies.** An owner O holds share `a` of a PropertyReference on a § 82b source's date (a participant of the source). Within O's tenure, on a day D within the distribution's years F … F+n−1, O's share falls from `b` to `c` with `0 < c < b` (the Ownership with `b` is closed on D − 1 and continued with `c` from D; §26.2). The **reduction year** is E = year(D − 1), the year the larger share ends (as the existing fold takes the year of `validUntil`). A share of 0 is the end of the tenure: the existing fold, unchanged.
+1. **When it applies.** An owner O holds share `a` of a PropertyReference on a § 82b source's date (a participant of the source). Within O's tenure, on a day D within the distribution's years F … F+n−1, O's share falls from `b` to `c` with `0 < c < b` (the Ownership with `b` is closed on D − 1 and continued with `c` from D; §26.2). The **reduction year** is **E = year(D)**, the year of the first day with the smaller share (`validUntil` + 1 day, the economic transfer) (**decided 2026-12-29, differs from the proposal year(D − 1)**; "Decided" below). A share of 0 is the end of the tenure: the existing fold, with the same year rule ("One year rule for both cases").
 2. **The sold fraction (decided: „den veräußerten Bruchteil seines … Rests“).** f = (b − c) / b, exact as a fraction (H6c: 60 % → 30 % is 50 %). Proposal for several changes: f is taken against the share O held just before the reduction, and only the part below the share held on the source's date counts (question 2).
 3. **The fold (decided: „einschließlich des laufenden Jahres … der übrige Rest läuft weiter“).** Let p_k be O's part of year k (O's share of base part P_k, as today). In E, O deducts p_E plus f × Σ_{k>E} p_k; in each year k > E, O deducts (1 − f) × p_k. This equals the decided wording f × (open rest including E) + (1 − f) × p_E, and gives the decided example: 4,000.00 + 50 % × 8,000.00 = **8,000.00** in 2027, then 2,000.00 in 2028 and 2029.
 4. **No reduction by months (decided).** The day D within E does not change any amount.
@@ -2036,6 +2036,7 @@ The research (`docs/germany/steuerrecherche-2026-12-28.md`, H6; mündlich bestä
 #### Effect on existing data, clients and tests
 
 - No stored data changes; the view is derived. An owner's figures in E and later years change only for a source with such a reduction; ACC7 has none (to be confirmed by its test).
+- **The full sale (question 1, decided 2026-12-29):** for a § 82b source whose participant's tenure ends on a 31 December, the folded parts move one year later in the view (from the year of `validUntil` to the next). See "Effect on stored data" below.
 - `DISTRIBUTION_FOLDED_PER_OWNER` gains `reductions` (additive); a new year flag and a new acknowledgement kind (additive).
 - The test that asserts „a share change folds nothing“ changes explicitly (named in the code PR).
 
@@ -2071,6 +2072,56 @@ The next free number at implementation, only for the new acknowledgement kind (w
 4. **The open hint and its acknowledgement.** **Proposal:** a new year flag `DISTRIBUTION_82B_PARTIAL_SALE` at the open level and a new §58E Part 2 kind; the acknowledgement records that the Kanzlei confirmed (a required note naming the confirmation, no document stored). **Alternative:** an informative flag only (the year can become final without an acknowledgement), which point 10's „bis zur Kenntnisnahme mit Bestätigung der Kanzlei“ seems not to allow.
 5. **The rule and its pin.** **Proposal:** a parameter `shareReduction` on `DE_82B_DISTRIBUTION@1` with a change note, in place, and the rule pinned from this commit on (it is a Phase-7 rule that the start-day freeze will cover; today it has no pin). **Alternative:** no parameter: the fold stays code only, and `DE_82B_DISTRIBUTION@1` is pinned unchanged (a later reading would then not show in the rule's hash).
 6. **The cockpit text of the flag** (a ui-guide change, reserved). **Proposal:** „{Eigentümer} hat am {Datum} einen Teil seines Anteils verkauft ({vorher} → {nachher}). DE zieht den verkauften Bruchteil des offenen Rests der Verteilung nach § 82b EStDV ({Betrag}) in diesem Jahr ab; die Auslegung ist nicht höchstrichterlich belegt. Nehmen Sie den Hinweis zur Kenntnis, wenn Ihre Kanzlei sie bestätigt hat.“ **Alternative:** your own wording.
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-29)
+
+> == #690 (VC-X-157, §82b bei Teilverkauf) ==
+> 1. Abweichung: Veräußerungsjahr ist das Jahr des ersten Tags mit dem verringerten Anteil (validUntil + 1 Tag, der wirtschaftliche Übergang), nicht das Jahr von validUntil. Beim Übergang am 01.01. fällt die Einkunftsquelle erst im neuen Jahr weg. Prüfen, ob die bestehende Faltung beim vollständigen Verkauf dieselbe Jahresgrenze über validUntil setzt; wenn ja, in dieser Spec als eine Regel für beide Fälle korrigieren und mir melden. Test: Übergang 01.01.2028, validUntil 31.12.2027 → Faltung 2028.
+> 2–5 wie vorgeschlagen: f gegen den Anteil unmittelbar vor jeder Minderung, nur der Teil unter dem Anteil am Quellendatum; je Folgejahr round_half_up(p_k × f) ins Veräußerungsjahr, Rest bleibt; offenes Jahresflag DISTRIBUTION_82B_PARTIAL_SALE plus neue Kenntnisnahme-Art in §58E Teil 2 mit Pflichtvermerk zur Bestätigung der Kanzlei, Migration erweitert den CHECK; Parameter shareReduction auf DE_82B_DISTRIBUTION@1 in place, Pin ab diesem Commit.
+> 6. ui-guide-Go für den Flag-Text wie vorgeschlagen. Release-Note-Text in Ordnung.
+> Start-Go für den Code-PR nach Merge der Spec, wie am 28.12. gegeben.
+
+Per question:
+1. **Differs from the proposal.** The reduction year E is the year of D, the first day with the smaller share (`validUntil` + 1 day, the economic transfer), not the year of `validUntil`. Rule item 1 says so. The owner asked to check the full sale; the result is in "One year rule for both cases" below.
+2. **As proposed.** f is taken against the share just before each reduction, counting only the part below the share on the source's date.
+3. **As proposed.** For each later year, `round_half_up(p_k × f)` moves to E and the remainder stays.
+4. **As proposed.** The open year flag is `DISTRIBUTION_82B_PARTIAL_SALE`, plus a new §58E Part 2 acknowledgement kind with a required note naming the Kanzlei's confirmation. The migration widens the kind CHECK.
+5. **As proposed.** The parameter `shareReduction` goes on `DE_82B_DISTRIBUTION@1` in place, and the rule is pinned from that commit.
+6. **As proposed; ui-guide go given** for the flag text. It goes into `docs/development/ui-guide.md` with the code PR. The release note is accepted.
+
+**Start go for the code PR** after this spec's merge, as given on 2026-12-28.
+
+#### One year rule for both cases (decided 2026-12-29, question 1)
+
+**As the code stands (main 3183b2a; paths relative to `services/de-backend/src/`):** the full-sale fold sets its year from `validUntil`. In `domains/taxation/tax-year-shares.ts`, `foldPerOwner`, lines 106–114:
+- it takes each participant's tenure from `continuousOwners(ownerships, source.date)` (`domains/ownership/tenure.ts` lines 29–50, the last `validUntil` of the continuous run);
+- it records `endYears.set(party, Math.max(source.firstYear, yearOf(owner.validUntil)))` when `yearOf(owner.validUntil) < lastYear`, with `yearOf` = the first four characters of the date (`domains/taxation/cash-timing.ts` line 13);
+- lines 116–121 then move every part of a later year into that end year.
+
+So a tenure ending on 31.12.2027 (transfer 01.01.2028) folds into **2027** today. `domains/taxation/tax-year-items.ts` lines 104–112 report that year as `owners[].endYear` in `DISTRIBUTION_FOLDED_PER_OWNER`. The bullet "An owner's tenure (for § 82b)" of this section ("It ends on the last `validUntil` of the run") is the documented basis.
+
+**The rule, for both cases:** the year a part folds into is **year(`validUntil` + 1 day)** of the share that ends: of the larger share for a partial sale (E above), of the tenure for a full sale. The rest of the full-sale fold stays as today:
+- it applies only when that year is before the last year;
+- it never folds before the first year (`Math.max(source.firstYear, …)`);
+- the amounts and the participants stay unchanged.
+
+A tenure ending on any day but 31 December gives the same year as today. **The full-sale code changes with the code PR of this item:** `foldPerOwner` takes `yearOf(addDays(validUntil, 1))`, and the bullet "An owner's tenure (for § 82b)" and the field `endYear` are described as the year of the day after the tenure's end.
+
+**Tests (in addition to those above):**
+- **partial sale:** share 1/1 → 1/2, `validUntil` 31.12.2027, new Ownership from 01.01.2028 → E = 2028, the fold of the sold fraction in 2028, 2027 unchanged;
+- **full sale:** tenure `validUntil` 31.12.2027, transfer 01.01.2028 → the fold in 2028 (`endYear` 2028);
+- **counter-check:** `validUntil` 30.06.2027 → 2027 for both, as today;
+- **the last year:** a full sale with `validUntil` on 31 December of the second-to-last year folds nothing, because the day after lies in the last year.
+
+**Mutation:** the year taken from `validUntil` instead of the day after; the two 01.01.2028 tests must turn red.
+
+**Effect on stored data (checked against the code, main 3183b2a):**
+- **No stored row changes.** The fold is computed in the view on each read: `foldPerOwner` is used only by `tax-year-items.ts` and `tax-year-view.ts`; P7-D8, the view is a derived read. No table stores folded parts or an `endYear`.
+- **No acknowledgement is affected.** The acknowledgement kinds of `tax_year_acknowledgement` (migrations 0060 to 0089) include no § 82b kind, so no stored acknowledgement covers a fold year.
+- **Flagged: what an owner sees can move for existing data.** For an existing § 82b source with a participant whose tenure ends on a 31 December within the distribution, the folded parts move in the view from that year to the next. That year's owner figures fall and the next year's rise by the same amount; the property's figures stay the same.
+  - A year the owner has already declared from DE's earlier view would then show other figures.
+  - The code PR names such cases in its description. It has no data of its own to search, so it states the condition.
+  - Whether to report such a year to the Kanzlei is the owner's decision.
 
 
 ---
