@@ -1,4 +1,4 @@
-import { centsOf, moneyOfCents, type BusinessDate, type Money, type RuleRef, type RuleRegistry, type RuleVersion } from '../../shared/index.js';
+import { addDays, centsOf, moneyOfCents, type BusinessDate, type Money, type RuleRef, type RuleRegistry, type RuleVersion } from '../../shared/index.js';
 import type { ContinuousOwnership } from '../ownership/index.js';
 import { yearOf } from './cash-timing.js';
 import { DISTRIBUTION_82B, type Distribution82bParameters } from './rules/de-82b-distribution.js';
@@ -43,9 +43,11 @@ export function distributionRuleOn(registry: RuleRegistry, date: BusinessDate): 
 /**
  * The parts of `amount` over `years` from `firstYear`: every part but the last is amount / years rounded down to the
  * cent, the last takes the rest (fewer than `years` cents more), so they sum to the amount exactly. When every owner
- * concerned has a `validUntil` and the latest lies before the last year, the parts after that year fall into it
- * (`DISTRIBUTION_ENDED`); when only some end within the distribution, the parts stay (`OWNERSHIP_PARTLY_ENDED`; the
- * per-owner fold is VC-7-04's).
+ * concerned has a `validUntil` and the year of the day after the latest lies before the last year, the parts after that
+ * year fall into it (`DISTRIBUTION_ENDED`); when only some end within the distribution, the parts stay
+ * (`OWNERSHIP_PARTLY_ENDED`; the per-owner fold is VC-7-04's). The year of an end is the year of the first day without
+ * the share, `validUntil` + 1 day (VC-X-161; the same rule as the per-owner fold, VC-X-157, decided 2026-12-29): a
+ * tenure ending on 31 December folds into the next year.
  */
 export function distribute(input: {
   readonly amount: Money;
@@ -67,11 +69,13 @@ export function distribute(input: {
   let endYear: number | null = null;
   let parts = raw;
   const owners = input.ownerships;
-  const ending = owners.filter((o) => o.validUntil !== null && yearOf(o.validUntil) < lastYear);
+  // VC-X-161: the year of an end is the year of the day after `validUntil` (the first day without the share).
+  const endYearOf = (validUntil: BusinessDate) => yearOf(addDays(validUntil, 1));
+  const ending = owners.filter((o) => o.validUntil !== null && endYearOf(o.validUntil) < lastYear);
   if (owners.length > 0 && owners.every((o) => o.validUntil !== null)) {
     // An owner valid on the source's date ends on or after it; an override of the first year (± 1) may still lie
     // after that year: the fold then never moves a part before the first year.
-    const latest = Math.max(input.firstYear, ...owners.map((o) => yearOf(o.validUntil as BusinessDate)));
+    const latest = Math.max(input.firstYear, ...owners.map((o) => endYearOf(o.validUntil as BusinessDate)));
     if (latest < lastYear) {
       endYear = latest;
       const kept = raw.filter((p) => p.year < latest);
