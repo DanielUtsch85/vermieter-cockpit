@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   acknowledgeChange,
   listAcknowledgements,
@@ -15,6 +15,7 @@ import { ReasonField } from '../forms/command-parts';
 import { useDraftBase } from '../forms/draft-base';
 import { useDraftOf } from '../forms/draft-guard';
 import { CommandRefusal, useIntentCommand } from '../forms/form-parts';
+import { DateText, MoneyText } from '../format';
 import { IdText } from '../IdText';
 import { buttonClass, LoadingState, ReadProblem, secondaryButtonClass } from '../states';
 import {
@@ -40,6 +41,7 @@ import type { TaxFlagDto } from './TaxItems';
  */
 
 export const ATTRIBUTION_INPUT_CHANGED = 'ATTRIBUTION_INPUT_CHANGED';
+export const PARTIAL_SALE_FLAG = 'DISTRIBUTION_82B_PARTIAL_SALE';
 /**
  * The year flags whose entries §58E Part 2 acknowledges (§58G, §58N, §58Q; Entscheidung des Projektinhabers, 2026-12-26,
  * #614: „Ja, alle vier Hinweise bekommen „Zur Kenntnis nehmen“.“). Each entry is sent as it comes, never reshaped.
@@ -49,6 +51,9 @@ export const ACKNOWLEDGEABLE_FLAGS: ReadonlySet<string> = new Set([
   'PROPERTY_PART_CHANGED',
   'OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER',
   'OWNERSHIP_EXTENDED_TO_ECONOMIC_TRANSFER',
+  // VC-X-157 (§58C Amendment; Entscheidung des Projektinhabers, 2026-12-29, question 4): acknowledged with the note on the
+  // Kanzlei's confirmation in „Grund“.
+  PARTIAL_SALE_FLAG,
 ]);
 
 export const acknowledgementKeys = {
@@ -78,6 +83,45 @@ interface ChangeEntry {
   readonly changeFingerprint: string;
   readonly acknowledgement: { readonly acknowledgedAt?: string } | null;
   readonly items?: readonly MovedItem[];
+  /** VC-X-157's entry: the source, the seller, the shares, the day of the smaller share and the folded amount. */
+  readonly sourceId?: string;
+  readonly ownerPartyId?: string;
+  readonly shareBefore?: Fraction;
+  readonly shareAfter?: Fraction;
+  readonly reductionDate?: string;
+  readonly foldedAmount?: { readonly amount: string; readonly currency: string };
+}
+
+interface Fraction {
+  readonly numerator: number;
+  readonly denominator: number;
+}
+const fractionText = (f: Fraction | undefined) => (f === undefined ? undefined : `${f.numerator}/${f.denominator}`);
+
+/**
+ * The text of `DISTRIBUTION_82B_PARTIAL_SALE` (ui-guide.md §6.11; Entscheidung des Projektinhabers, 2026-12-29, question
+ * 6: „ui-guide-Go für den Flag-Text wie vorgeschlagen“), with the values as sent; `undefined` when one is missing (the
+ * entry then shows as any change).
+ */
+export function partialSaleText(entry: ChangeEntry, name: string | undefined): ReactNode | undefined {
+  const before = fractionText(entry.shareBefore);
+  const after = fractionText(entry.shareAfter);
+  if (
+    entry.ownerPartyId === undefined ||
+    entry.reductionDate === undefined ||
+    entry.foldedAmount === undefined ||
+    before === undefined ||
+    after === undefined
+  ) {
+    return undefined;
+  }
+  return (
+    <p>
+      {name ?? `Person ${entry.ownerPartyId.slice(0, 8)}`} hat am <DateText value={entry.reductionDate} /> einen Teil seines Anteils verkauft ({before} →{' '}
+      {after}). DE zieht den verkauften Bruchteil des offenen Rests der Verteilung nach § 82b EStDV (<MoneyText money={entry.foldedAmount} />) in diesem Jahr
+      ab; die Auslegung ist nicht höchstrichterlich belegt. Nehmen Sie den Hinweis zur Kenntnis, wenn Ihre Kanzlei sie bestätigt hat.
+    </p>
+  );
 }
 
 const isEntry = (value: unknown): value is ChangeEntry =>
@@ -119,7 +163,16 @@ function KindText({ kind }: { readonly kind: string }) {
 }
 
 /** An acknowledgeable year flag: its code with „Hinweis von DE“ (rule 6), then each change. */
-export function ChangeFlag({ flag, entries }: { readonly flag: TaxFlagDto; readonly entries: readonly ChangeEntry[] }) {
+export function ChangeFlag({
+  flag,
+  entries,
+  party,
+}: {
+  readonly flag: TaxFlagDto;
+  readonly entries: readonly ChangeEntry[];
+  /** The name of a Party (VC-X-157's text names the seller). */
+  readonly party?: (partyId: string) => string | undefined;
+}) {
   const commands = useTaxCommands();
   return (
     <li className="flex flex-col gap-2">
@@ -128,7 +181,8 @@ export function ChangeFlag({ flag, entries }: { readonly flag: TaxFlagDto; reado
       </p>
       <ul aria-label="Änderungen der Zuordnung" className="flex flex-col gap-3">
         {entries.map((entry) => (
-          <li key={`${entry.auditRecordId}-${entry.kind ?? ''}`} className="rounded-card border border-border bg-surface p-3">
+          <li key={`${entry.auditRecordId}-${entry.kind ?? ''}-${entry.sourceId ?? ''}`} className="rounded-card border border-border bg-surface p-3">
+            {flag.code === PARTIAL_SALE_FLAG && partialSaleText(entry, entry.ownerPartyId === undefined ? undefined : party?.(entry.ownerPartyId))}
             <p>
               Art <KindText kind={entry.kind ?? flag.code} />, aufgezeichnet am {dayOf(entry.amendedAt ?? entry.recordedAt ?? entry.alignedAt)}
             </p>

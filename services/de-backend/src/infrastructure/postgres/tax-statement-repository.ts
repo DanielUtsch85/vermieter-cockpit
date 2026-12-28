@@ -18,7 +18,8 @@ import type { LoanStatus } from '../../domains/financing/index.js';
 import { checkVersion } from '../../shared/index.js';
 import { attributionInputOf } from './attribution-reads.js';
 import { ownershipAlignmentFactsOf, ownershipStartFactsOf } from './ownership-start-reads.js';
-import { partChangeInputOf } from './part-reads.js';
+import { shareReductionFactsOf } from './share-reduction-reads.js';
+import { partChangeInputOf, viewOwnershipsOf } from './part-reads.js';
 import { allocatedLoanInterest } from './tax-year-reads.js';
 import { writeAudit } from './audit.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
@@ -109,8 +110,10 @@ export class PostgresTaxStatementRepository implements TaxStatementRepository {
           const ownershipStarts = await ownershipStartFactsOf(trx, mreRealmId, propertyReferenceId);
           // §58Q: the Acquisitions whose Ownerships were aligned to the transfer.
           const ownershipAlignments = await ownershipAlignmentFactsOf(trx, mreRealmId, propertyReferenceId);
+          // VC-X-157: the reductions of the owners' shares and the records of the Ownerships that ended.
+          const shareReductions = await shareReductionFactsOf(trx, await viewOwnershipsOf(trx, mreRealmId, propertyReferenceId));
           const active = await acknowledgementsOf(trx, mreRealmId, propertyReferenceId, year, ['ACTIVE']);
-          const decision = decide({ attribution, parts, ownershipStarts, ownershipAlignments }, active);
+          const decision = decide({ attribution, parts, ownershipStarts, ownershipAlignments, shareReductions }, active);
           if (this.afterDerivation !== undefined) await this.afterDerivation();
           if (decision.kind === 'NOT_FLAGGED' || decision.kind === 'AMBIGUOUS' || decision.kind === 'DIFFERS') throw new Rejected<AcknowledgeOutcome>(decision);
           const record = async (kind: StatementSnapshot['kind'], acknowledgement: TaxYearAcknowledgement) => {

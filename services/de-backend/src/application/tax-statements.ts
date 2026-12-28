@@ -2,6 +2,7 @@ import { TAX_RULES } from '../domains/tax-rules/index.js';
 import {
   attributionChanges,
   ownershipAlignmentChanges,
+  partialSaleChanges,
   ownershipStartChanges,
   partChanges,
   planAcknowledgement,
@@ -161,7 +162,7 @@ export function acknowledgeAttributionChange(
                 ]),
               },
             }),
-        decide: ({ attribution, parts, ownershipStarts, ownershipAlignments }, active) =>
+        decide: ({ attribution, parts, ownershipStarts, ownershipAlignments, shareReductions }, active) =>
           planAcknowledgement(
             [
               ...attributionChanges(attribution, year, registry, context).changes,
@@ -170,6 +171,8 @@ export function acknowledgeAttributionChange(
               ...ownershipStartChanges(ownershipStarts, year, context),
               // §58Q: the kind OWNERSHIP_EXTENDED_TO_ECONOMIC_TRANSFER (Entscheidung des Projektinhabers, 2026-11-05, Frage 7).
               ...ownershipAlignmentChanges(ownershipAlignments, year, context),
+              // VC-X-157: the kind DISTRIBUTION_82B_PARTIAL_SALE (Entscheidung des Projektinhabers, 2026-12-29, question 4).
+              ...partialSaleChanges(shareReductions, year, context),
             ],
             request,
             active,

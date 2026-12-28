@@ -101,7 +101,7 @@ export const sourceTypeText = (code: string): string => SOURCE_TYPE_TEXTS[code] 
 
 /**
  * The kinds of a change (`kind` of `ATTRIBUTION_INPUT_CHANGED`, §58E Part 1, §58H, §58I; of `PROPERTY_PART_CHANGED`,
- * §58G, §58I, §58P; and the two ownership flags of §58N and §58Q) in German words (VC-X-131 code PR 3; the owner's note
+ * §58G, §58I, §58P; the two ownership flags of §58N and §58Q; and VC-X-157's partial sale) in German words (VC-X-131 code PR 3; the owner's note
  * of 2026-12-26: „die Arten der Änderungen (`kind`) bekommen deutsche Wörter statt des Codes“). Shown with the code; a
  * kind without words here shows its code alone. „Zur Kenntnis nehmen“ still sends the code as the entry gives it.
  */
@@ -126,6 +126,7 @@ const CHANGE_KIND_TEXTS: Readonly<Record<string, string>> = {
   LOAN_CLOSED_PART: 'Darlehen abgeschlossen (Anteil des Objekts)',
   OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER: 'Eigentum beginnt vor dem Übergang des wirtschaftlichen Eigentums',
   OWNERSHIP_EXTENDED_TO_ECONOMIC_TRANSFER: 'Eigentum des Verkäufers bis zum Übergang des wirtschaftlichen Eigentums verlängert',
+  DISTRIBUTION_82B_PARTIAL_SALE: 'Anteil während einer Verteilung nach § 82b EStDV teilweise verkauft',
 };
 
 export const CHANGE_KIND_CODES: readonly string[] = Object.keys(CHANGE_KIND_TEXTS);

@@ -25,6 +25,7 @@ import { leveledFlag, reviewOf, ruleVersionsOf } from './tax-year-review.js';
 import { lettingEndInView, type BorrowerHolding } from './tax-year-letting-end.js';
 import { OWNERSHIP_EXTENDED_FLAG, ownershipAlignmentChanges, ownershipAlignmentEntry, type OwnershipAlignmentFact } from './ownership-alignment-changes.js';
 import { OWNERSHIP_START_FLAG, ownershipStartChanges, ownershipStartEntry, type OwnershipStartFact } from './ownership-start-changes.js';
+import { PARTIAL_SALE_FLAG, partialSaleChanges, partialSaleEntry, type ShareReductionFact } from './share-reduction-changes.js';
 import type { TaxYearAcquisition, TaxYearItem, TaxYearTotals, TaxYearView, ViewFlag } from './tax-year-response.js';
 import { afaComponentCount, afaOf, afaParticipants, componentOfItem, type TaxYearDepreciation } from './tax-year-depreciation.js';
 import { sectionsOf, withAfa, withoutItems } from './tax-year-sections.js';
@@ -150,6 +151,8 @@ export interface TaxYearRead {
   readonly ownershipStarts?: readonly OwnershipStartFact[];
   /** §58Q: the PropertyReference's Acquisitions whose Ownerships were aligned to the transfer, from the same snapshot. */
   readonly ownershipAlignments?: readonly OwnershipAlignmentFact[];
+  /** VC-X-157: the reductions of the owners' shares with the records of the Ownerships that ended, from the same snapshot. */
+  readonly shareReductions?: readonly ShareReductionFact[];
   /** §58E: the `ACTIVE` tax confirmations of the sets of `loanAllocationSets`, by set id, from the same snapshot. */
   readonly taxConfirmations?: ReadonlyMap<string, LoanAllocationTaxConfirmation>;
   /**
@@ -273,6 +276,26 @@ export function buildTaxYearView(
   if (parts.length > 0) flags.push({ code: PROPERTY_PART_CHANGED, details: parts.map(partChangeEntry) });
   if (starts.length > 0) flags.push({ code: OWNERSHIP_START_FLAG, details: starts.map(ownershipStartEntry) });
   if (alignments.length > 0) flags.push({ code: OWNERSHIP_EXTENDED_FLAG, details: alignments.map(ownershipAlignmentEntry) });
+  // VC-X-157 (§58C Amendment): the reductions of a share the § 82b fold moved into this year, one entry per source, each
+  // with its change (the Ownership's record) and the matching acknowledgement; at the owner level that owner's only.
+  const saleChanges = partialSaleChanges(read.shareReductions, year, { propertyReferenceId: read.propertyReferenceId, fingerprinter: options.fingerprinter });
+  const sales = derived
+    .flatMap((d) =>
+      (d.folded?.reductions ?? [])
+        .filter((r) => r.year === year && (participant === undefined || r.ownerPartyId === participant))
+        .map((r) => {
+          const change = saleChanges.find((c) => c.entityId === r.closedOwnershipId) ?? null;
+          return partialSaleEntry({
+            sourceId: d.source.sourceId,
+            reduction: r,
+            foldedAmount: moneyOfCents(r.foldedCents, currency).toJSON(),
+            change,
+            acknowledgement: change === null ? null : matchAcknowledgement(change, read.acknowledgements ?? []),
+          });
+        }),
+    )
+    .sort((a, b) => (a.sourceId < b.sourceId ? -1 : a.sourceId > b.sourceId ? 1 : a.ownerPartyId < b.ownerPartyId ? -1 : 1));
+  if (sales.length > 0) flags.push({ code: PARTIAL_SALE_FLAG, details: sales });
   // §58E: the entity of an unusable history; a reference keeps `rentalContractReferenceId`. §58G adds the sets, §58H the
   // Loan, §58I the deposit and the Transaction; a reconciliation read by both flags is named once.
   const named = new Set<string>();
