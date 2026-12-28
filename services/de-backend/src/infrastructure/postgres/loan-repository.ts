@@ -1,4 +1,4 @@
-import { sql, type Kysely, type Transaction } from 'kysely';
+import { sql, type Kysely, type Selection, type Transaction } from 'kysely';
 import {
   planAmend,
   planClose,
@@ -24,7 +24,8 @@ import { checkVersion, type AuditActor, type BusinessDate } from '../../shared/i
 import { writeAudit } from './audit.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
 import { fromNumericAmount, toNumericAmount } from './money-column.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type { Database, LoanTable } from './schema.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENTITY_TYPE = 'Loan';
@@ -56,30 +57,15 @@ const COLUMNS = [
   'version',
 ] as const;
 
-interface LoanRow {
-  id: string;
-  mre_realm_id: string;
-  status: string;
-  lender_party_id: string;
-  borrower_party_ids: string[];
-  principal_original: string;
-  currency: string;
-  start_date: string;
-  disbursement_date: string | null;
-  maturity_date: string | null;
-  contract_number: string | null;
-  acquisition_id: string | null;
-  source_references: string[];
-  notes: string | null;
-  voided_at: Date | null;
-  void_reason: string | null;
-  closing_date: string | null;
-  closing_reason: string | null;
-  refinanced_by_loan_id: string | null;
-  closing_note: string | null;
-  created_at: Date;
-  version: number;
-}
+/** The row as `COLUMNS` reads it; derived from the list, so the two cannot drift apart (#629, VC-X-145). */
+type LoanRow = Selection<Database, 'loan', (typeof COLUMNS)[number]>;
+
+/**
+ * Columns the INSERT of `create` leaves to the database: the generated ones, and those a later step writes (void,
+ * close). Every other column must be written, or the typecheck fails (`EveryColumn`).
+ */
+type LeftToTheDatabase =
+  'id' | 'created_at' | 'updated_at' | 'version' | 'voided_at' | 'void_reason' | 'closing_date' | 'closing_reason' | 'refinanced_by_loan_id' | 'closing_note';
 
 /** Column of each amendable field. */
 const COLUMN = {
@@ -153,7 +139,7 @@ export class PostgresLoanRepository implements LoanRepository {
               source_references: [...loan.sourceReferences],
               notes: loan.notes,
               created_by: actor.actorId,
-            })
+            } satisfies EveryColumn<LoanTable, LeftToTheDatabase>)
             .returning('id')
             .executeTakeFirstOrThrow();
           const created = await readOne(trx, id);
