@@ -3265,6 +3265,10 @@ Part 2 as specified above, with the owner's decisions of 2026-11-02 on open ques
 12. **The response** (additively): the component's `rate.shorterUsefulLife` `{ usefulLifeYears, valuationDate, evidenceDate, method, fromYear, lastMonth }` or `null` (also under Part 1's guard, where the `SHORTER_USEFUL_LIFE` flag is shown), `rate.ratePercent` the effective annual fraction ×100 half-even to four places (`3.0303` for `1/33`, unchanged for `FROM_START`); each purchase year's `rate: { kind, annualFraction }` (item years have none). The asset's `rate` read is unchanged (it shows `1/n` per entry, judged on `n`).
 13. **Open question 5:** unchanged, `USEFUL_LIFE_EVIDENCE_BEFORE_PURCHASE` in every year, whatever the declared AfA.
 
+### Note of 2026-12-28: later costs with a shorter useful life stay open (H2; no change)
+
+The tax research of 2026-12-28 (S-H2, confirmed orally by the Kanzlei for the original version with checksum `946b0d5e…fb28`, laut Projektinhaber; `docs/germany/steuerrecherche-2026-12-28-abgleich.md`) does **not** confirm the assumption "unchanged end without a new estimate": R 7.4 Abs. 9 Satz 1 EStR asks in principle for a new estimate from the state at the end of the works, Satz 2 allows the previous percentage as a simplification, and a missing expert opinion alone justifies neither. **The new estimate is a case for the Kanzlei (Einzelfall)**; DE computes on as today (Part 2: the residual value plus the later costs over the remaining useful life up to the unchanged end) and keeps the years open with `SUBSEQUENT_COST_SHORTER_LIFE_TO_VERIFY` (Entscheidung des Projektinhabers, 2026-12-28, Punkt 6). An input for the new estimate (reason, identity of the asset, year of origin, Stichtag, method, new last month or rate, residual value, document) is backlog VC-X-152, built only for a real case. No rule, flag or pin changes.
+
 ---
 
 # 59H. A Later Addition to an Einbauküche: Residual Value plus Addition over the Remaining Life (VC-X-101, implemented: migration 0081)

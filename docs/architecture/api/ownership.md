@@ -6,6 +6,7 @@ Part of the API design, split out of [`api-design.md`](../api-design.md) (Etappe
 |---|---|
 | [§25](#25-ownership-api) | Ownership API |
 | [§26](#26-ownership) | Ownership |
+| [§26.2A](#262a-a-per-row-acquisition-in-the-ownership-change-vc-x-31-decided-no-migration) | A per-row Acquisition in the ownership change (VC-X-31, decided: no migration) |
 | [§58Q](#58q-extending-a-sellers-ownership-up-to-the-economic-transfer-vc-x-55-implemented-migration-0072) | Extending a Seller's Ownership up to the Economic Transfer (VC-X-55, implemented: migration 0072) |
 | [§58R](#58r-ownerships-from-the-economic-transfer-on-confirm-vc-x-57-implemented-migration-0073) | Ownerships from the Economic Transfer on Confirm (VC-X-57, implemented: migration 0073) |
 | [§58T, amendment of 2026-12-25](acquisition.md#amendment-of-2026-12-25-the-cockpits-area-erwerbe-vc-x-128-decided-no-migration) | The cockpit's area „Erwerbe“, with the ownership of a property (VC-X-128, decided; in `acquisition.md`) |
@@ -132,6 +133,116 @@ A sale, inheritance or transfer as **one atomic command** (P2-D5, BR-OWN-005): t
 - **No `If-Match`:** the command names several Ownerships and checks each against its state under lock; a stale view of them is refused by the rules above, not silently applied.
 - **Concurrency and locks:** one READ COMMITTED transaction takes the locks in the order of every Ownership writer (§26.1): the PropertyReference first (the no-op write), then the new owners `FOR SHARE` **in `id` order** (review on #42), then the listed Ownerships `FOR UPDATE` in `id` order. It then reads the Ownerships of the PropertyReference and evaluates the rules; the invariant trigger checks each written row again. So a change never deadlocks with a create, close or void of the same PropertyReference, and a concurrent `deactivate` of a new owner either comes first (`PARTY_INACTIVE`) or waits.
 - **Reads:** "queryable over time" is §26.1's `GET …/ownerships?asOf=` (P2-D5); the history shows both the closed and the new Ownerships.
+
+---
+
+## 26.2A A per-row Acquisition in the ownership change (VC-X-31, decided: no migration)
+
+**Status:** **decided** (Entscheidung des Projektinhabers, 2026-12-28: questions 1–4 as proposed, 5–7 under standing authorization accepted; below, "Decided"). No code yet; the code PR has its start go once this spec is merged (question 4 corrected by the owner the same day: the code need not wait for the go-live). The cockpit („Verkäufer behält einen Teil“ in the area „Erwerbe“) follows as its own spec PR with a ui-guide text for the owner's go. Backlog VC-X-31.
+
+**What it amends:** §26.2's body (`create.<i>.acquisitionId`, new and optional), its order of checks (one Acquisition check per named Acquisition), its idempotency fingerprint and its locks (the named Acquisitions in `id` order). It closes §28.1A's open question 2 ("A seller keeping a part") and the limitation that §28.1A "The seller side" describes ("§26.2 applies its `acquisitionId` to every created row, so this cannot be one change today").
+
+**Unchanged guarantees:** a request without `create.<i>.acquisitionId` is read, checked, written, answered and fingerprinted exactly as today (question 5). Every §26.1/§26.2 invariant stays: Σ ≤ 1 and no overlap per owner on every day, the completeness rule of §26.2, closes before creates, the `200` no-op, the response form (each created Ownership already carries its own `acquisitionId`), the AuditRecords (each `CREATED` record already names its row's `acquisitionId`). An Acquisition still takes new Ownerships only while it is `DRAFT` (§27.1); §28.1's requirements 1–6 with §28.1A's 5a/5b and §58R's `confirm` are not touched. **No tax or depreciation rule changes**: VC-X-31 changes no rule version. Should an implementation find that one would have to change anyway, the freeze of §58F applies as the owner's decision of the evening of 2026-12-28 has it (recorded in `docs/development/owner-decisions.md`, §12, "The order of the work, the go-live date and the freeze"): until the owner's protocol entry on the start day an in-place change with an explicit pin change, after it a new version. No migration: `ownership.acquisition_id` is already a per-row column (0020).
+
+### The basis
+
+VC-X-31 was recorded as a planned backlog item from §28.1A's open question 2 (review on #182): „**A seller keeping a part** needs §26.1's single commands because §26.2 applies `acquisitionId` to every created row (a limitation that exists today for any partial sale). **Proposal:** leave as is; an `acquisitionId` per `create` item of §26.2 would be its own small backlog item (recorded as VC-X-31, planned).“ The archived backlog row (`docs/archive/backlog-bis-2026-12-21.md`) states the item: „An `acquisitionId` per `create` item (the top-level one as its default) lets such a change be recorded in one atomic change; the fingerprint, the `DRAFT` check per named Acquisition and the lock order (Acquisitions in id order) follow“. No owner decision on the item itself exists; it is started now on the owner's choice of 2026-12-28 („Nächste Backlog-Arbeit jetzt“, in the chat, on the proposal to specify VC-X-31). This section is therefore a proposal until the owner decides questions 1–4.
+
+### As the code stands (main b41193f; paths relative to `services/de-backend/src/`)
+
+- **Body:** `api/ownerships.ts:75-90`: each `create` item is `{ ownerPartyId, share, sourceReferences?, notes? }`, strict; `acquisitionId` exists only at the top (`:90`, `nullish`, lower-cased).
+- **Domain:** `domains/ownership/change.ts:25-37`: `OwnershipChange` carries one `acquisitionId: string | null` for every created row; `changeFingerprint` (`:40-49`) appends it once at the end of the array.
+- **Repository:** `infrastructure/postgres/ownership-change-store.ts`: the locks PropertyReference → new owners `FOR SHARE` in `id` order → listed Ownerships `FOR UPDATE` in `id` order (`:60-81`), then `planChange`, the owners' status, then **one** `checkAcquisition` (`:92-93`; `infrastructure/postgres/ownership-rows.ts:67-85`: an `UPDATE … SET version = version` on the Acquisition of the same Realm and PropertyReference, `ACQUISITION_NOT_FOUND` / `ACQUISITION_NOT_DRAFT`), then `checkPredecessors`, then closes and creates; every insert writes `acquisition_id: change.acquisitionId` (`:134`) and the `CREATED` AuditRecord's `acquisitionId` (`:151`).
+- **Answers:** `api/error-answers/ownership.ts:18-24`: `422 ACQUISITION_NOT_DRAFT` (`details: { acquisitionId, status }`), `404 NOT_FOUND` (`details: { acquisitionId }`).
+- **Cockpit:** `webapps/cockpit/src/api/ownerships.ts:109-121` (`changeOwnership`) sends the body as built by the area „Erwerbe“ (`ui/acquisitions/AcquisitionsArea.tsx:340`, `:382`); the type is `OwnershipChangeInputDto` from the contract.
+- **Today's way for a seller keeping a part** (§28.1A): close B's `3/4` and A's `1/4` with §26.1, create B `1/4` without X and A `3/4` with X with §26.1, the PropertyReference `INCOMPLETE` in between.
+
+### The rule (proposal)
+
+1. **The field.** Each `create` item may carry `acquisitionId` (UUID, lower-cased as the top-level one). The value of a created row is:
+   - the item's `acquisitionId` when the key is present (a UUID, or `null` for "no Acquisition", question 1);
+   - otherwise the top-level `acquisitionId` (its default, as today);
+   - otherwise `null`.
+2. **Several Acquisitions in one change** (question 2): the resolved values may name more than one Acquisition. Each distinct one is checked as today (`checkAcquisition`: same Realm and PropertyReference, `DRAFT`).
+3. **Order of checks:** unchanged up to the new owners; then the Acquisition check for each distinct named Acquisition **in `id` order**, the first refusal answers (`404 NOT_FOUND` / `422 ACQUISITION_NOT_DRAFT` with `details.acquisitionId` as today; `details.createIndex` is not added, question 6); then predecessors, invariants and completeness as today. A top-level `acquisitionId` that no created row uses (every item overrides it) is still checked (question 7).
+4. **Locks:** the named Acquisitions are written (`version = version`) in `id` order, at the place of today's single check (after the Ownership locks). Every other writer that touches several Acquisitions (`checkPredecessors`, 0022's and 0050's triggers) already takes them in `id` order, so no new deadlock pair arises.
+5. **Writes:** each created row with its resolved `acquisition_id`; its `CREATED` AuditRecord names that value. `OWNERSHIP_CHANGED` on the PropertyReference is unchanged.
+6. **Idempotency:** the fingerprint of a body in which no `create` item carries the key is today's string, byte for byte (question 5). Otherwise the array gains one element at its end, the resolved values in `create` order; the top-level value stays where it is.
+7. **Contract:** `OwnershipChangeInputDto`'s create item gains `acquisitionId?: string | null` (additive); the response is unchanged.
+
+**The case this is for**, in one change (`effectiveDate` = `d`, top-level `acquisitionId` = X): `close` = [B `3/4`, A `1/4`]; `create` = [B `1/4` with `acquisitionId: null`, A `3/4`]. B's new row carries no Acquisition, A's carries X (default); §28.1 requirement 3 (only buyers hold X's rows) and 5a/5b (`acquired_A` = `3/4 − 1/4` = `1/2` = `acquiredShare`) hold, and the PropertyReference is never `INCOMPLETE`.
+
+### Edge cases (proposal)
+
+1. Every item names X and the top level is absent: as today with top-level X.
+2. Item `acquisitionId: null` and no top level: as today without one.
+3. Two items name two different `DRAFT` Acquisitions X and Y of the PropertyReference (two purchases on one day, question 2): both checked in `id` order; each confirms by its own requirements later.
+4. An item names an Acquisition of another PropertyReference or Realm: `404 NOT_FOUND` with that `acquisitionId`, nothing written.
+5. An item names a `CONFIRMED` or `CANCELLED` Acquisition: `422 ACQUISITION_NOT_DRAFT`.
+6. Several items name the same Acquisition: checked once.
+7. A close-only change with a top-level `acquisitionId`: as today (checked, written to no row).
+8. A replay with the same key and a body that differs only by an explicit item `acquisitionId` equal to the default: a different payload (`409`), since the fingerprint keeps what was sent per row only when the key is present; question 5 explains why.
+
+### Effect on existing clients and tests
+
+- No existing request changes its answer; the cockpit and every e2e keep working unchanged.
+- `error-answers-unchanged.test.ts`: the record `error-answers-golden/schema-fields-before-vc-x-66.json` is written again (`VC_X66_RECORD_BEFORE=1 VC_X66_EXPRESS=4.22.3`, then `yarn prettier --write` on it) for the new body field, with a comment line naming VC-X-31.
+- `api-inventory.md` does not change (no route).
+
+### Tests the implementation needs
+
+1. **Schema (`api/ownerships.test.ts`):** the item key accepted as UUID, `null` and absent; any other value `400` at `create.<i>.acquisitionId`; strictness unchanged.
+2. **Domain (`domains/ownership/change.test.ts`):** the resolution (item value, `null` override, default, none); the fingerprint of a body without item keys equals today's literal (pinned in the test), with item keys it differs, and two bodies differing only in an item's value differ.
+3. **Repository (`infrastructure/postgres/ownership-change-repository.test.ts`):** the seller-keeps-a-part change in one call (rows, `acquisition_id` per row, AuditRecords, never `INCOMPLETE`), then X confirms (§28.1, 5a/5b); two Acquisitions in one change, both `DRAFT`; each refusal (foreign, `CONFIRMED`, `CANCELLED`) with nothing written; the first refusal in `id` order when two are refused.
+4. **Concurrency:** a change naming X and Y against a `confirm` of Y, under READ COMMITTED and REPEATABLE READ: the change either sees Y `CONFIRMED` (`422`) or the confirm waits and then checks the new rows; no deadlock with a change naming Y and X in the other order.
+5. **End to end:** the seller case as a third case of ACC2 (`phase-2-ownership-change.e2e.test.ts`), with the §27.4 weights after confirm.
+
+### Mutations (each alone, each must turn a test red)
+
+- the item value ignored (the top level applied to every row);
+- an item `null` treated as absent (B's row gets X; requirement 3 refuses the confirm);
+- only the first named Acquisition checked;
+- the Acquisitions checked in request order instead of `id` order;
+- the item values left out of the fingerprint;
+- the fingerprint form changed for a body without item keys;
+- the `CREATED` AuditRecord writing the top-level value.
+
+### Migration
+
+None (`ownership.acquisition_id` exists per row since 0020; no trigger changes).
+
+### Release note
+
+„Ein Eigentumswechsel kann jetzt je neuer Zeile ein eigenes Erwerbsereignis tragen (oder keins), sodass ein Teilverkauf, bei dem der Verkäufer einen Teil behält, in einem Schritt erfasst wird.“ (Added, under `[Unreleased]`, with the code PR.)
+
+### Open questions
+
+1. **`null` on an item overrides the top-level default.** **Proposal:** yes; an explicit `null` means "this row carries no Acquisition", an absent key means "the default". This is what makes the seller case one request with a top-level X. **Alternatives:** (a) no top-level default once any item carries the key (every row then states its own value; simpler to read, but a body with one override must repeat X on every other item); (b) drop the top-level field in a later version (a contract change, not proposed).
+2. **More than one distinct Acquisition per change.** **Proposal:** allowed, each checked and locked in `id` order (the archived backlog text names "the `DRAFT` check per named Acquisition and the lock order (Acquisitions in id order)"). **Alternative:** at most one distinct Acquisition per change (`422`), which covers the seller case and keeps one check; two purchases on one day would still need two changes on different rows or §26.1. §28.1A's open question 1 (same-day purchases and sales of one owner) stays as it is either way.
+3. **The cockpit.** **Proposal:** backend and contract only in the code PR; the area „Erwerbe“ (ownership tab, `ui/acquisitions/`) offers "Verkäufer behält einen Teil" in a follow-up, specified then, since it needs words in the UI and possibly a ui-guide passage (reserved). **Alternative:** both in one PR, with the ui-guide text for the owner's go.
+4. **When.** The go-live was then set for 2027-01-03 and main was to stay quiet until then (state at the time of writing; the date was cancelled by the owner's decision of the evening of 2026-12-28). **Proposal:** decide the spec now; build the code PR after the go-live (no route, no migration, no rule, so it can be taken by `update.sh` at any later update). **Alternative:** build it before the go-live; it changes no existing answer, but it is a change of the write path of Ownerships shortly before real data enters.
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-28)
+
+> Entscheidung des Projektinhabers, 2026-12-28, #682 (VC-X-31, §26.2A)
+>
+> 1. null auf einer Zeile überschreibt die Vorgabe: wie vorgeschlagen.
+> 2. Mehrere Erwerbe je Änderung: wie vorgeschlagen, geprüft und gesperrt in id-Reihenfolge.
+> 3. Cockpit: wie vorgeschlagen, Backend und Vertrag zuerst; „Verkäufer behält einen Teil“ im Bereich „Erwerbe“ als eigener Spec-PR mit ui-guide-Text für mein Go.
+> 4. Wann: wie vorgeschlagen, Spec jetzt, Code nach dem Go-live. Start-Go für den Code-PR hiermit, ab 04.01.2027, nach Merge der Spec.
+> Die Punkte 5 bis 7 nach Vollmacht sind in Ordnung.
+
+> Nachtrag des Projektinhabers, 2026-12-28: „Bei 4 hab ich mich vertan, dass geht auch jetzt schon“
+
+Questions 1–3: as proposed. Question 4: **differing** after the owner's correction: the code PR may be built now, before the go-live; its start go holds from the merge of this spec. Questions 5–7 (below): accepted by the owner.
+
+### Decided under standing authorization (nach Vollmacht des Projektinhabers, AGENTS.md §33A, 2026-12-28)
+
+Each is not reserved by §33A.2 (no amount, rounding, tax rule, stored data, security, data protection, switch or MRE), can be undone without touching stored data (an API detail of a route not yet changed), and no document or owner decision says otherwise.
+
+5. **The fingerprint stays byte-identical for a body without item keys.** **Reason:** an `Idempotency-Key` recorded before the deploy and retried after it must replay, not answer `409`. **Alternative:** always append the resolved values (simpler code; every in-flight retry across the deploy would get `409`).
+6. **No `details.createIndex` on the Acquisition refusals.** **Reason:** the refusal names the `acquisitionId`, which identifies the item(s) exactly, and `ACQUISITION_NOT_DRAFT`/`NOT_FOUND` keep one answer form for §26.1, §26.2 and §26.2A. **Alternative:** add `createIndex` (additive, but the same refusal would then differ between routes).
+7. **A top-level `acquisitionId` that no row uses is still checked.** **Reason:** today a close-only change with a top-level value is checked (`checkAcquisition` runs whatever `create` holds); keeping that keeps rule 3's order one rule. **Alternative:** check only Acquisitions that a row carries (a foreign or non-`DRAFT` top level would then pass silently when every item overrides it).
 
 ---
 
