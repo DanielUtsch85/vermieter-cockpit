@@ -1,8 +1,10 @@
 import type { Kysely } from 'kysely';
 import {
   formatShare,
+  namedAcquisitions,
   ownershipOn,
   planChange,
+  rowAcquisitionId,
   type ChangeOwnershipOutcome,
   type ChangeResult,
   type Ownership,
@@ -89,8 +91,12 @@ export async function change(
           if (!status.has(ownerPartyId)) throw new Rejected<ChangeOwnershipOutcome>({ kind: 'PARTY_NOT_FOUND', partyId: ownerPartyId });
           if (status.get(ownerPartyId) !== 'ACTIVE') throw new Rejected<ChangeOwnershipOutcome>({ kind: 'PARTY_INACTIVE', partyId: ownerPartyId });
         }
-        const acquisitionRefusal = await checkAcquisition(trx, change.acquisitionId, change.mreRealmId, change.propertyReferenceId);
-        if (acquisitionRefusal !== undefined) throw new Rejected<ChangeOwnershipOutcome>(acquisitionRefusal);
+        // §26.2A: each named Acquisition (the rows' and the change's own) checked and written in `id` order, as every
+        // writer of several Acquisitions takes them; the first refusal answers.
+        for (const acquisitionId of namedAcquisitions(change)) {
+          const acquisitionRefusal = await checkAcquisition(trx, acquisitionId, change.mreRealmId, change.propertyReferenceId);
+          if (acquisitionRefusal !== undefined) throw new Rejected<ChangeOwnershipOutcome>(acquisitionRefusal);
+        }
         // §28.1A: a listed Ownership whose end moves must not be the predecessor of a confirmed purchase. The
         // Acquisitions are written after the Ownership locks here, as `checkAcquisition`'s; the PropertyReference
         // taken first serialises every writer of these rows anyway.
@@ -120,6 +126,7 @@ export async function change(
         }
         const createdIds: string[] = [];
         for (const create of change.create) {
+          const acquisitionId = rowAcquisitionId(change, create);
           const { id } = await trx
             .insertInto('ownership')
             .values({
@@ -131,7 +138,7 @@ export async function change(
               valid_from: change.effectiveDate,
               valid_until: null,
               status: 'VALID' satisfies OwnershipStatus,
-              acquisition_id: change.acquisitionId,
+              acquisition_id: acquisitionId,
               source_references: [...create.sourceReferences],
               notes: create.notes,
               created_by: actor.actorId,
@@ -148,7 +155,7 @@ export async function change(
               share: formatShare(create.share),
               validFrom: change.effectiveDate,
               validUntil: null,
-              acquisitionId: change.acquisitionId,
+              acquisitionId,
             },
           });
         }
