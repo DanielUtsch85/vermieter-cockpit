@@ -6,7 +6,7 @@ Part of the API design, split out of [`api-design.md`](../api-design.md) (Etappe
 |---|---|
 | [§25](#25-ownership-api) | Ownership API |
 | [§26](#26-ownership) | Ownership |
-| [§26.2A](#262a-a-per-row-acquisition-in-the-ownership-change-vc-x-31-specified-no-migration) | A per-row Acquisition in the ownership change (VC-X-31, specified: no migration) |
+| [§26.2A](#262a-a-per-row-acquisition-in-the-ownership-change-vc-x-31-decided-no-migration) | A per-row Acquisition in the ownership change (VC-X-31, decided: no migration) |
 | [§58Q](#58q-extending-a-sellers-ownership-up-to-the-economic-transfer-vc-x-55-implemented-migration-0072) | Extending a Seller's Ownership up to the Economic Transfer (VC-X-55, implemented: migration 0072) |
 | [§58R](#58r-ownerships-from-the-economic-transfer-on-confirm-vc-x-57-implemented-migration-0073) | Ownerships from the Economic Transfer on Confirm (VC-X-57, implemented: migration 0073) |
 | [§58T, amendment of 2026-12-25](acquisition.md#amendment-of-2026-12-25-the-cockpits-area-erwerbe-vc-x-128-decided-no-migration) | The cockpit's area „Erwerbe“, with the ownership of a property (VC-X-128, decided; in `acquisition.md`) |
@@ -136,9 +136,9 @@ A sale, inheritance or transfer as **one atomic command** (P2-D5, BR-OWN-005): t
 
 ---
 
-## 26.2A A per-row Acquisition in the ownership change (VC-X-31, specified: no migration)
+## 26.2A A per-row Acquisition in the ownership change (VC-X-31, decided: no migration)
 
-**Status:** **specified, open questions pending** (questions 1–4 below, for the owner; questions 5–7 decided under standing authorization, below). No code yet. Backlog VC-X-31.
+**Status:** **decided** (Entscheidung des Projektinhabers, 2026-12-28: questions 1–4 as proposed, 5–7 under standing authorization accepted; below, "Decided"). No code yet; the code PR has its start go from 2027-01-04, after this spec is merged. The cockpit („Verkäufer behält einen Teil“ in the area „Erwerbe“) follows as its own spec PR with a ui-guide text for the owner's go. Backlog VC-X-31.
 
 **What it amends:** §26.2's body (`create.<i>.acquisitionId`, new and optional), its order of checks (one Acquisition check per named Acquisition), its idempotency fingerprint and its locks (the named Acquisitions in `id` order). It closes §28.1A's open question 2 ("A seller keeping a part") and the limitation that §28.1A "The seller side" describes ("§26.2 applies its `acquisitionId` to every created row, so this cannot be one change today").
 
@@ -221,6 +221,18 @@ None (`ownership.acquisition_id` exists per row since 0020; no trigger changes).
 2. **More than one distinct Acquisition per change.** **Proposal:** allowed, each checked and locked in `id` order (the archived backlog text names "the `DRAFT` check per named Acquisition and the lock order (Acquisitions in id order)"). **Alternative:** at most one distinct Acquisition per change (`422`), which covers the seller case and keeps one check; two purchases on one day would still need two changes on different rows or §26.1. §28.1A's open question 1 (same-day purchases and sales of one owner) stays as it is either way.
 3. **The cockpit.** **Proposal:** backend and contract only in the code PR; the area „Erwerbe“ (ownership tab, `ui/acquisitions/`) offers "Verkäufer behält einen Teil" in a follow-up, specified then, since it needs words in the UI and possibly a ui-guide passage (reserved). **Alternative:** both in one PR, with the ui-guide text for the owner's go.
 4. **When.** The go-live is on 2027-01-03 and main was to stay quiet until then. **Proposal:** decide the spec now; build the code PR after the go-live (no route, no migration, no rule, so it can be taken by `update.sh` at any later update). **Alternative:** build it before the go-live; it changes no existing answer, but it is a change of the write path of Ownerships shortly before real data enters.
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-28)
+
+> Entscheidung des Projektinhabers, 2026-12-28, #682 (VC-X-31, §26.2A)
+>
+> 1. null auf einer Zeile überschreibt die Vorgabe: wie vorgeschlagen.
+> 2. Mehrere Erwerbe je Änderung: wie vorgeschlagen, geprüft und gesperrt in id-Reihenfolge.
+> 3. Cockpit: wie vorgeschlagen, Backend und Vertrag zuerst; „Verkäufer behält einen Teil“ im Bereich „Erwerbe“ als eigener Spec-PR mit ui-guide-Text für mein Go.
+> 4. Wann: wie vorgeschlagen, Spec jetzt, Code nach dem Go-live. Start-Go für den Code-PR hiermit, ab 04.01.2027, nach Merge der Spec.
+> Die Punkte 5 bis 7 nach Vollmacht sind in Ordnung.
+
+Questions 1–4: as proposed. Questions 5–7 (below): accepted by the owner.
 
 ### Decided under standing authorization (nach Vollmacht des Projektinhabers, AGENTS.md §33A, 2026-12-28)
 
