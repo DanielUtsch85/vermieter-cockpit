@@ -217,7 +217,7 @@
 
 **Folge (Entscheidung des Projektinhabers, 2026-12-28, Punkt 10):** Spec nach dem Go-live (VC-X-157): der veräußerte Bruchteil des offenen Rests (einschließlich des laufenden Jahres) im Veräußerungsjahr, der übrige Rest läuft weiter; das Jahr trägt einen offenen Hinweis bis zur Kenntnisnahme mit Bestätigung der Kanzlei. **Bis zum Code bleibt DE's Verhalten; § 5 bleibt offen.**
 
-**Umgesetzt (VC-X-157, PR #PRNUM, `api/taxation.md` §58C Amendment, "As implemented (VC-X-157)"):** DE zieht den verkauften Bruchteil des offenen Rests im Jahr des ersten Tags mit dem kleineren Anteil ab; das Jahr trägt `DISTRIBUTION_82B_PARTIAL_SALE` bis zur Kenntnisnahme mit Vermerk zur Bestätigung der Kanzlei. Das Jahr der Faltung ist bei Teil- und Vollverkauf das Jahr des Tags nach `validUntil` (Entscheidung des Projektinhabers, 2026-12-29, Frage 1). § 5 bleibt offen (Punkt 10).
+**Umgesetzt (VC-X-157, PR #699, `api/taxation.md` §58C Amendment, "As implemented (VC-X-157)"):** DE zieht den verkauften Bruchteil des offenen Rests im Jahr des ersten Tags mit dem kleineren Anteil ab; das Jahr trägt `DISTRIBUTION_82B_PARTIAL_SALE` bis zur Kenntnisnahme mit Vermerk zur Bestätigung der Kanzlei. Das Jahr der Faltung ist bei Teil- und Vollverkauf das Jahr des Tags nach `validUntil` (Entscheidung des Projektinhabers, 2026-12-29, Frage 1). § 5 bleibt offen (Punkt 10).
 
 ---
 
