@@ -1,6 +1,6 @@
 import type { BusinessDate, RuleVersion } from '../../../shared/index.js';
 import type { CostClassificationParameters } from '../../acquisition/index.js';
-import type { TaxCategory, Treatment } from '../vocabulary.js';
+import type { AnschaffungsnaheExclusionReason, AnschaffungsnaheTreatment, TaxCategory, Treatment } from '../vocabulary.js';
 
 /** The parameters of the anschaffungsnahe check (api-design.md §58B, P7-D6). */
 export interface AnschaffungsnaheParameters {
@@ -37,12 +37,27 @@ export interface AnschaffungsnaheParameters {
   readonly hausgeldMaintenance?: HausgeldMaintenanceParameters;
   /**
    * §58B Amendment of 2026-12-26 (VC-X-138): an Erhaltung source (`taxCategories`) classified `CAPITALIZED` without
-   * `anschaffungsnaheAcquisitionId` and without `anschaffungsnaheExtension`, not annually recurring. It is placed by its
-   * dates as a summed source is, listed in `unlinkedCapitalized`, enters the upper bound only (`sumUpper`, never `sum`),
-   * and holds the check `NOT_FINAL` (`CAPITALIZED_NOT_LINKED`) for every status until a person links it to the
-   * Acquisition or marks it as an extension. Without this parameter such a source is skipped, as before.
+   * `anschaffungsnaheAcquisitionId` whose `anschaffungsnaheTreatment` is `OPEN` or absent (VC-X-138 Part 2), not annually
+   * recurring. It is placed by its dates as a summed source is, listed in `unlinkedCapitalized`, enters the upper bound
+   * only (`sumUpper`, never `sum`), and holds the check `NOT_FINAL` (`CAPITALIZED_NOT_LINKED`) for every status until a
+   * person links it to the Acquisition or classes it `COUNTS` or `EXCLUDED`. Without this parameter such a source is
+   * skipped, as before.
    */
   readonly unlinkedCapitalized?: 'LISTED_UPPER_BOUND_NOT_FINAL';
+  /**
+   * §58B Amendment of 2026-12-27 (VC-X-138 Part 2): the classification's `anschaffungsnaheTreatment` read by the check.
+   * `COUNTS` (a capitalised Erhaltung source without the link) is summed in the one check whose window holds it, and held
+   * open with `COUNTS_SEVERAL_ACQUISITIONS` where several do; `EXCLUDED` (with one of `exclusionReasons`; on a deductible
+   * source only `LATER_DAMAGE` or `NOT_BUILDING_WORK`) is in no bound and listed in `excluded` with
+   * `ANSCHAFFUNGSNAHE_EXCLUDED`; `OPEN` is `unlinkedCapitalized`'s. Without this parameter `COUNTS` and `EXCLUDED` are
+   * not read.
+   */
+  readonly treatment?: AnschaffungsnaheTreatmentParameters;
+}
+
+export interface AnschaffungsnaheTreatmentParameters {
+  readonly values: readonly AnschaffungsnaheTreatment[];
+  readonly exclusionReasons: readonly AnschaffungsnaheExclusionReason[];
 }
 
 export interface HausgeldMaintenanceParameters {
@@ -151,6 +166,11 @@ export const ANSCHAFFUNGSNAHE = 'DE_ANSCHAFFUNGSNAHE';
  * questions 1–5 as proposed): the parameter `unlinkedCapitalized`. The reading that a Standardhebung counts (BFH
  * 14.06.2016, IX R 25/14) is research, not confirmed by a professional (beratungsfragen.md §14). The Phase-7 freeze point
  * is not reached. The pinned hash is updated explicitly.
+ *
+ * Changed in place again for VC-X-138 Part 2 (§58B Amendment of 2026-12-27; Entscheidung des Projektinhabers,
+ * 2026-12-28, questions 1–10, question 2 with its deviation): the parameter `treatment` (Steuerrecherche 2026-12-27, G2c,
+ * mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-27). The Phase-7 freeze point is not reached.
+ * The pinned hash is updated explicitly.
  */
 export const DE_ANSCHAFFUNGSNAHE_V1: RuleVersion<AnschaffungsnaheParameters> = {
   ruleCode: ANSCHAFFUNGSNAHE,
@@ -220,7 +240,11 @@ export const DE_ANSCHAFFUNGSNAHE_V1: RuleVersion<AnschaffungsnaheParameters> = {
       source: 'Prüfbericht 2026-11-01, Frage 16 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); api-design §58M',
     },
     unlinkedCapitalized: 'LISTED_UPPER_BOUND_NOT_FINAL',
+    treatment: {
+      values: ['COUNTS', 'EXCLUDED', 'OPEN'],
+      exclusionReasons: ['EXTENSION', 'ANNUAL_MAINTENANCE', 'LATER_DAMAGE', 'NOT_BUILDING_WORK'],
+    },
   },
   source:
-    'docs/germany/taxation.md §6; phase-7-plan P7-D6; api-design §58B (review on #167); verification-checklist A2, A6; changed in place 2026-11-01 by api-design §59D (VC-X-42): costClassification, Prüfbericht 2026-11-01, Fragen 10 und 24 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); VC-X-38 in place: Prüfbericht 2026-11-01, Fragen 14, 16 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); owner decision 2026-11-01, api-design §59F; VC-X-38 Part 2 in place: performance.partialTreatment, Entscheidung des Projektinhabers 2026-11-02 (239-2), api-design §59F; VC-X-27 in place: hausgeldMaintenance, Prüfbericht 2026-11-01, Frage 16 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); Entscheidung des Projektinhabers 2026-11-04, api-design §58M; VC-X-56 in place: hausgeldMaintenance.lines MAINTENANCE/CAPITALIZED and aboveThreshold, Steuerrecherche 2026-12-18, D1–D4 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18); Entscheidung des Projektinhabers 2026-12-18 und 2026-12-20, api-design §58M Amendment VC-X-56; VC-X-138 in place: unlinkedCapitalized, Anweisung des Projektinhabers 2026-12-26 (B4) und Entscheidung des Projektinhabers 2026-12-27, api/taxation.md §58B Amendment of 2026-12-26; BFH 14.06.2016, IX R 25/14 (Recherche 2026-12-13, nicht von einer Fachperson bestätigt; beratungsfragen.md §14)',
+    'docs/germany/taxation.md §6; phase-7-plan P7-D6; api-design §58B (review on #167); verification-checklist A2, A6; changed in place 2026-11-01 by api-design §59D (VC-X-42): costClassification, Prüfbericht 2026-11-01, Fragen 10 und 24 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); VC-X-38 in place: Prüfbericht 2026-11-01, Fragen 14, 16 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); owner decision 2026-11-01, api-design §59F; VC-X-38 Part 2 in place: performance.partialTreatment, Entscheidung des Projektinhabers 2026-11-02 (239-2), api-design §59F; VC-X-27 in place: hausgeldMaintenance, Prüfbericht 2026-11-01, Frage 16 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); Entscheidung des Projektinhabers 2026-11-04, api-design §58M; VC-X-56 in place: hausgeldMaintenance.lines MAINTENANCE/CAPITALIZED and aboveThreshold, Steuerrecherche 2026-12-18, D1–D4 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18); Entscheidung des Projektinhabers 2026-12-18 und 2026-12-20, api-design §58M Amendment VC-X-56; VC-X-138 in place: unlinkedCapitalized, Anweisung des Projektinhabers 2026-12-26 (B4) und Entscheidung des Projektinhabers 2026-12-27, api/taxation.md §58B Amendment of 2026-12-26; BFH 14.06.2016, IX R 25/14 (Recherche 2026-12-13, nicht von einer Fachperson bestätigt; beratungsfragen.md §14); VC-X-138 Part 2 in place: treatment, Entscheidung des Projektinhabers 2026-12-28, api/taxation.md §58B Amendment of 2026-12-27; Steuerrecherche 2026-12-27, G2c (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-27)',
 };

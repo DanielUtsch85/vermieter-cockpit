@@ -102,16 +102,19 @@ describe('a capitalised source in the window without a link to the Acquisition (
     expect([c.status, c.sum.amount, unlinkedOf(c), reasonsOf(c)]).toEqual(['ABOVE_THRESHOLD', '34000.00', [], []]);
   });
 
-  it('edge case 5: marked as an extension, in no list and no bound; final as before', () => {
-    const c = check([raise('24000.00', { anschaffungsnaheExtension: true }), PAINT]);
+  // Changed explicitly by VC-X-138 Part 2 (§58B Amendment of 2026-12-27, edge case 11): the marker is EXCLUDED/EXTENSION
+  // now, in no bound as before, but listed in `excluded` with ANSCHAFFUNGSNAHE_EXCLUDED (before: in no list).
+  it('edge case 5: classed EXCLUDED/EXTENSION (the former marker), in no bound and listed in excluded; final as before', () => {
+    const c = check([raise('24000.00', { anschaffungsnaheTreatment: 'EXCLUDED', anschaffungsnaheExclusionReason: 'EXTENSION' }), PAINT]);
     expect([c.status, c.sum.amount, c.sumUpper.amount, c.final, unlinkedOf(c), listedIds(c)]).toEqual([
       'NOT_ABOVE_THRESHOLD',
       '10000.00',
       '10000.00',
       true,
       [],
-      ['PAINT'],
+      ['PAINT', 'RAISE'],
     ]);
+    expect(c.excluded.map((e) => [e.sourceId, e.reason, e.exclusionReason])).toEqual([['RAISE', 'ANSCHAFFUNGSNAHE_EXCLUDED', 'EXTENSION']]);
   });
 
   it('edge case 6: capitalised on another Acquisition, skipped here ("only once")', () => {

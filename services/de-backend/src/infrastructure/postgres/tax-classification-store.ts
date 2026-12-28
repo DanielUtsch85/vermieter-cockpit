@@ -156,7 +156,8 @@ export async function createClassification(
             distribution_years: classification.distributionYears ?? null,
             mostly_residential_confirmed: classification.mostlyResidentialConfirmed ?? null,
             anschaffungsnahe_acquisition_id: classification.anschaffungsnaheAcquisitionId ?? null,
-            anschaffungsnahe_extension: classification.anschaffungsnaheExtension === true,
+            anschaffungsnahe_treatment: classification.anschaffungsnaheTreatment ?? null,
+            anschaffungsnahe_exclusion_reason: classification.anschaffungsnaheExclusionReason ?? null,
             construction_period_interest_id: type === 'TRANSACTION_SPLIT' ? (classification.constructionPeriodInterestId ?? null) : null,
             performed_from: performance?.from ?? null,
             performed_until: performance?.until ?? null,
@@ -210,8 +211,10 @@ export async function createClassification(
             ...(created.distributionYears === null ? {} : { distributionYears: created.distributionYears }),
             ...(created.mostlyResidentialConfirmed === null ? {} : { mostlyResidentialConfirmed: created.mostlyResidentialConfirmed }),
             ...(created.anschaffungsnaheAcquisitionId === null ? {} : { anschaffungsnaheAcquisitionId: created.anschaffungsnaheAcquisitionId }),
-            // VC-X-138: only when marked, so every earlier AuditRecord keeps its shape.
-            ...(created.anschaffungsnaheExtension === true ? { anschaffungsnaheExtension: true } : {}),
+            // VC-X-138 Part 2: only when stored, so every earlier AuditRecord keeps its shape (one written with 0090's
+            // marker keeps `anschaffungsnaheExtension: true`, decided question 6).
+            ...(created.anschaffungsnaheTreatment === undefined ? {} : { anschaffungsnaheTreatment: created.anschaffungsnaheTreatment }),
+            ...(created.anschaffungsnaheExclusionReason === undefined ? {} : { anschaffungsnaheExclusionReason: created.anschaffungsnaheExclusionReason }),
             ...(created.constructionPeriodInterestId === null ? {} : { constructionPeriodInterestId: created.constructionPeriodInterestId }),
             ...(created.performance === null ? {} : { performance: performanceJson(created.performance) }),
             ...((created.treatmentParts ?? null) === null ? {} : { treatmentParts: treatmentPartsJson(created.treatmentParts ?? []) }),

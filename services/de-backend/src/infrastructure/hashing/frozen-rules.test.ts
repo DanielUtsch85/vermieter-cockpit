@@ -125,7 +125,12 @@ const PINNED: readonly (readonly [string, number, string])[] = [
   // upper bound only, and holds the check `NOT_FINAL`) and the change note in its `source`. The reading is research, not
   // confirmed by a professional (beratungsfragen.md §14). Before the documented go-live, so in place. Before:
   // 0152f9a9…5c47 (the counter-check below recomputes it).
-  ['DE_ANSCHAFFUNGSNAHE', 1, 'b59b3661aed4c7baa2a5fddfc3cb9508e71a5b387cadc6138e31ed09cda612c3'],
+  // Again for VC-X-138 Part 2 (§58B Amendment of 2026-12-27; Entscheidung des Projektinhabers, 2026-12-28, questions 1–10,
+  // question 2 with its deviation; Steuerrecherche 2026-12-27, G2c, mündlich bestätigt durch den Steuerberater, laut
+  // Projektinhaber am 2026-12-27): the parameter `treatment` (`COUNTS`, `EXCLUDED` with its four reasons, `OPEN`) and the
+  // change note in its `source`. Before the documented go-live, so in place. Before: @1 b59b3661…12c3 (the counter-check
+  // below recomputes it).
+  ['DE_ANSCHAFFUNGSNAHE', 1, '9f916261eb1941d904548f49de65251389cc09cc5e256961d903f2d09d6e6ad0'],
   // New with §59E (VC-X-36, decided by the owner on 2026-11-01; Prüfbericht 2026-11-01, Frage 23, mündlich bestätigt
   // durch den Steuerberater, laut Projektinhaber am 2026-11-01): a classification's `treatmentRule`, so pinned from its
   // first commit on; a change is `@2` (§59E "Frozen rules"). The AfA rules and DE_CATEGORY_DEFAULTS@1 are unchanged.
@@ -166,8 +171,17 @@ const VC_X_56_NOTE =
 /** The change note VC-X-138 (§58B Amendment of 2026-12-26) added to `DE_ANSCHAFFUNGSNAHE@1`'s `source`. */
 const VC_X_138_NOTE =
   '; VC-X-138 in place: unlinkedCapitalized, Anweisung des Projektinhabers 2026-12-26 (B4) und Entscheidung des Projektinhabers 2026-12-27, api/taxation.md §58B Amendment of 2026-12-26; BFH 14.06.2016, IX R 25/14 (Recherche 2026-12-13, nicht von einer Fachperson bestätigt; beratungsfragen.md §14)';
-/** `DE_ANSCHAFFUNGSNAHE@1` as it was before VC-X-138: without `unlinkedCapitalized` and its change note. */
-const beforeVcx138 = (v: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNGSNAHE_V1 => {
+/** The change note VC-X-138 Part 2 (§58B Amendment of 2026-12-27) added to `DE_ANSCHAFFUNGSNAHE@1`'s `source`. */
+const VC_X_138_P2_NOTE =
+  '; VC-X-138 Part 2 in place: treatment, Entscheidung des Projektinhabers 2026-12-28, api/taxation.md §58B Amendment of 2026-12-27; Steuerrecherche 2026-12-27, G2c (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-27)';
+/** `DE_ANSCHAFFUNGSNAHE@1` as it was before VC-X-138 Part 2: without `treatment` and its change note. */
+const beforeVcx138p2 = (v: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNGSNAHE_V1 => {
+  const { treatment: _withdrawn, ...parameters } = v.parameters;
+  return { ...v, parameters, source: v.source.replace(VC_X_138_P2_NOTE, '') };
+};
+/** `DE_ANSCHAFFUNGSNAHE@1` as it was before VC-X-138: without `unlinkedCapitalized` and its change note (and before Part 2). */
+const beforeVcx138 = (rule: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNGSNAHE_V1 => {
+  const v = beforeVcx138p2(rule);
   const { unlinkedCapitalized: _withdrawn, ...parameters } = v.parameters;
   return { ...v, parameters, source: v.source.replace(VC_X_138_NOTE, '') };
 };
@@ -601,6 +615,23 @@ describe('the frozen rule versions (§60)', () => {
     const { unlinkedCapitalized: _withdrawn, ...without } = v.parameters;
     expect(hash({ ...v, parameters: without })).not.toBe(hash(v));
     expect(hash(beforeVcx138(v))).toBe('0152f9a90222a3d2eede5c5b7e733707360f1c60b73b0d85d6dc9462531a5c47');
+  });
+
+  it('counter-checks on a copy of the check rule (VC-X-138 Part 2, §58B Amendment of 2026-12-27): another value or reason, or no parameter, changes the hash; without it and its note the former pinned b59b3661…12c3', () => {
+    const v = DE_ANSCHAFFUNGSNAHE_V1;
+    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
+    const t = v.parameters.treatment;
+    expect(t).toEqual({ values: ['COUNTS', 'EXCLUDED', 'OPEN'], exclusionReasons: ['EXTENSION', 'ANNUAL_MAINTENANCE', 'LATER_DAMAGE', 'NOT_BUILDING_WORK'] });
+    expect(v.source).toContain(VC_X_138_P2_NOTE);
+    for (const changed of [
+      { ...t, values: ['COUNTS', 'EXCLUDED'] },
+      { ...t, exclusionReasons: ['EXTENSION', 'ANNUAL_MAINTENANCE', 'LATER_DAMAGE'] },
+    ]) {
+      expect(hash({ ...v, parameters: { ...v.parameters, treatment: changed } } as typeof v)).not.toBe(hash(v));
+    }
+    const { treatment: _withdrawn, ...without } = v.parameters;
+    expect(hash({ ...v, parameters: without })).not.toBe(hash(v));
+    expect(hash(beforeVcx138p2(v))).toBe('b59b3661aed4c7baa2a5fddfc3cb9508e71a5b387cadc6138e31ed09cda612c3');
   });
 
   it('counter-checks on a copy of the plausibility rule (2026-12-18): with verified false and without the change note the former pinned 7d8049fd…cef5', () => {

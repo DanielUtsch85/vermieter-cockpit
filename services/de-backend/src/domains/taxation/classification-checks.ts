@@ -115,7 +115,9 @@ export type CreateRefusal =
   /** §59F: the period of performance. */
   | PerformanceRefusal
   /** VC-X-56 (§58M Amendment): `itemized: true` without a source reference. */
-  | { readonly kind: 'ITEMIZED_EVIDENCE_REQUIRED' };
+  | { readonly kind: 'ITEMIZED_EVIDENCE_REQUIRED' }
+  /** VC-X-138 Part 2 (§58B Amendment of 2026-12-27, decided question 2): a deductible source `EXCLUDED` without evidence. */
+  | { readonly kind: 'EXCLUSION_EVIDENCE_REQUIRED' };
 
 /** The fields of an election or a capitalisation following the check (§58B), as a create carries them. */
 export type TreatmentRequest = Pick<
@@ -128,6 +130,7 @@ export type TreatmentRequest = Pick<
   | 'constructionPeriodInterestId'
   | 'performance'
   | 'partialTreatment'
+  | 'anschaffungsnaheTreatment'
 > & { readonly sourceReferences?: readonly string[] };
 
 /** §59E: what the create read of the split's Loan and the record it names (`undefined`: none named; `null`: not of the Realm). */
@@ -174,6 +177,11 @@ export function treatmentFieldsCheck(
   acquisition: AcquisitionFacts | null | undefined,
   registry: RuleRegistry,
 ): { readonly treatmentRule: RuleRef | null; readonly treatmentParts?: readonly TreatmentPart[] } | CreateRefusal {
+  // VC-X-138 Part 2 (rule 7): after the field rules (the API's 400) and before §58B's checks; a deductible source leaves
+  // the check's sums only with evidence (decided question 2, after the pattern of ITEMIZED_EVIDENCE_REQUIRED).
+  if (request.treatment === 'DEDUCTIBLE' && request.anschaffungsnaheTreatment === 'EXCLUDED' && (request.sourceReferences ?? []).length === 0) {
+    return { kind: 'EXCLUSION_EVIDENCE_REQUIRED' };
+  }
   if (request.treatment === 'DISTRIBUTED_82B') {
     if (request.mostlyResidentialConfirmed !== true) return { kind: 'DISTRIBUTION_NOT_ALLOWED', reason: 'NOT_MOSTLY_RESIDENTIAL' };
     if (source.direction !== 'OUTFLOW') return { kind: 'DISTRIBUTION_NOT_ALLOWED', reason: 'NOT_AN_OUTFLOW' };

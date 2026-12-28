@@ -91,6 +91,7 @@ import * as m0089 from './0089_rent_return_acknowledgement.js';
 import * as m0090 from './0090_anschaffungsnahe_extension.js';
 import * as m0091 from './0091_audit_value_classes_and_holds.js';
 import * as m0092 from './0092_purchase_part_confirmation.js';
+import * as m0093 from './0093_anschaffungsnahe_treatment.js';
 
 /**
  * All DE migrations, in order. Listed statically (instead of scanning the
@@ -191,4 +192,5 @@ export const migrations: Record<string, Migration> = {
   '0090_anschaffungsnahe_extension': m0090,
   '0091_audit_value_classes_and_holds': m0091,
   '0092_purchase_part_confirmation': m0092,
+  '0093_anschaffungsnahe_treatment': m0093,
 };
