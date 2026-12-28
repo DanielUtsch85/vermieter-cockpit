@@ -1024,7 +1024,7 @@ Code PR #548 (step 6 of the order in `owner-decisions.md` §9). No migration, no
 
 ### Amendment of 2026-12-28: `@1`'s shorter useful life confirmed by the advisor (H5, VC-X-151, implemented; migration: none)
 
-**Status:** implemented (VC-X-151, code PR #PRNUM; below, "As implemented (VC-X-151)"); specified and decided (Entscheidung des Projektinhabers, 2026-12-28, below: open questions 1–3 as proposed), the start go from the decision on H1–H8 (Punkt 9), after this spec's merge. No migration, no new rule version, no calculation change; the pin of `DE_AFA_BUILDING_LINEAR@1` moves explicitly, the pin of `@2` stays. `DEPRECIATION_RECORDING_ENABLED` stays `false`; stages 2 and 3 stay locked.
+**Status:** implemented (VC-X-151, code PR #698; below, "As implemented (VC-X-151)"); specified and decided (Entscheidung des Projektinhabers, 2026-12-28, below: open questions 1–3 as proposed), the start go from the decision on H1–H8 (Punkt 9), after this spec's merge. No migration, no new rule version, no calculation change; the pin of `DE_AFA_BUILDING_LINEAR@1` moves explicitly, the pin of `@2` stays. `DEPRECIATION_RECORDING_ENABLED` stays `false`; stages 2 and 3 stay locked.
 
 **The decision (verbatim; Entscheidung des Projektinhabers, 2026-12-28, zur Steuerrecherche AfA vom 28.12.2026, Punkt 9):** „9. H5: Grenzen (< 50 / < 40 Jahre) und Rechenweg für 2006–2022 bestätigt. DE_AFA_BUILDING_LINEAR@1: kürzere Nutzungsdauer als bestätigt markieren, HISTORICAL_RULE_TO_VERIFY entfällt dafür; eigener Code-PR mit ausdrücklichem Pin-Wechsel (vorher/nachher im Kommentar), vor Stufe 1, nach dem Go-live. Der Nachweis je Fall und die tatsächliche AfA-Historie bleiben Sache der Freigabe je Eintrag (H1); der Kontrollfall aus H5c (nur 2 % abgezogen) läuft über DECLARED_AFA_DIFFERS.“
 
@@ -1096,7 +1096,7 @@ The question it answers is H5 of `beratungsfragen-afa-2026-12-28` (a: the thresh
 
 ### As implemented (VC-X-151)
 
-Code PR #PRNUM (paths relative to `services/de-backend/src/`). No migration, no new rule version, no figure and no flag changes; recording stays disabled (`DEPRECIATION_RECORDING_ENABLED` and `_STAGE` unchanged), no stage moved.
+Code PR #698 (paths relative to `services/de-backend/src/`). No migration, no new rule version, no figure and no flag changes; recording stays disabled (`DEPRECIATION_RECORDING_ENABLED` and `_STAGE` unchanged), no stage moved.
 
 1. **The change note** (`domains/depreciation/rules/de-afa-building-linear.ts`, `H5_NOTE`): appended at the end of `DE_AFA_BUILDING_LINEAR_V1.source`, word for word as in "What the code PR does" 1. No parameter changed: `verified` stays `{ rates: true, shorterUsefulLifeThresholds: true }`, the bands keep `shorterThanYears` 50 and 40. `@2`'s `source` is not touched.
 2. **The doc comment of `DE_AFA_BUILDING_LINEAR_V1`:** the sentence „the review does not say expressly that < 50 / < 40 held in 2006–2022“ is replaced by the confirmation of H5 (a)–(c) with the decision; the owner's decision of 2026-11-01 stays as the history of the `true`.
