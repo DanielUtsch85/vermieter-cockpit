@@ -16,6 +16,7 @@ import {
   NOT_OWNED,
   participantsOn,
   shareOut,
+  type AppliedReduction,
   type FoldedParts,
   type Fraction,
   type Participant,
@@ -37,7 +38,7 @@ export interface Derived {
   readonly lineCents: bigint | null;
   /** Each participant's part of `lineCents` (absent: no part in `year`, for a § 82b source). */
   readonly parts: ReadonlyMap<string, bigint>;
-  readonly folded: { readonly parts: FoldedParts; readonly endYears: ReadonlyMap<string, number> } | null;
+  readonly folded: { readonly parts: FoldedParts; readonly endYears: ReadonlyMap<string, number>; readonly reductions: readonly AppliedReduction[] } | null;
   readonly flags: readonly ViewFlag[];
   /** An interest item of a Loan only (§58D): the set behind the property's part. */
   readonly loanAllocation: TaxYearLoanAllocation | null;
@@ -101,7 +102,7 @@ export function deriveItem(
     }
     if (parts.size === 0) return undefined;
     lineCents = [...parts.values()].reduce((s, c) => s + c, 0n);
-    folded = { parts: fold.parts, endYears: fold.endYears };
+    folded = { parts: fold.parts, endYears: fold.endYears, reductions: fold.reductions };
     const yearAmount = partOf(distribution, year);
     if (yearAmount === undefined || centsOf(yearAmount) !== lineCents) {
       flags.push({
@@ -110,6 +111,16 @@ export function deriveItem(
           yearAmount: (yearAmount ?? moneyOfCents(0n, source.amount.currency)).toJSON(),
           lineAmount: moneyOfCents(lineCents, source.amount.currency).toJSON(),
           owners: [...fold.endYears.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([ownerPartyId, endYear]) => ({ ownerPartyId, endYear })),
+          // VC-X-157: the reductions of a share the fold applied (additive; only when there is one).
+          ...(fold.reductions.length === 0
+            ? {}
+            : {
+                reductions: fold.reductions.map((r) => ({
+                  ownerPartyId: r.ownerPartyId,
+                  year: r.year,
+                  soldFraction: { numerator: Number(r.soldFraction.numerator), denominator: Number(r.soldFraction.denominator) },
+                })),
+              }),
         },
       });
     }

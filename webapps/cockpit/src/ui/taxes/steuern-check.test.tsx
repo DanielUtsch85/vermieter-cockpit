@@ -21,6 +21,7 @@ import {
 import { changeFlag, loadTaxFixtures, PROPERTY, view, YEAR, type TaxFixtures, type ViewOptions } from '../../taxes/fixtures.test-support';
 import { anschaffungsnaheExcludedText, CAPITALIZED_NOT_LINKED_TEXT, COUNTS_SEVERAL_ACQUISITIONS_TEXT } from './Hinweise';
 import { page, REALM_A } from '../../transactions/fixtures.test-support';
+import { KAI } from '../../financing/fixtures.test-support';
 import { settle } from '../financing/financing.test-support';
 import { HAUSGELD_LINE_NOT_ITEMIZED_TEXT } from './Hinweise';
 import { CHANGE_KIND_CODES, changeKindText } from './tax-labels';
@@ -342,11 +343,63 @@ describe('the change kinds in German words (the owner’s note of 2026-12-26)', 
   it('every kind the acknowledgement route takes has words; an entry shows them with its code, and still sends the code', async () => {
     const rule = (await import(/* @vite-ignore */ resolve(backendSrc, 'domains/taxation/attribution-rule.ts'))) as { CHANGE_KINDS: readonly string[] };
     const parts = (await import(/* @vite-ignore */ resolve(backendSrc, 'domains/taxation/attribution-parts.ts'))) as { PART_CHANGE_KINDS: readonly string[] };
-    const kinds = [...rule.CHANGE_KINDS, ...parts.PART_CHANGE_KINDS, 'OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER', 'OWNERSHIP_EXTENDED_TO_ECONOMIC_TRANSFER'];
+    const kinds = [
+      ...rule.CHANGE_KINDS,
+      ...parts.PART_CHANGE_KINDS,
+      'OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER',
+      'OWNERSHIP_EXTENDED_TO_ECONOMIC_TRANSFER',
+      'DISTRIBUTION_82B_PARTIAL_SALE',
+    ];
     expect([...CHANGE_KIND_CODES].sort()).toEqual([...kinds].sort());
     await showView({ yearFlags: [changeFlag()] });
     const changes = screen.getByRole('list', { name: 'Änderungen der Zuordnung' });
     expect(changes.textContent).toContain(`Art ${changeKindText('RENT_DUE_DAYS_AMENDED') ?? ''} (RENT_DUE_DAYS_AMENDED)`);
     expect(changeKindText('RENT_DUE_DAYS_AMENDED')).toBe('Fälligkeit der Miete geändert');
+  });
+});
+
+describe('DISTRIBUTION_82B_PARTIAL_SALE (VC-X-157; ui-guide §6.11, the owner’s go of 2026-12-29, question 6)', () => {
+  const partialSale = (acknowledged: boolean) => ({
+    code: 'DISTRIBUTION_82B_PARTIAL_SALE',
+    level: acknowledged ? 'INFORMATIVE' : 'OPEN',
+    details: [
+      {
+        sourceId: '0000bbbb-0000-4000-8000-000000000157',
+        ownerPartyId: KAI,
+        ownershipId: '0000cccc-0000-4000-8000-000000000001',
+        shareBefore: { numerator: 1, denominator: 1 },
+        shareAfter: { numerator: 1, denominator: 2 },
+        soldFraction: { numerator: 1, denominator: 2 },
+        reductionDate: '2027-07-01',
+        foldedAmount: { amount: '4000.00', currency: 'EUR' },
+        level: 'OPEN',
+        auditRecordId: '0000dddd-0000-4000-8000-000000000001',
+        recordedAt: '2027-07-02T09:00:00.000Z',
+        changeFingerprint: 'c'.repeat(64),
+        acknowledgement: acknowledged ? { acknowledgementId: 'k1', acknowledgedAt: '2028-03-02T10:00:00.000Z', acknowledgedBy: 'nutzer-1' } : null,
+      },
+    ],
+  });
+
+  it('the text with the seller’s name, the date, the shares and the amount as sent; „Zur Kenntnis nehmen“ while open', async () => {
+    await showView({ yearFlags: [partialSale(false)] });
+    const changes = screen.getByRole('list', { name: 'Änderungen der Zuordnung' });
+    expect(changes.textContent?.replace(/\u00a0/g, ' ')).toContain(
+      `Kai Kreditnehmer hat am 01.07.2027 einen Teil seines Anteils verkauft (1/1 → 1/2). DE zieht den verkauften Bruchteil des offenen Rests der Verteilung nach § 82b EStDV (${eur('4000.00')}) in diesem Jahr ab; die Auslegung ist nicht höchstrichterlich belegt. Nehmen Sie den Hinweis zur Kenntnis, wenn Ihre Kanzlei sie bestätigt hat.`,
+    );
+    expect(changes.textContent).toContain('Art Anteil während einer Verteilung nach § 82b EStDV teilweise verkauft (DISTRIBUTION_82B_PARTIAL_SALE)');
+    expect(within(changes).getByRole('button', { name: 'Zur Kenntnis nehmen' })).toBeTruthy();
+  });
+
+  it('acknowledged: no button, the day of the acknowledgement; without a value its text needs, no text (rule 6)', async () => {
+    await showView({ yearFlags: [partialSale(true)] });
+    const changes = screen.getByRole('list', { name: 'Änderungen der Zuordnung' });
+    expect(within(changes).queryByRole('button', { name: 'Zur Kenntnis nehmen' })).toBeNull();
+    expect(changes.textContent).toContain('Zur Kenntnis genommen am 02.03.2028');
+    cleanup();
+    const flag = partialSale(false);
+    const { foldedAmount: _missing, ...rest } = flag.details[0] as Record<string, unknown>;
+    await showView({ yearFlags: [{ ...flag, details: [rest] }] });
+    expect(pageText()).not.toContain('einen Teil seines Anteils verkauft');
   });
 });

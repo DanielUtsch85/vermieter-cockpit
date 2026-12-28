@@ -1,4 +1,5 @@
 import { ownershipAlignmentFactsOf, ownershipStartFactsOf } from './ownership-start-reads.js';
+import { shareReductionFactsOf } from './share-reduction-reads.js';
 import { type Kysely, type Transaction } from 'kysely';
 import { withValidUntil, type LoanAllocationSetView } from '../../domains/financing/index.js';
 import {
@@ -137,6 +138,8 @@ export async function readTaxYear(
     const ownershipStarts = await ownershipStartFactsOf(trx, mreRealmId, propertyReferenceId);
     // §58Q: the Acquisitions whose Ownerships were aligned to the transfer, in this snapshot.
     const ownershipAlignments = await ownershipAlignmentFactsOf(trx, mreRealmId, propertyReferenceId);
+    // VC-X-157: the reductions of the owners' shares and the records of the Ownerships that ended, in this snapshot.
+    const shareReductions = await shareReductionFactsOf(trx, ownerships);
     // VC-X-56: the cost lines capitalised on the check, in this snapshot (their reversal and item).
     const capitalizedCostLines = await capitalizedCostLinesOf(trx, mreRealmId, propertyReferenceId);
     if (afterOwnReads !== undefined) await afterOwnReads();
@@ -167,6 +170,7 @@ export async function readTaxYear(
       ...statements,
       ownershipStarts,
       ownershipAlignments,
+      shareReductions,
       capitalizedCostLines,
     };
   });

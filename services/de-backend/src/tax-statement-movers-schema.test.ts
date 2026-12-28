@@ -189,6 +189,9 @@ describe.skipIf(databaseUrl === undefined)('the schema of 0065 past the reposito
         // 0076 (VC-X-24, audit_record only) sorts after 0075: its own down first, not applied again.
         // 0078 (VC-X-74, an index on import_batch only) sorts after 0077: its own down first, not applied again.
         // 0079 (VC-X-77, a column on import_batch only) sorts after 0078: its own down first, not applied again.
+        // 0094 (VC-X-157) widens 0072's CHECKs and patches its passage of the shape guard: rolled back before 0072 (no
+        // acknowledgement of its kind here), not applied again.
+        await withMigrationLock(() => (migrations['0094_distribution_82b_partial_sale_acknowledgement'] as typeof migration).down(db()));
         await withMigrationLock(() => (migrations['0079_import_batch_continuity_missing'] as typeof migration).down(db()));
         await withMigrationLock(() => (migrations['0078_import_batch_list_index'] as typeof migration).down(db()));
         // 0077 (VC-X-43, loan_allocation only) sorts after 0076: its own down first, not applied again.

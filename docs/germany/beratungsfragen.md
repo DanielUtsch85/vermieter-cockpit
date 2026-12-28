@@ -203,7 +203,7 @@
 
 **Frage:** Zieht beim Verkauf eines Miteigentumsanteils während einer § 82b-Verteilung nur der verkaufende Miteigentümer seinen Rest im Verkaufsjahr ab, während die übrigen Miteigentümer weiter verteilen?
 
-**Stand der Spezifikation:** Größerer Erhaltungsaufwand an überwiegend Wohnzwecken dienenden Gebäuden darf gleichmäßig auf 2 bis 5 Jahre verteilt werden; bei Verkauf oder Ende der Einkunftsnutzung ist der Rest sofort abzuziehen (A5). Die Spezifikation faltet je Eigentümer (`api-design.md` §58C, offene Frage 6; §58B, offene Frage 10): Maßgeblich ist die ununterbrochene Eigentumszeit; eine bloße Anteilsänderung ohne Verkauf faltet nichts, der Käufer erhält keinen Teil.
+**Stand der Spezifikation:** Größerer Erhaltungsaufwand an überwiegend Wohnzwecken dienenden Gebäuden darf gleichmäßig auf 2 bis 5 Jahre verteilt werden; bei Verkauf oder Ende der Einkunftsnutzung ist der Rest sofort abzuziehen (A5). Die Spezifikation faltet je Eigentümer (`api-design.md` §58C, offene Frage 6; §58B, offene Frage 10): Maßgeblich ist die ununterbrochene Eigentumszeit; eine bloße Anteilsänderung ohne Verkauf faltet nichts, der Käufer erhält keinen Teil (seit VC-X-157 faltet eine Minderung des Anteils den verkauften Bruchteil, siehe „Umgesetzt“ unten).
 
 **Was die Software tut:** Sie leitet die Jahresteile ab (Rest im letzten Jahr), verlangt die Bestätigung der überwiegenden Wohnnutzung und markiert den Fall mit `OWNERSHIP_PARTLY_ENDED` und `DISTRIBUTION_FOLDED_PER_OWNER`. Gespeichert wird nur die Wahl, nie die Teile.
 
@@ -216,6 +216,8 @@
 **Antwort (Steuerrecherche 28.12.2026, S-H6; mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme `946b0d5e…fb28`, laut Projektinhaber am 28.12.2026; [`steuerrecherche-2026-12-28-abgleich.md`](steuerrecherche-2026-12-28-abgleich.md)):** (a) Einzelfall: Die anteilige Auflösung ist die überzeugendste Auslegung, weil die Einkunftsquelle im Umfang der verkauften Hälfte entfällt; eine unmittelbar passende höchstrichterliche Entscheidung ist nicht belegt. (b) trifft nicht zu als verlässliche Standardregel. (c) trifft zu bei anteiliger Anwendung: Im Beispiel zieht der Verkäufer 2027 8.000 € ab (voller Jahresbetrag plus der auf die verkaufte Hälfte entfallende Rest), 2028 und 2029 je 2.000 €; der Käufer erhält nichts; keine Monatskürzung.
 
 **Folge (Entscheidung des Projektinhabers, 2026-12-28, Punkt 10):** Spec nach dem Go-live (VC-X-157): der veräußerte Bruchteil des offenen Rests (einschließlich des laufenden Jahres) im Veräußerungsjahr, der übrige Rest läuft weiter; das Jahr trägt einen offenen Hinweis bis zur Kenntnisnahme mit Bestätigung der Kanzlei. **Bis zum Code bleibt DE's Verhalten; § 5 bleibt offen.**
+
+**Umgesetzt (VC-X-157, PR #PRNUM, `api/taxation.md` §58C Amendment, "As implemented (VC-X-157)"):** DE zieht den verkauften Bruchteil des offenen Rests im Jahr des ersten Tags mit dem kleineren Anteil ab; das Jahr trägt `DISTRIBUTION_82B_PARTIAL_SALE` bis zur Kenntnisnahme mit Vermerk zur Bestätigung der Kanzlei. Das Jahr der Faltung ist bei Teil- und Vollverkauf das Jahr des Tags nach `validUntil` (Entscheidung des Projektinhabers, 2026-12-29, Frage 1). § 5 bleibt offen (Punkt 10).
 
 ---
 

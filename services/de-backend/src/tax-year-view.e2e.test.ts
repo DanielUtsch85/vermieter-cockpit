@@ -433,6 +433,74 @@ describe.skipIf(databaseUrl === undefined)('the tax-year view (VC-7-04) end to e
     expect(listed.items.map((i) => i.yearAmount)).toEqual([eur('3000.00')]);
   });
 
+  it('VC-X-157: A sells half of a sole share on 01.07.2027 → A 4,000, 4,000, 8,000, 2,000, 2,000; the buyer nothing; 2027 open until acknowledged', async () => {
+    const { pr } = await flat();
+    const [a, b] = [await party('Anna Teil'), await party('Bert Teil')];
+    const whole = await own(pr, a, '1/1', '2024-01-01');
+    const repair = (await booked('OUTFLOW', '2025-03-10', [on(pr, '20000.00', 'MAINTENANCE')])).splitIds[0] as string;
+    await classify({
+      sourceType: 'TRANSACTION_SPLIT',
+      sourceId: repair,
+      taxCategory: 'MAINTENANCE',
+      treatment: 'DISTRIBUTED_82B',
+      distributionYears: 5,
+      mostlyResidentialConfirmed: true,
+    });
+    properties.find((p) => p.pr === pr)?.parties.push(b);
+    await json(
+      await A('POST', `/property-references/${pr}/ownership-changes`, {
+        effectiveDate: '2027-07-01',
+        reason: 'Teilverkauf',
+        close: [whole],
+        create: [
+          { ownerPartyId: a, share: '1/2' },
+          { ownerPartyId: b, share: '1/2' },
+        ],
+      }),
+      201,
+    );
+    const years = [2025, 2026, 2027, 2028, 2029];
+    const views = await Promise.all(years.map((y) => view(pr, y)));
+    expect(views.map((v) => lineOf(v, 'MAINTENANCE').total.amount)).toEqual(['4000.00', '4000.00', '8000.00', '2000.00', '2000.00']);
+    for (const year of years.slice(2)) expect(lineOf(await view(pr, year, b), 'MAINTENANCE').items).toEqual([]);
+    for (const v of views) reconciles(v);
+    const KIND = 'DISTRIBUTION_82B_PARTIAL_SALE';
+    expect(views.map((v) => codes(v.flags).includes(KIND))).toEqual([false, false, true, false, false]);
+    const y27 = views[2] as View;
+    expect(y27.review.final).toBe(false);
+    expect(y27.review.open.map((o) => o.code)).toContain(KIND);
+    const entry = (y27.flags.find((f) => f.code === KIND)?.details as Record<string, unknown>[])[0] as Record<string, unknown>;
+    expect(entry).toMatchObject({
+      sourceId: repair,
+      ownerPartyId: a,
+      ownershipId: whole,
+      soldFraction: { numerator: 1, denominator: 2 },
+      reductionDate: '2027-07-01',
+      foldedAmount: eur('4000.00'),
+      acknowledgement: null,
+    });
+    // The record of the closed Ownership is the change (§58E Part 2): the acknowledgement with the Kanzlei's note.
+    const closed = await pool.query(`SELECT id FROM audit_record WHERE entity_type = 'Ownership' AND entity_id = $1 AND action = 'CLOSED'`, [whole]);
+    expect(entry['auditRecordId']).toBe(closed.rows[0].id);
+    const ack = await json<{ acknowledgementId: string; change: Record<string, unknown> }>(
+      await A('POST', `/property-references/${pr}/tax-years/2027/acknowledgements`, {
+        auditRecordId: entry['auditRecordId'],
+        kind: KIND,
+        expectedFingerprint: entry['changeFingerprint'],
+        reason: 'Kanzlei hat die Auslegung mündlich bestätigt (synthetisch)',
+      }),
+      201,
+    );
+    expect(ack.change).toMatchObject({ kind: KIND, entityType: 'Ownership', entityId: whole, items: [] });
+    const done = await view(pr, 2027);
+    expect(done.review.open.map((o) => o.code)).not.toContain(KIND);
+    expect(done.review.info.map((o) => o.code)).toContain(KIND);
+    expect(lineOf(done, 'MAINTENANCE').total).toEqual(eur('8000.00'));
+    // §58B's per-property list is unchanged: 4,000.00 in 2027 there.
+    const listed = await json<{ items: { yearAmount: Money }[] }>(await A('GET', `/property-references/${pr}/tax-meanings?year=2027`), 200);
+    expect(listed.items.map((i) => i.yearAmount)).toEqual([eur('4000.00')]);
+  });
+
   it('a capitalised repair, refunds of an earlier and of the same year; the counter-checks: WEG_FUNDS in notInView, no statement cost line, result = Σ lineAmounts', async () => {
     const { pr, membershipId } = await flat();
     const a = await party('Anna Vier');

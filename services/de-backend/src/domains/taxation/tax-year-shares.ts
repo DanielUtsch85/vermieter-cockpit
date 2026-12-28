@@ -1,4 +1,4 @@
-import { centsOf, type BusinessDate, type Money, type RuleRef } from '../../shared/index.js';
+import { addDays, centsOf, divideHalfUp, type BusinessDate, type Money, type RuleRef } from '../../shared/index.js';
 import { largestRemainder } from '../acquisition/index.js';
 import { continuousOwners, type OwnershipPeriod } from '../ownership/index.js';
 import { yearOf } from './cash-timing.js';
@@ -90,36 +90,146 @@ export function shareOut(cents: bigint, participants: readonly Participant[]): M
 /** A participant's § 82b parts after the per-owner fold, by year; a year without an entry has no part. */
 export type FoldedParts = ReadonlyMap<string, ReadonlyMap<number, bigint>>;
 
+const compare = (a: Fraction, b: Fraction) => {
+  const left = a.numerator * b.denominator;
+  const right = b.numerator * a.denominator;
+  return left < right ? -1 : left > right ? 1 : 0;
+};
+const minFraction = (a: Fraction, b: Fraction) => (compare(a, b) <= 0 ? a : b);
+const ZERO: Fraction = { numerator: 0n, denominator: 1n };
+
+/** A Party's share on `day`: its `VALID` Ownerships covering the day, summed (§26.1). */
+function partyShareOn(ownerships: readonly ViewOwnership[], partyId: string, day: BusinessDate): Fraction {
+  return ownerships
+    .filter((o) => o.partyId === partyId && covers(o, day))
+    .reduce<Fraction>((sum, o) => addFraction(sum, reduce(BigInt(o.share.numerator), BigInt(o.share.denominator))), ZERO);
+}
+
 /**
- * The per-owner fold of a § 82b distribution (§58C, §58B open question 10, P7-D6): each base part (before any fold) is
- * shared out over the participants on the source's date; an owner whose tenure (its continuous run of Ownerships)
- * ends in a year E before the last year deducts, in E, their parts of E and every later year; the others, and
- * `NOT_OWNED`, keep their parts in their years. A part never moves before the first year.
+ * One reduction of a Party's share (§58C Amendment VC-X-157, rule item 1): on the day `reductionDate` (D, the first day
+ * with the smaller share, `validUntil` + 1 of the Ownership with the larger share) the share falls from `shareBefore`
+ * to `shareAfter`, with `0 < shareAfter < shareBefore`. A share of 0 is the end of the tenure, not a reduction.
+ */
+export interface ShareReduction {
+  readonly ownerPartyId: string;
+  /** The Ownership ending on D − 1 (the smallest id when several do): its record is the change §58E Part 2 names. */
+  readonly closedOwnershipId: string;
+  readonly reductionDate: BusinessDate;
+  readonly shareBefore: Fraction;
+  readonly shareAfter: Fraction;
+}
+
+/** Every reduction of each Party's share over the PropertyReference's `VALID` Ownerships, by Party, then by D. */
+export function shareReductionsOf(ownerships: readonly ViewOwnership[]): ShareReduction[] {
+  const found: ShareReduction[] = [];
+  const parties = [...new Set(ownerships.map((o) => o.partyId))].sort();
+  for (const partyId of parties) {
+    const ending = ownerships
+      .filter((o): o is ViewOwnership & { validUntil: BusinessDate } => o.partyId === partyId && o.validUntil !== null)
+      .sort((a, b) => (a.validUntil < b.validUntil ? -1 : a.validUntil > b.validUntil ? 1 : a.id < b.id ? -1 : 1));
+    const seen = new Set<string>();
+    for (const o of ending) {
+      if (seen.has(o.validUntil)) continue;
+      seen.add(o.validUntil);
+      const reductionDate = addDays(o.validUntil, 1);
+      const shareBefore = partyShareOn(ownerships, partyId, o.validUntil);
+      const shareAfter = partyShareOn(ownerships, partyId, reductionDate);
+      if (shareAfter.numerator > 0n && compare(shareAfter, shareBefore) < 0) {
+        found.push({ ownerPartyId: partyId, closedOwnershipId: o.id, reductionDate, shareBefore, shareAfter });
+      }
+    }
+  }
+  return found;
+}
+
+/** A reduction as the fold applied it to one source (VC-X-157): the year it folds into, the fraction and the cents. */
+export interface AppliedReduction extends ShareReduction {
+  /** E = max(firstYear, year(D)) (decided 2026-12-29, question 1). */
+  readonly year: number;
+  /** f = (b' − c') / b', with b', c' capped at the share the owner still bears of the source (question 2). */
+  readonly soldFraction: Fraction;
+  /** The cents moved from the later years into E. */
+  readonly foldedCents: bigint;
+}
+
+/**
+ * The per-owner fold of a § 82b distribution (§58C, §58B open question 10, P7-D6; VC-X-157): each base part (before any
+ * fold) is shared out over the participants on the source's date. Then, per owner and in date order:
+ * - a **reduction** of the share within the tenure (VC-X-157) in a year E before the last year moves, from each later
+ *   year k, `round_half_up(p_k × f)` into E and leaves the rest in k; f is taken against the share just before the
+ *   reduction, counting only the part below the share the owner still bears of the source (the share on the source's
+ *   date, lowered by every earlier reduction; a later increase never raises it). No reduction by months.
+ * - the **end of the tenure** (its continuous run of Ownerships) folds every later year's part into the year of the
+ *   day after the tenure's last `validUntil` (decided 2026-12-29, question 1), when that year is before the last year.
+ * `NOT_OWNED` and a Party that joins later keep or take nothing. A part never moves before the first year.
  */
 export function foldPerOwner(
   source: { readonly amount: Money; readonly firstYear: number; readonly years: number; readonly rule: RuleRef; readonly date: BusinessDate },
   ownerships: readonly ViewOwnership[],
-): { readonly participants: readonly Participant[]; readonly parts: FoldedParts; readonly endYears: ReadonlyMap<string, number> } {
+): {
+  readonly participants: readonly Participant[];
+  readonly parts: FoldedParts;
+  readonly endYears: ReadonlyMap<string, number>;
+  readonly reductions: readonly AppliedReduction[];
+} {
   const base = distribute({ amount: source.amount, firstYear: source.firstYear, years: source.years, rule: source.rule, ownerships: [] }).distribution.parts;
   const participants = participantsOn(ownerships, source.date);
   const lastYear = source.firstYear + source.years - 1;
-  // The end of each owner's tenure (VC-7-03's continuous ownership).
-  const partyOf = new Map(ownerships.map((o) => [o.id, o.partyId]));
-  const endYears = new Map<string, number>();
-  for (const owner of continuousOwners(ownerships, source.date)) {
-    const party = partyOf.get(owner.id);
-    if (party !== undefined && owner.validUntil !== null && yearOf(owner.validUntil) < lastYear) {
-      endYears.set(party, Math.max(source.firstYear, yearOf(owner.validUntil)));
-    }
-  }
   const parts = new Map<string, Map<number, bigint>>(participants.map((p) => [p.key, new Map()]));
   for (const part of base) {
     for (const [key, cents] of shareOut(centsOf(part.amount), participants)) {
-      const end = endYears.get(key);
-      const year = end !== undefined && part.year > end ? end : part.year;
       const own = parts.get(key) as Map<number, bigint>;
-      own.set(year, (own.get(year) ?? 0n) + cents);
+      own.set(part.year, (own.get(part.year) ?? 0n) + cents);
     }
   }
-  return { participants, parts, endYears };
+  // The end of each owner's tenure (VC-7-03's continuous ownership): the year of the day after it (question 1).
+  const partyOf = new Map(ownerships.map((o) => [o.id, o.partyId]));
+  const tenureEnds = new Map<string, BusinessDate | null>();
+  const endYears = new Map<string, number>();
+  for (const owner of continuousOwners(ownerships, source.date)) {
+    const party = partyOf.get(owner.id);
+    if (party === undefined) continue;
+    tenureEnds.set(party, owner.validUntil);
+    if (owner.validUntil !== null && yearOf(addDays(owner.validUntil, 1)) < lastYear) {
+      endYears.set(party, Math.max(source.firstYear, yearOf(addDays(owner.validUntil, 1))));
+    }
+  }
+  // VC-X-157: the reductions within each participant's tenure, after the source's date, in date order.
+  const reductions: AppliedReduction[] = [];
+  const all = shareReductionsOf(ownerships);
+  for (const participant of participants) {
+    if (participant.key === NOT_OWNED || !tenureEnds.has(participant.key)) continue;
+    const end = tenureEnds.get(participant.key) ?? null;
+    const own = parts.get(participant.key) as Map<number, bigint>;
+    let borne = participant.share;
+    for (const r of all.filter((x) => x.ownerPartyId === participant.key && x.reductionDate > source.date && (end === null || x.reductionDate <= end))) {
+      const before = minFraction(r.shareBefore, borne);
+      const after = minFraction(r.shareAfter, borne);
+      if (compare(after, before) >= 0) continue;
+      borne = after;
+      const year = Math.max(source.firstYear, yearOf(r.reductionDate));
+      if (year >= lastYear) continue;
+      // f = (b' − c') / b' = (c'.d · b'.n − c'.n · b'.d) / (c'.d · b'.n), exact.
+      const soldFraction = reduce(after.denominator * before.numerator - after.numerator * before.denominator, after.denominator * before.numerator);
+      let foldedCents = 0n;
+      for (const [k, cents] of [...own.entries()].filter(([k]) => k > year)) {
+        const moved = divideHalfUp(cents * soldFraction.numerator, soldFraction.denominator);
+        own.set(k, cents - moved);
+        foldedCents += moved;
+      }
+      own.set(year, (own.get(year) ?? 0n) + foldedCents);
+      reductions.push({ ...r, year, soldFraction, foldedCents });
+    }
+  }
+  for (const [key, end] of endYears) {
+    const own = parts.get(key);
+    if (own === undefined) continue;
+    let folded = 0n;
+    for (const [k, cents] of [...own.entries()].filter(([k]) => k > end)) {
+      folded += cents;
+      own.delete(k);
+    }
+    own.set(end, (own.get(end) ?? 0n) + folded);
+  }
+  return { participants, parts, endYears, reductions };
 }

@@ -144,13 +144,17 @@ function ByBasis({ basis, money, label }: { readonly basis: string; readonly mon
 export const NOT_CHECKED_21_2 = 'Nicht von DE geprüft: verbilligte oder unentgeltliche Überlassung (§ 21 Abs. 2 EStG).';
 
 /** A year flag; the four acknowledgeable flags with their changes to acknowledge (rule 8; owner, 2026-12-26). */
-function YearFlag({ flag, realmId }: { readonly flag: TaxFlagDto; readonly realmId: string }) {
+function YearFlag({ flag, realmId, party }: { readonly flag: TaxFlagDto; readonly realmId: string; readonly party?: ViewNames['party'] }) {
   const entries = ACKNOWLEDGEABLE_FLAGS.has(flag.code) ? changeEntriesOf(flag) : undefined;
-  return entries === undefined ? <FlagEntry flag={flag} realmId={realmId} /> : <ChangeFlag flag={flag} entries={entries} />;
+  return entries === undefined ? (
+    <FlagEntry flag={flag} realmId={realmId} />
+  ) : (
+    <ChangeFlag flag={flag} entries={entries} {...(party === undefined ? {} : { party })} />
+  );
 }
 
 /** Rule 4: „Vorläufig“ with the open points by code, or „Keine offenen Punkte …“; the year flags; the review counts. */
-function YearState({ view, realmId }: { readonly view: TaxYearDto; readonly realmId: string }) {
+function YearState({ view, realmId, party }: { readonly view: TaxYearDto; readonly realmId: string; readonly party?: ViewNames['party'] }) {
   const afa = afaCodesOf(view);
   const open = view.review.open.filter((entry) => !afa.has(entry.code));
   const afaOpen = view.review.open.filter((entry) => afa.has(entry.code));
@@ -188,7 +192,7 @@ function YearState({ view, realmId }: { readonly view: TaxYearDto; readonly real
       {yearFlags.length > 0 && (
         <ul aria-label="Hinweise zum Jahr" className="flex flex-col gap-2">
           {yearFlags.map((flag, i) => (
-            <YearFlag key={`${flag.code}-${i}`} flag={flag} realmId={realmId} />
+            <YearFlag key={`${flag.code}-${i}`} flag={flag} realmId={realmId} {...(party === undefined ? {} : { party })} />
           ))}
         </ul>
       )}
@@ -358,7 +362,7 @@ export function TaxYearPage({
             Stand <DateText value={view.computedOn} />
           </p>
         </header>
-        <YearState view={view} realmId={realmId} />
+        <YearState view={view} realmId={realmId} party={names.party} />
         <Section id="ergebnis" title="Ergebnis">
           <ByBasis basis={basis} money={view.result.amount} label="Ergebnis" />
         </Section>

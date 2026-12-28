@@ -6,6 +6,7 @@ import { REVIEW_STATES } from './vocabulary.js';
 import { OPEN_AFA_YEAR_FLAGS } from './tax-year-depreciation.js';
 import { OWNERSHIP_EXTENDED_FLAG } from './ownership-alignment-changes.js';
 import { OWNERSHIP_START_FLAG, ownershipStartIsOpen } from './ownership-start-changes.js';
+import { PARTIAL_SALE_FLAG, partialSaleIsOpen } from './share-reduction-changes.js';
 import { PROPOSED_BY_10_DAY_RULE, proposalIsOpen, yearProposalIsOpen } from './ten-day-proposal.js';
 
 /**
@@ -145,7 +146,11 @@ export function reviewOf(
           ? // §58N, §58Q: open while an OPEN entry is not acknowledged (Entscheidungen des Projektinhabers, 2026-11-04, Frage 5;
             // 2026-11-05, Frage 7).
             ownershipStartIsOpen(f.details)
-          : OPEN_YEAR_FLAGS.has(f.code);
+          : f.code === PARTIAL_SALE_FLAG
+            ? // VC-X-157 (§58C Amendment; Entscheidung des Projektinhabers, 2026-12-29, question 4): open while an entry is
+              // not acknowledged with the Kanzlei's confirmation.
+              partialSaleIsOpen(f.details)
+            : OPEN_YEAR_FLAGS.has(f.code);
   for (const f of yearFlags) bump(yearFlagOpen(f) ? open : info, f.code);
   const itemCodes = new Map<string, { open: number; info: number }>();
   for (const item of items) {
