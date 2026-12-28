@@ -6,7 +6,7 @@ import { expect } from 'vitest';
  * Alternative: je Tabelle ein Test, der einen Datensatz mit allen Feldern schreibt und liest“). Test support only.
  *
  * One table at a time: records are written and read back through the table's repository; this then checks them
- * against the stored rows, column by column, with three guards:
+ * against the stored rows, column by column, with four guards:
  * - every column of the table (from `information_schema`, so a new column is caught) has a reader in the map;
  * - every column holds a value (not NULL) in at least one of the records, so a column the repository forgets to write
  *   is caught (the records together set every column, also the ones only one state fills, e.g. `voided_at`);
@@ -14,7 +14,7 @@ import { expect } from 'vitest';
  *   reads is caught;
  * - every `jsonb` column equals the value the test expects for it (`StoredRecord.jsonb`, written out in the stored
  *   form, independent of the repository), and the expected values together give every field inside it a value other
- *   than `null` at least once:
+ *   than `null` at least once (an expected `null` states that the row stores NULL and gives no field a value):
  *   so a field inside the JSON that the repository forgets when it writes is caught (the third guard compares only the
  *   stored with the read value, and a field missing on both sides would pass it).
  * A column the domain object deliberately does not carry (bookkeeping such as `updated_at`) names its reason; it is
@@ -28,7 +28,10 @@ export interface StoredRecord<R> {
   readonly record: R;
   /** The row's key, column by column (compared as text); `{ id }` unless the table has another key. */
   readonly where: Readonly<Record<string, string>>;
-  /** The expected stored value of each `jsonb` column that holds a value in this row (the fourth guard). */
+  /**
+   * The expected stored value of each `jsonb` column that holds a value in this row (the fourth guard); `null` states
+   * that the row stores NULL in a nullable `jsonb` column (optional: a NULL without an entry is accepted too).
+   */
   readonly jsonb?: Readonly<Record<string, unknown>>;
 }
 
@@ -75,7 +78,9 @@ export async function expectRoundTrip<R>(pool: pg.Pool, table: string, map: Colu
       if (stored === null && !(column in jsonb)) continue;
       expect(column in jsonb, `${table}.${column}: the test gives the expected stored value (fourth guard)`).toBe(true);
       expect(stored, `${table}.${column}: stored as the test expects (a field forgotten by the write?)`).toEqual(jsonb[column]);
-      fieldPaths(jsonb[column], '', expectedPaths.get(column)!);
+      // An expected `null` states that this row stores NULL (a nullable column); it gives no field a value, and the
+      // check below still needs another record whose expected value is not `null`.
+      if (jsonb[column] !== null) fieldPaths(jsonb[column], '', expectedPaths.get(column)!);
     }
   }
   for (const [column, paths] of expectedPaths) {
