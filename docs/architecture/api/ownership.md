@@ -138,7 +138,7 @@ A sale, inheritance or transfer as **one atomic command** (P2-D5, BR-OWN-005): t
 
 ## 26.2A A per-row Acquisition in the ownership change (VC-X-31, decided: no migration)
 
-**Status:** **decided** (Entscheidung des Projektinhabers, 2026-12-28: questions 1–4 as proposed, 5–7 under standing authorization accepted; below, "Decided"). No code yet; the code PR has its start go from 2027-01-04, after this spec is merged. The cockpit („Verkäufer behält einen Teil“ in the area „Erwerbe“) follows as its own spec PR with a ui-guide text for the owner's go. Backlog VC-X-31.
+**Status:** **decided** (Entscheidung des Projektinhabers, 2026-12-28: questions 1–4 as proposed, 5–7 under standing authorization accepted; below, "Decided"). No code yet; the code PR has its start go once this spec is merged (question 4 corrected by the owner the same day: the code need not wait for the go-live). The cockpit („Verkäufer behält einen Teil“ in the area „Erwerbe“) follows as its own spec PR with a ui-guide text for the owner's go. Backlog VC-X-31.
 
 **What it amends:** §26.2's body (`create.<i>.acquisitionId`, new and optional), its order of checks (one Acquisition check per named Acquisition), its idempotency fingerprint and its locks (the named Acquisitions in `id` order). It closes §28.1A's open question 2 ("A seller keeping a part") and the limitation that §28.1A "The seller side" describes ("§26.2 applies its `acquisitionId` to every created row, so this cannot be one change today").
 
@@ -232,7 +232,9 @@ None (`ownership.acquisition_id` exists per row since 0020; no trigger changes).
 > 4. Wann: wie vorgeschlagen, Spec jetzt, Code nach dem Go-live. Start-Go für den Code-PR hiermit, ab 04.01.2027, nach Merge der Spec.
 > Die Punkte 5 bis 7 nach Vollmacht sind in Ordnung.
 
-Questions 1–4: as proposed. Questions 5–7 (below): accepted by the owner.
+> Nachtrag des Projektinhabers, 2026-12-28: „Bei 4 hab ich mich vertan, dass geht auch jetzt schon“
+
+Questions 1–3: as proposed. Question 4: **differing** after the owner's correction: the code PR may be built now, before the go-live; its start go holds from the merge of this spec. Questions 5–7 (below): accepted by the owner.
 
 ### Decided under standing authorization (nach Vollmacht des Projektinhabers, AGENTS.md §33A, 2026-12-28)
 
