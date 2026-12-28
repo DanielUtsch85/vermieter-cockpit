@@ -1,4 +1,4 @@
-import { sql, type Kysely, type Transaction } from 'kysely';
+import { sql, type Kysely, type Selection, type Transaction } from 'kysely';
 import {
   checkStatement,
   compareStatement,
@@ -21,7 +21,8 @@ import { setsOf } from './loan-allocation-repository.js';
 import { countedSplitsOf, lockLoan, readLoanIn } from './loan-repository.js';
 import { periodsOf } from './loan-terms-repository.js';
 import { fromNumericAmount, toNumericAmount } from './money-column.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type { Database, LoanBalanceStatementTable } from './schema.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENTITY_TYPE = 'LoanBalanceStatement';
@@ -44,21 +45,14 @@ const COLUMNS = [
   'version',
 ] as const;
 
-interface StatementRow {
-  id: string;
-  mre_realm_id: string;
-  loan_id: string;
-  status: string;
-  statement_date: string;
-  balance: string;
-  currency: string;
-  source: string;
-  notes: string | null;
-  voided_at: Date | null;
-  void_reason: string | null;
-  created_at: Date;
-  version: number;
-}
+/** The row as `COLUMNS` reads it; derived from the list, so the two cannot drift apart (#629, VC-X-145). */
+type StatementRow = Selection<Database, 'loan_balance_statement', (typeof COLUMNS)[number]>;
+
+/**
+ * Columns the INSERT of `create` leaves to the database: the generated ones, and those the void writes. Every other
+ * column must be written, or the typecheck fails (`EveryColumn`).
+ */
+type LeftToTheDatabase = 'id' | 'created_at' | 'updated_at' | 'version' | 'voided_at' | 'void_reason';
 
 /** Thrown inside the transaction to roll back the key claim and every write together. */
 class Rejected extends Error {
@@ -124,7 +118,7 @@ export class PostgresLoanDebtRepository implements LoanDebtRepository {
               source: data.source,
               notes: data.notes,
               created_by: actor.actorId,
-            })
+            } satisfies EveryColumn<LoanBalanceStatementTable, LeftToTheDatabase>)
             .returning('id')
             .executeTakeFirstOrThrow();
           const created = await readStatement(trx, id);
