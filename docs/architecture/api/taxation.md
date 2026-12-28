@@ -1158,7 +1158,7 @@ The two lines of `ui-guide.md` §6.11 carry these texts word for word; the cockp
 
 # 58C. Tax-Year View (VC-7-04, implemented: migration 0048)
 
-**Status:** implemented (VC-7-04, migration 0048; VC-7-05 review on #171). **Amended by VC-8-05: implemented, no migration** (the AfA in the view, `result.basis`, `final`; section "VC-8-05: the AfA in the view" below and its "As implemented (VC-8-05)"; builds on §60 (VC-8-04, implemented with the recording switch off, so productive AfA figures stay a provisional preview and no productive year with AfA is final until recording is enabled)). **Amended by VC-X-29: implemented** (the interest of an allocated Loan in the figures, `LOAN_INTEREST_NOT_ATTRIBUTED` narrowed; §58D). **Amended by VC-X-28: specified, not implemented** (acknowledgements of `ATTRIBUTION_INPUT_CHANGED`, the flag widened to reconciliations and Loan terms, the confirmation of a multi-entry `PURCHASE_PRICE` set; §58E).
+**Status:** implemented (VC-7-04, migration 0048; VC-7-05 review on #171). **Amended by VC-X-157: specified and decided 2026-12-29** (§ 82b, an owner reduces their share during a distribution, and the year of the fold at a full sale; "Amendment: § 82b, an owner reduces their share during a distribution" at the end of this section). **Amended by VC-8-05: implemented, no migration** (the AfA in the view, `result.basis`, `final`; section "VC-8-05: the AfA in the view" below and its "As implemented (VC-8-05)"; builds on §60 (VC-8-04, implemented with the recording switch off, so productive AfA figures stay a provisional preview and no productive year with AfA is final until recording is enabled)). **Amended by VC-X-29: implemented** (the interest of an allocated Loan in the figures, `LOAN_INTEREST_NOT_ATTRIBUTED` narrowed; §58D). **Amended by VC-X-28: specified, not implemented** (acknowledgements of `ATTRIBUTION_INPUT_CHANGED`, the flag widened to reconciliations and Loan terms, the confirmation of a multi-entry `PURCHASE_PRICE` set; §58E).
 
 Decisions P7-D7 and P7-D8 of `docs/development/phase-7-plan.md` (`docs/product/reports.md` §2.2; `docs/germany/taxation.md` §3–§7, §10; domain-model §45, §47; checklist A1, A4, A5, A10–A12). VC-7-01 to VC-7-03 give every source a **tax meaning** and a tax year (§55, §58A, §58B). VC-7-04 adds the one read that turns them into Einkünfte aus Vermietung und Verpachtung: per PropertyReference and tax year, and per owner. It is derived on every read and never stored (P7-D8; snapshots are Phase 9's, ADR-040). It writes nothing: no cash, no split, no classification, no AuditRecord (ADR-006). The AfA block stayed empty in Phase 7; VC-8-05 fills it (below).
 
@@ -1977,6 +1977,152 @@ Implemented as specified above, with the owner's decisions of 2026-10-31 (second
 9. **Tests.** `domains/taxation/tax-year-depreciation.test.ts` (statuses and bases, each gap reason, `NO_ASSET`'s three causes and none, `OWNER_WITHOUT_ACQUISITION`, the lines, the result moved by exactly the AfA over 200 random inputs, the parts taken as given and owners + `NOT_OWNED` = the property over 150 random inputs, the owner level, `capitalized.component`, `final` per open and informative code, Example 2's figures, `ruleVersions`, the cap at 5,000/5,001); `infrastructure/postgres/tax-year-depreciation.test.ts` (the levels of the review table through the adapter's `levelOf`, the AfA equal to the schedule's components of the year at both levels, `NOT_RECORDED` with nothing recorded, `UNCHANGED` and final after recording, `CHANGED_SINCE_RECORDED` after a superseded allocation, a `VOID` asset not read, one snapshot through a test seam of `readTaxYear` (`afterOwnReads`: a capitalisation, an allocation superseded and a version recorded meanwhile are not seen), the cap with the AfA counted, the query plans of the asset, capitalised-split and `CURRENT` queries, the import scan, no cash mutated over the extended table list and `25006`); `api/tax-years.test.ts` (the DTO); `tax-year-afa.e2e.test.ts` (ACC8: Example 1 with the switch off and on, Example 4's `BEFORE_DEPRECIATION`, Example 2, Example 4's `PARTIAL_DEPRECIATION`, Example 3 with 2026 final and 2027, 2028 not final by `SUBSEQUENT_COST_START_TO_VERIFY` alone, a Loan debit before the Loan's first set keeping 2026 open, no cash mutated, Realm isolation). The e2e's purchase costs are unpaid, so `ACQUISITION_COST_UNPAID` (informative) is on the purchase item and in `review.info`; no figure and no open flag differs from the examples. `tax-year-view.test-support.ts`'s "no cash mutated" list gains `acquisition_cost`, `property_reference`, the three depreciation asset tables and 0052's eight tables.
 10. **Mutations run** (each alone, the suite red, restored): the AfA lines left out of the Werbungskosten total, or added twice; `capitalized.total` added to the Werbungskosten; `result.basis` left at `BEFORE_DEPRECIATION`, or `AFTER_DEPRECIATION` with a gap; a component reason dropped (no gap); `NO_ASSET` dropped; the owners' AfA re-split by the parts' shares of the property's figure; the recorded version's amounts shown in place of the derived ones; `DEPRECIATION_SCHEDULE_NOT_RECORDED`, `RECORDED_VERSION_NOT_REPRODUCIBLE`, `LOAN_INTEREST_NOT_ATTRIBUTED` or a gap reason treated as informative; every Depreciation code treated as open (`final` never reachable: Example 3); the adapter run in its own transaction (the snapshot test); a `VOID` asset read; the AfA components not counted toward the cap. **The Realm filter of the adapter's asset read survives** as an equivalent mutant: `depreciation_asset`'s composite key to `property_reference (id, mre_realm_id)` admits no asset of another Realm on the PropertyReference, which `readTaxYear` has already read in the caller's Realm (as §60's single version read, "As implemented (VC-8-04)" 11).
 11. **Follow-up: the level on the AfA item flags** (Entscheidung des Projektinhabers, 2026-11-07; §58T "Follow-up: the level on the AfA item flags"): each flag of an AfA item (`werbungskosten.lines[]` `AFA_BUILDING` / `AFA_SEPARATE_ASSETS`, `items[].flags[]`) is now `{ code, level, details }`, the level as the schedule raised it; nothing else of the view changed.
+
+### Amendment: § 82b, an owner reduces their share during a distribution (VC-X-157, decided: migration at implementation)
+
+**Status:** **specified and decided** (questions 1–6 decided by the owner on 2026-12-29: 2–6 as proposed, **1 differently**: the year of the fold is the year of the first day with the smaller share, for a partial and a full sale alike; "Decided" at the end of this amendment; none decided under standing authorization). Spec go and the start go for the code PR after this spec's merge: Entscheidung des Projektinhabers, 2026-12-28, zur Steuerrecherche H1–H8, point 10 and "Reihenfolge" („Start-Gos für die Code-PRs zu 3, 9 und 10 hiermit nach Merge der jeweiligen Spec“). **Until the code is merged DE's behaviour stays** (point 10: „Bis zum Code bleibt DE's Verhalten“), and `docs/germany/beratungsfragen.md` §5 stays open (point 10: „§ 5 bleibt offen“). Backlog VC-X-157.
+
+**What it amends:** this section's "Per owner (P7-D7)", the bullets "An owner's tenure (for § 82b)" and "§ 82b, the per-owner fold", and "§ 82b parts in the view" (`DISTRIBUTION_FOLDED_PER_OWNER`); §58B's open question 10 as VC-7-04 answered it; §58E Part 2 (a new acknowledgement kind, question 4). It closes the limit `beratungsfragen.md` §5 describes for DE today („eine bloße Anteilsänderung ohne Verkauf faltet nichts“) once implemented. **By the decision of 2026-12-29 (question 1) it also amends the existing fold at a full sale**: the year a tenure's fold goes to is the year of the day after its last `validUntil`, no longer the year of `validUntil` ("One year rule for both cases" below).
+
+**Unchanged guarantees:**
+- §58B's per-property list and its `yearAmount`: the property's parts are not changed; only the owners' parts in the view move between years.
+- The participants of a § 82b source are the owners on the source's date (the share date), as today: **the buyer receives nothing** (point 10: „der Käufer erhält nichts“).
+- A tenure that ends within the distribution (the whole share sold) folds as today (§ 82b Abs. 2 EStDV; Prüfbericht 2026-11-01, Frage 19), **except for the year the fold goes to** (decided 2026-12-29, question 1): the year of the day after the tenure's last `validUntil`. The amounts folded stay those of today.
+- **No reduction by months** (point 10: „keine Monatskürzung“): the date within the year changes nothing.
+- An owner whose share grows, or stays, during the distribution keeps their parts in their years, as today.
+- For every item, year and owner, the owners' parts plus `NOT_OWNED` sum exactly to the property's; each owner's parts over all years sum to that owner's share of the source.
+- No cash, no classification, no stored figure changes; the view stays a derived read (P7-D8).
+
+#### The decided basis (verbatim)
+
+> 10. H6: Spec nach dem Go-live (Go hiermit): Mindert ein Eigentümer seinen Anteil während einer §-82b-Verteilung, zieht er den veräußerten Bruchteil seines offenen Rests (einschließlich des laufenden Jahres) im Veräußerungsjahr ab, der übrige Rest läuft weiter (Beispiel: 8.000 € in 2027, dann 2.000 €); der Käufer erhält nichts; keine Monatskürzung. Das Jahr trägt einen offenen Hinweis bis zur Kenntnisnahme mit Bestätigung der Kanzlei, weil die Auslegung nicht höchstrichterlich belegt ist. Bis zum Code bleibt DE's Verhalten; § 5 bleibt offen.
+
+(Entscheidung des Projektinhabers, 2026-12-28, zur Steuerrecherche AfA vom 28.12.2026, H1–H8, „Jetzt wirksam“ point 10.) The timing in „nach dem Go-live“ is lifted by the owner's decision of 2026-12-28, abends, point 1.
+
+The research (`docs/germany/steuerrecherche-2026-12-28.md`, H6; mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 28.12.2026):
+- H6a, „Einzelfall“: the proportional fold is „die überzeugendste Auslegung“; § 82b Abs. 2 EStDV has no formula for a mere reduction of a co-ownership share, and no directly fitting decision of the BFH was found.
+- H6b, „Trifft nicht zu“ (simply deducting 4,000.00 a year on): „Die bisherige Logik sollte diese Konstellation erkennen und zur Entscheidung vorlegen. Dem Käufer würde ich aus der Reihe des Verkäufers keinen Betrag übertragen.“
+- H6c, „Trifft zu“: 20,000.00 in 2025 over five years, half the share sold on 01.07.2027 → the seller deducts 4,000.00, 4,000.00, **8,000.00**, 2,000.00, 2,000.00 (2025–2029); „4.000 € + 6.000 € wären 2.000 € zu viel“; „Im vorgeschlagenen Modell führt der 1. Juli zu keiner weiteren Monatskürzung.“ And: „Für einen gleichmäßig zugeordneten Aufwand den veräußerten Bruchteil des bisherigen eigenen Anteils verwenden. Bei einer Reduktion von 60 % auf 30 % wären das 50 % des eigenen offenen Betrags.“
+
+#### As the code stands (main 05e5eea; paths relative to `services/de-backend/src/`)
+
+- `domains/taxation/tax-year-shares.ts`, `foldPerOwner`: each base part of `distribute` is shared out (`shareOut`, largest remainder) over `participantsOn(ownerships, source.date)`; an owner whose **tenure** (`continuousOwners`: the continuous run of `VALID` Ownerships of the same Party holding the share date) ends in a year E before the last year deducts, in E, their parts of E and of every later year. A share change by closing and continuing the Ownership the next day (§26.2) is not the end of the tenure, so **a reduction folds nothing**: the owner keeps the parts of the share they held on the source's date.
+- `domains/taxation/tax-year-items.ts` (around line 93–112): the view's item takes the folded parts and, when any owner's tenure ends, carries `DISTRIBUTION_FOLDED_PER_OWNER` with `details: { yearAmount, lineAmount, owners: [{ ownerPartyId, endYear }] }`.
+- `domains/taxation/rules/de-82b-distribution.ts`: `DE_82B_DISTRIBUTION@1` with `{ minYears: 2, maxYears: 5, taxCategories, requiresMostlyResidentialConfirmation }`; the fold is not a parameter. The rule is **not pinned** in `infrastructure/hashing/frozen-rules.test.ts` (question 5).
+- §58E Part 2's acknowledgements: `tax_year_acknowledgement` and its kind CHECK (as of migration 0071, widened by later migrations).
+
+#### The rule (proposal; the parts point 10 fixes are marked „decided“)
+
+1. **When it applies.** An owner O holds share `a` of a PropertyReference on a § 82b source's date (a participant of the source). Within O's tenure, on a day D within the distribution's years F … F+n−1, O's share falls from `b` to `c` with `0 < c < b` (the Ownership with `b` is closed on D − 1 and continued with `c` from D; §26.2). The **reduction year** is **E = year(D)**, the year of the first day with the smaller share (`validUntil` + 1 day, the economic transfer) (**decided 2026-12-29, differs from the proposal year(D − 1)**; "Decided" below). A share of 0 is the end of the tenure: the existing fold, with the same year rule ("One year rule for both cases").
+2. **The sold fraction (decided: „den veräußerten Bruchteil seines … Rests“).** f = (b − c) / b, exact as a fraction (H6c: 60 % → 30 % is 50 %). Proposal for several changes: f is taken against the share O held just before the reduction, and only the part below the share held on the source's date counts (question 2).
+3. **The fold (decided: „einschließlich des laufenden Jahres … der übrige Rest läuft weiter“).** Let p_k be O's part of year k (O's share of base part P_k, as today). In E, O deducts p_E plus f × Σ_{k>E} p_k; in each year k > E, O deducts (1 − f) × p_k. This equals the decided wording f × (open rest including E) + (1 − f) × p_E, and gives the decided example: 4,000.00 + 50 % × 8,000.00 = **8,000.00** in 2027, then 2,000.00 in 2028 and 2029.
+4. **No reduction by months (decided).** The day D within E does not change any amount.
+5. **The buyer receives nothing (decided).** The participants stay those on the source's date; a Party that joins later never takes a part of the source.
+6. **Rounding** (question 3; reserved). **Proposal:** per later year k, the folded cents `round_half_up(p_k × f)` move to E and the remaining `p_k − that` stay in k, so O's parts sum to O's share exactly and each stays ≥ 0.
+7. **The open hint (decided: „Das Jahr trägt einen offenen Hinweis bis zur Kenntnisnahme mit Bestätigung der Kanzlei“).** **Proposal:** the reduction year E carries a new year flag **`DISTRIBUTION_82B_PARTIAL_SALE`** at the open level (not final) with `details: { sourceId, ownerPartyId, shareBefore, shareAfter, soldFraction, reductionDate, foldedAmount }`, acknowledged per year with a new §58E Part 2 kind (question 4); the item carries `DISTRIBUTION_FOLDED_PER_OWNER` with a new `reductions: [{ ownerPartyId, year, soldFraction }]` beside `owners` (additive).
+8. **The rule version.** **Proposal:** `DE_82B_DISTRIBUTION@1` gains a parameter `shareReduction: 'SOLD_FRACTION_OF_OPEN_REST_IN_REDUCTION_YEAR'` and a change note in `source` citing point 10 and H6, in place (the Phase-7 freeze applies only from the owner's start-day entry, Entscheidung des Projektinhabers, 2026-12-28, abends, point 2), and is pinned in `frozen-rules.test.ts` with its first hash in the same commit (question 5).
+
+#### Edge cases (proposal)
+
+- **The reduction in the first year F:** E = F; O deducts p_F + f × Σ_{k>F} p_k in F.
+- **The reduction in the last year:** nothing remains after E; no fold, no flag.
+- **Two reductions** (60 % → 30 % in E1, 30 % → 15 % in E2): applied in order; the second takes f₂ = 15/30 of what is left after the first (question 2).
+- **A reduction after an increase** (O bought more after the source's date, then sells some): only the part below the share held on the source's date counts (question 2).
+- **A reduction to 0 later in the run:** the existing fold for the rest, after the partial fold.
+- **Several co-owners reducing in the same year:** each owner on their own; `NOT_OWNED` keeps its parts.
+- **A share that is first reduced and later raised again:** the fold of the reduction stands; the later increase brings nothing back (the buyer rule, applied to O's own later purchase).
+- **A source whose share date lies outside its tax year** (`SHARE_DATE_OUTSIDE_TAX_YEAR`): unchanged; the participants are those on the share date.
+
+#### Effect on existing data, clients and tests
+
+- No stored data changes; the view is derived. An owner's figures in E and later years change only for a source with such a reduction; ACC7 has none (to be confirmed by its test).
+- **The full sale (question 1, decided 2026-12-29):** for a § 82b source whose participant's tenure ends on a 31 December, the folded parts move one year later in the view (from the year of `validUntil` to the next). See "Effect on stored data" below.
+- `DISTRIBUTION_FOLDED_PER_OWNER` gains `reductions` (additive); a new year flag and a new acknowledgement kind (additive).
+- The test that asserts „a share change folds nothing“ changes explicitly (named in the code PR).
+
+#### Tests the implementation needs
+
+- Domain (`tax-year-shares.test.ts`): the decided example (sole owner, 20,000.00 in 2025 over 5 years, half sold on 01.07.2027 → 4,000.00, 4,000.00, 8,000.00, 2,000.00, 2,000.00; the buyer 0.00 in every year); 60 % → 30 % (50 % of the open amount); a reduction in F and in the last year; two reductions; a reduction after an increase; amounts in cents that need rounding (0.05 over 3, one third sold); the sum per owner and per year exact.
+- The view: the flag in E only, `NOT_FINAL` until acknowledged; acknowledged → final as far as this flag goes; the item's `reductions`; owners plus `NOT_OWNED` equal the property per year.
+- The acknowledgement: the new kind accepted, its fingerprint, the CHECK past the repository with a counter-check; `down` refuses while an acknowledgement of the kind exists.
+- `frozen-rules.test.ts`: the new pin (and the counter-check that the new parameter moves it).
+
+#### Mutations (each alone must turn a test red)
+
+- The fold takes p_E plus f × (p_E + Σ_{k>E} p_k): in the example 4,000.00 + 6,000.00 = 10,000.00 in 2027 (the „4.000 € + 6.000 €“ error the research names: 2,000.00 too much).
+- The fold takes f × p_E plus f × Σ_{k>E} p_k: in the example 2,000.00 + 4,000.00 = 6,000.00 in 2027 (2,000.00 too little).
+- A reduction by months (D's day within the year counted).
+- The buyer given a part.
+- f taken against the share on the source's date instead of the share before the reduction.
+- The flag dropped, or the year final without the acknowledgement.
+
+#### Migration
+
+The next free number at implementation, only for the new acknowledgement kind (widening the kind CHECK of `tax_year_acknowledgement`). No column, no backfill, no conversion. `down` refuses while an acknowledgement of the new kind exists. Without question 4's proposal (no acknowledgement kind) none.
+
+#### Release note
+
+„Verkauft ein Eigentümer während einer Verteilung nach § 82b EStDV einen Teil seines Anteils, zieht DE den verkauften Bruchteil seines offenen Rests im Verkaufsjahr ab; das Jahr bleibt offen, bis Sie den Hinweis mit Bestätigung Ihrer Kanzlei zur Kenntnis nehmen.“ (proposal; final with the code PR.)
+
+#### Open questions (for the owner; all reserved by §33A.2)
+
+1. **The reduction year.** **Proposal:** E = the year of the last day of the larger share (`validUntil` of the closed Ownership), as the existing fold uses the end of the tenure. **Alternative:** the year of the economic transfer of the Acquisition that records the sale (needs the Acquisition link; an ownership change without an Acquisition would then not fold).
+2. **The base of the sold fraction with several changes.** **Proposal:** f = (b − c) / b against the share just before each reduction, counting only the part below the share held on the source's date (a share bought later never folds a part of a source O did not bear in that size). **Alternative:** f always against the share on the source's date, with all reductions of the run summed.
+3. **Rounding** (how amounts are rounded). **Proposal:** per later year, `round_half_up(p_k × f)` moves to E and the remainder stays (rule item 6). **Alternative:** the folded total `round_half_up(f × Σ_{k>E} p_k)` once, the remaining parts of the later years by largest remainder.
+4. **The open hint and its acknowledgement.** **Proposal:** a new year flag `DISTRIBUTION_82B_PARTIAL_SALE` at the open level and a new §58E Part 2 kind; the acknowledgement records that the Kanzlei confirmed (a required note naming the confirmation, no document stored). **Alternative:** an informative flag only (the year can become final without an acknowledgement), which point 10's „bis zur Kenntnisnahme mit Bestätigung der Kanzlei“ seems not to allow.
+5. **The rule and its pin.** **Proposal:** a parameter `shareReduction` on `DE_82B_DISTRIBUTION@1` with a change note, in place, and the rule pinned from this commit on (it is a Phase-7 rule that the start-day freeze will cover; today it has no pin). **Alternative:** no parameter: the fold stays code only, and `DE_82B_DISTRIBUTION@1` is pinned unchanged (a later reading would then not show in the rule's hash).
+6. **The cockpit text of the flag** (a ui-guide change, reserved). **Proposal:** „{Eigentümer} hat am {Datum} einen Teil seines Anteils verkauft ({vorher} → {nachher}). DE zieht den verkauften Bruchteil des offenen Rests der Verteilung nach § 82b EStDV ({Betrag}) in diesem Jahr ab; die Auslegung ist nicht höchstrichterlich belegt. Nehmen Sie den Hinweis zur Kenntnis, wenn Ihre Kanzlei sie bestätigt hat.“ **Alternative:** your own wording.
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-29)
+
+> == #690 (VC-X-157, §82b bei Teilverkauf) ==
+> 1. Abweichung: Veräußerungsjahr ist das Jahr des ersten Tags mit dem verringerten Anteil (validUntil + 1 Tag, der wirtschaftliche Übergang), nicht das Jahr von validUntil. Beim Übergang am 01.01. fällt die Einkunftsquelle erst im neuen Jahr weg. Prüfen, ob die bestehende Faltung beim vollständigen Verkauf dieselbe Jahresgrenze über validUntil setzt; wenn ja, in dieser Spec als eine Regel für beide Fälle korrigieren und mir melden. Test: Übergang 01.01.2028, validUntil 31.12.2027 → Faltung 2028.
+> 2–5 wie vorgeschlagen: f gegen den Anteil unmittelbar vor jeder Minderung, nur der Teil unter dem Anteil am Quellendatum; je Folgejahr round_half_up(p_k × f) ins Veräußerungsjahr, Rest bleibt; offenes Jahresflag DISTRIBUTION_82B_PARTIAL_SALE plus neue Kenntnisnahme-Art in §58E Teil 2 mit Pflichtvermerk zur Bestätigung der Kanzlei, Migration erweitert den CHECK; Parameter shareReduction auf DE_82B_DISTRIBUTION@1 in place, Pin ab diesem Commit.
+> 6. ui-guide-Go für den Flag-Text wie vorgeschlagen. Release-Note-Text in Ordnung.
+> Start-Go für den Code-PR nach Merge der Spec, wie am 28.12. gegeben.
+
+Per question:
+1. **Differs from the proposal.** The reduction year E is the year of D, the first day with the smaller share (`validUntil` + 1 day, the economic transfer), not the year of `validUntil`. Rule item 1 says so. The owner asked to check the full sale; the result is in "One year rule for both cases" below.
+2. **As proposed.** f is taken against the share just before each reduction, counting only the part below the share on the source's date.
+3. **As proposed.** For each later year, `round_half_up(p_k × f)` moves to E and the remainder stays.
+4. **As proposed.** The open year flag is `DISTRIBUTION_82B_PARTIAL_SALE`, plus a new §58E Part 2 acknowledgement kind with a required note naming the Kanzlei's confirmation. The migration widens the kind CHECK.
+5. **As proposed.** The parameter `shareReduction` goes on `DE_82B_DISTRIBUTION@1` in place, and the rule is pinned from that commit.
+6. **As proposed; ui-guide go given** for the flag text. It goes into `docs/development/ui-guide.md` with the code PR. The release note is accepted.
+
+**Start go for the code PR** after this spec's merge, as given on 2026-12-28.
+
+#### One year rule for both cases (decided 2026-12-29, question 1)
+
+**As the code stands (main 3183b2a; paths relative to `services/de-backend/src/`):** the full-sale fold sets its year from `validUntil`. In `domains/taxation/tax-year-shares.ts`, `foldPerOwner`, lines 106–114:
+- it takes each participant's tenure from `continuousOwners(ownerships, source.date)` (`domains/ownership/tenure.ts` lines 29–50, the last `validUntil` of the continuous run);
+- it records `endYears.set(party, Math.max(source.firstYear, yearOf(owner.validUntil)))` when `yearOf(owner.validUntil) < lastYear`, with `yearOf` = the first four characters of the date (`domains/taxation/cash-timing.ts` line 13);
+- lines 116–121 then move every part of a later year into that end year.
+
+So a tenure ending on 31.12.2027 (transfer 01.01.2028) folds into **2027** today. `domains/taxation/tax-year-items.ts` lines 104–112 report that year as `owners[].endYear` in `DISTRIBUTION_FOLDED_PER_OWNER`. The bullet "An owner's tenure (for § 82b)" of this section ("It ends on the last `validUntil` of the run") is the documented basis.
+
+**The rule, for both cases:** the year a part folds into is **year(`validUntil` + 1 day)** of the share that ends: of the larger share for a partial sale (E above), of the tenure for a full sale. The rest of the full-sale fold stays as today:
+- it applies only when that year is before the last year;
+- it never folds before the first year (`Math.max(source.firstYear, …)`);
+- the amounts and the participants stay unchanged.
+
+A tenure ending on any day but 31 December gives the same year as today. **The full-sale code changes with the code PR of this item:** `foldPerOwner` takes `yearOf(addDays(validUntil, 1))`, and the bullet "An owner's tenure (for § 82b)" and the field `endYear` are described as the year of the day after the tenure's end.
+
+**Tests (in addition to those above):**
+- **partial sale:** share 1/1 → 1/2, `validUntil` 31.12.2027, new Ownership from 01.01.2028 → E = 2028, the fold of the sold fraction in 2028, 2027 unchanged;
+- **full sale:** tenure `validUntil` 31.12.2027, transfer 01.01.2028 → the fold in 2028 (`endYear` 2028);
+- **counter-check:** `validUntil` 30.06.2027 → 2027 for both, as today;
+- **the last year:** a full sale with `validUntil` on 31 December of the second-to-last year folds nothing, because the day after lies in the last year.
+
+**Mutation:** the year taken from `validUntil` instead of the day after; the two 01.01.2028 tests must turn red.
+
+**Effect on stored data (checked against the code, main 3183b2a):**
+- **No stored row changes.** The fold is computed in the view on each read: `foldPerOwner` is used only by `tax-year-items.ts` and `tax-year-view.ts`; P7-D8, the view is a derived read. No table stores folded parts or an `endYear`.
+- **No acknowledgement is affected.** The acknowledgement kinds of `tax_year_acknowledgement` (migrations 0060 to 0089) include no § 82b kind, so no stored acknowledgement covers a fold year.
+- **Flagged: what an owner sees can move for existing data.** For an existing § 82b source with a participant whose tenure ends on a 31 December within the distribution, the folded parts move in the view from that year to the next. That year's owner figures fall and the next year's rise by the same amount; the property's figures stay the same.
+  - A year the owner has already declared from DE's earlier view would then show other figures.
+  - The code PR names such cases in its description. It has no data of its own to search, so it states the condition.
+  - Whether to report such a year to the Kanzlei is the owner's decision.
+
 
 ---
 
