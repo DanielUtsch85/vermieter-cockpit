@@ -508,11 +508,11 @@
       "paths": []
     },
     "POST /api/v1/property-references/:propertyReferenceId/ownership-changes": {
-      "requests": 352,
-      "sha256": "bd5f1005e39e760ee41c5b2af369795abc36da7de9fa9d254621b86ecf3f225d",
+      "requests": 422,
+      "sha256": "30bbf62c017216301895ace9bc63200297ce8f15eb513f2a5617616487f8afc3",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
-      "paths": ["close", "create", "create.0.sourceReferences", "create.0.notes", "acquisitionId"]
+      "paths": ["close", "create", "create.0.sourceReferences", "create.0.notes", "create.0.acquisitionId", "acquisitionId"]
     },
     "POST /api/v1/property-references/:propertyReferenceId/refresh": {
       "requests": 2,

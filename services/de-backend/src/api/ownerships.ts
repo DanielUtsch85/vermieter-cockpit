@@ -81,12 +81,14 @@ export const changeBody = z
             share,
             sourceReferences: zod3.array(optionalText(500)).max(10).optional(),
             notes: optionalText(2000).nullish(),
+            // The row's own Acquisition (§26.2A, VC-X-31): null for none; absent, the top-level one below.
+            acquisitionId: zod3.transform(z.string().regex(RESOURCE_ID), (id) => id.toLowerCase()).nullish(),
           })
           .strict(),
       )
       .max(50)
       .default([]),
-    // The Acquisition every created Ownership results from (P2-D8, §27.1).
+    // The Acquisition every created Ownership results from (P2-D8, §27.1), the default of each item (§26.2A).
     acquisitionId: zod3.transform(z.string().regex(RESOURCE_ID), (id) => id.toLowerCase()).nullish(),
   })
   .strict()
@@ -243,6 +245,7 @@ export function ownershipRoutes(commands: OwnershipCommands): Router {
           share: c.share,
           sourceReferences: (c.sourceReferences ?? []).filter((reference): reference is string => reference !== null),
           notes: c.notes ?? null,
+          ...(c.acquisitionId === undefined ? {} : { acquisitionId: c.acquisitionId }),
         })),
         ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
       })

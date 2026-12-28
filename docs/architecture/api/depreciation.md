@@ -1022,6 +1022,78 @@ Code PR #548 (step 6 of the order in `owner-decisions.md` §9). No migration, no
 4. **Tests:** `schedule-tenure.test.ts`: A holding W and X reduced to `1/2` → both components carry the hint with both ids, `CALCULATED`, `review.info` with count 2 and not open, no hint in the year before; with the parameter `false` both flags; the review's reference case (130,000.00) with the hint on both purchases and the figures unchanged; one purchase only → `OWNER_SHARE_CHANGED` alone.
 5. **Mutations, each turning a test red:** raise it without `split`; leave it out of `INFORMATIVE_CODES`; raise it only on the first component.
 
+### Amendment of 2026-12-28: `@1`'s shorter useful life confirmed by the advisor (H5, VC-X-151, spec)
+
+**Status:** specified and decided (Entscheidung des Projektinhabers, 2026-12-28, below: open questions 1–3 as proposed); the code PR follows, its start go from the decision on H1–H8 (Punkt 9), after this spec's merge. No migration, no new rule version, no calculation change; the pin of `DE_AFA_BUILDING_LINEAR@1` moves explicitly, the pin of `@2` stays. `DEPRECIATION_RECORDING_ENABLED` stays `false`; stages 2 and 3 stay locked.
+
+**The decision (verbatim; Entscheidung des Projektinhabers, 2026-12-28, zur Steuerrecherche AfA vom 28.12.2026, Punkt 9):** „9. H5: Grenzen (< 50 / < 40 Jahre) und Rechenweg für 2006–2022 bestätigt. DE_AFA_BUILDING_LINEAR@1: kürzere Nutzungsdauer als bestätigt markieren, HISTORICAL_RULE_TO_VERIFY entfällt dafür; eigener Code-PR mit ausdrücklichem Pin-Wechsel (vorher/nachher im Kommentar), vor Stufe 1, nach dem Go-live. Der Nachweis je Fall und die tatsächliche AfA-Historie bleiben Sache der Freigabe je Eintrag (H1); der Kontrollfall aus H5c (nur 2 % abgezogen) läuft über DECLARED_AFA_DIFFERS.“
+
+The question it answers is H5 of `beratungsfragen-afa-2026-12-28` (a: the thresholds < 50 / < 40 years in 2006–2022, < 33 only from 2023; b: the evidence as today; c: the synthetic example 180,000 € over 30 years from 04/2015, 2015 with 9/12 = 4,500 €, from 2016 6,000 € a year). The confirmation is the advisor's, oral, to the document with its checksum (Steuerrecherche 28.12.2026; mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 28.12.2026).
+
+**The code as it stands (read on 2026-12-28 at b41193f):**
+
+- `domains/depreciation/rules/de-afa-building-linear.ts`: `DE_AFA_BUILDING_LINEAR_V1.parameters.verified` is already `{ rates: true, shorterUsefulLifeThresholds: true }`. `shorterUsefulLifeThresholds` is `true` since the owner's decision of 2026-11-01 (above, "Resolved by the tax review (2026-11-01)"): Frage 8 of the review was read as covering `@1`, which has only the bands of 50 and 40 years. The version's doc comment still says „the review does not say expressly that < 50 / < 40 held in 2006–2022“; `source` names `CONFIRMED: Fragen 1, 2, 4, 10, 11, 24` and nothing for the thresholds of 2006–2022.
+- `domains/depreciation/rate.ts` `isRateVerified(parameters, shorter)` is `rates && (!shorter || shorterUsefulLifeThresholds)`; it is asked by `purchase-component.ts` (the purchase's year, `HISTORICAL_RULE_TO_VERIFY` with `ruleCode`, `version`) and, through `rateVerified`, by `item-component.ts` (an item part's year).
+- So **no year computed today with `@1` carries `HISTORICAL_RULE_TO_VERIFY`**, at a band rate or at `1/n`. The question's sentence „Bei kürzerer Nutzungsdauer bleiben diese Jahre vorläufig“ describes the state before 2026-11-01, not the code. What H5 changes is the **ground** of the `true`: from the owner's reading of Frage 8 to the advisor's confirmation for exactly these years.
+- The pins (`infrastructure/hashing/frozen-rules.test.ts`, lines 75–76): `@1` `b2bdf3322740edcdfa1357e2e9e3ab4b7382cf37dd1541098deec1f0beb22da9`, `@2` `50f1f84859da77fa792ffa13df78296840329d4fc27eb699881904caf9cbaa5b`. `ruleVersionHash` (`domains/depreciation/fingerprint.ts`) hashes `ruleCode`, `version`, `title`, `legalBasis`, `effectiveFrom`, `parameters` and `source`.
+
+**What the code PR does:**
+
+1. **`@1`'s `source`** gains one change note, appended at the end, as the plausibility rule did on 2026-12-18 (`VERIFIED_NOTE`): `; in place 2026-12-28: verified.shorterUsefulLifeThresholds bestätigt für 2006–2022 (< 50 / < 40 Jahre, Rechenweg; Steuerrecherche 2026-12-28, H5, mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 2026-12-28; Entscheidung des Projektinhabers, 2026-12-28, Punkt 9)`. No parameter value changes: `verified` stays `{ rates: true, shorterUsefulLifeThresholds: true }`, the bands and their `shorterThanYears` (50 / 40) stay.
+2. **The `@1` pin moves** (the explicit pin change the decision asks for). Its comment in `frozen-rules.test.ts` names both values, „vorher b2bdf332…2da9, nachher <new>“, the reason and the decision; the new value is the one the test computes, entered by hand, never generated in CI.
+3. **The `@2` pin stays:** `@2` has no year before 2023, and its thresholds (33 / 50 / 40) were confirmed by Frage 8 in today's lettering and by the research of 2026-12-18, A5. Its `source` is not touched.
+4. **The doc comment of `DE_AFA_BUILDING_LINEAR_V1`** replaces the sentence „the review does not say expressly …“ by the confirmation of H5 (a)–(c), and keeps the owner's decision of 2026-11-01 as the history of the `true`. `rate.ts` and the type's comment of `verified` stay.
+5. **The table row above** ("Resolved by the tax review (2026-11-01)", `HISTORICAL_RULE_TO_VERIFY`) stays as written; this amendment is its continuation.
+
+**Which occurrences of `HISTORICAL_RULE_TO_VERIFY` lapse and which stay:**
+
+- **Lapse, by ground:** the flag on a year of 2006–2022 computed with a shorter useful life (a purchase's rate or an item part's, `kind: SHORTER_USEFUL_LIFE`). It is not raised today either; after the code PR it is not raised **because the advisor confirmed it**, and the confirmation is recorded in the hashed `source`.
+- **Stay (code):** the flag itself, its two raising sites (`purchase-component.ts`, `item-component.ts`), `isRateVerified` and both booleans of `verified`. They remain the mechanism for a version whose rates or thresholds are not confirmed (a future version, and the test registries that set a boolean to `false`). Removing the parameter would move the `@1` and `@2` pins for no figure (the same reasoning as `shareReduction.verified`, Entscheidung des Projektinhabers, 2026-12-21, question 4).
+- **Not touched:** `HISTORICAL_RULE_NOT_SUPPORTED` (a start or contract before 2006-01-01, not computable in any year); `USEFUL_LIFE_NOT_SHORTER`, `USEFUL_LIFE_START_TO_VERIFY` and the reasons of §59G/§59I. H5 does not confirm a case: **the evidence of each case and the AfA actually declared stay with the release of each entry (H1)**, i.e. §59I's `lateEvidenceRelease` (`ADVISOR_CONFIRMED`, the entry's document reference, the release note, `declaredAfa: PER_OWNER_THROUGH_YEAR_BEFORE`) and its written statement for stage 3 (point 1 of the decision, H1c).
+
+**The control case of H5c („nur 2 % abgezogen“):** an owner who declared 2 % for 2015–2022 although the evidence gives 1/30 is not corrected by DE. The declared AfA through the year before the first open year is entered with the release; where it differs from DE's figure, the year is `NOT_COMPUTABLE` with `DECLARED_AFA_DIFFERS` (§59G `declaredAfaDiffers`, §59I). The code PR adds no branch for it, only a test that shows it.
+
+**Edge cases:**
+
+1. **A switch year across the versions** (evidence in 2022, years 2022 with `@1` and 2023 with `@2`): both years `CALCULATED` without the flag, as `schedule-rules.test.ts` shows today; unchanged.
+2. **Building completed before 1925** (band B of `@1`, threshold 40): covered by H5 (a) as „weniger als 40 Jahre (vor 1925)“; a test with 39 and 40 years under `@1` shows shorter and not shorter.
+3. **The threshold year 50 under `@1`:** 49 years shorter, 50 not (`USEFUL_LIFE_NOT_SHORTER`); unchanged, pinned by a test.
+4. **A purchase before 2006:** stays `HISTORICAL_RULE_NOT_SUPPORTED`; H5 covers 2006–2022 only.
+5. **A report written later about the state at acquisition:** the reference case below assumes the report's document date in 2015 (`fromStart`). A report dated after the first year is late evidence (`lateDocument: FIRST_YEAR_BY_DOCUMENT_DATE`) and follows §59I: the release of the entry, from the first open year, never back to 2015 by itself. H5 does not change that.
+6. **The rounding of the example:** 180,000 € over 360 months gives exact cents (500 € a month); the reference test does not depend on the §59I rounding check (point 3 of the decision, a separate spec).
+
+**Tests (code PR):**
+
+- `frozen-rules.test.ts`: the new `@1` pin; a counter-check on a copy, `source` without the change note → `b2bdf3322740edcdfa1357e2e9e3ab4b7382cf37dd1541098deec1f0beb22da9` (the former pin); `@1.source` contains the note; `@2`'s pin unchanged.
+- A reference test of H5 (c), synthetic: purchase 01.04.2015, building part 180,000.00, completed 1958, a report dated and valued at 01.04.2015 with a remaining useful life of 30 years, years 2015–2022 open: 2015 `4500.00`, 2016–2022 each `6000.00`, every year `CALCULATED`, no `HISTORICAL_RULE_TO_VERIFY`, the rule `@1` with band A.
+- The control case: the same purchase with a release whose declared AfA through 2022 is 2 % a year → `NOT_COMPUTABLE` with `DECLARED_AFA_DIFFERS`.
+- The existing tests with `shorterUsefulLifeThresholds: false` in a test registry (`schedule-rules.test.ts`, `schedule-items.test.ts`, `schedule-residual-owners.test.ts`) stay and keep showing the flag.
+
+**Mutations (each turns a test red):** the change note left out of `source` (pin); the note appended to `@2` (pin of `@2`); `shorterUsefulLifeThresholds` of `@1` set `false` (reference test: the flag back, `PROVISIONAL`); `shorterThanYears` of band A of `@1` set 30 (reference test: 30 years no longer shorter); the raising site in `purchase-component.ts` asked with `shorter` false.
+
+**Migration:** none. Nothing is stored that depends on the `source` text; no recorded schedule version exists (recording disabled), so no recorded hash of `@1` exists to compare against (§60).
+
+**Order:** before the first enablement of stage 1, since `@1` freezes there (§60 open question 11); a later confirmation would cost a version for years that never get one (H5: „Diese Jahre erhalten nie eine neue Version“). Prerequisite of stage 1 in `docs/development/freigabe-afa-erfassung.md`. When: the owner's decision of the evening of 2026-12-28 (Entscheidung des Projektinhabers, 2026-12-28, abends; recorded verbatim in `docs/development/owner-decisions.md`, §12, "The order of the work, the go-live date and the freeze", filed with #686) says in point 1: „Der Go-live am 03.01.2027 entfällt; ein neues Datum nenne ich später. Die Regel „bis zum Starttag nur Tests, Dokumente, Dependabot“ ist aufgehoben. Alle Entscheidungen mit „nach dem Go-live“ gelten ab sofort, in der jeweils genannten Reihenfolge.“ and in point 3 b: „AfA aus der Entscheidung von heute: Punkt 3 (Rundungsprüfung, ggf. Korrektur mit Pin), Punkt 2 (vierte Aussage §59I), Punkt 9 (DE_AFA_BUILDING_LINEAR@1, Pin), Punkt 4 (Eintragsblatt, Spec), Punkt 8 (§59F Teilung am Fristbeginn, Spec), Punkt 10 (§82b Teilverkauf, Spec).“ The words „nach dem Go-live“ of point 9 therefore no longer hold the code PR back; it comes in that order, after VC-X-150 (point 3) and VC-X-154 (point 2).
+
+### Open questions (VC-X-151)
+
+1. **Is the pin change worth it, although no figure and no flag changes?** **Proposal:** yes, as decided („eigener Code-PR mit ausdrücklichem Pin-Wechsel“): the confirmation then sits in the hashed `source` of the version that freezes at stage 1, and a recorded version of a 2006–2022 year would carry its ground. **Alternative:** no code change, the confirmation in the documents only (the checklist and `beratungsfragen.md` of the documentation PR of H1–H8); `@1` keeps its pin, and the hashed `source` keeps naming the owner's reading of 2026-11-01.
+2. **Where the note goes.** **Proposal:** appended to `source`, as `VERIFIED_NOTE` of the plausibility rule (2026-12-18), so the counter-check reproduces the former pin by `replace`. **Alternative:** a new parameter `verified.shorterUsefulLifeThresholdsSource` (a string in `parameters`): more explicit, but a new parameter of `@1` only, and a type change that `@2` would have to carry too, moving `@2`'s pin.
+3. **The wording of the change note.** **Proposal:** as in point 1 of "What the code PR does", with the checksum shortened as the decision writes it (`946b0d5e…fb28`). **Alternative:** the full SHA-256 in the note; longer, and the full value is in the documentation PR's header anyway.
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-28)
+
+**The decision (verbatim; Entscheidung des Projektinhabers, 2026-12-28, on #684):**
+
+> == #684 (VC-X-151, H5-Vermerk in DE_AFA_BUILDING_LINEAR@1) ==
+> 1. Pin-Wechsel ja, wie entschieden; die Bestätigung gehört in die Regelversion, die bei Stufe 1 einfriert.
+> 2. Vermerk am Ende der Quellenangabe, wie am 18.12.; kein neuer Parameter, @2-Pin bleibt.
+> 3. Gekürzte Prüfsumme (946b0d5e…fb28), wie die Vermerke davor; der volle Wert steht im abgelegten Dokument und im Abgleich.
+
+- **Question 1: as proposed.** The code PR moves the `@1` pin explicitly, before and after in the comment.
+- **Question 2: as proposed.** The note is appended at the end of `@1`'s `source`; no new parameter; the `@2` pin stays.
+- **Question 3: as proposed.** The checksum shortened, `946b0d5e…fb28`; the full value is in the filed document and its comparison.
+
 ---
 
 # 59B. Capitalised Items and Separate Assets (VC-8-03, implemented: migration 0051)
@@ -3503,7 +3575,7 @@ The owner in chat on 2026-12-19:
 
 # 59I. The Switch to a Shorter Useful Life at the Stichtag, Not Before the First Open Year (VC-X-102, implemented: migration 0080)
 
-**Amended by VC-X-111: specified and decided 2026-12-20, implemented (migration 0084)** (open questions 1–6 decided by the owner, all as proposed; the release confirms the three values `S`, `R_i` and `L`; "Amendment: the release confirms the three values" at the end of this section, with its "As implemented (VC-X-111)"). **Status:** specified and decided (VC-X-102; Entscheidung des Projektinhabers, 2026-12-15: all seven open questions as proposed, with two additions to 1 and 6; "Decided" at the end of this section); **implemented (VC-X-102, migration 0080; deviations in "As implemented (VC-X-102)" at the end of this section)**. It re-presents §59G open question 2 as the owner asked on 2026-12-15 (below) and replaces the January rule of §59G "The reading" case 2 and of "As implemented (VC-X-41 Part 2)" 1 and 2. **Stage 3 stays locked** („Stufe 3 bleibt gesperrt“): a late evidence stays a stage-3 criterion (§60A), and nothing here enables recording (`DEPRECIATION_RECORDING_ENABLED` stays `false`, §60) or ticks the release protocol (`docs/development/freigabe-afa-erfassung.md`). **Migration 0080:** `first_open_year` on the shorter-life entry, `shorter_life_first_open_year` and `shorter_life_evidence_date` on the stored version component, and 0061's guard relaxed for a late document ("As implemented (VC-X-102)" 6, 8, 9).
+**Amended by VC-X-150: specified and decided 2026-12-28** (the yearly amount of the residual spread fixed per year with the remainder in the last year; Entscheidung des Projektinhabers, 2026-12-28, Punkt 3; "Amendment: the yearly amount of the residual spread" at the end of this section). **Amended by VC-X-111: specified and decided 2026-12-20, implemented (migration 0084)** (open questions 1–6 decided by the owner, all as proposed; the release confirms the three values `S`, `R_i` and `L`; "Amendment: the release confirms the three values" at the end of this section, with its "As implemented (VC-X-111)"). **Status:** specified and decided (VC-X-102; Entscheidung des Projektinhabers, 2026-12-15: all seven open questions as proposed, with two additions to 1 and 6; "Decided" at the end of this section); **implemented (VC-X-102, migration 0080; deviations in "As implemented (VC-X-102)" at the end of this section)**. It re-presents §59G open question 2 as the owner asked on 2026-12-15 (below) and replaces the January rule of §59G "The reading" case 2 and of "As implemented (VC-X-41 Part 2)" 1 and 2. **Stage 3 stays locked** („Stufe 3 bleibt gesperrt“): a late evidence stays a stage-3 criterion (§60A), and nothing here enables recording (`DEPRECIATION_RECORDING_ENABLED` stays `false`, §60) or ticks the release protocol (`docs/development/freigabe-afa-erfassung.md`). **Migration 0080:** `first_open_year` on the shorter-life entry, `shorter_life_first_open_year` and `shorter_life_evidence_date` on the stored version component, and 0061's guard relaxed for a late document ("As implemented (VC-X-102)" 6, 8, 9).
 
 **What it amends:** §59G "The reading" case 2 (the switch month `S` and the last month `L`), §59G "Part 2" (the residual value per owner, the declared AfA's year, the later costs' `S`), §59G "Reasons, flags and the response" (one release item, one reason), the parameter `shorterUsefulLife.evidenceYearCounts` and `lateEvidenceRelease` of `DE_AFA_BUILDING_LINEAR@1` and `@2`, and §59 (one field of the entry).
 
@@ -3806,6 +3878,122 @@ Code pull request after the owner's go of 2026-12-20 („Go für den Code-PR zu 
 4. **No `NOT_OWNED` part on a purchase** (edge case 2): a purchase whose owners do not cover the acquired share is not computable (`BUYER_ALREADY_OWNER`), so its block has no residual values; the text's „nicht zugeordnet“ and the part key `NOT_OWNED` of the schema are there for such a part and tested on their own.
 
 **Tests:** `domains/depreciation/release-values.test.ts` (the block for `O` = 2023, 2025, 2026, two owners 3/5 and 2/5, `firstOpenYear` missing, `S > L`, `FROM_START`; the text; the comparison per part, by a cent, a month of `S` or `L`, a part missing or extra; edge cases 4 and 7; `nextEntry`; `CONFIRMED_VALUES` and `VALUES_CHANGED`; the version inputs and their fingerprint), `depreciation-release-values.e2e.test.ts` (through HTTP: the block before the release, `404` from another Realm first, `400` and `422` writing nothing, the values stored per part, kept by an unchanged amend and compared if sent, `VALUES_CHANGED` after a changed completion year, released again, dropped with a lower state), `infrastructure/postgres/shorter-life-released-values-schema.test.ts` (every CHECK, key and guard of 0084 with its counter-check, `down` refused, `up` after `down`), the frozen-rules counter-check, and the existing §59G/§59I tests extended by `CONFIRMED_VALUES` and by releases that send the shown values (`depreciation-shorter-life.e2e.test.ts`, `depreciation-schedule-version-repository.test.ts`). **Mutations 1–9** were each applied alone and each turned at least one of these tests red. The schema test also found a gap in the first draft of the months CHECK (a switch month without a last month passed, because a `NULL` comparison does not fail a CHECK); 0084 names both months explicitly.
+
+### Amendment: the yearly amount of the residual spread, fixed per year with the remainder in the last year (VC-X-150, specified and decided; migration: none)
+
+**Status:** specified and decided (VC-X-150; Entscheidung des Projektinhabers, 2026-12-28: open questions 1–3 as proposed, 4 and 5 differing; "Decided" at the end of this amendment). The start go for the code PR comes with the merge of this spec. It changes how the yearly amounts from the switch month `S` are rounded, for the residual value and for the later costs over the remaining useful life, not `S`, `R_i` or `L`.
+
+**What it amends:** §59G "Part 2" (the spread of `R_i` from `S` through `L`, the yearly amounts and the example), §59G open question 8 (the later costs over the remaining useful life to the same `L`), this section's yearly figures from `S`, and the parameter `shorterUsefulLife` of `DE_AFA_BUILDING_LINEAR@1` and `@2` (a new key, in place before the first enablement, with an explicit pin change).
+
+**Unchanged guarantees:** `S`, `L`, `B` and the first open year (rules 1–4 of this section); each owner's carried-forward residual value `R_i = b_i − round(b_i · C_i(S − 1))` (§59G open question 3, „nachvollziehbar fortgeschriebener Restwert“); the years before `S` and their cumulative rounding; the release with its three confirmed values (VC-X-111, migration 0084) and their comparison; the declared AfA through `year(S) − 1` and `DECLARED_AFA_DIFFERS` (they compare the years before `S` only); the sum of an owner's spread, which stays exactly `R_i` for a part held in full through `L`; half-up to the cent; the band years of every purchase without a late evidence; recording disabled, no stage released.
+
+#### The decided basis (verbatim)
+
+Entscheidung des Projektinhabers, 2026-12-28, zur Steuerrecherche AfA vom 28.12.2026 (H1–H8), Punkt 3:
+
+> 3. H1a, Rundung: prüfen, ob DE den Jahresbetrag als round(R × 12 ÷ Monate) bildet und den Rest im letzten Jahr ausgleicht (23 × 12.382,98 + 6.191,46 = 291.000,00). Rundet DE je Monat (1.031,91 × 12 = 12.382,92), ist das eine Abweichung: Spec-Satz und Korrektur in place mit ausdrücklichem Pin-Wechsel, vor Stufe 1. Ergebnis mir melden.
+
+From the same decision, „Freigabestufen“: „Stufe 1: Punkt 3 und 9 vor der ersten Einschaltung. Kein Pin wandert durch dieses Dokument; die Pins wandern mit den PRs zu 3 und 9.“ And „Reihenfolge“: „Start-Gos für die Code-PRs zu 3, 9 und 10 hiermit nach Merge der jeweiligen Spec“.
+
+#### The check (the result reported to the owner on 2026-12-28)
+
+DE forms neither the decided pattern nor a monthly rounding: it rounds **cumulatively**. For `R` = 291,000.00 over `L − S + 1` = 282 months from a January `S`, DE shows 20 years of 12,382.98, 3 years of 12,382.97 and 6,191.49 in the last year (sum 291,000.00); the decided pattern is 23 × 12,382.98 and 6,191.46. Three years are 0.01 lower, the last year 0.03 higher. By point 3 that is a deviation from the decided pattern, so the correction follows in place with an explicit pin change, before stage 1.
+
+#### As the code stands (main `b41193f`; paths relative to `services/de-backend/src/domains/depreciation/`)
+
+- `purchase-work.ts` (the component's months, about line 421): from `S` each month carries the exact fraction `(1 − U) / (L − S + 1)`; nothing is rounded.
+- `purchase-tenure.ts` `accumulateMonths` (about lines 160–200): per owner part, from `S` the cumulative starts from the rounded amount shown at `S − 1` (`shown / b`) and adds `f(m) · (b − shown) / (b · (L − S + 1))` each month, `f` the held fraction.
+- `purchase-component.ts` (about lines 104 and 174): a year's amount is `round(b · C(year)) − round(b · C(year − 1))`, half-up to the cent; the component sums its owners' parts.
+- `rules/de-afa-building-linear.ts`: `rounding: { unit: 'CENT', mode: 'HALF_UP', method: 'CUMULATIVE_PER_OWNER_PART' }`; `shorterUsefulLife.residualValue: 'CARRIED_FORWARD_ROUNDED'`; both shared by `@1` and `@2`.
+- Read the same way, and unaffected by this amendment because they look at the years before `S` or at `R_i` only: `residual-value.ts` `shownCumulativeCents` (lines 30–34, the declared-AfA comparison through `year(S) − 1`) and `release-values.ts` `residualOf` (about line 72, `R_i`). `year-parts.ts` `splitBasis` (line 72) splits a §59F year part's basis and is not the spread; it stays.
+- The test support `schedule-residual.test-support.ts` (`spreadYears`, about line 86) recomputes the cumulative formula independently and is checked against the plan in `schedule-residual-owners.test.ts`.
+- `infrastructure/hashing/frozen-rules.test.ts` lines 75–76: `DE_AFA_BUILDING_LINEAR@1` `b2bdf332…2da9`, `@2` `50f1f848…aa5b`.
+
+#### The rule (decided)
+
+Per owner part `i` with residual value `R_i` at `S` and `N = L − S + 1` months:
+
+1. **The fixed yearly amount** (fixed by point 3): `A_i = round(R_i × 12 ÷ N)`, half-up to the cent. A full year between the switch year and the last year shows `A_i`.
+2. **The remainder in the last year** (fixed by point 3): the year of `L` shows `R_i` less the sum of the amounts of the years from `year(S)` before it, so the series sums to `R_i` exactly. With the owner's figures: 23 × 12,382.98 + 6,191.46 = 291,000.00.
+3. **A switch year with fewer than 12 months from `S`** (open question 1, as proposed): `round(R_i × k ÷ N)`, `k` the months of that year from `S`; the months of that year before `S` keep the band rate and their cumulative rounding as today.
+4. **A switch year that is also the last year** (`year(S) = year(L)`): the year shows `R_i`, as rule 2 says.
+5. **An owner part not held in full in a month from `S`** (a share reduced after `S`; open question 2, as proposed): the part's amounts follow rules 1–4 with each month weighted by its held fraction `f(m)`: a year shows `round(R_i × Σ f(m) ÷ N)` over its months, and the part's last year with months held takes the remainder to `round(R_i × Σ f(m) ÷ N)` over all months from `S` through `L`. A part held in full keeps `Σ f = N`, so rules 1–4 apply unchanged; the sold fraction's residual stays with the seller (P8-D8), as today.
+6. **Per owner part, then summed** (open question 3, as proposed): the component's year is the sum of its owners' amounts, as today; DE never rounds the component and splits it afterwards.
+7. **The parameter** (open question 4, differing): `shorterUsefulLife.spreadAmounts: 'FIXED_YEARLY_REMAINDER_IN_LAST_YEAR'` in both `@1` and `@2` (they share `shorterUsefulLife`). The type carries only this value: the old value `CUMULATIVE_HALF_UP` is removed, not kept for a test registry, and the tests that use the old figures are rewritten („Vor dem Einfrieren soll der Regeltyp nur Werte tragen, die produktiv gelten.“).
+8. **The later costs over the remaining useful life** (open question 5, differing): rules 1–6 apply also to a later cost spread to the same `L` (§59G open question 8, `subsequentCostRate.shorterLife: 'REMAINING_USEFUL_LIFE'`; today `item-part.ts` `spreadRate`, about line 362), because it runs to the same `L`. Per owner part `K_i` of the cost from its start month `T`, with `N_K = L − T + 1`: the fixed yearly amount `round(K_i × 12 ÷ N_K)`, a first year with `k` months `round(K_i × k ÷ N_K)`, the remainder in the year of `L`. The year shows the sum of the residual's amount and each cost's amount; each spread is rounded on its own. The band years and every other cumulative rounding stay as they are.
+
+#### Edge cases (decided with the rule)
+
+1. `R_i` = 0.00: every year from `S` shows 0.00.
+2. `S > L` (the remaining life ended before the first open year): no spread, `REMAINING_USEFUL_LIFE_ENDED` as today.
+3. `N` a multiple of 12 and `R_i × 12 ÷ N` exact: the fixed and the cumulative pattern agree; the last year equals `A_i`.
+4. `A_i × (years before the last)` larger than `R_i` (possible only when rule 3's first year rounds up and `N` is short): the last year shows the remainder, which can then be lower than `A_i`. A negative remainder is not computed silently: the code PR adds a guard that turns it into a failing invariant (a test names the case).
+5. A part sold in full before `L`: its last year with a held month takes the remainder of rule 5; nothing after it.
+6. Several owners with residual values that are not whole multiples: each part rounds on its own; the component's yearly sum may differ by a cent between years, as today.
+
+#### Example (synthetic; the owner's figures)
+
+- **January `S`**, `R` = 291,000.00, `N` = 282 (23.5 years): `A` = round(291,000.00 × 12 ÷ 282) = round(12,382.978…) = 12,382.98. Years 1–23: 12,382.98; year 24 (6 months): 291,000.00 − 284,808.54 = 6,191.46. Today: 20 × 12,382.98, 3 × 12,382.97, 6,191.49.
+- **July `S`**, same `R` and `N`: the switch year has 6 months from `S`: round(291,000.00 × 6 ÷ 282) = 6,191.49 (rule 3); 22 full years of 12,382.98; the last year (12 months) 291,000.00 − 6,191.49 − 272,425.56 = 12,382.95.
+- **Later cost (the Kanzlei's figures for H2, `docs/germany/steuerrecherche-2026-12-28.md` H2a):** the January example (`S` 2026-01, `L` 2049-06) with a cost of 33,000.00 held in full from 2030-01: `N_K` = 234, its fixed amount round(33,000.00 × 12 ÷ 234) = 1,692.31. Each full year 2030–2048 shows 12,382.98 + 1,692.31 = 14,075.29; 2049 shows 6,191.46 + 846.11 = 7,037.57 (= 274,468.08 − 19 × 14,075.29, the Kanzlei's remainder).
+- **§59G's example** (A 136,080.00 and B 90,720.00 over 396 months from 2027-01): A shows 4,123.64 each year through 2058 and 4,123.52 in 2059 (today: 4,123.64 and 4,123.63 alternating); B 2,749.09 each year through 2058 and 2,749.12 in 2059 (today: 2,749.09 with 2,749.10 in 2032, 2043 and 2054). §59G's example text is updated with the code PR.
+
+#### Effect on existing data, clients and tests
+
+- **Stored data: none to convert.** The released values of 0084 store `S`, `R_i` and `L`, which do not move. Recording is disabled and no stage is released, so no productive schedule version exists; a version recorded in a test or trial database shows its years as changed since recorded (the rule's hash moved), as after every in-place change before the first enablement (VC-X-111, VC-X-101).
+- **Migration: none.**
+- **Responses:** the same fields; the amounts of years from `S` of a late-evidence purchase, and of its later costs to the same `L`, change by cents, and the last year takes the remainder.
+- **Tests:** the §59G/§59I figures from `S` and of the later costs to `L` move and are rewritten explicitly in the code PR; no test keeps the old figures through a test registry (open question 4). `schedule-residual.test-support.ts` `spreadYears` gets the new formula, independently written.
+- **Rule freeze:** the AfA rules freeze only at the first enablement of recording, so this is the in-place change point 3 decided, with the hash before and after in the comment above the pins; the Phase-7 freeze of §58F does not concern `DE_AFA_*`.
+
+#### Tests the implementation needs
+
+1. The owner's January example to the cent (rules 1, 2: 23 × 12,382.98 + 6,191.46), the July example (rule 3), and the Kanzlei's H2 example to the cent (rule 8: 1,692.31; 14,075.29 in each full year 2030–2048; 7,037.57 in 2049).
+2. `year(S) = year(L)` (rule 4); `R_i` = 0.00; `S > L` unchanged.
+3. Two owners 3/5 and 2/5 with residual values that are not multiples of the months: each part's series sums to its `R_i`, the component to the sum (rule 6).
+4. A share reduced after `S` (rule 5), and a part sold in full before `L` (edge case 5).
+5. The declared-AfA comparison and the released values unchanged (the existing `release-values.test.ts` and `DECLARED_AFA_DIFFERS` tests stay green unedited).
+6. §59G's example with the new figures; the version recomputation (`version-compute.ts`) reproduces the new figures.
+7. A later cost starting mid-year (rule 8 with rule 3), and a later cost of two owners.
+8. `frozen-rules.test.ts`: the pins of `@1` and `@2` changed explicitly, the hash before and after in the comment above them, and a counter-check that changing `spreadAmounts` moves the hash.
+
+#### Mutations (each alone must turn a test red)
+
+1. The old cumulative difference instead of the fixed amount.
+2. The remainder in the first year instead of the last.
+3. A monthly rounding (`round(R_i ÷ N) × 12`).
+4. Rounding half-down or truncating.
+5. The component rounded once and split to the owners.
+6. `spreadAmounts` left out of the hashed parameters.
+7. The later costs kept on the cumulative rounding (rule 8).
+8. A cost's amount rounded together with the residual's (one rounding of the sum) instead of each on its own.
+
+#### Release note
+
+The yearly AfA after a switch to a shorter useful life (§ 7 Abs. 4 S. 2 EStG, from the switch month) is now a fixed yearly amount with the rounding difference in the last year, as confirmed; the same holds for later costs spread over the remaining useful life; the amounts change by a few cents. Recording stays disabled.
+
+#### Open questions (decided 2026-12-28)
+
+1. **A switch year with fewer than 12 months from `S`.** *Proposal:* `round(R_i × k ÷ N)`. *Alternative:* `round(A_i × k ÷ 12)` (the fixed yearly amount pro rata); the two differ by at most a cent and the last year absorbs it either way.
+2. **A share reduced after `S`.** *Proposal:* rule 5, each month weighted by the held fraction, the remainder in the part's last year with a held month. *Alternative:* keep the cumulative rounding for such a part only (a part not held in full stays as today); or, as at `S` (`SHARE_REDUCED_BEFORE_SWITCH`), `SHORTER_USEFUL_LIFE_RESIDUAL_NOT_SUPPORTED` for the years after the reduction.
+3. **Per owner part.** *Proposal:* round each owner's part, the component is the sum (as today). *Alternative:* round the component's `R` and split it to the owners by their shares, the last owner taking the cent difference.
+4. **The old value in the type.** *Proposal:* keep `'CUMULATIVE_HALF_UP'` as a second value for a test registry only, the productive `@1` and `@2` take the new one. *Alternative:* remove it; tests that rely on the old figures are rewritten.
+5. **Only the residual spread.** *Proposal:* only the spread of `R_i` from `S` (the case point 3 names). *Alternative:* the same fixed-yearly rule also for the later costs over the remaining useful life (§59G open question 8), which spread to the same `L`.
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-28)
+
+> == #683 (VC-X-150, Jahresbetrag der Restwertverteilung) ==
+> 1. Wechseljahr mit k < 12 Monaten: wie vorgeschlagen, round(R_i × k ÷ N).
+> 2. Anteil nach S gemindert: wie vorgeschlagen, Regel 5 mit gewichteten Monaten, Rest im letzten gehaltenen Jahr.
+> 3. Je Eigentümeranteil runden, Komponente als Summe: wie vorgeschlagen.
+> 4. Abweichung: den alten Wert CUMULATIVE_HALF_UP aus dem Typ entfernen; Tests mit alten Zahlen werden umgeschrieben. Vor dem Einfrieren soll der Regeltyp nur Werte tragen, die produktiv gelten.
+> 5. Abweichung: die feste Jahresregel gilt auch für die nachträglichen Kosten über die Restnutzungsdauer (§59G Frage 8), weil sie zum selben L laufen. Das entspricht der Rechnung der Kanzlei zu H2 (33.000 € → 1.692,31 € je volles Jahr, Gesamtbetrag 14.075,29 €, Rest 7.037,57 € in 2049). Die anderen kumulativen Rundungen (Bandjahre) bleiben.
+> Start-Go für den Code-PR mit dem Merge der Spec; Pins von @1 und @2 ausdrücklich, vorher und nachher im Kommentar, Beispiel des Projektinhabers als Test zum Cent.
+
+- **1–3: as proposed** (rules 3, 5 and 6).
+- **4: differing.** The old value `CUMULATIVE_HALF_UP` is removed from the type; the tests with the old figures are rewritten (rule 7).
+- **5: differing.** The fixed yearly rule also covers the later costs over the remaining useful life (§59G open question 8), because they run to the same `L`; the band years' cumulative rounding stays (rule 8, with the Kanzlei's H2 example).
+- **Code PR:** start go with the merge of this spec. The pins of `DE_AFA_BUILDING_LINEAR@1` and `@2` change explicitly, the hash before and after in the comment; the owner's example is a test to the cent.
 
 ---
 

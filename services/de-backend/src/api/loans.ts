@@ -18,21 +18,10 @@ import {
 } from '../application/index.js';
 import { Money, zod3 } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
-import { businessDate, definedOnly, optionalText, readId } from './acquisitions.js';
+import { businessDate, definedOnly, optionalText } from './acquisitions.js';
 import { proposalQuery, toProposalDto, toReviewDto } from './loan-reviews.js';
-import {
-  jsonBody,
-  money,
-  NO_QUERY,
-  PAGING,
-  readBody,
-  readIdempotencyKey,
-  readIfMatch,
-  readQuery,
-  refuseQuery,
-  RESOURCE_ID,
-  sendValidationError,
-} from './validation.js';
+import { readRouteInput } from './route-input.js';
+import { jsonBody, money, PAGING, RESOURCE_ID, sendValidationError } from './validation.js';
 
 const uuid = zod3.transform(z.string().regex(RESOURCE_ID), (id) => id.toLowerCase());
 
@@ -154,30 +143,23 @@ export function loanRoutes(commands: LoanCommands): Router {
   const router = express.Router();
 
   router.post('/loans', jsonBody('32kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(createBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { idempotency: true, bodySchema: createBody });
+    if (input === undefined) return;
+    const fields = input.bodyData;
     commands
       .create({
         principal: principalOf(res),
-        lenderPartyId: body.lenderPartyId,
-        borrowerPartyIds: body.borrowerPartyIds,
-        principalOriginal: body.principalOriginal,
-        startDate: body.startDate,
-        disbursementDate: body.disbursementDate ?? null,
-        maturityDate: body.maturityDate ?? null,
-        contractNumber: body.contractNumber ?? null,
-        acquisitionId: body.acquisitionId ?? null,
-        sourceReferences: (body.sourceReferences ?? []).filter((reference): reference is string => reference !== null),
-        notes: body.notes ?? null,
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        lenderPartyId: fields.lenderPartyId,
+        borrowerPartyIds: fields.borrowerPartyIds,
+        principalOriginal: fields.principalOriginal,
+        startDate: fields.startDate,
+        disbursementDate: fields.disbursementDate ?? null,
+        maturityDate: fields.maturityDate ?? null,
+        contractNumber: fields.contractNumber ?? null,
+        acquisitionId: fields.acquisitionId ?? null,
+        sourceReferences: (fields.sourceReferences ?? []).filter((reference): reference is string => reference !== null),
+        notes: fields.notes ?? null,
+        ...input.idempotency,
       })
       .then(({ loan, replayed }) => {
         if (replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -187,9 +169,9 @@ export function loanRoutes(commands: LoanCommands): Router {
   });
 
   router.get('/loans', (req, res, next) => {
-    const parsed = readQuery(listQuery, req);
-    if (refuseQuery(res, parsed)) return;
-    const { page, pageSize, ...filter } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: listQuery });
+    if (input === undefined) return;
+    const { page, pageSize, ...filter } = input.queryData;
     commands
       .list({ principal: principalOf(res), filter: definedOnly(filter), page: { page, pageSize } })
       .then((result) => res.json({ ...result, items: result.items.map(toDto) }))
@@ -197,11 +179,10 @@ export function loanRoutes(commands: LoanCommands): Router {
   });
 
   router.get('/loans/:loanId', (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const loanId = readId(req.params['loanId'], 'loanId', res);
-    if (loanId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { id: 'loanId' });
+    if (input === undefined) return;
     const principal = principalOf(res);
+    const loanId = input.id;
     // §58V amendment of 2026-12-22, rule 6 (VC-X-115): only this single read carries `reviews`; the list and the
     // commands' answers keep §41.1's DTO. The reviews are derived in a snapshot of their own, after the Loan.
     commands
@@ -215,99 +196,65 @@ export function loanRoutes(commands: LoanCommands): Router {
   });
 
   router.get('/loans/:loanId/reviews/letting-ended', (req, res, next) => {
-    const parsed = readQuery(proposalQuery, req);
-    const loanId = readId(req.params['loanId'], 'loanId', res);
-    if (loanId === undefined) return;
-    if (refuseQuery(res, parsed)) return;
-    const { propertyReferenceId, usableProceeds, asOf } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: proposalQuery, id: 'loanId' });
+    if (input === undefined) return;
+    const { propertyReferenceId, usableProceeds, asOf } = input.queryData;
     commands
       .lettingEndedProposal({
         principal: principalOf(res),
-        loanId,
+        loanId: input.id,
         propertyReferenceId,
         ...(usableProceeds === undefined ? {} : { usableProceeds }),
         ...(asOf === undefined ? {} : { asOf }),
       })
-      .then((answer) => res.json(toProposalDto(loanId, answer)))
+      .then((answer) => res.json(toProposalDto(input.id, answer)))
       .catch(next);
   });
 
   router.post('/loans/:loanId/amend', jsonBody('32kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const loanId = readId(req.params['loanId'], 'loanId', res);
-    if (loanId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(amendBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { id: 'loanId', ifMatch: true, bodySchema: amendBody });
+    if (input === undefined) return;
+    const fields = input.bodyData;
     const changes: LoanChanges = definedOnly({
-      lenderPartyId: body.lenderPartyId,
-      borrowerPartyIds: body.borrowerPartyIds,
-      maturityDate: body.maturityDate,
-      contractNumber: body.contractNumber,
-      sourceReferences: body.sourceReferences?.filter((reference): reference is string => reference !== null),
-      notes: body.notes,
+      lenderPartyId: fields.lenderPartyId,
+      borrowerPartyIds: fields.borrowerPartyIds,
+      maturityDate: fields.maturityDate,
+      contractNumber: fields.contractNumber,
+      sourceReferences: fields.sourceReferences?.filter((reference): reference is string => reference !== null),
+      notes: fields.notes,
     });
     commands
-      .amend({ principal: principalOf(res), loanId, changes, ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }) })
+      .amend({ principal: principalOf(res), loanId: input.id, changes, ...input.expected })
       .then(({ loan }) => sendLoan(res, loan))
       .catch(next);
   });
 
   router.post('/loans/:loanId/void', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const loanId = readId(req.params['loanId'], 'loanId', res);
-    if (loanId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(voidBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'loanId', ifMatch: true, bodySchema: voidBody });
+    if (input === undefined) return;
     commands
-      .void({
-        principal: principalOf(res),
-        loanId,
-        reason: parsed.data.reason,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
-      })
+      .void({ principal: principalOf(res), loanId: input.id, reason: input.bodyData.reason, ...input.expected })
       .then(({ loan }) => sendLoan(res, loan))
       .catch(next);
   });
 
   router.post('/loans/:loanId/close', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const loanId = readId(req.params['loanId'], 'loanId', res);
-    if (loanId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(closeBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
-    if (body.refinancedByLoanId === loanId) {
+    const input = readRouteInput(req, res, { id: 'loanId', ifMatch: true, bodySchema: closeBody });
+    if (input === undefined) return;
+    const fields = input.bodyData;
+    if (fields.refinancedByLoanId === input.id) {
       sendValidationError(res, [{ field: 'refinancedByLoanId', code: 'SELF_REFERENCE' }]);
       return;
     }
     commands
       .close({
         principal: principalOf(res),
-        loanId,
-        closingDate: body.closingDate,
-        reason: body.reason,
-        refinancedByLoanId: body.refinancedByLoanId ?? null,
-        closingNote: body.closingNote ?? null,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        loanId: input.id,
+        closingDate: fields.closingDate,
+        reason: fields.reason,
+        refinancedByLoanId: fields.refinancedByLoanId ?? null,
+        closingNote: fields.closingNote ?? null,
+        ...input.expected,
       })
       .then(({ loan }) => sendLoan(res, loan))
       .catch(next);
