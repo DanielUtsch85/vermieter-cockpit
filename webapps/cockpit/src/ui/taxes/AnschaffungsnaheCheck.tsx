@@ -5,16 +5,24 @@ import { DateText, MoneyText } from '../format';
 import { IdText } from '../IdText';
 import { Link } from '../Link';
 import { ClassifyItem } from './ClassifyItem';
-import { CAPITALIZED_NOT_LINKED_TEXT, notItemizedLines, NotItemizedHinweis, percentText } from './Hinweise';
+import {
+  anschaffungsnaheExcludedText,
+  CAPITALIZED_NOT_LINKED_TEXT,
+  COUNTS_SEVERAL_ACQUISITIONS_TEXT,
+  notItemizedLines,
+  NotItemizedHinweis,
+  percentText,
+} from './Hinweise';
 import { TaxCommandsProvider, type TaxCommands } from './tax-commands';
-import { checkStatusText, reviewStateText, sourceTypeText, taxCategoryText, treatmentText } from './tax-labels';
+import { checkStatusText, exclusionReasonText, reviewStateText, sourceTypeText, taxCategoryText, treatmentText } from './tax-labels';
 import { FlagDetails, FlagEntry } from './TaxItems';
 
 /**
  * The 15 % check of an Acquisition under „Steuern“ (`…/steuern/erwerbe/{acquisitionId}`; taxation.md amendment of
  * 2026-12-25, VC-X-131 rule 9, decided question 8; code PR 3): status, window, `percentOfBasis` and
  * `percentOfBasisUpper` as given, `threshold`, `sum`, the sources, the unclassified and undetermined entries (with the
- * unlinked `CAPITALIZED` sources of VC-X-138 under „Unbestimmt“), `affectedYears`, `final` with its reasons, and the
+ * unlinked `CAPITALIZED` sources of VC-X-138 under „Unbestimmt“, with Teil 2's `COUNTS_SEVERAL_ACQUISITIONS`, and the
+ * sources classed `EXCLUDED` under „Nicht gezählt“ with their reason), `affectedYears`, `final` with its reasons, and the
  * §6.11 texts for the codes they cover (Hinweise.tsx). Every value is a field of the answer: the percentage, the
  * remaining amount and every sum are never computed in the browser. Never an AfA figure.
  */
@@ -52,15 +60,30 @@ const Unworded = ({ code }: { readonly code: string }) => (
   </>
 );
 
-/** A reason: `CAPITALIZED_NOT_LINKED` with its §6.11 text and the code; any other code unworded. */
-const Reason = ({ code }: { readonly code: string }) =>
-  code === 'CAPITALIZED_NOT_LINKED' ? (
+/** The reasons with a §6.11 text (`CAPITALIZED_NOT_LINKED`; VC-X-138 Teil 2: `COUNTS_SEVERAL_ACQUISITIONS`). */
+const REASON_TEXTS: Readonly<Record<string, string>> = {
+  CAPITALIZED_NOT_LINKED: CAPITALIZED_NOT_LINKED_TEXT,
+  COUNTS_SEVERAL_ACQUISITIONS: COUNTS_SEVERAL_ACQUISITIONS_TEXT,
+};
+
+/**
+ * A reason with its code and its §6.11 text; `ANSCHAFFUNGSNAHE_EXCLUDED` with the word of the entry's stored
+ * `exclusionReason` as {Grund} (VC-X-138 Teil 2); any other code, or that one without its reason, unworded.
+ */
+function Reason({ code, exclusionReason }: { readonly code: string; readonly exclusionReason?: string | undefined }) {
+  const text =
+    code === 'ANSCHAFFUNGSNAHE_EXCLUDED'
+      ? exclusionReason === undefined
+        ? undefined
+        : anschaffungsnaheExcludedText(exclusionReasonText(exclusionReason))
+      : REASON_TEXTS[code];
+  if (text === undefined) return <Unworded code={code} />;
+  return (
     <>
-      <code className="font-mono text-label text-muted">{code}</code> <span>{CAPITALIZED_NOT_LINKED_TEXT}</span>
+      <code className="font-mono text-label text-muted">{code}</code> <span>{text}</span>
     </>
-  ) : (
-    <Unworded code={code} />
   );
+}
 
 const Percent = ({ value }: { readonly value: string | null }) =>
   value === null ? <span className="text-muted">Nicht verfügbar</span> : <>{percentText(value)} %</>;
@@ -97,7 +120,7 @@ function EntryCard({ entry, realmId }: { readonly entry: CheckEntryDto; readonly
         <Field label="Stand">{reviewStateText(entry.reviewState)}</Field>
         {entry.reason !== null && (
           <Field label="Grund">
-            <Reason code={entry.reason} />
+            <Reason code={entry.reason} exclusionReason={entry.exclusionReason} />
           </Field>
         )}
       </dl>

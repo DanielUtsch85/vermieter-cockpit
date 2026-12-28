@@ -19,6 +19,7 @@ export const STATEMENT_OLD = 'af8d2a1c-3b4e-4f56-8b78-192a3b4c5d6f';
 export const SPLIT_WINDOW = 'b09e3b2d-4c5f-4a67-9c89-2a3b4c5d6e70';
 export const SPLIT_UNLINKED = 'c1af4c3e-5d6f-4b78-8d9a-3b4c5d6e7f81';
 export const SPLIT_OPEN = 'd2b05d4f-6e7a-4c89-9eab-4c5d6e7f8092';
+export const SPLIT_EXCLUDED = 'e4c27e6a-8f9b-4dab-8bcd-5e6f7a8b9c0d';
 
 export async function loadCheckDto(): Promise<(check: Record<string, unknown>) => AnschaffungsnaheCheckDto> {
   const api = (await import(/* @vite-ignore */ resolve(backendSrc, 'api/tax-meanings.ts'))) as { checkDto: (c: unknown) => AnschaffungsnaheCheckDto };
@@ -52,7 +53,8 @@ export function entry(f: TaxFixtures, overrides: Record<string, unknown> = {}): 
 
 /**
  * A check of 2025 not above the threshold and not final: one counted split, an unclassified one, an undetermined one, an
- * unlinked `CAPITALIZED` split (VC-X-138), a WEG cost line with `LINE_SHARE_DIFFERS`, an unjudged line with
+ * unlinked `CAPITALIZED` split (VC-X-138), a deductible split classed `EXCLUDED` with `LATER_DAMAGE` (VC-X-138 Teil 2,
+ * the `excluded` entry with `ANSCHAFFUNGSNAHE_EXCLUDED` the spec names for this fixture), a WEG cost line with `LINE_SHARE_DIFFERS`, an unjudged line with
  * `PREDECESSOR_CLASSIFIED`, a not itemised line, and the pre-warning.
  */
 export function checkDomain(f: TaxFixtures, overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -94,7 +96,17 @@ export function checkDomain(f: TaxFixtures, overrides: Record<string, unknown> =
         flags: [{ code: 'LINE_SHARE_DIFFERS', details: { statementId: STATEMENT, position: 7, derived: f.money('412.47'), printed: f.money('412.50') } }],
       }),
     ],
-    excluded: [],
+    excluded: [
+      entry(f, {
+        sourceId: SPLIT_EXCLUDED,
+        origin: 'CLASSIFICATION',
+        amountUsed: f.money('333.33'),
+        grossAmount: f.money('333.33'),
+        inWindow: null,
+        reason: 'ANSCHAFFUNGSNAHE_EXCLUDED',
+        exclusionReason: 'LATER_DAMAGE',
+      }),
+    ],
     unclassified: [
       entry(f, { sourceId: SPLIT_OPEN, taxCategory: 'UNCLASSIFIED', treatment: null, inWindow: null, amountUsed: f.money('55.55'), beyondSearchRange: false }),
     ],

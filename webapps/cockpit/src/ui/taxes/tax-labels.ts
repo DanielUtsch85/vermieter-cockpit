@@ -49,6 +49,22 @@ export const TREATMENT_CODES: readonly string[] = Object.keys(TREATMENT_TEXTS);
 
 export const treatmentText = (code: string | null): string => (code === null ? 'Nicht eingeordnet' : (TREATMENT_TEXTS[code] ?? code));
 
+/**
+ * VC-X-138 Teil 2 (api/taxation.md §58B Amendment of 2026-12-27; ui-guide §6.11, Go des Projektinhabers, 2026-12-28,
+ * #664 Frage 9): the states of `anschaffungsnaheTreatment` and the reasons of „Zählt nicht“ as §6.11 words them.
+ */
+const ANSCHAFFUNGSNAHE_TREATMENT_TEXTS: Readonly<Record<string, string>> = { COUNTS: 'Zählt', EXCLUDED: 'Zählt nicht', OPEN: 'Offen' };
+export const ANSCHAFFUNGSNAHE_TREATMENT_CODES: readonly string[] = Object.keys(ANSCHAFFUNGSNAHE_TREATMENT_TEXTS);
+export const anschaffungsnaheTreatmentText = (code: string): string => ANSCHAFFUNGSNAHE_TREATMENT_TEXTS[code] ?? code;
+
+const EXCLUSION_REASON_TEXTS: Readonly<Record<string, string>> = {
+  EXTENSION: 'Erweiterung (neue Fläche oder Substanz)',
+  ANNUAL_MAINTENANCE: 'Jährlich übliche Erhaltungsarbeit',
+  LATER_DAMAGE: 'Später entstandener Schaden, beim Erwerb nicht angelegt',
+  NOT_BUILDING_WORK: 'Keine Bauleistung am Gebäude',
+};
+export const exclusionReasonText = (code: string): string => EXCLUSION_REASON_TEXTS[code] ?? code;
+
 /** Rule 4: the four counts of `reviewStates` and an item's `reviewState`. */
 export const REVIEW_STATE_TEXTS: Readonly<Record<string, string>> = {
   SUGGESTED: 'Vorschlag',

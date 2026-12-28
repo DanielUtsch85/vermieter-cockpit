@@ -52,6 +52,8 @@ const CONFLICT_TEXTS: Readonly<Record<string, string>> = {
 
 const UNPROCESSABLE_TEXTS: Readonly<Record<string, string>> = {
   TREATMENT_NOT_ALLOWED: 'Diese Behandlung ist für die Art der Buchung nicht möglich.',
+  // VC-X-138 Teil 2 (§58B Amendment of 2026-12-27, decided question 2): the evidence of „Zählt nicht“ on a deductible expense.
+  EXCLUSION_EVIDENCE_REQUIRED: '„Zählt nicht“ bei einer sofort abziehbaren Ausgabe braucht mindestens einen Beleg.',
 };
 
 /** The text a refusal adds beyond the general one (`ErrorState`), by its code or `reason`. */

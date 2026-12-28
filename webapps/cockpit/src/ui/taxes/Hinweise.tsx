@@ -82,9 +82,23 @@ export function notItemizedLines(flags: readonly { readonly code: string; readon
     });
 }
 
-/** `CAPITALIZED_NOT_LINKED` (VC-X-138), ui-guide §6.11 (Go des Projektinhabers, 2026-12-27, Abend, Punkt 4.1). */
+/**
+ * `CAPITALIZED_NOT_LINKED` (VC-X-138), ui-guide §6.11 in the wording from VC-X-138 Teil 2 on (Go des Projektinhabers,
+ * 2026-12-28, #664 Frage 9; it replaced the text of 2026-12-27, Abend, Punkt 4.1, with the cockpit PR for the field).
+ */
 export const CAPITALIZED_NOT_LINKED_TEXT =
-  'Diese aktivierte Ausgabe im Dreijahresfenster ist nicht mit dem Erwerb verknüpft; DE weiß nicht, ob sie zur 15 %-Grenze zählt, deshalb bleibt die Prüfung offen. Ordnen Sie sie ein: mit dem Erwerb verknüpft (zählt) oder als Erweiterung (zählt nicht); Fragen zum Einzelfall klären Sie mit Ihrer Kanzlei.';
+  'Diese aktivierte Ausgabe im Dreijahresfenster ist noch nicht eingeordnet; DE weiß nicht, ob sie zur 15 %-Grenze zählt, deshalb bleibt die Prüfung offen. Ordnen Sie sie ein: zählt zur Grenze (mit dem Erwerb verknüpft oder in genau einem Fenster) oder zählt nicht, mit Grund; Fragen zum Einzelfall klären Sie mit Ihrer Kanzlei.';
+
+/** `COUNTS_SEVERAL_ACQUISITIONS` (VC-X-138 Teil 2), ui-guide §6.11 (Entscheidung des Projektinhabers, 2026-12-28, Punkt 2). */
+export const COUNTS_SEVERAL_ACQUISITIONS_TEXT =
+  'Diese Ausgabe soll zur 15 %-Grenze zählen, liegt aber im Dreijahresfenster mehrerer Erwerbe dieses Objekts; DE zählt sie nur einmal und weiß nicht, bei welchem Erwerb, deshalb bleibt die Prüfung offen. Verknüpfen Sie die Ausgabe mit dem Erwerb, zu dem sie gehört; Fragen zum Einzelfall klären Sie mit Ihrer Kanzlei.';
+
+/**
+ * `ANSCHAFFUNGSNAHE_EXCLUDED` (VC-X-138 Teil 2), ui-guide §6.11 (Entscheidung des Projektinhabers, 2026-12-28, Punkt 2):
+ * {Grund} is the §6.11 word of the stored reason (`exclusionReason`); a reason the cockpit does not know is shown as sent.
+ */
+export const anschaffungsnaheExcludedText = (reason: string) =>
+  `Diese Ausgabe zählt nach Ihrer Einordnung nicht zur 15 %-Grenze: ${reason}. Die Einordnung können Sie hier ansehen und ändern.`;
 
 export const HAUSGELD_LINE_NOT_ITEMIZED_TEXT =
   'Die Instandhaltungskosten liegen über 15 %, und mindestens eine Position der WEG-Jahresabrechnung nennt keine einzelnen Maßnahmen; eine solche Sammelposition ordnet DE nicht als Herstellungsaufwand ein, deshalb bleibt das Jahr vorläufig. Ist die Position einzeln belegt (zum Beispiel durch eine Aufstellung der Verwaltung), kennzeichnen Sie sie an der Position als einzeln belegt und hinterlegen Sie den Beleg; sonst klären Sie die Behandlung mit Ihrer Kanzlei.';

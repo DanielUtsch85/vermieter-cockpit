@@ -7,9 +7,19 @@ import { json } from '../../api/fetch.test-support';
 import type { AnschaffungsnaheCheckDto } from '../../api/tax-years';
 import { formatMoney } from '../../format/money';
 import { taxCheckPath, taxYearPath } from '../../routing';
-import { ACQUISITION, checkDomain, loadCheckDto, SPLIT_UNLINKED, SPLIT_WINDOW, STATEMENT, STATEMENT_OLD } from '../../taxes/check-fixtures.test-support';
+import {
+  ACQUISITION,
+  checkDomain,
+  entry,
+  loadCheckDto,
+  SPLIT_EXCLUDED,
+  SPLIT_UNLINKED,
+  SPLIT_WINDOW,
+  STATEMENT,
+  STATEMENT_OLD,
+} from '../../taxes/check-fixtures.test-support';
 import { changeFlag, loadTaxFixtures, PROPERTY, view, YEAR, type TaxFixtures, type ViewOptions } from '../../taxes/fixtures.test-support';
-import { CAPITALIZED_NOT_LINKED_TEXT } from './Hinweise';
+import { anschaffungsnaheExcludedText, CAPITALIZED_NOT_LINKED_TEXT, COUNTS_SEVERAL_ACQUISITIONS_TEXT } from './Hinweise';
 import { page, REALM_A } from '../../transactions/fixtures.test-support';
 import { settle } from '../financing/financing.test-support';
 import { HAUSGELD_LINE_NOT_ITEMIZED_TEXT } from './Hinweise';
@@ -141,6 +151,74 @@ describe('the 15 % check (rule 9, tests 1, 2 and 10)', () => {
     expect(within(section('Ergebnis der Prüfung')).getByRole('list', { name: 'Gründe' }).textContent).toContain(CAPITALIZED_NOT_LINKED_TEXT);
     expect(cards[0]?.textContent?.replace(/\u00a0/g, ' ')).toContain(eur('777.77'));
     expect(section('Gezählte Quellen').textContent).not.toContain(SPLIT_UNLINKED.slice(0, 8));
+  });
+
+  it('VC-X-138 Teil 2: the §6.11 text of CAPITALIZED_NOT_LINKED is the one of #664 Frage 9, the earlier one is gone', async () => {
+    await showCheck();
+    expect(CAPITALIZED_NOT_LINKED_TEXT).toContain('ist noch nicht eingeordnet');
+    expect(pageText()).not.toContain('ist nicht mit dem Erwerb verknüpft');
+    expect(pageText()).not.toContain('oder als Erweiterung (zählt nicht)');
+  });
+
+  it('VC-X-138 Teil 2: COUNTS_SEVERAL_ACQUISITIONS under „Unbestimmt“ and as a reason of „Vorläufig“, with its §6.11 text', async () => {
+    const several = entry(f, {
+      sourceId: SPLIT_UNLINKED,
+      treatment: 'CAPITALIZED',
+      origin: 'CLASSIFICATION',
+      amountUsed: f.money('777.77'),
+      reason: 'COUNTS_SEVERAL_ACQUISITIONS',
+    });
+    await showCheck({
+      unlinkedCapitalized: [several],
+      flags: [{ code: 'NOT_FINAL', details: { reasons: ['COUNTS_SEVERAL_ACQUISITIONS'] } }],
+    });
+    const cards = within(section('Unbestimmt'))
+      .getAllByRole('listitem')
+      .filter((li) => li.textContent?.includes(SPLIT_UNLINKED.slice(0, 8)));
+    expect(cards).toHaveLength(1);
+    expect(cards[0]?.textContent).toContain('COUNTS_SEVERAL_ACQUISITIONS');
+    expect(cards[0]?.textContent).toContain(COUNTS_SEVERAL_ACQUISITIONS_TEXT);
+    expect(cards[0]?.textContent).not.toContain('Hinweis von DE');
+    expect(within(section('Ergebnis der Prüfung')).getByRole('list', { name: 'Gründe' }).textContent).toContain(COUNTS_SEVERAL_ACQUISITIONS_TEXT);
+    expect(COUNTS_SEVERAL_ACQUISITIONS_TEXT).toBe(
+      'Diese Ausgabe soll zur 15 %-Grenze zählen, liegt aber im Dreijahresfenster mehrerer Erwerbe dieses Objekts; DE zählt sie nur einmal und weiß nicht, bei welchem Erwerb, deshalb bleibt die Prüfung offen. Verknüpfen Sie die Ausgabe mit dem Erwerb, zu dem sie gehört; Fragen zum Einzelfall klären Sie mit Ihrer Kanzlei.',
+    );
+  });
+
+  it('VC-X-138 Teil 2: a source classed EXCLUDED is under „Nicht gezählt“ with ANSCHAFFUNGSNAHE_EXCLUDED and its reason as {Grund}', async () => {
+    await showCheck();
+    const cards = within(section('Nicht gezählt'))
+      .getAllByRole('listitem')
+      .filter((li) => li.textContent?.includes(SPLIT_EXCLUDED.slice(0, 8)));
+    expect(cards).toHaveLength(1);
+    const text = cards[0]?.textContent ?? '';
+    expect(text).toContain('ANSCHAFFUNGSNAHE_EXCLUDED');
+    expect(text).toContain(
+      'Diese Ausgabe zählt nach Ihrer Einordnung nicht zur 15 %-Grenze: Später entstandener Schaden, beim Erwerb nicht angelegt. Die Einordnung können Sie hier ansehen und ändern.',
+    );
+    expect(text).not.toContain('Hinweis von DE');
+    expect(text.replace(/\u00a0/g, ' ')).toContain(eur('333.33'));
+    expect(section('Gezählte Quellen').textContent).not.toContain(SPLIT_EXCLUDED.slice(0, 8));
+  });
+
+  it('VC-X-138 Teil 2: each of the four reasons gives its §6.11 word; an entry without its reason stays unworded', async () => {
+    const words = {
+      EXTENSION: 'Erweiterung (neue Fläche oder Substanz)',
+      ANNUAL_MAINTENANCE: 'Jährlich übliche Erhaltungsarbeit',
+      LATER_DAMAGE: 'Später entstandener Schaden, beim Erwerb nicht angelegt',
+      NOT_BUILDING_WORK: 'Keine Bauleistung am Gebäude',
+    };
+    const excluded = Object.keys(words).map((exclusionReason, i) =>
+      entry(f, { sourceId: `e4c27e6a-8f9b-4dab-8bcd-5e6f7a8b9c0${i}`, inWindow: null, reason: 'ANSCHAFFUNGSNAHE_EXCLUDED', exclusionReason }),
+    );
+    excluded.push(entry(f, { sourceId: 'e4c27e6a-8f9b-4dab-8bcd-5e6f7a8b9c09', inWindow: null, reason: 'ANSCHAFFUNGSNAHE_EXCLUDED' }));
+    await showCheck({ excluded });
+    const text = section('Nicht gezählt').textContent ?? '';
+    for (const word of Object.values(words)) expect(text).toContain(anschaffungsnaheExcludedText(word));
+    const bare = within(section('Nicht gezählt'))
+      .getAllByRole('listitem')
+      .filter((li) => li.textContent?.includes('e4c27e6a') && li.textContent.includes('Hinweis von DE'));
+    expect(bare).toHaveLength(1);
   });
 
   it('an answer naming another Acquisition is refused, never shown (test 10)', async () => {
