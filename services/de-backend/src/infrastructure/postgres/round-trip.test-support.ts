@@ -11,7 +11,12 @@ import { expect } from 'vitest';
  * - every column holds a value (not NULL) in at least one of the records, so a column the repository forgets to write
  *   is caught (the records together set every column, also the ones only one state fills, e.g. `voided_at`);
  * - every column with a reader equals what the repository read, so a column the repository forgets or swaps when it
- *   reads is caught.
+ *   reads is caught;
+ * - every `jsonb` column equals the value the test expects for it (`StoredRecord.jsonb`, written out in the stored
+ *   form, independent of the repository), and the expected values together give every field inside it a value other
+ *   than `null` at least once:
+ *   so a field inside the JSON that the repository forgets when it writes is caught (the third guard compares only the
+ *   stored with the read value, and a field missing on both sides would pass it).
  * A column the domain object deliberately does not carry (bookkeeping such as `updated_at`) names its reason; it is
  * still checked by the second guard.
  */
@@ -23,6 +28,8 @@ export interface StoredRecord<R> {
   readonly record: R;
   /** The row's key, column by column (compared as text); `{ id }` unless the table has another key. */
   readonly where: Readonly<Record<string, string>>;
+  /** The expected stored value of each `jsonb` column that holds a value in this row (the fourth guard). */
+  readonly jsonb?: Readonly<Record<string, unknown>>;
 }
 
 export const byId = <R extends { readonly id: string }>(record: R): StoredRecord<R> => ({ record, where: { id: record.id } });
@@ -43,7 +50,9 @@ export async function expectRoundTrip<R>(pool: pg.Pool, table: string, map: Colu
   expect(records.length, `${table}: at least one record`).toBeGreaterThan(0);
 
   const written = new Set<string>();
-  for (const { record, where } of records) {
+  const jsonbColumns = [...columns].filter(([, type]) => type === 'jsonb').map(([column]) => column);
+  const expectedPaths = new Map<string, Map<string, boolean>>(jsonbColumns.map((c) => [c, new Map<string, boolean>()]));
+  for (const { record, where, jsonb = {} } of records) {
     const keys = Object.entries(where);
     const condition = keys.map(([column], i) => `"${column}"::text = $${i + 1}`).join(' AND ');
     const { rows } = await pool.query<{ row: Record<string, unknown> }>(
@@ -57,11 +66,46 @@ export async function expectRoundTrip<R>(pool: pg.Pool, table: string, map: Colu
       if (stored !== null && stored !== undefined) written.add(column);
       if (typeof reader === 'function') expectSame(`${table}.${column}`, reader(record), stored);
     }
+    expect(
+      Object.keys(jsonb).filter((c) => !jsonbColumns.includes(c)),
+      `${table}: expected jsonb values only for jsonb columns`,
+    ).toEqual([]);
+    for (const column of jsonbColumns) {
+      const stored = row[column] ?? null;
+      if (stored === null && !(column in jsonb)) continue;
+      expect(column in jsonb, `${table}.${column}: the test gives the expected stored value (fourth guard)`).toBe(true);
+      expect(stored, `${table}.${column}: stored as the test expects (a field forgotten by the write?)`).toEqual(jsonb[column]);
+      fieldPaths(jsonb[column], '', expectedPaths.get(column)!);
+    }
+  }
+  for (const [column, paths] of expectedPaths) {
+    expect(paths.size, `${table}.${column}: some record expects a value`).toBeGreaterThan(0);
+    expect(
+      [...paths].filter(([, hasValue]) => !hasValue).map(([path]) => path),
+      `${table}.${column}: fields the expected values never give a value (other than null)`,
+    ).toEqual([]);
   }
   expect(
     [...columns.keys()].filter((c) => !written.has(c)),
     `${table}: columns no record holds a value in (forgotten by the repository's write?)`,
   ).toEqual([]);
+}
+
+/**
+ * The field paths of a JSON value (array elements share one path, `lines[].closing.amount`), each with whether it holds
+ * a value other than `null` somewhere.
+ */
+function fieldPaths(value: unknown, path: string, into: Map<string, boolean>): void {
+  if (path !== '' && value !== null && typeof value === 'object') into.set(path, true);
+  if (Array.isArray(value)) {
+    for (const element of value) fieldPaths(element, `${path}[]`, into);
+    return;
+  }
+  if (value !== null && typeof value === 'object') {
+    for (const [key, inner] of Object.entries(value as Record<string, unknown>)) fieldPaths(inner, path === '' ? key : `${path}.${key}`, into);
+    return;
+  }
+  into.set(path, (into.get(path) ?? false) || (value !== null && value !== undefined));
 }
 
 /**
