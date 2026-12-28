@@ -17,7 +17,7 @@ it leaves an entry with its old anchor and a link, so `api-design §19` and ever
 | Parties | [`api/party.md`](api/party.md) | §19–§20 |
 | Property references (and MRE discovery) | [`api/property-reference.md`](api/property-reference.md) | §21–§23 |
 | Rental contract references | [`api/rental-contract-reference.md`](api/rental-contract-reference.md) | §24 |
-| Ownership | [`api/ownership.md`](api/ownership.md) | §25–§26, §58Q–§58R |
+| Ownership | [`api/ownership.md`](api/ownership.md) | §25–§26 (with §26.2A), §58Q–§58R |
 | Acquisition | [`api/acquisition.md`](api/acquisition.md) | §27–§28, §58N, §58T |
 | Ledger: financial accounts, transactions, bank import, categories | [`api/ledger.md`](api/ledger.md) | §29–§36 |
 | Rent reconciliation and MRE write-back | [`api/rent-reconciliation.md`](api/rent-reconciliation.md) | §37–§40 |
@@ -662,7 +662,7 @@ Also: [§23.1](api/property-reference.md#231-contract), [§23.2](api/property-re
 <a id="262-ownership-change-vc-2-04-implemented"></a>
 
 **§26. Ownership** – moved to [`api/ownership.md`](api/ownership.md#26-ownership).
-Also: [§26.1](api/ownership.md#261-contract-vc-2-03-implemented-migrations-0018-0019), [§26.2](api/ownership.md#262-ownership-change-vc-2-04-implemented).
+Also: [§26.1](api/ownership.md#261-contract-vc-2-03-implemented-migrations-0018-0019), [§26.2](api/ownership.md#262-ownership-change-vc-2-04-implemented), [§26.2A](api/ownership.md#262a-a-per-row-acquisition-in-the-ownership-change-vc-x-31-decided-no-migration) (VC-X-31, decided).
 
 ---
 
