@@ -1268,11 +1268,12 @@ Counter-checked (13 mutants, each red; listed in §37.15 „As implemented (VC-X
 
 ## 55. Every column written and read (VC-X-145, pre-go-live alternative)
 
-Anweisung des Projektinhabers, 2026-12-26, C6 zu #629: „#629 nach dem Go-live; vorher nur die Alternative: je Tabelle ein Test, der einen Datensatz mit allen Feldern schreibt und liest, niedrig.“ Per table, records are written and read back through the table's repository; `infrastructure/postgres/round-trip.test-support.ts` then checks them against the stored rows with three guards:
+Anweisung des Projektinhabers, 2026-12-26, C6 zu #629: „#629 nach dem Go-live; vorher nur die Alternative: je Tabelle ein Test, der einen Datensatz mit allen Feldern schreibt und liest, niedrig.“ Per table, records are written and read back through the table's repository; `infrastructure/postgres/round-trip.test-support.ts` then checks them against the stored rows with four guards:
 
 - every column of the table, read from `information_schema`, has a reader in the test's map or names why the domain object does not carry it (e.g. `updated_at`), so a new column without a test fails;
 - every column holds a value in at least one of the records, so a column the repository does not write fails;
-- every column with a reader equals what the repository read, so a column read wrongly or not at all fails.
+- every column with a reader equals what the repository read, so a column read wrongly or not at all fails;
+- every `jsonb` column equals the stored value the test writes out for it (`StoredRecord.jsonb`, independent of the repository), and these expected values give every field inside the JSON a value other than `null` at least once, so a field inside the JSON that the repository drops when it writes fails (the third guard alone does not see it: missing on both sides is equal). Every later slice gives each `jsonb` column of its tables such an expected value.
 
 | Slice | Tables | Test |
 |---|---|---|

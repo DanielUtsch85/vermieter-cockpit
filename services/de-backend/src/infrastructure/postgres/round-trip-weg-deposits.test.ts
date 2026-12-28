@@ -47,6 +47,7 @@ const UPDATED_AT = { notRead: 'bookkeeping timestamp of the last write; not part
 const CREATED_BY = { notRead: 'the creating actor; kept for the audit, not part of the domain object' } as const;
 const VOIDED_BY = { notRead: 'the voiding actor; kept for the audit, not part of the domain object' } as const;
 /** jsonb columns are compared with the domain value in its JSON form (Money as `{ amount, currency }`). */
+const stored = (amount: string) => ({ amount, currency: 'EUR' });
 const json = (value: unknown): unknown => JSON.parse(JSON.stringify(value)) as unknown;
 
 function expectOk<T extends { readonly kind: string }, K extends T['kind']>(outcome: T, kind: K): Extract<T, { kind: K }> {
@@ -259,7 +260,28 @@ describe.skipIf(databaseUrl === undefined)('VC-X-145 round trip, slice 2: WEG an
       updated_at: UPDATED_AT,
       version: (p) => p.version,
     };
-    await expectRoundTrip(pool, 'weg_economic_plan', map, [byId(defined(await plans.findPlan(plan.id, REALM), 'plan'))]);
+    // The fourth guard: the stored form of the jsonb column, written out (not taken from the repository).
+    const costLines = [
+      {
+        position: 1,
+        description: 'Hausmeister',
+        allocationKey: 'Miteigentumsanteile',
+        totalAmount: stored('14400.00'),
+        unitShare: stored('1800.00'),
+        group: 'RECOVERABLE',
+      },
+      {
+        position: 2,
+        description: 'Verwaltung',
+        allocationKey: 'Einheit',
+        totalAmount: stored('11040.00'),
+        unitShare: stored('1380.00'),
+        group: 'NON_RECOVERABLE',
+      },
+    ];
+    await expectRoundTrip(pool, 'weg_economic_plan', map, [
+      { ...byId(defined(await plans.findPlan(plan.id, REALM), 'plan')), jsonb: { cost_lines: costLines } },
+    ]);
   });
 
   describe('Jahresabrechnung', () => {
@@ -394,7 +416,39 @@ describe.skipIf(databaseUrl === undefined)('VC-X-145 round trip, slice 2: WEG an
         updated_at: UPDATED_AT,
         version: (s) => s.version,
       };
-      await expectRoundTrip(pool, 'weg_annual_statement', map, records.map(byId));
+      // The fourth guard: the stored form of the jsonb column, written out (not taken from the repository).
+      const reserve = {
+        source: 'ANNUAL_STATEMENT',
+        lines: [
+          {
+            position: 1,
+            description: 'Erhaltungsrücklage',
+            kind: 'CONTRIBUTION',
+            opening: stored('10000.00'),
+            addition: stored('4800.00'),
+            withdrawal: null,
+            closing: stored('14800.00'),
+          },
+          {
+            position: 2,
+            description: 'Entnahme Dach',
+            kind: 'WITHDRAWAL',
+            opening: null,
+            addition: null,
+            withdrawal: stored('500.00'),
+            closing: null,
+            date: '2025-09-15',
+          },
+        ],
+        unitShareOpening: stored('125.50'),
+        unitShareClosing: stored('179.45'),
+      };
+      await expectRoundTrip(
+        pool,
+        'weg_annual_statement',
+        map,
+        records.map((s) => ({ ...byId(s), jsonb: { reserve } })),
+      );
     });
 
     it('weg_statement_cost_line: the lines of the statements, with and without allocation figures, set every column', async () => {
@@ -492,7 +546,16 @@ describe.skipIf(databaseUrl === undefined)('VC-X-145 round trip, slice 2: WEG an
       updated_at: UPDATED_AT,
       version: (a) => a.version,
     };
-    await expectRoundTrip(pool, 'weg_special_assessment', map, [await read(withUses.id), await read(voided.id)]);
+    // The fourth guard: the stored form of the jsonb columns, written out (not taken from the repository).
+    const instalments = [
+      { position: 1, dueDate: '2026-03-01', amount: stored('225.90') },
+      { position: 2, dueDate: '2026-06-01', amount: stored('225.90') },
+    ];
+    const uses = [{ position: 1, date: '2026-08-01', description: 'Dachdecker', unitShare: stored('400.00') }];
+    await expectRoundTrip(pool, 'weg_special_assessment', map, [
+      { ...(await read(withUses.id)), jsonb: { instalments, uses } },
+      { ...(await read(voided.id)), jsonb: { instalments, uses: [] } },
+    ]);
   });
 
   it('security_deposit: a closed deposit on a deposit account and a voided one together set every column', async () => {

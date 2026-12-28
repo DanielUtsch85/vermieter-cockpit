@@ -179,7 +179,11 @@ describe.skipIf(databaseUrl === undefined)('VC-X-145 round trip, slice 1: master
       updated_at: UPDATED_AT,
       version: (r) => r.version,
     };
-    await expectRoundTrip(pool, 'property_reference', map, [byId(defined(await references.findById(reference.id, REALM), 'property reference'))]);
+    // The fourth guard: the stored form of the jsonb column, written out (not taken from the repository).
+    const cachedAddress = { street1: 'Rundlaufweg 1', zipCode: '10115', city: 'Berlin' };
+    await expectRoundTrip(pool, 'property_reference', map, [
+      { ...byId(defined(await references.findById(reference.id, REALM), 'property reference')), jsonb: { cached_address: cachedAddress } },
+    ]);
   });
 
   it('rental_contract_reference: due days with evidence, notes and sources set every column', async () => {
@@ -213,7 +217,16 @@ describe.skipIf(databaseUrl === undefined)('VC-X-145 round trip, slice 1: master
       version: (r) => r.version,
     };
     await expectRoundTrip(pool, 'rental_contract_reference', map, [
-      byId(defined(await references.findReference(created.id, REALM), 'rental contract reference')),
+      {
+        ...byId(defined(await references.findReference(created.id, REALM), 'rental contract reference')),
+        // The fourth guard: the stored form of the jsonb column, written out (not taken from the repository).
+        jsonb: {
+          rent_due_days: [
+            { validFrom: '2025-01-01', day: 3, evidenceReference: 'Mietvertrag § 4 Abs. 1' },
+            { validFrom: '2026-07-01', day: 5 },
+          ],
+        },
+      },
     ]);
   });
 
