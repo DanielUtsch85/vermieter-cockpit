@@ -17,11 +17,19 @@ import { expect } from 'vitest';
  *   than `null` at least once (an expected `null` states that the row stores NULL and gives no field a value):
  *   so a field inside the JSON that the repository forgets when it writes is caught (the third guard compares only the
  *   stored with the read value, and a field missing on both sides would pass it).
+ * - (the fifth guard) every column equals the value the test wrote into it (`StoredRecord.expected`, written out from
+ *   the test's input in the stored form, independent of the repository), unless the repository sets the column itself
+ *   (a generated key, a timestamp, the version, a transaction id) and the table's `repositorySet` names the reason; a
+ *   `jsonb` column is covered by the fourth guard. Every column is either expected in every record or named there, so
+ *   no column skips it silently: a column the repository writes wrongly (a wrong value other than NULL, two columns
+ *   swapped) is caught, which the third guard cannot see, since the repository reads the wrong value back as stored.
  * A column the domain object deliberately does not carry (bookkeeping such as `updated_at`) names its reason; it is
- * still checked by the second guard.
+ * still checked by the second guard (and the fifth, unless the repository sets it).
  */
 export type ColumnReader<R> = ((record: R) => unknown) | { readonly notRead: string };
 export type ColumnMap<R> = Readonly<Record<string, ColumnReader<R>>>;
+/** The columns the repository sets itself rather than from the test's input, each with the reason (the fifth guard). */
+export type RepositorySet = Readonly<Record<string, string>>;
 
 /** A record as the repository read it, and the stored row it came from. */
 export interface StoredRecord<R> {
@@ -33,9 +41,24 @@ export interface StoredRecord<R> {
    * that the row stores NULL in a nullable `jsonb` column (optional: a NULL without an entry is accepted too).
    */
   readonly jsonb?: Readonly<Record<string, unknown>>;
+  /**
+   * The fifth guard: the value the test wrote into each column, in the stored form (a date as `YYYY-MM-DD`, an amount
+   * as its decimal text, a moment as a Date), taken from the test's input and not from the repository; every column
+   * that is neither `jsonb` nor named in the table's `repositorySet` has an entry (`null` where the row stores NULL).
+   */
+  readonly expected: Readonly<Record<string, unknown>>;
+  /**
+   * Columns of this one row that the test did not write through a repository (a legacy row inserted by SQL as a
+   * fixture), each with the reason; the fifth guard skips them in this row only. Use rarely.
+   */
+  readonly notWrittenHere?: Readonly<Record<string, string>>;
 }
 
-export const byId = <R extends { readonly id: string }>(record: R): StoredRecord<R> => ({ record, where: { id: record.id } });
+export const byId = <R extends { readonly id: string }>(record: R, expected: Readonly<Record<string, unknown>>): StoredRecord<R> => ({
+  record,
+  where: { id: record.id },
+  expected,
+});
 
 /** The columns of `table` in the current schema, with their `data_type`. */
 export async function tableColumns(pool: pg.Pool, table: string): Promise<ReadonlyMap<string, string>> {
@@ -46,16 +69,27 @@ export async function tableColumns(pool: pg.Pool, table: string): Promise<Readon
   return new Map(rows.map((r) => [r.column_name, r.data_type]));
 }
 
-export async function expectRoundTrip<R>(pool: pg.Pool, table: string, map: ColumnMap<R>, records: readonly StoredRecord<R>[]): Promise<void> {
+export async function expectRoundTrip<R>(
+  pool: pg.Pool,
+  table: string,
+  map: ColumnMap<R>,
+  records: readonly StoredRecord<R>[],
+  repositorySet: RepositorySet,
+): Promise<void> {
   const columns = await tableColumns(pool, table);
   expect(columns.size, `${table}: the table exists`).toBeGreaterThan(0);
   expect(Object.keys(map).sort(), `${table}: every column has a reader (or the reason it is not read)`).toEqual([...columns.keys()].sort());
   expect(records.length, `${table}: at least one record`).toBeGreaterThan(0);
+  expect(
+    Object.keys(repositorySet).filter((c) => !columns.has(c) || columns.get(c) === 'jsonb'),
+    `${table}: repositorySet names only columns of the table that are not jsonb`,
+  ).toEqual([]);
+  const writtenByTest = [...columns].filter(([c, type]) => type !== 'jsonb' && !(c in repositorySet)).map(([c]) => c);
 
   const written = new Set<string>();
   const jsonbColumns = [...columns].filter(([, type]) => type === 'jsonb').map(([column]) => column);
   const expectedPaths = new Map<string, Map<string, boolean>>(jsonbColumns.map((c) => [c, new Map<string, boolean>()]));
-  for (const { record, where, jsonb = {} } of records) {
+  for (const { record, where, jsonb = {}, expected, notWrittenHere = {} } of records) {
     const keys = Object.entries(where);
     const condition = keys.map(([column], i) => `"${column}"::text = $${i + 1}`).join(' AND ');
     const { rows } = await pool.query<{ row: Record<string, unknown> }>(
@@ -64,6 +98,22 @@ export async function expectRoundTrip<R>(pool: pg.Pool, table: string, map: Colu
     );
     expect(rows, `${table}: exactly one row where ${JSON.stringify(where)}`).toHaveLength(1);
     const row = rows[0]!.row;
+    // The fifth guard: every column the test wrote holds what it wrote.
+    const checked = writtenByTest.filter((c) => !(c in notWrittenHere));
+    expect(
+      Object.keys(expected).filter((c) => !checked.includes(c)),
+      `${table}: expected values only for columns the test writes (not jsonb, not in repositorySet or notWrittenHere)`,
+    ).toEqual([]);
+    expect(
+      Object.keys(notWrittenHere).filter((c) => !writtenByTest.includes(c)),
+      `${table}: notWrittenHere names only columns the fifth guard would check`,
+    ).toEqual([]);
+    expect(
+      checked.filter((c) => !(c in expected)),
+      `${table} ${JSON.stringify(where)}: columns with neither an expected value nor a reason in repositorySet (fifth guard)`,
+    ).toEqual([]);
+    for (const column of checked)
+      expectSame(`${table}.${column} ${JSON.stringify(where)}: stored as the test wrote it (fifth guard)`, expected[column], row[column]);
     for (const [column, reader] of Object.entries(map)) {
       const stored = row[column];
       if (stored !== null && stored !== undefined) written.add(column);
