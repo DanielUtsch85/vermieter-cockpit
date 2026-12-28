@@ -558,6 +558,59 @@ Where each point went: point 1 to `freigabe-afa-erfassung.md` ("How a stage is r
 there and backlog VC-X-154 and VC-X-155; point 3, the rounding check, reported to the owner on 2026-12-28 (a
 deviation; spec VC-X-150); point 6 to `api/depreciation.md` §59G "Note of 2026-12-28" and backlog VC-X-152; point 7 to
 backlog VC-X-158; point 8 to backlog VC-X-156; point 9 to VC-X-151 (spec); point 10 to backlog VC-X-157; point 11 to
-`api/financing.md` §58V "Note of 2026-12-28"; point 12 to backlog VC-X-153 and `beratungsfragen.md` §17. Before the
-go-live only the documentation pull request that files this round merges (the owner's instruction of 2026-12-28: „Bis
-zum Go-live nur dieser Doku-PR.“).
+`api/financing.md` §58V "Note of 2026-12-28"; point 12 to backlog VC-X-153 and `beratungsfragen.md` §17. The owner's
+instruction of the morning that only this documentation pull request merges before the go-live („Bis zum Go-live nur
+dieser Doku-PR.“) was lifted the same day, and the evening decision changes the order (points 1 and 3, see
+[below](#the-order-of-the-work-the-go-live-date-and-the-freeze-evening-of-2026-12-28)).
+
+### The order of the work, the go-live date and the freeze (evening of 2026-12-28)
+
+During the day the owner first lifted the restriction „Bis zum Go-live nur dieser Doku-PR“ in the chat: „Ich habe mich unentschieden, wir können vor dem Go Live schon weiter arbeiten!“; on Dependabot #675 and #676 (asked whether the date 2027-01-01 still held): „Nein auch hier können wir jeder Zeit weiter machen“ (both merged the same day). In the evening he recorded the decision below. It supersedes the go-live date of the decision of the morning (point 4 of the go-live decision, `freigabe-afa-erfassung.md`) and the timing words „nach dem Go-live“ of the H1–H8 decision above (its point 1); the H1–H8 decision itself is quoted unchanged above.
+
+> **Entscheidung des Projektinhabers, 2026-12-28, abends: Go-live-Termin aufgehoben, Arbeit ohne Einschränkung**
+>
+> 1. Der Go-live am 03.01.2027 entfällt; ein neues Datum nenne ich später. Die Regel „bis zum Starttag nur Tests, Dokumente, Dependabot“ ist aufgehoben. Alle Entscheidungen mit „nach dem Go-live“ gelten ab sofort, in der jeweils genannten Reihenfolge.
+> 2. §58F-Freeze: Er gilt erst mit dem Protokolleintrag des Projektinhabers am Starttag, nicht seit #680. Kleiner Doku-PR: den Satz in freigabe-afa-erfassung.md und betrieb.md §9.6.4 entsprechend; die Hashes in der Vorlage werden am Starttag auf den dann gültigen Stand gesetzt. Bis dahin bleiben Regeländerungen in place mit ausdrücklichem Pin-Wechsel zulässig.
+> 3. Reihenfolge der freigegebenen Arbeit:
+>    a) Doku-PRs: Steuerrecherche 28.12. (Ablage, Abgleich, beratungsfragen, Prüfliste), Punkt 2 oben.
+>    b) AfA aus der Entscheidung von heute: Punkt 3 (Rundungsprüfung, ggf. Korrektur mit Pin), Punkt 2 (vierte Aussage §59I), Punkt 9 (DE_AFA_BUILDING_LINEAR@1, Pin), Punkt 4 (Eintragsblatt, Spec), Punkt 8 (§59F Teilung am Fristbeginn, Spec), Punkt 10 (§82b Teilverkauf, Spec).
+>    c) VC-X-31 Code-PR (§26.2A) nach Merge von #682.
+>    d) Refactorings: #623 Schritt 2, #625 Schritt 2, #627, #629.
+>    e) Dependabot #675/#676 ab 01.01.2027 (4-Tage-Regel bleibt).
+> 4. Weiter vorbehalten: #624 (VC-X-142), Rest von #626 (VC-X-143, §59B-Grenze), AfA-Stufen, DEPRECIATION_RECORDING_ENABLED.
+> 5. Hourly check: Stand aktualisieren; #281 nicht anfassen.
+
+Point 2 is carried out in `freigabe-afa-erfassung.md` ("Go-live der ersten produktiven Installation") and `betrieb.md` §9.6.4. Point 3 b fixes the order of the AfA specs VC-X-150 (point 3), VC-X-154 (point 2), VC-X-151 (point 9), VC-X-155 (point 4), VC-X-156 (point 8) and VC-X-157 (point 10). Dependabot #675 and #676 (point 3 e) were already merged earlier that day on the chat line quoted above.
+
+### The spec pull requests #683 and #684 (VC-X-150, VC-X-151)
+
+> **Entscheidung des Projektinhabers, 2026-12-28**
+>
+> == #684 (VC-X-151, H5-Vermerk in DE_AFA_BUILDING_LINEAR@1) ==
+> 1. Pin-Wechsel ja, wie entschieden; die Bestätigung gehört in die Regelversion, die bei Stufe 1 einfriert.
+> 2. Vermerk am Ende der Quellenangabe, wie am 18.12.; kein neuer Parameter, @2-Pin bleibt.
+> 3. Gekürzte Prüfsumme (946b0d5e…fb28), wie die Vermerke davor; der volle Wert steht im abgelegten Dokument und im Abgleich.
+>
+> == #683 (VC-X-150, Jahresbetrag der Restwertverteilung) ==
+> 1. Wechseljahr mit k < 12 Monaten: wie vorgeschlagen, round(R_i × k ÷ N).
+> 2. Anteil nach S gemindert: wie vorgeschlagen, Regel 5 mit gewichteten Monaten, Rest im letzten gehaltenen Jahr.
+> 3. Je Eigentümeranteil runden, Komponente als Summe: wie vorgeschlagen.
+> 4. Abweichung: den alten Wert CUMULATIVE_HALF_UP aus dem Typ entfernen; Tests mit alten Zahlen werden umgeschrieben. Vor dem Einfrieren soll der Regeltyp nur Werte tragen, die produktiv gelten.
+> 5. Abweichung: die feste Jahresregel gilt auch für die nachträglichen Kosten über die Restnutzungsdauer (§59G Frage 8), weil sie zum selben L laufen. Das entspricht der Rechnung der Kanzlei zu H2 (33.000 € → 1.692,31 € je volles Jahr, Gesamtbetrag 14.075,29 €, Rest 7.037,57 € in 2049). Die anderen kumulativen Rundungen (Bandjahre) bleiben.
+> Start-Go für den Code-PR mit dem Merge der Spec; Pins von @1 und @2 ausdrücklich, vorher und nachher im Kommentar, Beispiel des Projektinhabers als Test zum Cent.
+
+Recorded in `api/depreciation.md` §59I (VC-X-150) and §59A (VC-X-151).
+
+### The spec pull request #682 (VC-X-31, §26.2A)
+
+> **Entscheidung des Projektinhabers, 2026-12-28, #682 (VC-X-31, §26.2A)**
+>
+> 1. null auf einer Zeile überschreibt die Vorgabe: wie vorgeschlagen.
+> 2. Mehrere Erwerbe je Änderung: wie vorgeschlagen, geprüft und gesperrt in id-Reihenfolge.
+> 3. Cockpit: wie vorgeschlagen, Backend und Vertrag zuerst; „Verkäufer behält einen Teil“ im Bereich „Erwerbe“ als eigener Spec-PR mit ui-guide-Text für mein Go.
+> 4. Wann: wie vorgeschlagen, Spec jetzt, Code nach dem Go-live. Start-Go für den Code-PR hiermit, ab 04.01.2027, nach Merge der Spec.
+> Die Punkte 5 bis 7 nach Vollmacht sind in Ordnung.
+>
+> #281: Nein, nichts ergänzen. Die vier Lücken aus #680 habe ich am 28.12. um 10:51 UTC selbst geschlossen (Kästchen 1–4, Punkt 5 mit Bedingungen und Freeze, Punkt 6 mit update.sh, Prüfungen und Darlehensvergleich, Stand-Absatz und Kommentar). Falls die stündliche Prüfung den alten Stand hält: Issue neu lesen.
+
+The same day the owner corrected point 4 in the chat: „Bei 4 hab ich mich vertan, dass geht auch jetzt schon“: the code pull request of VC-X-31 may be built now; its start go holds from the merge of the spec. Recorded in `api/ownership.md` §26.2A.
