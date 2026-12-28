@@ -90,8 +90,7 @@ describe.skipIf(databaseUrl === undefined)('capitalised Loan interest in the AfA
       const building2 = await api.building(p2, [w2.acquisitionId]);
       const bank = await api.party('Bank Beispiel (synthetisch)');
       // VC-X-146 (§58D Amendment of 2026-12-27): C, P2's owner, is a borrower too (before: A and B only), so each part
-      // goes to the owners as the AfA components' owner parts do; with A and B alone P2's capitalised part would go to
-      // NOT_OWNED and §59E's check would find LOAN_INTEREST_CAPITALIZED_NOT_IN_BASIS until VC-X-148.
+      // goes to the owners; the borrower variants of VC-X-148 follow the example of 2028 below.
       const loanId = (await post('/loans', { lenderPartyId: bank, borrowerPartyIds: [a, b, c], principalOriginal: eur('80000.00'), startDate: '2026-07-01' }))
         .loanId;
       const set = await post(`/loans/${loanId}/allocations`, {
@@ -257,6 +256,41 @@ describe.skipIf(databaseUrl === undefined)('capitalised Loan interest in the AfA
         // §59F: SUBSEQUENT_COST_START_TO_VERIFY is withdrawn (Prüfbericht Frage 5 confirmed the rule).
         expect(codes(v.review.open)).not.toContain('SUBSEQUENT_COST_START_TO_VERIFY');
       }
+
+      // VC-X-148 (§59E "Amendment of 2026-12-28"): the owners' parts of the AfA components follow the borrowers among the
+      // owners, as the view's item does (VC-X-146). Borrowers A, B and D (D owns nothing): P1 unchanged (A and B both
+      // borrowers); P2's owner C is none, so P2's parts go to NOT_OWNED with CAPITALIZED_ITEM_NOT_OWNED on the component,
+      // and the view's item carries LOAN_BORROWER_NOT_OWNER for D beside it; the view and the component agree, so
+      // LOAN_INTEREST_CAPITALIZED_NOT_IN_BASIS does not stand (before VC-X-148: BASIS_MISMATCH).
+      const d = await api.party('Ehepartnerin D (synthetisch)');
+      const borrowersVersion = async (borrowerPartyIds: readonly string[]) => {
+        const version = (await get(`/loans/${loanId}`)).version as number;
+        await post(`/loans/${loanId}/amend`, { borrowerPartyIds }, 200, { headers: { 'if-match': `"${version}"` } });
+      };
+      const ownersOf = (s: Json, split: string) => componentOf(s, split).owners.map((o: Json) => [o.ownerPartyId, o.basis.amount]);
+      await borrowersVersion([a, b, d]);
+      expect(ownersOf(await schedule(building1, 'from=2028&to=2028'), s1 as string)).toEqual([
+        [a, '180.00'],
+        [b, '120.00'],
+      ]);
+      const notOwnedP2 = componentOf(await schedule(building2, 'from=2028&to=2028'), s1 as string);
+      expect(ownersOf(await schedule(building2, 'from=2028&to=2028'), s1 as string)).toEqual([]);
+      expect(notOwnedP2.flags.find((f: Json) => f.code === 'CAPITALIZED_ITEM_NOT_OWNED')?.details).toMatchObject({ notOwnedBasis: eur('200.00') });
+      const p2Borrowers = await view(p2, 2028);
+      const p2Item = p2Borrowers.capitalized.items.find((i: Json) => i.sourceId === s1);
+      expect([notInBasis(p2Borrowers, s1 as string), p2Item.flags.find((f: Json) => f.code === 'LOAN_BORROWER_NOT_OWNER')?.details]).toEqual([
+        undefined,
+        { loanId, borrowersNotOwners: [d] },
+      ]);
+      // Borrower A alone (a borrower amend, edge case 8): A receives P1's whole part, B nothing; the view agrees.
+      await borrowersVersion([a]);
+      expect(ownersOf(await schedule(building1, 'from=2028&to=2028'), s1 as string)).toEqual([[a, '300.00']]);
+      expect(notInBasis(await view(p1, 2028), s1 as string)).toBeUndefined();
+      // Realm B reads no schedule of the building.
+      expect((await call('GET', `/depreciation-assets/${building1}/schedule?from=2028&to=2028`, undefined, { realm: REALM_B })).status).toBe(404);
+      // Back to A, B and C: every part as in the example above.
+      await borrowersVersion([a, b, c]);
+      expect(figures(await schedule(building2, 'from=2028&to=2028'), s1 as string)).toEqual(['200.00', '4.00', '4.00']);
 
       // The variant: R naming P1 only. The amend resets the review (RECORD_NOT_CONFIRMED everywhere); confirmed again, P1's
       // items are sources and P2's are not (PROPERTY_NOT_NAMED), P2's building without them.

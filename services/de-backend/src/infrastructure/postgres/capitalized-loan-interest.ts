@@ -4,6 +4,7 @@ import { loanInterestOf, type CapitalizedSourceInput, type RuleRegistry, type Ta
 import type { BusinessDate } from '../../shared/index.js';
 import { interestFactsIn, type InterestSplitRef } from './construction-period-reads.js';
 import { setsOfLoans } from './loan-allocation-repository.js';
+import { loanBorrowersOf } from './loan-review-reads.js';
 import { loanPeriodFactsOf, periodOfSplit } from './loan-interest-periods.js';
 import type { Database } from './schema.js';
 import { countingSplits, factsQuery, meaningsOf, toRead } from './tax-source-facts.js';
@@ -75,6 +76,9 @@ export async function capitalizedLoanInterestOf(
     mreRealmId,
     splits.map(({ row, pair }) => refOf(pair.meaning, row.loan_id)),
   );
+  // VC-X-148 (§59E "Amendment of 2026-12-28", rule 2): the Loans' borrowers (§41.1) in the same snapshot, so the owners'
+  // parts follow them as the view's `capitalized` item does.
+  const borrowers = await loanBorrowersOf(trx, mreRealmId, [...new Set(rows.map((r) => r.loan_id as string))].sort());
   return cases.flatMap((c, i): CapitalizedSourceInput[] => {
     if (c.kind !== 'ATTRIBUTED') return [];
     const { pair } = splits[i] as (typeof splits)[number];
@@ -83,7 +87,12 @@ export async function capitalizedLoanInterestOf(
         meaning: pair.meaning,
         anschaffungsnaheAcquisitionId: pair.classification?.anschaffungsnaheAcquisitionId ?? null,
         // §58L open question 9: a period over several sets carries no single set (SEVERAL_ALLOCATION_SETS).
-        loan: { loanId: c.split.loanId, set: c.sets.length === 1 ? (c.sets[0] ?? null) : null, propertyCents: c.propertyCents },
+        loan: {
+          loanId: c.split.loanId,
+          set: c.sets.length === 1 ? (c.sets[0] ?? null) : null,
+          propertyCents: c.propertyCents,
+          ...(borrowers.has(c.split.loanId) ? { borrowerPartyIds: borrowers.get(c.split.loanId) as readonly string[] } : {}),
+        },
         interest: facts.get(pair.meaning.sourceId) ?? null,
       },
     ];
