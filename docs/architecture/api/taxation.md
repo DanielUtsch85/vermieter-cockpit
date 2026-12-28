@@ -1140,6 +1140,16 @@ The cockpit PR for the field (`webapps/cockpit/src/ui/taxes/`; the pin moves to 
 - **The 15 % check** (`AnschaffungsnaheCheck.tsx`): an `excluded` entry with `ANSCHAFFUNGSNAHE_EXCLUDED` shows the code and the §6.11 text with the word of its `exclusionReason` as {Grund} (without `exclusionReason` the code unworded); `COUNTS_SEVERAL_ACQUISITIONS` under „Unbestimmt“ and as a reason of „Vorläufig“ shows its §6.11 text; `CAPITALIZED_NOT_LINKED` now shows the text of #664 Frage 9 (it replaces the earlier text with this PR, as §6.11 says).
 - Tests: `steuern-check.test.tsx` (the three texts, the four reasons, an entry without its reason) and `steuern-commands.test.tsx` (the values and reasons offered, the required reason and evidence, the body, the carried evidence, the dropped value, the `422`); the fixture `check-fixtures.test-support.ts` gains the `excluded` entry with `ANSCHAFFUNGSNAHE_EXCLUDED` (`LATER_DAMAGE`) named above.
 
+##### Decided (Entscheidung des Projektinhabers, 2026-12-28, Punkt 2)
+
+The owner's go for the two §6.11 texts, verbatim (point 2 of the decision of 2026-12-28):
+
+> 2. ui-guide §6.11, Go für zwei Texte (Cockpit-PR zum Feld anschaffungsnaheTreatment; dieser PR braucht kein weiteres Start-Go):
+> - COUNTS_SEVERAL_ACQUISITIONS (Grund eines Eintrags unter „Unbestimmt“ und Grund für „vorläufig“): „Diese Ausgabe soll zur 15 %-Grenze zählen, liegt aber im Dreijahresfenster mehrerer Erwerbe dieses Objekts; DE zählt sie nur einmal und weiß nicht, bei welchem Erwerb, deshalb bleibt die Prüfung offen. Verknüpfen Sie die Ausgabe mit dem Erwerb, zu dem sie gehört; Fragen zum Einzelfall klären Sie mit Ihrer Kanzlei.“
+> - ANSCHAFFUNGSNAHE_EXCLUDED (Information, an einem Eintrag unter „Nicht gezählt“): „Diese Ausgabe zählt nach Ihrer Einordnung nicht zur 15 %-Grenze: {Grund}. Die Einordnung können Sie hier ansehen und ändern.“ {Grund} aus den vier Begriffen vom 28.12.
+
+The two lines of `ui-guide.md` §6.11 carry these texts word for word; the cockpit shows them as given, with {Grund} from the four reason words of 28.12. No further start go was needed for this PR.
+
 ##### Decided under standing authorization (nach Vollmacht des Projektinhabers, AGENTS.md §33A, 2026-12-28; cockpit PR)
 
 - **`ANNUAL_MAINTENANCE` is not offered in the cockpit:** rule 4 allows it only with `annuallyRecurring: true`, which the cockpit does not offer (a classification with it is API-only, question 5). Alternative: offer `annuallyRecurring` in the form together with the reason (a new cockpit field beyond this PR). Reversible; no stored data.

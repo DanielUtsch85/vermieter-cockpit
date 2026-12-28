@@ -373,6 +373,48 @@ describe('„Neu einordnen“ (rule 7, question 5; test 6)', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('„Zählt nicht“ bei einer sofort abziehbaren Ausgabe braucht mindestens einen Beleg.');
   });
 
+  it('VC-X-138 Teil 2: the field is never offered on a WEG statement cost line, also with WEG_SPENDING (rule 2; review K2)', async () => {
+    const current = classification(f, { sourceType: 'WEG_STATEMENT_COST_LINE', sourcePosition: 1, taxCategory: 'WEG_SPENDING', treatment: 'CAPITALIZED' });
+    const area = await show(
+      {
+        [`GET ${ONE}`]: repeat(3, () => json(200, current, { etag: `"${current.version}"` })),
+        [HISTORY]: repeat(3, () => json(200, { items: [current] })),
+      },
+      { repair: { classificationId: CLASSIFICATION, origin: 'CLASSIFICATION', sourceType: 'WEG_STATEMENT_COST_LINE', sourcePosition: 1 } },
+    );
+    expect(area).toBeTruthy();
+    click('Einordnen', repairCard());
+    await screen.findByRole('list', { name: 'Verlauf der Einordnung' });
+    await settle();
+    click('Neu einordnen', repairCard());
+    const panel = within(repairCard());
+    expect(panel.getByLabelText<HTMLSelectElement>('Behandlung').value).toBe('CAPITALIZED');
+    expect(panel.queryByLabelText('Einordnung zur 15 %-Prüfung')).toBeNull();
+  });
+
+  it.each([
+    ['COUNTS', 'Zählt'],
+    ['OPEN', 'Offen'],
+  ])('VC-X-138 Teil 2: after „Zählt nicht“ with a reason, %s is sent without reason or evidence (review K2)', async (value, word) => {
+    const { calls } = await openRepair(classification(f), { [create]: [() => json(201, classification(f))] });
+    const panel = within(repairCard());
+    click('Neu einordnen', repairCard());
+    fireEvent.change(panel.getByLabelText('Behandlung'), { target: { value: 'CAPITALIZED' } });
+    fireEvent.change(panel.getByLabelText('Einordnung zur 15 %-Prüfung'), { target: { value: 'EXCLUDED' } });
+    fireEvent.change(panel.getByLabelText('Grund für „Zählt nicht“'), { target: { value: 'EXTENSION' } });
+    fireEvent.change(panel.getByLabelText('Einordnung zur 15 %-Prüfung'), { target: { value } });
+    click('Weiter');
+    const dialog = screen.getByRole('dialog', { name: 'Posten neu einordnen?' });
+    expect(dialog.textContent).toContain(`15 %-Prüfung: ${word}`);
+    expect(dialog.textContent).not.toContain('Erweiterung');
+    click('Ja, neu einordnen', dialog);
+    await waitFor(() => expect(posts(calls, '/tax-classifications')).toHaveLength(1));
+    const body = JSON.parse(posts(calls, '/tax-classifications')[0]?.body ?? '') as Record<string, unknown>;
+    expect(body).toMatchObject({ treatment: 'CAPITALIZED', anschaffungsnaheTreatment: value });
+    expect(body).not.toHaveProperty('anschaffungsnaheExclusionReason');
+    expect(body).not.toHaveProperty('sourceReferences');
+  });
+
   it('VC-X-138 Teil 2: the field is not offered on a line outside the Erhaltung lines', async () => {
     await openRepair(classification(f, { taxCategory: 'OTHER_EXPENSE' }));
     click('Neu einordnen', repairCard());
