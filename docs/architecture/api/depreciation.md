@@ -3503,6 +3503,7 @@ The owner in chat on 2026-12-19:
 
 # 59I. The Switch to a Shorter Useful Life at the Stichtag, Not Before the First Open Year (VC-X-102, implemented: migration 0080)
 
+**Amended by VC-X-150: specified and decided 2026-12-28** (the yearly amount of the residual spread fixed per year with the remainder in the last year; Entscheidung des Projektinhabers, 2026-12-28, Punkt 3; "Amendment: the yearly amount of the residual spread" at the end of this section). **Amended by VC-X-111: specified and decided 2026-12-20, implemented (migration 0084)** (open questions 1–6 decided by the owner, all as proposed; the release confirms the three values `S`, `R_i` and `L`; "Amendment: the release confirms the three values" at the end of this section, with its "As implemented (VC-X-111)"). **Status:** specified and decided (VC-X-102; Entscheidung des Projektinhabers, 2026-12-15: all seven open questions as proposed, with two additions to 1 and 6; "Decided" at the end of this section); **implemented (VC-X-102, migration 0080; deviations in "As implemented (VC-X-102)" at the end of this section)**. It re-presents §59G open question 2 as the owner asked on 2026-12-15 (below) and replaces the January rule of §59G "The reading" case 2 and of "As implemented (VC-X-41 Part 2)" 1 and 2. **Stage 3 stays locked** („Stufe 3 bleibt gesperrt“): a late evidence stays a stage-3 criterion (§60A), and nothing here enables recording (`DEPRECIATION_RECORDING_ENABLED` stays `false`, §60) or ticks the release protocol (`docs/development/freigabe-afa-erfassung.md`). **Migration 0080:** `first_open_year` on the shorter-life entry, `shorter_life_first_open_year` and `shorter_life_evidence_date` on the stored version component, and 0061's guard relaxed for a late document ("As implemented (VC-X-102)" 6, 8, 9).
 **Amended by VC-X-155: specified 2026-12-28, open questions pending** (a read-only entry sheet per late entry; "Amendment: a read-only entry sheet per late entry" at the end of this section). **Amended by VC-X-111: specified and decided 2026-12-20, implemented (migration 0084)** (open questions 1–6 decided by the owner, all as proposed; the release confirms the three values `S`, `R_i` and `L`; "Amendment: the release confirms the three values" at the end of this section, with its "As implemented (VC-X-111)"). **Status:** specified and decided (VC-X-102; Entscheidung des Projektinhabers, 2026-12-15: all seven open questions as proposed, with two additions to 1 and 6; "Decided" at the end of this section); **implemented (VC-X-102, migration 0080; deviations in "As implemented (VC-X-102)" at the end of this section)**. It re-presents §59G open question 2 as the owner asked on 2026-12-15 (below) and replaces the January rule of §59G "The reading" case 2 and of "As implemented (VC-X-41 Part 2)" 1 and 2. **Stage 3 stays locked** („Stufe 3 bleibt gesperrt“): a late evidence stays a stage-3 criterion (§60A), and nothing here enables recording (`DEPRECIATION_RECORDING_ENABLED` stays `false`, §60) or ticks the release protocol (`docs/development/freigabe-afa-erfassung.md`). **Migration 0080:** `first_open_year` on the shorter-life entry, `shorter_life_first_open_year` and `shorter_life_evidence_date` on the stored version component, and 0061's guard relaxed for a late document ("As implemented (VC-X-102)" 6, 8, 9).
 
 **What it amends:** §59G "The reading" case 2 (the switch month `S` and the last month `L`), §59G "Part 2" (the residual value per owner, the declared AfA's year, the later costs' `S`), §59G "Reasons, flags and the response" (one release item, one reason), the parameter `shorterUsefulLife.evidenceYearCounts` and `lateEvidenceRelease` of `DE_AFA_BUILDING_LINEAR@1` and `@2`, and §59 (one field of the entry).
@@ -3807,103 +3808,122 @@ Code pull request after the owner's go of 2026-12-20 („Go für den Code-PR zu 
 
 **Tests:** `domains/depreciation/release-values.test.ts` (the block for `O` = 2023, 2025, 2026, two owners 3/5 and 2/5, `firstOpenYear` missing, `S > L`, `FROM_START`; the text; the comparison per part, by a cent, a month of `S` or `L`, a part missing or extra; edge cases 4 and 7; `nextEntry`; `CONFIRMED_VALUES` and `VALUES_CHANGED`; the version inputs and their fingerprint), `depreciation-release-values.e2e.test.ts` (through HTTP: the block before the release, `404` from another Realm first, `400` and `422` writing nothing, the values stored per part, kept by an unchanged amend and compared if sent, `VALUES_CHANGED` after a changed completion year, released again, dropped with a lower state), `infrastructure/postgres/shorter-life-released-values-schema.test.ts` (every CHECK, key and guard of 0084 with its counter-check, `down` refused, `up` after `down`), the frozen-rules counter-check, and the existing §59G/§59I tests extended by `CONFIRMED_VALUES` and by releases that send the shown values (`depreciation-shorter-life.e2e.test.ts`, `depreciation-schedule-version-repository.test.ts`). **Mutations 1–9** were each applied alone and each turned at least one of these tests red. The schema test also found a gap in the first draft of the months CHECK (a switch month without a last month passed, because a `NULL` comparison does not fail a CHECK); 0084 names both months explicitly.
 
-### Amendment: a read-only entry sheet per late entry (VC-X-155, specified: no migration proposed)
+8. **PDF.** **Proposal:** Markdown only; a PDF later only if the Kanzlei asks for it. **Alternative:** a PDF now, which needs a renderer: a new runtime dependency (reserved: scope) or the MRE document service (reserved: MRE).
 
-**Status:** specified on 2026-12-28, **open questions 1–8 pending** (below, for the owner). No code yet. The project owner gave the go for this specification with point 4 of his decision of 2026-12-28 on the tax research H1–H8 ("The decided basis" below); a code pull request starts after its open questions are decided and this specification is merged. Backlog VC-X-155. A prerequisite of stage 3 (`docs/development/freigabe-afa-erfassung.md`, stage 3). **Stage 3 stays locked**, `DEPRECIATION_RECORDING_ENABLED` stays `false` (§60); nothing here records, releases or ticks anything.
+**What it amends:** §59G "Part 2" (the spread of `R_i` from `S` through `L`, the yearly amounts and the example), §59G open question 8 (the later costs over the remaining useful life to the same `L`), this section's yearly figures from `S`, and the parameter `shorterUsefulLife` of `DE_AFA_BUILDING_LINEAR@1` and `@2` (a new key, in place before the first enablement, with an explicit pin change).
 
-**What it amends:** §59I "Amendment: the release confirms the three values" (VC-X-111): the schedule's block `shorterUsefulLifeRelease` gains a reference to the sheet (rule 7), and a new read-only route serves the sheet (rule 1). **Unchanged guarantees:** no calculation changes (`S`, `R_i`, `L`, every yearly figure come from §59I as amended by VC-X-150, spec #683); no rule parameter changes, so **no pinned hash moves** (`frozen-rules.test.ts`); no stored fact changes; the release (`confirmedRelease`, `RELEASE_VALUES_DIFFER`, `SHORTER_USEFUL_LIFE_RELEASE_VALUES_CHANGED`) works as today unless open question 6 is decided for a stored sheet checksum; Realm isolation as on every depreciation route (`404` from another Realm first). The cockpit gets no AfA screen by this amendment (the AfA UI is the owner's, `docs/development/ui-guide.md`, row „AfA-Oberflächen“: open).
-
-**Related specifications in flight:** VC-X-150 (spec #683, the yearly amount and the rounding: fixed annual amount, the remainder in the last year), VC-X-154 (spec #687, the release also confirms the prognosis for the switch year), VC-X-151 (spec #684, `DE_AFA_BUILDING_LINEAR@1`). The sheet shows the values as those amendments define them; it computes nothing of its own.
 
 #### The decided basis (verbatim)
 
-Entscheidung des Projektinhabers, 2026-12-28, zur Steuerrecherche AfA vom 28.12.2026 (H1–H8), point 4:
+Entscheidung des Projektinhabers, 2026-12-28, zur Steuerrecherche AfA vom 28.12.2026 (H1–H8), Punkt 3:
 
-> 4. H1b, Eintragsblatt: Spec für ein lesendes Blatt je §59I-Eintrag mit den Angaben aus H1b (Objekt, Eigentümer, Erwerb, Basis; je Vorjahr erklärte und anerkannte AfA mit Belegverweis; erstes offenes Jahr mit Grund; Gutachten mit Stichtag, Ersteller, Qualifikation, Methode; S, R, L, Monatszahl, Jahres- und Schlussbetrag, Rundung, Versionsstand, Prüfsumme des Blatts). Voraussetzung von Stufe 3; Eintrag in freigabe-afa-erfassung.md. Spec nach dem Go-live, Go hiermit.
+> 3. H1a, Rundung: prüfen, ob DE den Jahresbetrag als round(R × 12 ÷ Monate) bildet und den Rest im letzten Jahr ausgleicht (23 × 12.382,98 + 6.191,46 = 291.000,00). Rundet DE je Monat (1.031,91 × 12 = 12.382,92), ist das eine Abweichung: Spec-Satz und Korrektur in place mit ausdrücklichem Pin-Wechsel, vor Stufe 1. Ergebnis mir melden.
 
-and point 1 of the same decision, which fixes the form of the confirmation the sheet serves:
+From the same decision, „Freigabestufen“: „Stufe 1: Punkt 3 und 9 vor der ersten Einschaltung. Kein Pin wandert durch dieses Dokument; die Pins wandern mit den PRs zu 3 und 9.“ And „Reihenfolge“: „Start-Gos für die Code-PRs zu 3, 9 und 10 hiermit nach Merge der jeweiligen Spec“.
 
-> 1. H1c, Form für Stufe 3: Die Bestätigung je Eintrag braucht für einen produktiven Eintrag eine schriftliche Erklärung der Kanzlei (E-Mail genügt), nicht die mündliche Form. freigabe-afa-erfassung.md, Zeile „Bestätigung §59G Fragen 2 und 11“, entsprechend; die Vorlage aus H1c wird der Freigabetext von §59I. Die mündliche Form zum Dokument mit Prüfsumme bleibt für Recherchedokumente.
+#### The check (the result reported to the owner on 2026-12-28)
 
-The go-live date the words „nach dem Go-live“ refer to was cancelled by the owner's decision of the evening of 2026-12-28 („Alle Entscheidungen mit „nach dem Go-live“ gelten ab sofort, in der jeweils genannten Reihenfolge.“); this specification is written now in that order. The research answer H1b itself (`docs/germany/steuerrecherche-2026-12-28.md`, „H1b · Genügen Blatt, Gutachten und Bescheide?“, answered „Einzelfall“; filed by docs PR #686) lists the facts and documents point 4 condenses; the H1c template names „Eintragsblatt [Version, SHA-256]“.
+DE forms neither the decided pattern nor a monthly rounding: it rounds **cumulatively**. For `R` = 291,000.00 over `L − S + 1` = 282 months from a January `S`, DE shows 20 years of 12,382.98, 3 years of 12,382.97 and 6,191.49 in the last year (sum 291,000.00); the decided pattern is 23 × 12,382.98 and 6,191.46. Three years are 0.01 lower, the last year 0.03 higher. By point 3 that is a deviation from the decided pattern, so the correction follows in place with an explicit pin change, before stage 1.
 
-#### As the code stands (main `05e5eea`)
+#### As the code stands (main `b41193f`; paths relative to `services/de-backend/src/domains/depreciation/`)
 
-Paths relative to `services/de-backend/src/`.
+- `purchase-work.ts` (the component's months, about line 421): from `S` each month carries the exact fraction `(1 − U) / (L − S + 1)`; nothing is rounded.
+- `purchase-tenure.ts` `accumulateMonths` (about lines 160–200): per owner part, from `S` the cumulative starts from the rounded amount shown at `S − 1` (`shown / b`) and adds `f(m) · (b − shown) / (b · (L − S + 1))` each month, `f` the held fraction.
+- `purchase-component.ts` (about lines 104 and 174): a year's amount is `round(b · C(year)) − round(b · C(year − 1))`, half-up to the cent; the component sums its owners' parts.
+- `rules/de-afa-building-linear.ts`: `rounding: { unit: 'CENT', mode: 'HALF_UP', method: 'CUMULATIVE_PER_OWNER_PART' }`; `shorterUsefulLife.residualValue: 'CARRIED_FORWARD_ROUNDED'`; both shared by `@1` and `@2`.
+- Read the same way, and unaffected by this amendment because they look at the years before `S` or at `R_i` only: `residual-value.ts` `shownCumulativeCents` (lines 30–34, the declared-AfA comparison through `year(S) − 1`) and `release-values.ts` `residualOf` (about line 72, `R_i`). `year-parts.ts` `splitBasis` (line 72) splits a §59F year part's basis and is not the spread; it stays.
+- The test support `schedule-residual.test-support.ts` (`spreadYears`, about line 86) recomputes the cumulative formula independently and is checked against the plan in `schedule-residual-owners.test.ts`.
+- `infrastructure/hashing/frozen-rules.test.ts` lines 75–76: `DE_AFA_BUILDING_LINEAR@1` `b2bdf332…2da9`, `@2` `50f1f848…aa5b`.
 
-- **What an entry holds** (`domains/depreciation/asset.ts`, `ShorterUsefulLife`): `acquisitionId`, `usefulLifeYears`, the evidence (`source` free text, `date` the document's date, `documentReference`, `valuationDate` the Stichtag), `reviewState`, `advisorPartyId`, `releaseNote`, `declaredAfa` (per owner **one cumulative amount through `YE − 1`** with an `evidenceReference`, `api/depreciation-asset-dto.ts`: `partyId`, `throughYear`, `amount`, `evidenceReference`), `firstOpenYear` (the year only, no reason), and since VC-X-111 the released values. **Not held as separate facts:** the author and the qualification of the expert opinion and its method (only as part of `source` if the user wrote them there), the declared AfA **per year**, the recognised and a corrected AfA, the reason for the first open year, the start of letting.
-- **What the schedule shows** (`GET /depreciation-assets/{assetId}/schedule`): per purchase component with a late entry the block `shorterUsefulLifeRelease` (§59I VC-X-111 rule 1: `switchMonth`, `lastMonth`, `firstOpenYear`, `valuationDate`, `residualValues` per part, `text`, `state`), the yearly amounts per owner, the rule versions applied and the component's purchase basis (§59A).
-- **Downloads that exist:** the JSON export of a PropertyReference (`api/exports.ts`, `GET /property-references/{id}/export.json`: `Content-Disposition: attachment`, `Cache-Control: no-store`, a generated-at header and a format header) and the transactions CSV. **No document generator in the DE backend:** DE renders no PDF today; the operational stack's own document service belongs to MRE and is not used by DE (and stays so: a new dependency on it is MRE scope, §33A.2).
-- **The cockpit** has no AfA screen; no release dialog exists.
+#### The rule (decided)
 
-#### The rule (proposal)
+Per owner part `i` with residual value `R_i` at `S` and `N = L − S + 1` months:
 
-1. **The route.** `GET /depreciation-assets/{assetId}/shorter-life-entries/{acquisitionId}/entry-sheet.md` (open question 1) returns the sheet of that asset's late entry for that Acquisition as **`text/markdown; charset=utf-8`**, `Content-Disposition: attachment; filename="eintragsblatt-{assetId}-{acquisitionId}.md"`, `Cache-Control: no-store`, and the header **`X-Entry-Sheet-SHA256`** with the SHA-256 (lower-case hex) of exactly the bytes of the body. Read-only, idempotent, no body, no `Idempotency-Key`. `404 NOT_FOUND` for an asset of another Realm (first) or an unknown asset; `404 NOT_FOUND` (`details: { acquisitionId }`) when the asset has no shorter-life entry for that Acquisition; `422 ENTRY_SHEET_NOT_APPLICABLE` (`details: { acquisitionId, reason }`) when the entry is not a late entry (`FROM_START`, no block) — the sheet exists only where §59I needs a release with `firstOpenYear`.
-2. **Deterministic.** The body contains **no generation time** and nothing that changes without a change of a fact or a rule: the same facts, rule versions and code give the same bytes and the same checksum (open question 2). Its "Stand" is the schedule's own identity: the `calculationVersion`, the rule versions applied (`DE_AFA_BUILDING_LINEAR@n` with its `ruleVersionHash`) and the sheet's format version `entry-sheet; version=1`. A changed fact gives a different checksum; this is what makes „Prüfsumme des unveränderten Eintragsblatts“ (H1b) testable by the Kanzlei with any SHA-256 tool.
-3. **Content, in this order** (German, headings fixed; the wording of fixed texts is open question 4):
-   1. **Kopf:** „Eintragsblatt §59I“, format version, `calculationVersion`, rule versions with hashes; the sentence „DE rechnet und zeigt; DE prüft weder Fristen noch Gutachten. Das Blatt ist keine Steuerberatung.“
-   2. **Objekt und Erwerb:** the PropertyReference's display name (cached, non-authoritative, as the schedule shows it), the Acquisition (its id, contract date, economic transfer date, acquired share), the start month of the AfA `F`, the owners with their parts (`partKey`, the share, the name as DE holds the Party, or „nicht zugeordnet“).
-   3. **Basis:** the building basis of the purchase component as §59A computes it (purchase price share for the building after the land/building allocation, the share of acquisition costs, later capitalised costs where §59G adds them), each with the amount and where it comes from (allocation method, the source the allocation names).
-   4. **Vorjahre (bis {S − 1}):** per owner DE's declared AfA through `YE − 1` with its `evidenceReference`, DE's own computed AfA for the same years and the difference (`DECLARED_AFA_DIFFERS` named if open). Rows DE does not hold are printed as such, not invented (rule 4).
-   5. **Erstes offenes Jahr:** `firstOpenYear` and „Grund: {Angabe der Freigabe}“ (rule 4).
-   6. **Gutachten:** Stichtag (`valuationDate`), document date, `source`, `documentReference`; author, qualification and method as rule 4 says.
-   7. **Werte:** `S` (month), `R_i` per part, `L` (month, inclusive), the number of months `L − S + 1`, the yearly amount per part and the final year's amount per part, as §59I as amended by VC-X-150 computes them; the rounding stated in words („Jahresbetrag = round(R_i × 12 ÷ N), Wechseljahr anteilig, Rest im letzten Jahr“, as decided there); the switch year and, once VC-X-154 is decided, its prognosis line.
-   8. **Freigabe:** the state of the block (`NOT_RELEASED`, `RELEASED`, `VALUES_CHANGED`) and, when released, the stored values and the release note; the H1c template with the values DE knows filled in and the rest left as `[…]` (open question 5).
-   9. **Beizufügen:** a fixed list of the documents H1b names that DE does not hold (Anlagen V, AfA-Verzeichnisse, Bescheide und Feststellungsbescheide, Abweichungserläuterungen, das Gutachten selbst).
-4. **What DE does not hold stays visible as missing.** For each fact of H1b that DE has no field for (per-year declared, recognised and corrected AfA; the reason for the first open year; the author, qualification and method of the expert opinion; the start of letting), the sheet prints „in DE nicht erfasst; mit der Erklärung der Kanzlei beizufügen“. **No new entry fields and no migration** in this amendment (open question 3); the sheet reads what DE has.
-5. **Per owner and part,** as §59I computes; a part with `R_i` 0.00 is listed with 0.00 (VC-X-111 edge case 1).
-6. **Amounts and months** as the release text formats them (VC-X-111 rule 2: „273.000,00 €“, „Juli 2024“); dates as `TT.MM.JJJJ`. The Markdown is plain (headings, lists, one table per owner); no HTML, no links, no images.
-7. **The schedule points to the sheet.** The block `shorterUsefulLifeRelease` gains `entrySheet: { path, sha256, version }` (`path` the route of rule 1, `sha256` the checksum the route would return now). Additive; a client that ignores it is unaffected.
-8. **Personal data.** The sheet carries the user's own data: owner names, the property's display name, amounts, document references. It is produced on request, not stored, not logged (the route logs as every route does: method, path, status, no body), and leaves DE only when the user downloads and sends it. Whether this is acceptable, and whether names should be replaced by part keys, is **reserved (data protection)**: open question 7.
-9. **Not a PDF.** DE renders the sheet as Markdown; a PDF needs a generator DE does not have (open question 8).
+1. **The fixed yearly amount** (fixed by point 3): `A_i = round(R_i × 12 ÷ N)`, half-up to the cent. A full year between the switch year and the last year shows `A_i`.
+2. **The remainder in the last year** (fixed by point 3): the year of `L` shows `R_i` less the sum of the amounts of the years from `year(S)` before it, so the series sums to `R_i` exactly. With the owner's figures: 23 × 12,382.98 + 6,191.46 = 291,000.00.
+3. **A switch year with fewer than 12 months from `S`** (open question 1, as proposed): `round(R_i × k ÷ N)`, `k` the months of that year from `S`; the months of that year before `S` keep the band rate and their cumulative rounding as today.
+4. **A switch year that is also the last year** (`year(S) = year(L)`): the year shows `R_i`, as rule 2 says.
+5. **An owner part not held in full in a month from `S`** (a share reduced after `S`; open question 2, as proposed): the part's amounts follow rules 1–4 with each month weighted by its held fraction `f(m)`: a year shows `round(R_i × Σ f(m) ÷ N)` over its months, and the part's last year with months held takes the remainder to `round(R_i × Σ f(m) ÷ N)` over all months from `S` through `L`. A part held in full keeps `Σ f = N`, so rules 1–4 apply unchanged; the sold fraction's residual stays with the seller (P8-D8), as today.
+6. **Per owner part, then summed** (open question 3, as proposed): the component's year is the sum of its owners' amounts, as today; DE never rounds the component and splits it afterwards.
+7. **The parameter** (open question 4, differing): `shorterUsefulLife.spreadAmounts: 'FIXED_YEARLY_REMAINDER_IN_LAST_YEAR'` in both `@1` and `@2` (they share `shorterUsefulLife`). The type carries only this value: the old value `CUMULATIVE_HALF_UP` is removed, not kept for a test registry, and the tests that use the old figures are rewritten („Vor dem Einfrieren soll der Regeltyp nur Werte tragen, die produktiv gelten.“).
+8. **The later costs over the remaining useful life** (open question 5, differing): rules 1–6 apply also to a later cost spread to the same `L` (§59G open question 8, `subsequentCostRate.shorterLife: 'REMAINING_USEFUL_LIFE'`; today `item-part.ts` `spreadRate`, about line 362), because it runs to the same `L`. Per owner part `K_i` of the cost from its start month `T`, with `N_K = L − T + 1`: the fixed yearly amount `round(K_i × 12 ÷ N_K)`, a first year with `k` months `round(K_i × k ÷ N_K)`, the remainder in the year of `L`. The year shows the sum of the residual's amount and each cost's amount; each spread is rounded on its own. The band years and every other cumulative rounding stay as they are.
 
-#### Edge cases (proposal)
+#### Edge cases (decided with the rule)
 
-1. **`firstOpenYear` missing:** the sheet is served; `S`, `R_i` and the yearly amounts read „nicht bestimmbar: erstes offenes Jahr fehlt“; `L` is shown (it does not depend on `O`).
-2. **`S > L`** (`SHORTER_USEFUL_LIFE_ENDED_BEFORE_OPEN_YEAR`): the sheet is served and says that no residual value is left to distribute; no yearly amounts.
-3. **The schedule refuses for another reason** (`SCHEDULE_NOT_COMPLETE` with a reason before §59I, e.g. a missing allocation): `422 ENTRY_SHEET_NOT_APPLICABLE` with `reason` the schedule's first reason; no partial sheet.
-4. **A released entry whose values moved** (`SHORTER_USEFUL_LIFE_RELEASE_VALUES_CHANGED`): the sheet shows both the stored and the computed values, marked, and a new checksum.
-5. **Several late entries on one asset** (one per Acquisition): one sheet each; the route names the Acquisition.
-6. **A part not owned** (`NOT_OWNED`): not reached on a purchase (VC-X-111 "As implemented" 4); if a separate asset ever has one, it reads „nicht zugeordnet“.
-7. **A Party without a name** or a PropertyReference without cached display data: printed as its id.
+1. `R_i` = 0.00: every year from `S` shows 0.00.
+2. `S > L` (the remaining life ended before the first open year): no spread, `REMAINING_USEFUL_LIFE_ENDED` as today.
+3. `N` a multiple of 12 and `R_i × 12 ÷ N` exact: the fixed and the cumulative pattern agree; the last year equals `A_i`.
+4. `A_i × (years before the last)` larger than `R_i` (possible only when rule 3's first year rounds up and `N` is short): the last year shows the remainder, which can then be lower than `A_i`. A negative remainder is not computed silently: the code PR adds a guard that turns it into a failing invariant (a test names the case).
+5. A part sold in full before `L`: its last year with a held month takes the remainder of rule 5; nothing after it.
+6. Several owners with residual values that are not whole multiples: each part rounds on its own; the component's yearly sum may differ by a cent between years, as today.
 
-#### Effect on existing clients and tests
+#### Example (synthetic; the owner's figures)
 
-Additive: a new route and one new field in the schedule's block. No existing answer changes. `api-inventory.md` gains the route (`yarn api:inventory`); `architecture.test.ts`, `error-answers-unchanged` and `express-behaviour-unchanged` (ADDED lists) and `phase-4-acceptance` (Realm B probe) are extended as for every new route.
+- **January `S`**, `R` = 291,000.00, `N` = 282 (23.5 years): `A` = round(291,000.00 × 12 ÷ 282) = round(12,382.978…) = 12,382.98. Years 1–23: 12,382.98; year 24 (6 months): 291,000.00 − 284,808.54 = 6,191.46. Today: 20 × 12,382.98, 3 × 12,382.97, 6,191.49.
+- **July `S`**, same `R` and `N`: the switch year has 6 months from `S`: round(291,000.00 × 6 ÷ 282) = 6,191.49 (rule 3); 22 full years of 12,382.98; the last year (12 months) 291,000.00 − 6,191.49 − 272,425.56 = 12,382.95.
+- **Later cost (the Kanzlei's figures for H2, `docs/germany/steuerrecherche-2026-12-28.md` H2a):** the January example (`S` 2026-01, `L` 2049-06) with a cost of 33,000.00 held in full from 2030-01: `N_K` = 234, its fixed amount round(33,000.00 × 12 ÷ 234) = 1,692.31. Each full year 2030–2048 shows 12,382.98 + 1,692.31 = 14,075.29; 2049 shows 6,191.46 + 846.11 = 7,037.57 (= 274,468.08 − 19 × 14,075.29, the Kanzlei's remainder).
+- **§59G's example** (A 136,080.00 and B 90,720.00 over 396 months from 2027-01): A shows 4,123.64 each year through 2058 and 4,123.52 in 2059 (today: 4,123.64 and 4,123.63 alternating); B 2,749.09 each year through 2058 and 2,749.12 in 2059 (today: 2,749.09 with 2,749.10 in 2032, 2043 and 2054). §59G's example text is updated with the code PR.
+
+#### Effect on existing data, clients and tests
+
+- **Migration: none.**
+- **Responses:** the same fields; the amounts of years from `S` of a late-evidence purchase, and of its later costs to the same `L`, change by cents, and the last year takes the remainder.
+- **Tests:** the §59G/§59I figures from `S` and of the later costs to `L` move and are rewritten explicitly in the code PR; no test keeps the old figures through a test registry (open question 4). `schedule-residual.test-support.ts` `spreadYears` gets the new formula, independently written.
+- **Rule freeze:** the AfA rules freeze only at the first enablement of recording, so this is the in-place change point 3 decided, with the hash before and after in the comment above the pins; the Phase-7 freeze of §58F does not concern `DE_AFA_*`.
 
 #### Tests the implementation needs
 
-1. The sheet of the owner's synthetic H1 example (291,000.00 over 282 months from January 2026, `L` June 2049, the yearly amounts of VC-X-150) byte for byte against a stored expected file, and its checksum.
-2. Determinism: two requests give the same bytes and checksum; a changed fact (the declared AfA, the release note, the Stichtag, the allocation) changes both.
-3. The header equals SHA-256 of the body; `entrySheet.sha256` of the schedule equals it.
-4. Two owners (3/5 and 2/5) and a part with 0.00; `firstOpenYear` missing; `S > L`; a released entry; `VALUES_CHANGED`.
-5. Every „in DE nicht erfasst“ line of rule 4 present; nothing invented.
-6. `404` from another Realm before any other answer; `404` without an entry; `422 ENTRY_SHEET_NOT_APPLICABLE` for `FROM_START` and for a refused schedule.
-7. `Cache-Control: no-store`, `Content-Disposition`, `Content-Type`.
-8. The frozen-rules test unchanged (no pin moves).
+1. The owner's January example to the cent (rules 1, 2: 23 × 12,382.98 + 6,191.46), the July example (rule 3), and the Kanzlei's H2 example to the cent (rule 8: 1,692.31; 14,075.29 in each full year 2030–2048; 7,037.57 in 2049).
+2. `year(S) = year(L)` (rule 4); `R_i` = 0.00; `S > L` unchanged.
+3. Two owners 3/5 and 2/5 with residual values that are not multiples of the months: each part's series sums to its `R_i`, the component to the sum (rule 6).
+4. A share reduced after `S` (rule 5), and a part sold in full before `L` (edge case 5).
+5. The declared-AfA comparison and the released values unchanged (the existing `release-values.test.ts` and `DECLARED_AFA_DIFFERS` tests stay green unedited).
+6. §59G's example with the new figures; the version recomputation (`version-compute.ts`) reproduces the new figures.
+7. A later cost starting mid-year (rule 8 with rule 3), and a later cost of two owners.
+8. `frozen-rules.test.ts`: the pins of `@1` and `@2` changed explicitly, the hash before and after in the comment above them, and a counter-check that changing `spreadAmounts` moves the hash.
 
 #### Mutations (each alone must turn a test red)
 
-1. A generation time in the body. 2. The checksum over the JSON instead of the body bytes. 3. One owner's part dropped. 4. `L` printed exclusive. 5. A missing fact printed as empty instead of „in DE nicht erfasst“. 6. The Realm check after the entry lookup. 7. The yearly amount from the cumulative rounding instead of VC-X-150's.
-
-#### Migration
-
-**None** under the proposals (the sheet reads stored facts and computes nothing new). Open questions 3 and 6, if decided for new fields or a stored checksum, each need one (the next free number at implementation) and an additive column; no existing row changes.
+1. The old cumulative difference instead of the fixed amount.
+2. The remainder in the first year instead of the last.
+3. A monthly rounding (`round(R_i ÷ N) × 12`).
+4. Rounding half-down or truncating.
+5. The component rounded once and split to the owners.
+6. `spreadAmounts` left out of the hashed parameters.
+7. The later costs kept on the cumulative rounding (rule 8).
+8. A cost's amount rounded together with the residual's (one rounding of the sum) instead of each on its own.
 
 #### Release note
 
-„Für jeden späten Nachweis einer kürzeren Nutzungsdauer (§59I) kann DE ein Eintragsblatt als Datei ausgeben, mit Prüfsumme, zur Bestätigung durch die Kanzlei. Es rechnet nichts Neues und schaltet nichts frei.“
+The yearly AfA after a switch to a shorter useful life (§ 7 Abs. 4 S. 2 EStG, from the switch month) is now a fixed yearly amount with the rounding difference in the last year, as confirmed; the same holds for later costs spread over the remaining useful life; the amounts change by a few cents. Recording stays disabled.
 
-#### Open questions
+#### Open questions (decided 2026-12-28)
 
-1. **The route.** **Proposal:** `GET /depreciation-assets/{assetId}/shorter-life-entries/{acquisitionId}/entry-sheet.md`, a download like the JSON export. **Alternatives:** (a) a field `entrySheet` with the Markdown inside the schedule's block (no new route, but the schedule grows and the checksum is over a JSON string, not a file); (b) a JSON route with the structured content and the text, the client saving the file (two forms to keep equal).
-2. **Determinism, no generation time.** **Proposal:** as rule 2, so the checksum names a state, not a moment. **Alternative:** a generation time in the body (each download a new checksum; the Kanzlei's statement then names one download).
-3. **Facts DE does not hold** (per-year declared, recognised and corrected AfA; reason for the first open year; author, qualification, method; start of letting). **Proposal:** printed as „in DE nicht erfasst; beizufügen“, no new fields, no migration; the documents travel with the sheet. **Alternatives:** (a) new optional fields on the entry (`firstOpenYearReason`, `evidence.author`, `evidence.qualification`, `evidence.method`) with a migration; (b) the declared AfA per year instead of cumulative (a contract change of §59G Part 2 and a migration). Both are reserved (tax content of the entry; a migration).
-4. **The fixed German texts** of the sheet (headings, the disclaimer of 3.1, the lines of rule 4 and edge cases 1–2). **Proposal:** as written above. **Alternative:** the owner's own wording. They are texts of an output, not of the cockpit; if the owner wants them in `ui-guide.md`, that is a change of `ui-guide.md` and reserved for the owner.
-5. **The H1c template on the sheet.** **Proposal:** printed with the values DE knows filled in (object, owners, acquisition, switch year, `S`, `R_i`, `L`, the sheet's version; the checksum cannot be inside the file it covers, so the line reads „Eintragsblatt [Version {v}, SHA-256 siehe Begleitangabe]“) and the rest left as `[…]` for the Kanzlei. **Alternative:** no template on the sheet; the template stays in `freigabe-afa-erfassung.md` only.
+1. **A switch year with fewer than 12 months from `S`.** *Proposal:* `round(R_i × k ÷ N)`. *Alternative:* `round(A_i × k ÷ 12)` (the fixed yearly amount pro rata); the two differ by at most a cent and the last year absorbs it either way.
+2. **A share reduced after `S`.** *Proposal:* rule 5, each month weighted by the held fraction, the remainder in the part's last year with a held month. *Alternative:* keep the cumulative rounding for such a part only (a part not held in full stays as today); or, as at `S` (`SHARE_REDUCED_BEFORE_SWITCH`), `SHORTER_USEFUL_LIFE_RESIDUAL_NOT_SUPPORTED` for the years after the reduction.
+3. **Per owner part.** *Proposal:* round each owner's part, the component is the sum (as today). *Alternative:* round the component's `R` and split it to the owners by their shares, the last owner taking the cent difference.
+4. **The old value in the type.** *Proposal:* keep `'CUMULATIVE_HALF_UP'` as a second value for a test registry only, the productive `@1` and `@2` take the new one. *Alternative:* remove it; tests that rely on the old figures are rewritten.
+5. **Only the residual spread.** *Proposal:* only the spread of `R_i` from `S` (the case point 3 names). *Alternative:* the same fixed-yearly rule also for the later costs over the remaining useful life (§59G open question 8), which spread to the same `L`.
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-28)
+
+> 1. Wechseljahr mit k < 12 Monaten: wie vorgeschlagen, round(R_i × k ÷ N).
+> 2. Anteil nach S gemindert: wie vorgeschlagen, Regel 5 mit gewichteten Monaten, Rest im letzten gehaltenen Jahr.
+> 3. Je Eigentümeranteil runden, Komponente als Summe: wie vorgeschlagen.
+> 4. Abweichung: den alten Wert CUMULATIVE_HALF_UP aus dem Typ entfernen; Tests mit alten Zahlen werden umgeschrieben. Vor dem Einfrieren soll der Regeltyp nur Werte tragen, die produktiv gelten.
+> 5. Abweichung: die feste Jahresregel gilt auch für die nachträglichen Kosten über die Restnutzungsdauer (§59G Frage 8), weil sie zum selben L laufen. Das entspricht der Rechnung der Kanzlei zu H2 (33.000 € → 1.692,31 € je volles Jahr, Gesamtbetrag 14.075,29 €, Rest 7.037,57 € in 2049). Die anderen kumulativen Rundungen (Bandjahre) bleiben.
+> Start-Go für den Code-PR mit dem Merge der Spec; Pins von @1 und @2 ausdrücklich, vorher und nachher im Kommentar, Beispiel des Projektinhabers als Test zum Cent.
+
+- **1–3: as proposed** (rules 3, 5 and 6).
+- **4: differing.** The old value `CUMULATIVE_HALF_UP` is removed from the type; the tests with the old figures are rewritten (rule 7).
+- **5: differing.** The fixed yearly rule also covers the later costs over the remaining useful life (§59G open question 8), because they run to the same `L`; the band years' cumulative rounding stays (rule 8, with the Kanzlei's H2 example).
+- **Code PR:** start go with the merge of this spec. The pins of `DE_AFA_BUILDING_LINEAR@1` and `@2` change explicitly, the hash before and after in the comment; the owner's example is a test to the cent.
 6. **Binding the release to the sheet.** **Proposal:** not in this amendment: the release keeps confirming the values (VC-X-111), and the release note names the sheet's checksum by text. **Alternative:** `confirmedRelease` gains `entrySheetSha256`, compared with the current checksum and stored (a migration; a moved fact then also ends the release by the checksum).
-7. **Personal data on the sheet (reserved: data protection).** **Proposal:** names of owners and the property's display name on the sheet, since the Kanzlei needs them and the user sends the sheet; not stored, not logged. **Alternatives:** (a) part keys and ids only, names added by the user; (b) a query switch `?names=false`.
-8. **PDF.** **Proposal:** Markdown only; a PDF later only if the Kanzlei asks for it. **Alternative:** a PDF now, which needs a renderer: a new runtime dependency (reserved: scope) or the MRE document service (reserved: MRE).
+- **Stored data: none to convert.** The released values of 0084 store `S`, `R_i` and `L`, which do not move. Recording is disabled and no stage is released, so no productive schedule version exists; a version recorded in a test or trial database shows its years as changed since recorded (the rule's hash moved), as after every in-place change before the first enablement (VC-X-111, VC-X-101).
+1. A generation time in the body. 2. The checksum over the JSON instead of the body bytes. 3. One owner's part dropped. 4. `L` printed exclusive. 5. A missing fact printed as empty instead of „in DE nicht erfasst“. 6. The Realm check after the entry lookup. 7. The yearly amount from the cumulative rounding instead of VC-X-150's.
+**Status:** specified and decided (VC-X-150; Entscheidung des Projektinhabers, 2026-12-28: open questions 1–3 as proposed, 4 and 5 differing; "Decided" at the end of this amendment). The start go for the code PR comes with the merge of this spec. It changes how the yearly amounts from the switch month `S` are rounded, for the residual value and for the later costs over the remaining useful life, not `S`, `R_i` or `L`.
+> == #683 (VC-X-150, Jahresbetrag der Restwertverteilung) ==
+**Status:** specified on 2026-12-28, **open questions 1–8 pending** (below, for the owner). No code yet. The project owner gave the go for this specification with point 4 of his decision of 2026-12-28 on the tax research H1–H8 ("The decided basis" below); a code pull request starts after its open questions are decided and this specification is merged. Backlog VC-X-155. A prerequisite of stage 3 (`docs/development/freigabe-afa-erfassung.md`, stage 3). **Stage 3 stays locked**, `DEPRECIATION_RECORDING_ENABLED` stays `false` (§60); nothing here records, releases or ticks anything.
 
 ---
 
