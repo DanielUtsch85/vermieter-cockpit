@@ -3809,7 +3809,7 @@ Code pull request after the owner's go of 2026-12-20 („Go für den Code-PR zu 
 
 ### Amendment: the yearly amount of the residual spread, fixed per year with the remainder in the last year (VC-X-150, implemented; migration: none)
 
-**Status:** **implemented** (VC-X-150, code PR #695; Entscheidung des Projektinhabers, 2026-12-28: open questions 1–3 as proposed, 4 and 5 differing; "Decided" and "As implemented (VC-X-150)" at the end of this amendment). The start go for the code PR came with the merge of this spec (#683). Recording stays disabled; no stage moved. It changes how the yearly amounts from the switch month `S` are rounded, for the residual value and for the later costs over the remaining useful life, not `S`, `R_i` or `L`.
+**Status:** **implemented** (VC-X-150, code PR #696; Entscheidung des Projektinhabers, 2026-12-28: open questions 1–3 as proposed, 4 and 5 differing; "Decided" and "As implemented (VC-X-150)" at the end of this amendment). The start go for the code PR came with the merge of this spec (#683). Recording stays disabled; no stage moved. It changes how the yearly amounts from the switch month `S` are rounded, for the residual value and for the later costs over the remaining useful life, not `S`, `R_i` or `L`.
 
 **What it amends:** §59G "Part 2" (the spread of `R_i` from `S` through `L`, the yearly amounts and the example), §59G open question 8 (the later costs over the remaining useful life to the same `L`), this section's yearly figures from `S`, and the parameter `shorterUsefulLife` of `DE_AFA_BUILDING_LINEAR@1` and `@2` (a new key, in place before the first enablement, with an explicit pin change).
 
@@ -3925,7 +3925,7 @@ The yearly AfA after a switch to a shorter useful life (§ 7 Abs. 4 S. 2 EStG, f
 
 #### As implemented (VC-X-150)
 
-Code PR #695 (paths relative to `services/de-backend/src/domains/depreciation/`). No migration; recording stays disabled (`DEPRECIATION_RECORDING_ENABLED` and `_STAGE` unchanged), no stage moved, the release checklist in `freigabe-afa-erfassung.md` unticked.
+Code PR #696 (paths relative to `services/de-backend/src/domains/depreciation/`). No migration; recording stays disabled (`DEPRECIATION_RECORDING_ENABLED` and `_STAGE` unchanged), no stage moved, the release checklist in `freigabe-afa-erfassung.md` unticked.
 
 1. **One function for every fixed-yearly spread:** `fixed-yearly-spread.ts` `fixedYearlyAmounts(value, months, yearFractions)`, exact (`Frac`), half-up to the cent (`shared/cents.ts` `divideHalfUp`): a year before the last held year shows `round(V × Σf ÷ N)` (rules 1, 3, 5), the last year with `Σf > 0` the remainder to `round(V × Σ_all f ÷ N)` (rules 2, 4, 5). A part held in full therefore closes to `V` exactly.
 2. **The residual value** (`purchase-tenure.ts` `accumulateMonths`): at the first month from `S` the part's plan is computed once from `R_i = b_i − round(b_i · C_i(S − 1))` and its held fractions from `S` through its last held month; each month's cumulative is the rounded amount shown before the year plus the year's amount times the month's share of the year's held fractions. The year ends land on whole cents, so `purchase-component.ts` (unchanged) shows the planned amounts; the months inside a year carry exact fractions only.
