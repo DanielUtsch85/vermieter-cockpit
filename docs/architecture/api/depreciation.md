@@ -1022,6 +1022,65 @@ Code PR #548 (step 6 of the order in `owner-decisions.md` §9). No migration, no
 4. **Tests:** `schedule-tenure.test.ts`: A holding W and X reduced to `1/2` → both components carry the hint with both ids, `CALCULATED`, `review.info` with count 2 and not open, no hint in the year before; with the parameter `false` both flags; the review's reference case (130,000.00) with the hint on both purchases and the figures unchanged; one purchase only → `OWNER_SHARE_CHANGED` alone.
 5. **Mutations, each turning a test red:** raise it without `split`; leave it out of `INFORMATIVE_CODES`; raise it only on the first component.
 
+### Amendment of 2026-12-28: `@1`'s shorter useful life confirmed by the advisor (H5, VC-X-151, spec)
+
+**Status:** specified; the code PR follows. No migration, no new rule version, no calculation change; the pin of `DE_AFA_BUILDING_LINEAR@1` moves explicitly, the pin of `@2` stays. `DEPRECIATION_RECORDING_ENABLED` stays `false`; stages 2 and 3 stay locked.
+
+**The decision (verbatim; Entscheidung des Projektinhabers, 2026-12-28, zur Steuerrecherche AfA vom 28.12.2026, Punkt 9):** „9. H5: Grenzen (< 50 / < 40 Jahre) und Rechenweg für 2006–2022 bestätigt. DE_AFA_BUILDING_LINEAR@1: kürzere Nutzungsdauer als bestätigt markieren, HISTORICAL_RULE_TO_VERIFY entfällt dafür; eigener Code-PR mit ausdrücklichem Pin-Wechsel (vorher/nachher im Kommentar), vor Stufe 1, nach dem Go-live. Der Nachweis je Fall und die tatsächliche AfA-Historie bleiben Sache der Freigabe je Eintrag (H1); der Kontrollfall aus H5c (nur 2 % abgezogen) läuft über DECLARED_AFA_DIFFERS.“
+
+The question it answers is H5 of `beratungsfragen-afa-2026-12-28` (a: the thresholds < 50 / < 40 years in 2006–2022, < 33 only from 2023; b: the evidence as today; c: the synthetic example 180,000 € over 30 years from 04/2015, 2015 with 9/12 = 4,500 €, from 2016 6,000 € a year). The confirmation is the advisor's, oral, to the document with its checksum (Steuerrecherche 28.12.2026; mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 28.12.2026).
+
+**The code as it stands (read on 2026-12-28 at b41193f):**
+
+- `domains/depreciation/rules/de-afa-building-linear.ts`: `DE_AFA_BUILDING_LINEAR_V1.parameters.verified` is already `{ rates: true, shorterUsefulLifeThresholds: true }`. `shorterUsefulLifeThresholds` is `true` since the owner's decision of 2026-11-01 (above, "Resolved by the tax review (2026-11-01)"): Frage 8 of the review was read as covering `@1`, which has only the bands of 50 and 40 years. The version's doc comment still says „the review does not say expressly that < 50 / < 40 held in 2006–2022“; `source` names `CONFIRMED: Fragen 1, 2, 4, 10, 11, 24` and nothing for the thresholds of 2006–2022.
+- `domains/depreciation/rate.ts` `isRateVerified(parameters, shorter)` is `rates && (!shorter || shorterUsefulLifeThresholds)`; it is asked by `purchase-component.ts` (the purchase's year, `HISTORICAL_RULE_TO_VERIFY` with `ruleCode`, `version`) and, through `rateVerified`, by `item-component.ts` (an item part's year).
+- So **no year computed today with `@1` carries `HISTORICAL_RULE_TO_VERIFY`**, at a band rate or at `1/n`. The question's sentence „Bei kürzerer Nutzungsdauer bleiben diese Jahre vorläufig“ describes the state before 2026-11-01, not the code. What H5 changes is the **ground** of the `true`: from the owner's reading of Frage 8 to the advisor's confirmation for exactly these years.
+- The pins (`infrastructure/hashing/frozen-rules.test.ts`, lines 75–76): `@1` `b2bdf3322740edcdfa1357e2e9e3ab4b7382cf37dd1541098deec1f0beb22da9`, `@2` `50f1f84859da77fa792ffa13df78296840329d4fc27eb699881904caf9cbaa5b`. `ruleVersionHash` (`domains/depreciation/fingerprint.ts`) hashes `ruleCode`, `version`, `title`, `legalBasis`, `effectiveFrom`, `parameters` and `source`.
+
+**What the code PR does:**
+
+1. **`@1`'s `source`** gains one change note, appended at the end, as the plausibility rule did on 2026-12-18 (`VERIFIED_NOTE`): `; in place 2026-12-28: verified.shorterUsefulLifeThresholds bestätigt für 2006–2022 (< 50 / < 40 Jahre, Rechenweg; Steuerrecherche 2026-12-28, H5, mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 2026-12-28; Entscheidung des Projektinhabers, 2026-12-28, Punkt 9)`. No parameter value changes: `verified` stays `{ rates: true, shorterUsefulLifeThresholds: true }`, the bands and their `shorterThanYears` (50 / 40) stay.
+2. **The `@1` pin moves** (the explicit pin change the decision asks for). Its comment in `frozen-rules.test.ts` names both values, „vorher b2bdf332…2da9, nachher <new>“, the reason and the decision; the new value is the one the test computes, entered by hand, never generated in CI.
+3. **The `@2` pin stays:** `@2` has no year before 2023, and its thresholds (33 / 50 / 40) were confirmed by Frage 8 in today's lettering and by the research of 2026-12-18, A5. Its `source` is not touched.
+4. **The doc comment of `DE_AFA_BUILDING_LINEAR_V1`** replaces the sentence „the review does not say expressly …“ by the confirmation of H5 (a)–(c), and keeps the owner's decision of 2026-11-01 as the history of the `true`. `rate.ts` and the type's comment of `verified` stay.
+5. **The table row above** ("Resolved by the tax review (2026-11-01)", `HISTORICAL_RULE_TO_VERIFY`) stays as written; this amendment is its continuation.
+
+**Which occurrences of `HISTORICAL_RULE_TO_VERIFY` lapse and which stay:**
+
+- **Lapse, by ground:** the flag on a year of 2006–2022 computed with a shorter useful life (a purchase's rate or an item part's, `kind: SHORTER_USEFUL_LIFE`). It is not raised today either; after the code PR it is not raised **because the advisor confirmed it**, and the confirmation is recorded in the hashed `source`.
+- **Stay (code):** the flag itself, its two raising sites (`purchase-component.ts`, `item-component.ts`), `isRateVerified` and both booleans of `verified`. They remain the mechanism for a version whose rates or thresholds are not confirmed (a future version, and the test registries that set a boolean to `false`). Removing the parameter would move the `@1` and `@2` pins for no figure (the same reasoning as `shareReduction.verified`, Entscheidung des Projektinhabers, 2026-12-21, question 4).
+- **Not touched:** `HISTORICAL_RULE_NOT_SUPPORTED` (a start or contract before 2006-01-01, not computable in any year); `USEFUL_LIFE_NOT_SHORTER`, `USEFUL_LIFE_START_TO_VERIFY` and the reasons of §59G/§59I. H5 does not confirm a case: **the evidence of each case and the AfA actually declared stay with the release of each entry (H1)**, i.e. §59I's `lateEvidenceRelease` (`ADVISOR_CONFIRMED`, the entry's document reference, the release note, `declaredAfa: PER_OWNER_THROUGH_YEAR_BEFORE`) and its written statement for stage 3 (point 1 of the decision, H1c).
+
+**The control case of H5c („nur 2 % abgezogen“):** an owner who declared 2 % for 2015–2022 although the evidence gives 1/30 is not corrected by DE. The declared AfA through the year before the first open year is entered with the release; where it differs from DE's figure, the year is `NOT_COMPUTABLE` with `DECLARED_AFA_DIFFERS` (§59G `declaredAfaDiffers`, §59I). The code PR adds no branch for it, only a test that shows it.
+
+**Edge cases:**
+
+1. **A switch year across the versions** (evidence in 2022, years 2022 with `@1` and 2023 with `@2`): both years `CALCULATED` without the flag, as `schedule-rules.test.ts` shows today; unchanged.
+2. **Building completed before 1925** (band B of `@1`, threshold 40): covered by H5 (a) as „weniger als 40 Jahre (vor 1925)“; a test with 39 and 40 years under `@1` shows shorter and not shorter.
+3. **The threshold year 50 under `@1`:** 49 years shorter, 50 not (`USEFUL_LIFE_NOT_SHORTER`); unchanged, pinned by a test.
+4. **A purchase before 2006:** stays `HISTORICAL_RULE_NOT_SUPPORTED`; H5 covers 2006–2022 only.
+5. **A report written later about the state at acquisition:** the reference case below assumes the report's document date in 2015 (`fromStart`). A report dated after the first year is late evidence (`lateDocument: FIRST_YEAR_BY_DOCUMENT_DATE`) and follows §59I: the release of the entry, from the first open year, never back to 2015 by itself. H5 does not change that.
+6. **The rounding of the example:** 180,000 € over 360 months gives exact cents (500 € a month); the reference test does not depend on the §59I rounding check (point 3 of the decision, a separate spec).
+
+**Tests (code PR):**
+
+- `frozen-rules.test.ts`: the new `@1` pin; a counter-check on a copy, `source` without the change note → `b2bdf3322740edcdfa1357e2e9e3ab4b7382cf37dd1541098deec1f0beb22da9` (the former pin); `@1.source` contains the note; `@2`'s pin unchanged.
+- A reference test of H5 (c), synthetic: purchase 01.04.2015, building part 180,000.00, completed 1958, a report dated and valued at 01.04.2015 with a remaining useful life of 30 years, years 2015–2022 open: 2015 `4500.00`, 2016–2022 each `6000.00`, every year `CALCULATED`, no `HISTORICAL_RULE_TO_VERIFY`, the rule `@1` with band A.
+- The control case: the same purchase with a release whose declared AfA through 2022 is 2 % a year → `NOT_COMPUTABLE` with `DECLARED_AFA_DIFFERS`.
+- The existing tests with `shorterUsefulLifeThresholds: false` in a test registry (`schedule-rules.test.ts`, `schedule-items.test.ts`, `schedule-residual-owners.test.ts`) stay and keep showing the flag.
+
+**Mutations (each turns a test red):** the change note left out of `source` (pin); the note appended to `@2` (pin of `@2`); `shorterUsefulLifeThresholds` of `@1` set `false` (reference test: the flag back, `PROVISIONAL`); `shorterThanYears` of band A of `@1` set 30 (reference test: 30 years no longer shorter); the raising site in `purchase-component.ts` asked with `shorter` false.
+
+**Migration:** none. Nothing is stored that depends on the `source` text; no recorded schedule version exists (recording disabled), so no recorded hash of `@1` exists to compare against (§60).
+
+**Order:** before the first enablement of stage 1, since `@1` freezes there (§60 open question 11); a later confirmation would cost a version for years that never get one (H5: „Diese Jahre erhalten nie eine neue Version“). Prerequisite of stage 1 in `docs/development/freigabe-afa-erfassung.md`.
+
+### Open questions (VC-X-151)
+
+1. **Is the pin change worth it, although no figure and no flag changes?** **Proposal:** yes, as decided („eigener Code-PR mit ausdrücklichem Pin-Wechsel“): the confirmation then sits in the hashed `source` of the version that freezes at stage 1, and a recorded version of a 2006–2022 year would carry its ground. **Alternative:** no code change, the confirmation in the documents only (the checklist and `beratungsfragen.md` of the documentation PR of H1–H8); `@1` keeps its pin, and the hashed `source` keeps naming the owner's reading of 2026-11-01.
+2. **Where the note goes.** **Proposal:** appended to `source`, as `VERIFIED_NOTE` of the plausibility rule (2026-12-18), so the counter-check reproduces the former pin by `replace`. **Alternative:** a new parameter `verified.shorterUsefulLifeThresholdsSource` (a string in `parameters`): more explicit, but a new parameter of `@1` only, and a type change that `@2` would have to carry too, moving `@2`'s pin.
+3. **The wording of the change note.** **Proposal:** as in point 1 of "What the code PR does", with the checksum shortened as the decision writes it (`946b0d5e…fb28`). **Alternative:** the full SHA-256 in the note; longer, and the full value is in the documentation PR's header anyway.
+
 ---
 
 # 59B. Capitalised Items and Separate Assets (VC-8-03, implemented: migration 0051)
