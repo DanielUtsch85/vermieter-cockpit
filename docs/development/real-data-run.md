@@ -2,7 +2,7 @@
 
 A time-boxed experiment: real data of a real landlord through the API, to check the specification's assumptions against reality before Phase 5. The goal is findings, not code. Personal data stays out of this note: no IBANs, names or references from the files used.
 
-**Status:** step 1 (bank import) done on 2026-10-28; step 2 (loan schedule) part 1 done on 2026-10-29, the comparison with the bank's plan open; step 3 (rent reconciliation against MRE terms) done on 2026-10-29.
+**Status:** step 1 (bank import) done on 2026-10-28; step 2 (loan schedule) part 1 done on 2026-10-29, the comparison with the bank's plan open; step 3 (rent reconciliation against MRE terms) done on 2026-10-29; the part „Real-Data-Run, Produktivstart“ (the first week after the go-live, with the comparison of step 2) is prepared below.
 
 ## Step 1: bank export (BBBank, CSV)
 
@@ -129,3 +129,19 @@ Not mappable in v1: `Saldo nach Buchung`, `Buchungstext` (Lastschrift/Gutschrift
 ## Into Phase 5
 
 `phase-5-plan.md` §0 takes these findings into the Security Deposit plan: imports as the normal path for cash (step 1), the visible counterparty (F4), deposits the landlord **holds** only (F7), overlap dedup before any split (F1), and step 3, the check of the rent side that P5-D6 relies on, whose F10 (#125) is fixed before ACC5.
+
+## Real-Data-Run, Produktivstart
+
+**Prepared, not started.** The first week after the go-live of the first productive installation is this run's next part (Entscheidung des Projektinhabers, 2026-12-28, point 4: „Erste Woche als „Real-Data-Run, Produktivstart“ in real-data-run.md; der Darlehensvergleich aus #93 mit dem Tilgungsplan der Bank in dieser Woche.“). The go-live itself and its protocol entry are in [freigabe-afa-erfassung.md](freigabe-afa-erfassung.md#go-live-der-ersten-produktiven-installation) and [betrieb.md](betrieb.md); this section takes the findings of the first week. The rules of this note hold: no IBANs, names, references or amounts from the files used.
+
+**To do in the first week:**
+- [ ] The first real import after the start (step 1's path, now on the productive installation): findings below.
+- [ ] Step 2 part 2: the loan schedule compared with the bank's own amortization plan to the cent (the open point of step 2, #93): result and findings below.
+
+### Results
+
+(empty until the run)
+
+### Findings
+
+Numbered on from F12 (#281, point 6). (empty until the run)
