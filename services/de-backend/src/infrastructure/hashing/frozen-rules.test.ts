@@ -8,7 +8,7 @@ import {
   DE_LAND_BUILDING_PLAUSIBILITY_V1,
   ruleVersionHash,
 } from '../../domains/depreciation/index.js';
-import { DE_ANSCHAFFUNGSNAHE_V1, DE_CASH_TIMING_V1 } from '../../domains/taxation/index.js';
+import { DE_82B_DISTRIBUTION_V1, DE_ANSCHAFFUNGSNAHE_V1, DE_CASH_TIMING_V1, SHARE_REDUCTION_NOTE } from '../../domains/taxation/index.js';
 import { TAX_RULES } from '../../domains/tax-rules/index.js';
 import type { BusinessDate } from '../../shared/index.js';
 import { sha256Fingerprinter } from './sha256-fingerprinter.js';
@@ -165,6 +165,14 @@ const PINNED: readonly (readonly [string, number, string])[] = [
   // 2026-12-24): the allocation regime by the contract date, both versions pinned. It decides no figure.
   ['DE_LAND_BUILDING_ALLOCATION_REGIME', 1, '87d239b79d289b8ad9b3709bd8e2274bb9df6d30c37136de9af65c430674ed0b'],
   ['DE_LAND_BUILDING_ALLOCATION_REGIME', 2, 'a3f840b6a78b35e1465acd2ac686d6653a7c0bd36690c775ccd39569f48072dc'],
+  // A Phase-7 rule, pinned from VC-X-157 on (§58C Amendment "§ 82b, an owner reduces their share during a distribution";
+  // Entscheidung des Projektinhabers, 2026-12-29, question 5: „Parameter shareReduction auf DE_82B_DISTRIBUTION@1 in
+  // place, Pin ab diesem Commit“; Steuerrecherche 2026-12-28, H6, mündlich bestätigt durch den Steuerberater zur
+  // Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 2026-12-28): changed in place by the parameter
+  // `shareReduction` and the change note in its `source`. Before (never pinned): ba62639e…7af0 (the counter-check below
+  // recomputes it). Its freeze point is the Phase-7 start-day entry (Entscheidung des Projektinhabers, 2026-12-28,
+  // abends, point 2): until then a change updates this literal explicitly, in the same commit; after it, a change is `@2`.
+  ['DE_82B_DISTRIBUTION', 1, '192268de82010e4742aebf5b5ecee5c7cd4aa6369cfbbbf5a49719b9b34dfe2f'],
 ];
 
 /** The change note VC-X-38 Part 2 added to `DE_ANSCHAFFUNGSNAHE@1`'s `source`. */
@@ -546,6 +554,19 @@ describe('the frozen rule versions (§60)', () => {
       source: 'docs/germany/taxation.md §3 (v0.2); phase-7-plan P7-D3 (review on #156); api-design §58A (review on #159); verification-checklist A4',
     };
     expect(hash(before)).toBe('b7fa5cf1648fb12179487933fd305f895983853021362877ff6c4c38a74487f8');
+    expect(hash({ ...v, effectiveTo: '2040-01-01' as BusinessDate })).toBe(hash(v));
+  });
+
+  it('counter-checks on a copy of the § 82b rule (VC-X-157): shareReduction moves the hash; without it and its note the hash before (never pinned); effectiveTo does not', () => {
+    const v = DE_82B_DISTRIBUTION_V1;
+    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
+    const { shareReduction: _added, ...parameters } = v.parameters;
+    const before = { ...v, parameters: parameters as typeof v.parameters, source: v.source.replace(SHARE_REDUCTION_NOTE, '') };
+    expect(before.source).toBe('docs/germany/taxation.md §6; phase-7-plan P7-D6; api-design §58B (review on #167); verification-checklist A5');
+    expect(hash(before)).toBe('ba62639e438121e320a2154350c0f507b5f963da9258ea90614070b20c0b7af0');
+    expect(hash({ ...v, parameters: parameters as typeof v.parameters })).not.toBe(hash(v));
+    expect(hash({ ...v, parameters: { ...v.parameters, shareReduction: 'X' as typeof v.parameters.shareReduction } })).not.toBe(hash(v));
+    expect(hash({ ...v, source: v.source.replace(SHARE_REDUCTION_NOTE, '') })).not.toBe(hash(v));
     expect(hash({ ...v, effectiveTo: '2040-01-01' as BusinessDate })).toBe(hash(v));
   });
 

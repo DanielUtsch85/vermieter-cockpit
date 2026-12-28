@@ -174,8 +174,8 @@ export function changeFingerprint(
     readonly propertyReferenceId: string;
     readonly year: number;
     readonly auditRecordId: string;
-    /** A kind of §58E Part 1, or §58N's / §58Q's Acquisition kinds (no items). */
-    readonly kind: ChangeKind | 'OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER' | 'OWNERSHIP_EXTENDED_TO_ECONOMIC_TRANSFER';
+    /** A kind of §58E Part 1, §58N's / §58Q's Acquisition kinds or VC-X-157's Ownership kind (no items). */
+    readonly kind: ChangeKind | 'OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER' | 'OWNERSHIP_EXTENDED_TO_ECONOMIC_TRANSFER' | 'DISTRIBUTION_82B_PARTIAL_SALE';
     readonly items: readonly ChangeItem[];
   },
 ): string {

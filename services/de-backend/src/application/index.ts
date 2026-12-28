@@ -1005,7 +1005,14 @@ export type {
   WithdrawAcknowledgement,
   WithdrawConfirmation,
 } from './tax-statements.js';
-export { CHANGE_KINDS, OWNERSHIP_EXTENDED_FLAG, OWNERSHIP_START_FLAG, PART_CHANGE_KINDS, TAX_STATEMENT_STATUSES } from '../domains/taxation/index.js';
+export {
+  CHANGE_KINDS,
+  OWNERSHIP_EXTENDED_FLAG,
+  OWNERSHIP_START_FLAG,
+  PARTIAL_SALE_FLAG,
+  PART_CHANGE_KINDS,
+  TAX_STATEMENT_STATUSES,
+} from '../domains/taxation/index.js';
 export type {
   AcknowledgedKind,
   LoanAllocationTaxConfirmation,

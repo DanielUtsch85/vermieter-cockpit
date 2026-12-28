@@ -5,6 +5,7 @@ import type { ChangeEntityType, ChangeItem, ChangeKind } from './attribution-rul
 import type { PartChange, PartChangeEntityType, PartChangeInput, PartChangeKind, PartItem } from './attribution-parts.js';
 import type { OwnershipAlignmentChange, OwnershipAlignmentFact, OwnershipAlignmentKind } from './ownership-alignment-changes.js';
 import type { OwnershipStartChange, OwnershipStartFact, OwnershipStartKind } from './ownership-start-changes.js';
+import type { PartialSaleChange, PartialSaleKind, ShareReductionFact } from './share-reduction-changes.js';
 
 /**
  * A person's statements the tax-year view reads (api-design.md §58E Parts 2 and 3, VC-X-28): the acknowledgement of
@@ -25,10 +26,11 @@ export interface StatementWithdrawal {
 
 /**
  * A change of either flag (§58G): `ATTRIBUTION_INPUT_CHANGED`'s year shape or `PROPERTY_PART_CHANGED`'s part shape; or
- * §58N's `OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER` or §58Q's `OWNERSHIP_EXTENDED_TO_ECONOMIC_TRANSFER`, which have no items.
+ * §58N's `OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER`, §58Q's `OWNERSHIP_EXTENDED_TO_ECONOMIC_TRANSFER` or VC-X-157's
+ * `DISTRIBUTION_82B_PARTIAL_SALE`, which have no items.
  */
-export type AcknowledgedKind = ChangeKind | PartChangeKind | OwnershipStartKind | OwnershipAlignmentKind;
-export type AnyChange = AttributionChange | PartChange | OwnershipStartChange | OwnershipAlignmentChange;
+export type AcknowledgedKind = ChangeKind | PartChangeKind | OwnershipStartKind | OwnershipAlignmentKind | PartialSaleKind;
+export type AnyChange = AttributionChange | PartChange | OwnershipStartChange | OwnershipAlignmentChange | PartialSaleChange;
 
 export interface TaxYearAcknowledgement extends StatementWithdrawal {
   readonly acknowledgementId: string;
@@ -38,7 +40,7 @@ export interface TaxYearAcknowledgement extends StatementWithdrawal {
   readonly change: {
     readonly auditRecordId: string;
     readonly kind: AcknowledgedKind;
-    readonly entityType: ChangeEntityType | PartChangeEntityType | 'Acquisition';
+    readonly entityType: ChangeEntityType | PartChangeEntityType | 'Acquisition' | 'Ownership';
     readonly entityId: string;
     readonly recordedAt: Date;
     readonly fingerprint: string;
@@ -194,6 +196,8 @@ export interface TaxStatementRepository {
         readonly ownershipStarts?: readonly OwnershipStartFact[];
         /** §58Q: the aligned Acquisitions. */
         readonly ownershipAlignments?: readonly OwnershipAlignmentFact[];
+        /** VC-X-157: the reductions of the owners' shares. */
+        readonly shareReductions?: readonly ShareReductionFact[];
       },
       active: readonly TaxYearAcknowledgement[],
     ) => AcknowledgeDecision;
