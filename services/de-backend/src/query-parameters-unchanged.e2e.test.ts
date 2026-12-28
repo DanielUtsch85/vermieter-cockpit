@@ -38,7 +38,9 @@ import { databaseUrl, REALM_A, REALM_B, usePhase2App } from './phase-2-acceptanc
  * `/tax-rules` answer carries `purchasePart.costs` and `purchasePart.toVerify` and the note in its `source` (the only change
  * of the record; the payments answer kept as recorded). VC-X-138 Part 2 (§58B Amendment of 2026-12-27) changed
  * `DE_ANSCHAFFUNGSNAHE@1` in place again: the record's `/tax-rules` answer carries its `treatment` and the note in its
- * `source` (the only change of the record; the payments answer kept as recorded).
+ * `source` (the only change of the record; the payments answer kept as recorded). VC-X-150 (§59I Amendment of 2026-12-28)
+ * changed `DE_AFA_BUILDING_LINEAR@1`/`@2` in place: the record's `/tax-rules` answer carries `shorterUsefulLife.spreadAmounts`
+ * and the decision of 2026-12-28 in its `source` (the only change of the record; the payments answer kept as recorded).
  */
 const golden = join(dirname(fileURLToPath(import.meta.url)), 'query-parameters-golden', 'before-vc-x-61.json');
 const RECORD = process.env['VC_X61_RECORD_BEFORE'] === '1';

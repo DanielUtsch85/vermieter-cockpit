@@ -251,6 +251,8 @@ describe('TAX_RULES (§58, §59)', () => {
         // Part 2 (Entscheidung des Projektinhabers, 2026-11-02, questions 2, 3, 4, 11).
         fromEvidenceYear: 'RESIDUAL_OVER_REMAINING_LIFE',
         residualValue: 'CARRIED_FORWARD_ROUNDED',
+        // §59I amendment (VC-X-150; Entscheidung des Projektinhabers, 2026-12-28, #683): the fixed yearly amount, the remainder last.
+        spreadAmounts: 'FIXED_YEARLY_REMAINDER_IN_LAST_YEAR',
         // §59I (Entscheidung des Projektinhabers, 2026-12-15): „keine Januar-Regel“, frühestens im ersten offenen Jahr.
         evidenceYearCounts: 'FROM_VALUATION_MONTH',
         switchNotBefore: 'FIRST_OPEN_YEAR',

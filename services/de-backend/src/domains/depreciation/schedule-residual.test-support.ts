@@ -82,24 +82,25 @@ export const purchaseRows = (input: ScheduleInput, reg?: Parameters<typeof deriv
   component(derive(input, reg)).years.map((y) => [y.year, amount(ownerIn(y, A)?.amount), amount(ownerIn(y, B)?.amount), y.calculationStatus] as const);
 
 /**
- * The carried-forward residual value spread exactly, re-derived here independently of the schedule's code: the owner's
- * year from the switch is `round(shown + R · k / months) − round(shown + R · (k − 12) / months)` in cents, half-up.
+ * The carried-forward residual value spread, re-derived here independently of the schedule's code (§59I "Amendment: the
+ * yearly amount of the residual spread", VC-X-150; Entscheidung des Projektinhabers, 2026-12-28): a part held in full
+ * shows `round(R · k / months)` in a year with `k` months from the switch (12 in a full year), half-up to the cent, and
+ * the last year `R` less the years before it.
  */
 export function spreadYears(basisCents: bigint, shownCents: bigint, months: number, firstYear: number, monthsInFirstYear = 12): Map<number, string> {
   const rest = basisCents - shownCents;
   const total = BigInt(months);
-  const at = (k: number) => {
-    const n = rest * BigInt(k) * 2n + total;
-    return shownCents + n / (2n * total);
-  };
+  const yearly = (k: number) => (rest * BigInt(k) * 2n + total) / (2n * total);
   const out = new Map<number, string>();
   let done = 0;
+  let shown = 0n;
   let year = firstYear;
   let step = monthsInFirstYear;
   while (done < months) {
     const next = Math.min(months, done + step);
-    const cents = at(next) - at(done);
+    const cents = next === months ? rest - shown : yearly(next - done);
     out.set(year, `${cents / 100n}.${String(cents % 100n).padStart(2, '0')}`);
+    shown += cents;
     done = next;
     year += 1;
     step = 12;
