@@ -1024,7 +1024,7 @@ Code PR #548 (step 6 of the order in `owner-decisions.md` §9). No migration, no
 
 ### Amendment of 2026-12-28: `@1`'s shorter useful life confirmed by the advisor (H5, VC-X-151, spec)
 
-**Status:** specified; the code PR follows. No migration, no new rule version, no calculation change; the pin of `DE_AFA_BUILDING_LINEAR@1` moves explicitly, the pin of `@2` stays. `DEPRECIATION_RECORDING_ENABLED` stays `false`; stages 2 and 3 stay locked.
+**Status:** specified and decided (Entscheidung des Projektinhabers, 2026-12-28, below: open questions 1–3 as proposed); the code PR follows, its start go from the decision on H1–H8 (Punkt 9), after this spec's merge. No migration, no new rule version, no calculation change; the pin of `DE_AFA_BUILDING_LINEAR@1` moves explicitly, the pin of `@2` stays. `DEPRECIATION_RECORDING_ENABLED` stays `false`; stages 2 and 3 stay locked.
 
 **The decision (verbatim; Entscheidung des Projektinhabers, 2026-12-28, zur Steuerrecherche AfA vom 28.12.2026, Punkt 9):** „9. H5: Grenzen (< 50 / < 40 Jahre) und Rechenweg für 2006–2022 bestätigt. DE_AFA_BUILDING_LINEAR@1: kürzere Nutzungsdauer als bestätigt markieren, HISTORICAL_RULE_TO_VERIFY entfällt dafür; eigener Code-PR mit ausdrücklichem Pin-Wechsel (vorher/nachher im Kommentar), vor Stufe 1, nach dem Go-live. Der Nachweis je Fall und die tatsächliche AfA-Historie bleiben Sache der Freigabe je Eintrag (H1); der Kontrollfall aus H5c (nur 2 % abgezogen) läuft über DECLARED_AFA_DIFFERS.“
 
@@ -1073,13 +1073,26 @@ The question it answers is H5 of `beratungsfragen-afa-2026-12-28` (a: the thresh
 
 **Migration:** none. Nothing is stored that depends on the `source` text; no recorded schedule version exists (recording disabled), so no recorded hash of `@1` exists to compare against (§60).
 
-**Order:** before the first enablement of stage 1, since `@1` freezes there (§60 open question 11); a later confirmation would cost a version for years that never get one (H5: „Diese Jahre erhalten nie eine neue Version“). Prerequisite of stage 1 in `docs/development/freigabe-afa-erfassung.md`.
+**Order:** before the first enablement of stage 1, since `@1` freezes there (§60 open question 11); a later confirmation would cost a version for years that never get one (H5: „Diese Jahre erhalten nie eine neue Version“). Prerequisite of stage 1 in `docs/development/freigabe-afa-erfassung.md`. The go-live date of 03.01.2027 is cancelled (Entscheidung des Projektinhabers, 2026-12-28, abends): the code PR comes now, in the owner's order (point 3 b: points 3, 2, 9, …).
 
 ### Open questions (VC-X-151)
 
 1. **Is the pin change worth it, although no figure and no flag changes?** **Proposal:** yes, as decided („eigener Code-PR mit ausdrücklichem Pin-Wechsel“): the confirmation then sits in the hashed `source` of the version that freezes at stage 1, and a recorded version of a 2006–2022 year would carry its ground. **Alternative:** no code change, the confirmation in the documents only (the checklist and `beratungsfragen.md` of the documentation PR of H1–H8); `@1` keeps its pin, and the hashed `source` keeps naming the owner's reading of 2026-11-01.
 2. **Where the note goes.** **Proposal:** appended to `source`, as `VERIFIED_NOTE` of the plausibility rule (2026-12-18), so the counter-check reproduces the former pin by `replace`. **Alternative:** a new parameter `verified.shorterUsefulLifeThresholdsSource` (a string in `parameters`): more explicit, but a new parameter of `@1` only, and a type change that `@2` would have to carry too, moving `@2`'s pin.
 3. **The wording of the change note.** **Proposal:** as in point 1 of "What the code PR does", with the checksum shortened as the decision writes it (`946b0d5e…fb28`). **Alternative:** the full SHA-256 in the note; longer, and the full value is in the documentation PR's header anyway.
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-28)
+
+**The decision (verbatim; Entscheidung des Projektinhabers, 2026-12-28, on #684):**
+
+> == #684 (VC-X-151, H5-Vermerk in DE_AFA_BUILDING_LINEAR@1) ==
+> 1. Pin-Wechsel ja, wie entschieden; die Bestätigung gehört in die Regelversion, die bei Stufe 1 einfriert.
+> 2. Vermerk am Ende der Quellenangabe, wie am 18.12.; kein neuer Parameter, @2-Pin bleibt.
+> 3. Gekürzte Prüfsumme (946b0d5e…fb28), wie die Vermerke davor; der volle Wert steht im abgelegten Dokument und im Abgleich.
+
+- **Question 1: as proposed.** The code PR moves the `@1` pin explicitly, before and after in the comment.
+- **Question 2: as proposed.** The note is appended at the end of `@1`'s `source`; no new parameter; the `@2` pin stays.
+- **Question 3: as proposed.** The checksum shortened, `946b0d5e…fb28`; the full value is in the filed document and its comparison.
 
 ---
 
