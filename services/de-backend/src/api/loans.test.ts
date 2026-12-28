@@ -243,6 +243,23 @@ describe('POST /api/v1/loans/{id}/void', () => {
     expect((await call(base, 'POST', `/loans/${ID}/void`, {})).status).toBe(400);
   });
 
+  it('If-Match carries the versions; without it the command gets no expectedVersions', async () => {
+    const seen: { reason: string; expectedVersions?: readonly number[] }[] = [];
+    const base = await start({
+      loans: {
+        void: async (input) => {
+          seen.push(input);
+          return { loan: { ...loan, status: 'VOID', voidReason: input.reason, version: 2 }, changed: true };
+        },
+      },
+    });
+    expect((await call(base, 'POST', `/loans/${ID}/void`, { reason: 'Doppelt' }, { 'if-match': '"1"' })).status).toBe(200);
+    expect((await call(base, 'POST', `/loans/${ID}/void`, { reason: 'Doppelt' })).status).toBe(200);
+    expect(seen[0]).toEqual(expect.objectContaining({ reason: 'Doppelt', expectedVersions: [1] }));
+    expect(seen[1]).toEqual(expect.objectContaining({ reason: 'Doppelt' }));
+    expect(seen[1]).not.toHaveProperty('expectedVersions');
+  });
+
   it.each([
     [new LoanNotFoundError(ID), 404, 'NOT_FOUND', { loanId: ID }],
     [new LoanClosedError(ID), 409, 'CONFLICT', { reason: 'LOAN_CLOSED' }],
