@@ -2048,7 +2048,8 @@ The research (`docs/germany/steuerrecherche-2026-12-28.md`, H6; mündlich bestä
 
 #### Mutations (each alone must turn a test red)
 
-- The fold takes f × p_E plus f × Σ_{k>E} p_k (the „4.000 € + 6.000 €“ error the research names: 2,000.00 too much).
+- The fold takes p_E plus f × (p_E + Σ_{k>E} p_k): in the example 4,000.00 + 6,000.00 = 10,000.00 in 2027 (the „4.000 € + 6.000 €“ error the research names: 2,000.00 too much).
+- The fold takes f × p_E plus f × Σ_{k>E} p_k: in the example 2,000.00 + 4,000.00 = 6,000.00 in 2027 (2,000.00 too little).
 - A reduction by months (D's day within the year counted).
 - The buyer given a part.
 - f taken against the share on the source's date instead of the share before the reduction.
