@@ -2149,6 +2149,14 @@ PR #699, migration **0094** (`0094_distribution_82b_partial_sale_acknowledgement
 
 **Not changed, for the owner** (outside what was decided): §58B's property-level fold `DISTRIBUTION_ENDED` (`domains/taxation/distribution-82b.ts`, `distribute`, "every one of them ends", bullet of §58B above) still takes the year of `validUntil`. When **every** owner's tenure ends on a 31 December, §58B's list folds into that year, while the view (the per-owner fold) folds into the next and then carries `DISTRIBUTION_FOLDED_PER_OWNER` (`yearAmount` ≠ `lineAmount`). The view's figures follow the decided rule; only §58B's list differs. Proposal: apply the same year rule in `distribute` in a follow-up (it changes §58B's derived list and `endYear` for such sources; nothing stored). Alternative: keep §58B's list at the year of `validUntil` and document the difference.
 
+
+**Decided (Entscheidung des Projektinhabers, 2026-12-29), on the point above and the three decisions under standing authorization:**
+
+> == #699 (VC-X-157) ==
+> §58B: wie vorgeschlagen, dieselbe Jahresregel (Jahr von validUntil + 1 Tag) auch für die DISTRIBUTION_ENDED-Faltung in §58B, als eigener Folge-PR nach dem Merge von #699; Start-Go hiermit, eine Regel für alle drei Fälle, Test an der Jahresgrenze 31.12./01.01. Bis dahin steht der Unterschied in „As implemented“. Die drei Entscheidungen nach Vollmacht sind in Ordnung. #699 nach „Gut zum Merge“ mergen.
+
+So the proposal stands. §58B's `DISTRIBUTION_ENDED` fold takes the same year rule, year(`validUntil` + 1 day), in a follow-up PR after this one; its start go is given, and backlog VC-X-161 tracks it. After that there is one rule for all three cases: partial sale, full sale per owner, and every owner ending. Its test sits at the year boundary 31.12./01.01. Until it merges, the difference described above stands. The three decisions under standing authorization are approved by the owner.
+
 **Release note** (as accepted, plus the full-sale change): „Verkauft ein Eigentümer während einer Verteilung nach § 82b EStDV einen Teil seines Anteils, zieht DE den verkauften Bruchteil seines offenen Rests im Verkaufsjahr ab; das Jahr bleibt offen, bis Sie den Hinweis mit Bestätigung Ihrer Kanzlei zur Kenntnis nehmen.“ And: „Endet das Eigentum eines Verkäufers am 31. Dezember (Übergang am 1. Januar), zieht er den Rest einer Verteilung nach § 82b EStDV jetzt im neuen Jahr ab, nicht mehr im alten; ein schon erklärtes Jahr kann dadurch andere Zahlen zeigen.“
 
 
