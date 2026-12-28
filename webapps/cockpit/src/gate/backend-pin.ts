@@ -5,7 +5,15 @@
  * route the cockpit calls is missing, so a new backend state is checked (routes and DTOs, ui-guide.md §2) before the pin
  * moves. Moving the pin is a change of this file with that check, never a side effect.
  *
- * The pin is 34aa190, the backend commit of the incidental costs per kind and the purchase-part confirmation
+ * The pin is 0a6c8b5, the `main` commit of the anschaffungsnahe treatment of a source (VC-X-138 Teil 2, #668; taxation.md
+ * §58B amendment of 2026-12-27), with the check of ui-guide.md §2: the inventory is byte for byte the one of 34aa190 (192
+ * routes, no route added); `git log 34aa190..0a6c8b5` over services/de-backend/src/api names only #668's commit. It
+ * changed two DTOs the cockpit reads, additively plus one removal: a tax classification gained
+ * `anschaffungsnaheTreatment` and `anschaffungsnaheExclusionReason`, present only when stored (shown and sent by
+ * „Neu einordnen“ since this pull request), and lost `anschaffungsnaheExtension` (never read or sent by the cockpit; `POST
+ * /tax-classifications` refuses it); an `excluded` entry of the 15 % check gained `exclusionReason` with
+ * `ANSCHAFFUNGSNAHE_EXCLUDED` (shown under „Nicht gezählt“), and `unlinkedCapitalized` may carry
+ * `COUNTS_SEVERAL_ACQUISITIONS` (shown under „Unbestimmt“). Before it the pin was 34aa190, the backend commit of the incidental costs per kind and the purchase-part confirmation
  * (VC-X-147; depreciation.md §59J amendment of 2026-12-27), with the check of ui-guide.md §2: three routes more, `GET` and
  * `POST /acquisitions/{acquisitionId}/purchase-part-confirmations` and `POST …/{confirmationId}/withdraw` (189 → 192),
  * none called by the cockpit (no AfA UI code); the cost classification (`POST …/costs/{costId}/classifications`, not
@@ -62,7 +70,7 @@
  * route more, `GET /rent-reconciliations/tenants/{mreTenantId}/history`, with its DTO `TenantHistoryDto`, 179 routes).
  */
 export const BACKEND_PIN = {
-  commit: '34aa19033df67fad0c9d73c423a80ce49dd69a8c',
+  commit: '0a6c8b574d6f7568c5169e26494142fc750a3051',
   /** `Routes: 189.` in the inventory. */
   routes: 192,
   /** SHA-256 of `docs/development/api-inventory.md` at the pinned commit. */

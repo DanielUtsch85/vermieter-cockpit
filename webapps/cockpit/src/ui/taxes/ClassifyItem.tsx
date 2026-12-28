@@ -17,7 +17,16 @@ import { CommandRefusal, useIntentCommand } from '../forms/form-parts';
 import { buttonClass, LoadingState, ReadProblem, secondaryButtonClass } from '../states';
 import { inputClass } from '../forms/input-class';
 import { AdvisorConfirmClassification, ConfirmClassification, MarkNeedsReview } from './ReviewSteps';
-import { reviewStateText, TAX_CATEGORY_CODES, taxCategoryText, TREATMENT_CODES, treatmentText } from './tax-labels';
+import {
+  ANSCHAFFUNGSNAHE_TREATMENT_CODES,
+  anschaffungsnaheTreatmentText,
+  exclusionReasonText,
+  reviewStateText,
+  TAX_CATEGORY_CODES,
+  taxCategoryText,
+  TREATMENT_CODES,
+  treatmentText,
+} from './tax-labels';
 import { taxRefusalText, useTaxCommands, type TaxCommands } from './tax-commands';
 import type { TaxYearItemDto } from './TaxItems';
 
@@ -28,8 +37,10 @@ export type ClassifiableItem = Pick<TaxYearItemDto, 'sourceType' | 'sourceId' | 
  * Classifying an item (taxation.md amendment of 2026-12-25, VC-X-131 rule 7, decided question 5): the current
  * classification read by `GET /tax-classifications/{id}` (its `ETag` is the `If-Match` of the review steps), the
  * history of the source, the three review steps, and „Neu einordnen“ with `taxCategory`, `treatment`, `taxYear`,
- * `refundOfYear`, `notes` and the § 82b election. The other fields of §56 stay with the API: a classification that uses
- * one is not offered „Neu einordnen“. Opened from the item; nothing is read before.
+ * `refundOfYear`, `notes` and the § 82b election; since VC-X-138 Teil 2 also `anschaffungsnaheTreatment` with its reason
+ * and, for „Zählt nicht“ on a deductible expense, its evidence (`sourceReferences`; api/taxation.md §58B Amendment of
+ * 2026-12-27, rules 1, 2 and 4). The other fields of §56 stay with the API: a classification that uses one is not offered
+ * „Neu einordnen“. Opened from the item; nothing is read before.
  */
 
 export const classificationKeys = {
@@ -40,6 +51,26 @@ export const classificationKeys = {
 
 export const API_ONLY_TEXT = 'Einordnung mit Feldern, die das Cockpit nicht anbietet; Änderung über die API';
 
+/**
+ * VC-X-138 Teil 2: the field as stored (present only when stored, rule 8). The DTO type is the pinned backend's; read
+ * through this so a classification without the field stays „not stated“.
+ */
+function treatmentOf(c: TaxClassificationDto): { readonly value: string | null; readonly reason: string | null } {
+  const stored = c as { readonly anschaffungsnaheTreatment?: string | null; readonly anschaffungsnaheExclusionReason?: string | null };
+  return { value: stored.anschaffungsnaheTreatment ?? null, reason: stored.anschaffungsnaheExclusionReason ?? null };
+}
+
+/** „Zählt nicht“ on a deductible expense: the one place the cockpit offers `sourceReferences` (rule 2, its evidence). */
+const isDeductibleExclusion = (c: TaxClassificationDto) => c.treatment === 'DEDUCTIBLE' && treatmentOf(c).value === 'EXCLUDED';
+
+/** The stored field in words: „Zählt“, „Offen“, or „Zählt nicht: {reason}“; undefined when not stored. */
+export function anschaffungsnaheText(c: TaxClassificationDto): string | undefined {
+  const { value, reason } = treatmentOf(c);
+  if (value === null) return undefined;
+  const state = anschaffungsnaheTreatmentText(value);
+  return reason === null ? state : `${state}: ${exclusionReasonText(reason)}`;
+}
+
 /** Question 5: a field of §56 the cockpit does not offer, set on this classification. */
 export function usesApiOnlyFields(c: TaxClassificationDto): boolean {
   const extra = c as { readonly treatmentParts?: unknown; readonly interestPeriod?: unknown; readonly costLine?: unknown };
@@ -49,7 +80,7 @@ export function usesApiOnlyFields(c: TaxClassificationDto): boolean {
     c.anschaffungsnaheAcquisitionId !== null ||
     c.constructionPeriodInterestId !== null ||
     c.performance !== null ||
-    c.sourceReferences.length > 0 ||
+    (c.sourceReferences.length > 0 && !isDeductibleExclusion(c)) ||
     extra.treatmentParts !== undefined ||
     extra.interestPeriod !== undefined ||
     extra.costLine !== undefined
@@ -131,6 +162,8 @@ function ReadPart(props: { readonly item: ClassifiableItem; readonly commands: T
       <p>
         {`${taxCategoryText(read.classification.taxCategory)} · ${treatmentText(read.classification.treatment)} · ${reviewStateText(read.classification.reviewState)}`}
       </p>
+      {anschaffungsnaheText(read.classification) !== undefined && <p>{`15 %-Prüfung: ${anschaffungsnaheText(read.classification)}`}</p>}
+      {isDeductibleExclusion(read.classification) && <p>{`Beleg: ${read.classification.sourceReferences.join('; ')}`}</p>}
       {read.classification.supersededBy === null && (
         <div className="flex flex-col gap-3">
           {read.classification.reviewState === 'NEEDS_REVIEW' && <ConfirmClassification commands={commands} read={read} id={id} />}
@@ -162,6 +195,7 @@ function History({ history }: { readonly history: UseQueryResult<readonly TaxCla
           {history.data.map((c) => (
             <li key={c.classificationId}>
               {`${dayOf(c.createdAt)}: ${taxCategoryText(c.taxCategory)} · ${treatmentText(c.treatment)} · ${reviewStateText(c.reviewState)}`}
+              {anschaffungsnaheText(c) !== undefined && ` · 15 %-Prüfung: ${anschaffungsnaheText(c)}`}
               {c.supersededAt === null ? ' · aktuell' : ` · ersetzt am ${dayOf(c.supersededAt)}`}
               {c.notes !== null && c.notes !== '' && ` · „${c.notes}“`}
             </li>
@@ -194,7 +228,36 @@ interface Draft {
   readonly notes: string;
   readonly distributionYears: string;
   readonly mostlyResidential: boolean;
+  /** VC-X-138 Teil 2: `anschaffungsnaheTreatment` (`''` not stated), its reason, and the evidence one per line. */
+  readonly anschaffungsnahe: string;
+  readonly exclusionReason: string;
+  readonly evidence: string;
 }
+
+const NOT_STATED = '';
+
+/**
+ * VC-X-138 Teil 2, rules 2 and 4: where the field is offered and with which values and reasons. On an Erhaltung line
+ * (`MAINTENANCE`, `WEG_SPENDING`) other than a WEG statement cost line: `CAPITALIZED` takes all three values, `DEDUCTIBLE`
+ * only „Zählt nicht“ with `LATER_DAMAGE` or `NOT_BUILDING_WORK`. `ANNUAL_MAINTENANCE` needs `annuallyRecurring: true`,
+ * which the cockpit does not offer, so it is never offered here (a classification with it is the API's, question 5).
+ * Elsewhere nothing; the API checks the same rules (400).
+ */
+function anschaffungsnaheOffer(item: ClassifiableItem, draft: Pick<Draft, 'taxCategory' | 'treatment'>) {
+  const erhaltung = (draft.taxCategory === 'MAINTENANCE' || draft.taxCategory === 'WEG_SPENDING') && item.sourceType !== 'WEG_STATEMENT_COST_LINE';
+  if (erhaltung && draft.treatment === 'CAPITALIZED') {
+    return { values: ANSCHAFFUNGSNAHE_TREATMENT_CODES, reasons: ['EXTENSION', 'LATER_DAMAGE', 'NOT_BUILDING_WORK'], evidence: false };
+  }
+  if (erhaltung && draft.treatment === 'DEDUCTIBLE') return { values: ['EXCLUDED'], reasons: ['LATER_DAMAGE', 'NOT_BUILDING_WORK'], evidence: true };
+  return undefined;
+}
+
+/** The evidence field's lines: trimmed, the empty ones left out. */
+const evidenceLines = (text: string) =>
+  text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
 
 /** The body of „Neu einordnen“ from the draft, or the problems that keep „Weiter“ from opening the Rückfrage. */
 function bodyOf(item: ClassifiableItem, draft: Draft, supersedes: string | null): { body?: CreateTaxClassificationInputDto; problems: string[] } {
@@ -205,6 +268,15 @@ function bodyOf(item: ClassifiableItem, draft: Draft, supersedes: string | null)
   if (refundOfYear === undefined) problems.push('Erstattung für das Jahr: leer lassen oder ein Jahr von 2000 bis 2100.');
   const election = draft.treatment === 'DISTRIBUTED_82B';
   if (election && draft.distributionYears === '') problems.push('Verteilung: die Zahl der Jahre ist Pflicht.');
+  // VC-X-138 Teil 2: a value only where it is offered; a value or reason the form no longer offers is never sent.
+  const offer = anschaffungsnaheOffer(item, draft);
+  const anschaffungsnahe = offer !== undefined && offer.values.includes(draft.anschaffungsnahe) ? draft.anschaffungsnahe : NOT_STATED;
+  const excluded = anschaffungsnahe === 'EXCLUDED';
+  const exclusionReason = excluded && offer?.reasons.includes(draft.exclusionReason) === true ? draft.exclusionReason : NOT_STATED;
+  const evidence = excluded && offer?.evidence === true ? evidenceLines(draft.evidence) : [];
+  if (excluded && exclusionReason === NOT_STATED) problems.push('Grund für „Zählt nicht“: bitte wählen.');
+  if (excluded && offer?.evidence === true && evidence.length === 0) problems.push('Beleg: bei einer sofort abziehbaren Ausgabe mindestens eine Angabe.');
+  if (evidence.length > 20 || evidence.some((line) => line.length > 500)) problems.push('Beleg: höchstens 20 Angaben mit je höchstens 500 Zeichen.');
   if (problems.length > 0 || taxYear === undefined || refundOfYear === undefined) return { problems };
   const notes = draft.notes.trim();
   const body = {
@@ -218,6 +290,9 @@ function bodyOf(item: ClassifiableItem, draft: Draft, supersedes: string | null)
     ...(refundOfYear.year === null ? {} : { refundOfYear: refundOfYear.year }),
     ...(notes === '' ? {} : { notes }),
     ...(election ? { distributionYears: Number(draft.distributionYears), mostlyResidentialConfirmed: draft.mostlyResidential } : {}),
+    ...(anschaffungsnahe === NOT_STATED ? {} : { anschaffungsnaheTreatment: anschaffungsnahe }),
+    ...(exclusionReason === NOT_STATED ? {} : { anschaffungsnaheExclusionReason: exclusionReason }),
+    ...(evidence.length === 0 ? {} : { sourceReferences: evidence }),
   } as CreateTaxClassificationInputDto;
   return { body, problems };
 }
@@ -227,6 +302,14 @@ function summaryOf(body: CreateTaxClassificationInputDto): string {
   if (body.taxYear !== undefined && body.taxYear !== null) parts.push(`Steuerjahr ${body.taxYear}`);
   if (body.refundOfYear !== undefined && body.refundOfYear !== null) parts.push(`Erstattung für ${body.refundOfYear}`);
   if (body.distributionYears !== undefined && body.distributionYears !== null) parts.push(`verteilt auf ${body.distributionYears} Jahre`);
+  const sent = body as { readonly anschaffungsnaheTreatment?: string; readonly anschaffungsnaheExclusionReason?: string };
+  if (sent.anschaffungsnaheTreatment !== undefined) {
+    const state = anschaffungsnaheTreatmentText(sent.anschaffungsnaheTreatment);
+    parts.push(
+      `15 %-Prüfung: ${sent.anschaffungsnaheExclusionReason === undefined ? state : `${state}: ${exclusionReasonText(sent.anschaffungsnaheExclusionReason)}`}`,
+    );
+  }
+  if (body.sourceReferences !== undefined && body.sourceReferences.length > 0) parts.push(`Beleg ${body.sourceReferences.map((r) => `„${r}“`).join(', ')}`);
   if (body.notes !== undefined && body.notes !== null) parts.push(`Notiz „${body.notes}“`);
   return parts.join(', ');
 }
@@ -247,8 +330,12 @@ function draftOf(item: ClassifiableItem, previous: TaxClassificationDto | null):
       notes: '',
       distributionYears: '',
       mostlyResidential: false,
+      anschaffungsnahe: NOT_STATED,
+      exclusionReason: NOT_STATED,
+      evidence: '',
     };
   }
+  const stored = treatmentOf(previous);
   return {
     taxCategory: previous.taxCategory,
     treatment: previous.treatment ?? NO_TREATMENT,
@@ -257,6 +344,9 @@ function draftOf(item: ClassifiableItem, previous: TaxClassificationDto | null):
     notes: previous.notes ?? '',
     distributionYears: yearDraft(previous.distributionYears),
     mostlyResidential: previous.mostlyResidentialConfirmed === true,
+    anschaffungsnahe: stored.value ?? NOT_STATED,
+    exclusionReason: stored.reason ?? NOT_STATED,
+    evidence: previous.sourceReferences.join('\n'),
   };
 }
 
@@ -296,6 +386,7 @@ function CreateForm(props: {
     command.changed();
   };
   const { body, problems } = bodyOf(item, draft, supersedes);
+  const offer = anschaffungsnaheOffer(item, draft);
   const refusal = command.refusal !== undefined && (
     <CommandRefusal
       refusal={command.refusal}
@@ -371,6 +462,52 @@ function CreateForm(props: {
               <input type="checkbox" checked={draft.mostlyResidential} onChange={(e) => change({ mostlyResidential: e.target.checked })} />
               <span>Das Gebäude dient überwiegend Wohnzwecken (Ihre Angabe)</span>
             </label>
+          </>
+        )}
+        {offer !== undefined && (
+          <>
+            {field(
+              'anschaffungsnahe',
+              'Einordnung zur 15 %-Prüfung',
+              <select
+                id={`${id}-anschaffungsnahe`}
+                className={inputClass}
+                value={offer.values.includes(draft.anschaffungsnahe) ? draft.anschaffungsnahe : NOT_STATED}
+                onChange={(e) => change({ anschaffungsnahe: e.target.value })}
+              >
+                <option value={NOT_STATED}>Keine Angabe</option>
+                {offer.values.map((code) => (
+                  <option key={code} value={code}>
+                    {anschaffungsnaheTreatmentText(code)}
+                  </option>
+                ))}
+              </select>,
+            )}
+            {draft.anschaffungsnahe === 'EXCLUDED' &&
+              field(
+                'grund',
+                'Grund für „Zählt nicht“',
+                <select
+                  id={`${id}-grund`}
+                  className={inputClass}
+                  value={offer.reasons.includes(draft.exclusionReason) ? draft.exclusionReason : NOT_STATED}
+                  onChange={(e) => change({ exclusionReason: e.target.value })}
+                >
+                  <option value={NOT_STATED}>Bitte wählen</option>
+                  {offer.reasons.map((code) => (
+                    <option key={code} value={code}>
+                      {exclusionReasonText(code)}
+                    </option>
+                  ))}
+                </select>,
+              )}
+            {draft.anschaffungsnahe === 'EXCLUDED' &&
+              offer.evidence &&
+              field(
+                'beleg',
+                'Beleg (eine Angabe je Zeile)',
+                <textarea id={`${id}-beleg`} className={inputClass} rows={2} value={draft.evidence} onChange={(e) => change({ evidence: e.target.value })} />,
+              )}
           </>
         )}
         {takesTaxYear(item.sourceType) &&

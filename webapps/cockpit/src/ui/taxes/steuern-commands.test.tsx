@@ -248,6 +248,137 @@ describe('„Neu einordnen“ (rule 7, question 5; test 6)', () => {
     expect(screen.queryByRole('button', { name: 'Neu einordnen' })).toBeNull();
   });
 
+  it('VC-X-138 Teil 2: „Zählt nicht“ on a CAPITALIZED Erhaltung source needs its reason; the body carries both, no evidence', async () => {
+    const { calls } = await openRepair(classification(f), { [create]: [() => json(201, classification(f))] });
+    const panel = within(repairCard());
+    click('Neu einordnen', repairCard());
+    fireEvent.change(panel.getByLabelText('Behandlung'), { target: { value: 'CAPITALIZED' } });
+    const field = panel.getByLabelText<HTMLSelectElement>('Einordnung zur 15 %-Prüfung');
+    expect([...field.options].map((o) => o.text)).toEqual(['Keine Angabe', 'Zählt', 'Zählt nicht', 'Offen']);
+    fireEvent.change(field, { target: { value: 'EXCLUDED' } });
+    const reason = panel.getByLabelText<HTMLSelectElement>('Grund für „Zählt nicht“');
+    // ANNUAL_MAINTENANCE needs annuallyRecurring, which the cockpit does not offer (rule 4).
+    expect([...reason.options].map((o) => o.value)).toEqual(['', 'EXTENSION', 'LATER_DAMAGE', 'NOT_BUILDING_WORK']);
+    expect(panel.queryByLabelText('Beleg (eine Angabe je Zeile)')).toBeNull();
+    click('Weiter');
+    expect(screen.getByRole('alert').textContent).toContain('Grund für „Zählt nicht“: bitte wählen.');
+    fireEvent.change(reason, { target: { value: 'EXTENSION' } });
+    click('Weiter');
+    const dialog = screen.getByRole('dialog', { name: 'Posten neu einordnen?' });
+    expect(dialog.textContent).toContain('15 %-Prüfung: Zählt nicht: Erweiterung (neue Fläche oder Substanz)');
+    click('Ja, neu einordnen', dialog);
+    await waitFor(() => expect(posts(calls, '/tax-classifications')).toHaveLength(1));
+    expect(JSON.parse(posts(calls, '/tax-classifications')[0]?.body ?? '')).toEqual({
+      sourceType: 'TRANSACTION_SPLIT',
+      sourceId: SPLIT_REPAIR,
+      taxCategory: 'MAINTENANCE',
+      treatment: 'CAPITALIZED',
+      supersedes: CLASSIFICATION,
+      anschaffungsnaheTreatment: 'EXCLUDED',
+      anschaffungsnaheExclusionReason: 'EXTENSION',
+    });
+  });
+
+  it('VC-X-138 Teil 2: on a DEDUCTIBLE source only „Zählt nicht“ with two reasons and a required evidence, sent as sourceReferences', async () => {
+    const { calls } = await openRepair(classification(f), { [create]: [() => json(201, classification(f))] });
+    const panel = within(repairCard());
+    click('Neu einordnen', repairCard());
+    const field = panel.getByLabelText<HTMLSelectElement>('Einordnung zur 15 %-Prüfung');
+    expect([...field.options].map((o) => o.value)).toEqual(['', 'EXCLUDED']);
+    fireEvent.change(field, { target: { value: 'EXCLUDED' } });
+    const reason = panel.getByLabelText<HTMLSelectElement>('Grund für „Zählt nicht“');
+    expect([...reason.options].map((o) => o.value)).toEqual(['', 'LATER_DAMAGE', 'NOT_BUILDING_WORK']);
+    fireEvent.change(reason, { target: { value: 'LATER_DAMAGE' } });
+    click('Weiter');
+    expect(screen.getByRole('alert').textContent).toContain('Beleg: bei einer sofort abziehbaren Ausgabe mindestens eine Angabe.');
+    fireEvent.change(panel.getByLabelText('Beleg (eine Angabe je Zeile)'), { target: { value: '  Gutachten 7 \n\n Foto  ' } });
+    click('Weiter');
+    const dialog = screen.getByRole('dialog', { name: 'Posten neu einordnen?' });
+    expect(dialog.textContent).toContain('15 %-Prüfung: Zählt nicht: Später entstandener Schaden, beim Erwerb nicht angelegt');
+    expect(dialog.textContent).toContain('Beleg „Gutachten 7“, „Foto“');
+    click('Ja, neu einordnen', dialog);
+    await waitFor(() => expect(posts(calls, '/tax-classifications')).toHaveLength(1));
+    expect(JSON.parse(posts(calls, '/tax-classifications')[0]?.body ?? '')).toEqual({
+      sourceType: 'TRANSACTION_SPLIT',
+      sourceId: SPLIT_REPAIR,
+      taxCategory: 'MAINTENANCE',
+      treatment: 'DEDUCTIBLE',
+      supersedes: CLASSIFICATION,
+      anschaffungsnaheTreatment: 'EXCLUDED',
+      anschaffungsnaheExclusionReason: 'LATER_DAMAGE',
+      sourceReferences: ['Gutachten 7', 'Foto'],
+    });
+  });
+
+  it('VC-X-138 Teil 2: a stored exclusion with evidence is shown, offers „Neu einordnen“ and is carried; a line without the field drops it', async () => {
+    const current = classification(f, {
+      anschaffungsnaheTreatment: 'EXCLUDED',
+      anschaffungsnaheExclusionReason: 'NOT_BUILDING_WORK',
+      sourceReferences: ['Rechnung 12'],
+    });
+    const { calls } = await openRepair(current, { [create]: [() => json(201, current), () => json(201, current)] });
+    const card = repairCard();
+    expect(card.textContent).toContain('15 %-Prüfung: Zählt nicht: Keine Bauleistung am Gebäude');
+    expect(card.textContent).toContain('Beleg: Rechnung 12');
+    expect(within(card).getByRole('list', { name: 'Verlauf der Einordnung' }).textContent).toContain('15 %-Prüfung: Zählt nicht: Keine Bauleistung am Gebäude');
+    expect(screen.queryByText(API_ONLY_TEXT)).toBeNull();
+    click('Neu einordnen', card);
+    expect(within(card).getByLabelText<HTMLTextAreaElement>('Beleg (eine Angabe je Zeile)').value).toBe('Rechnung 12');
+    fireEvent.change(within(card).getByLabelText('Notiz (optional)', { selector: 'textarea[id$="-notiz"]' }), { target: { value: 'Zaun' } });
+    click('Weiter');
+    click('Ja, neu einordnen');
+    await waitFor(() => expect(posts(calls, '/tax-classifications')).toHaveLength(1));
+    expect(JSON.parse(posts(calls, '/tax-classifications')[0]?.body ?? '')).toMatchObject({
+      treatment: 'DEDUCTIBLE',
+      notes: 'Zaun',
+      anschaffungsnaheTreatment: 'EXCLUDED',
+      anschaffungsnaheExclusionReason: 'NOT_BUILDING_WORK',
+      sourceReferences: ['Rechnung 12'],
+    });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Neu einordnen' })).toBeTruthy());
+    click('Neu einordnen', repairCard());
+    fireEvent.change(within(repairCard()).getByLabelText('Zeile'), { target: { value: 'OTHER_EXPENSE' } });
+    expect(within(repairCard()).queryByLabelText('Einordnung zur 15 %-Prüfung')).toBeNull();
+    click('Weiter');
+    click('Ja, neu einordnen');
+    await waitFor(() => expect(posts(calls, '/tax-classifications')).toHaveLength(2));
+    const second = JSON.parse(posts(calls, '/tax-classifications')[1]?.body ?? '') as Record<string, unknown>;
+    expect(second.taxCategory).toBe('OTHER_EXPENSE');
+    for (const key of ['anschaffungsnaheTreatment', 'anschaffungsnaheExclusionReason', 'sourceReferences']) expect(second).not.toHaveProperty(key);
+  });
+
+  it('VC-X-138 Teil 2: a CAPITALIZED source stored „Zählt“ keeps it; changed to DEDUCTIBLE the value is no longer offered or sent', async () => {
+    const current = classification(f, { treatment: 'CAPITALIZED', anschaffungsnaheTreatment: 'COUNTS' });
+    const { calls } = await openRepair(current, { [create]: [() => json(201, current)] });
+    expect(repairCard().textContent).toContain('15 %-Prüfung: Zählt');
+    click('Neu einordnen', repairCard());
+    expect(within(repairCard()).getByLabelText<HTMLSelectElement>('Einordnung zur 15 %-Prüfung').value).toBe('COUNTS');
+    fireEvent.change(within(repairCard()).getByLabelText('Behandlung'), { target: { value: 'DEDUCTIBLE' } });
+    expect(within(repairCard()).getByLabelText<HTMLSelectElement>('Einordnung zur 15 %-Prüfung').value).toBe('');
+    click('Weiter');
+    click('Ja, neu einordnen');
+    await waitFor(() => expect(posts(calls, '/tax-classifications')).toHaveLength(1));
+    expect(JSON.parse(posts(calls, '/tax-classifications')[0]?.body ?? '')).not.toHaveProperty('anschaffungsnaheTreatment');
+  });
+
+  it('VC-X-138 Teil 2: a 422 EXCLUSION_EVIDENCE_REQUIRED is named in words', async () => {
+    await openRepair(classification(f), { [create]: [() => envelope(422, 'EXCLUSION_EVIDENCE_REQUIRED')] });
+    const panel = within(repairCard());
+    click('Neu einordnen', repairCard());
+    fireEvent.change(panel.getByLabelText('Einordnung zur 15 %-Prüfung'), { target: { value: 'EXCLUDED' } });
+    fireEvent.change(panel.getByLabelText('Grund für „Zählt nicht“'), { target: { value: 'NOT_BUILDING_WORK' } });
+    fireEvent.change(panel.getByLabelText('Beleg (eine Angabe je Zeile)'), { target: { value: 'Beleg' } });
+    click('Weiter');
+    click('Ja, neu einordnen');
+    expect((await screen.findByRole('alert')).textContent).toContain('„Zählt nicht“ bei einer sofort abziehbaren Ausgabe braucht mindestens einen Beleg.');
+  });
+
+  it('VC-X-138 Teil 2: the field is not offered on a line outside the Erhaltung lines', async () => {
+    await openRepair(classification(f, { taxCategory: 'OTHER_EXPENSE' }));
+    click('Neu einordnen', repairCard());
+    expect(within(repairCard()).queryByLabelText('Einordnung zur 15 %-Prüfung')).toBeNull();
+  });
+
   it('a superseded classification offers no review step (review K2 b)', async () => {
     await openRepair(classification(f, { reviewState: 'NEEDS_REVIEW', supersededBy: CLASSIFICATION_OLD, supersededAt: new Date('2026-03-01T09:00:00Z') }));
     for (const name of ['Einordnung bestätigen', 'Als vom Steuerberater bestätigt erfassen', 'Zur Prüfung markieren']) {
