@@ -510,3 +510,54 @@ Added in the chat: „Die Specs zu G1 und G7 lese ich vor dem Merge selbst, weil
 die AfA-Stufen 2 und 3 bleiben gesperrt; die Fragen dafür (VC-X-35) waren nicht Teil dieser Runde.“ The sections 13, 14
 and 15 of `beratungsfragen.md` existed since 2026-12-26 in a different order (13 is G5, 14 is G2, 15 is G1); their
 numbers stay, since specs, backlog and issues refer to them.
+
+## 12. Decisions of 2026-12-28
+
+### The tax research of 2026-12-28 (H1–H8, AfA)
+
+Handed over in the chat together with the document as a zip with its checksum file and the question catalog of
+2026-12-28. The Kanzlei confirmed the original version (SHA-256 `946b0d5e…fb28`, not in the repository) orally; the
+filed version carries a confirmation note (SHA-256 `e3328542…1757`). The record, the document unchanged with its
+checksum file, the comparison with DE per question, the result of the rounding check (point 3: DE deviates) and the
+decision verbatim: `docs/germany/steuerrecherche-2026-12-28-abgleich.md`; the question catalog, filed unchanged on the
+owner's instruction of the same day: `docs/germany/beratungsfragen-afa-2026-12-28.md`.
+
+> **Entscheidung des Projektinhabers, 2026-12-28, zur Steuerrecherche AfA vom 28.12.2026 (H1–H8)**
+>
+> Status: Die Kanzlei hat die Ausgangsfassung (SHA-256 946b0d5e6a2dca612e94534f4c3320353b1e5a8e92c406165f606d6cf425fb28) am 28.12.2026 mündlich geprüft und für richtig befunden, laut Projektinhaber, einschließlich der Einzelfallvorbehalte. Abgelegt wird die Fassung mit Prüfvermerk (SHA-256 e3328542bfcc6a79cf22c163212aca78f75422a33f1f31bf16912dee81031757, 41.237 Bytes).
+>
+> == Ablage (Doku-PR, vor dem Go-live erlaubt) ==
+> - docs/germany/steuerrecherche-2026-12-28.md unverändert; Kopf mit beiden Prüfsummen und dem Satz, dass die Ausgangsfassung nicht im Repository liegt (nachgereicht, wenn vorhanden).
+> - docs/germany/steuerrecherche-2026-12-28-abgleich.md nach dem Muster vom 27.12.
+> - beratungsfragen.md: § 4 (H1–H5), § 5 (H6), neue §§ 16 (H7) und 17 (H8), je „Antwort (Steuerrecherche 28.12.2026; mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 28.12.2026)“.
+> - verification-checklist.md: betroffene Zeilen „Fachperson, 28.12.2026 (mündlich zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28; abgelegt mit Prüfvermerk als e3328542…1757)“. „Einzelfall“-Zeilen bleiben und nennen die verlangten Angaben.
+> - owner-decisions: dieser Abschnitt.
+>
+> == Jetzt wirksam ==
+> 1. H1c, Form für Stufe 3: Die Bestätigung je Eintrag braucht für einen produktiven Eintrag eine schriftliche Erklärung der Kanzlei (E-Mail genügt), nicht die mündliche Form. freigabe-afa-erfassung.md, Zeile „Bestätigung §59G Fragen 2 und 11“, entsprechend; die Vorlage aus H1c wird der Freigabetext von §59I. Die mündliche Form zum Dokument mit Prüfsumme bleibt für Recherchedokumente.
+> 2. H1a, vierte Aussage: Die Freigabe eines §59I-Eintrags bestätigt neben S, R_i und L ausdrücklich die Prognose für das Wechseljahr (Restnutzungsdauer ab Stichtag unter Einschluss der Änderungen bis zum Wechseljahr). Spec-Ergänzung §59I, kleiner PR, kein Rechenwechsel.
+> 3. H1a, Rundung: prüfen, ob DE den Jahresbetrag als round(R × 12 ÷ Monate) bildet und den Rest im letzten Jahr ausgleicht (23 × 12.382,98 + 6.191,46 = 291.000,00). Rundet DE je Monat (1.031,91 × 12 = 12.382,92), ist das eine Abweichung: Spec-Satz und Korrektur in place mit ausdrücklichem Pin-Wechsel, vor Stufe 1. Ergebnis mir melden.
+> 4. H1b, Eintragsblatt: Spec für ein lesendes Blatt je §59I-Eintrag mit den Angaben aus H1b (Objekt, Eigentümer, Erwerb, Basis; je Vorjahr erklärte und anerkannte AfA mit Belegverweis; erstes offenes Jahr mit Grund; Gutachten mit Stichtag, Ersteller, Qualifikation, Methode; S, R, L, Monatszahl, Jahres- und Schlussbetrag, Rundung, Versionsstand, Prüfsumme des Blatts). Voraussetzung von Stufe 3; Eintrag in freigabe-afa-erfassung.md. Spec nach dem Go-live, Go hiermit.
+> 5. H1d: DECLARED_AFA_DIFFERS bleibt Sperre. Keine Änderung.
+> 6. H2: SUBSEQUENT_COST_SHORTER_LIFE_TO_VERIFY bleibt offen; die Annahme „unverändertes Ende ohne Neuschätzung“ ist nicht bestätigt. Dokumentationssatz in §59G: Neuschätzung ist Einzelfall der Kanzlei; DE rechnet weiter wie heute und hält die Jahre offen. Backlog-Zeile für eine Eingabe nach H2d (Grund, Identität des Wirtschaftsguts, Entstehungsjahr, Stichtag, Methode, neuer Endmonat oder Satz, Restwert, Beleg), erst bei echtem Fall.
+> 7. H3: ADDITION_AFTER_EXHAUSTION bleibt; LATER_ITEM_TO_VERIFY entfällt nach dokumentierter Einordnung durch den Nutzer (kein Automatismus nach Wertanteil). ui-guide-Go für die Prüffragen aus H3d als Hinweistext der Einordnungshilfe bei Küchenposten: „Welche Funktion war defekt? Welche neue Nutzung ist jetzt möglich? Welche tragenden Teile der Küche bleiben erhalten? Ist ein Gerät unabhängig von der Küche nutzbar? Bei bereits abgelaufener AfA die weitere Nutzungsdauer prüfen lassen.“ Dazu der Satz: „Der gleichwertige Ersatz eines fest eingebauten defekten Geräts ist Erhaltungsaufwand, unabhängig von der 800-€-Grenze.“ Kein Rechenwechsel.
+> 8. H4: STRADDLES_START bleibt, keine Voreinstellung für den Teil vor dem Übergang. ui-guide-Go für den Hinweistext aus H4c: „Leistungsanteile vor und ab Übergang getrennt erfassen. Vorherige Arbeiten gesondert einordnen. Zeitliche Zuordnung allein entscheidet weder über Sofortabzug noch über Aktivierung.“ Spec nach dem Go-live (Go hiermit): Teilung am Fristbeginn, der Teil ab Übergang geht in die 15-%-Prüfung (H4b), der Teil davor bleibt offen, bis der Nutzer ihn einordnet (Anschaffungskosten des Gebäudes, zusätzlicher Kaufpreis, Herstellungskosten, vorab entstandene Werbungskosten), ohne Vorgabe; Aufmaß mit Zeit- und Preisbezug als Beleg.
+> 9. H5: Grenzen (< 50 / < 40 Jahre) und Rechenweg für 2006–2022 bestätigt. DE_AFA_BUILDING_LINEAR@1: kürzere Nutzungsdauer als bestätigt markieren, HISTORICAL_RULE_TO_VERIFY entfällt dafür; eigener Code-PR mit ausdrücklichem Pin-Wechsel (vorher/nachher im Kommentar), vor Stufe 1, nach dem Go-live. Der Nachweis je Fall und die tatsächliche AfA-Historie bleiben Sache der Freigabe je Eintrag (H1); der Kontrollfall aus H5c (nur 2 % abgezogen) läuft über DECLARED_AFA_DIFFERS.
+> 10. H6: Spec nach dem Go-live (Go hiermit): Mindert ein Eigentümer seinen Anteil während einer §-82b-Verteilung, zieht er den veräußerten Bruchteil seines offenen Rests (einschließlich des laufenden Jahres) im Veräußerungsjahr ab, der übrige Rest läuft weiter (Beispiel: 8.000 € in 2027, dann 2.000 €); der Käufer erhält nichts; keine Monatskürzung. Das Jahr trägt einen offenen Hinweis bis zur Kenntnisnahme mit Bestätigung der Kanzlei, weil die Auslegung nicht höchstrichterlich belegt ist. Bis zum Code bleibt DE's Verhalten; § 5 bleibt offen.
+> 11. H7: keine Änderung. Die Verhältnisrechnung gilt als allgemein bestätigt; LOAN_ALLOCATION_BY_PURCHASE_PRICE_TO_VERIFY wird weiter je Satz durch Bestätigung informativ, wie heute. Satz in §58V: bei Verkauf, Umschuldung, neuer Auszahlung oder Nutzungswechsel neuer Satz ab dem Tag der Änderung.
+> 12. H8: Der Bestandsabgleich (vier Prüfungen je Objekt und Erwerb aus H8a) ist Aufgabe des Projektinhabers mit der Kanzlei, ohne DE. Backlog-Zeile P2 (nach dem Go-live, nur bei Bedarf aus dem Abgleich): externer AfA-Betrag je Objekt, Eigentümer, Erwerbsanteil, Wirtschaftsgut und Jahr mit Beleg und Freigabe, kein Doppelansatz; OWNER_WITHOUT_ACQUISITION unterscheidet fehlenden Erwerb von bekannter externer Reihe.
+>
+> == Freigabestufen ==
+> Stufe 2 unverändert (wartet auf Stufe-1-Jahr und echte Jahresabrechnung). Stufe 3: zusätzliche Voraussetzungen Punkt 1, 2 und 4. Stufe 1: Punkt 3 und 9 vor der ersten Einschaltung. Kein Pin wandert durch dieses Dokument; die Pins wandern mit den PRs zu 3 und 9.
+>
+> == Reihenfolge nach dem Go-live ==
+> Doku-PR jetzt; dann 3 (Prüfung, ggf. Korrektur), 2, 9, 4, 8, 10, 7/8-Texte mit dem jeweiligen PR; 6, 11, 12 als Zeilen. Start-Gos für die Code-PRs zu 3, 9 und 10 hiermit nach Merge der jeweiligen Spec; 4 und 8 bekommen ihr Code-Go nach der Spec.
+
+Where each point went: point 1 to `freigabe-afa-erfassung.md` ("How a stage is released" 3 and the stage-3 row
+„Bestätigung §59G Fragen 2 und 11“, with the H1c template as the release text of §59I); points 2 and 4 as stage-3 rows
+there and backlog VC-X-154 and VC-X-155; point 3, the rounding check, reported to the owner on 2026-12-28 (a
+deviation; spec VC-X-150); point 6 to `api/depreciation.md` §59G "Note of 2026-12-28" and backlog VC-X-152; point 7 to
+backlog VC-X-158; point 8 to backlog VC-X-156; point 9 to VC-X-151 (spec); point 10 to backlog VC-X-157; point 11 to
+`api/financing.md` §58V "Note of 2026-12-28"; point 12 to backlog VC-X-153 and `beratungsfragen.md` §17. Before the
+go-live only the documentation pull request that files this round merges (the owner's instruction of 2026-12-28: „Bis
+zum Go-live nur dieser Doku-PR.“).
