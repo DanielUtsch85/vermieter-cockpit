@@ -3868,7 +3868,7 @@ Per owner part `i` with residual value `R_i` at `S` and `N = L − S + 1` months
 - **Migration: none.**
 - **Responses:** the same fields; the amounts of years from `S` of a late-evidence purchase, and of its later costs to the same `L`, change by cents, and the last year takes the remainder.
 - **Tests:** the §59G/§59I figures from `S` and of the later costs to `L` move and are rewritten explicitly in the code PR; no test keeps the old figures through a test registry (open question 4). `schedule-residual.test-support.ts` `spreadYears` gets the new formula, independently written.
-- **Rule freeze:** the AfA rules freeze only at the first enablement of recording, so this is the in-place change point 3 decided, with the hash before and after in the comment above the pins; the Phase-7 freeze of §58F (since #680) does not concern `DE_AFA_*`.
+- **Rule freeze:** the AfA rules freeze only at the first enablement of recording, so this is the in-place change point 3 decided, with the hash before and after in the comment above the pins; the Phase-7 freeze of §58F does not concern `DE_AFA_*`.
 
 #### Tests the implementation needs
 
