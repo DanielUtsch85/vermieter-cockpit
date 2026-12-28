@@ -77,7 +77,9 @@ const RECORD = process.env['VC_X65_RECORD_BEFORE'] === '1';
  * required body field `movablePartShare` (among `paths`, and the route's request count, hash and answers). VC-X-138
  * Part 2 (§58B Amendment of 2026-12-27) wrote it again the same way: it differs only in `POST /tax-classifications`,
  * whose body field `anschaffungsnaheExtension` became `anschaffungsnaheTreatment` and `anschaffungsnaheExclusionReason`
- * (among `paths`, and the route's request count and hash).
+ * (among `paths`, and the route's request count and hash). VC-X-31 (§26.2A) wrote it again the same way: it differs
+ * only in `POST …/ownership-changes`, which gained the item field `create.<i>.acquisitionId` (among `paths`, and the
+ * route's request count and hash).
  */
 const schemaGolden = join(dirname(fileURLToPath(import.meta.url)), 'error-answers-golden', 'schema-fields-before-vc-x-66.json');
 const RECORD_SCHEMA = process.env['VC_X66_RECORD_BEFORE'] === '1';
