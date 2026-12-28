@@ -245,6 +245,43 @@ describe('the residual spread in the schedule (§59I amendment, the owner’s an
     expect(sum(rows)).toBe('7777.77');
   });
 
+  it('the owner’s case of 2026-12-29: a later cost begun 2028, the switch 01/2030; the band 2028 and 2029, from S K = 9,600.01 at 492.31 a year, 246.12 in 2049, the item whole', () => {
+    // Entscheidung des Projektinhabers, 2026-12-29, #696, point 2: the spread starts at S with the item's carried-forward,
+    // rounded remainder and runs by rules 1–6 to L; the months before S keep the band and their earlier rounding.
+    // Synthetic: basis 300,000.00 from 2024-07 (band 2 %), a Gutachten of n = 20 years with the Stichtag 2029-07-01 and the
+    // first open year 2030, so S = January 2030 and L = June 2049 (N = 234). The cost of 10,000.01 starts in January 2028
+    // (§59F): the band 2028 and 2029 shows 200.00 each (cumulative 400.0004, shown 400.00); K = 9,600.01;
+    // round(9,600.01 × 12 ÷ 234) = 492.31 for 2030–2048, the remainder 9,600.01 − 19 × 492.31 = 246.12 in 2049
+    // (not the half year round(9,600.01 × 6 ÷ 234) = 246.15).
+    const input = sole(
+      exactBasis('300000.00', { contractDate: day('2024-06-01'), economicTransferDate: day('2024-07-01') }),
+      {
+        buildingCompletionYear: 1990,
+        shorterUsefulLives: [
+          gutachten([declared('33000.00', 2029)], {
+            usefulLifeYears: 20,
+            evidence: {
+              source: 'Gutachten zur Restnutzungsdauer',
+              date: day('2029-07-01'),
+              documentReference: 'Gutachten Nr. 0000-SYN',
+              valuationDate: day('2029-07-01'),
+            },
+            firstOpenYear: 2030,
+          }),
+        ],
+      },
+      { from: 2024, to: 2060, capitalizedItems: [capitalized(EXTENSION, '2028-03-03', '10000.01', [[A, '1/1']])] },
+    );
+    const rows = itemRows(input);
+    expect(rows.slice(0, 2)).toEqual([
+      [2028, '200.00'],
+      [2029, '200.00'],
+    ]);
+    expect(rows.slice(2, -1)).toEqual(years(2030, 2048).map((y) => [y, '492.31']));
+    expect(rows.at(-1)).toEqual([2049, '246.12']);
+    expect(sum(rows)).toBe('10000.01');
+  });
+
   it('a later cost starting mid-year at S (rule 8 with rule 3): S July 2024, round(K × 6 ÷ 360) first, 246.30 a year, 123.03 in 2054', () => {
     // §59I's example of the open year (basis 300,000.00 from January 2020, n 30, Stichtag 2024-07-01, O 2023): S = L − 359.
     const base = sole(
