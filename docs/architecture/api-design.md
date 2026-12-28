@@ -662,7 +662,7 @@ Also: [§23.1](api/property-reference.md#231-contract), [§23.2](api/property-re
 <a id="262-ownership-change-vc-2-04-implemented"></a>
 
 **§26. Ownership** – moved to [`api/ownership.md`](api/ownership.md#26-ownership).
-Also: [§26.1](api/ownership.md#261-contract-vc-2-03-implemented-migrations-0018-0019), [§26.2](api/ownership.md#262-ownership-change-vc-2-04-implemented), [§26.2A](api/ownership.md#262a-a-per-row-acquisition-in-the-ownership-change-vc-x-31-decided-no-migration) (VC-X-31, decided).
+Also: [§26.1](api/ownership.md#261-contract-vc-2-03-implemented-migrations-0018-0019), [§26.2](api/ownership.md#262-ownership-change-vc-2-04-implemented), [§26.2A](api/ownership.md#262a-a-per-row-acquisition-in-the-ownership-change-vc-x-31-implemented-no-migration) (VC-X-31, implemented).
 
 ---
 

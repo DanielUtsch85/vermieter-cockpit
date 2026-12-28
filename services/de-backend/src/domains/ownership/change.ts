@@ -21,6 +21,11 @@ export interface NewOwner {
   readonly share: Share;
   readonly sourceReferences: readonly string[];
   readonly notes: string | null;
+  /**
+   * The row's own Acquisition (§26.2A, VC-X-31): a UUID, or null for "this row carries no Acquisition"; absent, the
+   * change's `acquisitionId` is the row's.
+   */
+  readonly acquisitionId?: string | null;
 }
 
 export interface OwnershipChange {
@@ -32,20 +37,48 @@ export interface OwnershipChange {
   readonly close: readonly string[];
   /** One entry per owner at most. */
   readonly create: readonly NewOwner[];
-  /** A `DRAFT` Acquisition of the same Realm and PropertyReference for every created Ownership, or null (§27.1). */
+  /**
+   * A `DRAFT` Acquisition of the same Realm and PropertyReference (§27.1), or null: the default of every created
+   * Ownership whose item carries no `acquisitionId` of its own (§26.2A).
+   */
   readonly acquisitionId: string | null;
 }
 
-/** Identity of a change request for `Idempotency-Key` replays: the normalized body, `close` sorted. */
+/** The Acquisition a created row carries (§26.2A rule 1): the item's when its key is present, else the change's. */
+export function rowAcquisitionId(change: Pick<OwnershipChange, 'acquisitionId'>, create: NewOwner): string | null {
+  return create.acquisitionId === undefined ? change.acquisitionId : create.acquisitionId;
+}
+
+/**
+ * The distinct Acquisitions a change names, in `id` order (§26.2A rules 2–4): every row's, and the change's own even
+ * when no row uses it (decision 7). Each is checked and written in this order; the first refusal answers.
+ */
+export function namedAcquisitions(change: Pick<OwnershipChange, 'acquisitionId' | 'create'>): string[] {
+  const ids = new Set<string>();
+  if (change.acquisitionId !== null) ids.add(change.acquisitionId);
+  for (const create of change.create) {
+    const id = rowAcquisitionId(change, create);
+    if (id !== null) ids.add(id);
+  }
+  return [...ids].sort();
+}
+
+/**
+ * Identity of a change request for `Idempotency-Key` replays: the normalized body, `close` sorted. A body in which no
+ * `create` item carries `acquisitionId` keeps the form from before §26.2A byte for byte (decision 5); otherwise the
+ * resolved row values, in `create` order, are one element more at the end.
+ */
 export function changeFingerprint(change: OwnershipChange): string {
-  return JSON.stringify([
+  const parts: unknown[] = [
     change.propertyReferenceId,
     change.effectiveDate,
     change.reason,
     [...change.close].sort(),
     change.create.map((c) => [c.ownerPartyId, c.share.numerator, c.share.denominator, c.sourceReferences, c.notes]),
     change.acquisitionId,
-  ]);
+  ];
+  if (change.create.some((c) => c.acquisitionId !== undefined)) parts.push(change.create.map((c) => rowAcquisitionId(change, c)));
+  return JSON.stringify(parts);
 }
 
 export type ChangePlan =
