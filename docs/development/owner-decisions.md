@@ -611,6 +611,8 @@ Recorded in `api/depreciation.md` §59I (VC-X-150) and §59A (VC-X-151).
 > 4. Wann: wie vorgeschlagen, Spec jetzt, Code nach dem Go-live. Start-Go für den Code-PR hiermit, ab 04.01.2027, nach Merge der Spec.
 > Die Punkte 5 bis 7 nach Vollmacht sind in Ordnung.
 >
-> #281: Nein, nichts ergänzen. Die vier Lücken aus #680 habe ich am 28.12. um 10:51 UTC selbst geschlossen (Kästchen 1–4, Punkt 5 mit Bedingungen und Freeze, Punkt 6 mit update.sh, Prüfungen und Darlehensvergleich, Stand-Absatz und Kommentar). Falls die stündliche Prüfung den alten Stand hält: Issue neu lesen.
+> #281: Nein, nichts ergänzen. Die vier Lücken aus #680 habe ich am 28.12. selbst geschlossen (Kästchen 1–4, Punkt 5 mit Bedingungen und Freeze, Punkt 6 mit update.sh, Prüfungen und Darlehensvergleich, Stand-Absatz und Kommentar). Falls die stündliche Prüfung den alten Stand hält: Issue neu lesen.
+
+The time of day in the #281 paragraph was removed on the owner's decision (Entscheidung des Projektinhabers, 2026-12-28: „es bleibt „am 28.12.2026““); the quote is otherwise unchanged.
 
 The same day the owner corrected point 4 in the chat: „Bei 4 hab ich mich vertan, dass geht auch jetzt schon“: the code pull request of VC-X-31 may be built now; its start go holds from the merge of the spec. Recorded in `api/ownership.md` §26.2A.
