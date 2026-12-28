@@ -1,4 +1,4 @@
-import { sql, type Kysely, type Transaction } from 'kysely';
+import { sql, type Kysely, type Selection, type Transaction } from 'kysely';
 import {
   checkAppend,
   formatRate,
@@ -21,7 +21,8 @@ import { writeAudit } from './audit.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
 import { countedSplitsOf, lockLoan, readLoanIn } from './loan-repository.js';
 import { fromNumericAmount, toNumericAmount } from './money-column.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type { Database, LoanTermsTable } from './schema.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENTITY_TYPE = 'LoanTerms';
@@ -51,28 +52,15 @@ const COLUMNS = [
   'version',
 ] as const;
 
-interface TermsRow {
-  id: string;
-  mre_realm_id: string;
-  loan_id: string;
-  status: string;
-  valid_from: string;
-  interest_rate: string;
-  repayment_model: string;
-  scheduled_payment: string | null;
-  first_payment_date: string;
-  principal_at_start: string | null;
-  fixed_rate_until: string | null;
-  initial_repayment_rate: string | null;
-  special_repayment_limit: string | null;
-  payment_interval_months: number;
-  currency: string;
-  notes: string | null;
-  voided_at: Date | null;
-  void_reason: string | null;
-  created_at: Date;
-  version: number;
-}
+/** The row as `COLUMNS` reads it; derived from the list, so the two cannot drift apart (#629, VC-X-145). */
+type TermsRow = Selection<Database, 'loan_terms', (typeof COLUMNS)[number]>;
+
+/**
+ * Columns the INSERT of `append` leaves to the database: the generated ones, and those the void writes. Every other
+ * column must be written, or the typecheck fails (`EveryColumn`). `payment_interval_months` has a default but is
+ * written.
+ */
+type LeftToTheDatabase = 'id' | 'created_at' | 'updated_at' | 'version' | 'voided_at' | 'void_reason';
 
 /** Thrown inside the transaction to roll back the key claim and every write together. */
 class Rejected extends Error {
@@ -130,7 +118,7 @@ export class PostgresLoanTermsRepository implements LoanTermsRepository {
               currency: loan.principalOriginal.currency,
               notes: terms.notes,
               created_by: actor.actorId,
-            })
+            } satisfies EveryColumn<LoanTermsTable, LeftToTheDatabase>)
             .returning('id')
             .executeTakeFirstOrThrow();
           const created = await viewOf(trx, loanId, id);
