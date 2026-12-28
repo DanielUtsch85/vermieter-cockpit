@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BusinessDate } from '../../shared/index.js';
-import { changeFingerprint, planChange, type OwnershipChange } from './change.js';
+import { changeFingerprint, namedAcquisitions, planChange, rowAcquisitionId, type OwnershipChange } from './change.js';
 import type { Ownership, OwnershipId } from './ownership.js';
 
 /** VC-2-04 domain rules (api-design.md §26.2, phase-2-plan P2-D5). */
@@ -104,5 +104,69 @@ describe('planChange', () => {
     };
     expect(changeFingerprint(change)).toBe(changeFingerprint({ ...change, close: ['b', 'a'] }));
     expect(changeFingerprint(change)).not.toBe(changeFingerprint({ ...change, reason: 'Erbfall' }));
+  });
+});
+
+describe('§26.2A (VC-X-31): an Acquisition per created row', () => {
+  const X = 'aaaaaaaa-0000-4000-8000-000000000001';
+  const Y = 'aaaaaaaa-0000-4000-8000-000000000002';
+  const base: OwnershipChange = {
+    mreRealmId: 'r',
+    propertyReferenceId: 'pr',
+    effectiveDate,
+    reason: 'Teilverkauf',
+    close: ['b', 'a'],
+    create: [half('ben'), half('anna')],
+    acquisitionId: X,
+  };
+
+  it("the row's value: the item's when the key is present (null overrides), else the top level, else none", () => {
+    expect(rowAcquisitionId(base, half('anna'))).toBe(X);
+    expect(rowAcquisitionId(base, { ...half('anna'), acquisitionId: Y })).toBe(Y);
+    expect(rowAcquisitionId(base, { ...half('ben'), acquisitionId: null })).toBeNull();
+    expect(rowAcquisitionId({ acquisitionId: null }, half('ben'))).toBeNull();
+    expect(rowAcquisitionId({ acquisitionId: null }, { ...half('ben'), acquisitionId: Y })).toBe(Y);
+  });
+
+  it('the named Acquisitions: distinct, in id order, the top level included even when no row uses it (decision 7)', () => {
+    expect(namedAcquisitions({ ...base, acquisitionId: null, create: [] })).toEqual([]);
+    expect(namedAcquisitions({ ...base, create: [] })).toEqual([X]);
+    expect(
+      namedAcquisitions({
+        ...base,
+        acquisitionId: Y,
+        create: [
+          { ...half('ben'), acquisitionId: X },
+          { ...half('anna'), acquisitionId: X },
+        ],
+      }),
+    ).toEqual([X, Y]);
+    expect(
+      namedAcquisitions({
+        ...base,
+        acquisitionId: null,
+        create: [
+          { ...half('ben'), acquisitionId: Y },
+          { ...half('anna'), acquisitionId: X },
+        ],
+      }),
+    ).toEqual([X, Y]);
+    expect(namedAcquisitions({ ...base, create: [{ ...half('ben'), acquisitionId: null }, half('anna')] })).toEqual([X]);
+  });
+
+  it('the fingerprint of a body without item keys is the form from before §26.2A, byte for byte (decision 5)', () => {
+    expect(changeFingerprint(base)).toBe(`["pr","2030-01-01","Teilverkauf",["a","b"],[["ben",1,2,[],null],["anna",1,2,[],null]],"${X}"]`);
+    expect(changeFingerprint({ ...base, acquisitionId: null })).toBe(
+      '["pr","2030-01-01","Teilverkauf",["a","b"],[["ben",1,2,[],null],["anna",1,2,[],null]],null]',
+    );
+  });
+
+  it('with item keys the resolved row values are one element more; a different item value is a different payload', () => {
+    const seller = { ...base, create: [{ ...half('ben'), acquisitionId: null }, half('anna')] };
+    expect(changeFingerprint(seller)).toBe(`["pr","2030-01-01","Teilverkauf",["a","b"],[["ben",1,2,[],null],["anna",1,2,[],null]],"${X}",[null,"${X}"]]`);
+    expect(changeFingerprint(seller)).not.toBe(changeFingerprint(base));
+    expect(changeFingerprint(seller)).not.toBe(changeFingerprint({ ...base, create: [{ ...half('ben'), acquisitionId: Y }, half('anna')] }));
+    // Edge case 8: an explicit item value equal to the default is still another payload than the body without the key.
+    expect(changeFingerprint({ ...base, create: [{ ...half('ben'), acquisitionId: X }, half('anna')] })).not.toBe(changeFingerprint(base));
   });
 });
