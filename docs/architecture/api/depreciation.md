@@ -3807,10 +3807,13 @@ Code pull request after the owner's go of 2026-12-20 („Go für den Code-PR zu 
 
 **Tests:** `domains/depreciation/release-values.test.ts` (the block for `O` = 2023, 2025, 2026, two owners 3/5 and 2/5, `firstOpenYear` missing, `S > L`, `FROM_START`; the text; the comparison per part, by a cent, a month of `S` or `L`, a part missing or extra; edge cases 4 and 7; `nextEntry`; `CONFIRMED_VALUES` and `VALUES_CHANGED`; the version inputs and their fingerprint), `depreciation-release-values.e2e.test.ts` (through HTTP: the block before the release, `404` from another Realm first, `400` and `422` writing nothing, the values stored per part, kept by an unchanged amend and compared if sent, `VALUES_CHANGED` after a changed completion year, released again, dropped with a lower state), `infrastructure/postgres/shorter-life-released-values-schema.test.ts` (every CHECK, key and guard of 0084 with its counter-check, `down` refused, `up` after `down`), the frozen-rules counter-check, and the existing §59G/§59I tests extended by `CONFIRMED_VALUES` and by releases that send the shown values (`depreciation-shorter-life.e2e.test.ts`, `depreciation-schedule-version-repository.test.ts`). **Mutations 1–9** were each applied alone and each turned at least one of these tests red. The schema test also found a gap in the first draft of the months CHECK (a switch month without a last month passed, because a `NULL` comparison does not fail a CHECK); 0084 names both months explicitly.
 
-All six touch a tax statement of the release and are the owner's (AGENTS.md §33A.2); none is decided under standing authorization.
+### Amendment: the yearly amount of the residual spread, fixed per year with the remainder in the last year (VC-X-150, specified and decided; migration: none)
+
+**Status:** specified and decided (VC-X-150; Entscheidung des Projektinhabers, 2026-12-28: open questions 1–3 as proposed, 4 and 5 differing; "Decided" at the end of this amendment). The start go for the code PR comes with the merge of this spec. It changes how the yearly amounts from the switch month `S` are rounded, for the residual value and for the later costs over the remaining useful life, not `S`, `R_i` or `L`.
 
 **What it amends:** §59G "Part 2" (the spread of `R_i` from `S` through `L`, the yearly amounts and the example), §59G open question 8 (the later costs over the remaining useful life to the same `L`), this section's yearly figures from `S`, and the parameter `shorterUsefulLife` of `DE_AFA_BUILDING_LINEAR@1` and `@2` (a new key, in place before the first enablement, with an explicit pin change).
 
+**Unchanged guarantees:** `S`, `L`, `B` and the first open year (rules 1–4 of this section); each owner's carried-forward residual value `R_i = b_i − round(b_i · C_i(S − 1))` (§59G open question 3, „nachvollziehbar fortgeschriebener Restwert“); the years before `S` and their cumulative rounding; the release with its three confirmed values (VC-X-111, migration 0084) and their comparison; the declared AfA through `year(S) − 1` and `DECLARED_AFA_DIFFERS` (they compare the years before `S` only); the sum of an owner's spread, which stays exactly `R_i` for a part held in full through `L`; half-up to the cent; the band years of every purchase without a late evidence; recording disabled, no stage released.
 
 #### The decided basis (verbatim)
 
@@ -3865,6 +3868,7 @@ Per owner part `i` with residual value `R_i` at `S` and `N = L − S + 1` months
 
 #### Effect on existing data, clients and tests
 
+- **Stored data: none to convert.** The released values of 0084 store `S`, `R_i` and `L`, which do not move. Recording is disabled and no stage is released, so no productive schedule version exists; a version recorded in a test or trial database shows its years as changed since recorded (the rule's hash moved), as after every in-place change before the first enablement (VC-X-111, VC-X-101).
 - **Migration: none.**
 - **Responses:** the same fields; the amounts of years from `S` of a late-evidence purchase, and of its later costs to the same `L`, change by cents, and the last year takes the remainder.
 - **Tests:** the §59G/§59I figures from `S` and of the later costs to `L` move and are rewritten explicitly in the code PR; no test keeps the old figures through a test registry (open question 4). `schedule-residual.test-support.ts` `spreadYears` gets the new formula, independently written.
@@ -3906,6 +3910,7 @@ The yearly AfA after a switch to a shorter useful life (§ 7 Abs. 4 S. 2 EStG, f
 
 #### Decided (Entscheidung des Projektinhabers, 2026-12-28)
 
+> == #683 (VC-X-150, Jahresbetrag der Restwertverteilung) ==
 > 1. Wechseljahr mit k < 12 Monaten: wie vorgeschlagen, round(R_i × k ÷ N).
 > 2. Anteil nach S gemindert: wie vorgeschlagen, Regel 5 mit gewichteten Monaten, Rest im letzten gehaltenen Jahr.
 > 3. Je Eigentümeranteil runden, Komponente als Summe: wie vorgeschlagen.
@@ -3917,12 +3922,93 @@ The yearly AfA after a switch to a shorter useful life (§ 7 Abs. 4 S. 2 EStG, f
 - **4: differing.** The old value `CUMULATIVE_HALF_UP` is removed from the type; the tests with the old figures are rewritten (rule 7).
 - **5: differing.** The fixed yearly rule also covers the later costs over the remaining useful life (§59G open question 8), because they run to the same `L`; the band years' cumulative rounding stays (rule 8, with the Kanzlei's H2 example).
 - **Code PR:** start go with the merge of this spec. The pins of `DE_AFA_BUILDING_LINEAR@1` and `@2` change explicitly, the hash before and after in the comment; the owner's example is a test to the cent.
-6. **The wording** of the forecast part and the closing sentence (rule 2). **Proposal:** as written above. **Alternative:** the owner's own wording. A text inside what VC-X-111 fixed; no change to `ui-guide.md`.
-- **Stored data: none to convert.** The released values of 0084 store `S`, `R_i` and `L`, which do not move. Recording is disabled and no stage is released, so no productive schedule version exists; a version recorded in a test or trial database shows its years as changed since recorded (the rule's hash moved), as after every in-place change before the first enablement (VC-X-111, VC-X-101).
-8. **The yearly amounts of the switch year** are not part of the fourth statement: they follow §59I and, once decided and built, "Amendment: the yearly amount of the residual spread" (VC-X-150, spec PR #683). The forecast is confirmed in months, not in euros, so it does not depend on that rounding.
-**Status:** specified and decided (VC-X-150; Entscheidung des Projektinhabers, 2026-12-28: open questions 1–3 as proposed, 4 and 5 differing; "Decided" at the end of this amendment). The start go for the code PR comes with the merge of this spec. It changes how the yearly amounts from the switch month `S` are rounded, for the residual value and for the later costs over the remaining useful life, not `S`, `R_i` or `L`.
-> == #683 (VC-X-150, Jahresbetrag der Restwertverteilung) ==
+
+### Amendment: the release also confirms the forecast for the switch year (VC-X-154, specified: migration the next free number at implementation)
+
+**Status:** **specified, open questions 1–6 pending** (below), for the owner. Backlog VC-X-154. It adds a **fourth statement** to the release of a late entry that "Amendment: the release confirms the three values" (VC-X-111, above) defined: next to `S`, `R_i` and `L`, the release confirms the **forecast for the switch year**. **No computation changes** („kein Rechenwechsel“): `S`, `L`, `R_i` and every yearly figure stay as §59I and VC-X-111 compute them. **Stage 3 stays locked**; recording stays disabled (`DEPRECIATION_RECORDING_ENABLED` stays `false`); no box of the release protocol is ticked by this amendment.
+
+**What it amends:** VC-X-111's rule 1 (the block), rule 2 (the release text), rule 3 (`confirmedRelease`), rule 7 (the rule parameter `confirmedValues`) and rule 8 (the released values among a recorded version's inputs); the stage-3 checklist of `docs/development/freigabe-afa-erfassung.md` (a line of its own).
+
+**Unchanged guarantees:** §59I rules 1–7 and edge cases 1–10; VC-X-111's rules 4–6 and 9 and its edge cases 1–8; the order of `missing` of `SHORTER_USEFUL_LIFE_RELEASE_MISSING`; `RELEASE_VALUES_DIFFER` and `SHORTER_USEFUL_LIFE_RELEASE_VALUES_CHANGED` with their `details`; `DECLARED_AFA_DIFFERS` stays a block (point 5 of the same decision: „DECLARED_AFA_DIFFERS bleibt Sperre. Keine Änderung.“); `firstOpenYear` stays a statement DE does not check; every money sum in integer cents; Realm isolation; a `FROM_START` entry needs no release.
+
+#### The basis (verbatim)
+
+Entscheidung des Projektinhabers, 2026-12-28, zur Steuerrecherche AfA vom 28.12.2026 (H1–H8), point 2:
+
+> 2. H1a, vierte Aussage: Die Freigabe eines §59I-Eintrags bestätigt neben S, R_i und L ausdrücklich die Prognose für das Wechseljahr (Restnutzungsdauer ab Stichtag unter Einschluss der Änderungen bis zum Wechseljahr). Spec-Ergänzung §59I, kleiner PR, kein Rechenwechsel.
+
+The research behind it (Steuerrecherche 28.12.2026, H1a, „Einzelfall“; filed by the docs PR of that round as `docs/germany/steuerrecherche-2026-12-28.md`) names the forecast for the switch year as the addition to A1 of 18.12.2026: the three values fit only if, seen from the switch year, the forecast still carries the months from `S` to `L`. The template of H1c, which point 1 of the same decision makes the release text of §59I, reads „… wurde die Prognose für [Wechseljahr] unter Einschluss der seit dem Gutachtenstichtag eingetretenen Änderungen geprüft …“. The same decision puts point 2 under „Reihenfolge nach dem Go-live“. The owner's decision of the evening of the same day (Entscheidung des Projektinhabers, 2026-12-28, abends; recorded verbatim in `docs/development/owner-decisions.md`, §12, "The order of the work, the go-live date and the freeze", filed with #686) says in point 1: „Der Go-live am 03.01.2027 entfällt; ein neues Datum nenne ich später. Die Regel „bis zum Starttag nur Tests, Dokumente, Dependabot“ ist aufgehoben. Alle Entscheidungen mit „nach dem Go-live“ gelten ab sofort, in der jeweils genannten Reihenfolge.“ and in point 3 b: „AfA aus der Entscheidung von heute: Punkt 3 (Rundungsprüfung, ggf. Korrektur mit Pin), Punkt 2 (vierte Aussage §59I), Punkt 9 (DE_AFA_BUILDING_LINEAR@1, Pin), Punkt 4 (Eintragsblatt, Spec), Punkt 8 (§59F Teilung am Fristbeginn, Spec), Punkt 10 (§82b Teilverkauf, Spec).“ This amendment therefore comes now, second in that order, after VC-X-150 (point 3).
+
+#### As the code stands (main 05e5eea; paths relative to `services/de-backend/src/`)
+
+- **The block and its text:** `domains/depreciation/release-values.ts` builds `shorterUsefulLifeRelease` (`valuationDate`, `switchMonth`, `lastMonth`, `firstOpenYear`, `residualValues`, `text`, `state`); `releaseText` writes VC-X-111 rule 2's text with its three variants (no `S` yet, `S > L`, no `R_i` yet). It names no forecast.
+- **The release:** `confirmedRelease: { switchMonth, lastMonth, residualValues }` (`api/depreciation-asset-dto.ts`), compared in `domains/depreciation/release-check.ts`; a difference is `422 RELEASE_VALUES_DIFFER` (`api/error-answers/depreciation.ts`).
+- **The stored release:** migration 0084 (`infrastructure/postgres/migrations/0084_shorter_life_released_values.ts`): `released_switch_month`, `released_last_month` on `depreciation_asset_useful_life`, one row per part in `depreciation_asset_useful_life_release_value`, and `shorter_life_released_values` (`jsonb`) on `depreciation_schedule_version_component`.
+- **The rule:** `lateEvidenceRelease.confirmedValues: 'SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH'` in `domains/depreciation/rules/de-afa-building-linear.ts` (`@1` and `@2`), checked by `release-values.ts` (`CONFIRMED_VALUES`); pinned in `infrastructure/hashing/frozen-rules.test.ts` (`@1` b2bdf332…2da9, `@2` 50f1f848…aa5b on main).
+
+#### The rule (proposal)
+
+The **switch year** is `year(S)`. The **forecast for the switch year** is the statement that the remaining useful life from the Stichtag, judged as of the switch year and including the changes up to that year (modernisations, later costs, for a flat the state of the common property), still carries the months from `S` to `L`. DE does not compute or check it: like `firstOpenYear` it is a statement of the release, and like the three values it is confirmed explicitly.
+
+1. **The block shows the switch year.** `shorterUsefulLifeRelease` gains **`switchYear`** (a number, `year(S)`), `null` wherever `switchMonth` is `null`. Nothing else in the block changes.
+2. **The release text** (rule 2's main variant) gains, after the last month and before the first open year, the sentence part „Prognose für das Wechseljahr {switchYear}: Die Restnutzungsdauer ab dem Stichtag trägt unter Einschluss der Änderungen bis {switchYear} die Monate bis {L} (Aussage der Kanzlei, von DE nicht geprüft)“, and its closing sentence reads „Freigeben nur, wenn die Kanzlei genau diese Werte und die Prognose für das Wechseljahr bestätigt. Weicht ihre Aussage ab, kann der Eintrag in DE nicht freigegeben werden.“ The variants without `S`, with `S > L` and without `R_i` stay as they are (nothing can be released there). The cockpit has no AfA screen; when it gets one, it shows the same text.
+3. **The release confirms the forecast.** `confirmedRelease` gains **`switchYearForecast`**, required wherever `confirmedRelease` is (VC-X-111 rule 3), and it accepts only `true`: absent or any other value is `400 VALIDATION_ERROR` naming `shorterUsefulLives.<i>.confirmedRelease.switchYearForecast`, nothing written (open question 1). The value is not compared with a computation; the switch year it refers to is the one of the compared `switchMonth`.
+4. **Stored with the release.** The entry stores the confirmation beside the released months (open question 2), set exactly when the released months are set; a CHECK keeps both together. An entry that holds released months without the confirmation (one released before this amendment) reads `SHORTER_USEFUL_LIFE_RELEASE_MISSING` naming `CONFIRMED_VALUES` until it is released again, as VC-X-111 rule 4 does for an entry without stored values: no backfill (open question 3).
+5. **A moved switch year ends the release** without a new rule: a fact outside the entry that moves `S` into another year moves `switchMonth`, and VC-X-111 rule 4 already answers `SHORTER_USEFUL_LIFE_RELEASE_VALUES_CHANGED`. A move of `S` within the same year does the same (the month is compared).
+6. **The rule parameter** (open question 4): `lateEvidenceRelease.confirmedValues` of `DE_AFA_BUILDING_LINEAR@1` and `@2` takes the new value `'SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH_SWITCH_YEAR_FORECAST'`, in place before the first enablement (the AfA rules freeze only then; §60 open question 11). **The pins of both versions move**, with the comment above each naming this amendment, the decision and the hash before, and a counter-check. `'SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH'` leaves the type, and the tests that use it are rewritten to the new value, following the owner's principle of the same day on #683, question 4 (Entscheidung des Projektinhabers, 2026-12-28: „den alten Wert CUMULATIVE_HALF_UP aus dem Typ entfernen; Tests mit alten Zahlen werden umgeschrieben. Vor dem Einfrieren soll der Regeltyp nur Werte tragen, die produktiv gelten.“). `'NOT_REQUIRED'` is not touched by this amendment (it is §59I's value for a rule without a late-evidence release; whether it is productive is outside this amendment).
+7. **Recorded versions** (§60): `shorter_life_released_values` of a component gains `switchYearForecast: true`; a version is recorded only from a released entry, as today. Recording is disabled and no version is recorded productively.
 8. **Stage 3:** the checklist of `freigabe-afa-erfassung.md` gains a line „Vierte Aussage der Freigabe je Eintrag: Prognose für das Wechseljahr (api-design §59I "Amendment: the release also confirms the forecast for the switch year", VC-X-154)“, unticked, with its state. A shorter-life entry stays stage 3 (§60A).
+
+#### Edge cases (proposal)
+
+1. **Several owners:** one forecast per entry, not per owner: the remaining useful life belongs to the building, the residual values to the owners.
+2. **`firstOpenYear` missing:** `switchYear` `null`; nothing can be confirmed (VC-X-111 edge case 4 stands).
+3. **`S > L`:** `switchYear` is shown (`S` is known), the text stays the `S > L` variant; a `confirmedRelease` is refused as today.
+4. **Stichtag before the first open year:** `S` is January of `O`, so the switch year is `O`, not the Stichtag's year; the text names `O` twice in that case (switch year and first open year), which is correct.
+5. **`DECLARED_AFA_DIFFERS`:** unchanged (VC-X-111 edge case 3); the forecast is confirmed and stored like the three values, the years from `S` stay not computable by that reason.
+6. **An amend that changes nothing of a released entry:** keeps the stored confirmation, needs no `confirmedRelease` (VC-X-111 edge case 5).
+7. **A changed fact of the entry itself:** drops the stored confirmation with the released values (VC-X-111 edge case 6).
+8. **The yearly amounts of the switch year** are not part of the fourth statement: they follow §59I and, once decided and built, "Amendment: the yearly amount of the residual spread" (VC-X-150, spec PR #683). The forecast is confirmed in months, not in euros, so it does not depend on that rounding.
+
+#### Example (synthetic)
+
+H1's case of the question catalogue of 28.12.2026 (all figures invented): building share 300,000.00 €, transfer 2024-07-01, Stichtag of the late evidence = the acquisition, `n` = 25, `O` = 2026. The block: `switchMonth` „2026-01“, `switchYear` 2026, `lastMonth` „2049-06“, `residualValues` 291,000.00 for the one owner. The text: „… Umstellung ab Januar 2026, Restwert zum Umstellungsmonat Eigentümer A (synthetisch): 291.000,00 € und letztem Monat Juni 2049; Prognose für das Wechseljahr 2026: Die Restnutzungsdauer ab dem Stichtag trägt unter Einschluss der Änderungen bis 2026 die Monate bis Juni 2049 (Aussage der Kanzlei, von DE nicht geprüft); erstes offenes Jahr 2026 …“. A release sending the three values without `switchYearForecast` is `400`; with `true` it is stored. A later allocation that moves `S` is `SHORTER_USEFUL_LIFE_RELEASE_VALUES_CHANGED` as today.
+
+#### Tests the implementation needs
+
+1. `release-values.test.ts`: `switchYear` for `O` = 2023, 2025, 2026 and for a Stichtag in the first open year; `null` without `firstOpenYear`; shown with `S > L`; the main text with the forecast part and the new closing sentence; the three other variants byte-identical to today.
+2. The amend (DTO and e2e `depreciation-shorter-life.e2e.test.ts`): `confirmedRelease` without `switchYearForecast` and with `false` → `400` naming the field, nothing written; with `true` → stored; unchanged released entry sent again → kept.
+3. Schema test past the repository: the confirmation without released months refused; released months without it refused for a new release (or, per open question 3, allowed and read as not released); `down` refuses while a confirmation is stored; `up`/`down`/`up` round trip.
+4. A stored release without the confirmation (a row as 0084 left it) reads `CONFIRMED_VALUES` in `missing`.
+5. `frozen-rules.test.ts`: both pins moved with their comments; the counter-check that the value before gives the hash before.
+6. A recorded version's inputs carry `switchYearForecast` (version round trip and fingerprint tests).
+
+#### Mutations (each applied alone, restored byte for byte)
+
+1. Accept a `confirmedRelease` without `switchYearForecast` → test 2 red.
+2. Drop the forecast part from the text → test 1 red.
+3. `switchYear` from the Stichtag instead of `S` → test 1 (Stichtag before `O`) red.
+4. Read a release without stored confirmation as released → test 4 red.
+5. Keep `confirmedValues` at the old value in `@1` → test 5 red.
+
+#### Migration
+
+The next free number at implementation (main ends at 0093): a column on `depreciation_asset_useful_life` (proposal: `released_switch_year_forecast boolean`, `NULL` or `true`, `true` only together with the released months) and its CHECK. **Existing rows:** none is touched; an entry released before holds `NULL` and reads not released (rule 4). Recording is disabled and stage 3 is locked, so no productive release exists. `down` refuses while a confirmation is stored. The `jsonb` of the recorded version needs no DDL.
+
+#### Release note (proposal)
+
+„AfA, kürzere Nutzungsdauer mit spätem Nachweis: Die Freigabe eines Eintrags bestätigt jetzt ausdrücklich auch die Prognose für das Wechseljahr. Die Rechnung ändert sich nicht.“
+
+#### Open questions
+
+1. **How the fourth statement is sent.** **Proposal:** `confirmedRelease.switchYearForecast`, required, only `true` (`400` otherwise): the release states it in the same request as the three values. **Alternatives:** (a) no field; the release text names the forecast and the release of VC-X-111 counts for it too (smallest change, no migration, but nothing in the stored release shows the fourth statement); (b) `confirmedRelease.switchYear` (the number, compared with `year(S)` like the months; redundant with `switchMonth`).
+2. **Stored or not.** **Proposal:** stored with the release (a column, migration), so that a release under the text with three values is distinguishable from one under four. **Alternative:** not stored (no migration); the rule parameter alone says that a release under this version includes the forecast.
+3. **A release from before this amendment.** **Proposal:** not released until released again (`CONFIRMED_VALUES`), no backfill; none exists productively. **Alternative:** counted as released (no re-release; the stored release then claims a statement nobody made).
+4. **The pins and the old value.** **Proposal:** the parameter takes the new value and both pins move in place, as VC-X-111 did; the old value `'SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH'` leaves the type and its tests are rewritten, by the owner's principle on #683, question 4: „Vor dem Einfrieren soll der Regeltyp nur Werte tragen, die produktiv gelten.“ (rule 6). **Alternative:** no parameter change (the forecast is a statement of the release, not of the rule); then no pin moves and only the code and the stored release change. Either way the pins of `@1` and `@2` are also moved by VC-X-150 (#683) and the `@1` pin by VC-X-151 (#684); whichever code PR lands later takes the pin then on main as its "before".
+5. **The release text and the H1c template.** **Proposal:** DE's text gains only the forecast part (rule 2); the H1c template is the form of the Kanzlei's written statement for a productive entry (point 1 of the same decision) and belongs to the entry sheet of point 4 (H1b), specified separately. **Alternative:** replace VC-X-111 rule 2's text now by the H1c template with DE's values inserted.
+6. **The wording** of the forecast part and the closing sentence (rule 2). **Proposal:** as written above. **Alternative:** the owner's own wording. A text inside what VC-X-111 fixed; no change to `ui-guide.md`.
+
+All six touch a tax statement of the release and are the owner's (AGENTS.md §33A.2); none is decided under standing authorization.
 
 ---
 
