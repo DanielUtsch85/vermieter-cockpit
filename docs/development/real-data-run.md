@@ -144,4 +144,4 @@ Not mappable in v1: `Saldo nach Buchung`, `Buchungstext` (Lastschrift/Gutschrift
 
 ### Findings
 
-(empty until the run)
+Numbered on from F12 (#281, point 6). (empty until the run)
