@@ -3995,9 +3995,9 @@ The yearly AfA after a switch to a shorter useful life (§ 7 Abs. 4 S. 2 EStG, f
 - **5: differing.** The fixed yearly rule also covers the later costs over the remaining useful life (§59G open question 8), because they run to the same `L`; the band years' cumulative rounding stays (rule 8, with the Kanzlei's H2 example).
 - **Code PR:** start go with the merge of this spec. The pins of `DE_AFA_BUILDING_LINEAR@1` and `@2` change explicitly, the hash before and after in the comment; the owner's example is a test to the cent.
 
-### Amendment: the release also confirms the forecast for the switch year (VC-X-154, specified: migration the next free number at implementation)
+### Amendment: the release also confirms the forecast for the switch year (VC-X-154, decided: migration the next free number at implementation)
 
-**Status:** **specified, open questions 1–6 pending** (below), for the owner. Backlog VC-X-154. It adds a **fourth statement** to the release of a late entry that "Amendment: the release confirms the three values" (VC-X-111, above) defined: next to `S`, `R_i` and `L`, the release confirms the **forecast for the switch year**. **No computation changes** („kein Rechenwechsel“): `S`, `L`, `R_i` and every yearly figure stay as §59I and VC-X-111 compute them. **Stage 3 stays locked**; recording stays disabled (`DEPRECIATION_RECORDING_ENABLED` stays `false`); no box of the release protocol is ticked by this amendment.
+**Status:** **decided** (Entscheidung des Projektinhabers, 2026-12-29: open questions 1–6 as proposed, question 6 with a ui-guide go for the cockpit; below, "Decided"); the code PR comes next. Backlog VC-X-154. It adds a **fourth statement** to the release of a late entry that "Amendment: the release confirms the three values" (VC-X-111, above) defined: next to `S`, `R_i` and `L`, the release confirms the **forecast for the switch year**. **No computation changes** („kein Rechenwechsel“): `S`, `L`, `R_i` and every yearly figure stay as §59I and VC-X-111 compute them. **Stage 3 stays locked**; recording stays disabled (`DEPRECIATION_RECORDING_ENABLED` stays `false`); no box of the release protocol is ticked by this amendment.
 
 **What it amends:** VC-X-111's rule 1 (the block), rule 2 (the release text), rule 3 (`confirmedRelease`), rule 7 (the rule parameter `confirmedValues`) and rule 8 (the released values among a recorded version's inputs); the stage-3 checklist of `docs/development/freigabe-afa-erfassung.md` (a line of its own).
 
@@ -4081,6 +4081,21 @@ The next free number at implementation (main ends at 0093): a column on `depreci
 6. **The wording** of the forecast part and the closing sentence (rule 2). **Proposal:** as written above. **Alternative:** the owner's own wording. A text inside what VC-X-111 fixed; no change to `ui-guide.md`.
 
 All six touch a tax statement of the release and are the owner's (AGENTS.md §33A.2); none is decided under standing authorization.
+
+#### Decided (Entscheidung des Projektinhabers, 2026-12-29)
+
+> == #687 (VC-X-154, vierte Aussage §59I) ==
+> 1–5 wie vorgeschlagen: Feld confirmedRelease.switchYearForecast, nur true, Pflicht; gespeichert mit der Freigabe (eine Spalte, Migration im Code-PR); alte Freigaben gelten erst nach erneuter Freigabe, kein Backfill; neuer Wert von confirmedValues, beide Pins in place, Vorher-Wert ist der Stand von main beim Code-PR; H1c-Vorlage bleibt bei der schriftlichen Erklärung und dem Eintragsblatt.
+> 6. Wortlaut wie Regel 2. Erscheint der Prognose-Satz im Cockpit, gilt das als ui-guide-Go.
+
+Per question:
+
+1. **As proposed:** `confirmedRelease.switchYearForecast`, required, only `true` (rule 3).
+2. **As proposed:** stored with the release, one column, the migration in the code PR (rule 4, "Migration").
+3. **As proposed:** a release from before this amendment counts only after a new release; no backfill (rule 4).
+4. **As proposed:** `confirmedValues` takes the new value, the pins of `@1` and `@2` move in place (rule 6). The hash "before" in each pin comment is the one on main when the code PR is written (after VC-X-150 and, for `@1`, VC-X-151, whichever is merged by then), not the hashes this section names under "As the code stands".
+5. **As proposed:** the H1c template stays with the Kanzlei's written statement and the entry sheet (VC-X-155); DE's text gains only the forecast part (rule 2).
+6. **As proposed, with one addition:** the wording is rule 2's. When the cockpit shows the forecast sentence (rule 2: "when it gets one, it shows the same text"), that counts as the owner's go for `ui-guide.md`. So the cockpit PR that shows it may enter the text there without a further go. The proposal's "no change to `ui-guide.md`" holds for this amendment, since the cockpit has no AfA screen yet.
 
 ---
 
