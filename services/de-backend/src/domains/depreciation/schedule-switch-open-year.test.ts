@@ -155,9 +155,11 @@ describe('§59I’s example (the columns O = 2023 and O = 2026)', () => {
     expect(flagsOf(input, 2024)).not.toContain('SHORTER_LIFE_YEAR_CLOSED');
   });
 
-  it('O = 2026: the band through 2025, from January 2026 264,000.00 over 342 months; 2054 4,631.58; 2024 and 2025 carry SHORTER_LIFE_YEAR_CLOSED', () => {
+  it('O = 2026: the band through 2025, from January 2026 264,000.00 over 342 months; 2054 4,631.52; 2024 and 2025 carry SHORTER_LIFE_YEAR_CLOSED', () => {
     const input = example([gutachten('2024-07-01', 2026, { declaredAfa: [declared('36000.00', 2025)] })]);
-    expect(amounts(input, [2024, 2025, 2026, 2027, 2028, 2054, 2055])).toEqual(['6000.00', '6000.00', '9263.16', '9263.16', '9263.15', '4631.58', null]);
+    // VC-X-150 (§59I amendment of 2026-12-28, rewritten explicitly): 28 years of round(264,000.00 × 12 ÷ 342) = 9,263.16,
+    // the remainder 4,631.52 in 2054. Before (cumulative): 9,263.15 in 2028 and 4,631.58 in 2054.
+    expect(amounts(input, [2024, 2025, 2026, 2027, 2028, 2054, 2055])).toEqual(['6000.00', '6000.00', '9263.16', '9263.16', '9263.16', '4631.52', null]);
     expect(total(input)).toBe(30000000n);
     for (const year of [2024, 2025]) {
       expect(ownerIn(yearOf(component(derive(input)), year), A)?.flags).toContainEqual({
@@ -293,7 +295,9 @@ describe('§59I’s example (the columns O = 2023 and O = 2026)', () => {
     expect(notJudged[0]?.details).toMatchObject({ missing: ['FIRST_OPEN_YEAR', 'CONFIRMED_VALUES'] });
     expect(amounts(late(2020), [2020, 2049, 2050])).toEqual(['10000.00', '10000.00', null]);
     const switched = late(2023, { declaredAfa: [declared('18000.00', 2022)] });
-    expect(amounts(switched, [2022, 2023, 2049, 2050])).toEqual(['6000.00', '10444.44', '10444.44', null]);
+    // VC-X-150 (rewritten explicitly): 26 years of round(282,000.00 × 12 ÷ 324) = 10,444.44, the remainder 10,444.56 in
+    // 2049 (before, cumulative: 10,444.44).
+    expect(amounts(switched, [2022, 2023, 2049, 2050])).toEqual(['6000.00', '10444.44', '10444.56', null]);
     expect(total(switched)).toBe(30000000n);
     expect([2020, 2021, 2022].map((y) => flagsOf(switched, y).includes('SHORTER_LIFE_YEAR_CLOSED'))).toEqual([true, true, true]);
   });

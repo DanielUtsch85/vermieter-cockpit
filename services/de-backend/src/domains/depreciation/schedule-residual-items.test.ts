@@ -91,14 +91,18 @@ describe('later costs over the remaining useful life (§59G Part 2 "Later costs"
     expect(within).toEqual([[2028, '1200.00']]);
   });
 
-  it('FROM_START (Stichtag 2024-11-30): the item 2030-01 to 2057-03 (327 months), A 726.61 … 181.65, B 484.40 … 121.10, the sums whole', () => {
+  it('FROM_START (Stichtag 2024-11-30): the item 2030-01 to 2057-03 (327 months), A 726.61 … 181.53, B 484.40 … 121.20, the sums whole', () => {
     const rows = item(derive(withItems('2024-11-30', [item2030]))).years.map((y) => [y.year, amount(owner(y, A)?.amount), amount(owner(y, B)?.amount)]);
+    // VC-X-150 rule 8 (§59I amendment of 2026-12-28, #683 question 5; rewritten explicitly): each owner part shows
+    // round(K_i × 12 ÷ 327) every full year, A 726.61 and B 484.40, the remainder in 2057 (3 months). Before (cumulative):
+    // A 726.60 and B 484.41 in 2031 alternating, 181.65 and 121.10 in 2057.
     expect(rows.slice(0, 3)).toEqual([
       [2030, '726.61', '484.40'],
-      [2031, '726.60', '484.41'],
+      [2031, '726.61', '484.40'],
       [2032, '726.61', '484.40'],
     ]);
-    expect(rows[rows.length - 1]).toEqual([2057, '181.65', '121.10']);
+    expect(rows.slice(0, -1).every(([, a, b]) => a === '726.61' && b === '484.40')).toBe(true);
+    expect(rows[rows.length - 1]).toEqual([2057, '181.53', '121.20']);
     expect([sumOf(rows.map(([, a]) => a as string)), sumOf(rows.map(([, , b]) => b as string))]).toEqual(['19800.00', '13200.00']);
   });
 
