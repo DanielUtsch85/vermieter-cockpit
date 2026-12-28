@@ -25,11 +25,21 @@ import { writeAudit } from './audit.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
 import { refuseBeforeLettingEnd } from './loan-allocation-letting-end.js';
 import { lockLoan, readLoanIn } from './loan-repository.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type { Database, LoanAllocationSetTable, LoanAllocationTable } from './schema.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENTITY_TYPE = 'LoanAllocationSet';
 const CREATE_SCOPE = 'loan.allocation.create';
+
+/**
+ * Columns the INSERT of a set leaves to the database: the generated ones, and those the void writes. Every other column
+ * must be written, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type SetLeftToTheDatabase = 'id' | 'created_at' | 'updated_at' | 'version' | 'voided_at' | 'void_reason';
+
+/** The column an entry row leaves to its default: `use`, `LETTING` (0077); the row outside letting writes it. */
+type EntryLeftToTheDatabase = 'use';
 
 const SET_COLUMNS = [
   'id',
@@ -104,22 +114,25 @@ export class PostgresLoanAllocationRepository implements LoanAllocationRepositor
               use_evidence: request.useEvidence == null ? null : [...request.useEvidence],
               letting_end: request.lettingEnd ?? null,
               created_by: actor.actorId,
-            })
+            } satisfies EveryColumn<LoanAllocationSetTable, SetLeftToTheDatabase>)
             .returning('id')
             .executeTakeFirstOrThrow();
           const outside = request.outsideLetting ?? null;
           await trx
             .insertInto('loan_allocation')
             .values([
-              ...allocations.map((a, position) => ({
-                set_id: id,
-                mre_realm_id: mreRealmId,
-                position,
-                property_reference_id: a.propertyReferenceId,
-                share_numerator: a.share.numerator.toString(),
-                share_denominator: a.share.denominator.toString(),
-                acquisition_id: a.acquisitionId,
-              })),
+              ...allocations.map(
+                (a, position) =>
+                  ({
+                    set_id: id,
+                    mre_realm_id: mreRealmId,
+                    position,
+                    property_reference_id: a.propertyReferenceId,
+                    share_numerator: a.share.numerator.toString(),
+                    share_denominator: a.share.denominator.toString(),
+                    acquisition_id: a.acquisitionId,
+                  }) satisfies EveryColumn<LoanAllocationTable, EntryLeftToTheDatabase>,
+              ),
               // §58V: the part outside letting, one row after the entries, without a PropertyReference (0077).
               ...(outside === null
                 ? []
@@ -133,7 +146,7 @@ export class PostgresLoanAllocationRepository implements LoanAllocationRepositor
                       share_numerator: outside.numerator.toString(),
                       share_denominator: outside.denominator.toString(),
                       acquisition_id: null,
-                    },
+                    } satisfies EveryColumn<LoanAllocationTable, EntryLeftToTheDatabase>,
                   ]),
             ])
             .execute();
