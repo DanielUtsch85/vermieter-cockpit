@@ -114,3 +114,94 @@ describe.skipIf(databaseUrl === undefined)('Phase 2 acceptance (roadmap exit): V
     expect(await json(await A('POST', `/ownerships/${o2}/close`, { validUntil: '2026-07-30' }), 200)).toMatchObject({ validUntil: '2026-07-30' });
   });
 });
+
+/**
+ * VC-X-31 (§26.2A), the third case of ACC2: a seller keeps a part. Ben holds 3/4 and Anna 1/4; Anna buys 1/2 of Ben's
+ * in one §26.2 change whose items carry their own `acquisitionId` (Ben's `null`, Anna's the top-level default). In a
+ * schema of its own, on the same fake MRE property.
+ */
+describe.skipIf(databaseUrl === undefined)('Phase 2 acceptance (roadmap exit): VC-X-31', () => {
+  const { call, json, eur } = usePhase2App('phase_2_x31_e2e');
+
+  it('VC-X-31 (§26.2A): a seller keeps a part; one change, never INCOMPLETE, the confirmation and §27.4 end to end', async () => {
+    const A = (method: string, path: string, body?: unknown, extra?: Record<string, string>) => call(REALM_A, method, path, body, extra);
+    const { propertyReferenceId } = await json<{ propertyReferenceId: string }>(
+      await A('POST', '/property-references/link', { mreRealmId: REALM_A, mrePropertyId: PROPERTY_X30 }),
+      201,
+    );
+    const party = async (displayName: string) =>
+      (await json<{ partyId: string }>(await A('POST', '/parties', { partyType: 'PERSON', displayName }), 201)).partyId;
+    const anna = await party('Anna Käuferin');
+    const ben = await party('Ben Verkäufer');
+    const holding = async (ownerPartyId: string, share: string) =>
+      (await json<{ ownershipId: string }>(await A('POST', '/ownerships', { propertyReferenceId, ownerPartyId, share, validFrom: '2024-03-01' }), 201))
+        .ownershipId;
+    const b = await holding(ben, '3/4');
+    const a = await holding(anna, '1/4');
+
+    const x = (
+      await json<{ acquisitionId: string }>(
+        await A(
+          'POST',
+          '/acquisitions',
+          {
+            propertyReferenceId,
+            purchasePrice: eur('150000.00'),
+            acquiredShare: '1/2',
+            contractDate: '2026-06-15',
+            economicTransferDate: '2026-08-01',
+            buyerPartyIds: [anna],
+            sellerPartyIds: [ben],
+          },
+          { 'idempotency-key': 'x31-x' },
+        ),
+        201,
+      )
+    ).acquisitionId;
+    const body = {
+      effectiveDate: '2026-08-01',
+      reason: 'Teilverkauf, Ben behält ein Viertel',
+      close: [b, a],
+      create: [
+        { ownerPartyId: ben, share: '1/4', acquisitionId: null },
+        { ownerPartyId: anna, share: '3/4' },
+      ],
+      acquisitionId: x,
+    };
+    const change = await json<{ created: { ownershipId: string; ownerPartyId: string; acquisitionId: string | null }[]; completeness: string }>(
+      await A('POST', `/property-references/${propertyReferenceId}/ownership-changes`, body, { 'idempotency-key': 'x31-change' }),
+      201,
+    );
+    expect(change.completeness).toBe('COMPLETE');
+    expect(change.created.map((o) => [o.ownerPartyId, o.acquisitionId])).toEqual([
+      [ben, null],
+      [anna, x],
+    ]);
+    const annaRow = change.created[1]?.ownershipId ?? '';
+    // The day before and the day itself are COMPLETE: no INCOMPLETE stretch as with §26.1's single commands.
+    for (const asOf of ['2026-07-31', '2026-08-01'])
+      expect(await json(await A('GET', `/property-references/${propertyReferenceId}/ownerships?asOf=${asOf}`), 200)).toMatchObject({
+        completeness: 'COMPLETE',
+      });
+    // The same key with the item key left out is another payload (§26.2A rule 6).
+    const { acquisitionId: _dropped, ...withoutKey } = body.create[0] as Record<string, unknown>;
+    expect(
+      (
+        await A(
+          'POST',
+          `/property-references/${propertyReferenceId}/ownership-changes`,
+          { ...body, create: [withoutKey, body.create[1]] },
+          { 'idempotency-key': 'x31-change' },
+        )
+      ).status,
+    ).toBe(409);
+
+    expect(await json(await A('POST', `/acquisitions/${x}/confirm`, {}), 200)).toMatchObject({ status: 'CONFIRMED' });
+    expect(await json(await A('GET', `/acquisitions/${x}/owner-allocation`), 200)).toMatchObject({
+      basis: 'CONFIRMED',
+      owners: [
+        { ownerPartyId: anna, ownershipId: annaRow, share: '3/4', shareBefore: '1/4', acquiredShare: '1/2', weight: '1/1', purchasePrice: eur('150000.00') },
+      ],
+    });
+  });
+});

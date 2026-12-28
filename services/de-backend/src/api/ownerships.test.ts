@@ -30,6 +30,8 @@ const REALM = '64b0c0ffee0000000000000a';
 const ID = '0b6f1f9e-2f2c-4a8e-9d55-1f0d8c1e2a3b';
 const PR = '1b6f1f9e-2f2c-4a8e-9d55-1f0d8c1e2a3b';
 const PARTY = '2b6f1f9e-2f2c-4a8e-9d55-1f0d8c1e2a3b';
+const OTHER_PARTY = '3b6f1f9e-2f2c-4a8e-9d55-1f0d8c1e2a3b';
+const THIRD_PARTY = '4b6f1f9e-2f2c-4a8e-9d55-1f0d8c1e2a3b';
 const ownership = {
   id: ID,
   mreRealmId: REALM,
@@ -351,6 +353,45 @@ describe('POST /api/v1/property-references/{id}/ownership-changes', () => {
       await fieldsOf(bad);
     }
     expect((await call(base, 'POST', '/property-references/nope/ownership-changes', changeBody)).status).toBe(400);
+  });
+
+  it('§26.2A (VC-X-31): create.<i>.acquisitionId as a UUID (lower-cased), null or absent; passed only when sent; any other value is 400 there', async () => {
+    const ACQ = 'a1b2c3d4-0000-4000-8000-00000000003f';
+    const seen: ChangeOwnershipInput[] = [];
+    const base = await start({
+      ownerships: {
+        change: async (input) => {
+          seen.push(input);
+          return { result, status: 'CREATED' };
+        },
+      },
+    });
+    const body = {
+      ...changeBody,
+      acquisitionId: ACQ,
+      create: [
+        { ownerPartyId: PARTY, share: '1/4', acquisitionId: null },
+        { ownerPartyId: OTHER_PARTY, share: '1/4' },
+        { ownerPartyId: THIRD_PARTY, share: '1/4', acquisitionId: ACQ.toUpperCase() },
+      ],
+    };
+    expect((await call(base, 'POST', `/property-references/${PR}/ownership-changes`, body)).status).toBe(201);
+    const [first, second, third] = seen[0]?.create ?? [];
+    expect(first).toEqual({ ownerPartyId: PARTY, share: { numerator: 1, denominator: 4 }, sourceReferences: [], notes: null, acquisitionId: null });
+    expect(second).toEqual({ ownerPartyId: OTHER_PARTY, share: { numerator: 1, denominator: 4 }, sourceReferences: [], notes: null });
+    expect(second !== undefined && 'acquisitionId' in second).toBe(false);
+    expect(third).toMatchObject({ acquisitionId: ACQ });
+    expect(seen[0]?.acquisitionId).toBe(ACQ);
+
+    for (const bad of ['x', '', 1, true, {}, []]) {
+      const res = await call(base, 'POST', `/property-references/${PR}/ownership-changes`, {
+        ...changeBody,
+        create: [{ ownerPartyId: PARTY, share: '1/2', acquisitionId: bad }],
+      });
+      expect(res.status, JSON.stringify(bad)).toBe(400);
+      expect(((await errorOf(res)).details as { fields: { field: string }[] }).fields.map((f) => f.field)).toEqual(['create.0.acquisitionId']);
+    }
+    expect(seen).toHaveLength(1);
   });
 
   it.each([

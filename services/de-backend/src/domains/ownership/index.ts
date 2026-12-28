@@ -24,7 +24,7 @@ export type {
   VoidOwnershipOutcome,
   VoidPlan,
 } from './ownership.js';
-export { changeFingerprint, planChange } from './change.js';
+export { changeFingerprint, namedAcquisitions, planChange, rowAcquisitionId } from './change.js';
 export type { ChangeOwnershipOutcome, ChangePlan, ChangeResult, NewOwner, OwnershipChange, OwnershipChangeRepository } from './change.js';
 export { continuousOwners } from './tenure.js';
 export type { ContinuousOwnership, OwnershipPeriod } from './tenure.js';

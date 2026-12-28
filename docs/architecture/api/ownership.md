@@ -6,7 +6,7 @@ Part of the API design, split out of [`api-design.md`](../api-design.md) (Etappe
 |---|---|
 | [§25](#25-ownership-api) | Ownership API |
 | [§26](#26-ownership) | Ownership |
-| [§26.2A](#262a-a-per-row-acquisition-in-the-ownership-change-vc-x-31-decided-no-migration) | A per-row Acquisition in the ownership change (VC-X-31, decided: no migration) |
+| [§26.2A](#262a-a-per-row-acquisition-in-the-ownership-change-vc-x-31-implemented-no-migration) | A per-row Acquisition in the ownership change (VC-X-31, implemented: no migration) |
 | [§58Q](#58q-extending-a-sellers-ownership-up-to-the-economic-transfer-vc-x-55-implemented-migration-0072) | Extending a Seller's Ownership up to the Economic Transfer (VC-X-55, implemented: migration 0072) |
 | [§58R](#58r-ownerships-from-the-economic-transfer-on-confirm-vc-x-57-implemented-migration-0073) | Ownerships from the Economic Transfer on Confirm (VC-X-57, implemented: migration 0073) |
 | [§58T, amendment of 2026-12-25](acquisition.md#amendment-of-2026-12-25-the-cockpits-area-erwerbe-vc-x-128-decided-no-migration) | The cockpit's area „Erwerbe“, with the ownership of a property (VC-X-128, decided; in `acquisition.md`) |
@@ -117,9 +117,9 @@ A sale, inheritance or transfer as **one atomic command** (P2-D5, BR-OWN-005): t
   - `effectiveDate` (business date, required): the first day of the new ownership.
   - `reason` (required, trimmed, 1–500): why ownership changes ("Verkauf an B", "Erbfall"); recorded in every AuditRecord of the change.
   - `close`: the `ownershipId`s that end (UUIDs, no duplicates, up to 50).
-  - `create`: the new Ownerships (up to 50), each `{ ownerPartyId, share, sourceReferences?, notes? }` with the fields as §26.1; `validFrom` is `effectiveDate`, `validUntil` open. One owner at most once (`400` `DUPLICATE` at `create.<i>.ownerPartyId`).
+  - `create`: the new Ownerships (up to 50), each `{ ownerPartyId, share, sourceReferences?, notes?, acquisitionId? }` with the fields as §26.1 (`acquisitionId` per item since VC-X-31, §26.2A); `validFrom` is `effectiveDate`, `validUntil` open. One owner at most once (`400` `DUPLICATE` at `create.<i>.ownerPartyId`).
   - At least one of `close` and `create` is non-empty (`400` `REQUIRED`).
-  - `acquisitionId` (optional): as §26.1, `400 NOT_SUPPORTED` until VC-2-05, then applied to every created Ownership.
+  - `acquisitionId` (optional): as §26.1, `400 NOT_SUPPORTED` until VC-2-05, then applied to every created Ownership; since VC-X-31 (§26.2A) the default of every item without an `acquisitionId` of its own.
 - **Order of checks:** `400` → PropertyReference unknown/foreign → `404` → the listed Ownerships, in the order given → new owners, in the order given → the invariants → completeness. The first refusal answers; nothing is written.
   - **Listed Ownerships** (P2-D5): each must be `VALID`, belong to **this** PropertyReference, start **before** `effectiveDate` and still be valid on `effectiveDate − 1`. Otherwise `422 INVALID_OWNERSHIP` with `details.ownershipId` and `details.reason`: `NOT_FOUND` (unknown, another Realm or another PropertyReference), `VOID`, `STARTS_ON_OR_AFTER_EFFECTIVE_DATE` (closing would give `validUntil < validFrom`) or `ALREADY_ENDED` (`validUntil < effectiveDate − 1`; history is never moved). A planned later end is shortened to `effectiveDate − 1`; one already ending on that day stays as it is. Owners being closed may be **inactive** (inheritance).
   - **New owners:** unknown or foreign → `404` (`details.partyId`); inactive → `422 PARTY_INACTIVE` (`details.partyId`).
@@ -136,9 +136,9 @@ A sale, inheritance or transfer as **one atomic command** (P2-D5, BR-OWN-005): t
 
 ---
 
-## 26.2A A per-row Acquisition in the ownership change (VC-X-31, decided: no migration)
+## 26.2A A per-row Acquisition in the ownership change (VC-X-31, implemented: no migration)
 
-**Status:** **decided** (Entscheidung des Projektinhabers, 2026-12-28: questions 1–4 as proposed, 5–7 under standing authorization accepted; below, "Decided"). No code yet; the code PR has its start go once this spec is merged (question 4 corrected by the owner the same day: the code need not wait for the go-live). The cockpit („Verkäufer behält einen Teil“ in the area „Erwerbe“) follows as its own spec PR with a ui-guide text for the owner's go. Backlog VC-X-31.
+**Status:** **implemented** (VC-X-31, no migration; below, "As implemented (VC-X-31)"). Decided by the owner (Entscheidung des Projektinhabers, 2026-12-28: questions 1–4 as proposed, 5–7 under standing authorization accepted; below, "Decided"); the code PR was built with its start go from the merge of this spec (#682; question 4 corrected by the owner the same day: the code need not wait for the go-live). The cockpit („Verkäufer behält einen Teil“ in the area „Erwerbe“) follows as its own spec PR with a ui-guide text for the owner's go. Backlog VC-X-31.
 
 **What it amends:** §26.2's body (`create.<i>.acquisitionId`, new and optional), its order of checks (one Acquisition check per named Acquisition), its idempotency fingerprint and its locks (the named Acquisitions in `id` order). It closes §28.1A's open question 2 ("A seller keeping a part") and the limitation that §28.1A "The seller side" describes ("§26.2 applies its `acquisitionId` to every created row, so this cannot be one change today").
 
@@ -214,6 +214,17 @@ None (`ownership.acquisition_id` exists per row since 0020; no trigger changes).
 ### Release note
 
 „Ein Eigentumswechsel kann jetzt je neuer Zeile ein eigenes Erwerbsereignis tragen (oder keins), sodass ein Teilverkauf, bei dem der Verkäufer einen Teil behält, in einem Schritt erfasst wird.“ (Added, under `[Unreleased]`, with the code PR.)
+
+### As implemented (VC-X-31)
+
+Implemented as specified, with the owner's decisions of 2026-12-28 (questions 1–4; „Entscheidung des Projektinhabers, 2026-12-28, #682“) and questions 5–7 under standing authorization, accepted by the owner. **No migration**, no route, no rule version, no pinned hash changed; `docs/development/api-inventory.md` is unchanged. Paths relative to `services/de-backend/src/`.
+
+1. **Body** (`api/ownerships.ts`, `changeBody`): each `create` item gains `acquisitionId` (UUID, lower-cased, `nullish`, as the top-level one); the item stays strict. The route passes the key to the command only when it was sent (`null` included), so "absent" and "`null`" stay apart.
+2. **Domain** (`domains/ownership/change.ts`): `NewOwner.acquisitionId?: string | null`; `rowAcquisitionId` is rule 1 (the item's value when the key is present, else the change's); `namedAcquisitions` is rules 2–3 (the distinct values of the rows and the top level, even when no row uses it (question 7), sorted by `id`). `changeFingerprint` keeps today's array when no item carries the key (question 5; the literal is pinned in `change.test.ts`) and otherwise appends the resolved row values in `create` order.
+3. **Repository** (`infrastructure/postgres/ownership-change-store.ts`): at the place of the former single check, `checkAcquisition` runs for each named Acquisition in `id` order (the no-op write is the lock, rule 4); the first refusal answers with today's `ACQUISITION_NOT_FOUND` / `ACQUISITION_NOT_DRAFT` (no `createIndex`, question 6). Each insert writes its row's resolved `acquisition_id`, and its `CREATED` AuditRecord names that value (rule 5). `api/error-answers/ownership.ts` and the response are unchanged; the contract type `OwnershipChangeInputDto` follows the schema (`z.input`), so its create item gains `acquisitionId?: string | null` without an edit of `api/client-contract.ts`.
+4. **Tests:** `api/ownerships.test.ts` (the item key as UUID, `null` and absent, passed only when sent; `'x'`, `''`, a number, a boolean, an object and an array each `400` at `create.0.acquisitionId`); `domains/ownership/change.test.ts` (the resolution, the named Acquisitions in `id` order with the unused top level, the fingerprint literal without item keys, the extra element with them, edge case 8); `infrastructure/postgres/ownership-change-acquisitions.test.ts` (new: the seller-keeps-a-part change in one call with rows, AuditRecords, both days `COMPLETE`, the replay and X's confirmation through the repository; two `DRAFT` Acquisitions in one change; foreign, `CANCELLED` and `CONFIRMED` refused with nothing written, a refused Acquisition after a `DRAFT` one in `id` order, the lower id first whatever the request order, an unused top level checked; the locks: a status step of a named Acquisition in flight waited for (READ COMMITTED), the repository's `confirm` running at once with the change, a stale REPEATABLE READ confirm failing to serialise (`40001`), and no deadlock with a writer taking both Acquisitions in `id` order); `phase-2-ownership-change.e2e.test.ts` (ACC2's third case over HTTP: the change with both days `COMPLETE`, the same key without the item key `409`, the confirmation and §27.4's `CONFIRMED` weight `1/1` with `shareBefore` `1/4`). `error-answers-golden/schema-fields-before-vc-x-66.json` was written again for the new body field (comment in `error-answers-unchanged.test.ts`).
+5. **Deviation from "Tests the implementation needs" 4:** the in-flight step held before the change is a cancel past the repository, not a confirm: a confirm of Y before the change would need Y's own rows to exist already, and the lock taken is the same (a write of Y's row). A confirm through the repository is run at the same moment as the change instead; both take the PropertyReference first, so they serialise there, and the test accepts either order (blocked before, confirmed after).
+6. **Mutations run** (each alone, restored from a copy; each turned at least one test red): the item value ignored (the top level on every row); an item `null` treated as absent; only the first named Acquisition checked; the Acquisitions in request order instead of `id` order (red in the domain, the refusal order and the deadlock test); the item values left out of the fingerprint; the item values always appended (the form without item keys changed); the `CREATED` AuditRecord writing the top-level value.
 
 ### Open questions
 
