@@ -1,3 +1,9 @@
+import type {
+  AcquisitionAlignBlockerCode,
+  AcquisitionConfirmationViolationCode,
+  AcquisitionNotApplicableReason,
+  InvalidOwnershipReason,
+} from '@vermieter-cockpit/de-backend/client-contract';
 import { ApiError } from '../../api/errors';
 import { formatBusinessDate } from '../../format/dates';
 import type { CodeLabel, Tone } from '../transactions/labels';
@@ -82,100 +88,105 @@ const unknownLine = (entry: Record<string, unknown>): RefusalLine => {
   return line(code, `Unbekannter Grund (${code})${rest.length === 0 ? '' : `: ${rest.join(', ')}`}`);
 };
 
-/** Rule 11: a confirmation violation in words, with its details; an unknown code as „Unbekannter Grund“. */
-export function violationLine(v: Record<string, unknown>, names: RefusalNames): RefusalLine {
+type Entry = Record<string, unknown>;
+type Text = (key: string) => string;
+
+/**
+ * Rule 11: a confirmation violation in words, with its details, one entry per code the backend sends
+ * (`AcquisitionConfirmationViolationCode`, #623 step 2): a missing or an extra code fails the typecheck.
+ */
+const VIOLATIONS: { readonly [K in AcquisitionConfirmationViolationCode]: (v: Entry, t: Text, party: Text, names: RefusalNames) => RefusalLine } = {
+  TRANSFER_DATE_MISSING: () => line('TRANSFER_DATE_MISSING', 'Der Übergang von Besitz, Nutzen und Lasten ist nicht erfasst.', [], 'transfer'),
+  BUYER_INACTIVE: (_v, _t, party) => line('BUYER_INACTIVE', `${party('partyId')} ist deaktiviert.`),
+  OWNERSHIP_NOT_FROM_TRANSFER_DATE: (_v, t, _party, names) =>
+    line(
+      'OWNERSHIP_NOT_FROM_TRANSFER_DATE',
+      `Die Eigentumszeile von ${names.ownershipOwner(t('ownershipId'))} beginnt am ${dayText(t('validFrom'))}, nicht am Übergang ${dayText(t('transferDate'))}.`,
+      [t('ownershipId')],
+    ),
+  OWNER_NOT_A_BUYER: (_v, t, party) => line('OWNER_NOT_A_BUYER', `${party('ownerPartyId')} ist kein Käufer dieses Erwerbs.`, [t('ownershipId')]),
+  BUYER_WITHOUT_OWNERSHIP: (_v, _t, party) => line('BUYER_WITHOUT_OWNERSHIP', `Für ${party('partyId')} fehlt die Eigentumszeile.`),
+  BUYER_SHARE_NOT_INCREASED: (_v, t, party) =>
+    line('BUYER_SHARE_NOT_INCREASED', `Der Anteil von ${party('partyId')} steigt am Übergang nicht (${t('shareBefore')} → ${t('share')}).`),
+  SHARE_SUM_MISMATCH: (v, t, _party, names) => {
+    const byBuyer = objects(v['byBuyer']).map(
+      (b) => `${names.party(textIn(b, 'partyId'))}: ${textIn(b, 'shareBefore')} → ${textIn(b, 'share')}, erworben ${textIn(b, 'acquired')}`,
+    );
+    return line(
+      'SHARE_SUM_MISMATCH',
+      `Erworben laut Erwerb ${t('expected')}, laut Eigentumszeilen ${t('actual')}.${byBuyer.length === 0 ? '' : ` ${byBuyer.join('; ')}.`}`,
+    );
+  },
+  OWNERSHIP_INCOMPLETE: (_v, t) => line('OWNERSHIP_INCOMPLETE', `Am ${dayText(t('date'))} ist das Eigentum nicht vollständig (${t('shareSum')}).`),
+  SELLER_SHARE_CHANGED_BEFORE_TRANSFER: (_v, t, party) =>
+    line(
+      'SELLER_SHARE_CHANGED_BEFORE_TRANSFER',
+      `${party('partyId')} hält am Tag vor dem Übergang ${t('shareOnTransferEve')}, vor dem Vertrag ${t('shareOnContractEve')}.`,
+      [],
+      'align',
+    ),
+};
+
+/** Rule 11: a confirmation violation in words; an unknown code as „Unbekannter Grund“. */
+export function violationLine(v: Entry, names: RefusalNames): RefusalLine {
   const t = (key: string) => textIn(v, key);
   const party = (key: string) => names.party(t(key));
-  switch (v['code']) {
-    case 'TRANSFER_DATE_MISSING':
-      return line('TRANSFER_DATE_MISSING', 'Der Übergang von Besitz, Nutzen und Lasten ist nicht erfasst.', [], 'transfer');
-    case 'BUYER_INACTIVE':
-      return line('BUYER_INACTIVE', `${party('partyId')} ist deaktiviert.`);
-    case 'OWNERSHIP_NOT_FROM_TRANSFER_DATE':
-      return line(
-        'OWNERSHIP_NOT_FROM_TRANSFER_DATE',
-        `Die Eigentumszeile von ${names.ownershipOwner(t('ownershipId'))} beginnt am ${dayText(t('validFrom'))}, nicht am Übergang ${dayText(t('transferDate'))}.`,
-        [t('ownershipId')],
-      );
-    case 'OWNER_NOT_A_BUYER':
-      return line('OWNER_NOT_A_BUYER', `${party('ownerPartyId')} ist kein Käufer dieses Erwerbs.`, [t('ownershipId')]);
-    case 'BUYER_WITHOUT_OWNERSHIP':
-      return line('BUYER_WITHOUT_OWNERSHIP', `Für ${party('partyId')} fehlt die Eigentumszeile.`);
-    case 'BUYER_SHARE_NOT_INCREASED':
-      return line('BUYER_SHARE_NOT_INCREASED', `Der Anteil von ${party('partyId')} steigt am Übergang nicht (${t('shareBefore')} → ${t('share')}).`);
-    case 'SHARE_SUM_MISMATCH': {
-      const byBuyer = objects(v['byBuyer']).map(
-        (b) => `${names.party(textIn(b, 'partyId'))}: ${textIn(b, 'shareBefore')} → ${textIn(b, 'share')}, erworben ${textIn(b, 'acquired')}`,
-      );
-      return line(
-        'SHARE_SUM_MISMATCH',
-        `Erworben laut Erwerb ${t('expected')}, laut Eigentumszeilen ${t('actual')}.${byBuyer.length === 0 ? '' : ` ${byBuyer.join('; ')}.`}`,
-      );
-    }
-    case 'OWNERSHIP_INCOMPLETE':
-      return line('OWNERSHIP_INCOMPLETE', `Am ${dayText(t('date'))} ist das Eigentum nicht vollständig (${t('shareSum')}).`);
-    case 'SELLER_SHARE_CHANGED_BEFORE_TRANSFER':
-      return line(
-        'SELLER_SHARE_CHANGED_BEFORE_TRANSFER',
-        `${party('partyId')} hält am Tag vor dem Übergang ${t('shareOnTransferEve')}, vor dem Vertrag ${t('shareOnContractEve')}.`,
-        [],
-        'align',
-      );
-    default:
-      return unknownLine(v);
-  }
+  const code = v['code'];
+  const text = typeof code === 'string' ? has(VIOLATIONS, code) : undefined;
+  return text === undefined ? unknownLine(v) : text(v, t, party, names);
 }
 
-/** §58Q `OWNERSHIP_EXTENSION_BLOCKED`: each entry of `blockedBy` as sent (rule 4; mutation 13). */
-export function blockerLines(b: Record<string, unknown>, names: RefusalNames): readonly RefusalLine[] {
-  const t = (key: string) => textIn(b, key);
-  switch (b['code']) {
-    case 'SELLER_KEEPS_PART':
-      return [
-        line(
-          'SELLER_KEEPS_PART',
-          `${names.ownershipOwner(t('ownershipId'))} behält nach dem Vertrag einen Anteil; die Zeile lässt sich nicht an den Übergang angleichen.`,
-          [t('ownershipId')],
-        ),
-      ];
-    case 'SELLER_ROW_IN_GAP':
-      return [
-        line(
-          'SELLER_ROW_IN_GAP',
-          `${names.ownershipOwner(t('ownershipId'))} hat eine Eigentumszeile ab ${dayText(t('validFrom'))}, zwischen Vertrag und Übergang; das Angleichen würde sie überschneiden.`,
-          [t('ownershipId')],
-        ),
-      ];
-    case 'BUYER_ROW_ENDS_BEFORE_TRANSFER':
-      return [
-        line(
-          'BUYER_ROW_ENDS_BEFORE_TRANSFER',
-          `Die Eigentumszeile von ${names.ownershipOwner(t('ownershipId'))} endet am ${dayText(t('validUntil'))}, vor dem Übergang; ihr Beginn lässt sich nicht dahinter verschieben.`,
-          [t('ownershipId')],
-        ),
-      ];
-    case 'BUYER_PREDECESSOR_NOT_ADJACENT':
-      return [line('BUYER_PREDECESSOR_NOT_ADJACENT', `Die frühere Eigentumszeile von ${names.party(t('partyId'))} endet nicht am Tag vor dem Vertrag.`)];
-    case 'OVERLAPPING_OWNERSHIP':
-      return [
-        line('OVERLAPPING_OWNERSHIP', `Nach dem Angleichen würde eine Eigentumszeile die Zeile von ${names.ownershipOwner(t('ownershipId'))} überschneiden.`, [
-          t('ownershipId'),
-        ]),
-      ];
-    case 'OWNERSHIP_TOTAL_EXCEEDS_ONE':
-      return [line('OWNERSHIP_TOTAL_EXCEEDS_ONE', `Nach dem Angleichen läge die Summe der Anteile am ${dayText(t('date'))} bei ${t('shareSum')}, über 1/1.`)];
-    case 'CONFIRMATION_REQUIREMENTS':
-      return [
-        line('CONFIRMATION_REQUIREMENTS', 'Nach dem Angleichen wären die Voraussetzungen der Bestätigung am Übergang nicht erfüllt:'),
-        ...objects(b['violations']).map((v) => violationLine(v, names)),
-      ];
-    default:
-      return [unknownLine(b)];
-  }
+/**
+ * §58Q `OWNERSHIP_EXTENSION_BLOCKED`: each entry of `blockedBy` as sent (rule 4; mutation 13), one entry per code the
+ * backend sends (`AcquisitionAlignBlockerCode`, #623 step 2).
+ */
+const BLOCKERS: { readonly [K in AcquisitionAlignBlockerCode]: (b: Entry, t: Text, names: RefusalNames) => readonly RefusalLine[] } = {
+  SELLER_KEEPS_PART: (_b, t, names) => [
+    line(
+      'SELLER_KEEPS_PART',
+      `${names.ownershipOwner(t('ownershipId'))} behält nach dem Vertrag einen Anteil; die Zeile lässt sich nicht an den Übergang angleichen.`,
+      [t('ownershipId')],
+    ),
+  ],
+  SELLER_ROW_IN_GAP: (_b, t, names) => [
+    line(
+      'SELLER_ROW_IN_GAP',
+      `${names.ownershipOwner(t('ownershipId'))} hat eine Eigentumszeile ab ${dayText(t('validFrom'))}, zwischen Vertrag und Übergang; das Angleichen würde sie überschneiden.`,
+      [t('ownershipId')],
+    ),
+  ],
+  BUYER_ROW_ENDS_BEFORE_TRANSFER: (_b, t, names) => [
+    line(
+      'BUYER_ROW_ENDS_BEFORE_TRANSFER',
+      `Die Eigentumszeile von ${names.ownershipOwner(t('ownershipId'))} endet am ${dayText(t('validUntil'))}, vor dem Übergang; ihr Beginn lässt sich nicht dahinter verschieben.`,
+      [t('ownershipId')],
+    ),
+  ],
+  BUYER_PREDECESSOR_NOT_ADJACENT: (_b, t, names) => [
+    line('BUYER_PREDECESSOR_NOT_ADJACENT', `Die frühere Eigentumszeile von ${names.party(t('partyId'))} endet nicht am Tag vor dem Vertrag.`),
+  ],
+  OVERLAPPING_OWNERSHIP: (_b, t, names) => [
+    line('OVERLAPPING_OWNERSHIP', `Nach dem Angleichen würde eine Eigentumszeile die Zeile von ${names.ownershipOwner(t('ownershipId'))} überschneiden.`, [
+      t('ownershipId'),
+    ]),
+  ],
+  OWNERSHIP_TOTAL_EXCEEDS_ONE: (_b, t) => [
+    line('OWNERSHIP_TOTAL_EXCEEDS_ONE', `Nach dem Angleichen läge die Summe der Anteile am ${dayText(t('date'))} bei ${t('shareSum')}, über 1/1.`),
+  ],
+  CONFIRMATION_REQUIREMENTS: (b, _t, names) => [
+    line('CONFIRMATION_REQUIREMENTS', 'Nach dem Angleichen wären die Voraussetzungen der Bestätigung am Übergang nicht erfüllt:'),
+    ...objects(b['violations']).map((v) => violationLine(v, names)),
+  ],
+};
+
+export function blockerLines(b: Entry, names: RefusalNames): readonly RefusalLine[] {
+  const code = b['code'];
+  const lines = typeof code === 'string' ? has(BLOCKERS, code) : undefined;
+  return lines === undefined ? [unknownLine(b)] : lines(b, (key: string) => textIn(b, key), names);
 }
 
 /** §58Q `OWNERSHIP_EXTENSION_NOT_APPLICABLE` by `details.reason` (`NotApplicableReason`, align-ownerships.ts:35). */
-const NOT_APPLICABLE: Readonly<Record<string, string>> = {
+const NOT_APPLICABLE: Readonly<Record<AcquisitionNotApplicableReason, string>> = {
   TRANSFER_DATE_NOT_RECORDED:
     'Angleichen gilt nur für einen nachträglich erfassten Übergang. Dieser Erwerb hat keinen: Seine Eigentumszeilen beginnen schon am Übergang, oder der Übergang fehlt.',
   TRANSFER_ON_CONTRACT_DATE: 'Der Übergang liegt am Tag des Vertrags; es gibt nichts anzugleichen.',
@@ -214,10 +225,11 @@ const UNPROCESSABLE: Readonly<Record<string, (d: Details) => string>> = {
   OWNERSHIP_TOTAL_EXCEEDS_ONE: (d) => `Die Summe der Anteile läge am ${dayText(textIn(d, 'date'))} bei ${textIn(d, 'shareSum')}, über 1/1.`,
   OWNERSHIP_INCOMPLETE: (d) => `Das Eigentum war am ${dayText(textIn(d, 'date'))} vollständig und wäre es danach nicht mehr (${textIn(d, 'shareSum')}).`,
   PARTY_INACTIVE: () => 'Eine genannte Person ist nicht aktiv; nur aktive Personen sind wählbar.',
-  INVALID_OWNERSHIP: (d) => INVALID_OWNERSHIP[textIn(d, 'reason')] ?? `Die Eigentumszeile lässt sich so nicht beenden (${textIn(d, 'reason')}).`,
+  INVALID_OWNERSHIP: (d) => has(INVALID_OWNERSHIP, textIn(d, 'reason')) ?? `Die Eigentumszeile lässt sich so nicht beenden (${textIn(d, 'reason')}).`,
 };
 
-const INVALID_OWNERSHIP: Readonly<Record<string, string>> = {
+/** `422 INVALID_OWNERSHIP` by `details.reason` (`InvalidOwnershipReason`, #623 step 2). */
+const INVALID_OWNERSHIP: Readonly<Record<InvalidOwnershipReason, string>> = {
   VOID: 'Die Eigentumszeile ist ungültig.',
   STARTS_ON_OR_AFTER_EFFECTIVE_DATE: 'Die Eigentumszeile beginnt erst am Tag des Wechsels oder danach.',
   ALREADY_ENDED: 'Die Eigentumszeile ist schon beendet.',

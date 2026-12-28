@@ -90,7 +90,14 @@ import type {
   toTransactionDto as toTransactionCoverageDto,
 } from './rent-reconciliations.js';
 import type { z } from 'zod';
-import type { RentCategoryCode, RentNoticeSendAnswer } from '../application/index.js';
+import type {
+  AlignBlocker,
+  ConfirmationViolation,
+  InvalidOwnershipError,
+  OwnershipExtensionNotApplicableError,
+  RentCategoryCode,
+  RentNoticeSendAnswer,
+} from '../application/index.js';
 import type { correctBody, reverseBody, split, toDto as toTransactionDto, toRentAllocationDto, toSplitDto } from './transaction-dto.js';
 import type { toSplitsDto } from './transaction-splits.js';
 
@@ -381,6 +388,17 @@ export type CreateAcquisitionInputDto = Omit<z.input<typeof createAcquisitionBod
 export type CancelAcquisitionInputDto = z.input<typeof cancelAcquisitionBody>;
 export type AcquisitionTransferDateInputDto = z.input<typeof acquisitionTransferDateBody>;
 export type AlignAcquisitionInputDto = z.input<typeof alignAcquisitionBody>;
+/**
+ * The reason codes of the area „Erwerbe“ that the cockpit translates (#623 step 2, VC-X-117: one code list per area as a
+ * type, so a missing text or a code the backend does not send fails the cockpit's typecheck). Each is read from the
+ * backend's own union, not repeated: the `code` of a confirmation violation (`422 CONFIRMATION_BLOCKED`, `409
+ * OWNERSHIP_BASIS_INCOMPLETE`, §27.1, §58R), of a blocker of the alignment (`422 OWNERSHIP_EXTENSION_BLOCKED`, §58Q), the
+ * `reason` of `422 OWNERSHIP_EXTENSION_NOT_APPLICABLE` (§58Q) and of `422 INVALID_OWNERSHIP` (§26.1).
+ */
+export type AcquisitionConfirmationViolationCode = ConfirmationViolation['code'];
+export type AcquisitionAlignBlockerCode = AlignBlocker['code'];
+export type AcquisitionNotApplicableReason = OwnershipExtensionNotApplicableError['reason'];
+export type InvalidOwnershipReason = InvalidOwnershipError['reason'];
 /** An Ownership (§26.1) as every Ownership read and command answers it. */
 export type OwnershipDto = Wire<ReturnType<typeof toOwnershipDto>>;
 /** `GET /property-references/{id}/ownerships?asOf=` (§26.1): the rows of one day, not paged. */
