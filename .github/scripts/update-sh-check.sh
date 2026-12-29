@@ -11,7 +11,7 @@
 # exists) and the two counts; it logs each build and up in state/calls. The stand-in curl answers what the checks
 # expect, and a POST to /api/v1/health with 503 and X-Schreibstopp while the stop file exists (unless state/stop-ignored:
 # a proxy without the stop). The backup command logs "backup <BACKUP_DIR>" in state/calls and creates a run directory
-# there (fails while state/backup-fails exists).
+# there as backup.sh does (fails while state/backup-fails exists).
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -83,10 +83,16 @@ STUB
   : >"$c/state/calls"
 }
 
-# The backup command of the runs: logs its BACKUP_DIR and leaves a run directory as backup.sh does.
+# The backup command of the runs: logs its BACKUP_DIR and leaves a run directory as backup.sh does: daily/<date>, a
+# second run on the same day daily/<date>-<stamp>, and the line "backup: fertig: <directory> (<n> s)" on stderr (left
+# out while state/backup-quiet exists, as a wrapper that does not pass the output on). While state/backup-extra exists it
+# also creates daily/<date>-zusatz, a second new directory beside the one of the run.
 backup_cmd() {
   local c=$1
-  printf '%s' "[ ! -e $c/state/backup-fails ] || exit 1; echo \"backup \$BACKUP_DIR\" >>$c/state/calls; mkdir -p \"\$BACKUP_DIR/daily/\$(date +%Y-%m-%d)-\$\$\""
+  printf '%s' "[ ! -e $c/state/backup-fails ] || exit 1; echo \"backup \$BACKUP_DIR\" >>$c/state/calls; \
+t=\"\$BACKUP_DIR/daily/\$(date -u +%Y-%m-%d)\"; [ ! -e \"\$t\" ] || t=\"\$t-\$(date -u +%Y%m%dT%H%M%SZ)\"; mkdir -p \"\$t\"; \
+[ ! -e $c/state/backup-extra ] || mkdir -p \"\$BACKUP_DIR/daily/\$(date -u +%Y-%m-%d)-zusatz\"; \
+[ -e $c/state/backup-quiet ] || echo \"\$(date -u +%Y-%m-%dT%H:%M:%SZ) backup: fertig: \$t (0 s)\" >&2"
 }
 
 run() { # case_dir, mode, then extra environment
@@ -174,6 +180,12 @@ if [ "$status" != 0 ] && [ -e "$c/stop/aktiv" ] && grep -q -- '--schreiben-freig
   ok "start fails with a migration and --ja: two backups named, stop held, exit $status, --schreiben-freigeben named"
 else
   bad "start fails with --ja: exit $status, stop $([ -e "$c/stop/aktiv" ] && echo on || echo off), backups: $(grep -c backup "$c/state/calls" || true)"
+fi
+# #706: the state line names the checked commit in its short form only, as the other lines do.
+if grep -qxF "Zustand: Der Checkout steht auf $(git -C "$c/checkout" rev-parse --short HEAD); zuletzt geprueft: $(git -C "$c/checkout" rev-parse --short "$before")." "$c/out"; then
+  ok "state line after the failed start: the checked commit in its short form only"
+else
+  bad "state line after the failed start: $(grep -m1 'zuletzt geprueft:' "$c/out" || echo missing)"
 fi
 run "$c" --schreiben-freigeben || true
 if [ ! -e "$c/stop/aktiv" ] && [ "$(checked "$c")" = "$before" ] && [ "$(git -C "$c/checkout" status --porcelain)" = "" ]; then
@@ -314,6 +326,41 @@ if [ "$status" != 0 ] && grep -q 'Der Schreibstopp wirkt am laufenden Proxy nich
 else
   bad "proxy without the stop: exit $status: $(grep -m1 FEHLER "$c/out" || tail -1 "$c/out")"
 fi
+
+# #706: a second backup run on the same day writes daily/<date>-<stamp>, the first keeps daily/<date>; step 5 names the
+# directory of this run. Main way: from the run's output line; the run also leaves a second new directory
+# (daily/<date>-zusatz), so only the output line finds the right one. Fallback without the line: the one directory the
+# run added; with two new directories none is named. Under LC_ALL=C the bare date sorts after its suffixed sibling, so a
+# directory guessed from the date or the sort order is the wrong one.
+for mode in output fallback fallback-two; do
+  c=$work/two-runs-$mode
+  setup "$c" plain
+  mark_checked "$c"
+  case $mode in
+    output) touch "$c/state/backup-extra" ;;
+    fallback) touch "$c/state/backup-quiet" ;;
+    fallback-two) touch "$c/state/backup-quiet" "$c/state/backup-extra" ;;
+  esac
+  today=$(date -u +%Y-%m-%d)
+  mkdir -p "$c/backups/daily/$today"
+  status=0
+  run "$c" --ja LC_ALL=C || status=$?
+  this_run=$(find "$c/backups/daily" -mindepth 1 -maxdepth 1 -type d -name "$today-*" ! -name "$today-zusatz" -print)
+  if [ "$mode" = fallback-two ]; then
+    expected="ok      gesichert"
+  else
+    expected="ok      gesichert: $this_run"
+  fi
+  if [ "$status" = 0 ] && [ -n "$this_run" ] && grep -qxF "$expected" "$c/out"; then
+    case $mode in
+      output) ok "two backup runs on one day, a second new directory beside: step 5 names ${this_run##*/} from the run output" ;;
+      fallback) ok "two backup runs on one day without the output line: step 5 names the one new directory ${this_run##*/}" ;;
+      fallback-two) ok "two backup runs on one day without the output line and two new directories: step 5 names none" ;;
+    esac
+  else
+    bad "two backup runs on one day ($mode): exit $status, this run '${this_run##*/}': $(grep -m1 'gesichert' "$c/out" || tail -1 "$c/out")"
+  fi
+done
 
 # The order of rule 3: build, stop, count, backup, start; the stop on during backup and start, off at the end.
 c=$work/order
