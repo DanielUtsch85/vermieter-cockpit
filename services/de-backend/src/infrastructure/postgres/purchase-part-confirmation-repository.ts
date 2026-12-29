@@ -13,7 +13,8 @@ import { currentClassificationByCost } from './acquisition-cost-classification-r
 import { writeAudit } from './audit.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
 import { movablePartsOf } from './land-building-allocation-repository.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type { AcquisitionPurchasePartConfirmationTable, Database } from './schema.js';
 
 /**
  * PostgreSQL implementation of the purchase-part confirmation (api-design.md §59J amendment of 2026-12-27, VC-X-147,
@@ -26,6 +27,13 @@ import type { Database } from './schema.js';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENTITY = 'AcquisitionPurchasePartConfirmation';
 const SCOPE = 'acquisition.purchase-part-confirmation.create';
+
+/**
+ * Columns the INSERT of a confirmation leaves to the database: the generated ones (`confirmed_at` is the time of the
+ * INSERT), and `withdrawn_at`, `withdrawn_by` and `withdraw_reason`, which the withdrawal writes. Every other column
+ * must be written, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type LeftToTheDatabase = 'id' | 'confirmed_at' | 'version' | 'withdrawn_at' | 'withdrawn_by' | 'withdraw_reason';
 
 /** What a key stores (§15): the outcome and the row's id; a confirmation changes only by its withdrawal, so it is re-read. */
 interface Snapshot {
@@ -187,7 +195,7 @@ export class PostgresPurchasePartConfirmationRepository implements PurchasePartC
               reason,
               confirmed_by: actor.actorId,
               status: 'ACTIVE',
-            })
+            } satisfies EveryColumn<AcquisitionPurchasePartConfirmationTable, LeftToTheDatabase>)
             .returning('id')
             .executeTakeFirstOrThrow();
           const created = (await readById(trx, inserted.id, mreRealmId)) as PurchasePartConfirmation;

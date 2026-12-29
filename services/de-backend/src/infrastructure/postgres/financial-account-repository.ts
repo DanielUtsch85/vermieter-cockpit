@@ -14,11 +14,18 @@ import {
 import type { AuditActor, CurrencyCode } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
+import { type EveryColumn } from './every-column.js';
 import type { Database, FinancialAccountTable } from './schema.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENTITY_TYPE = 'FinancialAccount';
 const CREATE_SCOPE = 'financial-account.create';
+
+/**
+ * Columns the INSERT of `create` leaves to the database: the generated ones, and `closed_at`, which the close writes.
+ * Every other column must be written, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type LeftToTheDatabase = 'id' | 'created_at' | 'updated_at' | 'version' | 'closed_at';
 
 /** PostgreSQL implementation of the FinancialAccount persistence port. */
 export class PostgresFinancialAccountRepository implements FinancialAccountRepository {
@@ -54,7 +61,7 @@ export class PostgresFinancialAccountRepository implements FinancialAccountRepos
             iban: account.iban,
             status: 'OPEN' satisfies AccountStatus,
             created_by: actor.actorId,
-          })
+          } satisfies EveryColumn<FinancialAccountTable, LeftToTheDatabase>)
           .returningAll()
           .executeTakeFirstOrThrow();
         const created = toFinancialAccount(inserted);

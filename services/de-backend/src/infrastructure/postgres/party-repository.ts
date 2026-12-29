@@ -1,6 +1,6 @@
 import { sql, type Kysely, type Selectable, type Transaction } from 'kysely';
 import {
-  PARTY_FIELDS,
+  type PARTY_FIELDS,
   planAmend,
   planDeactivate,
   type AmendPartyOutcome,
@@ -19,6 +19,7 @@ import {
 import { checkVersion, type AuditActor } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
+import { type EveryColumn } from './every-column.js';
 import type { Database, PartyTable } from './schema.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -35,6 +36,13 @@ const COLUMN = {
   email: 'email',
   phone: 'phone',
 } as const satisfies Record<(typeof PARTY_FIELDS)[number], keyof PartyTable>;
+
+/**
+ * Columns the INSERT of `create` leaves to the database: the generated ones, and `deactivated_at` and
+ * `deactivation_reason`, which the deactivate writes. Every other column must be written, or the typecheck fails
+ * (`EveryColumn`, #629, VC-X-145).
+ */
+type LeftToTheDatabase = 'id' | 'created_at' | 'updated_at' | 'version' | 'deactivated_at' | 'deactivation_reason';
 
 /** PostgreSQL implementation of the Party persistence port (api-design.md §19.1). */
 export class PostgresPartyRepository implements PartyRepository {
@@ -61,11 +69,17 @@ export class PostgresPartyRepository implements PartyRepository {
           .values({
             mre_realm_id: party.mreRealmId,
             party_type: party.partyType,
-            ...Object.fromEntries(PARTY_FIELDS.map((field) => [COLUMN[field], party[field]])),
+            // The fields of PARTY_FIELDS, in its order and named one by one, so `EveryColumn` can check them.
             display_name: party.displayName,
+            first_name: party.firstName,
+            last_name: party.lastName,
+            legal_name: party.legalName,
+            registration_number: party.registrationNumber,
+            email: party.email,
+            phone: party.phone,
             status: 'ACTIVE' satisfies PartyStatus,
             created_by: actor.actorId,
-          })
+          } satisfies EveryColumn<PartyTable, LeftToTheDatabase>)
           .returningAll()
           .executeTakeFirstOrThrow();
         const created = toParty(inserted);

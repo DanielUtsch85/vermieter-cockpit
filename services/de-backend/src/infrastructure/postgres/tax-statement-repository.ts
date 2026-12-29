@@ -24,7 +24,14 @@ import { allocatedLoanInterest } from './tax-year-reads.js';
 import { writeAudit } from './audit.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
 import { setsOfLoans } from './loan-allocation-repository.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type {
+  Database,
+  LoanAllocationTaxConfirmationTable,
+  TaxYearAcknowledgementItemTable,
+  TaxYearAcknowledgementPartItemTable,
+  TaxYearAcknowledgementTable,
+} from './schema.js';
 import { UUID } from './tax-classification-rows.js';
 import { acknowledgementsOf, confirmationsOf } from './tax-statement-rows.js';
 
@@ -42,6 +49,22 @@ const ACKNOWLEDGEMENT = 'TaxYearAcknowledgement';
 const CONFIRMATION = 'LoanAllocationTaxConfirmation';
 const ACKNOWLEDGE_SCOPE = 'tax-year.acknowledgement.create';
 const CONFIRM_SCOPE = 'loan.allocation.tax-confirmation.create';
+
+/**
+ * Columns the INSERT of an acknowledgement leaves to the database: the generated ones (`acknowledged_at` is the time of
+ * the INSERT), and `withdrawn_at`, `withdrawn_by` and `withdraw_reason`, which the withdrawal writes. Every other column
+ * must be written, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type AcknowledgementLeftToTheDatabase = 'id' | 'acknowledged_at' | 'version' | 'created_txid' | 'withdrawn_at' | 'withdrawn_by' | 'withdraw_reason';
+
+/** An item row of either shape (`tax_year_acknowledgement_item`, `tax_year_acknowledgement_part_item`) leaves no column to the database. */
+type ItemLeftToTheDatabase = never;
+
+/**
+ * Columns the INSERT of a confirmation leaves to the database: the generated ones (`confirmed_at` is the time of the
+ * INSERT), and `withdrawn_at`, `withdrawn_by` and `withdraw_reason`, which the withdrawal writes.
+ */
+type ConfirmationLeftToTheDatabase = 'id' | 'confirmed_at' | 'version' | 'withdrawn_at' | 'withdrawn_by' | 'withdraw_reason';
 
 /** Thrown inside the transaction to roll back the key claim and every write together. */
 class Rejected<O> extends Error {
@@ -148,7 +171,7 @@ export class PostgresTaxStatementRepository implements TaxStatementRepository {
               reason,
               acknowledged_by: actor.actorId,
               status: 'ACTIVE',
-            })
+            } satisfies EveryColumn<TaxYearAcknowledgementTable, AcknowledgementLeftToTheDatabase>)
             .returning('id')
             .executeTakeFirstOrThrow();
           // §58G: a part kind's items in the part shape (0063), a year kind's in 0060's table; the shape guard checks it.
@@ -157,30 +180,36 @@ export class PostgresTaxStatementRepository implements TaxStatementRepository {
             await trx
               .insertInto('tax_year_acknowledgement_part_item')
               .values(
-                (c.items as readonly PartItem[]).map((i) => ({
-                  acknowledgement_id: inserted.id,
-                  mre_realm_id: mreRealmId,
-                  source_type: i.sourceType,
-                  source_id: i.sourceId,
-                  tax_year: i.taxYear,
-                  state_before: i.stateBefore,
-                  part_before: i.partBefore?.amount ?? null,
-                  state_after: i.stateAfter,
-                  part_after: i.partAfter?.amount ?? null,
-                })),
+                (c.items as readonly PartItem[]).map(
+                  (i) =>
+                    ({
+                      acknowledgement_id: inserted.id,
+                      mre_realm_id: mreRealmId,
+                      source_type: i.sourceType,
+                      source_id: i.sourceId,
+                      tax_year: i.taxYear,
+                      state_before: i.stateBefore,
+                      part_before: i.partBefore?.amount ?? null,
+                      state_after: i.stateAfter,
+                      part_after: i.partAfter?.amount ?? null,
+                    }) satisfies EveryColumn<TaxYearAcknowledgementPartItemTable, ItemLeftToTheDatabase>,
+                ),
               )
               .execute();
           } else if (c.items.length > 0) {
             await trx
               .insertInto('tax_year_acknowledgement_item')
               .values(
-                (c.items as readonly ChangeItem[]).map((i) => ({
-                  acknowledgement_id: inserted.id,
-                  mre_realm_id: mreRealmId,
-                  source_id: i.sourceId,
-                  year_before: i.yearBefore,
-                  year_after: i.yearAfter,
-                })),
+                (c.items as readonly ChangeItem[]).map(
+                  (i) =>
+                    ({
+                      acknowledgement_id: inserted.id,
+                      mre_realm_id: mreRealmId,
+                      source_id: i.sourceId,
+                      year_before: i.yearBefore,
+                      year_after: i.yearAfter,
+                    }) satisfies EveryColumn<TaxYearAcknowledgementItemTable, ItemLeftToTheDatabase>,
+                ),
               )
               .execute();
           }
@@ -330,7 +359,7 @@ export class PostgresTaxStatementRepository implements TaxStatementRepository {
               advisor_party_id: advisorPartyId,
               confirmed_by: actor.actorId,
               status: 'ACTIVE',
-            })
+            } satisfies EveryColumn<LoanAllocationTaxConfirmationTable, ConfirmationLeftToTheDatabase>)
             .returning('id')
             .executeTakeFirstOrThrow();
           const [created] = await confirmationsOf(trx, mreRealmId, [allocationSetId], null, [inserted.id]);

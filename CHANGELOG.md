@@ -62,6 +62,7 @@ The detailed history of every item is in [`docs/development/backlog.md`](docs/de
 
 ### Fixed
 
+- AfA mit kürzerer Nutzungsdauer: Bei einem sehr kleinen Restwert über viele Monate (etwa 0,39 € über 282 Monate) brach der AfA-Plan ab, weil der Rest im letzten Jahr negativ geworden wäre. DE rundet den festen Jahresbetrag dann auf den Cent ab; der Rest im letzten Jahr ist nie negativ (VC-X-162, #705).
 - Lehnt DE eine Aufteilung ab, weil ein beweglicher Anteil ein ungültig gesetztes Wirtschaftsgut nennt, zeigt das Cockpit jetzt den passenden Text statt „Unbekannter Grund (ASSET_VOID)“.
 
 ## [0.1.0] - 2026-12-22
