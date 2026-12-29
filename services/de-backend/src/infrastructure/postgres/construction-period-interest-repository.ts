@@ -18,7 +18,8 @@ import {
 import { checkVersion, type AuditActor, type BusinessDate } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
 import { claimIdempotencyKey, peekIdempotencyKey, recordIdempotentResult } from './idempotency.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type { ConstructionPeriodInterestPropertyTable, ConstructionPeriodInterestTable, Database } from './schema.js';
 
 /**
  * PostgreSQL implementation of the construction-period records (api-design.md §59E, migration 0055). Every command is
@@ -31,6 +32,17 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENTITY_TYPE = 'ConstructionPeriodInterest';
 const SCOPE = 'construction-period-interest.create';
 type Trx = Transaction<Database>;
+
+/**
+ * Columns the INSERT of a record leaves to the database: the generated ones, `status` (its default `VALID`) among them.
+ * `voided_at` and `void_reason` are written, as `null`. The fact columns come from `factColumns`, whose object type the
+ * check covers through the spread. Every other column must be written, or the typecheck fails (`EveryColumn`, #629,
+ * VC-X-145).
+ */
+type LeftToTheDatabase = 'id' | 'status' | 'created_at' | 'updated_at' | 'version';
+
+/** A property row leaves no column to the database: every one is written. */
+type PropertyLeftToTheDatabase = never;
 
 class Rejected extends Error {
   constructor(readonly outcome: CreateRecordOutcome | ChangeRecordOutcome) {
@@ -229,7 +241,7 @@ export class PostgresConstructionPeriodInterestRepository implements Constructio
               voided_at: null,
               void_reason: null,
               created_by: actor.actorId,
-            })
+            } satisfies EveryColumn<ConstructionPeriodInterestTable, LeftToTheDatabase>)
             .returning('id')
             .executeTakeFirstOrThrow();
           await insertProperties(trx, row.id, record.mreRealmId, record.propertyReferenceIds);
@@ -440,7 +452,15 @@ async function insertProperties(trx: Trx, recordId: string, mreRealmId: string, 
   if (ids.length === 0) return;
   await trx
     .insertInto('construction_period_interest_property')
-    .values(ids.map((p) => ({ record_id: recordId, mre_realm_id: mreRealmId, property_reference_id: p })))
+    .values(
+      ids.map(
+        (p) =>
+          ({ record_id: recordId, mre_realm_id: mreRealmId, property_reference_id: p }) satisfies EveryColumn<
+            ConstructionPeriodInterestPropertyTable,
+            PropertyLeftToTheDatabase
+          >,
+      ),
+    )
     .execute();
 }
 

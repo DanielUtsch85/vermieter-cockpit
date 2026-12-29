@@ -24,11 +24,37 @@ import { recordEconomicTransferDateIn } from './acquisition-transfer-date.js';
 import { writeAudit } from './audit.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
 import { toNumericAmount } from './money-column.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type { AcquisitionPartyTable, AcquisitionTable, Database } from './schema.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENTITY_TYPE = 'Acquisition';
 const CREATE_SCOPE = 'acquisition.create';
+
+/**
+ * Columns the INSERT of `create` leaves to the database: the generated ones (`source_references` has a default but is
+ * written); `economic_transfer_recorded_at` and `economic_transfer_source_references`, which the transfer-date command
+ * writes (§58N); `ownership_aligned_at` and `ownership_alignment_source_references`, which the alignment writes (§58Q);
+ * `confirmed_ownership_start` and `confirmed_at`, which the confirm writes (the first through `acquisition_step`,
+ * §58R); `cancelled_at` and `cancellation_reason`, which the cancel writes. Every other column must be written, or the
+ * typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type LeftToTheDatabase =
+  | 'id'
+  | 'created_at'
+  | 'updated_at'
+  | 'version'
+  | 'economic_transfer_recorded_at'
+  | 'economic_transfer_source_references'
+  | 'ownership_aligned_at'
+  | 'ownership_alignment_source_references'
+  | 'confirmed_ownership_start'
+  | 'confirmed_at'
+  | 'cancelled_at'
+  | 'cancellation_reason';
+
+/** An `acquisition_party` row leaves no column to the database: every one is written. */
+type PartyLeftToTheDatabase = never;
 
 /** Thrown inside the transaction to roll back the key claim and every write together. */
 class Rejected extends Error {
@@ -101,7 +127,7 @@ export class PostgresAcquisitionRepository implements AcquisitionRepository {
               source_references: [...acquisition.sourceReferences],
               notes: acquisition.notes,
               created_by: actor.actorId,
-            })
+            } satisfies EveryColumn<AcquisitionTable, LeftToTheDatabase>)
             .returning('id')
             .executeTakeFirstOrThrow();
           const roles = [
@@ -110,7 +136,12 @@ export class PostgresAcquisitionRepository implements AcquisitionRepository {
           ];
           await trx
             .insertInto('acquisition_party')
-            .values(roles.map((r) => ({ ...r, acquisition_id: id, mre_realm_id: acquisition.mreRealmId })))
+            .values(
+              roles.map(
+                (r) =>
+                  ({ ...r, acquisition_id: id, mre_realm_id: acquisition.mreRealmId }) satisfies EveryColumn<AcquisitionPartyTable, PartyLeftToTheDatabase>,
+              ),
+            )
             .execute();
           const created = await readOne(trx, id);
           if (keyed !== undefined) await recordIdempotentResult(trx, keyed.ref, id, toSnapshot(created));
