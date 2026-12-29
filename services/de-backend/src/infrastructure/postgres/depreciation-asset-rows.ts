@@ -80,6 +80,8 @@ export interface EntryRow {
   /** §59I amendment (VC-X-111, 0084): the released months, both or neither; the values per part read beside. */
   released_switch_month?: string | null;
   released_last_month?: string | null;
+  /** §59I amendment (VC-X-154, 0095): the forecast for the switch year, `true` or `NULL` (a release from before). */
+  released_switch_year_forecast?: boolean | null;
   release_values?: readonly { part_key: string; owner_party_id: string | null; amount: string; currency: string }[];
 }
 
@@ -94,6 +96,7 @@ export const releasedValuesOf = (e: EntryRow) =>
           residualValues: [...(e.release_values ?? [])]
             .sort((x, y) => (x.part_key < y.part_key ? -1 : x.part_key > y.part_key ? 1 : 0))
             .map((r) => ({ partKey: r.part_key, ownerPartyId: r.owner_party_id, amount: Money.of(r.amount, r.currency) })),
+          switchYearForecast: e.released_switch_year_forecast === true,
         },
       };
 

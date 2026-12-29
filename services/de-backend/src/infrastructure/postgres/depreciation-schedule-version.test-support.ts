@@ -269,6 +269,7 @@ export function useScheduleVersionDatabase(name: `${string}_test`) {
               switchMonth: block.switchMonth,
               lastMonth: block.lastMonth,
               residualValues: values.map((r) => ({ partKey: r.partKey, amount: r.amount })),
+              switchYearForecast: true as const,
             },
           };
     });

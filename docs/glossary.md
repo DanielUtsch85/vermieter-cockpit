@@ -316,7 +316,7 @@ Examples may include:
 
 A Depreciation Asset is canonical input to a Depreciation Schedule.
 
-The **released values** of a shorter useful life (`confirmedRelease`, VC-X-111, api-design §59I Amendment) are the three values a release of a late entry confirms as DE computes them: the switch month `S`, the residual value per owner `R_i` and the last month `L`. DE shows them, the release sends them back, and DE stores them only if they equal its own computation; when they later differ, the entry is no longer released.
+The **released values** of a shorter useful life (`confirmedRelease`, VC-X-111, api-design §59I Amendment) are the three values a release of a late entry confirms as DE computes them: the switch month `S`, the residual value per owner `R_i` and the last month `L`. DE shows them, the release sends them back, and DE stores them only if they equal its own computation; when they later differ, the entry is no longer released. Since VC-X-154 the release also confirms the **forecast for the switch year** (`confirmedRelease.switchYearForecast`, only `true`): the Kanzlei's statement that the remaining useful life from the Stichtag, including the changes up to the switch year `year(S)`, still carries the months to `L`. DE does not check it; a release stored without it counts only after a new release.
 
 ---
 
