@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { RuleRegistry } from '../../shared/index.js';
-import type { DepreciationAsset } from './asset.js';
+import type { DepreciationAsset, ShorterUsefulLife } from './asset.js';
 import { DE_AFA_BUILDING_LINEAR_V1, DE_AFA_BUILDING_LINEAR_V2 } from './rules/de-afa-building-linear.js';
 import type { ScheduleAcquisition, ScheduleComponent, ScheduleInput } from './schedule.js';
 import { A, B, W, X, acc8, acquisition, asset, day, eur, life, ownership } from './schedule.test-support.js';
-import { amount, codes, component, derive, ownerIn, sole, withParameters, yearOf } from './schedule-purchase.test-support.js';
+import { amount, codes, component, derive, deriveReleased, exactBasis, ownerIn, sole, withParameters, yearOf } from './schedule-purchase.test-support.js';
 
 /**
  * VC-8-02 domain (api-design.md §59A): the reasons, the rule versions (`DE_AFA_BUILDING_LINEAR` @1/@2) and the historical
@@ -352,5 +352,93 @@ describe("the rule's parameters come from the registry (AGENTS.md §16)", () => 
     ]);
     const c = component(derive(sole({ contractDate: day('2020-03-01'), economicTransferDate: day('2020-04-01') }, {}, { from: 2020, to: 2020 }), verified));
     expect([yearOf(c, 2020).calculationStatus, ownerIn(yearOf(c, 2020), A)?.flags]).toEqual(['CALCULATED', []]);
+  });
+});
+
+/**
+ * §59A "Amendment of 2026-12-28: `@1`'s shorter useful life confirmed by the advisor" (VC-X-151; Steuerrecherche
+ * 2026-12-28, H5 (c), mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut
+ * Projektinhaber am 2026-12-28; Entscheidung des Projektinhabers, 2026-12-28, Punkt 9). The reference case (synthetic):
+ * purchase 2015-04-01, building part 180,000.00, completed 1958 (band A of @1, 2 %, shorter below 50 years), a report
+ * dated and valued 2015-04-01 with a remaining useful life of 30 years.
+ */
+describe('H5 (c): a shorter useful life of 2006–2022 under @1, confirmed by the advisor (VC-X-151)', () => {
+  const h5Report = (overrides: Partial<ShorterUsefulLife> = {}): ShorterUsefulLife =>
+    life({
+      usefulLifeYears: 30,
+      evidence: {
+        source: 'Gutachten zur Restnutzungsdauer',
+        date: day('2015-04-01'),
+        documentReference: 'Gutachten Nr. 0000-SYN',
+        valuationDate: day('2015-04-01'),
+      },
+      ...overrides,
+    });
+  const h5 = (entries: readonly ShorterUsefulLife[]): ScheduleInput =>
+    sole(
+      exactBasis('180000.00', { contractDate: day('2015-03-01'), economicTransferDate: day('2015-04-01') }),
+      { buildingCompletionYear: 1958, shorterUsefulLives: entries },
+      { from: 2015, to: 2023 },
+    );
+  const YEARS = [2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022];
+
+  it('2015 is 4,500.00 (9/12), 2016–2022 each 6,000.00; every year CALCULATED with @1 band A, never HISTORICAL_RULE_TO_VERIFY', () => {
+    const c = component(derive(h5([h5Report()])));
+    const rows = YEARS.map((y) => {
+      const row = yearOf(c, y);
+      return [y, amount(ownerIn(row, A)?.amount), row.calculationStatus, row.rule?.version, codes(ownerIn(row, A)?.flags ?? [])];
+    });
+    expect(rows).toEqual(YEARS.map((y) => [y, y === 2015 ? '4500.00' : '6000.00', 'CALCULATED', 1, []]));
+    expect(JSON.stringify(c)).not.toContain('HISTORICAL_RULE_TO_VERIFY');
+  });
+
+  it('the thresholds of @1 (H5 (a)): band A (completed from 1925) shorter below 50 years, band B (before 1925) below 40; at the threshold the band rate stays (USEFUL_LIFE_NOT_SHORTER, rate.test.ts)', () => {
+    const at = (completed: number, years: number) => {
+      const input = {
+        ...h5([h5Report({ usefulLifeYears: years })]),
+        asset: { ...h5([]).asset, buildingCompletionYear: completed, shorterUsefulLives: [h5Report({ usefulLifeYears: years })] },
+      };
+      const row = yearOf(component(derive(input)), 2016);
+      return [row.rule?.version, amount(ownerIn(row, A)?.amount)];
+    };
+    // 180,000.00 / 49 = 3,673.47; / 39 = 4,615.38; 2 % = 3,600.00; 2.5 % = 4,500.00.
+    expect(at(1958, 49)).toEqual([1, '3673.47']);
+    expect(at(1958, 50)).toEqual([1, '3600.00']);
+    expect(at(1920, 39)).toEqual([1, '4615.38']);
+    expect(at(1920, 40)).toEqual([1, '4500.00']);
+  });
+
+  it('the control case of H5 (c) („nur 2 % abgezogen“) runs through the release with the declared AfA: 2 % declared through 2022 is what DE computes for the closed years, so DE corrects nothing and spreads the residual from 2023; a declared figure one cent off is DECLARED_AFA_DIFFERS', () => {
+    // The report reaches the owner late (dated 2026), its Stichtag the acquisition; released from the first open year 2023.
+    // 2 % of 180,000.00: 2015 with 9/12 = 2,700.00, 2016–2022 each 3,600.00 = 27,900.00 through 2022.
+    const released = (declaredThrough2022: string) =>
+      h5Report({
+        evidence: {
+          source: 'Gutachten zur Restnutzungsdauer',
+          date: day('2026-06-15'),
+          documentReference: 'Gutachten Nr. 0000-SYN',
+          valuationDate: day('2015-04-01'),
+        },
+        reviewState: 'ADVISOR_CONFIRMED',
+        releaseNote: 'Restwert ab dem ersten offenen Jahr freigegeben, Steuerberatung (synthetisch)',
+        firstOpenYear: 2023,
+        declaredAfa: [{ partyId: A, throughYear: 2022, amount: eur(declaredThrough2022), evidenceReference: 'Steuerbescheide bis 2022 (synthetisch)' }],
+      });
+    const rowsOf = (entry: ShorterUsefulLife) => {
+      const c = component(deriveReleased({ ...h5([entry]), to: 2024 }));
+      return [2022, 2023].map((y) => {
+        const row = yearOf(c, y);
+        return [y, amount(ownerIn(row, A)?.amount), row.calculationStatus, codes(ownerIn(row, A)?.reasons ?? [])];
+      });
+    };
+    // R = 180,000.00 − 27,900.00 = 152,100.00 over 2023-01 … 2045-03 (267 months): round(152,100.00 · 12 / 267) = 6,835.96.
+    expect(rowsOf(released('27900.00'))).toEqual([
+      [2022, '3600.00', 'CALCULATED', []],
+      [2023, '6835.96', 'CALCULATED', []],
+    ]);
+    expect(rowsOf(released('27899.99'))).toEqual([
+      [2022, '3600.00', 'CALCULATED', []],
+      [2023, null, 'NOT_CALCULABLE', ['DECLARED_AFA_DIFFERS']],
+    ]);
   });
 });
