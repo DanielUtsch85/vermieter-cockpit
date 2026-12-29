@@ -241,7 +241,8 @@ describe.skipIf(databaseUrl === undefined)('a cost line capitalised on the check
           client.release();
         }
       };
-      expect(await write(['1500.00', '1499.99'])).toContain('a partial treatment has its two parts summing to the source');
+      // VC-X-156 (0096) words the refusal anew: the parts its dates call for, summing to the source's amount.
+      expect(await write(['1500.00', '1499.99'])).toContain("summing to the source's amount");
       // Counter-check: the parts summing to the printed share.
       expect(await write(['1500.00', '1500.00'])).toBe('accepted');
     });
