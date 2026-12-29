@@ -13,7 +13,7 @@ import { testSchemaName } from './test-schema.test-support.js';
  * also accepts one on an entry from the start (Stichtag and document in the contract year) whose first open year lies
  * after its contract year; without a first open year, or with one in the contract year, it is still refused; the rest of
  * the guard is 0080's. `down` refused while such a declared AfA exists, else 0080's function restored verbatim (compared
- * with a schema migrated without 0097); `up` again. Then the command (`422 DECLARED_AFA_NOT_APPLICABLE` narrowed the
+ * with the same schema migrated without 0097, before 0097's own `up`); `up` again. Then the command (`422 DECLARED_AFA_NOT_APPLICABLE` narrowed the
  * same way). Synthetic data only.
  */
 describe.skipIf(databaseUrl === undefined)('migration 0097: a declared AfA on an entry from the start with closed years (§59K)', () => {
@@ -62,14 +62,11 @@ describe.skipIf(databaseUrl === undefined)('migration 0097: a declared AfA on an
     { timeout: 120_000 },
     async () => {
       const schema = testSchemaName('declared_afa_from_start_down_test');
-      const beforeSchema = testSchemaName('declared_afa_from_start_before_test');
       const admin = new pg.Client({ connectionString: databaseUrl });
       await admin.connect();
       await admin.query(`CREATE SCHEMA "${schema}"`);
-      await admin.query(`CREATE SCHEMA "${beforeSchema}"`);
       await admin.end();
       const pool = new pg.Pool({ connectionString: databaseUrl, options: `-c search_path=${schema}`, max: 2 });
-      const before = new pg.Pool({ connectionString: databaseUrl, options: `-c search_path=${beforeSchema}`, max: 2 });
       const migration = migrations['0097_shorter_life_declared_afa_from_start'] as { up: (db: never) => Promise<void>; down: (db: never) => Promise<void> };
       const step = async (name: 'up' | 'down') => {
         let error: unknown;
@@ -87,13 +84,14 @@ describe.skipIf(databaseUrl === undefined)('migration 0097: a declared AfA on an
           await p.query(`SELECT prosrc FROM pg_proc WHERE proname = 'depreciation_asset_useful_life_declared_afa' AND pronamespace = $1::regnamespace`, [s])
         ).rows.map((r) => r.prosrc as string);
       try {
-        await migrateToLatest(pool, { migrationTableSchema: schema });
-        // 0080's schema for the comparison: every migration but 0097.
-        await migrateToLatest(before, {
-          migrationTableSchema: beforeSchema,
+        // One schema (as the other down/up tests, so no second full migration waits on the lock): every migration but
+        // 0097 gives 0080's function for the comparison, then 0097's own `up`.
+        await migrateToLatest(pool, {
+          migrationTableSchema: schema,
           migrations: Object.fromEntries(Object.entries(migrations).filter(([n]) => n !== '0097_shorter_life_declared_afa_from_start')),
         });
-        const of0080 = await prosrc(before, beforeSchema);
+        const of0080 = await prosrc(pool, schema);
+        expect(await step('up')).toBe('accepted');
         const widened = await prosrc(pool, schema);
         expect(of0080).toHaveLength(1);
         expect(widened).not.toEqual(of0080);
@@ -144,9 +142,8 @@ describe.skipIf(databaseUrl === undefined)('migration 0097: a declared AfA on an
           { first_open_year: 2023, v: '2015-04-01' },
         ]);
       } finally {
-        // The schemas are not dropped here: vitest.global-setup.ts drops them after every file ran.
+        // The schema is not dropped here: vitest.global-setup.ts drops it after every file ran.
         await pool.end();
-        await before.end();
       }
     },
   );
