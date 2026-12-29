@@ -69,6 +69,8 @@ describe('the entry sheet of a late entry (§59I amendment, VC-X-155)', () => {
 
   it('free texts stay on one line and inside their cell: line breaks become a space, `|` is escaped (review of #703)', () => {
     expect(sheetText('a|b\r\nc\nd\re')).toBe('a\\|b c d e');
+    expect(sheetText('x\\')).toBe('x\\\\');
+    expect(sheetText('x\\|y')).toBe('x\\\\\\|y');
     const evidence = { source: 'Gutachten\nZeile 2', date: day('2025-07-01'), documentReference: 'Nr. 1|2\r\nAnlage', valuationDate: day('2025-07-01') };
     const input = withInput(
       h1Sheet(
@@ -91,6 +93,12 @@ describe('the entry sheet of a late entry (§59I amendment, VC-X-155)', () => {
     const cols = (row: string) => row.replace(/\\\|/g, '').split('|').length - 2;
     const rows = md.split('\n').filter((l) => l.startsWith('| OWNER:'));
     expect(rows.map(cols)).toEqual([3, 6]);
+    // A name ending in a backslash: escaped, so it cannot swallow the next cell's `|`.
+    const slash = sheet(withInput(h1Sheet(), (i) => ({ ...i, partyNames: new Map([[A, 'Name endet mit \\']]) })));
+    const slashRows = slash.split('\n').filter((l) => l.startsWith('| OWNER:'));
+    expect(slashRows[0]).toBe(`| OWNER:${A} | Name endet mit \\\\ | 1/1 |`);
+    const cells = (row: string) => row.replace(/\\\\/g, '').replace(/\\\|/g, '').split('|').length - 2;
+    expect(slashRows.map(cells)).toEqual([3, 6]);
   });
 
   it('VC-X-154: Werte carries the forecast line for the switch year; before the release the line „Beträge gelten erst nach der Freigabe“ (A1)', () => {

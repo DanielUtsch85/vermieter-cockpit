@@ -55,9 +55,14 @@ const OWN_REASON = (code: string) => code.startsWith('SHORTER_USEFUL_LIFE_') || 
 
 /**
  * A free text of the user (a name, the evidence's source, a reference, the release note) on one line of the sheet: line
- * breaks become a space and `|` is escaped, so neither a list item nor a table row breaks (review of #703).
+ * breaks become a space, a backslash is escaped first and then `|`, so neither a list item nor a table row breaks
+ * (review of #703).
  */
-export const sheetText = (text: string) => text.replace(/\r\n|\r|\n/g, ' ').replace(/\|/g, '\\|');
+export const sheetText = (text: string) =>
+  text
+    .replace(/\r\n|\r|\n/g, ' ')
+    .replace(/\\/g, '\\\\')
+    .replace(/\|/g, '\\|');
 
 const monthNumber = (label: string) => Number(label.slice(0, 4)) * 12 + Number(label.slice(5, 7)) - 1;
 const year = (label: string) => Number(label.slice(0, 4));
