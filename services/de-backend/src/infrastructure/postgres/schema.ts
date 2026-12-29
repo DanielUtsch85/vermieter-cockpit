@@ -936,6 +936,12 @@ export interface DepreciationAssetUsefulLifeTable {
    */
   released_switch_month: ColumnType<string | null, string | null | undefined, string | null>;
   released_last_month: ColumnType<string | null, string | null | undefined, string | null>;
+  /**
+   * VC-X-154 (0095, api-design §59I "Amendment: the release also confirms the forecast for the switch year"): the fourth
+   * statement of the release, `true` exactly with a release under it, `NULL` otherwise (a release from before reads as
+   * not released; no backfill).
+   */
+  released_switch_year_forecast: ColumnType<boolean | null, boolean | null | undefined, boolean | null>;
 }
 
 /** VC-X-111 (0084): one owner part's residual value `R_i` the release confirmed; removed with its entry. */

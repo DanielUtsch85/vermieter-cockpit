@@ -152,6 +152,8 @@ describe.skipIf(databaseUrl === undefined)('the shorter useful life from its Sti
         switchMonth: block.switchMonth,
         lastMonth: block.lastMonth,
         residualValues: block.residualValues.map((r: Json) => ({ partKey: r.partKey, amount: r.amount })),
+        // VC-X-154 rule 3: the release also confirms the forecast for the switch year.
+        switchYearForecast: true,
       };
 
       // §59G Part 2 with §59I: each owner's declared AfA through 2027 recorded and matching (A 1,526.40 + 3,052.80, B
