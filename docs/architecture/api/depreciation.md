@@ -3148,7 +3148,7 @@ Names and shapes only; no amount, rounding, tax rule or data conversion:
 
 #### As implemented (VC-X-156)
 
-Code PR (paths relative to `services/de-backend/src/`). **Migration 0096** (`infrastructure/postgres/migrations/0096_treatment_part_before_transfer.ts`; 0095 is VC-X-154's, #704). Productive AfA recording stays disabled.
+Code PR #707 (paths relative to `services/de-backend/src/`). **Migration 0096** (`infrastructure/postgres/migrations/0096_treatment_part_before_transfer.ts`; 0095 is VC-X-154's, #704). Productive AfA recording stays disabled.
 
 1. **The rule, in place** (`domains/taxation/rules/de-anschaffungsnahe.ts`): `performance.partialTreatment.straddledEdge` `"END"` → `"START_AND_END"`, with `beforeTransferPart: "OPEN_UNTIL_CLASSIFIED"` and `beforeTransferCategories` (the four values); the source line names this decision. Pin (`infrastructure/hashing/frozen-rules.test.ts`, with the comment and the hash before): `9f916261…6ad0` → `9bf345a5…3c1`; the counter-check `beforeVcx156` restores the hash before, and each new value moves it.
 2. **The parts** (`domains/taxation/treatment-parts.ts` `partialTreatmentParts`, mode `{treatment, admitsStart, category}`): begun before `S`, the point on `S − 1` must be evidenced (never by calendar days, never estimated), else `SPLIT_NOT_EVIDENCED` with both bounds; part 0 `BEFORE_TRANSFER` (half-up once), then the window part (half-up once, `CAPITALIZED` across both edges, the point on `W` required), the part after `W` the remainder; each part > 0, the sum exact (rounding question 4). `DEDUCTIBLE` has parts 0 and 1 only (question 2; no end split). Nothing before `S` performed → `NOT_STRADDLING`. The default mode (no rule parameter) keeps `STRADDLES_START`.
