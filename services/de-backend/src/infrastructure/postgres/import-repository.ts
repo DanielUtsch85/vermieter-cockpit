@@ -36,6 +36,7 @@ import { Money, type AuditActor } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
 import { toFinancialAccount } from './financial-account-repository.js';
 import { fromNumericAmount, toNumericAmount } from './money-column.js';
+import { type EveryColumn } from './every-column.js';
 import type { Database, ImportBatchTable, ImportReviewItemTable, LedgerTransactionTable } from './schema.js';
 import { bookingRanges, NO_BOOKING_RANGE } from './import-booking-range.js';
 import { prefetch, lookupFor, positionOf, newTransaction, continuityReport } from './import-lookup.js';
@@ -43,6 +44,22 @@ import { prefetch, lookupFor, positionOf, newTransaction, continuityReport } fro
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Rows per INSERT statement: keeps bind parameters far below PostgreSQL's 65,535. */
 const INSERT_CHUNK = 500;
+
+/**
+ * Columns the INSERT of a batch leaves to the database: the generated ones, and `continuity`, which the update at the
+ * end of the run writes with the counts and rows. Every other column must be written, or the typecheck fails
+ * (`EveryColumn`, #629, VC-X-145).
+ */
+type BatchLeftToTheDatabase = 'imported_at' | 'continuity_missing' | 'continuity';
+
+/** Columns the INSERT of a review item leaves to the database: the generated one, and those its resolution writes. */
+type ReviewItemLeftToTheDatabase = 'created_at' | 'resolution' | 'resolved_by' | 'resolved_at' | 'created_transaction_id';
+
+/**
+ * Columns the INSERT of a review item's `CREATE` leaves to the database: the generated ones; those the confirm writes
+ * later; and the correction chain, which only a reversal or replacement has (VC-1-11).
+ */
+type ResolvedLeftToTheDatabase = 'created_at' | 'updated_at' | 'version' | 'confirmed_at' | 'confirmed_by' | 'correction_of_transaction_id' | 'correction_role';
 
 /**
  * PostgreSQL implementation of the import port.
@@ -94,7 +111,7 @@ export class PostgresImportRepository implements ImportRepository {
             skipped_count: 0,
             rows: JSON.stringify([]),
             imported_by: actor.actorId,
-          })
+          } satisfies EveryColumn<ImportBatchTable, BatchLeftToTheDatabase>)
           .execute();
 
         const known = await prefetch(trx, input, uniqueBalanceIdentities(statement.rows));
@@ -181,7 +198,7 @@ export class PostgresImportRepository implements ImportRepository {
                 conflicting_transaction_ids: [...decision.conflictingTransactionIds],
                 prior_review_item_ids: [...decision.priorReviewItemIds],
                 status: 'PENDING',
-              });
+              } satisfies EveryColumn<ImportReviewItemTable, ReviewItemLeftToTheDatabase>);
               positionOf(known, key.rowKey).items.push({
                 id,
                 importBatchId: batchId,
@@ -387,7 +404,7 @@ export class PostgresImportRepository implements ImportRepository {
               content_fingerprint: row.content_fingerprint,
               source_balance_after: normalized.balanceAfter ?? null,
               import_review_item_id: item.id,
-            })
+            } satisfies EveryColumn<LedgerTransactionTable, ResolvedLeftToTheDatabase>)
             .execute();
         }
 

@@ -18,6 +18,7 @@ import {
 } from '../../domains/ledger/index.js';
 import { type AuditActor } from '../../shared/index.js';
 import { fromNumericAmount, toNumericAmount } from './money-column.js';
+import { type EveryColumn } from './every-column.js';
 import type { Database, LedgerTransactionTable } from './schema.js';
 
 /** The look-up of one import run (data-model §70): everything the row decisions depend on, read up front in a few set-based queries, and the Transaction a created row becomes. */
@@ -238,6 +239,15 @@ export function positionOf(known: Known, rowKey: string): RecordedAtPosition {
   return recorded;
 }
 
+/**
+ * Columns the INSERT of an imported Transaction leaves to the database: the generated ones; those the confirm writes
+ * later; and those only another kind of Transaction has, `import_review_item_id` (a review item's `CREATE`, §20A) and
+ * the correction chain (a reversal or replacement, VC-1-11). Every other column must be written, or the typecheck fails
+ * (`EveryColumn`, #629, VC-X-145).
+ */
+type ImportedLeftToTheDatabase =
+  'created_at' | 'updated_at' | 'version' | 'confirmed_at' | 'confirmed_by' | 'import_review_item_id' | 'correction_of_transaction_id' | 'correction_role';
+
 export function newTransaction(
   id: string,
   batchId: string,
@@ -272,7 +282,7 @@ export function newTransaction(
     source_row_key: key.rowKey,
     content_fingerprint: parsed.contentFingerprint,
     source_balance_after: row.balanceAfter,
-  };
+  } satisfies EveryColumn<LedgerTransactionTable, ImportedLeftToTheDatabase>;
 }
 
 /**
