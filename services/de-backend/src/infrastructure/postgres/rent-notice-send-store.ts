@@ -8,8 +8,9 @@ import {
 } from '../../domains/rent-reconciliation/index.js';
 import type { AuditActor } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
+import { type EveryColumn } from './every-column.js';
 import { IDEMPOTENCY_RETENTION_MS } from './idempotency-retention.js';
-import type { Database } from './schema.js';
+import type { Database, IdempotencyKeyTable } from './schema.js';
 
 /**
  * PostgreSQL side of `POST /mre-rent-notices/send` (api-design.md §37.12 rule 4). The idempotency row of the key **is**
@@ -19,6 +20,12 @@ import type { Database } from './schema.js';
  * claim and the insert are one step. The lock ends with the short transaction, never held during an MRE call. All on the
  * database's clock (`now()`).
  */
+/**
+ * Columns the INSERT of a claim leaves to the database: the generated `created_at` (it starts the lease), and `result`,
+ * which `record` writes. Every other column must be written, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type ClaimLeftToTheDatabase = 'created_at' | 'result';
+
 export class PostgresRentNoticeSendStore implements RentNoticeSendStore {
   constructor(private readonly db: Kysely<Database>) {}
 
@@ -60,7 +67,7 @@ export class PostgresRentNoticeSendStore implements RentNoticeSendStore {
             key: input.key,
             request_fingerprint: input.fingerprint,
             resource_id: input.request.mreTenantId,
-          })
+          } satisfies EveryColumn<IdempotencyKeyTable, ClaimLeftToTheDatabase>)
           .onConflict((oc) => oc.columns(['mre_realm_id', 'scope', 'key']).doNothing())
           .returning('key')
           .executeTakeFirst();

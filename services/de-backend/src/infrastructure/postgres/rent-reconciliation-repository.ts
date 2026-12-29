@@ -25,9 +25,10 @@ import {
 } from '../../domains/rent-reconciliation/index.js';
 import { type Money, checkVersion, type AuditActor, type BusinessDate } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
+import { type EveryColumn } from './every-column.js';
 import { claimIdempotencyKey, peekIdempotencyKey, recordIdempotentResult } from './idempotency.js';
 import { toNumericAmount } from './money-column.js';
-import type { Database } from './schema.js';
+import type { Database, RentPaymentReconciliationTable } from './schema.js';
 import {
   UUID,
   ENTITY_TYPE,
@@ -44,6 +45,43 @@ import * as suggestionStore from './rent-suggestion-store.js';
 import * as leaseStore from './rent-write-back-store.js';
 
 const CREATE_SCOPE = 'rent-reconciliation.create';
+
+/**
+ * Columns the INSERT of a manual match (`CONFIRMED`) leaves to the database: the generated ones (`id`, `created_at`,
+ * `updated_at`, `version`, `mre_write_back_state`); those a later step writes: `released_at`, `released_by`,
+ * `release_reason` (the release), and the write-back's and removal's `mre_write_back_attempt_id`,
+ * `mre_write_back_lease_until`, `mre_written_back_at`, `mre_written_back_by`, `mre_payment`, `mre_write_back_error`,
+ * `mre_write_back_failed_at`, `mre_last_lease_until`, `mre_removed_at`, `mre_removed_by`; and those only a suggestion
+ * (`SUGGESTED`, `rent-suggestion-store.ts`) writes: `confidence`, `suggestion_reason`, `suggestion_hint`,
+ * `older_open_term`, and its rejection's `rejected_at`, `rejected_by`, `reject_reason`. Every other column must be
+ * written, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type MatchLeftToTheDatabase =
+  | 'id'
+  | 'created_at'
+  | 'updated_at'
+  | 'version'
+  | 'mre_write_back_state'
+  | 'released_at'
+  | 'released_by'
+  | 'release_reason'
+  | 'mre_write_back_attempt_id'
+  | 'mre_write_back_lease_until'
+  | 'mre_written_back_at'
+  | 'mre_written_back_by'
+  | 'mre_payment'
+  | 'mre_write_back_error'
+  | 'mre_write_back_failed_at'
+  | 'mre_last_lease_until'
+  | 'mre_removed_at'
+  | 'mre_removed_by'
+  | 'confidence'
+  | 'suggestion_reason'
+  | 'suggestion_hint'
+  | 'older_open_term'
+  | 'rejected_at'
+  | 'rejected_by'
+  | 'reject_reason';
 
 /** Thrown inside the transaction to roll back the key claim and every write together. */
 class Rejected extends Error {
@@ -110,7 +148,7 @@ export class PostgresRentReconciliationRepository implements RentReconciliationR
               confirmed_by: actor.actorId,
               notes: match.notes,
               created_by: actor.actorId,
-            })
+            } satisfies EveryColumn<RentPaymentReconciliationTable, MatchLeftToTheDatabase>)
             .onConflict((oc) => oc.columns(['transaction_id', 'mre_tenant_id', 'mre_rent_term']).where('status', '=', 'CONFIRMED').doNothing())
             .returning('id')
             .executeTakeFirst();
