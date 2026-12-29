@@ -768,7 +768,7 @@ describe.skipIf(databaseUrl === undefined)('Phase 8 acceptance (roadmap exit)', 
     await classify({ sourceId: split, taxCategory: 'OTHER_EXPENSE', treatment: 'CAPITALIZED', performance: { from: '2026-11-20', until: '2026-11-20' } });
     at('2027-02-15');
     const version = await record(unit.building, 2026);
-    const ids: Record<string, string> = { assetId: unit.building, propertyReferenceId: unit.pr, versionId: version.versionId };
+    const ids: Record<string, string> = { assetId: unit.building, propertyReferenceId: unit.pr, versionId: version.versionId, acquisitionId: unit.w };
     const body = await api.recordBody(unit.building, 2026);
     type Row = { readonly body?: unknown; readonly query?: string; readonly headers?: Record<string, string> };
     const routes: Record<string, readonly Row[]> = {
@@ -795,6 +795,8 @@ describe.skipIf(databaseUrl === undefined)('Phase 8 acceptance (roadmap exit)', 
       'POST /depreciation-assets/:assetId/schedule-versions': [{ body, headers: { 'idempotency-key': 'realm-b' } }],
       'GET /depreciation-assets/:assetId/schedule-versions': [{}],
       'GET /depreciation-assets/:assetId/schedule-versions/:versionId': [{}],
+      // VC-X-155 (§59I amendment): the entry sheet, 404 from another Realm before the entry is looked up.
+      'GET /depreciation-assets/:assetId/shorter-life-entries/:acquisitionId/entry-sheet.md': [{}],
     };
     // The table is the app's Phase-8 routes, no more and no fewer: a new route without a row turns this red.
     expect(Object.keys(routes).sort()).toEqual(
