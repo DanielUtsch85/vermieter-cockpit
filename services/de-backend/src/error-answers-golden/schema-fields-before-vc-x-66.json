@@ -156,8 +156,8 @@
       "paths": []
     },
     "POST /api/v1/depreciation-assets": {
-      "requests": 4342,
-      "sha256": "914ef7f40363a089c0103fc9d773b7463ebbdb7d26926b1870b784cc1faa4157",
+      "requests": 4412,
+      "sha256": "7cea779c778b196893208ce972e3d4d51caf72dedd826d66014f8e07fad863c1",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "paths": [
@@ -204,6 +204,7 @@
         "shorterUsefulLives.0.confirmedRelease.residualValues.0.amount",
         "shorterUsefulLives.0.confirmedRelease.residualValues.0.amount.amount",
         "shorterUsefulLives.0.confirmedRelease.residualValues.0.amount.currency",
+        "shorterUsefulLives.0.confirmedRelease.switchYearForecast",
         "purchaseMethods",
         "purchaseMethods.0.acquisitionId",
         "purchaseMethods.0.consideration",
@@ -226,8 +227,8 @@
       ]
     },
     "POST /api/v1/depreciation-assets/:assetId/amend": {
-      "requests": 4202,
-      "sha256": "1a888a594f7bbdf0d7e4db9cf3826328cf0de2846d37342b812eb1ff33ee6390",
+      "requests": 4272,
+      "sha256": "901cc9e2b0e5738f43d87e6135210093b9cc9e884ae3af078e3248cd6d07ed9f",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "paths": [
@@ -270,6 +271,7 @@
         "shorterUsefulLives.0.confirmedRelease.residualValues.0.amount",
         "shorterUsefulLives.0.confirmedRelease.residualValues.0.amount.amount",
         "shorterUsefulLives.0.confirmedRelease.residualValues.0.amount.currency",
+        "shorterUsefulLives.0.confirmedRelease.switchYearForecast",
         "purchaseMethods",
         "purchaseMethods.0.acquisitionId",
         "purchaseMethods.0.consideration",

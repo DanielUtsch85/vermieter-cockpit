@@ -47,6 +47,11 @@ describe.skipIf(databaseUrl === undefined)('migration 0084: the released values 
     const OTHER = 'realm-other-0084';
     try {
       await migrateToLatest(pool, { migrationTableSchema: schema });
+      // 0095 (VC-X-154, a column and a CHECK on the released months) sorts after 0084: its own down first (no forecast
+      // here), not applied again.
+      await withMigrationLock(() =>
+        (migrations['0095_shorter_life_switch_year_forecast'] as { down: (db: never) => Promise<void> }).down(createDatabase(pool) as never),
+      );
       // The asset, its entries and the parties past their own triggers and references; 0084's own guards stay on.
       for (const t of ['depreciation_asset', 'party']) await pool.query(`ALTER TABLE ${t} DISABLE TRIGGER USER`);
       const own = (await pool.query(`SELECT tgname FROM pg_trigger WHERE tgrelid = 'depreciation_asset_useful_life'::regclass AND NOT tgisinternal`)).rows.map(

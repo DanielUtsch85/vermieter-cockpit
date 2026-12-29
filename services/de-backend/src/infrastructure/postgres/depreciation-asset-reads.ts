@@ -100,6 +100,8 @@ async function withEntries(trx: Transaction<Database>, rows: readonly AssetRow[]
       // §59I amendment (VC-X-111, 0084): the released months; the values per part below.
       'released_switch_month',
       'released_last_month',
+      // §59I amendment (VC-X-154, 0095): the forecast for the switch year.
+      'released_switch_year_forecast',
     ])
     .where(
       'asset_id',

@@ -50,11 +50,13 @@ const values = (switchMonth: string, lastMonth: string, parts: readonly (readonl
   switchMonth,
   lastMonth,
   residualValues: parts.map(([partKey, value]) => ({ partKey, amount: eur(value) })),
+  switchYearForecast: true,
 });
 const released = (switchMonth: string, lastMonth: string, parts: readonly (readonly [string, string])[]): ReleasedValues => ({
   switchMonth,
   lastMonth,
   residualValues: parts.map(([partKey, value]) => ({ partKey, ownerPartyId: partKey.slice(6), amount: eur(value) })),
+  switchYearForecast: true,
 });
 const O2023 = () => gutachten('2024-07-01', 2023, { declaredAfa: [declared('24000.00', 2023)] });
 const O2026 = () => gutachten('2024-07-01', 2026, { declaredAfa: [declared('36000.00', 2025)] });
@@ -86,7 +88,7 @@ describe('rules 1 and 2: the block and its text', () => {
     expect(block?.residualValues?.map((r) => [r.partKey, r.ownerPartyId, r.amount.amount])).toEqual([[PART_A, A, '273000.00']]);
     const text = component(derive({ ...example([O2023()]), partyNames: new Map([[A, 'Eigentümerin A (synthetisch)']]) })).shorterUsefulLifeRelease?.text;
     expect(text).toBe(
-      'Freigabe der kürzeren Nutzungsdauer laut Gutachten zum Stichtag 01.07.2024: DE rechnet mit Umstellung ab Juli 2024, Restwert zum Umstellungsmonat Eigentümerin A (synthetisch): 273.000,00 € und letztem Monat Juni 2054; erstes offenes Jahr 2023 (Angabe der Freigabe, von DE nicht geprüft). Freigeben nur, wenn die Kanzlei genau diese Werte bestätigt. Weicht ihre Aussage ab, kann der Eintrag in DE nicht freigegeben werden.',
+      'Freigabe der kürzeren Nutzungsdauer laut Gutachten zum Stichtag 01.07.2024: DE rechnet mit Umstellung ab Juli 2024, Restwert zum Umstellungsmonat Eigentümerin A (synthetisch): 273.000,00 € und letztem Monat Juni 2054; Prognose für das Wechseljahr 2024: Die Restnutzungsdauer ab dem Stichtag trägt unter Einschluss der Änderungen bis 2024 die Monate bis Juni 2054 (Aussage der Kanzlei, von DE nicht geprüft); erstes offenes Jahr 2023 (Angabe der Freigabe, von DE nicht geprüft). Freigeben nur, wenn die Kanzlei genau diese Werte und die Prognose für das Wechseljahr bestätigt. Weicht ihre Aussage ab, kann der Eintrag in DE nicht freigegeben werden.',
     );
   });
 
@@ -309,6 +311,8 @@ describe('rule 8: the version inputs carry the released values', () => {
       switchMonth: '2024-07',
       lastMonth: '2054-06',
       residualValues: [{ partKey: PART_A, amount: 27300000n }],
+      // VC-X-154 rule 7: the recorded release carries the forecast for the switch year.
+      switchYearForecast: true,
     });
     for (const through of [2023, 2024, 2054, 2056]) {
       expect(computeVersionEntries(truncateInputs(state.inputs, through), registry, 2020, through)).toEqual(state.entries.filter((e) => e.year <= through));
@@ -328,5 +332,81 @@ describe('rule 8: the version inputs carry the released values', () => {
     expect(inputFingerprint(truncateInputs(other(27300000n), 2023), 2023, identity)).toBe(
       inputFingerprint(truncateInputs(other(27300001n), 2023), 2023, identity),
     );
+  });
+});
+
+/**
+ * §59I "Amendment: the release also confirms the forecast for the switch year" (VC-X-154; Entscheidung des
+ * Projektinhabers, 2026-12-29, #687): the block's `switchYear`, the forecast in the text, the fourth statement stored
+ * with the release, and a release from before read as not released (`CONFIRMED_VALUES`).
+ */
+describe('VC-X-154: the forecast for the switch year', () => {
+  it('rule 1: switchYear the year of S; S unknown: null; a Stichtag before O: the year O; S after L: shown', () => {
+    expect(blockOf(example([O2023()]))).toMatchObject({ switchMonth: '2024-07', switchYear: 2024 });
+    expect(blockOf(example([O2026()]))).toMatchObject({ switchMonth: '2026-01', switchYear: 2026 });
+    expect(blockOf(example([gutachten('2024-07-01', null)]))).toMatchObject({ switchMonth: null, switchYear: null });
+    const ended = blockOf(example([gutachten('2024-07-01', 2026, { usefulLifeYears: 1 })]));
+    expect(ended).toMatchObject({ switchMonth: '2026-01', switchYear: 2026, residualValues: null });
+    // O = 2025 (Stichtag before O): January of O; a Stichtag in the first open year: the Stichtag's month.
+    const o2025 = gutachten('2024-07-01', 2025, { declaredAfa: [declared('30000.00', 2024)] });
+    expect(blockOf(example([o2025]))).toMatchObject({ switchMonth: '2025-01', switchYear: 2025 });
+    expect(blockOf(example([gutachten('2024-07-01', 2024, { declaredAfa: [declared('24000.00', 2023)] })]))).toMatchObject({
+      switchMonth: '2024-07',
+      switchYear: 2024,
+    });
+    // Rule 2: the variants without S and with S > L stay byte for byte as before VC-X-154 (no forecast in them).
+    expect(ended?.text).toBe(
+      'Freigabe der kürzeren Nutzungsdauer laut Gutachten zum Stichtag 01.07.2024: Die Restnutzungsdauer endet mit Juni 2025 vor dem Umstellungsmonat Januar 2026; erstes offenes Jahr 2026 (Angabe der Freigabe, von DE nicht geprüft). Es bleibt kein Restwert zu verteilen und kein Wert zu bestätigen.',
+    );
+    expect(blockOf(example([gutachten('2024-07-01', null)]))?.text).toBe(
+      'Freigabe der kürzeren Nutzungsdauer laut Gutachten zum Stichtag 01.07.2024: DE rechnet mit letztem Monat Juni 2054; Umstellungsmonat und Restwert je Eigentümer stehen erst mit dem ersten offenen Jahr fest, das in der Freigabe fehlt. Freigeben erst, wenn das erste offene Jahr erfasst ist und die Kanzlei die dann angezeigten Werte bestätigt.',
+    );
+  });
+
+  it('rule 2: the forecast after the last month, before the first open year; the closing sentence names it', () => {
+    const text = blockOf(example([O2026()]))?.text ?? '';
+    expect(text).toContain(
+      'letztem Monat Juni 2054; Prognose für das Wechseljahr 2026: Die Restnutzungsdauer ab dem Stichtag trägt unter Einschluss der Änderungen bis 2026 die Monate bis Juni 2054 (Aussage der Kanzlei, von DE nicht geprüft); erstes offenes Jahr 2026',
+    );
+    expect(
+      text.endsWith(
+        'Freigeben nur, wenn die Kanzlei genau diese Werte und die Prognose für das Wechseljahr bestätigt. Weicht ihre Aussage ab, kann der Eintrag in DE nicht freigegeben werden.',
+      ),
+    ).toBe(true);
+  });
+
+  it('rule 4: a compared release stores the forecast with the values', () => {
+    const result = checkConfirmedReleases(example([O2023()]), [named(O2023(), values('2024-07', '2054-06', [[PART_A, '273000.00']]))], registry);
+    expect(result.kind).toBe('RELEASED');
+    if (result.kind === 'RELEASED') expect(result.values.get(W)?.switchYearForecast).toBe(true);
+  });
+
+  it('rule 4: a release from before (no forecast) reads CONFIRMED_VALUES and NOT_RELEASED; nothing from S is computed', () => {
+    const legacy = example([{ ...O2023(), releasedValues: { ...released('2024-07', '2054-06', [[PART_A, '273000.00']]), switchYearForecast: false } }]);
+    expect(reasonsOf(legacy, 2024)).toEqual([
+      { code: 'SHORTER_USEFUL_LIFE_RELEASE_MISSING', details: expect.objectContaining({ missing: ['CONFIRMED_VALUES'] }) },
+    ]);
+    expect(blockOf(legacy)?.state).toBe('NOT_RELEASED');
+    expect(amount(ownerIn(yearOf(component(derive(legacy)), 2025), A)?.amount)).toBeNull();
+    // Counter-check: the same values with the forecast are released.
+    const full = example([{ ...O2023(), releasedValues: released('2024-07', '2054-06', [[PART_A, '273000.00']]) }]);
+    expect(reasonsOf(full, 2024)).toEqual([]);
+    expect(blockOf(full)?.state).toBe('RELEASED');
+  });
+
+  it('rule 7: a release from before is not recorded in the version inputs', () => {
+    const legacy = example([{ ...O2023(), releasedValues: { ...released('2024-07', '2054-06', [[PART_A, '273000.00']]), switchYearForecast: false } }]);
+    expect(live(legacy, registry, 2056).inputs.components[0]?.acquisition?.shorterLifeReleasedValues).toBeUndefined();
+  });
+
+  it('edge cases: an unchanged amend keeps the stored confirmation (and a release from before as it is); a changed fact drops it', () => {
+    const stored = released('2024-07', '2054-06', [[PART_A, '273000.00']]);
+    const old = { ...stored, switchYearForecast: false };
+    const plan = (v: ReleasedValues, entry: UsefulLifeAmendment) =>
+      planAssetAmend(asset({ buildingCompletionYear: 1990, shorterUsefulLives: [{ ...O2023(), releasedValues: v }] }), { shorterUsefulLives: [entry] }).next
+        .shorterUsefulLives[0]?.releasedValues ?? null;
+    expect(plan(stored, named(O2023()))).toEqual(stored);
+    expect(plan(old, named(O2023()))).toEqual(old);
+    expect(plan(stored, named({ ...O2023(), usefulLifeYears: 29 }))).toBeNull();
   });
 });
