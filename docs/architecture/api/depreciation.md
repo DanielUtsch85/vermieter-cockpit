@@ -4162,7 +4162,7 @@ Code PR #696 (paths relative to `services/de-backend/src/domains/depreciation/`)
 
 #### Amendment VC-X-162: the fixed yearly amount rounded down when the remainder would be negative (implemented; migration: none)
 
-**Status:** **implemented** (VC-X-162, code PR #PRNUM). Decided by the owner as proposed on #703 (A2), with the rule; the decision is the start go. Recording stays disabled; no stage moved. It replaces "As implemented (VC-X-150)" 6 (edge case 4: the throw).
+**Status:** **implemented** (VC-X-162, code PR #705). Decided by the owner as proposed on #703 (A2), with the rule; the decision is the start go. Recording stays disabled; no stage moved. It replaces "As implemented (VC-X-150)" 6 (edge case 4: the throw).
 
 **The decided basis (verbatim):**
 
@@ -4176,7 +4176,7 @@ Code PR #696 (paths relative to `services/de-backend/src/domains/depreciation/`)
 
 #### As implemented (VC-X-162)
 
-Code PR #PRNUM (paths relative to `services/de-backend/src/`). No migration; recording stays disabled (`DEPRECIATION_RECORDING_ENABLED` and `_STAGE` unchanged), no stage moved; the stage-1 line in `freigabe-afa-erfassung.md` added unticked.
+Code PR #705 (paths relative to `services/de-backend/src/`). No migration; recording stays disabled (`DEPRECIATION_RECORDING_ENABLED` and `_STAGE` unchanged), no stage moved; the stage-1 line in `freigabe-afa-erfassung.md` added unticked.
 
 1. **The function:** `domains/depreciation/fixed-yearly-spread.ts` `fixedYearlyAmounts` computes the half-up spread and, only when its remainder has the opposite sign to the value, the spread rounded toward zero (`bigint` division). Its callers (`purchase-tenure.ts` for `R_i`, `item-pools.ts` for the later costs `K_i`) are unchanged.
 2. **The rule:** `DE_AFA_BUILDING_LINEAR@1` and `@2` keep `shorterUsefulLife.spreadAmounts: 'FIXED_YEARLY_REMAINDER_IN_LAST_YEAR'` (the value's name stays, as the decision says); its meaning is recorded by a change note at the end of `shorterUsefulLife.source` („in place 2026-12-29: … rundet den Jahresbetrag ab (floor auf den Cent), wenn der Rest im letzten Jahr sonst negativ würde …“). The `/tax-rules` answer in `query-parameters-golden/before-vc-x-61.json` is re-recorded for that source; nothing else in the record changes.
