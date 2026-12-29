@@ -267,7 +267,7 @@ describe('TAX_RULES (§58, §59)', () => {
           firstOpenYear: true,
           // §59I amendment (VC-X-111; Entscheidung des Projektinhabers, 2026-12-20, open question 3): the release confirms
           // the switch month, each owner's residual value and the last month, in place in both versions.
-          confirmedValues: 'SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH',
+          confirmedValues: 'SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH_SWITCH_YEAR_FORECAST',
         },
         declaredAfaDiffers: 'NOT_COMPUTABLE',
         source: expect.stringContaining('Prüfbericht 2026-11-01, Frage 8 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01)'),

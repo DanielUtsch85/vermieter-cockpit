@@ -101,7 +101,7 @@ export const releasedInput = (input: ScheduleInput, reg: RuleRegistry = registry
     const b = (c as ScheduleComponent).shorterUsefulLifeRelease ?? null;
     return b === null || b.switchMonth === null || b.residualValues === null
       ? []
-      : [[b.acquisitionId, { switchMonth: b.switchMonth, lastMonth: b.lastMonth, residualValues: b.residualValues }] as const];
+      : [[b.acquisitionId, { switchMonth: b.switchMonth, lastMonth: b.lastMonth, residualValues: b.residualValues, switchYearForecast: true }] as const];
   });
   const values = new Map(blocks);
   const entries = input.asset.shorterUsefulLives.map((e) =>

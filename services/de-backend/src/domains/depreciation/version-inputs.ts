@@ -4,6 +4,7 @@ import { ZERO, add, byText, cmp, monthLabel, monthOf, show, yearOfDate, yearOfMo
 import { ruleVersionHash, type Fingerprinter } from './fingerprint.js';
 import type { ItemPart, ItemWork } from './item-part.js';
 import { roundCents, tenureOf } from './item-part.js';
+import { isFullRelease } from './released-key.js';
 import { buildingRuleOn, movableRuleOn } from './rate.js';
 import type { Part, Work } from './purchase-work.js';
 import { SCHEDULE_CALCULATION_VERSION, scheduleWorks, type ScheduleWorks } from './schedule.js';
@@ -207,12 +208,14 @@ function purchaseComponent(
               : {}),
             ...(shorter && w.entry !== undefined && w.entry.firstOpenYear !== null ? { shorterLifeFirstOpenYear: w.entry.firstOpenYear } : {}),
             // §59I amendment (VC-X-111, rule 8): the released values of a late evidence whose residual value is spread.
-            ...(w.residual !== null && w.entry?.releasedValues !== undefined && w.entry.releasedValues !== null
+            // VC-X-154 rule 7: only a release that also confirmed the forecast for the switch year, which it carries.
+            ...(w.residual !== null && isFullRelease(w.entry?.releasedValues)
               ? {
                   shorterLifeReleasedValues: {
                     switchMonth: w.entry.releasedValues.switchMonth,
                     lastMonth: w.entry.releasedValues.lastMonth,
                     residualValues: w.entry.releasedValues.residualValues.map((r) => ({ partKey: r.partKey, amount: centsOf(r.amount) })),
+                    switchYearForecast: true as const,
                   },
                 }
               : {}),

@@ -105,6 +105,8 @@ describe.skipIf(databaseUrl === undefined)('the release confirms the three value
         switchMonth: '2028-03',
         lastMonth: '2058-02',
         residualValues: parts(rA, rB),
+        // VC-X-154 rule 3: the fourth statement, required and only `true`.
+        switchYearForecast: true,
         ...months,
       });
 
@@ -120,7 +122,12 @@ describe.skipIf(databaseUrl === undefined)('the release confirms the three value
         state: 'NOT_RELEASED',
       });
       expect(shown.residualValues.map((r: Json) => ({ partKey: r.partKey, amount: r.amount }))).toEqual(parts('147552.00', '98368.00'));
-      expect(shown.text).toContain('Freigeben nur, wenn die Kanzlei genau diese Werte bestätigt.');
+      // VC-X-154 rules 1 and 2: the switch year and the forecast in the text.
+      expect(shown.switchYear).toBe(2028);
+      expect(shown.text).toContain(
+        'Prognose für das Wechseljahr 2028: Die Restnutzungsdauer ab dem Stichtag trägt unter Einschluss der Änderungen bis 2028 die Monate bis Februar 2058 (Aussage der Kanzlei, von DE nicht geprüft)',
+      );
+      expect(shown.text).toContain('Freigeben nur, wenn die Kanzlei genau diese Werte und die Prognose für das Wechseljahr bestätigt.');
 
       // Released without confirmedRelease: accepted (238-4), not released, CONFIRMED_VALUES missing, no values stored.
       await amend(entry());
@@ -161,6 +168,18 @@ describe.skipIf(databaseUrl === undefined)('the release confirms the three value
       expect((await amendRaw({ shorterUsefulLives: [entry({ confirmedRelease: confirmed(undefined, undefined, { switchMonth: '2028-01' }) })] })).status).toBe(
         422,
       );
+      // VC-X-154 rule 3: without the forecast, or with any value but `true`, 400 VALIDATION_ERROR naming the field; nothing written.
+      const withoutForecast = (() => {
+        const { switchYearForecast, ...rest } = confirmed();
+        void switchYearForecast;
+        return rest;
+      })();
+      for (const sent of [withoutForecast, { ...confirmed(), switchYearForecast: false }, { ...confirmed(), switchYearForecast: 'true' }]) {
+        const refused = await amendRaw({ shorterUsefulLives: [entry({ confirmedRelease: sent })] });
+        const body = (await refused.json()) as Json;
+        expect([refused.status, body.error.code]).toEqual([400, 'VALIDATION_ERROR']);
+        expect(body.error.details.fields.map((f: Json) => f.field)).toEqual(['shorterUsefulLives.0.confirmedRelease.switchYearForecast']);
+      }
       expect(await state()).toEqual(before);
 
       // The shown values: stored per part with the release; the years from S computed (A 4,607.47, B 3,071.64 in 2028).
@@ -172,7 +191,12 @@ describe.skipIf(databaseUrl === undefined)('the release confirms the three value
           { part_key: `OWNER:${b}`, owner_party_id: b, amount: '98368.00', currency: 'EUR' },
         ].sort((x, y) => x.part_key.localeCompare(y.part_key)),
       );
-      expect(stored.lives[0]).toMatchObject({ released_switch_month: '2028-03', released_last_month: '2058-02', review_state: 'ADVISOR_CONFIRMED' });
+      expect(stored.lives[0]).toMatchObject({
+        released_switch_month: '2028-03',
+        released_last_month: '2058-02',
+        released_switch_year_forecast: true,
+        review_state: 'ADVISOR_CONFIRMED',
+      });
       expect((await blockOf()).state).toBe('RELEASED');
       expect(await reasons2028()).toEqual([]);
       expect(await amounts2028()).toEqual({ [a]: '4607.47', [b]: '3071.64' });
@@ -180,6 +204,7 @@ describe.skipIf(databaseUrl === undefined)('the release confirms the three value
       // An unchanged released entry sent again keeps its values without confirmedRelease; if it sends one, it is compared.
       await amend(entry());
       expect((await state()).values).toEqual(stored.values);
+      expect((await state()).lives[0].released_switch_year_forecast).toBe(true);
       const noOp = await amendRaw({ shorterUsefulLives: [entry({ confirmedRelease: confirmed('147552.01') })] });
       expect(noOp.status).toBe(422);
       expect((await state()).values).toEqual(stored.values);
@@ -206,7 +231,24 @@ describe.skipIf(databaseUrl === undefined)('the release confirms the three value
       // A lower review state drops the stored values (rule 3: only an ADVISOR_CONFIRMED entry holds them).
       await amend(entry({ reviewState: 'NEEDS_REVIEW', advisorPartyId: null, declaredAfa: declared25 }), { buildingCompletionYear: 1920 });
       expect((await state()).values).toEqual([]);
-      expect((await state()).lives[0]).toMatchObject({ released_switch_month: null, released_last_month: null });
+      expect((await state()).lives[0]).toMatchObject({ released_switch_month: null, released_last_month: null, released_switch_year_forecast: null });
+
+      // VC-X-154 rule 4: a release from before (months and values stored, no forecast; written past the command) reads
+      // CONFIRMED_VALUES and NOT_RELEASED until it is released again; no backfill.
+      await amend(entry({ declaredAfa: declared25, confirmedRelease: confirmed('146280.00', '97520.00') }), { buildingCompletionYear: 1920 });
+      await confirmAsset();
+      expect((await blockOf()).state).toBe('RELEASED');
+      await api.ctx.pool.query(`UPDATE depreciation_asset_useful_life SET released_switch_year_forecast = NULL`);
+      expect((await blockOf()).state).toBe('NOT_RELEASED');
+      expect((await reasons2028()).map((r: Json) => [r.code, r.details.missing])).toEqual([
+        ['SHORTER_USEFUL_LIFE_RELEASE_MISSING', ['CONFIRMED_VALUES']],
+        ['SHORTER_USEFUL_LIFE_RELEASE_MISSING', ['CONFIRMED_VALUES']],
+      ]);
+      // An unchanged amend keeps it as it is (no statement written for it); released again, it holds the forecast.
+      await amend(entry({ declaredAfa: declared25 }), { buildingCompletionYear: 1920 });
+      expect((await state()).lives[0]).toMatchObject({ released_switch_month: '2028-03', released_switch_year_forecast: null });
+      await amend(entry({ declaredAfa: declared25, confirmedRelease: confirmed('146280.00', '97520.00') }), { buildingCompletionYear: 1920 });
+      expect((await state()).lives[0].released_switch_year_forecast).toBe(true);
     },
   );
 });

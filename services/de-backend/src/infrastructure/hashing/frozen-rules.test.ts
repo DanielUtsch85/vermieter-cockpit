@@ -87,8 +87,15 @@ const PINNED: readonly (readonly [string, number, string])[] = [
   // Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 2026-12-28), in place before the first enablement:
   // only the change note at the end of `source`; no parameter, no figure and no flag changes. @2 stays.
   // Before: @1 1520932d…607e. After: @1 06c00c18…f56d (the counter-check below recomputes the before).
-  ['DE_AFA_BUILDING_LINEAR', 1, '06c00c18e6a4dc9ccca8db58a5f0ea0089e4be1a226a23445b8aa414bf4bf56d'],
-  ['DE_AFA_BUILDING_LINEAR', 2, '13258c9b40c73ff8da0389ec2d575883a557e5066ece0adb67834bb18364b1da'],
+  // Again for @1 and @2 for §59I's amendment "the release also confirms the forecast for the switch year" (VC-X-154;
+  // Entscheidung des Projektinhabers, 2026-12-29, zu #687: „neuer Wert von confirmedValues, beide Pins in place,
+  // Vorher-Wert ist der Stand von main beim Code-PR“), in place before the first enablement:
+  // `lateEvidenceRelease.confirmedValues` SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH_SWITCH_YEAR_FORECAST (the old value
+  // leaves the type) and the source naming the decision. The computation (S, L, R_i, every yearly figure) is unchanged.
+  // Recording is still disabled. Before (main 432cfc7): @1 06c00c18…f56d, @2 13258c9b…b1da.
+  // After: @1 f5c98dd1…6850, @2 ee5bb792…0dce (the counter-check below recomputes the before).
+  ['DE_AFA_BUILDING_LINEAR', 1, 'f5c98dd17c62b91808ce1728dcdb9e3ac845a559171ae8ff68bc4f328bc36850'],
+  ['DE_AFA_BUILDING_LINEAR', 2, 'ee5bb7927eaa34e540d41f83c34cb1548cc8bedf6a548a64267c27ad67490dce'],
   // Changed in place for §59H (VC-X-101; Steuerrecherche 2026-12-18, S-C1 und S-C2, mündlich bestätigt durch den
   // Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-15 question 5 and
   // 2026-12-18, the code go), before the first enablement: the new `basis.laterItems.addition` (method, from the start of
@@ -261,6 +268,9 @@ const VERIFIED_NOTE =
 /** The change note of 2026-12-28 at the end of `DE_AFA_BUILDING_LINEAR@1`'s `source` (VC-X-151, H5). */
 const H5_NOTE =
   '; in place 2026-12-28: verified.shorterUsefulLifeThresholds bestätigt für 2006–2022 (< 50 / < 40 Jahre, Rechenweg; Steuerrecherche 2026-12-28, H5, mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 2026-12-28; Entscheidung des Projektinhabers, 2026-12-28, Punkt 9)';
+/** The decision of 2026-12-29 at the end of the building rules' `shorterUsefulLife.source` (VC-X-154). */
+const VC_X_154_SOURCE =
+  '; Entscheidung des Projektinhabers vom 2026-12-29 (api-design §59I Nachtrag VC-X-154: die Freigabe bestätigt zusätzlich die Prognose für das Wechseljahr; Steuerrecherche 2026-12-28, H1a, mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 2026-12-28)';
 /** `@1` as it stood before VC-X-151: the same rule without the H5 change note; the earlier counter-checks start from it. */
 const V1_BEFORE_151 = { ...DE_AFA_BUILDING_LINEAR_V1, source: DE_AFA_BUILDING_LINEAR_V1.source.replace(H5_NOTE, '') };
 
@@ -331,15 +341,59 @@ describe('the frozen rule versions (§60)', () => {
   it('counter-check of VC-X-151 (§59A amendment of 2026-12-28, H5): @1 without the change note had the former pinned hash; the note is only in @1, and no parameter changed', () => {
     expect(DE_AFA_BUILDING_LINEAR_V1.source.endsWith(H5_NOTE)).toBe(true);
     expect(DE_AFA_BUILDING_LINEAR_V1.source.split(H5_NOTE)).toHaveLength(2);
-    expect(ruleVersionHash(V1_BEFORE_151, sha256Fingerprinter)).toBe('1520932ddd607d2cbd19516295bd9394399a85cfcd0f87325cc1b2f45399607e');
+    expect(ruleVersionHash(before154Of(V1_BEFORE_151), sha256Fingerprinter)).toBe('1520932ddd607d2cbd19516295bd9394399a85cfcd0f87325cc1b2f45399607e');
     expect(DE_AFA_BUILDING_LINEAR_V2.source).not.toContain(H5_NOTE);
     expect(DE_AFA_BUILDING_LINEAR_V2.source).not.toContain('H5');
     expect(DE_AFA_BUILDING_LINEAR_V1.parameters.verified).toEqual({ rates: true, shorterUsefulLifeThresholds: true });
     expect(DE_AFA_BUILDING_LINEAR_V1.parameters.bands.map((b) => b.shorterUsefulLife?.shorterThanYears)).toEqual([50, 40]);
   });
 
+  /**
+   * §59I's amendment of 2026-12-29 (VC-X-154): the building rule as VC-X-150 left it: `confirmedValues` the three values,
+   * the source without the decision of 2026-12-29.
+   */
+  const before154Of = (rule: typeof DE_AFA_BUILDING_LINEAR_V2) => {
+    const shorter = rule.parameters.shorterUsefulLife;
+    return {
+      ...rule,
+      parameters: {
+        ...rule.parameters,
+        shorterUsefulLife: {
+          ...shorter,
+          lateEvidenceRelease: { ...shorter.lateEvidenceRelease, confirmedValues: 'SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH' },
+          source: shorter.source.replace(VC_X_154_SOURCE, ''),
+        },
+      },
+    } as unknown as typeof rule;
+  };
+
+  it('counter-check of VC-X-154 (§59I amendment of 2026-12-29): the building rules with the three values had the former pinned hashes, and another value moves the hash', () => {
+    expect(DE_AFA_BUILDING_LINEAR_V2.parameters.shorterUsefulLife.source.endsWith(VC_X_154_SOURCE)).toBe(true);
+    expect(DE_AFA_BUILDING_LINEAR_V2.parameters.shorterUsefulLife.source.split(VC_X_154_SOURCE)).toHaveLength(2);
+    expect(ruleVersionHash(before154Of(DE_AFA_BUILDING_LINEAR_V1), sha256Fingerprinter)).toBe(
+      '06c00c18e6a4dc9ccca8db58a5f0ea0089e4be1a226a23445b8aa414bf4bf56d',
+    );
+    expect(ruleVersionHash(before154Of(DE_AFA_BUILDING_LINEAR_V2), sha256Fingerprinter)).toBe(
+      '13258c9b40c73ff8da0389ec2d575883a557e5066ece0adb67834bb18364b1da',
+    );
+    const v = DE_AFA_BUILDING_LINEAR_V2;
+    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
+    const shorter = v.parameters.shorterUsefulLife;
+    expect(shorter.lateEvidenceRelease.confirmedValues).toBe('SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH_SWITCH_YEAR_FORECAST');
+    for (const confirmedValues of ['NOT_REQUIRED', 'SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH'] as const) {
+      const release = { ...shorter.lateEvidenceRelease, confirmedValues } as unknown as typeof shorter.lateEvidenceRelease;
+      expect(hash({ ...v, parameters: { ...v.parameters, shorterUsefulLife: { ...shorter, lateEvidenceRelease: release } } })).not.toBe(hash(v));
+    }
+    expect(hash({ ...v, parameters: { ...v.parameters, shorterUsefulLife: { ...shorter, source: shorter.source.replace(VC_X_154_SOURCE, '') } } })).not.toBe(
+      hash(v),
+    );
+    // Both versions carry the same release conditions; only the bands and `verified` differ (§59A).
+    expect(DE_AFA_BUILDING_LINEAR_V1.parameters.shorterUsefulLife).toEqual(shorter);
+  });
+
   /** §59I's amendment of 2026-12-28 (VC-X-150): the building rule as VC-X-111 left it: no `spreadAmounts`, the source before. */
-  const before150Of = (rule: typeof DE_AFA_BUILDING_LINEAR_V2) => {
+  const before150Of = (current: typeof DE_AFA_BUILDING_LINEAR_V2) => {
+    const rule = before154Of(current);
     const { spreadAmounts, ...shorter } = rule.parameters.shorterUsefulLife;
     void spreadAmounts;
     return {

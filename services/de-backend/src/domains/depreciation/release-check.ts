@@ -68,7 +68,13 @@ export function checkConfirmedReleases(
         },
       };
     }
-    values.set(e.acquisitionId, { switchMonth: block.switchMonth, lastMonth: block.lastMonth, residualValues: block.residualValues });
+    // VC-X-154 rule 4: stored together with the forecast for the switch year the release confirmed (rule 3).
+    values.set(e.acquisitionId, {
+      switchMonth: block.switchMonth,
+      lastMonth: block.lastMonth,
+      residualValues: block.residualValues,
+      switchYearForecast: sent.switchYearForecast,
+    });
   }
   return { kind: 'RELEASED', values };
 }

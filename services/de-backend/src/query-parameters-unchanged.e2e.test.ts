@@ -41,6 +41,10 @@ import { databaseUrl, REALM_A, REALM_B, usePhase2App } from './phase-2-acceptanc
  * `source` (the only change of the record; the payments answer kept as recorded). VC-X-150 (§59I Amendment of 2026-12-28)
  * changed `DE_AFA_BUILDING_LINEAR@1`/`@2` in place: the record's `/tax-rules` answer carries `shorterUsefulLife.spreadAmounts`
  * and the decision of 2026-12-28 in its `source` (the only change of the record; the payments answer kept as recorded).
+ * VC-X-154 (§59I Amendment of 2026-12-29) changed `DE_AFA_BUILDING_LINEAR@1`/`@2` in place: the record's `/tax-rules`
+ * answer carries `lateEvidenceRelease.confirmedValues` `SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH_SWITCH_YEAR_FORECAST`
+ * and the decision of 2026-12-29 in `shorterUsefulLife.source` (the only change of the record; the payments answer kept
+ * as recorded).
  */
 const golden = join(dirname(fileURLToPath(import.meta.url)), 'query-parameters-golden', 'before-vc-x-61.json');
 const RECORD = process.env['VC_X61_RECORD_BEFORE'] === '1';

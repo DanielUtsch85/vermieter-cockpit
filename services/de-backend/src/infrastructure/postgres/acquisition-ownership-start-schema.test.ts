@@ -227,6 +227,11 @@ describe.skipIf(databaseUrl === undefined)('the schema of 0073 past the reposito
         // applied again (defs lists the schema's functions and indexes).
         // 0085 (VC-X-115, a column on loan_allocation_set and 0077's two functions replaced) sorts after 0084: its own down
         // first (no set wholly outside letting here), not applied again.
+        // 0095 (VC-X-154, a column on depreciation_asset_useful_life only) sorts after 0094: its own down first (no forecast
+        // here), not applied again.
+        await withMigrationLock(() =>
+          (migrations['0095_shorter_life_switch_year_forecast'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never),
+        );
         // 0094 (VC-X-157, the kind DISTRIBUTION_82B_PARTIAL_SALE and 0072's shape guard passage) sorts after 0093: its own
         // down first (no acknowledgement of the kind here), not applied again.
         await withMigrationLock(() =>
