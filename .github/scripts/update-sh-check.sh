@@ -85,11 +85,13 @@ STUB
 
 # The backup command of the runs: logs its BACKUP_DIR and leaves a run directory as backup.sh does: daily/<date>, a
 # second run on the same day daily/<date>-<stamp>, and the line "backup: fertig: <directory> (<n> s)" on stderr (left
-# out while state/backup-quiet exists, as a wrapper that does not pass the output on).
+# out while state/backup-quiet exists, as a wrapper that does not pass the output on). While state/backup-extra exists it
+# also creates daily/<date>-zusatz, a second new directory beside the one of the run.
 backup_cmd() {
   local c=$1
   printf '%s' "[ ! -e $c/state/backup-fails ] || exit 1; echo \"backup \$BACKUP_DIR\" >>$c/state/calls; \
 t=\"\$BACKUP_DIR/daily/\$(date -u +%Y-%m-%d)\"; [ ! -e \"\$t\" ] || t=\"\$t-\$(date -u +%Y%m%dT%H%M%SZ)\"; mkdir -p \"\$t\"; \
+[ ! -e $c/state/backup-extra ] || mkdir -p \"\$BACKUP_DIR/daily/\$(date -u +%Y-%m-%d)-zusatz\"; \
 [ -e $c/state/backup-quiet ] || echo \"\$(date -u +%Y-%m-%dT%H:%M:%SZ) backup: fertig: \$t (0 s)\" >&2"
 }
 
@@ -326,22 +328,37 @@ else
 fi
 
 # #706: a second backup run on the same day writes daily/<date>-<stamp>, the first keeps daily/<date>; step 5 names the
-# directory of this run, from the run's output, and without that line the one directory the run added. Under LC_ALL=C
-# the bare date sorts after its suffixed sibling, so a directory guessed from the date or the sort order is the wrong one.
-for quiet in no yes; do
-  c=$work/two-runs-$quiet
+# directory of this run. Main way: from the run's output line; the run also leaves a second new directory
+# (daily/<date>-zusatz), so only the output line finds the right one. Fallback without the line: the one directory the
+# run added; with two new directories none is named. Under LC_ALL=C the bare date sorts after its suffixed sibling, so a
+# directory guessed from the date or the sort order is the wrong one.
+for mode in output fallback fallback-two; do
+  c=$work/two-runs-$mode
   setup "$c" plain
   mark_checked "$c"
-  [ "$quiet" = no ] || touch "$c/state/backup-quiet"
+  case $mode in
+    output) touch "$c/state/backup-extra" ;;
+    fallback) touch "$c/state/backup-quiet" ;;
+    fallback-two) touch "$c/state/backup-quiet" "$c/state/backup-extra" ;;
+  esac
   today=$(date -u +%Y-%m-%d)
   mkdir -p "$c/backups/daily/$today"
   status=0
   run "$c" --ja LC_ALL=C || status=$?
-  this_run=$(find "$c/backups/daily" -mindepth 1 -maxdepth 1 -type d -name "$today-*" -print)
-  if [ "$status" = 0 ] && [ -n "$this_run" ] && grep -qxF "ok      gesichert: $this_run" "$c/out"; then
-    ok "two backup runs on one day ($([ "$quiet" = no ] && echo 'from the run output' || echo 'without the output line')): step 5 names ${this_run##*/}"
+  this_run=$(find "$c/backups/daily" -mindepth 1 -maxdepth 1 -type d -name "$today-*" ! -name "$today-zusatz" -print)
+  if [ "$mode" = fallback-two ]; then
+    expected="ok      gesichert"
   else
-    bad "two backup runs on one day (quiet $quiet): exit $status, this run '${this_run##*/}': $(grep -m1 'gesichert' "$c/out" || tail -1 "$c/out")"
+    expected="ok      gesichert: $this_run"
+  fi
+  if [ "$status" = 0 ] && [ -n "$this_run" ] && grep -qxF "$expected" "$c/out"; then
+    case $mode in
+      output) ok "two backup runs on one day, a second new directory beside: step 5 names ${this_run##*/} from the run output" ;;
+      fallback) ok "two backup runs on one day without the output line: step 5 names the one new directory ${this_run##*/}" ;;
+      fallback-two) ok "two backup runs on one day without the output line and two new directories: step 5 names none" ;;
+    esac
+  else
+    bad "two backup runs on one day ($mode): exit $status, this run '${this_run##*/}': $(grep -m1 'gesichert' "$c/out" || tail -1 "$c/out")"
   fi
 done
 
