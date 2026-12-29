@@ -16,11 +16,48 @@ import {
 } from '../../domains/rent-reconciliation/index.js';
 import { Money, checkVersion, type AuditActor, type BusinessDate } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
+import { type EveryColumn } from './every-column.js';
 import { fromNumericAmount, toNumericAmount } from './money-column.js';
-import type { Database } from './schema.js';
+import type { Database, RentPaymentReconciliationTable } from './schema.js';
 import { UUID, ENTITY_TYPE, COLUMNS, withTransaction, lockTransaction, cashOf, readIn, toReconciliation } from './rent-reconciliation-rows.js';
 
 /** Suggestions (§37.3): the snapshot a run decides on, writing the run, confirming and rejecting a suggestion. */
+
+/**
+ * Columns the INSERT of a suggestion (`SUGGESTED`) leaves to the database: the generated ones (`id`, `created_at`,
+ * `updated_at`, `version`, `mre_write_back_state`); those a later step writes: `confirmed_at`, `confirmed_by` (the
+ * confirmation), `rejected_at`, `rejected_by`, `reject_reason` (the rejection), `released_at`, `released_by`,
+ * `release_reason` (the release of the confirmed match), and the write-back's and removal's
+ * `mre_write_back_attempt_id`, `mre_write_back_lease_until`, `mre_written_back_at`, `mre_written_back_by`,
+ * `mre_payment`, `mre_write_back_error`, `mre_write_back_failed_at`, `mre_last_lease_until`, `mre_removed_at`,
+ * `mre_removed_by`; and `notes`, which only a manual match (`CONFIRMED`, `rent-reconciliation-repository.ts`) writes.
+ * Every other column must be written, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type SuggestionLeftToTheDatabase =
+  | 'id'
+  | 'created_at'
+  | 'updated_at'
+  | 'version'
+  | 'mre_write_back_state'
+  | 'confirmed_at'
+  | 'confirmed_by'
+  | 'rejected_at'
+  | 'rejected_by'
+  | 'reject_reason'
+  | 'released_at'
+  | 'released_by'
+  | 'release_reason'
+  | 'mre_write_back_attempt_id'
+  | 'mre_write_back_lease_until'
+  | 'mre_written_back_at'
+  | 'mre_written_back_by'
+  | 'mre_payment'
+  | 'mre_write_back_error'
+  | 'mre_write_back_failed_at'
+  | 'mre_last_lease_until'
+  | 'mre_removed_at'
+  | 'mre_removed_by'
+  | 'notes';
 
 export async function suggestionSnapshot(
   db: Kysely<Database>,
@@ -169,7 +206,7 @@ export async function writeSuggestions(
             suggestion_hint: suggestion.suggestionHint,
             older_open_term: suggestion.olderOpenTerm,
             created_by: actor.actorId,
-          })
+          } satisfies EveryColumn<RentPaymentReconciliationTable, SuggestionLeftToTheDatabase>)
           .onConflict((oc) => oc.columns(['transaction_id', 'mre_tenant_id', 'mre_rent_term']).where('status', '=', 'SUGGESTED').doNothing())
           .returning('id')
           .executeTakeFirst();

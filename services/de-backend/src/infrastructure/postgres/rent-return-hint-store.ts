@@ -12,11 +12,17 @@ import {
 } from '../../domains/rent-reconciliation/index.js';
 import { addDays, type AuditActor, type BusinessDate } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
+import { type EveryColumn } from './every-column.js';
 import { fromNumericAmount } from './money-column.js';
-import type { Database } from './schema.js';
+import type { Database, RentReturnAcknowledgementTable } from './schema.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENTITY_TYPE = 'RentPaymentReconciliation';
+/**
+ * Columns the INSERT of an acknowledgement leaves to the database: the generated `id` and `acknowledged_at` (the time of
+ * the INSERT). Every other column must be written, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type AcknowledgementLeftToTheDatabase = 'id' | 'acknowledged_at';
 const RENT_CODES = () => sql.join(RENT_CATEGORIES.map((c) => sql`${c}`));
 /** §37.1's "counted": `CONFIRMED` or `RECONCILED`, not a reversal (a corrected Transaction is `CORRECTED`). */
 const COUNTED = sql`t.status IN ('CONFIRMED', 'RECONCILED') AND t.correction_role IS DISTINCT FROM 'REVERSAL'`;
@@ -128,7 +134,12 @@ export class PostgresRentReturnHints implements RentReturnHints {
         if (hint === undefined || hint.returnTransactionId !== returnTransactionId) return { kind: 'NO_RETURN_HINT', current: hint ?? null };
         const created = await trx
           .insertInto('rent_return_acknowledgement')
-          .values({ mre_realm_id: mreRealmId, reconciliation_id: reconciliationId, return_transaction_id: returnTransactionId, acknowledged_by: actor.actorId })
+          .values({
+            mre_realm_id: mreRealmId,
+            reconciliation_id: reconciliationId,
+            return_transaction_id: returnTransactionId,
+            acknowledged_by: actor.actorId,
+          } satisfies EveryColumn<RentReturnAcknowledgementTable, AcknowledgementLeftToTheDatabase>)
           .returning(['id', 'acknowledged_at'])
           .executeTakeFirstOrThrow();
         await writeAudit(trx, { type: ENTITY_TYPE, id: reconciliationId }, 'RETURN_ACKNOWLEDGED', actor, {

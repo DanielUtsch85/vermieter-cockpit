@@ -20,14 +20,34 @@ import {
 } from '../../domains/security-deposit/index.js';
 import { checkVersion, type AuditActor } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
+import { type EveryColumn } from './every-column.js';
 import { claimIdempotencyKey, peekIdempotencyKey, recordIdempotentResult } from './idempotency.js';
 import { toNumericAmount } from './money-column.js';
-import type { Database } from './schema.js';
+import type { Database, SecurityDepositTable } from './schema.js';
 import { COLUMNS, ENTITY_TYPE, UUID, countedCashOf, fromSnapshot, readOne, toDeposit, toSnapshot, viewsOf } from './security-deposit-rows.js';
 
 /** The SecurityDeposit record (api-design.md §47.1–§47.3): the precheck, create, find, list, amend and void. */
 
 const CREATE_SCOPE = 'security-deposit.create';
+
+/**
+ * Columns the INSERT of a deposit leaves to the database: the generated ones (`id`, `created_at`, `updated_at`,
+ * `version`); and those a later step writes: `voided_at`, `voided_by`, `void_reason` (the void), `closing_date`,
+ * `closing_reason`, `closing_note`, `held_at_closing` (the closing). Every other column must be written, or the
+ * typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type DepositLeftToTheDatabase =
+  | 'id'
+  | 'created_at'
+  | 'updated_at'
+  | 'version'
+  | 'voided_at'
+  | 'voided_by'
+  | 'void_reason'
+  | 'closing_date'
+  | 'closing_reason'
+  | 'closing_note'
+  | 'held_at_closing';
 
 /** Thrown inside the transaction to roll back the key claim and every write together. */
 class Rejected extends Error {
@@ -99,7 +119,7 @@ export async function create(
             interest_bearing: deposit.interestBearing,
             notes: deposit.notes,
             created_by: actor.actorId,
-          })
+          } satisfies EveryColumn<SecurityDepositTable, DepositLeftToTheDatabase>)
           .onConflict((oc) => oc.columns(['mre_realm_id', 'mre_tenant_id']).where('status', '<>', 'VOID').doNothing())
           .returning('id')
           .executeTakeFirst();
