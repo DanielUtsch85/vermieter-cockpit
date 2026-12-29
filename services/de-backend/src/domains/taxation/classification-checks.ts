@@ -67,13 +67,23 @@ export type AnschaffungsnaheNotApplicableReason =
    * or of a source begun before the transfer date (`STRADDLES_START`: the start or both edges, pending the owner/advisor).
    */
   | 'PERFORMANCE_REQUIRED'
-  /** VC-X-38 Part 2: a partial treatment of a source performed wholly in the window (`NOT_STRADDLING`). */
+  /**
+   * VC-X-38 Part 2: a partial treatment of a source performed wholly in the window (`NOT_STRADDLING`); VC-X-156: a
+   * category without a part before the transfer (`CATEGORY_WITHOUT_BEFORE_TRANSFER_PART`).
+   */
   | 'PARTIAL_TREATMENT_NOT_APPLICABLE'
+  /**
+   * VC-X-156 (decided code question 1): a `DEDUCTIBLE` split without the link takes the transfer date of the property's one
+   * confirmed Acquisition; none (`ACQUISITION_MISSING`) or several (`ACQUISITION_AMBIGUOUS`) are refused.
+   */
+  | 'ACQUISITION_MISSING'
+  | 'ACQUISITION_AMBIGUOUS'
   /** VC-X-56 (§58M Amendment, D3): a cost line capitalised on the check without `itemized: true`. */
   | 'HAUSGELD_LINE_NOT_ITEMIZED';
 
 /** §59F, VC-X-38 Part 2: the `cause` of `PERFORMANCE_REQUIRED` and `PARTIAL_TREATMENT_NOT_APPLICABLE`. */
-export type AnschaffungsnaheCause = 'MISSING' | 'STRADDLES_WINDOW' | 'STRADDLES_START' | 'SPLIT_NOT_EVIDENCED' | 'NOT_STRADDLING';
+export type AnschaffungsnaheCause =
+  'MISSING' | 'STRADDLES_WINDOW' | 'STRADDLES_START' | 'SPLIT_NOT_EVIDENCED' | 'NOT_STRADDLING' | 'CATEGORY_WITHOUT_BEFORE_TRANSFER_PART';
 
 export type CreateRefusal =
   | { readonly kind: 'SOURCE_NOT_COUNTED'; readonly transactionStatus: TransactionStatus; readonly correctionRole: string | null }
@@ -99,10 +109,13 @@ export type CreateRefusal =
   | {
       readonly kind: 'ANSCHAFFUNGSNAHE_NOT_APPLICABLE';
       readonly reason: AnschaffungsnaheNotApplicableReason;
-      readonly acquisitionId: string;
+      /** `null` (VC-X-156): a `DEDUCTIBLE` split without the link finding no or several confirmed Acquisitions. */
+      readonly acquisitionId: string | null;
       readonly cause?: AnschaffungsnaheCause;
       /** `SPLIT_NOT_EVIDENCED`: the part in the window as the evidenced points bound it (amount used). */
       readonly inWindow?: { readonly lower: Money; readonly upper: Money };
+      /** VC-X-156, `SPLIT_NOT_EVIDENCED`: the part before the transfer as the evidenced points bound it (amount used). */
+      readonly beforeTransfer?: { readonly lower: Money; readonly upper: Money };
     }
   | { readonly kind: 'TAX_YEAR_OUT_OF_RANGE'; readonly taxYear: number; readonly bookingYear: number }
   /** An undated withdrawal's `taxYear` outside the years its statement's period touches (§58B). */
@@ -131,6 +144,7 @@ export type TreatmentRequest = Pick<
   | 'performance'
   | 'partialTreatment'
   | 'anschaffungsnaheTreatment'
+  | 'beforeTransferCategory'
 > & { readonly sourceReferences?: readonly string[] };
 
 /** §59E: what the create read of the split's Loan and the record it names (`undefined`: none named; `null`: not of the Realm). */
@@ -176,6 +190,7 @@ export function treatmentFieldsCheck(
   distributionRule: RuleRef | null,
   acquisition: AcquisitionFacts | null | undefined,
   registry: RuleRegistry,
+  confirmedAcquisitions: readonly AcquisitionFacts[] = [],
 ): { readonly treatmentRule: RuleRef | null; readonly treatmentParts?: readonly TreatmentPart[] } | CreateRefusal {
   // VC-X-138 Part 2 (rule 7): after the field rules (the API's 400) and before §58B's checks; a deductible source leaves
   // the check's sums only with evidence (decided question 2, after the pattern of ITEMIZED_EVIDENCE_REQUIRED).
@@ -200,19 +215,14 @@ export function treatmentFieldsCheck(
     if (refusal !== undefined) return refusal;
   }
   const acquisitionId = request.anschaffungsnaheAcquisitionId ?? null;
+  // VC-X-156 (decided code questions 1–3; Entscheidung des Projektinhabers, 2026-12-29): a DEDUCTIBLE split without the
+  // link, on the transfer date of the property's one confirmed Acquisition.
+  if (acquisitionId === null && request.partialTreatment === true && request.treatment === 'DEDUCTIBLE') {
+    return deductibleSplitCheck(source, request, distributionRule, confirmedAcquisitions, registry);
+  }
   if (acquisitionId === null) return { treatmentRule: distributionRule };
   if (acquisition === null || acquisition === undefined) return { kind: 'ACQUISITION_NOT_FOUND', acquisitionId };
-  const notApplicable = (
-    reason: AnschaffungsnaheNotApplicableReason,
-    cause?: AnschaffungsnaheCause,
-    inWindow?: { readonly lower: Money; readonly upper: Money },
-  ): CreateRefusal => ({
-    kind: 'ANSCHAFFUNGSNAHE_NOT_APPLICABLE',
-    reason,
-    acquisitionId,
-    ...(cause === undefined ? {} : { cause }),
-    ...(inWindow === undefined ? {} : { inWindow }),
-  });
+  const notApplicable = notApplicableOf(acquisitionId);
   if (acquisition.propertyReferenceId !== source.propertyReferenceId) return notApplicable('OTHER_PROPERTY_REFERENCE');
   if (acquisition.status !== 'CONFIRMED') return notApplicable('ACQUISITION_NOT_CONFIRMED');
   // §58K (VC-X-34): never a window from the contract date.
@@ -235,14 +245,88 @@ export function treatmentFieldsCheck(
     if (!straddles) return notApplicable('PARTIAL_TREATMENT_NOT_APPLICABLE', 'NOT_STRADDLING');
     // A rule without the parameter keeps the refusal of VC-X-38.
     if (partial === undefined) return notApplicable('PERFORMANCE_REQUIRED', 'STRADDLES_WINDOW');
-    const parts = partialTreatmentParts(performance, source.grossAmount, net ?? source.grossAmount, window);
-    if ('parts' in parts) return { treatmentRule, treatmentParts: parts.parts };
-    if (parts.cause === 'NOT_STRADDLING') return notApplicable('PARTIAL_TREATMENT_NOT_APPLICABLE', 'NOT_STRADDLING');
-    if (parts.cause === 'STRADDLES_START') return notApplicable('PERFORMANCE_REQUIRED', 'STRADDLES_START');
-    return notApplicable('PERFORMANCE_REQUIRED', 'SPLIT_NOT_EVIDENCED', { lower: parts.lower, upper: parts.upper });
+    const parts = partialTreatmentParts(performance, source.grossAmount, net ?? source.grossAmount, window, {
+      treatment: 'CAPITALIZED',
+      admitsStart: partial.straddledEdge === 'START_AND_END',
+      category: request.beforeTransferCategory ?? null,
+    });
+    return partsOutcome(parts, treatmentRule, request, notApplicable);
   }
   if (straddles) return notApplicable('PERFORMANCE_REQUIRED', 'STRADDLES_WINDOW');
   return { treatmentRule };
+}
+
+const notApplicableOf =
+  (acquisitionId: string | null) =>
+  (
+    reason: AnschaffungsnaheNotApplicableReason,
+    cause?: AnschaffungsnaheCause,
+    inWindow?: { readonly lower: Money; readonly upper: Money },
+    beforeTransfer?: { readonly lower: Money; readonly upper: Money },
+  ): CreateRefusal => ({
+    kind: 'ANSCHAFFUNGSNAHE_NOT_APPLICABLE',
+    reason,
+    acquisitionId,
+    ...(cause === undefined ? {} : { cause }),
+    ...(inWindow === undefined ? {} : { inWindow }),
+    ...(beforeTransfer === undefined ? {} : { beforeTransfer }),
+  });
+
+/** The parts, or the refusal their cut gives; a category needs a part before the transfer (VC-X-156). */
+function partsOutcome(
+  parts: ReturnType<typeof partialTreatmentParts>,
+  treatmentRule: RuleRef | null,
+  request: TreatmentRequest,
+  notApplicable: ReturnType<typeof notApplicableOf>,
+): { readonly treatmentRule: RuleRef | null; readonly treatmentParts: readonly TreatmentPart[] } | CreateRefusal {
+  if ('parts' in parts) {
+    if ((request.beforeTransferCategory ?? null) !== null && !parts.parts.some((p) => p.position === 0)) {
+      return notApplicable('PARTIAL_TREATMENT_NOT_APPLICABLE', 'CATEGORY_WITHOUT_BEFORE_TRANSFER_PART');
+    }
+    return { treatmentRule, treatmentParts: parts.parts };
+  }
+  if (parts.cause === 'NOT_STRADDLING') return notApplicable('PARTIAL_TREATMENT_NOT_APPLICABLE', 'NOT_STRADDLING');
+  if (parts.cause === 'STRADDLES_START') return notApplicable('PERFORMANCE_REQUIRED', 'STRADDLES_START');
+  return notApplicable('PERFORMANCE_REQUIRED', 'SPLIT_NOT_EVIDENCED', { lower: parts.lower, upper: parts.upper }, parts.beforeTransfer);
+}
+
+/**
+ * VC-X-156 (§59F Amendment "work across the transfer date", decided question 2 and code questions 1–3; Entscheidung des
+ * Projektinhabers, 2026-12-29): a `DEDUCTIBLE` source begun before the transfer, split without the link. The transfer
+ * date is the property's one confirmed Acquisition's (none or several: `422`); the parts are the part before the transfer
+ * (`BEFORE_TRANSFER`, no treatment) and the rest from the transfer on `DEDUCTIBLE`, with no end split. A source straddling
+ * only the window's end is refused (`NOT_STRADDLING`), as is one wholly in or outside the window. It records no
+ * `treatmentRule` of the check (it is not linked); the check counts its part from the transfer on, as today.
+ */
+function deductibleSplitCheck(
+  source: TreatmentSource,
+  request: TreatmentRequest,
+  distributionRule: RuleRef | null,
+  confirmedAcquisitions: readonly AcquisitionFacts[],
+  registry: RuleRegistry,
+): { readonly treatmentRule: RuleRef | null; readonly treatmentParts?: readonly TreatmentPart[] } | CreateRefusal {
+  const candidates = confirmedAcquisitions.filter((a) => a.status === 'CONFIRMED' && a.propertyReferenceId === source.propertyReferenceId);
+  if (candidates.length === 0) return notApplicableOf(null)('ACQUISITION_MISSING');
+  if (candidates.length > 1) return notApplicableOf(null)('ACQUISITION_AMBIGUOUS');
+  const acquisition = candidates[0] as AcquisitionFacts;
+  const notApplicable = notApplicableOf(acquisition.id);
+  const transfer = acquisition.transferDate;
+  if (transfer === null) return notApplicable('TRANSFER_DATE_MISSING');
+  const rule = registry.select(ANSCHAFFUNGSNAHE, transfer);
+  if (rule === undefined) return notApplicable('NO_APPLICABLE_RULE');
+  const window = anschaffungsnaheWindow(transfer, (rule.parameters as AnschaffungsnaheParameters).windowYears);
+  const performance = request.performance ?? null;
+  if (performance === null) return notApplicable('PERFORMANCE_REQUIRED', 'MISSING');
+  if (performedOutside(performance, window)) return notApplicable('OUTSIDE_WINDOW');
+  const partial = (rule.parameters as AnschaffungsnaheParameters).performance.partialTreatment;
+  if (partial === undefined) return notApplicable('PERFORMANCE_REQUIRED', 'STRADDLES_WINDOW');
+  const net = request.netAmount ?? null;
+  const parts = partialTreatmentParts(performance, source.grossAmount, net ?? source.grossAmount, window, {
+    treatment: 'DEDUCTIBLE',
+    admitsStart: partial.straddledEdge === 'START_AND_END',
+    category: request.beforeTransferCategory ?? null,
+  });
+  return partsOutcome(parts, distributionRule, request, notApplicable);
 }
 
 /** `WEG_SPENDING` is the line of the WEG sources only (§58B): on a split or a deposit it is `TREATMENT_NOT_ALLOWED`. */
@@ -266,6 +350,7 @@ export function planClassification(
   derivedTaxYear: number = yearOf(facts.bookingDate),
   acquisition?: AcquisitionFacts | null,
   interest: InterestContext = { loanId: null, record: undefined },
+  confirmedAcquisitions: readonly AcquisitionFacts[] = [],
 ):
   | { readonly kind: 'CLASSIFY'; readonly rule: RuleRef; readonly treatmentRule: RuleRef | null; readonly treatmentParts?: readonly TreatmentPart[] }
   | CreateRefusal {
@@ -321,6 +406,7 @@ export function planClassification(
     distribution?.rule ?? null,
     request.anschaffungsnaheAcquisitionId === undefined || request.anschaffungsnaheAcquisitionId === null ? undefined : (acquisition ?? null),
     registry,
+    confirmedAcquisitions,
   );
   if ('kind' in fields) return fields;
   const bookingYear = yearOf(facts.bookingDate);

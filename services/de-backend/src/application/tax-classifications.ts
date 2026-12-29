@@ -156,12 +156,15 @@ export class AnschaffungsnaheNotApplicableError extends Error {
 
   constructor(
     readonly reason: string,
-    readonly acquisitionId: string,
+    /** `null` (VC-X-156): a `DEDUCTIBLE` split without the link found no or several confirmed Acquisitions. */
+    readonly acquisitionId: string | null,
     /** §59F: `MISSING`, `STRADDLES_WINDOW`, `SPLIT_NOT_EVIDENCED` (with `PERFORMANCE_REQUIRED`) or `NOT_STRADDLING`. */
     readonly performanceCause?: string,
     readonly inWindow?: { readonly lower: Money; readonly upper: Money },
+    /** VC-X-156: the evidenced bounds of the part before the transfer (`SPLIT_NOT_EVIDENCED`). */
+    readonly beforeTransfer?: { readonly lower: Money; readonly upper: Money },
   ) {
-    super(`The anschaffungsnahe check of Acquisition ${acquisitionId} does not apply: ${reason}`);
+    super(`The anschaffungsnahe check of Acquisition ${acquisitionId ?? '(none)'} does not apply: ${reason}`);
   }
 }
 
@@ -318,7 +321,7 @@ export function createTaxClassification(deps: Deps): CreateTaxClassification {
       case 'ACQUISITION_NOT_FOUND':
         throw new AcquisitionNotFoundError(outcome.acquisitionId);
       case 'ANSCHAFFUNGSNAHE_NOT_APPLICABLE':
-        throw new AnschaffungsnaheNotApplicableError(outcome.reason, outcome.acquisitionId, outcome.cause, outcome.inWindow);
+        throw new AnschaffungsnaheNotApplicableError(outcome.reason, outcome.acquisitionId, outcome.cause, outcome.inWindow, outcome.beforeTransfer);
       case 'TAX_YEAR_OUT_OF_RANGE':
         throw new TaxYearOutOfRangeError(outcome.taxYear, outcome.bookingYear);
       case 'WITHDRAWAL_TAX_YEAR_OUT_OF_RANGE':

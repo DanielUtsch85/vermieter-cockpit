@@ -24,8 +24,9 @@ import { partialTreatmentParts, type TreatmentPart } from './treatment-parts.js'
  * VC-X-38 Part 2 (api-design.md §59F "As implemented (VC-X-38 Part 2)"; Entscheidung des Projektinhabers, 2026-11-02,
  * 239-2): a source straddling the anschaffungsnahe window's end takes a partial treatment on one classification, the
  * part performed in the window CAPITALIZED, the rest DEDUCTIBLE, the amounts from the evidenced points only. A source
- * begun before the transfer date (the start, or both edges) stays refused (STRADDLES_START; the owner's review of
- * #252). §59F's example (synthetic): transfer 2026-03-15, window 2026-03-15–2029-03-15, basis 198,000.00; S3 performed 2029-02-01–2029-04-15
+ * begun before the transfer date (the start, or both edges) was refused (STRADDLES_START; the owner's review of #252);
+ * since VC-X-156 it is split at the transfer date on the current rule (partial-treatment-before-transfer.test.ts), and
+ * `partialTreatmentParts` without the mode (a rule with `straddledEdge` `END`) keeps STRADDLES_START. §59F's example (synthetic): transfer 2026-03-15, window 2026-03-15–2029-03-15, basis 198,000.00; S3 performed 2029-02-01–2029-04-15
  * with the evidenced point 2029-03-15: 5,600.00 of 8,400.00. No cash correction. Synthetic data only.
  */
 const TAX_RULES = new RuleRegistry(TAXATION_RULE_VERSIONS);
@@ -44,6 +45,17 @@ const S3_PERFORMANCE = performed('2029-02-01', '2029-04-15', [['2029-03-15', '56
 const withoutParameter = () => {
   const { partialTreatment: _withdrawn, ...performance } = DE_ANSCHAFFUNGSNAHE_V1.parameters.performance;
   const rule: RuleVersion<AnschaffungsnaheParameters> = { ...DE_ANSCHAFFUNGSNAHE_V1, parameters: { ...DE_ANSCHAFFUNGSNAHE_V1.parameters, performance } };
+  return new RuleRegistry(TAXATION_RULE_VERSIONS.map((r) => (r.ruleCode === rule.ruleCode ? rule : r)));
+};
+
+/** A registry whose `DE_ANSCHAFFUNGSNAHE@1` admits the window's end only (`straddledEdge` `END`, the rule before VC-X-156). */
+const endOnly = () => {
+  const p = DE_ANSCHAFFUNGSNAHE_V1.parameters.performance;
+  const { beforeTransferPart: _part, beforeTransferCategories: _categories, ...partial } = p.partialTreatment ?? ({} as never);
+  const rule: RuleVersion<AnschaffungsnaheParameters> = {
+    ...DE_ANSCHAFFUNGSNAHE_V1,
+    parameters: { ...DE_ANSCHAFFUNGSNAHE_V1.parameters, performance: { ...p, partialTreatment: { ...partial, straddledEdge: 'END' } } },
+  };
   return new RuleRegistry(TAXATION_RULE_VERSIONS.map((r) => (r.ruleCode === rule.ruleCode ? rule : r)));
 };
 
@@ -203,7 +215,10 @@ describe('a capitalisation on the check with a partial treatment (§59F, 239-2)'
     expect(capitalise({ partialTreatment: true, performance: null })).toMatchObject({ reason: 'PERFORMANCE_REQUIRED', cause: 'MISSING' });
   });
 
-  it('a source begun before the transfer date (the start, or both edges) is refused STRADDLES_START with points on each edge; whole still STRADDLES_WINDOW', () => {
+  // VC-X-156 changes this test explicitly (§59F Amendment "work across the transfer date"; Entscheidung des
+  // Projektinhabers, 2026-12-29): with the evidenced point on S - 1 the start is split (part 0 BEFORE_TRANSFER); a rule
+  // version with `straddledEdge` `END` keeps the refusal STRADDLES_START (rule item 4).
+  it('a source begun before the transfer date with points on each edge is split at S (VC-X-156); on a rule with straddledEdge END still STRADDLES_START; whole still STRADDLES_WINDOW', () => {
     const start = performed('2026-02-01', '2026-04-30', [['2026-03-14', '2000.00']]);
     const both = performed('2026-02-01', '2029-04-15', [
       ['2026-03-14', '1000.00'],
@@ -211,8 +226,23 @@ describe('a capitalisation on the check with a partial treatment (§59F, 239-2)'
     ]);
     // Booked 2027-12-31, so both periods lie within the plausible years around the source's date.
     const booked = { bookingDate: day('2027-12-31') };
+    expect(capitalise({ partialTreatment: true, performance: start }, TAX_RULES, booked)).toMatchObject({
+      kind: 'CLASSIFY',
+      treatmentParts: [
+        { position: 0, treatment: null, amount: eur('2000.00'), category: null },
+        { position: 1, treatment: 'CAPITALIZED', amount: eur('6400.00') },
+      ],
+    });
+    expect(capitalise({ partialTreatment: true, performance: both }, TAX_RULES, booked)).toMatchObject({
+      kind: 'CLASSIFY',
+      treatmentParts: [
+        { position: 0, treatment: null, amount: eur('1000.00'), category: null },
+        { position: 1, treatment: 'CAPITALIZED', amount: eur('6000.00') },
+        { position: 2, treatment: 'DEDUCTIBLE', amount: eur('1400.00') },
+      ],
+    });
     for (const performance of [start, both]) {
-      expect(capitalise({ partialTreatment: true, performance }, TAX_RULES, booked)).toEqual({
+      expect(capitalise({ partialTreatment: true, performance }, endOnly(), booked)).toEqual({
         kind: 'ANSCHAFFUNGSNAHE_NOT_APPLICABLE',
         reason: 'PERFORMANCE_REQUIRED',
         acquisitionId: 'acq-1',
@@ -293,9 +323,17 @@ describe('a capitalisation on the check with a partial treatment (§59F, 239-2)'
       ],
       reserveWithdrawal: { unitShare: eur('8400.00') },
     });
-    // Across the transfer date: refused as a split is (STRADDLES_START), no parts.
+    // Across the transfer date (VC-X-156, changed explicitly): split at S as a split is; a rule with straddledEdge END
+    // keeps STRADDLES_START.
     const start = { ...request, performance: performed('2026-03-01', '2026-04-30', [['2026-03-14', '400.00']]) };
     expect(planWegClassification({ ...withdrawal, date: day('2026-12-31') }, null, start, TAX_RULES, acquisitionFacts)).toMatchObject({
+      kind: 'CLASSIFY',
+      treatmentParts: [
+        { position: 0, treatment: null, amount: eur('400.00') },
+        { position: 1, treatment: 'CAPITALIZED', amount: eur('8000.00') },
+      ],
+    });
+    expect(planWegClassification({ ...withdrawal, date: day('2026-12-31') }, null, start, endOnly(), acquisitionFacts)).toMatchObject({
       kind: 'ANSCHAFFUNGSNAHE_NOT_APPLICABLE',
       reason: 'PERFORMANCE_REQUIRED',
       cause: 'STRADDLES_START',

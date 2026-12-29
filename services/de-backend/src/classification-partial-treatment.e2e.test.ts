@@ -7,7 +7,7 @@ import { PROPERTIES, REALM_B, databaseUrl, eur, expectOwnersAddUp, lineOf, useAc
  * laut Projektinhaber am 2026-11-01): §59F's example (transfer 2026-03-15, basis 198,000.00, a building of 1995, 2 %),
  * owned by A 1/3 and B 2/3. S3 straddles the window's end (point 2029-03-15: 5,600.00 of 8,400.00) and takes the partial
  * treatment: the window part CAPITALIZED, the rest DEDUCTIBLE. S6 straddles its start (point 2026-03-14: 1,000.00 of
- * 4,000.00): refused (`STRADDLES_START`, the owner's review of #252: work before the transfer is not decided), nothing
+ * 4,000.00): refused without that point (`SPLIT_NOT_EVIDENCED`; before VC-X-156 `STRADDLES_START` even with it), nothing
  * written, S6 stays DEDUCTIBLE. The check's sums, the cash and the owners' shares stay; the AfA of the window part starts
  * by §59F's rule; history, re-classification and Realm isolation. Synthetic data only.
  */
@@ -120,7 +120,18 @@ describe.skipIf(databaseUrl === undefined)('the partial treatment of a straddlin
         ).error.details,
       ).toMatchObject({ reason: 'PARTIAL_TREATMENT_NOT_APPLICABLE', cause: 'NOT_STRADDLING' });
       const fields = async (body: Json) => (await json(await capitalise(s3 as string, s3Current, body), 400)).error.details.fields;
-      expect(await fields({ treatment: 'DEDUCTIBLE', anschaffungsnaheAcquisitionId: null, performance: S3, partialTreatment: true })).toContainEqual({
+      // VC-X-156: DEDUCTIBLE without the link is a field-level partial treatment now (split at the transfer date); with its own
+      // anschaffungsnahe treatment it stays refused at the field.
+      expect(
+        await fields({
+          treatment: 'DEDUCTIBLE',
+          anschaffungsnaheAcquisitionId: null,
+          anschaffungsnaheTreatment: 'EXCLUDED',
+          anschaffungsnaheExclusionReason: 'LATER_DAMAGE',
+          performance: S3,
+          partialTreatment: true,
+        }),
+      ).toContainEqual({
         field: 'partialTreatment',
         code: 'NOT_ALLOWED_WITH_TREATMENT',
       });
@@ -129,7 +140,9 @@ describe.skipIf(databaseUrl === undefined)('the partial treatment of a straddlin
       // Realm isolation: Realm B cannot classify Realm A's split.
       expect((await capitalise(s3 as string, s3Current, { performance: S3, partialTreatment: true }, REALM_B)).status).toBe(404);
 
-      // S6 across the transfer date, even with its point on the day before it: refused, nothing written.
+      // S6 across the transfer date without its point on the day before it: refused, nothing written. VC-X-156 changes this
+      // explicitly: with the point on S − 1 it would be split at S (classification-split-at-transfer.e2e.test.ts); without it
+      // the part before the transfer is not evidenced (SPLIT_NOT_EVIDENCED with its bounds), never estimated.
       const rowsOf = async () =>
         (
           await api.ctx.pool.query(
@@ -140,11 +153,22 @@ describe.skipIf(databaseUrl === undefined)('the partial treatment of a straddlin
         ).rows[0];
       const rowsBefore = await rowsOf();
       expect(
-        (await json(await capitalise(s6 as string, s6Current, { netAmount: eur('4000.00'), performance: S6, partialTreatment: true }), 422)).error.details,
+        (
+          await json(
+            await capitalise(s6 as string, s6Current, {
+              netAmount: eur('4000.00'),
+              performance: { from: S6.from, until: S6.until },
+              partialTreatment: true,
+            }),
+            422,
+          )
+        ).error.details,
       ).toEqual({
         reason: 'PERFORMANCE_REQUIRED',
         acquisitionId: w,
-        cause: 'STRADDLES_START',
+        cause: 'SPLIT_NOT_EVIDENCED',
+        inWindow: { lower: eur('0.00'), upper: eur('4000.00') },
+        beforeTransfer: { lower: eur('0.00'), upper: eur('4000.00') },
       });
       expect(await rowsOf()).toEqual(rowsBefore);
 

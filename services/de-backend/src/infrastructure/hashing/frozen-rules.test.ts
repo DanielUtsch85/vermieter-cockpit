@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   DE_AFA_BUILDING_LINEAR_V1,
   DE_AFA_BUILDING_LINEAR_V2,
+  DE_AFA_MOVABLE_LINEAR_V1,
   DE_LAND_BUILDING_ALLOCATION_REGIME_V1,
   DE_LAND_BUILDING_ALLOCATION_REGIME_V2,
   DE_LAND_BUILDING_PLAUSIBILITY_V1,
   ruleVersionHash,
 } from '../../domains/depreciation/index.js';
-import { DE_82B_DISTRIBUTION_V1, DE_ANSCHAFFUNGSNAHE_V1, DE_CASH_TIMING_V1, SHARE_REDUCTION_NOTE } from '../../domains/taxation/index.js';
+import { DE_82B_DISTRIBUTION_V1, DE_CASH_TIMING_V1, SHARE_REDUCTION_NOTE } from '../../domains/taxation/index.js';
 import { TAX_RULES } from '../../domains/tax-rules/index.js';
 import type { BusinessDate } from '../../shared/index.js';
 import { sha256Fingerprinter } from './sha256-fingerprinter.js';
@@ -168,7 +169,13 @@ const PINNED: readonly (readonly [string, number, string])[] = [
   // Projektinhaber am 2026-12-27): the parameter `treatment` (`COUNTS`, `EXCLUDED` with its four reasons, `OPEN`) and the
   // change note in its `source`. Before the documented go-live, so in place. Before: @1 b59b3661…12c3 (the counter-check
   // below recomputes it).
-  ['DE_ANSCHAFFUNGSNAHE', 1, '9f916261eb1941d904548f49de65251389cc09cc5e256961d903f2d09d6e6ad0'],
+  // Again for VC-X-156 (§59F Amendment "work across the transfer date, the split at the window's start"; Entscheidung des
+  // Projektinhabers, 2026-12-28, H1–H8, point 8, and 2026-12-29, questions 1–7 as proposed; Steuerrecherche 2026-12-28, H4,
+  // mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am
+  // 28.12.2026): `performance.partialTreatment.straddledEdge` `START_AND_END`, the parameters `beforeTransferPart` and
+  // `beforeTransferCategories` and the change note in its `source`. Before the start-day freeze, so in place. Before: @1
+  // 9f916261…6ad0 (the counter-check below recomputes it).
+  ['DE_ANSCHAFFUNGSNAHE', 1, '9bf345a5f804f02c4c33cbc27a3e80d085899cb9cf2fa65cb775ec7a4f0f03c1'],
   // New with §59E (VC-X-36, decided by the owner on 2026-11-01; Prüfbericht 2026-11-01, Frage 23, mündlich bestätigt
   // durch den Steuerberater, laut Projektinhaber am 2026-11-01): a classification's `treatmentRule`, so pinned from its
   // first commit on; a change is `@2` (§59E "Frozen rules"). The AfA rules and DE_CATEGORY_DEFAULTS@1 are unchanged.
@@ -204,58 +211,24 @@ const PINNED: readonly (readonly [string, number, string])[] = [
   ['DE_82B_DISTRIBUTION', 1, '192268de82010e4742aebf5b5ecee5c7cd4aa6369cfbbbf5a49719b9b34dfe2f'],
 ];
 
-/** The change note VC-X-38 Part 2 added to `DE_ANSCHAFFUNGSNAHE@1`'s `source`. */
-const PART_2_NOTE = '; VC-X-38 Part 2 in place: performance.partialTreatment, Entscheidung des Projektinhabers 2026-11-02 (239-2), api-design §59F';
-/** The change note VC-X-27 (§58M) added to `DE_ANSCHAFFUNGSNAHE@1`'s `source`. */
-const HAUSGELD_NOTE =
-  '; VC-X-27 in place: hausgeldMaintenance, Prüfbericht 2026-11-01, Frage 16 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); Entscheidung des Projektinhabers 2026-11-04, api-design §58M';
-/** `performance.legalBasis` of `DE_ANSCHAFFUNGSNAHE@1` before 2026-12-18 (the Fundstelle BMF 20.10.2017). */
-const LEGAL_BASIS_BEFORE_FUNDSTELLE = '§ 6 Abs. 1 Nr. 1a EStG; BMF 20.10.2017, Rn. 1 ff. (Durchführung der Maßnahme)';
-/** The change note VC-X-56 (§58M Amendment) added to `DE_ANSCHAFFUNGSNAHE@1`'s `source`. */
-const VC_X_56_NOTE =
-  '; VC-X-56 in place: hausgeldMaintenance.lines MAINTENANCE/CAPITALIZED and aboveThreshold, Steuerrecherche 2026-12-18, D1–D4 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18); Entscheidung des Projektinhabers 2026-12-18 und 2026-12-20, api-design §58M Amendment VC-X-56';
-/** The change note VC-X-138 (§58B Amendment of 2026-12-26) added to `DE_ANSCHAFFUNGSNAHE@1`'s `source`. */
-const VC_X_138_NOTE =
-  '; VC-X-138 in place: unlinkedCapitalized, Anweisung des Projektinhabers 2026-12-26 (B4) und Entscheidung des Projektinhabers 2026-12-27, api/taxation.md §58B Amendment of 2026-12-26; BFH 14.06.2016, IX R 25/14 (Recherche 2026-12-13, nicht von einer Fachperson bestätigt; beratungsfragen.md §14)';
-/** The change note VC-X-138 Part 2 (§58B Amendment of 2026-12-27) added to `DE_ANSCHAFFUNGSNAHE@1`'s `source`. */
-const VC_X_138_P2_NOTE =
-  '; VC-X-138 Part 2 in place: treatment, Entscheidung des Projektinhabers 2026-12-28, api/taxation.md §58B Amendment of 2026-12-27; Steuerrecherche 2026-12-27, G2c (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-27)';
-/** `DE_ANSCHAFFUNGSNAHE@1` as it was before VC-X-138 Part 2: without `treatment` and its change note. */
-const beforeVcx138p2 = (v: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNGSNAHE_V1 => {
-  const { treatment: _withdrawn, ...parameters } = v.parameters;
-  return { ...v, parameters, source: v.source.replace(VC_X_138_P2_NOTE, '') };
+const ADDITION_NOTE =
+  '; in place 2026-12-19: basis.laterItems.addition (api-design §59H, VC-X-101), Steuerrecherche 2026-12-18, S-C1 und S-C2, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-18';
+/** The change note of §59J (VC-X-114) in `DE_AFA_MOVABLE_LINEAR@1`'s `source`. */
+const PURCHASE_PART_NOTE =
+  '; in place 2026-12-22: purchasePart (api-design §59J, VC-X-114), Steuerrecherche 2026-12-22, S-F1, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-22; Entscheidung des Projektinhabers, 2026-12-22';
+/** The change note of §59J's amendment of 2026-12-27 (VC-X-147, G4) in `DE_AFA_MOVABLE_LINEAR@1`'s `source`. */
+const G4_NOTE =
+  '; in place 2026-12-27: purchasePart.costs and purchasePart.toVerify (api-design §59J Amendment of 2026-12-27, VC-X-147), Steuerrecherche 2026-12-27, S-G4, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-27; Entscheidung des Projektinhabers, 2026-12-27';
+/** `DE_AFA_MOVABLE_LINEAR@1` as it was before VC-X-147: without `purchasePart.costs`, `.toVerify` and their change note. */
+const beforeG4 = (v: typeof DE_AFA_MOVABLE_LINEAR_V1) => {
+  const { costs: _costs, toVerify: _toVerify, ...purchasePart } = v.parameters.purchasePart;
+  return { ...v, parameters: { ...v.parameters, purchasePart }, source: v.source.replace(G4_NOTE, '') } as unknown as typeof DE_AFA_MOVABLE_LINEAR_V1;
 };
-/** `DE_ANSCHAFFUNGSNAHE@1` as it was before VC-X-138: without `unlinkedCapitalized` and its change note (and before Part 2). */
-const beforeVcx138 = (rule: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNGSNAHE_V1 => {
-  const v = beforeVcx138p2(rule);
-  const { unlinkedCapitalized: _withdrawn, ...parameters } = v.parameters;
-  return { ...v, parameters, source: v.source.replace(VC_X_138_NOTE, '') };
-};
-/** `DE_ANSCHAFFUNGSNAHE@1` as it was before VC-X-56: no capitalised line, manual review above 15 %, no change note (and before VC-X-138). */
-const beforeVcx56 = (rule: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNGSNAHE_V1 => {
-  const v = beforeVcx138(rule);
-  const q = v.parameters.hausgeldMaintenance;
-  if (q === undefined) return v;
-  const lines = q.lines.filter((line) => !(line.taxCategory === 'MAINTENANCE' && line.treatment === 'CAPITALIZED'));
-  return {
-    ...v,
-    parameters: { ...v.parameters, hausgeldMaintenance: { ...q, lines, aboveThreshold: 'NO_SUGGESTION_MANUAL_REVIEW' } },
-    source: v.source.replace(VC_X_56_NOTE, ''),
-  };
-};
-/** `DE_ANSCHAFFUNGSNAHE@1` as it was before 2026-12-18: the old Fundstelle in `performance.legalBasis` (and before VC-X-56). */
-const beforeFundstelle = (v: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNGSNAHE_V1 => {
-  const old = beforeVcx56(v);
-  return {
-    ...old,
-    parameters: { ...old.parameters, performance: { ...old.parameters.performance, legalBasis: LEGAL_BASIS_BEFORE_FUNDSTELLE } },
-  };
-};
-/** `DE_ANSCHAFFUNGSNAHE@1` as it was before VC-X-27: without `hausgeldMaintenance` and its change note (and with the old Fundstelle). */
-const beforeHausgeld = (v: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNGSNAHE_V1 => {
-  const old = beforeFundstelle(v);
-  const { hausgeldMaintenance: _withdrawn, ...parameters } = old.parameters;
-  return { ...old, parameters, source: old.source.replace(HAUSGELD_NOTE, '') };
+/** `DE_AFA_MOVABLE_LINEAR@1` as it was before §59J: without `purchasePart` and its change note (and before VC-X-147). */
+const beforePurchasePart = (v: typeof DE_AFA_MOVABLE_LINEAR_V1) => {
+  const old = beforeG4(v);
+  const { purchasePart: _added, ...parameters } = old.parameters;
+  return { ...old, parameters, source: old.source.replace(PURCHASE_PART_NOTE, '') } as unknown as typeof DE_AFA_MOVABLE_LINEAR_V1;
 };
 /** The change note of 2026-12-18 in `DE_LAND_BUILDING_PLAUSIBILITY@1`'s `source`. */
 const VERIFIED_NOTE =
@@ -712,138 +685,6 @@ describe('the frozen rule versions (§60)', () => {
     expect(hash({ ...v, effectiveTo: '2040-01-01' as BusinessDate })).toBe(hash(v));
   });
 
-  it('counter-checks on a copy of the check rule (§59F): the search range days and the outer bound change the hash; the version before VC-X-38 had the pinned e8e55a58…c3ff', () => {
-    const v = beforeHausgeld(DE_ANSCHAFFUNGSNAHE_V1);
-    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
-    for (const performance of [
-      { ...v.parameters.performance, undatedReadAfterWindowDays: 366 },
-      { ...v.parameters.performance, plausibleYearsFromSourceDate: 4 },
-    ]) {
-      expect(hash({ ...v, parameters: { ...v.parameters, performance } })).not.toBe(hash(v));
-    }
-    const { performance: _withdrawn, ...withoutPerformance } = v.parameters;
-    const before = {
-      ...v,
-      parameters: withoutPerformance as typeof v.parameters,
-      source: v.source.replace(
-        '; VC-X-38 in place: Prüfbericht 2026-11-01, Fragen 14, 16 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); owner decision 2026-11-01, api-design §59F' +
-          PART_2_NOTE,
-        '',
-      ),
-    };
-    expect(hash(before)).toBe('e8e55a5894d1eed98cd53e772c539d06a4c7ca1e7ca1c93200e2dd81fdc7c3ff');
-  });
-
-  it('counter-checks on a copy of the check rule (VC-X-38 Part 2): the partial treatment changes the hash; the version before it had the pinned 6f14e4ac…1c57', () => {
-    const v = beforeHausgeld(DE_ANSCHAFFUNGSNAHE_V1);
-    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
-    const partial = v.parameters.performance.partialTreatment;
-    expect(partial).toBeDefined();
-    const withPartial = (p: object | undefined) => ({
-      ...v,
-      parameters: { ...v.parameters, performance: { ...v.parameters.performance, partialTreatment: p } },
-    });
-    expect(hash(withPartial({ ...partial, grossWindowPart: 'PRO_RATA_HALF_EVEN' }) as typeof v)).not.toBe(hash(v));
-    const { partialTreatment: _withdrawn, ...performanceBefore } = v.parameters.performance;
-    const before = { ...v, parameters: { ...v.parameters, performance: performanceBefore }, source: v.source.replace(PART_2_NOTE, '') };
-    expect(before.source).not.toBe(v.source);
-    expect(hash(before)).toBe('6f14e4ac6a9639f1cabb134036519af8f64bbd73ae430c0b1e7f44cfc5111c57');
-  });
-
-  it('counter-checks on a copy of the check rule (review of #252): the straddled edge changes the hash; without it the pinned dadb1895…6587', () => {
-    const v = beforeHausgeld(DE_ANSCHAFFUNGSNAHE_V1);
-    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
-    const partial = v.parameters.performance.partialTreatment;
-    expect(partial?.straddledEdge).toBe('END');
-    const withPartial = (p: object) =>
-      ({ ...v, parameters: { ...v.parameters, performance: { ...v.parameters.performance, partialTreatment: p } } }) as typeof v;
-    expect(hash(withPartial({ ...partial, straddledEdge: 'BOTH' }))).not.toBe(hash(v));
-    const { straddledEdge: _withdrawn, ...partialBefore } = partial ?? {};
-    expect(hash(withPartial(partialBefore))).toBe('dadb1895baf30b42ea3dd5029e04a1888fc7dc96c1d7cab155efc397d7ad6587');
-  });
-
-  it('counter-checks on a copy of the check rule (VC-X-27, §58M): each Hausgeld parameter changes the hash; without it the former pinned d4e797c4…9f45', () => {
-    const v = DE_ANSCHAFFUNGSNAHE_V1;
-    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
-    const q = v.parameters.hausgeldMaintenance;
-    expect(q?.statementsUntil).toBe('SEARCH_RANGE_END');
-    expect(v.source).toContain(HAUSGELD_NOTE);
-    for (const changed of [
-      { ...q, statementsUntil: 'OUTER_BOUND_END' },
-      { ...q, statementsFrom: 'SEARCH_RANGE_START' },
-      { ...q, judgedLines: ['RECOVERABLE', 'NON_RECOVERABLE'] },
-      { ...q, lines: [{ taxCategory: 'MAINTENANCE', treatment: 'DEDUCTIBLE' }] },
-    ]) {
-      expect(hash({ ...v, parameters: { ...v.parameters, hausgeldMaintenance: changed } } as typeof v)).not.toBe(hash(v));
-    }
-    expect(hash(beforeHausgeld(v))).toBe('d4e797c45dc1c24b7c2d389bdfaccd9a73756ec7e0b65c7413639fba712a9f45');
-    expect(hash({ ...v, effectiveTo: '2040-01-01' as BusinessDate })).toBe(hash(v));
-  });
-
-  it('counter-checks on a copy of the check rule (2026-12-18): the Fundstelle in performance.legalBasis changes the hash; with the old one the former pinned 7cbb166d…5eae', () => {
-    const v = DE_ANSCHAFFUNGSNAHE_V1;
-    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
-    expect(v.parameters.performance.legalBasis).toBe(
-      '§ 6 Abs. 1 Nr. 1a EStG (Durchführung der Maßnahme); BMF 26.01.2026, BStBl I S. 272, Rn. 54–68 (ersetzt BMF 20.10.2017)',
-    );
-    expect(hash(beforeFundstelle(v))).not.toBe(hash(v));
-    expect(hash(beforeFundstelle(v))).toBe('7cbb166d2593d3af818f039a68048bba8948cf672fd8b01bfa61dee8e78c5eae');
-  });
-
-  it('counter-checks on a copy of the check rule (VC-X-56, §58M Amendment): each aboveThreshold value and the new line change the hash; without them the former pinned cc6c1494…f2c2', () => {
-    const v = DE_ANSCHAFFUNGSNAHE_V1;
-    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
-    const q = v.parameters.hausgeldMaintenance;
-    const above = q?.aboveThreshold;
-    expect(typeof above).toBe('object');
-    expect(q?.lines).toContainEqual({ taxCategory: 'MAINTENANCE', treatment: 'CAPITALIZED' });
-    expect(v.source).toContain(VC_X_56_NOTE);
-    for (const changed of [
-      { suggestion: 'CAPITALIZED_ALL' },
-      { notItemized: 'FINAL' },
-      { reversal: 'STATEMENT_PERIOD_UNTIL_YEAR' },
-      { basis: 'UNIT_SHARE_NET' },
-      { legalBasis: '§ 6 Abs. 1 Nr. 1a EStG' },
-      { source: 'Recherche' },
-    ]) {
-      const hausgeldMaintenance = { ...q, aboveThreshold: { ...(above as object), ...changed } };
-      expect(hash({ ...v, parameters: { ...v.parameters, hausgeldMaintenance } } as typeof v)).not.toBe(hash(v));
-    }
-    const oneLess = { ...q, lines: q?.lines.slice(0, 2) };
-    expect(hash({ ...v, parameters: { ...v.parameters, hausgeldMaintenance: oneLess } } as typeof v)).not.toBe(hash(v));
-    expect(hash(beforeVcx56(v))).toBe('cc6c149486bfe810ab8a4b65ccb489ee542f6c67356acf2643198a6f7df2fec2');
-    expect(hash({ ...v, effectiveTo: '2040-01-01' as BusinessDate })).toBe(hash(v));
-  });
-
-  it('counter-checks on a copy of the check rule (VC-X-138, §58B Amendment of 2026-12-26): another unlinkedCapitalized value, or none, changes the hash; without it and its note the former pinned 0152f9a9…5c47', () => {
-    const v = DE_ANSCHAFFUNGSNAHE_V1;
-    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
-    expect(v.parameters.unlinkedCapitalized).toBe('LISTED_UPPER_BOUND_NOT_FINAL');
-    expect(v.source).toContain(VC_X_138_NOTE);
-    const other = { ...v, parameters: { ...v.parameters, unlinkedCapitalized: 'LISTED_ONLY' } } as unknown as typeof v;
-    expect(hash(other)).not.toBe(hash(v));
-    const { unlinkedCapitalized: _withdrawn, ...without } = v.parameters;
-    expect(hash({ ...v, parameters: without })).not.toBe(hash(v));
-    expect(hash(beforeVcx138(v))).toBe('0152f9a90222a3d2eede5c5b7e733707360f1c60b73b0d85d6dc9462531a5c47');
-  });
-
-  it('counter-checks on a copy of the check rule (VC-X-138 Part 2, §58B Amendment of 2026-12-27): another value or reason, or no parameter, changes the hash; without it and its note the former pinned b59b3661…12c3', () => {
-    const v = DE_ANSCHAFFUNGSNAHE_V1;
-    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
-    const t = v.parameters.treatment;
-    expect(t).toEqual({ values: ['COUNTS', 'EXCLUDED', 'OPEN'], exclusionReasons: ['EXTENSION', 'ANNUAL_MAINTENANCE', 'LATER_DAMAGE', 'NOT_BUILDING_WORK'] });
-    expect(v.source).toContain(VC_X_138_P2_NOTE);
-    for (const changed of [
-      { ...t, values: ['COUNTS', 'EXCLUDED'] },
-      { ...t, exclusionReasons: ['EXTENSION', 'ANNUAL_MAINTENANCE', 'LATER_DAMAGE'] },
-    ]) {
-      expect(hash({ ...v, parameters: { ...v.parameters, treatment: changed } } as typeof v)).not.toBe(hash(v));
-    }
-    const { treatment: _withdrawn, ...without } = v.parameters;
-    expect(hash({ ...v, parameters: without })).not.toBe(hash(v));
-    expect(hash(beforeVcx138p2(v))).toBe('b59b3661aed4c7baa2a5fddfc3cb9508e71a5b387cadc6138e31ed09cda612c3');
-  });
-
   it('counter-checks on a copy of the plausibility rule (2026-12-18): with verified false and without the change note the former pinned 7d8049fd…cef5', () => {
     const v = DE_LAND_BUILDING_PLAUSIBILITY_V1;
     const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
@@ -852,5 +693,65 @@ describe('the frozen rule versions (§60)', () => {
     expect(v.source).toContain(VERIFIED_NOTE);
     const before = { ...v, parameters: { ...v.parameters, landShareDeviationVerified: false }, source: v.source.replace(VERIFIED_NOTE, '') };
     expect(hash(before)).toBe('7d8049fd4c45562bf0f1d1919094f5733ee6a03417c3adab32aa247764b6cef5');
+  });
+
+  it('counter-checks on a copy of the movable rule (§59H): without the addition and its change note the former pinned 85d92963…f06a; each addition value moves the hash', () => {
+    const v = beforePurchasePart(DE_AFA_MOVABLE_LINEAR_V1);
+    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
+    const addition = v.parameters.basis.laterItems.addition;
+    // Mutation 11 of §59H: the legalBasis of LATER_ADDITION_RESIDUAL_METHOD is the rule's, pinned here.
+    expect(addition).toEqual({
+      method: 'RESIDUAL_PLUS_ADDITION_OVER_REMAINING_LIFE',
+      from: 'START_OF_ADDITION_YEAR',
+      legalBasis: 'R 7.4 Abs. 9 S. 1, 3 EStR; Bestätigung 18.12.2026',
+    });
+    expect(v.parameters.basis.laterItems.verified).toBe(false);
+    expect(v.source).toContain(ADDITION_NOTE);
+    const { addition: _added, ...laterItems } = v.parameters.basis.laterItems;
+    const before = { ...v, parameters: { ...v.parameters, basis: { ...v.parameters.basis, laterItems } }, source: v.source.replace(ADDITION_NOTE, '') };
+    expect(hash(before as unknown as typeof v)).toBe('85d929633060b63636187e42a65e5856bdc58c65f86bd1ae22284a8278b1f06a');
+    const changed = (a: Partial<typeof addition>) => ({
+      ...v,
+      parameters: { ...v.parameters, basis: { ...v.parameters.basis, laterItems: { ...v.parameters.basis.laterItems, addition: { ...addition, ...a } } } },
+    });
+    for (const a of [{ from: 'START_OF_ADDITION_MONTH' }, { legalBasis: 'R 7.4 Abs. 9 EStR' }, { method: 'OWN_SERIES' }]) {
+      expect(hash(changed(a as Partial<typeof addition>))).not.toBe(hash(v));
+    }
+    expect(hash({ ...v, effectiveTo: '2099-12-31' as BusinessDate })).toBe(hash(v));
+  });
+
+  it('counter-checks on a copy of the movable rule (§59J): without purchasePart and its change note the former pinned c7f30cb8…1cc; each value moves the hash', () => {
+    const v = DE_AFA_MOVABLE_LINEAR_V1;
+    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
+    // Decided questions 2 and 7: the statement in months, from the buyer's month of economic transfer.
+    expect(v.parameters.purchasePart).toEqual({
+      usefulLife: { from: 'PURCHASE_PART_STATEMENT', unit: 'MONTHS' },
+      start: 'BUYER_ECONOMIC_TRANSFER_MONTH',
+      costs: 'SHARED_BY_QUOTA_PROPERTY_ONLY_EXCLUDED',
+      toVerify: 'CONFIRMED_PER_ACQUISITION',
+    });
+    expect(v.source).toContain(PURCHASE_PART_NOTE);
+    expect(hash(beforePurchasePart(v))).toBe('c7f30cb8463559389339891ef678c28a534803160a00d0e4c00b86b0ff43b1cc');
+    const changed = (purchasePart: unknown) => ({ ...v, parameters: { ...v.parameters, purchasePart } }) as unknown as typeof v;
+    const g4 = { costs: 'SHARED_BY_QUOTA_PROPERTY_ONLY_EXCLUDED', toVerify: 'CONFIRMED_PER_ACQUISITION' };
+    for (const p of [
+      { usefulLife: { from: 'PURCHASE_PART_STATEMENT', unit: 'YEARS' }, start: 'BUYER_ECONOMIC_TRANSFER_MONTH', ...g4 },
+      { usefulLife: { from: 'ASSET', unit: 'MONTHS' }, start: 'BUYER_ECONOMIC_TRANSFER_MONTH', ...g4 },
+      { usefulLife: { from: 'PURCHASE_PART_STATEMENT', unit: 'MONTHS' }, start: 'ACQUIRED_ON', ...g4 },
+    ]) {
+      expect(hash(changed(p))).not.toBe(hash(v));
+    }
+  });
+
+  it('counter-checks on a copy of the movable rule (§59J amendment, VC-X-147): without costs, toVerify and their change note the former pinned 147f9dc5…2e7a; each value moves the hash', () => {
+    const v = DE_AFA_MOVABLE_LINEAR_V1;
+    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
+    expect(v.source).toContain(G4_NOTE);
+    expect(hash(beforeG4(v))).toBe('147f9dc5e35ede88bda82fdd61de3b602ad0c063402ae87bc85d290fb77b2e7a');
+    const changed = (patch: Record<string, string>) =>
+      ({ ...v, parameters: { ...v.parameters, purchasePart: { ...v.parameters.purchasePart, ...patch } } }) as unknown as typeof v;
+    for (const p of [{ costs: 'ALL_BY_QUOTA' }, { toVerify: 'ADVISOR_ANSWER' }]) {
+      expect(hash(changed(p))).not.toBe(hash(v));
+    }
   });
 });

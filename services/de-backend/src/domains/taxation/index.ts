@@ -48,9 +48,10 @@ export { DE_WEG_SPENDING_V1, WEG_SPENDING } from './rules/de-weg-spending.js';
 export type { WegSpendingParameters } from './rules/de-weg-spending.js';
 export { DE_82B_DISTRIBUTION_V1, DISTRIBUTION_82B, SHARE_REDUCTION_NOTE } from './rules/de-82b-distribution.js';
 export type { Distribution82bParameters } from './rules/de-82b-distribution.js';
-export { ANSCHAFFUNGSNAHE, DE_ANSCHAFFUNGSNAHE_V1 } from './rules/de-anschaffungsnahe.js';
+export { ANSCHAFFUNGSNAHE, BEFORE_TRANSFER_CATEGORIES, DE_ANSCHAFFUNGSNAHE_V1 } from './rules/de-anschaffungsnahe.js';
 export type {
   AnschaffungsnaheParameters,
+  BeforeTransferCategory,
   HausgeldMaintenanceParameters,
   PartialTreatmentParameters,
   PerformanceParameters,

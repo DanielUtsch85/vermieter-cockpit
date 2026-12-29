@@ -149,6 +149,34 @@ export async function acquisitionFactsOf(trx: Transaction<Database>, mreRealmId:
     : { id: row.id, propertyReferenceId: row.property_reference_id, status: row.status, transferDate: row.transfer_date as BusinessDate | null };
 }
 
+/**
+ * VC-X-156 (decided code question 1): the confirmed Acquisitions of a PropertyReference, for a `DEDUCTIBLE` split without
+ * the link; read only when such a split is asked for (`[]` otherwise, and without a PropertyReference).
+ */
+export async function confirmedAcquisitionsOf(
+  trx: Transaction<Database>,
+  mreRealmId: string,
+  propertyReferenceId: string | null,
+  request: { readonly partialTreatment?: boolean; readonly treatment: string | null; readonly anschaffungsnaheAcquisitionId?: string | null },
+): Promise<readonly AcquisitionFacts[]> {
+  if (propertyReferenceId === null || request.partialTreatment !== true || request.treatment !== 'DEDUCTIBLE') return [];
+  if ((request.anschaffungsnaheAcquisitionId ?? null) !== null) return [];
+  const rows = await trx
+    .selectFrom('acquisition')
+    .select(['id', 'property_reference_id', 'status', sql<string | null>`to_char(economic_transfer_date, 'YYYY-MM-DD')`.as('transfer_date')])
+    .where('mre_realm_id', '=', mreRealmId)
+    .where('property_reference_id', '=', propertyReferenceId)
+    .where('status', '=', 'CONFIRMED')
+    .orderBy('id')
+    .execute();
+  return rows.map((row) => ({
+    id: row.id,
+    propertyReferenceId: row.property_reference_id,
+    status: row.status,
+    transferDate: row.transfer_date as BusinessDate | null,
+  }));
+}
+
 export function toRead(row: FactsRow): SplitRead {
   return {
     facts: {

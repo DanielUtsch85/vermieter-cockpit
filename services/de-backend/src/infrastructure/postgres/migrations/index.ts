@@ -94,6 +94,7 @@ import * as m0092 from './0092_purchase_part_confirmation.js';
 import * as m0093 from './0093_anschaffungsnahe_treatment.js';
 import * as m0094 from './0094_distribution_82b_partial_sale_acknowledgement.js';
 import * as m0095 from './0095_shorter_life_switch_year_forecast.js';
+import * as m0096 from './0096_treatment_part_before_transfer.js';
 import * as m0097 from './0097_shorter_life_declared_afa_from_start.js';
 
 /**
@@ -198,5 +199,6 @@ export const migrations: Record<string, Migration> = {
   '0093_anschaffungsnahe_treatment': m0093,
   '0094_distribution_82b_partial_sale_acknowledgement': m0094,
   '0095_shorter_life_switch_year_forecast': m0095,
+  '0096_treatment_part_before_transfer': m0096,
   '0097_shorter_life_declared_afa_from_start': m0097,
 };

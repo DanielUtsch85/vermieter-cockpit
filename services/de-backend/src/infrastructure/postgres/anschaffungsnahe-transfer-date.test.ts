@@ -76,7 +76,13 @@ describe.skipIf(databaseUrl === undefined)('the anschaffungsnahe check without e
   };
   const step = async (name: 'up' | 'down') => {
     const migration = migrations['0066_anschaffungsnahe_transfer_date'] as { up: (db: never) => Promise<void>; down: (db: never) => Promise<void> };
-    await withMigrationLock(() => migration[name](createDatabase(ctx.pool) as never));
+    // 0096 (VC-X-156) replaces 0066's guard: its own down first (no split at the transfer date here), up again after.
+    const before = migrations['0096_treatment_part_before_transfer'] as typeof migration;
+    await withMigrationLock(async () => {
+      if (name === 'down') await before.down(createDatabase(ctx.pool) as never);
+      await migration[name](createDatabase(ctx.pool) as never);
+      if (name === 'up') await before.up(createDatabase(ctx.pool) as never);
+    });
   };
   const rowCounts = async () =>
     (
