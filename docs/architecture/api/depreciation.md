@@ -15,6 +15,7 @@ Part of the API design, split out of [`api-design.md`](../api-design.md) (Etappe
 | [§59H](#59h-a-later-addition-to-an-einbauküche-residual-value-plus-addition-over-the-remaining-life-vc-x-101-implemented-migration-0081) | A Later Addition to an Einbauküche: Residual Value plus Addition over the Remaining Life (VC-X-101, implemented: migration 0081) |
 | [§59I](#59i-the-switch-to-a-shorter-useful-life-at-the-stichtag-not-before-the-first-open-year-vc-x-102-implemented-migration-0080) | The Switch to a Shorter Useful Life at the Stichtag, Not Before the First Open Year (VC-X-102, implemented: migration 0080) |
 | [§59J](#59j-a-purchase-price-share-for-a-movable-asset-at-acquisition-vc-x-114-implemented-migration-0086) | A Purchase-Price Share for a Movable Asset at Acquisition (VC-X-114, implemented: migration 0086) |
+| [§59K](#59k-an-entry-with-evidence-from-the-start-entered-after-earlier-years-are-closed-vc-x-160-decided-migration-at-implementation) | An Entry with Evidence from the Start, Entered after Earlier Years Are Closed (VC-X-160, decided: migration at implementation) |
 | [§60](#60-recorded-depreciation-schedule-versions-vc-8-04-implemented-migration-0052-recording-disabled-by-default) | Recorded Depreciation Schedule Versions (VC-8-04, implemented: migration 0052; recording disabled by default) |
 | [§60A](#60a-release-stages-for-recording-vc-x-45-decided) | Release Stages for Recording (VC-X-45, decided) |
 | [§60B](#60b-recorded-versions-with-a-purchase-part-vc-x-119-implemented-migration-0087) | Recorded Versions with a Purchase Part (VC-X-119, implemented: migration 0087) |
@@ -1051,7 +1052,7 @@ The question it answers is H5 of `beratungsfragen-afa-2026-12-28` (a: the thresh
 - **Stay (code):** the flag itself, its two raising sites (`purchase-component.ts`, `item-component.ts`), `isRateVerified` and both booleans of `verified`. They remain the mechanism for a version whose rates or thresholds are not confirmed (a future version, and the test registries that set a boolean to `false`). Removing the parameter would move the `@1` and `@2` pins for no figure (the same reasoning as `shareReduction.verified`, Entscheidung des Projektinhabers, 2026-12-21, question 4).
 - **Not touched:** `HISTORICAL_RULE_NOT_SUPPORTED` (a start or contract before 2006-01-01, not computable in any year); `USEFUL_LIFE_NOT_SHORTER`, `USEFUL_LIFE_START_TO_VERIFY` and the reasons of §59G/§59I. H5 does not confirm a case: **the evidence of each case and the AfA actually declared stay with the release of each entry (H1)**, i.e. §59I's `lateEvidenceRelease` (`ADVISOR_CONFIRMED`, the entry's document reference, the release note, `declaredAfa: PER_OWNER_THROUGH_YEAR_BEFORE`) and its written statement for stage 3 (point 1 of the decision, H1c).
 
-**The control case of H5c („nur 2 % abgezogen“):** an owner who declared 2 % for 2015–2022 although the evidence gives 1/30 is not corrected by DE. The declared AfA through the year before the first open year is entered with the release; where it differs from DE's figure, the year is `NOT_COMPUTABLE` with `DECLARED_AFA_DIFFERS` (§59G `declaredAfaDiffers`, §59I). The code PR adds no branch for it, only a test that shows it. **Corrected to the actual behaviour (Entscheidung des Projektinhabers, 2026-12-29, "As implemented" 6):** with the late evidence, 2 % declared for 2015–2022 is exactly DE's band amounts, so nothing differs and no `DECLARED_AFA_DIFFERS` arises; the residual 152,100.00 is spread from 2023 over the remaining useful life (the way of H1 that the Kanzlei names). `DECLARED_AFA_DIFFERS` arises only where the declaration differs from DE's closed years. An entry with the evidence from the start that is entered after earlier years are closed is a separate item (VC-X-160).
+**The control case of H5c („nur 2 % abgezogen“):** an owner who declared 2 % for 2015–2022 although the evidence gives 1/30 is not corrected by DE. The declared AfA through the year before the first open year is entered with the release; where it differs from DE's figure, the year is `NOT_COMPUTABLE` with `DECLARED_AFA_DIFFERS` (§59G `declaredAfaDiffers`, §59I). The code PR adds no branch for it, only a test that shows it. **Corrected to the actual behaviour (Entscheidung des Projektinhabers, 2026-12-29, "As implemented" 6):** with the late evidence, 2 % declared for 2015–2022 is exactly DE's band amounts, so nothing differs and no `DECLARED_AFA_DIFFERS` arises; the residual 152,100.00 is spread from 2023 over the remaining useful life (the way of H1 that the Kanzlei names). `DECLARED_AFA_DIFFERS` arises only where the declaration differs from DE's closed years. An entry with the evidence from the start that is entered after earlier years are closed is a separate item (VC-X-160, specified in §59K).
 
 **Edge cases:**
 
@@ -3713,7 +3714,7 @@ The owner in chat on 2026-12-19:
 
 # 59I. The Switch to a Shorter Useful Life at the Stichtag, Not Before the First Open Year (VC-X-102, implemented: migration 0080)
 
-**Amended by VC-X-155: specified 2026-12-28, decided 2026-12-29** (a read-only entry sheet per late entry; "Amendment: a read-only entry sheet per late entry" at the end of this section). **Amended by VC-X-150: specified and decided 2026-12-28** (the yearly amount of the residual spread fixed per year with the remainder in the last year; Entscheidung des Projektinhabers, 2026-12-28, Punkt 3; "Amendment: the yearly amount of the residual spread" at the end of this section). **Amended by VC-X-111: specified and decided 2026-12-20, implemented (migration 0084)** (open questions 1–6 decided by the owner, all as proposed; the release confirms the three values `S`, `R_i` and `L`; "Amendment: the release confirms the three values" at the end of this section, with its "As implemented (VC-X-111)"). **Status:** specified and decided (VC-X-102; Entscheidung des Projektinhabers, 2026-12-15: all seven open questions as proposed, with two additions to 1 and 6; "Decided" at the end of this section); **implemented (VC-X-102, migration 0080; deviations in "As implemented (VC-X-102)" at the end of this section)**. It re-presents §59G open question 2 as the owner asked on 2026-12-15 (below) and replaces the January rule of §59G "The reading" case 2 and of "As implemented (VC-X-41 Part 2)" 1 and 2. **Stage 3 stays locked** („Stufe 3 bleibt gesperrt“): a late evidence stays a stage-3 criterion (§60A), and nothing here enables recording (`DEPRECIATION_RECORDING_ENABLED` stays `false`, §60) or ticks the release protocol (`docs/development/freigabe-afa-erfassung.md`). **Migration 0080:** `first_open_year` on the shorter-life entry, `shorter_life_first_open_year` and `shorter_life_evidence_date` on the stored version component, and 0061's guard relaxed for a late document ("As implemented (VC-X-102)" 6, 8, 9).
+**Amended by VC-X-160: specified and decided 2026-12-29** (an entry with evidence from the start, entered after earlier years are closed, needs the first open year and, when earlier years are closed, the declared AfA per owner; §59K). **Amended by VC-X-155: specified 2026-12-28, decided 2026-12-29** (a read-only entry sheet per late entry; "Amendment: a read-only entry sheet per late entry" at the end of this section). **Amended by VC-X-150: specified and decided 2026-12-28** (the yearly amount of the residual spread fixed per year with the remainder in the last year; Entscheidung des Projektinhabers, 2026-12-28, Punkt 3; "Amendment: the yearly amount of the residual spread" at the end of this section). **Amended by VC-X-111: specified and decided 2026-12-20, implemented (migration 0084)** (open questions 1–6 decided by the owner, all as proposed; the release confirms the three values `S`, `R_i` and `L`; "Amendment: the release confirms the three values" at the end of this section, with its "As implemented (VC-X-111)"). **Status:** specified and decided (VC-X-102; Entscheidung des Projektinhabers, 2026-12-15: all seven open questions as proposed, with two additions to 1 and 6; "Decided" at the end of this section); **implemented (VC-X-102, migration 0080; deviations in "As implemented (VC-X-102)" at the end of this section)**. It re-presents §59G open question 2 as the owner asked on 2026-12-15 (below) and replaces the January rule of §59G "The reading" case 2 and of "As implemented (VC-X-41 Part 2)" 1 and 2. **Stage 3 stays locked** („Stufe 3 bleibt gesperrt“): a late evidence stays a stage-3 criterion (§60A), and nothing here enables recording (`DEPRECIATION_RECORDING_ENABLED` stays `false`, §60) or ticks the release protocol (`docs/development/freigabe-afa-erfassung.md`). **Migration 0080:** `first_open_year` on the shorter-life entry, `shorter_life_first_open_year` and `shorter_life_evidence_date` on the stored version component, and 0061's guard relaxed for a late document ("As implemented (VC-X-102)" 6, 8, 9).
 
 **What it amends:** §59G "The reading" case 2 (the switch month `S` and the last month `L`), §59G "Part 2" (the residual value per owner, the declared AfA's year, the later costs' `S`), §59G "Reasons, flags and the response" (one release item, one reason), the parameter `shorterUsefulLife.evidenceYearCounts` and `lateEvidenceRelease` of `DE_AFA_BUILDING_LINEAR@1` and `@2`, and §59 (one field of the entry).
 
@@ -4765,6 +4766,160 @@ Paths relative to `services/de-backend/src/`. Productive AfA recording stays **d
 - e. **The unclassified bounds** (§59D): an unclassified cost counts as `PROPERTY_ONLY` for the building's upper bound and as `SHARED` for a part's, so each upper bound is the largest the cost can make it.
 - f. **`CURRENT_ALLOCATION_CHANGED`** has an error of its own (`PurchasePartAllocationChangedError`) so the answer names `allocationId` and the current one.
 - g. **The error-answers record** of VC-X-65 (`error-answers-golden/before-vc-x-65.json`) was written again for the classification route only: its walk now ends with `400 movablePartShare REQUIRED`; the other routes are unchanged. `schema-fields-before-vc-x-66.json` and `express-behaviour-golden/before-vc-x-66.json` likewise for that route only. The `/tax-rules` answer of `query-parameters-golden/before-vc-x-61.json` carries the rule changed in place (its only change).
+
+---
+
+# 59K. An Entry with Evidence from the Start, Entered after Earlier Years Are Closed (VC-X-160, decided: migration at implementation)
+
+**Status:** **decided** (VC-X-160; spec PR, documents only; Entscheidung des Projektinhabers, 2026-12-29: open questions 1, 2 and 4–7 as proposed, 3 differs, 8 the alternative; below, "Decided"). The owner decided the item and its direction on 2026-12-29 (below, verbatim). The rule and the edge cases below are written as decided. The code PR changes amounts and a rule in place; its start go is the decision of 2026-12-29 („Fragen an mich wie üblich“ answered), unless the owner says otherwise. A prerequisite of stage 3 (`docs/development/freigabe-afa-erfassung.md`, stage 3). `DEPRECIATION_RECORDING_ENABLED` stays `false`; the stages stay locked.
+
+**What it amends:** §59G "The reading" case 1 (`FROM_START`) and "The declared AfA of a late evidence"; §59I rule 1, rule 2 (when the first open year is needed) and rule 6 (the declared AfA); the parameters `lateDocument`/`lateEvidenceRelease` of `DE_AFA_BUILDING_LINEAR@1` and `@2` (in place, before the freeze point, with an explicit pin change); 0080's guard `depreciation_asset_useful_life_declared_afa` (a declared AfA on an entry whose Stichtag and document lie in its contract year); §59A "Amendment of 2026-12-28 (H5, VC-X-151)", "As implemented (VC-X-151)" 6, which names this item.
+
+**Unchanged guarantees:**
+- An entry whose first year is open (`firstOpenYear ≤ Y1`) is `FROM_START` exactly as today: `1/n` from the first month for `12·n` months, a user's `CONFIRMED` suffices, no declared AfA, the figures byte for byte.
+- A late Stichtag (`YE > Y1`) and a late document (year of `evidence.date` > `Y1`) follow §59I as implemented, with VC-X-111, VC-X-150 and VC-X-154; this section adds nothing to them.
+- `DECLARED_AFA_DIFFERS` stays a block (Entscheidung des Projektinhabers, 2026-12-28, Punkt 5); DE corrects neither the declared nor the computed amount and picks neither (§59G open question 11; P5 „nicht bauen“: DE derives no status per assessment year, the first open year stays a statement of the release).
+- The thresholds (§59G open question 4), evidence before the purchase, `SHORTER_USEFUL_LIFE_ENDED_BEFORE_OPEN_YEAR`, `FIRST_OPEN_YEAR_OUT_OF_RANGE`, separate assets (§59B, §59H, §59J), heir and `NOT_OWNED` parts, every money sum in integer cents, Realm isolation.
+
+### The decided basis (verbatim)
+
+The owner on 2026-12-29 (chat, decision on #698, VC-X-151):
+
+> Eigene Spec (neue VC-X-Nummer, P2): Ein Eintrag mit Nachweis von Anfang an (Gutachten mit Stichtag im ersten Jahr), der erst eingetragen wird, wenn frühere Jahre abgeschlossen sind, rechnet heute rückwirkend 1/30 ab 2015 und liest keine erklärte AfA. Die Spec soll für diesen Fall die erklärte AfA je Eigentümer bis zum letzten abgeschlossenen Jahr verlangen und vergleichen, wie §59G Teil 2 für den späten Nachweis (DECLARED_AFA_DIFFERS als Sperre bei Abweichung); Umstellung ab dem ersten offenen Jahr mit fortgeschriebenem Rest. Voraussetzung von Stufe 3; Fragen an mich wie üblich.
+
+The earlier decision it continues (Entscheidung des Projektinhabers, 2026-12-28, Punkt 9, H5): „Der Nachweis je Fall und die tatsächliche AfA-Historie bleiben Sache der Freigabe je Eintrag (H1); der Kontrollfall aus H5c (nur 2 % abgezogen) läuft über DECLARED_AFA_DIFFERS.“ The way the Kanzlei names (H1) and the confirmation of the H5 thresholds are research and an oral confirmation to a document with its checksum (§59A, "Amendment of 2026-12-28"); this section presents no reading as confirmed.
+
+### As the code stands (main `432cfc7`)
+
+Paths relative to `services/de-backend/src/`.
+
+- `domains/depreciation/shorter-life.ts`, `switchPlanOf`: the first open year is needed only for a late Stichtag (`late`, `YE > Y1`) or, under `lateDocument: FIRST_YEAR_BY_DOCUMENT_DATE`, a document dated after the first year (`needsOpenYear = switchNotBefore === 'FIRST_OPEN_YEAR' && (late || lateDocument)`). For an entry whose Stichtag and document both lie in or before the first year, `open` is `null` even if the entry states a `firstOpenYear`: the plan is `FROM_START`, and a stated first open year is not read.
+- `shorterLifeCaseOf`: `FROM_START` returns before `releaseMissing`; neither `ADVISOR_CONFIRMED`, the evidence, the release note, the declared AfA nor the confirmed values (VC-X-111) are asked for.
+- `declaredAfaOf` (`throughYear = year(S) − 1`) and `declaredAfaDiffers: 'NOT_COMPUTABLE'` (`rules/de-afa-building-linear.ts`, `COMMON.shorterUsefulLife`) are read only on the `FROM_EVIDENCE_YEAR` path.
+- Migration 0080, `depreciation_asset_useful_life_declared_afa()`: a declared AfA is refused on an entry whose Stichtag **and** document lie in or before its contract year („a declared AfA belongs only to an entry whose Stichtag or document lies after its contract year“); the command answers `422 DECLARED_AFA_NOT_APPLICABLE` (`domains/depreciation/shorter-life-entry.ts`, `api/error-answers/depreciation.ts`).
+- So the case of the decision: a report dated and valued in 2015, entered in 2026 when 2015–2022 are closed, runs `1/30` from 2015 through every closed year, reads no declared AfA and cannot even store one. This is what §59A "As implemented (VC-X-151)" 6 describes.
+
+### The rule (as decided)
+
+Let `F` be the component's first month, `Y1` its year, `YE` the Stichtag's year, `n` the remaining useful life, `O` the entry's first open year (§59I rule 1), and call an entry **from the start** when `YE ≤ Y1` and the year of `evidence.date` ≤ `Y1` (today's `FROM_START` without a late document).
+
+1. **The first open year for an entry from the start** (open question 1, decided as proposed): an entry from the start needs `firstOpenYear` as a late evidence does (§59I rule 2, widened). Without it, every year from `Y1` is not computable, reason `SHORTER_USEFUL_LIFE_RELEASE_MISSING` with `missing` naming `FIRST_OPEN_YEAR`.
+2. **`O ≤ Y1`** (the first year open): `FROM_START` as today, byte for byte (open question 4 as decided: „Ist das erste Jahr noch offen, bleibt die heutige Reihe.“); no declared AfA is asked for, and none is accepted (`422 DECLARED_AFA_NOT_APPLICABLE`, as today).
+3. **`O > Y1`** (earlier years closed): the case of this section, **from the start with closed years**.
+   - **The two permissible series** (open question 3, decided differently from the proposal, after the H5c control case, „In diesem Fall nach H1 vorgehen“): for each owner `i` DE derives two series through `O − 1`: the **`1/n` series from the start** (`1/n` from `F`, as the evidence from the start says) and the **band-rate series** (the statutory rate of the building's class from `F`, as for a late document with an early Stichtag, §59I edge case 4). Both are permissible declarations („beides ist zulässig erklärt worden“).
+   - **The declared AfA** (§59G open question 11, §59I rule 6): per owner, the cumulative AfA declared per the tax assessments through `O − 1`, with its evidence reference. DE checks, per owner and to the cent, whether it equals **either** `round(b_i · C1n_i(O − 1))` (the `1/n` series) **or** `round(b_i · Cband_i(O − 1))` (the band-rate series). Matching one of them: the closed years of that owner **show the declared AfA** (the yearly amounts of the series it matched, flagged as declared), each year carrying the informative flag `SHORTER_LIFE_YEAR_CLOSED` (§59I edge case 2, the same `details` and text), and the switch runs on the residual **`R_i = b_i − declaredAfa_i`**. Matching neither: that owner's years from `O` are not computable, `DECLARED_AFA_DIFFERS` (open, `details: { acquisitionId, throughYear, declaredAfa, computedAfa }`; `computedAfa` names the `1/n` series, and `details` gains `bandRateAfa` for the band-rate series), a block until the case is settled with the Kanzlei; the closed years then show the `1/n` series, flagged `SHORTER_LIFE_YEAR_CLOSED`. Missing: `SHORTER_USEFUL_LIFE_RELEASE_MISSING` naming `DECLARED_AFA`. Owners are checked independently: one owner may match the `1/n` series and another the band-rate series.
+   - **Reading of „Reihe“ (to be checked in review):** the stored `declaredAfa` is one cumulative amount per owner through `O − 1` (§59I rule 6); the decision's „erklärte Reihe … auf den Cent“ is read as this cumulative compared with each series' cumulative, and the yearly amounts shown for the closed years are those of the series it matched. Entering the declared AfA year by year would be a new field; the code PR does not add one unless the owner decides so.
+   - **The switch** (open question 4, decided as proposed): `S` = January of `O`; `R_i = b_i − declaredAfa_i` (the decision: „Der Rest zum ersten offenen Jahr ist Basis minus erklärte AfA.“); `L = F + 12·n − 1` (§59I rule 4, `B = F`), not moved by `S`; from `S` through `L` the residual spread as §59I with VC-X-150 (`FIXED_YEARLY_REMAINDER_IN_LAST_YEAR`); `S > L` is `SHORTER_USEFUL_LIFE_ENDED_BEFORE_OPEN_YEAR` (§59I edge case 5).
+   - **The release** (open question 2, decided as proposed): the release of a late evidence (§59G open question 10, 238-3; §59I rule 2; VC-X-111; VC-X-154 once merged): `ADVISOR_CONFIRMED`, the entry's own document reference, a release note, the first open year, the declared AfA per owner, the confirmed values `S`, `R_i`, `L`. Missing items name themselves in `SHORTER_USEFUL_LIFE_RELEASE_MISSING`, in today's order.
+   - **The threshold** stays `(max(YE, Y1) − Y1) + n = n` < `shorterThanYears` (§59G open question 4); `O` does not enter it.
+4. **The rule, in place** (open question 5, decided as proposed): `DE_AFA_BUILDING_LINEAR@1` and `@2` (identical, before the first enablement) gain one parameter, proposed `shorterUsefulLife.fromStartClosedYears: "LATE_EVIDENCE_RELEASE"` (other value `"NONE"`, today's behaviour, for a test registry); `source` names the decision of 2026-12-29. The pins move explicitly (the hash before is main's at implementation), with a counter-check.
+5. **The guard** (migration, next free number at implementation): 0080's `depreciation_asset_useful_life_declared_afa()` also accepts a declared AfA on an entry from the start whose `first_open_year` lies after its contract year; `422 DECLARED_AFA_NOT_APPLICABLE` widens the same way (a declared AfA on an entry from the start with `firstOpenYear` ≤ the first year, or without one, is still refused). `down` refuses while such a declared AfA exists, else restores 0080's function verbatim.
+
+### Edge cases (as decided)
+
+1. **The decision's example** (synthetic, as H5c): purchase 01.04.2015, building part 180,000.00, one owner, a report dated and valued 01.04.2015 with `n` = 30, `O` = 2023, `L` = March 2045. The `1/30` series through 2022: 2015 `4,500.00`, 2016–2022 `6,000.00` each, `46,500.00`. The band-rate series (2 %) through 2022: 2015 `2,700.00`, 2016–2022 `3,600.00` each, `27,900.00`.
+   - declared `46,500.00` (the owner claimed `1/30` from the start): matches the `1/30` series; the closed years show `4,500.00` and `6,000.00` as declared; `R` = 133,500.00 from January 2023 through March 2045 (267 months); VC-X-150's fixed yearly amount `6,000.00` for 2023–2044, `1,500.00` in 2045.
+   - declared `27,900.00` (2 % a year, the H5c control case): matches the band-rate series; the closed years show `2,700.00` and `3,600.00` as declared; `R` = 152,100.00 from January 2023 through March 2045 (267 months); fixed yearly amount `6,835.96` for 2023–2044, `1,708.88` in 2045 (the way of H1 the Kanzlei names).
+   - declared `30,000.00` (neither series): 2023 onwards `NOT_COMPUTABLE`, `DECLARED_AFA_DIFFERS` naming `30,000.00`, `46,500.00` and `27,900.00`; the closed years show the `1/30` series.
+   - declared `27,900.01` or `46,499.99` (one cent off): matching neither, as the line above.
+   - no declared AfA: `SHORTER_USEFUL_LIFE_RELEASE_MISSING` naming `DECLARED_AFA`.
+2. **`O = Y1`**: `FROM_START`, today's figures; a declared AfA is refused.
+3. **`O` later than the current year + 1, or before the contract year**: `422 FIRST_OPEN_YEAR_OUT_OF_RANGE`, as today.
+4. **The life ends before `O`** (`S > L`, e.g. `n` = 5 from 2015, `O` = 2023): `SHORTER_USEFUL_LIFE_ENDED_BEFORE_OPEN_YEAR` from `O`; the closed years stay at `1/n`.
+5. **Several owners:** one `O` per entry, the latest of the owners' (§59I edge case 10); the declared AfA per owner, each owner checked against both series on its own (one owner may match the `1/n` series, another the band-rate series, a third neither; only the third owner's years from `O` are not computable); an owner whose tenure ends before `O` never reaches the switch and needs no declared AfA; an owner who starts after `Y1` (a buyer of a share) has their own Acquisition and entry (§59A).
+6. **A share reduced in a closed year:** the still-held fraction at `S` decides (`heldAtSwitch`), as §59I edge case 8; the declared AfA compared is the owner's own cumulative figure through `O − 1`.
+7. **An entry amended** (Stichtag, document date, `firstOpenYear`, declared AfA): resets its review state (§59 amend), as for a late evidence; the stored inputs and the fingerprint gain nothing new (`firstOpenYear` and `declaredAfa` are already in them from `Y1`, §59I rule 1, §60).
+8. **Later costs in the pool** (§59G "Later costs"): run from `S` to `L` with this `S`, as for a switch; before `S` as for `FROM_START` today.
+9. **The entry sheet** (VC-X-155): offered for this case as for a late entry (open question 6, decided as proposed: „dasselbe Blatt“); it names per owner the declared AfA and which series it matched.
+
+### Effect on existing data, clients and tests
+
+- **No recorded version exists** (recording disabled, §60); no stored figure changes.
+- **Stored entries from the start without `firstOpenYear`** (no backfill: a value would be a statement nobody made): their years become `SHORTER_USEFUL_LIFE_RELEASE_MISSING` naming `FIRST_OPEN_YEAR` until the person enters it (open question 1 decides whether this holds for every such entry). The shorter useful life is stage 3, which stays locked, so nothing productive changes.
+- **API:** no new field (`firstOpenYear` and `declaredAfa` exist); `missing` can name `FIRST_OPEN_YEAR` on an entry from the start; `DECLARED_AFA_NOT_APPLICABLE` narrows. The schema-field records (`schema-fields-before-vc-x-66.json`) do not change; the `/tax-rules` answer (`before-vc-x-61.json`) is re-recorded for the new parameter.
+- **Cockpit:** the entry form offers the first open year and the declared AfA per owner also for an entry from the start; the texts are those of the late evidence (open question 7, decided as proposed), with the form sentence the owner gave a ui-guide go for, verbatim: „Für Jahre, die schon abgeschlossen sind, geben Sie die erklärte AfA je Eigentümer an. DE rechnet ab dem ersten offenen Jahr mit dem verbleibenden Rest weiter.“ The code PR adds it to `ui-guide.md` under that go.
+- **Tests that change:** the `FROM_START` tests of `schedule-shorter-life.test.ts`, `schedule-rules.test.ts` (the H5 reference test of VC-X-151) and ACC8 state `firstOpenYear ≤ Y1` or move to a test registry with `fromStartClosedYears: "NONE"`; this is stated explicitly in the code PR.
+
+### Tests the implementation needs
+
+1. The variants of edge case 1, per year, with the series sum to the cent: matching the `1/n` series, matching the band-rate series (each with the declared amounts shown for the closed years and `R = b − declaredAfa`), neither, one cent off each series, missing.
+2. `O = Y1`: byte-identical to today's `FROM_START`, both for a Stichtag in `F`'s month and later in the first year.
+3. Without `firstOpenYear`: `FIRST_OPEN_YEAR` in `missing`; with the parameter `"NONE"`: today's behaviour.
+4. The release items one by one (`ADVISOR_CONFIRMED`, evidence, release note, declared AfA, confirmed values), each missing alone.
+5. Two owners, one matching and one differing: only the differing owner's years from `O` not computable. Two owners, one matching the `1/n` series and one the band-rate series: both computable, each with its own residual.
+6. `S > L`: `SHORTER_USEFUL_LIFE_ENDED_BEFORE_OPEN_YEAR`.
+7. The guard past the repository: a declared AfA on an entry from the start accepted with `first_open_year` after the contract year, refused without or with `first_open_year` ≤ the contract year (counter-checks); `down` refused with such a row, `down`/`up` without.
+8. `frozen-rules.test.ts`: the new pins and a counter-check of the parameter; `before-vc-x-61.json` re-recorded.
+9. End to end: create the asset with the entry, confirm, read the schedule (matching and differing).
+
+### Mutations (each applied alone must turn a test red)
+
+- `needsOpenYear` without the entry from the start (today's condition).
+- Only the `1/n` series accepted (the band-rate match treated as differing).
+- Only the band-rate series accepted (the `1/n` match treated as differing).
+- The closed years showing the computed `1/n` series instead of the matched declared series.
+- One series for all owners (the first owner's match applied to the others).
+- The declared AfA compared through `O` instead of `O − 1`.
+- A difference of one cent treated as matching.
+- `L` moved with `S` (`S + 12·n − 1`).
+- The release accepted with a user's `CONFIRMED`.
+- The guard accepting a declared AfA without `first_open_year`.
+
+### Migration
+
+The next free number at implementation: only the widened guard of 0080 (no column, no backfill). `down` refuses while a declared AfA exists that only the new guard allows.
+
+### Release note
+
+„Ein Eintrag mit Nachweis von Anfang an braucht jetzt das erste offene Jahr und, wenn frühere Jahre abgeschlossen sind, die erklärte AfA je Eigentümer. Entspricht sie der Reihe mit 1/n ab Beginn oder der Reihe zum gesetzlichen Satz, rechnet DE ab dem ersten offenen Jahr mit dem verbleibenden Rest; sonst rechnet DE ab dem ersten offenen Jahr nicht.“ (Wording for the CHANGELOG; the cockpit's form sentence is decided, open question 7.)
+
+### Open questions (VC-X-160, decided below)
+
+1. **Which entries from the start must state the first open year.** **Proposal:** every entry from the start (the person states `O = Y1` when the first year is open); deterministic, it does not depend on when the schedule is read, and it closes the gap the decision names. Stored entries without it become `SHORTER_USEFUL_LIFE_RELEASE_MISSING` until it is entered (no figure is recorded; stage 3 is locked). **Alternatives:** (a) only an entry created after the end of its first year (the asset's `createdAt` year > `Y1`): fewer statements, but the creation date becomes a tax fact and an entry made early and released late slips through; (b) optional: DE checks only when a `firstOpenYear` > `Y1` is stated; the stored entries stay as they are, but nothing makes the person state it, so the case of the decision stays open.
+2. **The release for `O > Y1`.** **Proposal:** the full release of a late evidence (`ADVISOR_CONFIRMED`, the entry's own document reference, release note, first open year, declared AfA, the confirmed values of VC-X-111, and the forecast of VC-X-154 once merged), since the switch from `O` is the same switch. **Alternative:** only the first open year and the declared AfA, with a user's `CONFIRMED` as for `FROM_START` today; less to enter, but a switch on a carried-forward residual without the advisor's release, which §59G open question 10 does not allow for a late evidence.
+3. **The closed years `Y1 … O − 1` (amounts; reserved).** **Proposal:** at `1/n` from `F`, as the evidence from the start says; the H5c control case (2 % declared) then differs and is blocked by `DECLARED_AFA_DIFFERS`, as the decision of 2026-12-28, Punkt 9 said („läuft über DECLARED_AFA_DIFFERS“). **Alternative:** at the band's rate, as for a late document with an early Stichtag (§59I edge case 4): then 2 % declared matches and the residual is spread from `O`, which is the way of H1 the decision of 2026-12-29 describes for the late evidence („meldet genau DE's Bandbeträge, nichts weicht ab“), and a declaration of `1/n` from the start would differ. Which of the two reflects what may be declared is a question of tax law; DE implements the one decided.
+4. **The figures from `O` when the declared AfA matches (rounding; reserved).** **Proposal:** the switch as the decision says („Umstellung ab dem ersten offenen Jahr mit fortgeschriebenem Rest“): `S` = January of `O`, the rounded `R_i` spread to `L` with VC-X-150's fixed yearly amount and the remainder in the last year; the yearly amounts from `O` can differ by cents from today's `1/n` series of the same entry. **Alternative:** under the proposal of question 3, keep today's `1/n` series unchanged from `O` when the declared AfA matches (only the check is added, no switch, no cent moved).
+5. **The rule change in place.** **Proposal:** one new parameter in `@1` and `@2` (`fromStartClosedYears`), the pins moved explicitly before the freeze point, as for VC-X-102, VC-X-111 and VC-X-150. **Alternative:** no new parameter, the existing `lateDocument` widened to a new value (for example `FIRST_YEAR_BY_DOCUMENT_DATE_OR_FIRST_OPEN_YEAR`); one parameter fewer, but its name no longer says what it decides.
+6. **The entry sheet (VC-X-155) for this case.** **Proposal:** yes, the same sheet as for a late entry (the first open year, the declared and the computed AfA per owner, `S`, `R_i`, `L`). **Alternative:** no sheet; the Kanzlei's statement for a productive stage-3 entry (Entscheidung des Projektinhabers, 2026-12-28, Punkt 1) would then rest on the cockpit's view alone.
+7. **The cockpit's wording (ui-guide; reserved).** **Proposal:** the texts of the late evidence, unchanged, also for an entry from the start; the form explains in one sentence that the first open year is needed for every entry with a shorter useful life. **Alternative:** a text of its own for an entry from the start with closed years; the wording is the owner's.
+8. **The advisor's questions.** **Proposal:** a sentence added to `docs/germany/beratungsfragen.md` §4 ("Restwert bei abweichend erklärter AfA") that the same question arises for an evidence from the start entered after closed years, with question 3's reading named as open. **Alternative:** a new point of its own in §4.
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-29)
+
+The owner's words (chat, 2026-12-29, part B of the decision on eleven points), verbatim:
+
+> == B. #702 Spec VC-X-160 ==
+> B1 wie vorgeschlagen: jeder Eintrag „von Anfang an“ nennt das erste offene Jahr; ohne Angabe nicht freigegeben.
+> B2 wie vorgeschlagen: volle Freigabe wie beim späten Nachweis.
+> B3 Abweichung, nach H5c Kontrollfall („In diesem Fall nach H1 vorgehen“): Für die abgeschlossenen Jahre zeigt DE die erklärte AfA je Eigentümer. DE prüft, ob die erklärte Reihe je Eigentümer auf den Cent entweder der 1/n-Reihe ab Beginn oder der Bandsatz-Reihe entspricht; beides ist zulässig erklärt worden. Passt sie zu keiner der beiden, sperrt DECLARED_AFA_DIFFERS. Der Rest zum ersten offenen Jahr ist Basis minus erklärte AfA.
+> B4 wie vorgeschlagen: ab dem ersten offenen Jahr Verteilung des fortgeschriebenen Rests mit dem festen Jahresbetrag aus VC-X-150; Cent-Abweichungen zur heutigen 1/n-Reihe sind hingenommen. Ist das erste Jahr noch offen, bleibt die heutige Reihe.
+> B5 wie vorgeschlagen: neuer Parameter fromStartClosedYears in @1 und @2, Pins ausdrücklich.
+> B6 wie vorgeschlagen: dasselbe Blatt.
+> B7 wie vorgeschlagen; ui-guide-Go für den Formularsatz: „Für Jahre, die schon abgeschlossen sind, geben Sie die erklärte AfA je Eigentümer an. DE rechnet ab dem ersten offenen Jahr mit dem verbleibenden Rest weiter.“
+> B8 Alternative: eigener Punkt in §4 mit Verweis auf H5c Kontrollfall; offen bleibt für die Kanzlei nur, ob die Bandsatz-Reihe und die 1/n-Reihe nebeneinander als zulässig erklärt gelten (B3), Stufe-3-Voraussetzung.
+
+Per question (the rule and the edge cases above are written as decided):
+
+1. **As proposed:** every entry from the start states the first open year; without it the entry is not released (`SHORTER_USEFUL_LIFE_RELEASE_MISSING` naming `FIRST_OPEN_YEAR`).
+2. **As proposed:** the full release of a late evidence.
+3. **Differs from the proposal:** the closed years show the declared AfA per owner; DE checks per owner, to the cent, whether it equals the `1/n` series from the start **or** the band-rate series, both permissible; neither → `DECLARED_AFA_DIFFERS` blocks; the residual at `O` is the basis minus the declared AfA. Rule 3 ("The two permissible series", "The declared AfA", "The switch"), edge cases 1 and 5, the tests and the mutations follow it; the reading of „Reihe“ as the cumulative per owner is stated in rule 3 for the review.
+4. **As proposed**, with the owner's addition: from `O` the carried-forward residual with VC-X-150's fixed yearly amount, cent differences to today's `1/n` series accepted; while the first year is open, today's series stays (rule 2).
+5. **As proposed:** the new parameter `fromStartClosedYears` in `@1` and `@2`, the pins moved explicitly.
+6. **As proposed:** the same entry sheet.
+7. **As proposed**, with a ui-guide go for the form sentence quoted above ("Effect on existing data, clients and tests", Cockpit).
+8. **The alternative:** a point of its own in `docs/germany/beratungsfragen.md` §4, referring to the H5c control case; the only question left for the Kanzlei is whether the band-rate series and the `1/n` series both count as permissibly declared (question 3), a prerequisite of stage 3.
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-29, follow-up on question 3)
+
+The owner answered the follow-up on question 3 (how „Reihe“ is read, and whether `details` gains a field) on 2026-12-29, verbatim:
+
+> #702 (VC-X-160 Spec): Lesart bestätigt: Der Vergleich läuft über die gespeicherte kumulierte erklärte AfA je Eigentümer bis zum letzten abgeschlossenen Jahr, gegen die kumulierte 1/n-Reihe und die kumulierte Bandsatz-Reihe; DECLARED_AFA_DIFFERS nennt beide Vergleichswerte (bandRateAfa dazu). Kein Jahresfeld. Mergen. Start-Go für den Code-PR nach dem Merge, mit Migration (erweiterter Guard aus 0080) und Pins @1/@2 ausdrücklich.
+
+What follows, as rule 3 above already reads:
+
+1. The comparison uses the stored **cumulative** declared AfA per owner through `O − 1` against the cumulative `1/n` series and the cumulative band-rate series; there is **no per-year field** for declared amounts.
+2. `DECLARED_AFA_DIFFERS` names both comparison values: `computedAfa` (the `1/n` series) and `bandRateAfa` (the band-rate series).
+3. The code PR has its start go from this decision, with the migration (0080's guard widened) and the pins of `DE_AFA_BUILDING_LINEAR@1` and `@2` moved explicitly.
 
 ---
 
