@@ -1229,6 +1229,18 @@ Entscheidung des Projektinhabers, 2026-12-20 (open questions 1–6 as proposed; 
 | **The database (0084):** months both or neither, `YYYY-MM`, `S <= L`, only on `ADVISOR_CONFIRMED`; one row per part by the composite key with the Realm, the owner a Party of the same Realm, two decimals, `EUR`; no value without released months or on an asset not `ACTIVE`; the months fixed while values are stored; `down` refused while anything released is stored | RVS |
 | **The rule pins moved explicitly:** `DE_AFA_BUILDING_LINEAR@1` and `@2` with `confirmedValues`; the hashes before VC-X-111 recomputed by the counter-check; the computation unchanged | FRZ |
 
+## 53A2. The release also confirms the forecast for the switch year (VC-X-154, api-design §59I Amendment)
+
+Entscheidung des Projektinhabers, 2026-12-29 (#687 questions 1–6 as proposed). `RV`, `RVE` as in 53A1; `SYF` = `infrastructure/postgres/shorter-life-switch-year-forecast-schema.test.ts`; `FRZ` = `infrastructure/hashing/frozen-rules.test.ts`.
+
+| Invariant | Tests |
+|---|---|
+| **The block names the switch year:** `switchYear` = `year(S)`, `null` without `S`, shown with `S > L`; the main text carries the forecast and the closing sentence names it; the other variants unchanged byte for byte | RV; RVE |
+| **The forecast is confirmed explicitly:** `confirmedRelease.switchYearForecast` required, only `true`; absent or any other value `400 VALIDATION_ERROR` naming the field, nothing written; stored with the released months | RV; RVE |
+| **No statement nobody made:** a release stored without the forecast (before the amendment) reads `CONFIRMED_VALUES` and `NOT_RELEASED`, is not recorded in a version, and is kept as it is by an unchanged amend; no backfill | RV; RVE |
+| **The database (0095):** `released_switch_year_forecast` `NULL` or `true`, `true` only with both released months; released months without it allowed (a release from before); `down` refused while a forecast is stored | SYF |
+| **The rule pins moved explicitly:** `DE_AFA_BUILDING_LINEAR@1` and `@2` with `confirmedValues` `SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH_SWITCH_YEAR_FORECAST`; the hashes before VC-X-154 recomputed by the counter-check; the computation unchanged | FRZ |
+
 ## 53B. Two rule pins changed in place on 2026-12-18 (Fundstelle and threshold; owner-decisions §9)
 
 Entscheidung des Projektinhabers, 2026-12-18 (`docs/development/owner-decisions.md` §9, „The open points of #524“); the tax research of 2026-12-18, S-B1c and S-B4, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18 (`docs/germany/steuerrecherche-2026-12-18.md`). Both before their freeze point, so in place; no figure changes. `FRZ` = `infrastructure/hashing/frozen-rules.test.ts`, `TCR` = `api/tax-classification-reads.test.ts`, `QPU` = `query-parameters-unchanged.e2e.test.ts`.

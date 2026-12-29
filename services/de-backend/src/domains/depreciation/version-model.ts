@@ -105,6 +105,8 @@ export interface VersionAcquisitionInputs {
     readonly switchMonth: string;
     readonly lastMonth: string;
     readonly residualValues: readonly { readonly partKey: string; readonly amount: bigint }[];
+    /** VC-X-154 rule 7 (§60): the release also confirmed the forecast for the switch year; absent only in a version from before. */
+    readonly switchYearForecast?: true;
   };
 }
 

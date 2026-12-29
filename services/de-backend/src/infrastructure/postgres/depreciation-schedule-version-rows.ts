@@ -20,11 +20,13 @@ import type { Database } from './schema.js';
 
 type Trx = Transaction<Database>;
 /** §59I amendment (migration 0084): the released values as stored (cents as text). */
-type ReleasedJson = { switchMonth: string; lastMonth: string; residualValues: { partKey: string; amount: string }[] };
+type ReleasedJson = { switchMonth: string; lastMonth: string; residualValues: { partKey: string; amount: string }[]; switchYearForecast?: true };
 const releasedOf = (j: ReleasedJson, toCents: (t: string) => bigint) => ({
   switchMonth: j.switchMonth,
   lastMonth: j.lastMonth,
   residualValues: j.residualValues.map((r) => ({ partKey: r.partKey, amount: toCents(r.amount) })),
+  // VC-X-154 (rule 7): the forecast for the switch year, as recorded.
+  ...(j.switchYearForecast === true ? { switchYearForecast: true as const } : {}),
 });
 const cents = (text: string): bigint => {
   const negative = text.startsWith('-');

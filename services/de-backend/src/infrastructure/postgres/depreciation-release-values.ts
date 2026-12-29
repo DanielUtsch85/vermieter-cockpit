@@ -50,10 +50,11 @@ export async function releaseCheckOf(
   );
 }
 
-/** The released values' months as the entry's columns (both or neither). */
+/** The released values' months as the entry's columns (both or neither), with the forecast of VC-X-154 (0095). */
 export const releasedColumns = (entry: ShorterUsefulLife) => ({
   released_switch_month: entry.releasedValues?.switchMonth ?? null,
   released_last_month: entry.releasedValues?.lastMonth ?? null,
+  released_switch_year_forecast: entry.releasedValues?.switchYearForecast === true ? true : null,
 });
 
 /** Removes an entry's stored values (before its months change: `depreciation_asset_useful_life_released_guard`). */
