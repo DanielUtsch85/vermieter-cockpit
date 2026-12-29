@@ -41,7 +41,9 @@ const NOT_KNOWN = 'nicht bestimmbar (siehe Gründe des AfA-Plans)';
 const DISCLAIMER = 'DE rechnet und zeigt; DE prüft weder Fristen noch Gutachten. Das Blatt ist keine Steuerberatung.';
 // Entscheidung des Projektinhabers, 2026-12-29, A1: as proposed, with the line „Beträge gelten erst nach der Freigabe“.
 const FIGURES_IF_RELEASED = 'Jahresbeträge, wie der AfA-Plan sie nach einer Freigabe mit genau diesen Werten zeigt. Beträge gelten erst nach der Freigabe.';
-const ROUNDING = 'Jahresbetrag = round(R_i × 12 ÷ N), Wechseljahr anteilig, Rest im letzten Jahr';
+// VC-X-162 (Entscheidung des Projektinhabers, 2026-12-29, A2): the floor case stated, so a tiny R_i over many months reads true.
+const ROUNDING =
+  'Jahresbetrag = round(R_i × 12 ÷ N), Wechseljahr anteilig, Rest im letzten Jahr; würde der Rest negativ, wird der Jahresbetrag auf den Cent abgerundet';
 const ATTACHMENTS = [
   'Anlagen V der Vorjahre',
   'AfA-Verzeichnisse der Vorjahre',

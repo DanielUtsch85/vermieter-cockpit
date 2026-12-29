@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { entrySheetOf, sheetText, withEntrySheets, type EntrySheetInput } from './entry-sheet.js';
 import { h1, h1Sheet, NAMES, PROPERTY_NAME, releasedSheet, twoOwnersSheet, zeroPartSheet, declared, gutachten } from './entry-sheet.test-support.js';
-import { component, derive, exactBasis, registry } from './schedule-purchase.test-support.js';
+import { amount, component, derive, deriveReleased, exactBasis, ownerIn, registry } from './schedule-purchase.test-support.js';
 import { A, B, W, day } from './schedule.test-support.js';
 import type { Fingerprinter } from './fingerprint.js';
 
@@ -53,8 +53,25 @@ describe('the entry sheet of a late entry (§59I amendment, VC-X-155)', () => {
     expect(werte).toContain(
       '- Umstellungsmonat S: Januar 2026\n- Letzter Monat L (einschließlich): Juni 2049\n- Monatszahl N = L − S + 1: 282\n- Wechseljahr: 2026\n',
     );
-    expect(werte).toContain('- Rundung: Jahresbetrag = round(R_i × 12 ÷ N), Wechseljahr anteilig, Rest im letzten Jahr\n');
+    expect(werte).toContain(
+      '- Rundung: Jahresbetrag = round(R_i × 12 ÷ N), Wechseljahr anteilig, Rest im letzten Jahr; würde der Rest negativ, wird der Jahresbetrag auf den Cent abgerundet\n',
+    );
     expect(werte).toContain(`| OWNER:${A} | Eigentümerin A (synthetisch) | 291.000,00 € | 2026: 12.382,98 € | 12.382,98 € | 2049: 6.191,46 € |`);
+  });
+
+  it('VC-X-162 (A2): 0,39 € over 282 months runs through without abort: 23 × 0,01 € and 0,16 € in 2049, the floor case named', () => {
+    // Synthetic: basis 0.40 from July 2024 (band 2 %), DE's AfA through 2025 0.01 as declared, so R_i 0,39 € from January 2026.
+    const input = { ...h1({}, [declared('0.01', 2025)], '0.40'), partyNames: NAMES, propertyDisplayName: PROPERTY_NAME };
+    const werte = section(sheet(input), 'Werte');
+    expect(werte).toContain('- Monatszahl N = L − S + 1: 282\n');
+    expect(werte).toContain(
+      '- Rundung: Jahresbetrag = round(R_i × 12 ÷ N), Wechseljahr anteilig, Rest im letzten Jahr; würde der Rest negativ, wird der Jahresbetrag auf den Cent abgerundet\n',
+    );
+    expect(werte).toContain(`| OWNER:${A} | Eigentümerin A (synthetisch) | 0,39 € | 2026: 0,01 € | 0,01 € | 2049: 0,16 € |`);
+    // The figures the sheet prints are those of the schedule once released with these values (A1): every year from S.
+    const yearly = component(deriveReleased(h1({}, [declared('0.01', 2025)], '0.40'))).years;
+    const amounts = yearly.filter((y) => y.year >= 2026).map((y) => [y.year, amount(ownerIn(y, A)?.amount)]);
+    expect(amounts).toEqual([...Array.from({ length: 23 }, (_, i) => [2026 + i, '0.01']), [2049, '0.16']]);
   });
 
   it('the property display name and the owners’ names are printed; without them their ids (edge case 7)', () => {

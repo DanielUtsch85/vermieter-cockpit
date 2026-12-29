@@ -3,7 +3,7 @@
 - Format: entry-sheet; version=1
 - Berechnungsversion: 1
 - Regelversionen (ruleVersionHash):
-  - DE_AFA_BUILDING_LINEAR@2: ee5bb7927eaa34e540d41f83c34cb1548cc8bedf6a548a64267c27ad67490dce
+  - DE_AFA_BUILDING_LINEAR@2: 40e36ccb166b66980db44a6d96997eb15ce2ea4d9a8de89001a28b9367f76daf
 
 DE rechnet und zeigt; DE prüft weder Fristen noch Gutachten. Das Blatt ist keine Steuerberatung.
 
@@ -59,7 +59,7 @@ DE rechnet und zeigt; DE prüft weder Fristen noch Gutachten. Das Blatt ist kein
 - Monatszahl N = L − S + 1: 282
 - Wechseljahr: 2026
 - Prognose für das Wechseljahr 2026: Die Restnutzungsdauer ab dem Stichtag trägt unter Einschluss der Änderungen bis 2026 die Monate bis Juni 2049 (Aussage der Kanzlei, von DE nicht geprüft)
-- Rundung: Jahresbetrag = round(R_i × 12 ÷ N), Wechseljahr anteilig, Rest im letzten Jahr
+- Rundung: Jahresbetrag = round(R_i × 12 ÷ N), Wechseljahr anteilig, Rest im letzten Jahr; würde der Rest negativ, wird der Jahresbetrag auf den Cent abgerundet
 - Jahresbeträge, wie der AfA-Plan sie nach einer Freigabe mit genau diesen Werten zeigt. Beträge gelten erst nach der Freigabe.
 
 | Teil | Eigentümer | Restwert R_i | Wechseljahr | Jahresbetrag | Letztes Jahr |
