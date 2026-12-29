@@ -4870,6 +4870,18 @@ Per question (the rule and the edge cases above are written as decided):
 7. **As proposed**, with a ui-guide go for the form sentence quoted above ("Effect on existing data, clients and tests", Cockpit).
 8. **The alternative:** a point of its own in `docs/germany/beratungsfragen.md` §4, referring to the H5c control case; the only question left for the Kanzlei is whether the band-rate series and the `1/n` series both count as permissibly declared (question 3), a prerequisite of stage 3.
 
+### Decided (Entscheidung des Projektinhabers, 2026-12-29, follow-up on question 3)
+
+The owner answered the follow-up on question 3 (how „Reihe“ is read, and whether `details` gains a field) on 2026-12-29, verbatim:
+
+> #702 (VC-X-160 Spec): Lesart bestätigt: Der Vergleich läuft über die gespeicherte kumulierte erklärte AfA je Eigentümer bis zum letzten abgeschlossenen Jahr, gegen die kumulierte 1/n-Reihe und die kumulierte Bandsatz-Reihe; DECLARED_AFA_DIFFERS nennt beide Vergleichswerte (bandRateAfa dazu). Kein Jahresfeld. Mergen. Start-Go für den Code-PR nach dem Merge, mit Migration (erweiterter Guard aus 0080) und Pins @1/@2 ausdrücklich.
+
+What follows, as rule 3 above already reads:
+
+1. The comparison uses the stored **cumulative** declared AfA per owner through `O − 1` against the cumulative `1/n` series and the cumulative band-rate series; there is **no per-year field** for declared amounts.
+2. `DECLARED_AFA_DIFFERS` names both comparison values: `computedAfa` (the `1/n` series) and `bandRateAfa` (the band-rate series).
+3. The code PR has its start go from this decision, with the migration (0080's guard widened) and the pins of `DE_AFA_BUILDING_LINEAR@1` and `@2` moved explicitly.
+
 ---
 
 # 60. Recorded Depreciation Schedule Versions (VC-8-04, implemented: migration 0052; recording disabled by default)
