@@ -1,7 +1,7 @@
 import { Money, type BusinessDate, type RuleRegistry } from '../../shared/index.js';
 import type { ShorterUsefulLife } from './asset.js';
 import { ruleVersionHash, type Fingerprinter } from './fingerprint.js';
-import { germanAmount, germanDate, germanMonth, type ReleaseBlockView, type ReleaseValue } from './release-values.js';
+import { forecastStatement, germanAmount, germanDate, germanMonth, type ReleaseBlockView, type ReleaseValue } from './release-values.js';
 import { deriveSchedule, SCHEDULE_CALCULATION_VERSION, type ScheduleInput } from './schedule.js';
 import { RANGE_MAX_YEAR, RANGE_MIN_YEAR, type AnyComponent, type Flag, type ScheduleComponent } from './schedule-model.js';
 
@@ -39,7 +39,8 @@ const MISSING = 'in DE nicht erfasst; mit der Erklärung der Kanzlei beizufügen
 const NOT_KNOWN_WITHOUT_OPEN_YEAR = 'nicht bestimmbar: erstes offenes Jahr fehlt';
 const NOT_KNOWN = 'nicht bestimmbar (siehe Gründe des AfA-Plans)';
 const DISCLAIMER = 'DE rechnet und zeigt; DE prüft weder Fristen noch Gutachten. Das Blatt ist keine Steuerberatung.';
-const FIGURES_IF_RELEASED = 'Jahresbeträge, wie der AfA-Plan sie nach einer Freigabe mit genau diesen Werten zeigt.';
+// Entscheidung des Projektinhabers, 2026-12-29, A1: as proposed, with the line „Beträge gelten erst nach der Freigabe“.
+const FIGURES_IF_RELEASED = 'Jahresbeträge, wie der AfA-Plan sie nach einer Freigabe mit genau diesen Werten zeigt. Beträge gelten erst nach der Freigabe.';
 const ROUNDING = 'Jahresbetrag = round(R_i × 12 ÷ N), Wechseljahr anteilig, Rest im letzten Jahr';
 const ATTACHMENTS = [
   'Anlagen V der Vorjahre',
@@ -51,6 +52,12 @@ const ATTACHMENTS = [
 
 /** Reasons of §59I's own (the sheet is served with them); any other reason of the component refuses the sheet (edge case 3). */
 const OWN_REASON = (code: string) => code.startsWith('SHORTER_USEFUL_LIFE_') || code === 'DECLARED_AFA_DIFFERS';
+
+/**
+ * A free text of the user (a name, the evidence's source, a reference, the release note) on one line of the sheet: line
+ * breaks become a space and `|` is escaped, so neither a list item nor a table row breaks (review of #703).
+ */
+export const sheetText = (text: string) => text.replace(/\r\n|\r|\n/g, ' ').replace(/\|/g, '\\|');
 
 const monthNumber = (label: string) => Number(label.slice(0, 4)) * 12 + Number(label.slice(5, 7)) - 1;
 const year = (label: string) => Number(label.slice(0, 4));
@@ -78,7 +85,7 @@ export function entrySheetOf(input: EntrySheetInput, acquisitionId: string, regi
     return { kind: 'NOT_APPLICABLE', reason: refusal?.code ?? 'RESIDUAL_VALUE_NOT_COMPUTABLE' };
   }
   // The figures (DE's prior-year AfA, the yearly amounts from `S`): those the schedule shows once this entry is released
-  // with exactly the values of its block (proposal of the code PR, for the owner's decision): before a release the schedule
+  // with exactly the values of its block (Entscheidung des Projektinhabers, 2026-12-29, A1): before a release the schedule
   // shows no figure for an entry that is not `ADVISOR_CONFIRMED`, and the Kanzlei confirms the values before the release.
   const figures = block.state === 'RELEASED' ? component : (asReleased(base, entry, block, registry) ?? component);
   const markdown = render({ input, propertyDisplayName, entry, component, figures, block, registry, fingerprinter });
@@ -118,7 +125,7 @@ interface RenderInput {
 }
 
 function render({ input, propertyDisplayName, entry, component, figures, block, registry, fingerprinter }: RenderInput): string {
-  const nameOf = (partyId: string | null) => (partyId === null ? 'nicht zugeordnet' : (input.partyNames?.get(partyId) ?? partyId));
+  const nameOf = (partyId: string | null) => (partyId === null ? 'nicht zugeordnet' : sheetText(input.partyNames?.get(partyId) ?? partyId));
   const acquisition = input.acquisitions.find((a) => a.id === component.acquisitionId);
   const money = (m: Money | null | undefined) => (m === null || m === undefined ? NOT_KNOWN : germanAmount(m));
   const dateOrNone = (d: BusinessDate | null | undefined) => (d === null || d === undefined ? 'nicht erfasst' : germanDate(d));
@@ -150,7 +157,7 @@ function render({ input, propertyDisplayName, entry, component, figures, block, 
   push(
     '## Objekt und Erwerb',
     '',
-    `- Objekt: ${propertyDisplayName ?? input.asset.propertyReferenceId}`,
+    `- Objekt: ${sheetText(propertyDisplayName ?? input.asset.propertyReferenceId)}`,
     `- Erwerb: ${component.acquisitionId}`,
     `- Vertragsdatum: ${dateOrNone(acquisition?.contractDate)}`,
     `- Wirtschaftlicher Übergang: ${dateOrNone(acquisition?.economicTransferDate)}`,
@@ -194,7 +201,7 @@ function render({ input, propertyDisplayName, entry, component, figures, block, 
       .flatMap((y) => y.owners.filter((w) => w.ownerPartyId === o).flatMap((w) => w.reasons))
       .some((r: Flag) => r.code === 'DECLARED_AFA_DIFFERS');
     push(
-      `- ${nameOf(o)}: erklärte AfA bis ${declared.throughYear} ${germanAmount(declared.amount)} (Beleg: ${declared.evidenceReference}); von DE berechnet ${money(computed)}; Differenz ${computed === null ? NOT_KNOWN : germanAmount(declared.amount.subtract(computed))}${differs ? ' (DECLARED_AFA_DIFFERS offen)' : ''}`,
+      `- ${nameOf(o)}: erklärte AfA bis ${declared.throughYear} ${germanAmount(declared.amount)} (Beleg: ${sheetText(declared.evidenceReference)}); von DE berechnet ${money(computed)}; Differenz ${computed === null ? NOT_KNOWN : germanAmount(declared.amount.subtract(computed))}${differs ? ' (DECLARED_AFA_DIFFERS offen)' : ''}`,
     );
   }
   push('');
@@ -208,8 +215,8 @@ function render({ input, propertyDisplayName, entry, component, figures, block, 
     '',
     `- Stichtag: ${dateOrNone(entry.evidence.valuationDate)}`,
     `- Datum des Dokuments: ${germanDate(entry.evidence.date)}`,
-    `- Quelle: ${entry.evidence.source}`,
-    `- Fundstelle: ${entry.evidence.documentReference ?? 'nicht erfasst'}`,
+    `- Quelle: ${sheetText(entry.evidence.source)}`,
+    `- Fundstelle: ${entry.evidence.documentReference === null || entry.evidence.documentReference === undefined ? 'nicht erfasst' : sheetText(entry.evidence.documentReference)}`,
     `- Nutzungsdauer laut Gutachten: ${entry.usefulLifeYears} Jahre`,
     `- Ersteller: ${MISSING}`,
     `- Qualifikation: ${MISSING}`,
@@ -240,6 +247,8 @@ function render({ input, propertyDisplayName, entry, component, figures, block, 
       `- Letzter Monat L (einschließlich): ${germanMonth(block.lastMonth)}`,
       `- Monatszahl N = L − S + 1: ${months}`,
       `- Wechseljahr: ${switchYear}`,
+      // VC-X-154 rule 2 (§59I rule 3.7): the forecast for the switch year, as the release confirms it.
+      `- ${forecastStatement(switchYear, block.lastMonth)}`,
       `- Rundung: ${ROUNDING}`,
       `- ${block.state === 'RELEASED' ? 'Jahresbeträge laut AfA-Plan.' : FIGURES_IF_RELEASED}`,
       '',
@@ -271,9 +280,14 @@ function render({ input, propertyDisplayName, entry, component, figures, block, 
         `- Berechnete Werte: S ${block.switchMonth === null ? NOT_KNOWN_WITHOUT_OPEN_YEAR : germanMonth(block.switchMonth)}, L ${germanMonth(block.lastMonth)}, ${block.residualValues === null ? `R_i ${NOT_KNOWN}` : residualList(block.residualValues, nameOf)}`,
       );
   }
-  push(`- Freigabevermerk: ${entry.releaseNote ?? 'keiner'}`, '', '**Vorlage der Erklärung der Kanzlei (H1c):**', '');
+  push(
+    `- Freigabevermerk: ${entry.releaseNote === null || entry.releaseNote === undefined ? 'keiner' : sheetText(entry.releaseNote)}`,
+    '',
+    '**Vorlage der Erklärung der Kanzlei (H1c):**',
+    '',
+  );
   const owners = uniqueOwners(component).map(nameOf).join(', ');
-  const objekt = propertyDisplayName ?? input.asset.propertyReferenceId;
+  const objekt = sheetText(propertyDisplayName ?? input.asset.propertyReferenceId);
   const erwerb = acquisition === undefined ? component.acquisitionId : `Vertrag vom ${germanDate(acquisition.contractDate)}`;
   const volumen = block.residualValues === null ? '[…]' : `[${residualList(block.residualValues, nameOf)}]`;
   push(
@@ -298,7 +312,7 @@ function asReleased(base: Omit<EntrySheetInput, 'propertyDisplayName'>, entry: S
   const released: ShorterUsefulLife = {
     ...entry,
     reviewState: 'ADVISOR_CONFIRMED',
-    releasedValues: { switchMonth: block.switchMonth, lastMonth: block.lastMonth, residualValues: block.residualValues },
+    releasedValues: { switchMonth: block.switchMonth, lastMonth: block.lastMonth, residualValues: block.residualValues, switchYearForecast: true },
   };
   const asset = { ...base.asset, shorterUsefulLives: base.asset.shorterUsefulLives.map((e) => (e === entry ? released : e)) };
   const schedule = deriveSchedule({ ...base, asset, from: RANGE_MIN_YEAR, to: RANGE_MAX_YEAR, ownerPartyId: null }, registry);

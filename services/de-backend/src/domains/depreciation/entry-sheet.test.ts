@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { entrySheetOf, withEntrySheets, type EntrySheetInput } from './entry-sheet.js';
+import { entrySheetOf, sheetText, withEntrySheets, type EntrySheetInput } from './entry-sheet.js';
 import { h1, h1Sheet, NAMES, PROPERTY_NAME, releasedSheet, twoOwnersSheet, zeroPartSheet, declared, gutachten } from './entry-sheet.test-support.js';
 import { component, derive, exactBasis, registry } from './schedule-purchase.test-support.js';
 import { A, B, W, day } from './schedule.test-support.js';
@@ -65,6 +65,43 @@ describe('the entry sheet of a late entry (§59I amendment, VC-X-155)', () => {
     expect(bare).toContain(`- Objekt: ${h1Sheet().asset.propertyReferenceId}\n`);
     expect(bare).toContain(`| OWNER:${A} | ${A} | 1/1 |`);
     expect(bare).not.toContain('synthetisch) |');
+  });
+
+  it('free texts stay on one line and inside their cell: line breaks become a space, `|` is escaped (review of #703)', () => {
+    expect(sheetText('a|b\r\nc\nd\re')).toBe('a\\|b c d e');
+    const evidence = { source: 'Gutachten\nZeile 2', date: day('2025-07-01'), documentReference: 'Nr. 1|2\r\nAnlage', valuationDate: day('2025-07-01') };
+    const input = withInput(
+      h1Sheet(
+        { evidence, releaseNote: 'Vermerk\nzweite Zeile', declaredAfa: [{ ...declared('9000.00', 2025), evidenceReference: 'Bescheid|2025\nSeite 2' }] },
+        'Objekt | Nord\nHaus 2',
+      ),
+      (i) => ({
+        ...i,
+        partyNames: new Map([[A, 'Name | mit Strich\nund Umbruch']]),
+      }),
+    );
+    const md = sheet(input);
+    expect(md).toContain('- Objekt: Objekt \\| Nord Haus 2\n');
+    expect(md).toContain(`| OWNER:${A} | Name \\| mit Strich und Umbruch | 1/1 |\n`);
+    expect(md).toContain('- Quelle: Gutachten Zeile 2\n');
+    expect(md).toContain('- Fundstelle: Nr. 1\\|2 Anlage\n');
+    expect(md).toContain('- Freigabevermerk: Vermerk zweite Zeile\n');
+    expect(md).toContain('(Beleg: Bescheid\\|2025 Seite 2)');
+    // Each table row keeps its columns: the share table 3, the Werte table 6 (no unescaped `|` from a free text).
+    const cols = (row: string) => row.replace(/\\\|/g, '').split('|').length - 2;
+    const rows = md.split('\n').filter((l) => l.startsWith('| OWNER:'));
+    expect(rows.map(cols)).toEqual([3, 6]);
+  });
+
+  it('VC-X-154: Werte carries the forecast line for the switch year; before the release the line „Beträge gelten erst nach der Freigabe“ (A1)', () => {
+    const werte = section(sheet(h1Sheet()), 'Werte');
+    expect(werte).toContain(
+      '- Prognose für das Wechseljahr 2026: Die Restnutzungsdauer ab dem Stichtag trägt unter Einschluss der Änderungen bis 2026 die Monate bis Juni 2049 (Aussage der Kanzlei, von DE nicht geprüft)\n',
+    );
+    expect(werte).toContain(
+      '- Jahresbeträge, wie der AfA-Plan sie nach einer Freigabe mit genau diesen Werten zeigt. Beträge gelten erst nach der Freigabe.\n',
+    );
+    expect(section(sheet(releasedSheet()), 'Werte')).not.toContain('Beträge gelten erst nach der Freigabe');
   });
 
   it('rule 4: every fact DE does not hold is printed as „in DE nicht erfasst“, never empty, never invented', () => {

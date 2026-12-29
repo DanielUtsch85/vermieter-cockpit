@@ -219,8 +219,14 @@ export function releaseText(block: ReleaseBlock, nameOf: (partyId: string) => st
     .map((r) => `${r.ownerPartyId === null ? 'nicht zugeordnet' : (nameOf(r.ownerPartyId) ?? 'Partei ohne Namen')}: ${germanAmount(r.amount)}`)
     .join('\n');
   // VC-X-154 rule 2: the forecast for the switch year after the last month, before the first open year.
-  const forecast = `Prognose für das Wechseljahr ${block.switchYear ?? ''}: Die Restnutzungsdauer ab dem Stichtag trägt unter Einschluss der Änderungen bis ${block.switchYear ?? ''} die Monate bis ${last} (Aussage der Kanzlei, von DE nicht geprüft)`;
+  const forecast = forecastStatement(block.switchYear, block.lastMonth);
   return `${head}: DE rechnet mit Umstellung ab ${germanMonth(block.switchMonth)}, Restwert zum Umstellungsmonat ${owners} und letztem Monat ${last}; ${forecast}; ${open}. Freigeben nur, wenn die Kanzlei genau diese Werte und die Prognose für das Wechseljahr bestätigt. Weicht ihre Aussage ab, kann der Eintrag in DE nicht freigegeben werden.`;
+}
+
+/** VC-X-154 rule 2's forecast part (also the entry sheet's line, VC-X-155 rule 3.7). */
+export function forecastStatement(switchYear: number | null, lastMonth: string): string {
+  const y = switchYear ?? '';
+  return `Prognose für das Wechseljahr ${y}: Die Restnutzungsdauer ab dem Stichtag trägt unter Einschluss der Änderungen bis ${y} die Monate bis ${germanMonth(lastMonth)} (Aussage der Kanzlei, von DE nicht geprüft)`;
 }
 
 /** The block with its text, as the schedule's component carries it. */
