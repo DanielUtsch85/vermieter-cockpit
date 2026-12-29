@@ -109,6 +109,8 @@ const declaredAfaList = zod3.array(declaredAfaRow).superRefine((list, ctx) => {
 /**
  * §59I amendment (VC-X-111, rule 3): the values of the schedule's release block the release confirms, copied from the
  * response (months `YYYY-MM`, one amount per part in EUR); compared with the computed values by the command.
+ * §59I amendment (VC-X-154, rule 3; Entscheidung des Projektinhabers, 2026-12-29, #687 question 1): `switchYearForecast`,
+ * the fourth statement, required and only `true`; absent or any other value is `400 VALIDATION_ERROR` naming the field.
  */
 const releaseMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const confirmedRelease = z
@@ -135,6 +137,7 @@ const confirmedRelease = z
           seen.add(key);
         }
       }),
+    switchYearForecast: z.literal(true),
   })
   .strict();
 
@@ -415,6 +418,7 @@ export const entriesOf = (list: readonly z.infer<typeof entry>[] | null | undefi
               partKey: r.partKey.startsWith('OWNER:') ? `OWNER:${r.partKey.slice(6).toLowerCase()}` : r.partKey,
               amount: r.amount,
             })),
+            switchYearForecast: e.confirmedRelease.switchYearForecast,
           },
         }),
   }));

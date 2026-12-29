@@ -140,11 +140,62 @@ describe('fixedYearlyAmounts (§59I amendment rules 1–5, pure)', () => {
     expect([reduced.get(2027), reduced.get(2028), reduced.get(2029)]).toEqual([928_723n, 619_149n, 2_837_766n - 1_238_298n - 928_723n - 619_149n]);
   });
 
-  it('edge case 4: a remainder of the opposite sign is never shown silently, it throws (0.05 over 36 months, the last year held at 1/20)', () => {
-    // round(5 × 12 ÷ 36) = 2 twice; the total round(5 × 24.6 ÷ 36) = 3; the remainder would be −1.
-    expect(() => fixedYearlyAmounts(5n, 36, fractions([...full(2030, 2031), [2032, frac(12n, 20n)]]))).toThrow(/VC-X-150: the remainder of the last year 2032/);
-    // A refund (negative value) spreads with the same sign; its remainder is negative and allowed.
+  it('a refund (negative value) spreads with the same sign; its remainder is negative and allowed', () => {
     expect([...fixedYearlyAmounts(-29_100_000n, 282, fractions([...full(2026, 2048), [2049, frac(6n, 1n)]])).values()].at(-1)).toBe(-619_146n);
+  });
+});
+
+/**
+ * VC-X-162 (Entscheidung des Projektinhabers, 2026-12-29, A2): „Jahresbetrag A = round_half_up(R × 12 ÷ N); würde der
+ * Rest im letzten Jahr negativ, wird stattdessen abgerundet (A = floor auf den Cent). Der Rest im letzten Jahr ist dann nie
+ * negativ. Keine Fehlermeldung als Zwischenlösung“.
+ */
+describe('fixedYearlyAmounts: rounded down when the remainder would be negative (VC-X-162)', () => {
+  const total = (amounts: Map<number, bigint>) => [...amounts.values()].reduce((s, a) => s + a, 0n);
+
+  it('0.39 over 282 months: half-up 0.02 × 23 = 0.46 would leave −0.07, so A = floor(39 × 12 ÷ 282) = 0.01 and the last year 0.16', () => {
+    const amounts = fixedYearlyAmounts(39n, 282, fractions([...full(2026, 2048), [2049, frac(6n, 1n)]]));
+    expect(years(2026, 2048).map((y) => amounts.get(y))).toEqual(Array.from({ length: 23 }, () => 1n));
+    expect(amounts.get(2049)).toBe(16n);
+    expect(total(amounts)).toBe(39n);
+  });
+
+  it('counter-case: half-up kept while its remainder stays non-negative (the January example, 12,382.98 is not rounded down)', () => {
+    const amounts = fixedYearlyAmounts(29_100_000n, 282, fractions([...full(2026, 2048), [2049, frac(6n, 1n)]]));
+    expect(amounts.get(2026)).toBe(1_238_298n);
+    expect(amounts.get(2049)).toBe(619_146n);
+  });
+
+  it('the boundary: a remainder of exactly 0.00 keeps half-up; −0.01 and the series is rounded down', () => {
+    // 0.02 over 36 months: round(2 × 12 ÷ 36) = round(0.67) = 1 twice, the remainder 0: half-up stays.
+    expect([...fixedYearlyAmounts(2n, 36, fractions(full(2030, 2032))).values()]).toEqual([1n, 1n, 0n]);
+    // 0.02 over 48 months: round(2 × 12 ÷ 48) = round(0.5) = 1 three times would leave −1: floor 0 three times, the last 2.
+    expect([...fixedYearlyAmounts(2n, 48, fractions(full(2030, 2033))).values()]).toEqual([0n, 0n, 0n, 2n]);
+    // Weighted (rule 5): 0.05 over 36 months, the last year held at 1/20: round(5 × 12 ÷ 36) = 2 twice and the total
+    // round(5 × 24.6 ÷ 36) = 3 would leave −1 (the case VC-X-150 threw on); floor gives 1 twice and the remainder 1.
+    expect([...fixedYearlyAmounts(5n, 36, fractions([...full(2030, 2031), [2032, frac(12n, 20n)]])).values()]).toEqual([1n, 1n, 1n]);
+  });
+
+  it('a negative value rounds toward zero the same way (−0.39 over 282 months)', () => {
+    const amounts = fixedYearlyAmounts(-39n, 282, fractions([...full(2026, 2048), [2049, frac(6n, 1n)]]));
+    expect(amounts.get(2026)).toBe(-1n);
+    expect(amounts.get(2049)).toBe(-16n);
+    expect(total(amounts)).toBe(-39n);
+  });
+
+  it('never throws and never shows a remainder of the opposite sign: every value from 0.01 to 2.00 over 1–300 months', () => {
+    for (let months = 1; months <= 300; months += 7) {
+      const fullYears = Math.floor(months / 12);
+      const rest = months % 12;
+      const entries: [number, Frac][] = years(2030, 2030 + fullYears - 1).map((y) => [y, frac(12n, 1n)]);
+      if (rest > 0) entries.push([2030 + fullYears, frac(BigInt(rest), 1n)]);
+      for (let value = 1n; value <= 200n; value += 1n) {
+        const amounts = fixedYearlyAmounts(value, months, fractions(entries));
+        const last = [...amounts.values()].at(-1) as bigint;
+        expect(last >= 0n).toBe(true);
+        expect(total(amounts)).toBe(value);
+      }
+    }
   });
 });
 

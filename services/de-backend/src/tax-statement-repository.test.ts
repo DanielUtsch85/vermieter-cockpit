@@ -212,10 +212,14 @@ describe.skipIf(databaseUrl === undefined)('the statements of the tax-year view 
       });
       const first = acknowledge(slow)(request(pr, 2027, auditRecordId, fingerprint));
       await arrived;
-      const second = acknowledgeAttributionChange({ repository: statements(), fingerprinter, attempts })(request(pr, 2027, auditRecordId, fingerprint));
+      // The rejection is caught at once: the second may lose (attempts 1) while the first is still awaited, and a
+      // rejection without a handler by then is reported by Vitest as unhandled, failing the run.
+      const second = acknowledgeAttributionChange({ repository: statements(), fingerprinter, attempts })(request(pr, 2027, auditRecordId, fingerprint)).catch(
+        (e: unknown) => e,
+      );
       await waitForLocks(ctx.pool);
       release();
-      return { pr, first: await first, second: await second.catch((e: unknown) => e) };
+      return { pr, first: await first, second: await second };
     };
     const { pr, first, second } = await race(3);
     expect([first.created, (second as { created: boolean }).created]).toEqual([true, false]);

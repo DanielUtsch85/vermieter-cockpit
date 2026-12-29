@@ -24,11 +24,19 @@ import {
   toSnapshot,
   type OwnershipSnapshot,
 } from './ownership-rows.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type { Database, OwnershipTable } from './schema.js';
 
 /** The OwnershipChange port (api-design.md §26.2): closes and creates in one change, and its idempotency snapshot. */
 
 const CHANGE_SCOPE = 'ownership.change';
+
+/**
+ * Columns the INSERT of each created Ownership leaves to the database: the generated ones (`source_references` has a
+ * default but is written), and `voided_at` and `void_reason`, which the void writes. Every other column must be
+ * written, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type LeftToTheDatabase = 'id' | 'created_at' | 'updated_at' | 'version' | 'voided_at' | 'void_reason';
 
 export async function change(
   db: Kysely<Database>,
@@ -142,7 +150,7 @@ export async function change(
               source_references: [...create.sourceReferences],
               notes: create.notes,
               created_by: actor.actorId,
-            })
+            } satisfies EveryColumn<OwnershipTable, LeftToTheDatabase>)
             .returning('id')
             .executeTakeFirstOrThrow();
           createdIds.push(id);

@@ -1,8 +1,9 @@
 import { divideHalfUp, moneyOfCents, type BusinessDate, type Money } from '../../shared/index.js';
-import { ZERO, add, cmp, monthLabel, mul, yearOfDate } from './exact.js';
+import { ZERO, add, cmp, monthLabel, mul, yearOfDate, yearOfMonth } from './exact.js';
 import type { Part, Work } from './purchase-work.js';
 import type { ShorterUsefulLifeParameters } from './rules/de-afa-building-linear.js';
 import type { Flag } from './schedule-model.js';
+import { isFullRelease } from './released-key.js';
 import { switchPlanOf } from './shorter-life.js';
 
 /**
@@ -12,6 +13,12 @@ import { switchPlanOf } from './shorter-life.js';
  * (`shorterUsefulLifeRelease`, before and after the release), the release sends them back (`confirmedRelease`), DE
  * compares them per part to the cent and stores them with the entry, and a later difference ends the release
  * (`SHORTER_USEFUL_LIFE_RELEASE_VALUES_CHANGED`). Nothing here moves `S`, `L`, `R_i` or a yearly figure.
+ *
+ * §59I "Amendment: the release also confirms the forecast for the switch year" (VC-X-154; Entscheidung des
+ * Projektinhabers, 2026-12-29, #687 questions 1–6 as proposed): the block shows the switch year `year(S)`, the text names
+ * the forecast for it, the release confirms it (`confirmedRelease.switchYearForecast`, only `true`) and it is stored with
+ * the released months. A release stored without it (before this amendment) reads as not released. DE does not compute
+ * or check the forecast; no computation changes („kein Rechenwechsel“).
  */
 
 /** One part's residual value at the switch: `OWNER:{partyId}` (or `NOT_OWNED` with `ownerPartyId` `null`). */
@@ -26,6 +33,11 @@ export interface ReleasedValues {
   readonly switchMonth: string;
   readonly lastMonth: string;
   readonly residualValues: readonly ReleaseValue[];
+  /**
+   * VC-X-154 (migration 0095): the fourth statement, the forecast for the switch year, confirmed with the three values.
+   * `false` for a release stored before the amendment (no backfill): such an entry reads as not released.
+   */
+  readonly switchYearForecast: boolean;
 }
 
 /** What a release sends (rule 3): the values of the schedule's block as DE showed them, copied, never typed. */
@@ -33,6 +45,8 @@ export interface ConfirmedRelease {
   readonly switchMonth: string;
   readonly lastMonth: string;
   readonly residualValues: readonly { readonly partKey: string; readonly amount: Money }[];
+  /** VC-X-154 rule 3: the forecast for the switch year confirmed; required, only `true` (the DTO refuses anything else). */
+  readonly switchYearForecast: true;
 }
 
 export type ReleaseState = 'NOT_RELEASED' | 'RELEASED' | 'VALUES_CHANGED';
@@ -43,6 +57,8 @@ export interface ReleaseBlock {
   readonly valuationDate: BusinessDate;
   /** `null` while the first open year is missing (`S` is not known then). */
   readonly switchMonth: string | null;
+  /** VC-X-154 rule 1: the switch year `year(S)`; `null` wherever `switchMonth` is `null`. */
+  readonly switchYear: number | null;
   /** `L = B + 12·n − 1`; it does not depend on the first open year. */
   readonly lastMonth: string;
   readonly firstOpenYear: number | null;
@@ -59,7 +75,7 @@ export interface ReleaseBlockView extends Omit<ReleaseBlock, 'endedBeforeOpenYea
   readonly text: string;
 }
 
-export const CONFIRMED_VALUES = 'SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH';
+export const CONFIRMED_VALUES = 'SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH_SWITCH_YEAR_FORECAST';
 
 /** `R_i` of one part at `S`: `b_i − round(b_i · C_i(S − 1))` from the walked months; 0 for a part no longer held at `S`. */
 function residualOf(w: Pick<Work, 'firstMonth' | 'monthly'>, p: Part, switchMonth: number): bigint | null {
@@ -106,10 +122,12 @@ export function releaseBlockOf(w: Work, parameters: ShorterUsefulLifeParameters 
   }
   const computed = {
     switchMonth: known ? monthLabel(plan.switchMonth) : null,
+    switchYear: known ? yearOfMonth(plan.switchMonth) : null,
     lastMonth: monthLabel(plan.lastMonth),
     residualValues,
   };
-  const released = entry.reviewState === 'ADVISOR_CONFIRMED' ? (entry.releasedValues ?? null) : null;
+  // VC-X-154 rule 4: a release stored without the forecast for the switch year reads as not released.
+  const released = entry.reviewState === 'ADVISOR_CONFIRMED' && isFullRelease(entry.releasedValues) ? entry.releasedValues : null;
   const state: ReleaseState = released === null ? 'NOT_RELEASED' : sameValues(released, computed) ? 'RELEASED' : 'VALUES_CHANGED';
   return { acquisitionId: entry.acquisitionId, valuationDate, firstOpenYear: entry.firstOpenYear, ...computed, state, endedBeforeOpenYear };
 }
@@ -191,7 +209,9 @@ export function releaseText(block: ReleaseBlock, nameOf: (partyId: string) => st
   const owners = block.residualValues
     .map((r) => `${r.ownerPartyId === null ? 'nicht zugeordnet' : (nameOf(r.ownerPartyId) ?? 'Partei ohne Namen')}: ${germanAmount(r.amount)}`)
     .join('\n');
-  return `${head}: DE rechnet mit Umstellung ab ${germanMonth(block.switchMonth)}, Restwert zum Umstellungsmonat ${owners} und letztem Monat ${last}; ${open}. Freigeben nur, wenn die Kanzlei genau diese Werte bestätigt. Weicht ihre Aussage ab, kann der Eintrag in DE nicht freigegeben werden.`;
+  // VC-X-154 rule 2: the forecast for the switch year after the last month, before the first open year.
+  const forecast = `Prognose für das Wechseljahr ${block.switchYear ?? ''}: Die Restnutzungsdauer ab dem Stichtag trägt unter Einschluss der Änderungen bis ${block.switchYear ?? ''} die Monate bis ${last} (Aussage der Kanzlei, von DE nicht geprüft)`;
+  return `${head}: DE rechnet mit Umstellung ab ${germanMonth(block.switchMonth)}, Restwert zum Umstellungsmonat ${owners} und letztem Monat ${last}; ${forecast}; ${open}. Freigeben nur, wenn die Kanzlei genau diese Werte und die Prognose für das Wechseljahr bestätigt. Weicht ihre Aussage ab, kann der Eintrag in DE nicht freigegeben werden.`;
 }
 
 /** The block with its text, as the schedule's component carries it. */

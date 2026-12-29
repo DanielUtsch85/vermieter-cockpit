@@ -34,8 +34,9 @@ import { UUID, declaredAfaJson, fromSnapshot, isUniqueViolation, storedFields, t
 import { readAsset } from './depreciation-asset-reads.js';
 import { deleteReleasedValues, insertReleasedValues, releaseCheckOf, releasedColumns } from './depreciation-release-values.js';
 import * as separateAssets from './depreciation-separate-assets.js';
+import { type EveryColumn } from './every-column.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
-import type { Database } from './schema.js';
+import type { Database, DepreciationAssetPurchaseMethodTable, DepreciationAssetTable, DepreciationAssetUsefulLifeTable } from './schema.js';
 
 /**
  * The commands of §59 (create, amend, confirm, void), each one READ COMMITTED transaction in the lock order of every
@@ -46,6 +47,21 @@ import type { Database } from './schema.js';
 
 const ENTITY_TYPE = 'DepreciationAsset';
 const CREATE_SCOPE = 'depreciation-asset.create';
+
+/**
+ * Columns the INSERT of an asset leaves to the database: the generated ones (`source_references` is generated but
+ * written), and `voided_at` and `void_reason`, which the void writes. A building and a separate asset are rows of the
+ * same table, but both write every other column (`null` where it is not their own), so none is left to another kind of
+ * row. Every other column must be written, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type LeftToTheDatabase = 'id' | 'created_at' | 'version' | 'voided_at' | 'void_reason';
+
+/**
+ * An entry row (`depreciation_asset_useful_life`) and a method row (`depreciation_asset_purchase_method`) leave no
+ * column to the database: every one is written, the released months through `releasedColumns` and a method's own
+ * columns through `methodColumns`, whose object types the check covers through the spread.
+ */
+type EntryLeftToTheDatabase = never;
 
 /** Thrown inside the transaction to roll back the key claim and every write together. */
 class Rejected extends Error {
@@ -128,7 +144,7 @@ export async function create(
             advisor_party_id: asset.advisorPartyId,
             notes: asset.notes,
             created_by: actor.actorId,
-          })
+          } satisfies EveryColumn<DepreciationAssetTable, LeftToTheDatabase>)
           .returning('id')
           .executeTakeFirstOrThrow();
         for (const entry of asset.shorterUsefulLives) await insertEntry(trx, id, asset, entry);
@@ -500,7 +516,7 @@ async function insertEntry(
       declared_afa: declaredAfaJson(entry.declaredAfa),
       first_open_year: entry.firstOpenYear,
       ...releasedColumns(entry),
-    })
+    } satisfies EveryColumn<DepreciationAssetUsefulLifeTable, EntryLeftToTheDatabase>)
     .execute();
 }
 
@@ -537,7 +553,7 @@ async function insertMethod(
       property_reference_id: asset.propertyReferenceId,
       acquisition_id: entry.acquisitionId,
       ...methodColumns(entry),
-    })
+    } satisfies EveryColumn<DepreciationAssetPurchaseMethodTable, EntryLeftToTheDatabase>)
     .execute();
 }
 

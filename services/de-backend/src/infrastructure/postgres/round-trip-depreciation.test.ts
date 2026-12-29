@@ -141,7 +141,7 @@ describe.skipIf(databaseUrl === undefined)('VC-X-145 round trip, slice 6: deprec
     ];
     const releases: ReleaseVerifier = () => ({
       kind: 'RELEASED',
-      values: new Map([[purchaseId, { switchMonth: '2027-01', lastMonth: '2056-12', residualValues }]]),
+      values: new Map([[purchaseId, { switchMonth: '2027-01', lastMonth: '2056-12', residualValues, switchYearForecast: true }]]),
     });
     const amended = await ctx.assets.amend(
       createdBuilding.asset.id,
@@ -154,6 +154,7 @@ describe.skipIf(databaseUrl === undefined)('VC-X-145 round trip, slice 6: deprec
               switchMonth: '2027-01',
               lastMonth: '2056-12',
               residualValues: residualValues.map((v) => ({ partKey: v.partKey, amount: v.amount })),
+              switchYearForecast: true,
             },
           },
         ],
@@ -299,6 +300,8 @@ describe.skipIf(databaseUrl === undefined)('VC-X-145 round trip, slice 6: deprec
       first_open_year: (e) => e.entry.firstOpenYear,
       released_switch_month: (e) => e.entry.releasedValues?.switchMonth ?? null,
       released_last_month: (e) => e.entry.releasedValues?.lastMonth ?? null,
+      // VC-X-154 (0095): the forecast for the switch year, `true` with the release.
+      released_switch_year_forecast: (e) => (e.entry.releasedValues?.switchYearForecast === true ? true : null),
     };
     const entry = defined(building.shorterUsefulLives[0], 'the entry');
     const records: StoredRecord<Entry>[] = [
@@ -322,6 +325,7 @@ describe.skipIf(databaseUrl === undefined)('VC-X-145 round trip, slice 6: deprec
           first_open_year: 2027,
           released_switch_month: '2027-01',
           released_last_month: '2056-12',
+          released_switch_year_forecast: true,
         },
       },
     ];

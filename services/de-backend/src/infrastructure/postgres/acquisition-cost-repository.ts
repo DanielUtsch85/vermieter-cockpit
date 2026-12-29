@@ -27,13 +27,24 @@ import { currentClassificationByCost } from './acquisition-cost-classification-r
 import { writeAudit } from './audit.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
 import { fromNumericAmount, toNumericAmount } from './money-column.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type { AcquisitionCostTable, AcquisitionPaymentTable, Database } from './schema.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COST_ENTITY = 'AcquisitionCost';
 const PAYMENT_ENTITY = 'AcquisitionPayment';
 const COST_SCOPE = 'acquisition.cost.create';
 const PAYMENT_SCOPE = 'acquisition.payment.create';
+
+/**
+ * Columns the INSERT of a cost leaves to the database: the generated ones (`source_references` has a default but is
+ * written), and `voided_at` and `void_reason`, which the void writes. Every other column must be written, or the
+ * typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type CostLeftToTheDatabase = 'id' | 'created_at' | 'updated_at' | 'version' | 'voided_at' | 'void_reason';
+
+/** Columns the INSERT of a payment leaves to the database: the generated ones, and `unlinked_at` and `unlink_reason`, which the unlink writes. */
+type PaymentLeftToTheDatabase = 'id' | 'created_at' | 'updated_at' | 'version' | 'unlinked_at' | 'unlink_reason';
 
 /** A payment counts while it is not unlinked and its Transaction is current (§35.3); the Acquisition is checked apart. */
 export const COUNTING = sql<boolean>`p.unlinked_at IS NULL AND t.status IN ('CONFIRMED', 'RECONCILED') AND t.correction_role IS DISTINCT FROM 'REVERSAL'`;
@@ -98,7 +109,7 @@ export class PostgresAcquisitionCostRepository implements AcquisitionCostReposit
               notes: cost.notes,
               status: 'ACTIVE' satisfies CostStatus,
               created_by: actor.actorId,
-            })
+            } satisfies EveryColumn<AcquisitionCostTable, CostLeftToTheDatabase>)
             .returning('id')
             .executeTakeFirstOrThrow();
           const [created] = await costsOf(trx, cost.acquisitionId, acquisition, {}, id);
@@ -266,7 +277,7 @@ export class PostgresAcquisitionCostRepository implements AcquisitionCostReposit
               amount: toNumericAmount(payment.amount),
               currency: payment.amount.currency,
               created_by: actor.actorId,
-            })
+            } satisfies EveryColumn<AcquisitionPaymentTable, PaymentLeftToTheDatabase>)
             .returning('id')
             .executeTakeFirstOrThrow();
           const [created] = await paymentsOf(trx, payment.acquisitionId, acquisition, {}, id);

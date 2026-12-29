@@ -183,6 +183,8 @@ export interface ShorterUsefulLifeParameters {
    * same for a later cost spread to the same `L` (`subsequentCostRate.shorterLife`, #683 question 5). The only value:
    * the cumulative rounding before VC-X-150 is removed from the type (#683 question 4: „Vor dem Einfrieren soll der
    * Regeltyp nur Werte tragen, die produktiv gelten.“). The band years keep their cumulative rounding (`rounding`).
+   * VC-X-162 (Entscheidung des Projektinhabers, 2026-12-29, A2): when the half-up amounts would leave the last year a
+   * negative remainder, every other year is rounded down to the cent instead, so the remainder is never negative.
    */
   readonly spreadAmounts: 'FIXED_YEARLY_REMAINDER_IN_LAST_YEAR';
   /**
@@ -232,8 +234,12 @@ export interface ShorterUsefulLifeParameters {
      * open question 3): the release confirms the switch month, each owner's residual value and the last month as DE
      * computes them (`SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH`): they are sent back, compared and stored, and a later
      * difference ends the release. `NOT_REQUIRED` keeps the release of §59I (a test registry).
+     * §59I "Amendment: the release also confirms the forecast for the switch year" (VC-X-154; Entscheidung des
+     * Projektinhabers, 2026-12-29, #687 questions 1–5): the release also confirms the forecast for the switch year
+     * (`…_SWITCH_YEAR_FORECAST`, `confirmedRelease.switchYearForecast`, stored with the release). The former value
+     * `SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH` left the type (question 4: only values that apply productively).
      */
-    readonly confirmedValues: 'SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH' | 'NOT_REQUIRED';
+    readonly confirmedValues: 'SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH_SWITCH_YEAR_FORECAST' | 'NOT_REQUIRED';
   };
   /** A declared AfA other than the computed one: the owner's years from the Stichtag's year not computed (`DECLARED_AFA_DIFFERS`). */
   readonly declaredAfaDiffers: 'NOT_COMPUTABLE';
@@ -259,8 +265,17 @@ const CONFIRMED = 'Prüfbericht 01.11.2026, mündlich bestätigt durch den Steue
 
 /** The parameters both versions share (§59A); only the bands and `verified` differ. */
 /** §59G (VC-X-41): Prüfbericht Frage 8 and the owner's decisions of 2026-11-02 (Part 1 and Part 2). */
+/**
+ * The change note of 2026-12-29 at the end of `shorterUsefulLife.source` (VC-X-162; api `depreciation.md` §59I,
+ * "Amendment VC-X-162: the fixed yearly amount rounded down when the remainder would be negative"): the meaning of
+ * `spreadAmounts` FIXED_YEARLY_REMAINDER_IN_LAST_YEAR changes for a tiny value over many months (the value's name stays).
+ */
+const SPREAD_FLOOR_NOTE =
+  '; in place 2026-12-29: FIXED_YEARLY_REMAINDER_IN_LAST_YEAR rundet den Jahresbetrag ab (floor auf den Cent), wenn der Rest im letzten Jahr sonst negativ würde (Entscheidung des Projektinhabers vom 2026-12-29, A2; api-design §59I Nachtrag VC-X-162)';
+
 const SHORTER_LIFE_SOURCE =
-  'Prüfbericht 2026-11-01, Frage 8 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); Entscheidungen des Projektinhabers vom 2026-11-02 (api-design §59G Teil 1 und Teil 2: Fragen 2, 3, 4, 5, 8, 11); Entscheidung des Projektinhabers vom 2026-12-15 (api-design §59I: Umstellung zum Stichtag, frühestens im ersten offenen Jahr); Entscheidung des Projektinhabers vom 2026-12-20 (api-design §59I Nachtrag: die Freigabe bestätigt Umstellungsmonat, Restwert je Eigentümer und letzten Monat; Steuerrecherche 2026-12-18, S-A1, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18); Entscheidung des Projektinhabers vom 2026-12-28 (api-design §59I Nachtrag VC-X-150: fester Jahresbetrag ab dem Umstellungsmonat, Rest im letzten Jahr, auch für nachträgliche Kosten über die Restnutzungsdauer; Steuerrecherche 2026-12-28, H1a und H2a, mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 2026-12-28)';
+  'Prüfbericht 2026-11-01, Frage 8 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); Entscheidungen des Projektinhabers vom 2026-11-02 (api-design §59G Teil 1 und Teil 2: Fragen 2, 3, 4, 5, 8, 11); Entscheidung des Projektinhabers vom 2026-12-15 (api-design §59I: Umstellung zum Stichtag, frühestens im ersten offenen Jahr); Entscheidung des Projektinhabers vom 2026-12-20 (api-design §59I Nachtrag: die Freigabe bestätigt Umstellungsmonat, Restwert je Eigentümer und letzten Monat; Steuerrecherche 2026-12-18, S-A1, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18); Entscheidung des Projektinhabers vom 2026-12-28 (api-design §59I Nachtrag VC-X-150: fester Jahresbetrag ab dem Umstellungsmonat, Rest im letzten Jahr, auch für nachträgliche Kosten über die Restnutzungsdauer; Steuerrecherche 2026-12-28, H1a und H2a, mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 2026-12-28); Entscheidung des Projektinhabers vom 2026-12-29 (api-design §59I Nachtrag VC-X-154: die Freigabe bestätigt zusätzlich die Prognose für das Wechseljahr; Steuerrecherche 2026-12-28, H1a, mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 2026-12-28)' +
+  SPREAD_FLOOR_NOTE;
 
 const COMMON = {
   // §59G Parts 1 and 2 (VC-X-41), taken into both versions in place before the first productive enablement (§60 open
@@ -274,7 +289,9 @@ const COMMON = {
     evidenceBeforeContractYear: 'NOT_COMPUTABLE',
     fromEvidenceYear: 'RESIDUAL_OVER_REMAINING_LIFE',
     residualValue: 'CARRIED_FORWARD_ROUNDED',
-    // §59I amendment (VC-X-150; Entscheidung des Projektinhabers, 2026-12-28, #683): in place before the first enablement.
+    // §59I amendment (VC-X-150; Entscheidung des Projektinhabers, 2026-12-28, #683): in place before the first enablement;
+    // its meaning amended by VC-X-162 (Entscheidung des Projektinhabers, 2026-12-29, A2: rounded down when the remainder
+    // would be negative), the change note at the end of `source`.
     spreadAmounts: 'FIXED_YEARLY_REMAINDER_IN_LAST_YEAR',
     evidenceYearCounts: 'FROM_VALUATION_MONTH',
     switchNotBefore: 'FIRST_OPEN_YEAR',
@@ -288,7 +305,8 @@ const COMMON = {
       declaredAfa: 'PER_OWNER_THROUGH_YEAR_BEFORE',
       firstOpenYear: true,
       // §59I amendment (VC-X-111; Entscheidung des Projektinhabers, 2026-12-20): in place before the first enablement.
-      confirmedValues: 'SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH',
+      // §59I amendment (VC-X-154; Entscheidung des Projektinhabers, 2026-12-29, #687): the fourth statement, in place.
+      confirmedValues: 'SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH_SWITCH_YEAR_FORECAST',
     },
     declaredAfaDiffers: 'NOT_COMPUTABLE',
     source: SHORTER_LIFE_SOURCE,
