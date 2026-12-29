@@ -198,7 +198,8 @@ describe('the cap and the remainder (depreciation.md §7)', () => {
       [run(1995), '2075-12'],
       [run(1900), '2065-12'],
       [run(2024), '2059-04'],
-      [run(1995, [life({ usefulLifeYears: 30 })]), '2055-12'],
+      // §59K (VC-X-160): the entry from the start states O = Y1 = 2026 (changed explicitly; before: none stated).
+      [run(1995, [life({ usefulLifeYears: 30, firstOpenYear: 2026 })]), '2055-12'],
     ];
     for (const [c, lastMonth] of cases) {
       expect(c.end?.lastMonth).toBe(lastMonth);
@@ -212,7 +213,8 @@ describe('the cap and the remainder (depreciation.md §7)', () => {
   });
 
   it('a shorter life past its end takes nothing: 30 years from 2026 end in 2055', () => {
-    const c = run(1995, [life({ usefulLifeYears: 30 })]);
+    // §59K (VC-X-160): the entry from the start states O = Y1 = 2026 (changed explicitly; before: none stated).
+    const c = run(1995, [life({ usefulLifeYears: 30, firstOpenYear: 2026 })]);
     expect(c.years.map((y) => y.year).filter((y) => y > 2055)).toEqual([]);
     expect(c.rate).toMatchObject({ kind: 'SHORTER_USEFUL_LIFE', rate: '1/30', ratePercent: '3.3333', usefulLifeYears: 30 });
   });
@@ -236,7 +238,8 @@ describe('cumulative rounding (P8-D8): one rounding per owner and year, half-up'
       const basis = `${basisCents / 100n}.${String(basisCents % 100n).padStart(2, '0')}`;
       const month = 1 + next(12);
       const completionYear = [1900, 1995, 2024][next(3)] as number;
-      const lives = next(3) === 0 ? [life({ usefulLifeYears: 1 + next(30) })] : [];
+      // §59K (VC-X-160): an entry from the start states O = Y1 = 2026 (changed explicitly; before: none stated).
+      const lives = next(3) === 0 ? [life({ usefulLifeYears: 1 + next(30), firstOpenYear: 2026 })] : [];
       const start = day(`2026-${String(month).padStart(2, '0')}-01`);
       const c = component(
         derive(sole(exactBasis(basis, { economicTransferDate: start }), { buildingCompletionYear: completionYear, shorterUsefulLives: lives })),

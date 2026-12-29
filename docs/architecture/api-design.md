@@ -2290,7 +2290,7 @@ Per question, and where the text above carries it:
 
 **§59J. A Purchase-Price Share for a Movable Asset at Acquisition (VC-X-114, implemented: migration 0086)** – moved to [`api/depreciation.md`](api/depreciation.md#59j-a-purchase-price-share-for-a-movable-asset-at-acquisition-vc-x-114-implemented-migration-0086).
 
-**§59K. An Entry with Evidence from the Start, Entered after Earlier Years Are Closed (VC-X-160, decided: migration at implementation)** – moved to [`api/depreciation.md`](api/depreciation.md#59k-an-entry-with-evidence-from-the-start-entered-after-earlier-years-are-closed-vc-x-160-decided-migration-at-implementation).
+**§59K. An Entry with Evidence from the Start, Entered after Earlier Years Are Closed (VC-X-160, implemented: migration 0097)** – moved to [`api/depreciation.md`](api/depreciation.md#59k-an-entry-with-evidence-from-the-start-entered-after-earlier-years-are-closed-vc-x-160-implemented-migration-0097).
 
 ---
 

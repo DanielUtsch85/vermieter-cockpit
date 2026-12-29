@@ -78,12 +78,20 @@ export interface DeclaredAfaRefusal {
 }
 
 /**
- * The first entry, in the order named, with a declared AfA but neither a Stichtag nor a document after its contract year;
- * else `undefined`. §59I rule 2 (Entscheidung des Projektinhabers, 2026-12-15): a document dated after the first year
- * makes a late evidence even with an early Stichtag, so its declared AfA can be read (migration 0080 relaxes the guard).
+ * The first entry, in the order named, with a declared AfA but neither a Stichtag nor a document nor a first open year
+ * after its contract year; else `undefined`. §59I rule 2 (Entscheidung des Projektinhabers, 2026-12-15): a document dated
+ * after the first year makes a late evidence even with an early Stichtag, so its declared AfA can be read (migration 0080
+ * relaxes the guard). §59K rule 5 (VC-X-160; Entscheidung des Projektinhabers, 2026-12-29): an entry from the start whose
+ * first open year lies after its contract year needs its declared AfA (migration 0097 relaxes the guard again); one
+ * without a first open year, or with one in the contract year, is still refused.
  */
 export function declaredAfaRefusal(
-  entries: readonly { readonly acquisitionId: string; readonly evidence: ShorterLifeEvidence; readonly declaredAfa?: readonly DeclaredAfa[] }[],
+  entries: readonly {
+    readonly acquisitionId: string;
+    readonly evidence: ShorterLifeEvidence;
+    readonly declaredAfa?: readonly DeclaredAfa[];
+    readonly firstOpenYear?: number | null;
+  }[],
   found: ReadonlyMap<string, EntryAcquisition>,
 ): DeclaredAfaRefusal | undefined {
   for (const [index, e] of entries.entries()) {
@@ -92,7 +100,8 @@ export function declaredAfaRefusal(
     const valuationDate = e.evidence.valuationDate;
     const contractYear = contractDate.slice(0, 4);
     const lateDocument = valuationDate !== null && e.evidence.date.slice(0, 4) > contractYear;
-    if (valuationDate === null || (valuationDate.slice(0, 4) <= contractYear && !lateDocument)) {
+    const closedYears = e.firstOpenYear !== undefined && e.firstOpenYear !== null && e.firstOpenYear > Number(contractYear);
+    if (valuationDate === null || (valuationDate.slice(0, 4) <= contractYear && !lateDocument && !closedYears)) {
       return { kind: 'DECLARED_AFA_NOT_APPLICABLE', index, acquisitionId: e.acquisitionId, valuationDate, contractDate };
     }
   }

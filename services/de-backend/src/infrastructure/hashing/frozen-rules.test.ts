@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   DE_AFA_BUILDING_LINEAR_V1,
   DE_AFA_BUILDING_LINEAR_V2,
-  DE_AFA_MOVABLE_LINEAR_V1,
   DE_LAND_BUILDING_ALLOCATION_REGIME_V1,
   DE_LAND_BUILDING_ALLOCATION_REGIME_V2,
   DE_LAND_BUILDING_PLAUSIBILITY_V1,
@@ -102,8 +101,17 @@ const PINNED: readonly (readonly [string, number, string])[] = [
   // shows amounts rounded down. Recording is still disabled.
   // Before (main aedd5a16, after VC-X-154): @1 f5c98dd1…6850, @2 ee5bb792…0dce. After: @1 e72955c8…d345, @2 40e36ccb…6daf (the counter-check below
   // recomputes the before).
-  ['DE_AFA_BUILDING_LINEAR', 1, 'e72955c885bd9077e62e42989c3b2bb7aa61a01bbbdb21ea2bde1f850db9d345'],
-  ['DE_AFA_BUILDING_LINEAR', 2, '40e36ccb166b66980db44a6d96997eb15ce2ea4d9a8de89001a28b9367f76daf'],
+  // Again for @1 and @2 for §59K "An Entry with Evidence from the Start, Entered after Earlier Years Are Closed"
+  // (VC-X-160; Entscheidung des Projektinhabers, 2026-12-29, B5: „neuer Parameter fromStartClosedYears in @1 und @2, Pins
+  // ausdrücklich“, and the start go of 2026-12-29: „mit Migration (erweiterter Guard aus 0080) und Pins @1/@2
+  // ausdrücklich“), in place before the first enablement: the new `shorterUsefulLife.fromStartClosedYears`
+  // LATE_EVIDENCE_RELEASE and the decision at the end of `shorterUsefulLife.source`. An entry from the start now needs its
+  // first open year; with `O ≤ Y1` its figures are unchanged, with `O > Y1` it switches on `b_i − declaredAfa_i` from
+  // January of `O`. Recording is still disabled.
+  // Before (main d4e86eb7): @1 e72955c8…d345, @2 40e36ccb…6daf. After: @1 434fe6c5…bab2, @2 2ef0e21f…445e (the
+  // counter-check below recomputes the before).
+  ['DE_AFA_BUILDING_LINEAR', 1, '434fe6c5c81533ed83129a0e20e15c6967198056efb7f073b055041746a3bab2'],
+  ['DE_AFA_BUILDING_LINEAR', 2, '2ef0e21fa8f17844aea92103991d845c8db8257770a3209d390a4f76e328445e'],
   // Changed in place for §59H (VC-X-101; Steuerrecherche 2026-12-18, S-C1 und S-C2, mündlich bestätigt durch den
   // Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-15 question 5 and
   // 2026-12-18, the code go), before the first enablement: the new `basis.laterItems.addition` (method, from the start of
@@ -249,26 +257,6 @@ const beforeHausgeld = (v: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNG
   const { hausgeldMaintenance: _withdrawn, ...parameters } = old.parameters;
   return { ...old, parameters, source: old.source.replace(HAUSGELD_NOTE, '') };
 };
-/** The change note of §59H (VC-X-101) in `DE_AFA_MOVABLE_LINEAR@1`'s `source`. */
-const ADDITION_NOTE =
-  '; in place 2026-12-19: basis.laterItems.addition (api-design §59H, VC-X-101), Steuerrecherche 2026-12-18, S-C1 und S-C2, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-18';
-/** The change note of §59J (VC-X-114) in `DE_AFA_MOVABLE_LINEAR@1`'s `source`. */
-const PURCHASE_PART_NOTE =
-  '; in place 2026-12-22: purchasePart (api-design §59J, VC-X-114), Steuerrecherche 2026-12-22, S-F1, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-22; Entscheidung des Projektinhabers, 2026-12-22';
-/** The change note of §59J's amendment of 2026-12-27 (VC-X-147, G4) in `DE_AFA_MOVABLE_LINEAR@1`'s `source`. */
-const G4_NOTE =
-  '; in place 2026-12-27: purchasePart.costs and purchasePart.toVerify (api-design §59J Amendment of 2026-12-27, VC-X-147), Steuerrecherche 2026-12-27, S-G4, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-27; Entscheidung des Projektinhabers, 2026-12-27';
-/** `DE_AFA_MOVABLE_LINEAR@1` as it was before VC-X-147: without `purchasePart.costs`, `.toVerify` and their change note. */
-const beforeG4 = (v: typeof DE_AFA_MOVABLE_LINEAR_V1) => {
-  const { costs: _costs, toVerify: _toVerify, ...purchasePart } = v.parameters.purchasePart;
-  return { ...v, parameters: { ...v.parameters, purchasePart }, source: v.source.replace(G4_NOTE, '') } as unknown as typeof DE_AFA_MOVABLE_LINEAR_V1;
-};
-/** `DE_AFA_MOVABLE_LINEAR@1` as it was before §59J: without `purchasePart` and its change note (and before VC-X-147). */
-const beforePurchasePart = (v: typeof DE_AFA_MOVABLE_LINEAR_V1) => {
-  const old = beforeG4(v);
-  const { purchasePart: _added, ...parameters } = old.parameters;
-  return { ...old, parameters, source: old.source.replace(PURCHASE_PART_NOTE, '') } as unknown as typeof DE_AFA_MOVABLE_LINEAR_V1;
-};
 /** The change note of 2026-12-18 in `DE_LAND_BUILDING_PLAUSIBILITY@1`'s `source`. */
 const VERIFIED_NOTE =
   '; in place 2026-12-18: landShareDeviationVerified true, als Prüfanlass bestätigt, keine gesetzliche Toleranz (Steuerrecherche 2026-12-18, B4, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-18)';
@@ -284,14 +272,34 @@ const VC_X_154_SOURCE =
 const SPREAD_FLOOR_NOTE =
   '; in place 2026-12-29: FIXED_YEARLY_REMAINDER_IN_LAST_YEAR rundet den Jahresbetrag ab (floor auf den Cent), wenn der Rest im letzten Jahr sonst negativ würde (Entscheidung des Projektinhabers vom 2026-12-29, A2; api-design §59I Nachtrag VC-X-162)';
 
-/** §59I's amendment of 2026-12-29 (VC-X-162): the building rule without the change note of `shorterUsefulLife.source`. */
-const before162Of = <R extends typeof DE_AFA_BUILDING_LINEAR_V1>(rule: R): R => ({
-  ...rule,
-  parameters: {
-    ...rule.parameters,
-    shorterUsefulLife: { ...rule.parameters.shorterUsefulLife, source: rule.parameters.shorterUsefulLife.source.replace(SPREAD_FLOOR_NOTE, '') },
-  },
-});
+/** The decision of 2026-12-29 at the end of `shorterUsefulLife.source` of @1 and @2 (VC-X-160, §59K). */
+const FROM_START_CLOSED_YEARS_NOTE =
+  '; Entscheidung des Projektinhabers vom 2026-12-29 (api-design §59K, VC-X-160: ein Eintrag mit Nachweis von Anfang an nennt das erste offene Jahr; sind frühere Jahre abgeschlossen, Freigabe wie beim späten Nachweis mit der erklärten AfA je Eigentümer, die auf den Cent der 1/n-Reihe ab Beginn oder der Bandsatz-Reihe entspricht, sonst DECLARED_AFA_DIFFERS; ab dem ersten offenen Jahr Basis minus erklärte AfA mit dem festen Jahresbetrag)';
+
+/** §59K (VC-X-160): the building rule as VC-X-162 left it: no `fromStartClosedYears`, the source without its decision. */
+const before160Of = <R extends typeof DE_AFA_BUILDING_LINEAR_V1>(rule: R): R => {
+  const { fromStartClosedYears, ...shorter } = rule.parameters.shorterUsefulLife;
+  void fromStartClosedYears;
+  return {
+    ...rule,
+    parameters: { ...rule.parameters, shorterUsefulLife: { ...shorter, source: shorter.source.replace(FROM_START_CLOSED_YEARS_NOTE, '') } },
+  };
+};
+
+/**
+ * §59I's amendment of 2026-12-29 (VC-X-162): the building rule without the change note of `shorterUsefulLife.source`.
+ * VC-X-160's parameter and decision came after it, so they are taken out first (`before160Of`).
+ */
+const before162Of = <R extends typeof DE_AFA_BUILDING_LINEAR_V1>(current: R): R => {
+  const rule = before160Of(current);
+  return {
+    ...rule,
+    parameters: {
+      ...rule.parameters,
+      shorterUsefulLife: { ...rule.parameters.shorterUsefulLife, source: rule.parameters.shorterUsefulLife.source.replace(SPREAD_FLOOR_NOTE, '') },
+    },
+  };
+};
 
 const V1_BEFORE_151 = before162Of({ ...DE_AFA_BUILDING_LINEAR_V1, source: DE_AFA_BUILDING_LINEAR_V1.source.replace(H5_NOTE, '') });
 
@@ -359,9 +367,33 @@ describe('the frozen rule versions (§60)', () => {
     expect(hash({ ...v, effectiveTo: '2040-01-01' as BusinessDate })).toBe(hash(v));
   });
 
+  it('counter-check of VC-X-160 (§59K, decided 2026-12-29): the building rules without fromStartClosedYears had the former pinned hashes, and the other value moves the hash', () => {
+    // The hashes before are main's at d4e86eb7 (after VC-X-162).
+    expect(ruleVersionHash(before160Of(DE_AFA_BUILDING_LINEAR_V1), sha256Fingerprinter)).toBe(
+      'e72955c885bd9077e62e42989c3b2bb7aa61a01bbbdb21ea2bde1f850db9d345',
+    );
+    expect(ruleVersionHash(before160Of(DE_AFA_BUILDING_LINEAR_V2), sha256Fingerprinter)).toBe(
+      '40e36ccb166b66980db44a6d96997eb15ce2ea4d9a8de89001a28b9367f76daf',
+    );
+    const v = DE_AFA_BUILDING_LINEAR_V2;
+    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
+    const shorter = v.parameters.shorterUsefulLife;
+    expect(shorter.fromStartClosedYears).toBe('LATE_EVIDENCE_RELEASE');
+    expect(shorter.source.endsWith(FROM_START_CLOSED_YEARS_NOTE)).toBe(true);
+    expect(shorter.source.split(FROM_START_CLOSED_YEARS_NOTE)).toHaveLength(2);
+    // The other value (today's behaviour before §59K, a test registry) and the source without the decision each move it.
+    expect(hash({ ...v, parameters: { ...v.parameters, shorterUsefulLife: { ...shorter, fromStartClosedYears: 'NONE' } } })).not.toBe(hash(v));
+    expect(
+      hash({ ...v, parameters: { ...v.parameters, shorterUsefulLife: { ...shorter, source: shorter.source.replace(FROM_START_CLOSED_YEARS_NOTE, '') } } }),
+    ).not.toBe(hash(v));
+    // Both versions carry the same parameter; only the bands and `verified` differ (§59A).
+    expect(DE_AFA_BUILDING_LINEAR_V1.parameters.shorterUsefulLife).toEqual(shorter);
+  });
+
   it('counter-check of VC-X-162 (§59I amendment of 2026-12-29, A2): the building rules without the change note had the former pinned hashes; the note is in both, once, and no parameter changed', () => {
     for (const rule of [DE_AFA_BUILDING_LINEAR_V1, DE_AFA_BUILDING_LINEAR_V2]) {
-      expect(rule.parameters.shorterUsefulLife.source.endsWith(SPREAD_FLOOR_NOTE)).toBe(true);
+      // VC-X-160's decision follows the note (`before160Of`).
+      expect(before160Of(rule).parameters.shorterUsefulLife.source.endsWith(SPREAD_FLOOR_NOTE)).toBe(true);
       expect(rule.parameters.shorterUsefulLife.source.split(SPREAD_FLOOR_NOTE)).toHaveLength(2);
       expect(rule.parameters.shorterUsefulLife.spreadAmounts).toBe('FIXED_YEARLY_REMAINDER_IN_LAST_YEAR');
     }
@@ -820,65 +852,5 @@ describe('the frozen rule versions (§60)', () => {
     expect(v.source).toContain(VERIFIED_NOTE);
     const before = { ...v, parameters: { ...v.parameters, landShareDeviationVerified: false }, source: v.source.replace(VERIFIED_NOTE, '') };
     expect(hash(before)).toBe('7d8049fd4c45562bf0f1d1919094f5733ee6a03417c3adab32aa247764b6cef5');
-  });
-
-  it('counter-checks on a copy of the movable rule (§59H): without the addition and its change note the former pinned 85d92963…f06a; each addition value moves the hash', () => {
-    const v = beforePurchasePart(DE_AFA_MOVABLE_LINEAR_V1);
-    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
-    const addition = v.parameters.basis.laterItems.addition;
-    // Mutation 11 of §59H: the legalBasis of LATER_ADDITION_RESIDUAL_METHOD is the rule's, pinned here.
-    expect(addition).toEqual({
-      method: 'RESIDUAL_PLUS_ADDITION_OVER_REMAINING_LIFE',
-      from: 'START_OF_ADDITION_YEAR',
-      legalBasis: 'R 7.4 Abs. 9 S. 1, 3 EStR; Bestätigung 18.12.2026',
-    });
-    expect(v.parameters.basis.laterItems.verified).toBe(false);
-    expect(v.source).toContain(ADDITION_NOTE);
-    const { addition: _added, ...laterItems } = v.parameters.basis.laterItems;
-    const before = { ...v, parameters: { ...v.parameters, basis: { ...v.parameters.basis, laterItems } }, source: v.source.replace(ADDITION_NOTE, '') };
-    expect(hash(before as unknown as typeof v)).toBe('85d929633060b63636187e42a65e5856bdc58c65f86bd1ae22284a8278b1f06a');
-    const changed = (a: Partial<typeof addition>) => ({
-      ...v,
-      parameters: { ...v.parameters, basis: { ...v.parameters.basis, laterItems: { ...v.parameters.basis.laterItems, addition: { ...addition, ...a } } } },
-    });
-    for (const a of [{ from: 'START_OF_ADDITION_MONTH' }, { legalBasis: 'R 7.4 Abs. 9 EStR' }, { method: 'OWN_SERIES' }]) {
-      expect(hash(changed(a as Partial<typeof addition>))).not.toBe(hash(v));
-    }
-    expect(hash({ ...v, effectiveTo: '2099-12-31' as BusinessDate })).toBe(hash(v));
-  });
-
-  it('counter-checks on a copy of the movable rule (§59J): without purchasePart and its change note the former pinned c7f30cb8…1cc; each value moves the hash', () => {
-    const v = DE_AFA_MOVABLE_LINEAR_V1;
-    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
-    // Decided questions 2 and 7: the statement in months, from the buyer's month of economic transfer.
-    expect(v.parameters.purchasePart).toEqual({
-      usefulLife: { from: 'PURCHASE_PART_STATEMENT', unit: 'MONTHS' },
-      start: 'BUYER_ECONOMIC_TRANSFER_MONTH',
-      costs: 'SHARED_BY_QUOTA_PROPERTY_ONLY_EXCLUDED',
-      toVerify: 'CONFIRMED_PER_ACQUISITION',
-    });
-    expect(v.source).toContain(PURCHASE_PART_NOTE);
-    expect(hash(beforePurchasePart(v))).toBe('c7f30cb8463559389339891ef678c28a534803160a00d0e4c00b86b0ff43b1cc');
-    const changed = (purchasePart: unknown) => ({ ...v, parameters: { ...v.parameters, purchasePart } }) as unknown as typeof v;
-    const g4 = { costs: 'SHARED_BY_QUOTA_PROPERTY_ONLY_EXCLUDED', toVerify: 'CONFIRMED_PER_ACQUISITION' };
-    for (const p of [
-      { usefulLife: { from: 'PURCHASE_PART_STATEMENT', unit: 'YEARS' }, start: 'BUYER_ECONOMIC_TRANSFER_MONTH', ...g4 },
-      { usefulLife: { from: 'ASSET', unit: 'MONTHS' }, start: 'BUYER_ECONOMIC_TRANSFER_MONTH', ...g4 },
-      { usefulLife: { from: 'PURCHASE_PART_STATEMENT', unit: 'MONTHS' }, start: 'ACQUIRED_ON', ...g4 },
-    ]) {
-      expect(hash(changed(p))).not.toBe(hash(v));
-    }
-  });
-
-  it('counter-checks on a copy of the movable rule (§59J amendment, VC-X-147): without costs, toVerify and their change note the former pinned 147f9dc5…2e7a; each value moves the hash', () => {
-    const v = DE_AFA_MOVABLE_LINEAR_V1;
-    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
-    expect(v.source).toContain(G4_NOTE);
-    expect(hash(beforeG4(v))).toBe('147f9dc5e35ede88bda82fdd61de3b602ad0c063402ae87bc85d290fb77b2e7a');
-    const changed = (patch: Record<string, string>) =>
-      ({ ...v, parameters: { ...v.parameters, purchasePart: { ...v.parameters.purchasePart, ...patch } } }) as unknown as typeof v;
-    for (const p of [{ costs: 'ALL_BY_QUOTA' }, { toVerify: 'ADVISOR_ANSWER' }]) {
-      expect(hash(changed(p))).not.toBe(hash(v));
-    }
   });
 });

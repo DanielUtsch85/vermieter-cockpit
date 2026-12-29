@@ -443,7 +443,9 @@ function shorterLifeGuard(pool: readonly { readonly w: Work }[], firstMonth: num
     const reason = { code: 'SUBSEQUENT_COST_SHORTER_LIFE_NOT_SUPPORTED', details: { acquisitionId, usefulLifeYears: c.entry.usefulLifeYears } };
     const governing = index === 0;
     if (rule === 'REMAINING_USEFUL_LIFE' && governing && w.computable && lastMonth !== null && (c.kind === 'FROM_START' || w.residual !== null)) {
-      const switchMonth = c.kind === 'FROM_EVIDENCE_YEAR' ? c.switchMonth : (w.firstMonth as number);
+      // §59K edge case 8 (VC-X-160): with an entry from the start held back to its first open year, a later cost runs as
+      // for `FROM_START` (from its own month to `L`), never at the band before `S`.
+      const switchMonth = c.kind === 'FROM_EVIDENCE_YEAR' && !c.fromStart ? c.switchMonth : (w.firstMonth as number);
       return { spread: { w, switchMonth, lastMonth, usefulLifeYears: c.entry.usefulLifeYears } };
     }
     if (c.kind === 'FROM_START' || yearOfMonth(firstMonth) >= c.fromYear) return { fromYear: null, reason };

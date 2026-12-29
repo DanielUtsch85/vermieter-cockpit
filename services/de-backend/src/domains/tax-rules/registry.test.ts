@@ -270,9 +270,12 @@ describe('TAX_RULES (§58, §59)', () => {
           confirmedValues: 'SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH_SWITCH_YEAR_FORECAST',
         },
         declaredAfaDiffers: 'NOT_COMPUTABLE',
+        // §59K (VC-X-160; Entscheidung des Projektinhabers, 2026-12-29, B5): an entry from the start with closed years.
+        fromStartClosedYears: 'LATE_EVIDENCE_RELEASE',
         source: expect.stringContaining('Prüfbericht 2026-11-01, Frage 8 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01)'),
       });
       expect(shorterUsefulLife.source).toContain('Entscheidung des Projektinhabers vom 2026-12-20 (api-design §59I Nachtrag');
+      expect(shorterUsefulLife.source).toContain('Entscheidung des Projektinhabers vom 2026-12-29 (api-design §59K, VC-X-160');
       expect(subsequentCostRate).toEqual({
         rate: 'OWNER_PURCHASE_RATE',
         shorterLife: 'REMAINING_USEFUL_LIFE',

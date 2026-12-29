@@ -45,6 +45,12 @@ export type ShorterLifeCase =
       readonly closedYears: { readonly from: number; readonly to: number; readonly firstOpenYear: number } | null;
       /** §59I edge case 5: the remaining life ended before the first open year (`S > L`). */
       readonly endedBeforeOpenYear: boolean;
+      /**
+       * §59K (VC-X-160): an entry from the start (Stichtag and document in or before the first year) held back to its
+       * first open year `O > Y1`, or still without one: the closed years run at `1/n` from `F` (or, per owner, at the band
+       * if the declared AfA matches that series), and the declared AfA is compared with both series.
+       */
+      readonly fromStart: boolean;
       readonly shorter: boolean;
       readonly shorterThanYears: number | null;
       /** `(YE − Y1) + n`: the useful life from the component's first year, judged against `shorterThanYears`. */
@@ -76,7 +82,8 @@ export function releaseMissing(entry: ShorterUsefulLife, release: ShorterUsefulL
  *
  * - the base month `B`: `F` for a Stichtag in or before the first year (the cases' borders by the Stichtag's year), else
  *   the Stichtag's month (`FROM_VALUATION_MONTH`; `FROM_JANUARY`, kept for a test registry, January of `YE`);
- * - the first open year is needed for a late Stichtag and, under `lateDocument`, for a document dated after the first year;
+ * - the first open year is needed for a late Stichtag, under `lateDocument` for a document dated after the first year,
+ *   and under `fromStartClosedYears` (§59K, VC-X-160) for an entry from the start: with `O ≤ Y1` it stays `FROM_START`;
  * - `S = max(B, January of O)` (`switchNotBefore: FIRST_OPEN_YEAR`), else `B`; `L = B + 12·n − 1`;
  * - `FROM_START` exactly when `S = F` and nothing is missing.
  */
@@ -86,7 +93,10 @@ export function switchPlanOf(c: {
   readonly evidenceDate: BusinessDate;
   readonly firstOpenYear: number | null;
   readonly usefulLifeYears: number;
-  readonly parameters: Pick<ShorterUsefulLifeParameters, 'evidenceYearCounts' | 'switchNotBefore' | 'lateDocument' | 'lateEvidenceRelease'>;
+  readonly parameters: Pick<
+    ShorterUsefulLifeParameters,
+    'evidenceYearCounts' | 'switchNotBefore' | 'lateDocument' | 'lateEvidenceRelease' | 'fromStartClosedYears'
+  >;
 }):
   | { readonly kind: 'FROM_START' }
   | {
@@ -96,6 +106,8 @@ export function switchPlanOf(c: {
       readonly lastMonth: number;
       readonly firstOpenYearMissing: boolean;
       readonly closedYears: { readonly from: number; readonly to: number; readonly firstOpenYear: number } | null;
+      /** §59K: an entry from the start that switches (its first open year after the first year, or still missing). */
+      readonly fromStart: boolean;
     } {
   const { parameters: p, firstMonth } = c;
   const firstYear = Math.floor(firstMonth / 12);
@@ -103,13 +115,23 @@ export function switchPlanOf(c: {
   const late = evidenceYear > firstYear;
   const base = !late ? firstMonth : p.evidenceYearCounts === 'FROM_VALUATION_MONTH' ? monthOf(c.valuationDate) : evidenceYear * 12;
   const lateDocument = p.lateDocument === 'FIRST_YEAR_BY_DOCUMENT_DATE' && yearOfDate(c.evidenceDate) > firstYear;
-  const needsOpenYear = p.switchNotBefore === 'FIRST_OPEN_YEAR' && (late || lateDocument);
+  // §59K rule 1 (VC-X-160): an entry from the start needs the first open year as a late evidence does.
+  const fromStart = !late && !lateDocument && p.fromStartClosedYears === 'LATE_EVIDENCE_RELEASE';
+  const needsOpenYear = p.switchNotBefore === 'FIRST_OPEN_YEAR' && (late || lateDocument || fromStart);
   const open = needsOpenYear ? c.firstOpenYear : null;
   const firstOpenYearMissing = needsOpenYear && open === null && p.lateEvidenceRelease.firstOpenYear;
   const switchMonth = open === null ? base : Math.max(base, open * 12);
   if (switchMonth === firstMonth && !firstOpenYearMissing) return { kind: 'FROM_START' };
   const closedYears = open !== null && open * 12 > base ? { from: Math.floor(base / 12), to: open - 1, firstOpenYear: open } : null;
-  return { kind: 'SWITCH', baseMonth: base, switchMonth, lastMonth: base + 12 * c.usefulLifeYears - 1, firstOpenYearMissing, closedYears };
+  return {
+    kind: 'SWITCH',
+    baseMonth: base,
+    switchMonth,
+    lastMonth: base + 12 * c.usefulLifeYears - 1,
+    firstOpenYearMissing,
+    closedYears,
+    fromStart: needsOpenYear && fromStart,
+  };
 }
 
 /**
@@ -167,6 +189,7 @@ export function shorterLifeCaseOf(c: {
     lastMonth: plan.lastMonth,
     closedYears: plan.closedYears,
     endedBeforeOpenYear: plan.switchMonth > plan.lastMonth,
+    fromStart: plan.fromStart,
     // A threshold that cannot be read is never taken as "not shorter": the years from the evidence stay not computed.
     shorter: shorterThanYears === null || yearsFromFirstYear < shorterThanYears,
     shorterThanYears,
