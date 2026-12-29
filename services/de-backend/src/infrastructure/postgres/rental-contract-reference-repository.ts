@@ -1,4 +1,4 @@
-import type { Kysely, Transaction } from 'kysely';
+import type { Kysely, Selection, Transaction } from 'kysely';
 import {
   planReferenceAmend,
   type AmendReferenceOutcome,
@@ -13,24 +13,23 @@ import {
 import { checkVersion, type AuditActor } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type { Database, RentalContractReferenceTable } from './schema.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENTITY_TYPE = 'RentalContractReference';
 const CREATE_SCOPE = 'rental-contract-reference.create';
 const COLUMNS = ['id', 'mre_realm_id', 'mre_tenant_id', 'rent_due_days', 'notes', 'source_references', 'created_at', 'created_by', 'version'] as const;
 
-interface ReferenceRow {
-  id: string;
-  mre_realm_id: string;
-  mre_tenant_id: string;
-  rent_due_days: unknown;
-  notes: string | null;
-  source_references: string[];
-  created_at: Date;
-  created_by: string;
-  version: number;
-}
+/** The row as `COLUMNS` reads it; derived from the list, so the two cannot drift apart (#629, VC-X-145). */
+type ReferenceRow = Selection<Database, 'rental_contract_reference', (typeof COLUMNS)[number]>;
+
+/**
+ * Columns the INSERT of `createReference` leaves to the database: the generated ones. `rent_due_days` and
+ * `source_references` have defaults but are written. Every other column must be written, or the typecheck fails
+ * (`EveryColumn`).
+ */
+type LeftToTheDatabase = 'id' | 'created_at' | 'updated_at' | 'version';
 
 /**
  * PostgreSQL implementation of the RentalContractReference port (api-design.md §58A). One reference per MRE Tenant and
@@ -68,7 +67,7 @@ export class PostgresRentalContractReferenceRepository implements RentalContract
             notes: reference.notes,
             source_references: [...reference.sourceReferences],
             created_by: actor.actorId,
-          })
+          } satisfies EveryColumn<RentalContractReferenceTable, LeftToTheDatabase>)
           .onConflict((oc) => oc.columns(['mre_realm_id', 'mre_tenant_id']).doNothing())
           .returning('id')
           .executeTakeFirst();
