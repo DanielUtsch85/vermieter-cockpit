@@ -31,7 +31,8 @@ import { lockStatementsOf } from './weg-annual-statement-repository.js';
 import { lockAssessmentsOf } from './weg-special-assessment-repository.js';
 import { unitsWithMembershipOn } from './weg-repository.js';
 import { fromNumericAmount, toNumericAmount } from './money-column.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type { Database, LedgerTransactionTable, TransactionSplitTable } from './schema.js';
 import { COLUMNS, UUID, fromSnapshot, toDomain, toSnapshot } from './transaction-repository.js';
 
 const SCOPE = 'transaction.correct';
@@ -304,6 +305,31 @@ interface NewCorrection {
   readonly splits: readonly (SplitInput & { readonly financialCategoryId: string })[];
 }
 
+/**
+ * Columns the INSERT of a reversal or replacement leaves to the database: the generated ones; those the confirm right
+ * after it writes; and the import identity (§70), which stays on the original alone. Every other column must be
+ * written, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type CorrectionLeftToTheDatabase =
+  | 'id'
+  | 'created_at'
+  | 'updated_at'
+  | 'version'
+  | 'confirmed_at'
+  | 'confirmed_by'
+  | 'import_batch_id'
+  | 'external_transaction_id'
+  | 'adapter_id'
+  | 'adapter_version'
+  | 'source_statement_key'
+  | 'source_row_key'
+  | 'content_fingerprint'
+  | 'import_review_item_id'
+  | 'source_balance_after';
+
+/** Columns the INSERT of a correction's split leaves to the database: the generated ones (`EveryColumn`). */
+type SplitLeftToTheDatabase = 'id' | 'created_at';
+
 /** Inserts a reversal or replacement unconfirmed, writes its splits, then confirms it (§35.6). */
 async function insertCorrection(trx: Trx<Database>, actor: AuditActor, original: Transaction, role: CorrectionRole, record: NewCorrection): Promise<string> {
   const { id } = await trx
@@ -327,27 +353,30 @@ async function insertCorrection(trx: Trx<Database>, actor: AuditActor, original:
       // import identity (§70) stays on the original alone, so re-imports still dedupe against it.
       counterparty_name_raw: original.counterpartyNameRaw,
       counterparty_iban_raw: original.counterpartyIbanRaw,
-    })
+    } satisfies EveryColumn<LedgerTransactionTable, CorrectionLeftToTheDatabase>)
     .returning('id')
     .executeTakeFirstOrThrow();
   await trx
     .insertInto('transaction_split')
     .values(
-      record.splits.map((split, i) => ({
-        transaction_id: id,
-        mre_realm_id: original.mreRealmId,
-        position: i + 1,
-        amount: toNumericAmount(split.amount),
-        currency: split.amount.currency,
-        financial_category_id: split.financialCategoryId,
-        property_reference_id: split.propertyReferenceId,
-        loan_id: split.loanId,
-        security_deposit_id: split.securityDepositId,
-        weg_annual_statement_id: split.wegAnnualStatementId ?? null,
-        weg_special_assessment_id: split.wegSpecialAssessmentId ?? null,
-        description: split.description,
-        created_by: actor.actorId,
-      })),
+      record.splits.map(
+        (split, i) =>
+          ({
+            transaction_id: id,
+            mre_realm_id: original.mreRealmId,
+            position: i + 1,
+            amount: toNumericAmount(split.amount),
+            currency: split.amount.currency,
+            financial_category_id: split.financialCategoryId,
+            property_reference_id: split.propertyReferenceId,
+            loan_id: split.loanId,
+            security_deposit_id: split.securityDepositId,
+            weg_annual_statement_id: split.wegAnnualStatementId ?? null,
+            weg_special_assessment_id: split.wegSpecialAssessmentId ?? null,
+            description: split.description,
+            created_by: actor.actorId,
+          }) satisfies EveryColumn<TransactionSplitTable, SplitLeftToTheDatabase>,
+      ),
     )
     .execute();
   await trx

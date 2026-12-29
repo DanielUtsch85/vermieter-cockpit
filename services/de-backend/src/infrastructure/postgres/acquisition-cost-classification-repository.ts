@@ -15,11 +15,23 @@ import type { AuditActor } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
 import { fromNumericAmount, toNumericAmount } from './money-column.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type { AcquisitionCostClassificationPartTable, AcquisitionCostClassificationTable, Database } from './schema.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENTITY_TYPE = 'AcquisitionCostClassification';
 const SCOPE = 'acquisition.cost.classification.create';
+
+/**
+ * Columns the INSERT of a classification leaves to the database: the generated ones (`source_references` and
+ * `movable_part_share` have defaults but are written), and `superseded_at`, which the next classification of the cost
+ * writes when it supersedes this one. Every other column must be written, or the typecheck fails (`EveryColumn`, #629,
+ * VC-X-145).
+ */
+type LeftToTheDatabase = 'id' | 'created_at' | 'created_txid' | 'superseded_at';
+
+/** The column a part row leaves to the database: the generated `created_txid`. */
+type PartLeftToTheDatabase = 'created_txid';
 
 /** Thrown inside the transaction to roll back the key claim and every write together. */
 class Rejected extends Error {
@@ -112,19 +124,22 @@ export class PostgresAcquisitionCostClassificationRepository implements Acquisit
               movable_part_share: classification.movablePartShare,
               supersedes_id: current?.id ?? null,
               created_by: actor.actorId,
-            })
+            } satisfies EveryColumn<AcquisitionCostClassificationTable, LeftToTheDatabase>)
             .returning('id')
             .executeTakeFirstOrThrow();
           await trx
             .insertInto('acquisition_cost_classification_part')
             .values(
-              classification.parts.map((p, i) => ({
-                classification_id: id,
-                position: i + 1,
-                purpose: p.purpose,
-                amount: toNumericAmount(p.amount),
-                currency: p.amount.currency,
-              })),
+              classification.parts.map(
+                (p, i) =>
+                  ({
+                    classification_id: id,
+                    position: i + 1,
+                    purpose: p.purpose,
+                    amount: toNumericAmount(p.amount),
+                    currency: p.amount.currency,
+                  }) satisfies EveryColumn<AcquisitionCostClassificationPartTable, PartLeftToTheDatabase>,
+              ),
             )
             .execute();
           const created = (await costClassificationsOf(trx, { costIds: [classification.costId], onlyId: id }))[0];

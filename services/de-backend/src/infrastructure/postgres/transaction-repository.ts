@@ -1,4 +1,4 @@
-import { sql, type Kysely, type Transaction as Trx } from 'kysely';
+import { sql, type Kysely, type Selection, type Transaction as Trx } from 'kysely';
 import {
   checkPosting,
   checkVersion,
@@ -22,7 +22,8 @@ import { writeAudit } from './audit.js';
 import { toFinancialAccount } from './financial-account-repository.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
 import { fromNumericAmount, toNumericAmount } from './money-column.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type { Database, LedgerTransactionTable } from './schema.js';
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENTITY_TYPE = 'Transaction';
@@ -69,30 +70,35 @@ function correctionLink(role: CorrectionRole) {
     WHERE c.correction_of_transaction_id = ledger_transaction.id AND c.correction_role = ${role})`;
 }
 
-export interface Row {
-  id: string;
-  mre_realm_id: string;
-  financial_account_id: string;
-  amount: string;
-  currency: string;
-  direction: string;
-  booking_date: string;
-  value_date: string | null;
-  description: string | null;
-  property_reference_id: string | null;
-  provenance: string;
-  status: string;
-  created_at: Date;
-  version: number;
-  confirmed_at: Date | null;
-  confirmed_by: string | null;
-  correction_of_transaction_id: string | null;
-  correction_role: string | null;
-  reversal_transaction_id: string | null;
-  replacement_transaction_id: string | null;
-  counterparty_name_raw: string | null;
-  counterparty_iban_raw: string | null;
-}
+/** The row as `COLUMNS` reads it; derived from the list, so the two cannot drift apart (#629, VC-X-145). */
+export type Row = Selection<Database, 'ledger_transaction', (typeof COLUMNS)[number]>;
+
+/**
+ * Columns the INSERT of `createManual` leaves to the database: the generated ones; those the confirm writes later; and
+ * those only another kind of Transaction has, the import identity (§70, written by an import or a review item's
+ * `CREATE`) and the correction chain (written by a reversal or replacement, VC-1-11). Every other column must be
+ * written, or the typecheck fails (`EveryColumn`).
+ */
+type LeftToTheDatabase =
+  | 'id'
+  | 'created_at'
+  | 'updated_at'
+  | 'version'
+  | 'confirmed_at'
+  | 'confirmed_by'
+  | 'import_batch_id'
+  | 'external_transaction_id'
+  | 'counterparty_name_raw'
+  | 'counterparty_iban_raw'
+  | 'adapter_id'
+  | 'adapter_version'
+  | 'source_statement_key'
+  | 'source_row_key'
+  | 'content_fingerprint'
+  | 'import_review_item_id'
+  | 'source_balance_after'
+  | 'correction_of_transaction_id'
+  | 'correction_role';
 
 /** PostgreSQL implementation of the Transaction persistence port. */
 export class PostgresTransactionRepository implements TransactionRepository {
@@ -139,7 +145,7 @@ export class PostgresTransactionRepository implements TransactionRepository {
               provenance: 'MANUAL' satisfies Provenance,
               status: 'UNREVIEWED' satisfies TransactionStatus,
               created_by: actor.actorId,
-            })
+            } satisfies EveryColumn<LedgerTransactionTable, LeftToTheDatabase>)
             .returning(COLUMNS)
             .executeTakeFirstOrThrow();
 

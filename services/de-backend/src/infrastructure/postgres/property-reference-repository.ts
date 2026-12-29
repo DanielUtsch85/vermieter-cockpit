@@ -14,10 +14,17 @@ import {
 } from '../../domains/property-reference/index.js';
 import { ExactDecimal, type AuditActor } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
+import { type EveryColumn } from './every-column.js';
 import type { Database, PropertyReferenceTable } from './schema.js';
 
 /** `id` is a PostgreSQL uuid; anything else cannot match and must not reach the query. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Columns the INSERT of `linkOnce` leaves to the database: the generated ones. Every other column must be written, or
+ * the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type LeftToTheDatabase = 'id' | 'created_at' | 'updated_at' | 'version';
 
 /** PostgreSQL implementation of the PropertyReference persistence port. */
 export class PostgresPropertyReferenceRepository implements PropertyReferenceRepository {
@@ -110,7 +117,7 @@ export class PostgresPropertyReferenceRepository implements PropertyReferenceRep
             last_refreshed_at: reference.refreshedAt,
             last_observed_at: reference.refreshedAt,
             created_by: actor.actorId,
-          })
+          } satisfies EveryColumn<PropertyReferenceTable, LeftToTheDatabase>)
           .onConflict((oc) => oc.columns(['mre_realm_id', 'mre_property_id']).doNothing())
           .returningAll()
           .executeTakeFirst();

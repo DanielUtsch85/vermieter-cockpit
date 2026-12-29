@@ -25,7 +25,15 @@ import { lockStatementsOf } from './weg-annual-statement-repository.js';
 import { lockAssessmentsOf } from './weg-special-assessment-repository.js';
 import { unitsWithMembershipOn } from './weg-repository.js';
 import { fromNumericAmount, toNumericAmount } from './money-column.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type { Database, TransactionSplitTable } from './schema.js';
+
+/**
+ * Columns the INSERT of a split leaves to the database: the generated ones. Every other column must be written, or the
+ * typecheck fails (`EveryColumn`, #629, VC-X-145); the four links (`loan_id` and the others) are optional in `schema.ts`
+ * but written, `null` when the split names none.
+ */
+type SplitLeftToTheDatabase = 'id' | 'created_at';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -138,21 +146,24 @@ export class PostgresTransactionSplitRepository implements TransactionSplitRepos
         const inserted = await trx
           .insertInto('transaction_split')
           .values(
-            splits.map((split, i) => ({
-              transaction_id: transaction.id,
-              mre_realm_id: mreRealmId,
-              position: i + 1,
-              amount: toNumericAmount(split.amount),
-              currency: split.amount.currency,
-              financial_category_id: categoryIds.get(split.financialCategoryCode) as string,
-              property_reference_id: split.propertyReferenceId,
-              loan_id: split.loanId,
-              security_deposit_id: split.securityDepositId,
-              weg_annual_statement_id: split.wegAnnualStatementId ?? null,
-              weg_special_assessment_id: split.wegSpecialAssessmentId ?? null,
-              description: split.description,
-              created_by: actor.actorId,
-            })),
+            splits.map(
+              (split, i) =>
+                ({
+                  transaction_id: transaction.id,
+                  mre_realm_id: mreRealmId,
+                  position: i + 1,
+                  amount: toNumericAmount(split.amount),
+                  currency: split.amount.currency,
+                  financial_category_id: categoryIds.get(split.financialCategoryCode) as string,
+                  property_reference_id: split.propertyReferenceId,
+                  loan_id: split.loanId,
+                  security_deposit_id: split.securityDepositId,
+                  weg_annual_statement_id: split.wegAnnualStatementId ?? null,
+                  weg_special_assessment_id: split.wegSpecialAssessmentId ?? null,
+                  description: split.description,
+                  created_by: actor.actorId,
+                }) satisfies EveryColumn<TransactionSplitTable, SplitLeftToTheDatabase>,
+            ),
           )
           .returning(['id', 'position'])
           .execute();

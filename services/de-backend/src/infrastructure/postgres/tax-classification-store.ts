@@ -29,7 +29,8 @@ import { checkVersion, type AuditActor, type BusinessDate, type Money } from '..
 import { writeAudit } from './audit.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
 import { toNumericAmount } from './money-column.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type { Database, TaxClassificationPerformanceProgressTable, TaxClassificationTable, TaxClassificationTreatmentPartTable } from './schema.js';
 import { wegContextOf } from './tax-property-context.js';
 import { UUID, ENTITY_TYPE, COLUMNS, currentOfWeg, readOne, toDomain, toSnapshot, fromSnapshot } from './tax-classification-rows.js';
 import { factsQuery, acquisitionFactsOf, confirmedAcquisitionsOf, toRead, timingOf, depositFactsOf } from './tax-source-facts.js';
@@ -38,6 +39,18 @@ import { costLineNotCountedOf, planCostLine } from './tax-cost-line-store.js';
 /** Classifications (§56–§58B): create (superseding the current one), §57's review steps, one classification and a source's history. */
 
 const CREATE_SCOPE = 'tax-classification.create';
+
+/**
+ * Columns the INSERT of a classification leaves to the database: the generated ones (`id` is generated but written, and
+ * so are the columns with defaults, from `tax_year` to `anschaffungsnahe_exclusion_reason`), and `superseded_by` and
+ * `superseded_at`, which the next classification of the source writes when it supersedes this one. Every source type
+ * writes every other column (`null` where it is not its own), so none is left to another kind of row. Every other column
+ * must be written, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type LeftToTheDatabase = 'created_at' | 'version' | 'created_txid' | 'superseded_by' | 'superseded_at';
+
+/** The column a point or a part row leaves to the database: the generated `created_txid`. */
+type PartLeftToTheDatabase = 'created_txid';
 
 /** What a create writes besides the request: the rules and the source as classified. */
 interface Target {
@@ -167,13 +180,23 @@ export async function createClassification(
             interest_period_until: type === 'TRANSACTION_SPLIT' ? (classification.interestPeriod?.until ?? null) : null,
             supersedes_id: current?.id ?? null,
             created_by: actor.actorId,
-          })
+          } satisfies EveryColumn<TaxClassificationTable, LeftToTheDatabase>)
           .execute();
         // §59F: the points, in the classification's own transaction (0058's append-only guard).
         if (performance !== null && performance.progress.length > 0) {
           await trx
             .insertInto('tax_classification_performance_progress')
-            .values(performance.progress.map((p, i) => ({ classification_id: id, position: i + 1, through: p.through, amount: toNumericAmount(p.amount) })))
+            .values(
+              performance.progress.map(
+                (p, i) =>
+                  ({
+                    classification_id: id,
+                    position: i + 1,
+                    through: p.through,
+                    amount: toNumericAmount(p.amount),
+                  }) satisfies EveryColumn<TaxClassificationPerformanceProgressTable, PartLeftToTheDatabase>,
+              ),
+            )
             .execute();
         }
         // VC-X-38 Part 2: the parts, in the classification's own transaction (0062's append-only guard).
@@ -181,13 +204,17 @@ export async function createClassification(
           await trx
             .insertInto('tax_classification_treatment_part')
             .values(
-              target.treatmentParts.map((p) => ({
-                classification_id: id,
-                position: p.position,
-                treatment: p.treatment,
-                amount: toNumericAmount(p.amount),
-                ...(p.position === 0 ? { category: p.category ?? null } : {}),
-              })),
+              target.treatmentParts.map(
+                (p) =>
+                  ({
+                    classification_id: id,
+                    position: p.position,
+                    treatment: p.treatment,
+                    amount: toNumericAmount(p.amount),
+                    // VC-X-156 (0096): a category only on position 0; every other part writes NULL, the column's default.
+                    category: p.position === 0 ? (p.category ?? null) : null,
+                  }) satisfies EveryColumn<TaxClassificationTreatmentPartTable, PartLeftToTheDatabase>,
+              ),
             )
             .execute();
         }

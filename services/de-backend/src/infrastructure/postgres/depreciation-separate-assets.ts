@@ -12,13 +12,21 @@ import { businessDayOf } from '../../domains/ledger/index.js';
 import type { AuditActor, BusinessDate } from '../../shared/index.js';
 import { capitalizedItemsIn, type CapitalizedSourcesReader } from './capitalized-items.js';
 import { UUID, isUniqueViolation } from './depreciation-asset-rows.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type { Database, DepreciationAssetItemTable } from './schema.js';
 
 /**
  * A separate asset's items (§59B, migration 0051): the checks of the items a command writes (found, of the
  * PropertyReference, capitalised now through Taxation's reader, not anschaffungsnah, free), the link rows, and the
  * partial unique index's violation read as `ITEM_IN_OTHER_ASSET`.
  */
+
+/**
+ * The column the INSERT of a link leaves to the database: the generated `created_at` (`role` is generated but written).
+ * `asset_status` is written as `ACTIVE`; on a void it follows the asset's status (0051's `ON UPDATE CASCADE`). Every
+ * other column must be written, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type ItemLeftToTheDatabase = 'created_at';
 
 /** Steps 4–5 of §59B for the items written: found, of the PropertyReference, capitalised now, not anschaffungsnah, free. */
 export async function itemRefusal(
@@ -107,7 +115,7 @@ export async function insertItem(
       source_position: item.sourcePosition,
       role: item.role,
       created_by: actor.actorId,
-    })
+    } satisfies EveryColumn<DepreciationAssetItemTable, ItemLeftToTheDatabase>)
     .execute();
 }
 

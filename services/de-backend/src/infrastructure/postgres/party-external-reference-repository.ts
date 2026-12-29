@@ -18,12 +18,19 @@ import {
 import { checkVersion, type AuditActor } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
 import { toParty } from './party-repository.js';
+import { type EveryColumn } from './every-column.js';
 import type { Database, PartyExternalReferenceTable } from './schema.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENTITY_TYPE = 'PartyExternalReference';
 /** A claim that lost to another Party re-reads the winner; if that one was ended meanwhile, it tries again. */
 const CLAIM_ATTEMPTS = 3;
+
+/**
+ * Columns the INSERT of `claim` leaves to the database: the generated ones, and `ended_at`, which the end writes. Every
+ * other column must be written, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type LeftToTheDatabase = 'id' | 'created_at' | 'updated_at' | 'version' | 'ended_at';
 
 /** PostgreSQL implementation of the external-reference port (api-design.md §20.1). */
 export class PostgresPartyExternalReferenceRepository implements PartyExternalReferenceRepository {
@@ -69,7 +76,7 @@ export class PostgresPartyExternalReferenceRepository implements PartyExternalRe
               external_id: key.externalId,
               status: 'ACTIVE' satisfies ExternalReferenceStatus,
               created_by: actor.actorId,
-            })
+            } satisfies EveryColumn<PartyExternalReferenceTable, LeftToTheDatabase>)
             .onConflict((oc) => oc.columns(['system', 'mre_realm_id', 'entity_type', 'external_id']).where('status', '=', 'ACTIVE').doNothing())
             .returningAll()
             .executeTakeFirst();

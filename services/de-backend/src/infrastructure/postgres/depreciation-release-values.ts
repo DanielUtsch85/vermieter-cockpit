@@ -11,12 +11,16 @@ import {
 import { businessDayOf } from '../../domains/ledger/index.js';
 import type { CapitalizedSourcesReader } from './capitalized-items.js';
 import { readScheduleIn } from './depreciation-schedule-source.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type { Database, DepreciationAssetUsefulLifeReleaseValueTable } from './schema.js';
 
 /**
  * §59I "Amendment: the release confirms the three values" (VC-X-111, migration 0084): the amend's comparison of a
  * `confirmedRelease` in its own transaction, and the per-part rows of the values a release stored.
  */
+
+/** A value row leaves no column to the database: every one is written (`EveryColumn`, #629, VC-X-145). */
+type ValueLeftToTheDatabase = never;
 
 /**
  * With a `confirmedRelease` in the body: the schedule's inputs read in the amend's transaction (under the asset's lock),
@@ -69,15 +73,18 @@ export async function insertReleasedValues(trx: Transaction<Database>, assetId: 
   await trx
     .insertInto('depreciation_asset_useful_life_release_value')
     .values(
-      values.map((v) => ({
-        asset_id: assetId,
-        acquisition_id: entry.acquisitionId,
-        mre_realm_id: mreRealmId,
-        part_key: v.partKey,
-        owner_party_id: v.ownerPartyId,
-        amount: v.amount.amount,
-        currency: v.amount.currency,
-      })),
+      values.map(
+        (v) =>
+          ({
+            asset_id: assetId,
+            acquisition_id: entry.acquisitionId,
+            mre_realm_id: mreRealmId,
+            part_key: v.partKey,
+            owner_party_id: v.ownerPartyId,
+            amount: v.amount.amount,
+            currency: v.amount.currency,
+          }) satisfies EveryColumn<DepreciationAssetUsefulLifeReleaseValueTable, ValueLeftToTheDatabase>,
+      ),
     )
     .execute();
 }
