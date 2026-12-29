@@ -19,7 +19,8 @@ import type { AuditActor, BusinessDate } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
 import { fromNumericAmount, toNumericAmount } from './money-column.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type { Database, LandBuildingAllocationMovablePartTable, LandBuildingAllocationTable } from './schema.js';
 
 /** §58T's comparison columns of 0075, read as text (Money as §31). */
 export interface ComparisonRow {
@@ -44,6 +45,16 @@ export function comparisonOf(row: ComparisonRow): AllocationComparison | null {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENTITY_TYPE = 'LandBuildingAllocation';
 const SCOPE = 'acquisition.allocation.create';
+
+/**
+ * Columns the INSERT of an allocation leaves to the database: the generated ones (`source_references` has a default but
+ * is written), and `superseded_at`, which the next allocation of the Acquisition writes when it supersedes this one.
+ * Every other column must be written, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type LeftToTheDatabase = 'id' | 'created_at' | 'superseded_at';
+
+/** A movable-part row leaves no column to the database: every one is written. */
+type PartLeftToTheDatabase = never;
 
 /** Thrown inside the transaction to roll back the key claim and every write together. */
 class Rejected extends Error {
@@ -169,24 +180,27 @@ export class PostgresLandBuildingAllocationRepository implements LandBuildingAll
               comparison_building_value: comparison === null ? null : toNumericAmount(comparison.buildingValue),
               comparison_source_references: comparison === null ? null : [...comparison.sourceReferences],
               deviation_reason: allocation.deviationReason ?? null,
-            })
+            } satisfies EveryColumn<LandBuildingAllocationTable, LeftToTheDatabase>)
             .returning('id')
             .executeTakeFirstOrThrow();
           if (parts.length > 0) {
             await trx
               .insertInto('land_building_allocation_movable_part')
               .values(
-                parts.map((p, i) => ({
-                  allocation_id: id,
-                  mre_realm_id: allocation.mreRealmId,
-                  position: i + 1,
-                  property_reference_id: acquisition.property_reference_id,
-                  depreciation_asset_id: p.depreciationAssetId,
-                  amount: toNumericAmount(p.amount),
-                  currency: p.amount.currency,
-                  remaining_useful_life_months: p.remainingUsefulLifeMonths,
-                  remaining_useful_life_basis: p.remainingUsefulLifeBasis,
-                })),
+                parts.map(
+                  (p, i) =>
+                    ({
+                      allocation_id: id,
+                      mre_realm_id: allocation.mreRealmId,
+                      position: i + 1,
+                      property_reference_id: acquisition.property_reference_id,
+                      depreciation_asset_id: p.depreciationAssetId,
+                      amount: toNumericAmount(p.amount),
+                      currency: p.amount.currency,
+                      remaining_useful_life_months: p.remainingUsefulLifeMonths,
+                      remaining_useful_life_basis: p.remainingUsefulLifeBasis,
+                    }) satisfies EveryColumn<LandBuildingAllocationMovablePartTable, PartLeftToTheDatabase>,
+                ),
               )
               .execute();
           }
