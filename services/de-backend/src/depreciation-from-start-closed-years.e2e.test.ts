@@ -112,6 +112,20 @@ describe.skipIf(databaseUrl === undefined)('an entry from the start with closed 
       const flags2016 = (await schedule(assetId, 'from=2016&to=2016')).components[0].years[0].owners.flatMap((o: Json) => o.flags.map((f: Json) => f.code));
       expect(flags2016.filter((c: string) => c === 'SHORTER_LIFE_YEAR_CLOSED')).toHaveLength(2);
 
+      // Edge case 9 (B6, „dasselbe Blatt“; VC-X-155): the entry sheet is served and names per owner both series and the one matched.
+      const sheet = await call('GET', `/depreciation-assets/${assetId}/shorter-life-entries/${w}/entry-sheet.md`);
+      expect(sheet.status).toBe(200);
+      const markdown = await sheet.text();
+      expect(markdown).toContain(
+        '  - Reihe der abgeschlossenen Jahre (§59K): 1/n-Reihe ab Beginn 27.900,00 €; Bandsatz-Reihe 16.740,00 €; die erklärte AfA entspricht der 1/n-Reihe ab Beginn\n',
+      );
+      expect(markdown).toContain(
+        '  - Reihe der abgeschlossenen Jahre (§59K): 1/n-Reihe ab Beginn 18.600,00 €; Bandsatz-Reihe 11.160,00 €; die erklärte AfA entspricht der Bandsatz-Reihe\n',
+      );
+      expect(sheet.headers.get('x-entry-sheet-sha256')).toBe(
+        (await schedule(assetId, 'from=2023&to=2023')).components[0].shorterUsefulLifeRelease.entrySheet.sha256,
+      );
+
       // B's declared AfA a cent off both series: B from 2023 not computable, both values named. The amend changed the
       // entry, so the stored values are dropped (VC-X-111) and CONFIRMED_VALUES is named beside it; the closed years stand.
       await amend(entry({ declaredAfa: [declared(a, '27900.00'), declared(b, '11160.01')] }));
