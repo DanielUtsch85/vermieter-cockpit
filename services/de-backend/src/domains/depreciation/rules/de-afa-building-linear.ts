@@ -393,16 +393,28 @@ const SOURCE_SCHEDULE =
   'depreciation.md §5, §7 v0.2; verification-checklist B5, B6; phase-8-plan P8-D2, P8-D5, P8-D8, P8-D9; api-design §59A; depreciation.md §6 v0.2; verification-checklist B11; phase-8-plan P8-D6';
 
 /**
+ * The change note of 2026-12-28 at the end of `@1`'s `source` (VC-X-151; api-design §59A "Amendment of 2026-12-28: `@1`'s
+ * shorter useful life confirmed by the advisor"): the ground of `verified.shorterUsefulLifeThresholds` for 2006–2022. No
+ * parameter changes.
+ */
+const H5_NOTE =
+  '; in place 2026-12-28: verified.shorterUsefulLifeThresholds bestätigt für 2006–2022 (< 50 / < 40 Jahre, Rechenweg; Steuerrecherche 2026-12-28, H5, mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 2026-12-28; Entscheidung des Projektinhabers, 2026-12-28, Punkt 9)';
+
+/**
  * Version 1 (§59A "The rule versions", decided 2026-10-31): the years 2006–2022, with the lettering of § 7 Abs. 4 S. 1
  * Nr. 2 EStG before the JStG 2022 (Buchst. a 2 % after 31.12.1924, Buchst. b 2.5 % before 1.1.1925) and the thresholds
  * of S. 2 then (50 / 40 years). The text was read in the official consolidated text (Stand 2.7.2012 and 13.2.2022) and
  * BT-Drs. 20/3879, 20/8628 on 31.10.2026 (depreciation.md §3). The rates by the completion year are confirmed
  * (Prüfbericht 01.11.2026, Frage 1; mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01):
- * `verified.rates` is true. Frage 8 confirms the thresholds < 33 / < 50 / < 40 in today's lettering; the review does not
- * say expressly that < 50 / < 40 held in 2006–2022. The owner decided on 2026-11-01 that Frage 8 covers @1, since @1 has
- * only the two bands of 50 and 40 years: `verified.shorterUsefulLifeThresholds` is true, and a year computed with a
- * shorter useful life no longer carries `HISTORICAL_RULE_TO_VERIFY`. Taken in within this version before the first
- * enablement (§60 open question 11), with the pinned hash updated explicitly.
+ * `verified.rates` is true. Frage 8 confirms the thresholds < 33 / < 50 / < 40 in today's lettering. The owner decided on
+ * 2026-11-01 that Frage 8 covers @1, since @1 has only the two bands of 50 and 40 years: `verified.shorterUsefulLifeThresholds`
+ * is true, and a year computed with a shorter useful life no longer carries `HISTORICAL_RULE_TO_VERIFY`. The tax research
+ * of 2026-12-28, H5, confirms it for exactly these years (VC-X-151; mündlich bestätigt durch den Steuerberater zur
+ * Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 2026-12-28): (a) the thresholds < 50 / < 40 years
+ * held in 2006–2022, < 33 only from 2023; (b) the evidence as today; (c) the way of computing (180,000 € over 30 years from
+ * 04/2015: 2015 with 9/12 = 4,500 €, from 2016 6,000 € a year). Entscheidung des Projektinhabers, 2026-12-28, Punkt 9; the
+ * change note at the end of `source` records it. Taken in within this version before the first enablement (§60 open
+ * question 11), with the pinned hash updated explicitly.
  */
 export const DE_AFA_BUILDING_LINEAR_V1: RuleVersion<BuildingLinearParameters> = {
   ruleCode: AFA_BUILDING_LINEAR,
@@ -433,7 +445,7 @@ export const DE_AFA_BUILDING_LINEAR_V1: RuleVersion<BuildingLinearParameters> = 
     ],
     verified: { rates: true, shorterUsefulLifeThresholds: true },
   },
-  source: `api-design §59A (decided 2026-10-31); EStG i. d. F. vor dem JStG 2022 (BGBl. I S. 2294); BT-Drs. 20/3879 S. 88; ${SOURCE_SCHEDULE}; ${CONFIRMED}: Fragen 1, 2, 4, 10, 11, 24`,
+  source: `api-design §59A (decided 2026-10-31); EStG i. d. F. vor dem JStG 2022 (BGBl. I S. 2294); BT-Drs. 20/3879 S. 88; ${SOURCE_SCHEDULE}; ${CONFIRMED}: Fragen 1, 2, 4, 10, 11, 24${H5_NOTE}`,
 };
 
 /**

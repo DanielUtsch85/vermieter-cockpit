@@ -81,7 +81,13 @@ const PINNED: readonly (readonly [string, number, string])[] = [
   // `R_i`, `L` and the band years do not. Recording is still disabled.
   // Before: @1 b2bdf332…2da9, @2 50f1f848…aa5b. After: @1 1520932d…607e, @2 13258c9b…b1da (the counter-check below
   // recomputes the before).
-  ['DE_AFA_BUILDING_LINEAR', 1, '1520932ddd607d2cbd19516295bd9394399a85cfcd0f87325cc1b2f45399607e'],
+  // Again for @1 only for §59A's amendment "`@1`'s shorter useful life confirmed by the advisor" (VC-X-151; Entscheidung des
+  // Projektinhabers, 2026-12-28, Punkt 9: „eigener Code-PR mit ausdrücklichem Pin-Wechsel (vorher/nachher im Kommentar)“,
+  // and on #684 questions 1–3; Steuerrecherche 2026-12-28, H5, mündlich bestätigt durch den Steuerberater zur
+  // Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 2026-12-28), in place before the first enablement:
+  // only the change note at the end of `source`; no parameter, no figure and no flag changes. @2 stays.
+  // Before: @1 1520932d…607e. After: @1 06c00c18…f56d (the counter-check below recomputes the before).
+  ['DE_AFA_BUILDING_LINEAR', 1, '06c00c18e6a4dc9ccca8db58a5f0ea0089e4be1a226a23445b8aa414bf4bf56d'],
   ['DE_AFA_BUILDING_LINEAR', 2, '13258c9b40c73ff8da0389ec2d575883a557e5066ece0adb67834bb18364b1da'],
   // Changed in place for §59H (VC-X-101; Steuerrecherche 2026-12-18, S-C1 und S-C2, mündlich bestätigt durch den
   // Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-15 question 5 and
@@ -252,6 +258,12 @@ const beforePurchasePart = (v: typeof DE_AFA_MOVABLE_LINEAR_V1) => {
 const VERIFIED_NOTE =
   '; in place 2026-12-18: landShareDeviationVerified true, als Prüfanlass bestätigt, keine gesetzliche Toleranz (Steuerrecherche 2026-12-18, B4, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-18)';
 
+/** The change note of 2026-12-28 at the end of `DE_AFA_BUILDING_LINEAR@1`'s `source` (VC-X-151, H5). */
+const H5_NOTE =
+  '; in place 2026-12-28: verified.shorterUsefulLifeThresholds bestätigt für 2006–2022 (< 50 / < 40 Jahre, Rechenweg; Steuerrecherche 2026-12-28, H5, mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 2026-12-28; Entscheidung des Projektinhabers, 2026-12-28, Punkt 9)';
+/** `@1` as it stood before VC-X-151: the same rule without the H5 change note; the earlier counter-checks start from it. */
+const V1_BEFORE_151 = { ...DE_AFA_BUILDING_LINEAR_V1, source: DE_AFA_BUILDING_LINEAR_V1.source.replace(H5_NOTE, '') };
+
 describe('the frozen rule versions (§60)', () => {
   it.each(PINNED)('%s@%i keeps its pinned hash', (ruleCode, version, hash) => {
     const rule = TAX_RULES.find({ ruleCode, version });
@@ -316,6 +328,16 @@ describe('the frozen rule versions (§60)', () => {
     expect(hash({ ...v, effectiveTo: '2040-01-01' as BusinessDate })).toBe(hash(v));
   });
 
+  it('counter-check of VC-X-151 (§59A amendment of 2026-12-28, H5): @1 without the change note had the former pinned hash; the note is only in @1, and no parameter changed', () => {
+    expect(DE_AFA_BUILDING_LINEAR_V1.source.endsWith(H5_NOTE)).toBe(true);
+    expect(DE_AFA_BUILDING_LINEAR_V1.source.split(H5_NOTE)).toHaveLength(2);
+    expect(ruleVersionHash(V1_BEFORE_151, sha256Fingerprinter)).toBe('1520932ddd607d2cbd19516295bd9394399a85cfcd0f87325cc1b2f45399607e');
+    expect(DE_AFA_BUILDING_LINEAR_V2.source).not.toContain(H5_NOTE);
+    expect(DE_AFA_BUILDING_LINEAR_V2.source).not.toContain('H5');
+    expect(DE_AFA_BUILDING_LINEAR_V1.parameters.verified).toEqual({ rates: true, shorterUsefulLifeThresholds: true });
+    expect(DE_AFA_BUILDING_LINEAR_V1.parameters.bands.map((b) => b.shorterUsefulLife?.shorterThanYears)).toEqual([50, 40]);
+  });
+
   /** §59I's amendment of 2026-12-28 (VC-X-150): the building rule as VC-X-111 left it: no `spreadAmounts`, the source before. */
   const before150Of = (rule: typeof DE_AFA_BUILDING_LINEAR_V2) => {
     const { spreadAmounts, ...shorter } = rule.parameters.shorterUsefulLife;
@@ -334,9 +356,7 @@ describe('the frozen rule versions (§60)', () => {
   };
 
   it('counter-check of VC-X-150 (§59I amendment of 2026-12-28): the building rules without spreadAmounts had the former pinned hashes, and changing the value moves the hash', () => {
-    expect(ruleVersionHash(before150Of(DE_AFA_BUILDING_LINEAR_V1), sha256Fingerprinter)).toBe(
-      'b2bdf3322740edcdfa1357e2e9e3ab4b7382cf37dd1541098deec1f0beb22da9',
-    );
+    expect(ruleVersionHash(before150Of(V1_BEFORE_151), sha256Fingerprinter)).toBe('b2bdf3322740edcdfa1357e2e9e3ab4b7382cf37dd1541098deec1f0beb22da9');
     expect(ruleVersionHash(before150Of(DE_AFA_BUILDING_LINEAR_V2), sha256Fingerprinter)).toBe(
       '50f1f84859da77fa792ffa13df78296840329d4fc27eb699881904caf9cbaa5b',
     );
@@ -373,9 +393,7 @@ describe('the frozen rule versions (§60)', () => {
   };
 
   it('counter-check of VC-X-111 (§59I amendment): the building rules without confirmedValues had the former pinned hashes, and the new value moves the hash', () => {
-    expect(ruleVersionHash(before111Of(DE_AFA_BUILDING_LINEAR_V1), sha256Fingerprinter)).toBe(
-      '8415e76c6a113883afa4a545020991744e569e2c1a74405543a09a8f55ae3514',
-    );
+    expect(ruleVersionHash(before111Of(V1_BEFORE_151), sha256Fingerprinter)).toBe('8415e76c6a113883afa4a545020991744e569e2c1a74405543a09a8f55ae3514');
     expect(ruleVersionHash(before111Of(DE_AFA_BUILDING_LINEAR_V2), sha256Fingerprinter)).toBe(
       '982fab02c48b21120a672ba16ab3beb19dd4886b23adbdc5bbda44852b956728',
     );
@@ -405,9 +423,7 @@ describe('the frozen rule versions (§60)', () => {
   };
 
   it('counter-check of VC-X-110 (§59F amendment): the building rules with §59I’s values had the former pinned hashes, and each new value moves the hash', () => {
-    expect(ruleVersionHash(before110Of(DE_AFA_BUILDING_LINEAR_V1), sha256Fingerprinter)).toBe(
-      '291529458ebb2875aab8de2ae90e496bf56ef9dbfb27d1cfd3848abba48e9ceb',
-    );
+    expect(ruleVersionHash(before110Of(V1_BEFORE_151), sha256Fingerprinter)).toBe('291529458ebb2875aab8de2ae90e496bf56ef9dbfb27d1cfd3848abba48e9ceb');
     expect(ruleVersionHash(before110Of(DE_AFA_BUILDING_LINEAR_V2), sha256Fingerprinter)).toBe(
       '1e2d671ef5ef335766ad000eefa85456c40c4e9382f99dff21c69a1b14d719e1',
     );
@@ -459,9 +475,7 @@ describe('the frozen rule versions (§60)', () => {
   };
 
   it('counter-check of VC-X-102 (§59I): the building rules with §59G Part 2’s values had the former pinned hashes, and each §59I value moves the hash', () => {
-    expect(ruleVersionHash(before59IOf(DE_AFA_BUILDING_LINEAR_V1), sha256Fingerprinter)).toBe(
-      'faf89a3f6c7f887429c55513b15c0e63424d006d75d767267d69328bcc7f5d87',
-    );
+    expect(ruleVersionHash(before59IOf(V1_BEFORE_151), sha256Fingerprinter)).toBe('faf89a3f6c7f887429c55513b15c0e63424d006d75d767267d69328bcc7f5d87');
     expect(ruleVersionHash(before59IOf(DE_AFA_BUILDING_LINEAR_V2), sha256Fingerprinter)).toBe(
       'cae4d35f4c1927c41ade1b9019f5cf90cd153a98dd1978fcd54e3166a57736f8',
     );
@@ -504,7 +518,7 @@ describe('the frozen rule versions (§60)', () => {
   };
 
   it('counter-check of VC-X-41 Part 2 (§59G): the building rules with Part 1’s values had the former pinned hashes, and each Part 2 value moves the hash', () => {
-    expect(ruleVersionHash(part1Of(DE_AFA_BUILDING_LINEAR_V1), sha256Fingerprinter)).toBe('e7cc8abb4b2fdcf033f050137e6c2647ddf15786ec2c5d6ad854b61867875fce');
+    expect(ruleVersionHash(part1Of(V1_BEFORE_151), sha256Fingerprinter)).toBe('e7cc8abb4b2fdcf033f050137e6c2647ddf15786ec2c5d6ad854b61867875fce');
     expect(ruleVersionHash(part1Of(DE_AFA_BUILDING_LINEAR_V2), sha256Fingerprinter)).toBe('b7cd96ab674b84f672887fcff7dc8db1be2ceebacfdbe4a8c830c75ce07f33d8');
     const v = DE_AFA_BUILDING_LINEAR_V2;
     const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
@@ -530,7 +544,7 @@ describe('the frozen rule versions (§60)', () => {
         sha256Fingerprinter,
       );
     };
-    expect(before(DE_AFA_BUILDING_LINEAR_V1)).toBe('4e3c7f46f55783d5846f66fcb37096d91416d6da5362d28734d4166c3488678c');
+    expect(before(V1_BEFORE_151)).toBe('4e3c7f46f55783d5846f66fcb37096d91416d6da5362d28734d4166c3488678c');
     expect(before(DE_AFA_BUILDING_LINEAR_V2)).toBe('bbe0feccf97fdbf76c0125cc33cb0c371202c9f2f5f2f27d5d11bb8033942d84');
     const v = DE_AFA_BUILDING_LINEAR_V2;
     const notRequired = {
