@@ -908,6 +908,8 @@ export type {
   RecordScheduleVersionDeps,
   ScheduleVersionView,
 } from './depreciation-schedule-versions.js';
+export { EntrySheetNotApplicableError, ShorterLifeEntryNotFoundError, getEntrySheet } from './depreciation-entry-sheets.js';
+export type { EntrySheet, GetEntrySheet } from './depreciation-entry-sheets.js';
 export {
   AMEND_REVIEW_STATES,
   ASSET_REVIEW_STATES,
@@ -935,6 +937,8 @@ export {
   SPECIAL_DEPRECIATIONS,
   USEFUL_LIFE_MAX_YEARS,
   USEFUL_LIFE_MIN_YEARS,
+  ENTRY_SHEET_FORMAT,
+  entrySheetFileName,
 } from '../domains/depreciation/index.js';
 export type {
   AssetRate,

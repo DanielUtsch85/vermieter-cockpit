@@ -100,6 +100,8 @@ exec 3>&1
 say() { printf '\n== %s\n' "$*"; }
 fail() { printf '\nFEHLER: %s\n' "$*"; exit 1; }
 kurz() { git rev-parse --short "$1"; }
+# Der zuletzt gepruefte Stand in Kurzform, wie die uebrigen Zeilen (#706: nicht Kurzform und voller Hash hintereinander).
+geprueft_kurz() { if [ -n "$GEPRUEFT" ]; then kurz "$GEPRUEFT"; else echo "$1"; fi; }
 
 # Zustand des Schreibstopps fuer die trap: aus | an (wird beim Ende aufgehoben) | halten (bleibt nach einem Fehler, bis
 # jemand den Weg zurueck geht oder --schreiben-freigeben aufruft; Regel 3, Frage 3).
@@ -178,18 +180,38 @@ proxy_laeuft() {
   [[ $'\n'$dienste$'\n' == *$'\n'caddy$'\n'* ]]
 }
 
-# Der juengste Lauf von backup.sh unter einem daily/-Ordner: seine Namen sind das Datum, ein zweiter Lauf am selben Tag
-# mit angehaengtem Zeitstempel; so ist der alphabetisch letzte der juengste.
-neuester_lauf() {
-  local d letzter=""
-  for d in "$1"/*/; do [ -d "$d" ] && letzter=$d; done
-  echo "$letzter"
+# Ein Lauf von UPDATE_BACKUP_CMD mit BACKUP_DIR=$1 (#706). Setzt SICHERUNG_ORDNER auf den Ordner, den dieser Lauf
+# geschrieben hat, und endet mit dessen Exit. Der Ordner kommt aus der Ausgabe des Laufs (backup.sh meldet
+# "backup: fertig: <Ordner> (<n> s)"), sonst ist es der eine Ordner unter daily/, der vor dem Lauf nicht da war. Nie aus
+# dem Datum gebildet: ein zweiter Lauf am selben Tag schreibt nach <Datum>-<Zeitstempel>, der erste behaelt <Datum>.
+SICHERUNG_ORDNER=
+sicherung() {
+  local ziel=$1 ausgabe vorher d neu="" anzahl=0 status
+  SICHERUNG_ORDNER=
+  ausgabe=$(mktemp "${TMPDIR:-/tmp}/update-sicherung.XXXXXX")
+  vorher=$'\n'$(ls -1 "$ziel/daily" 2>/dev/null || true)$'\n'
+  set +e
+  BACKUP_DIR="$ziel" sh -c "$UPDATE_BACKUP_CMD" 2>&1 | tee "$ausgabe"
+  status=${PIPESTATUS[0]}
+  set -e
+  SICHERUNG_ORDNER=$(sed -n 's/.*backup: fertig: \(.*\) ([0-9]* s)$/\1/p' "$ausgabe" | tail -n 1)
+  rm -f "$ausgabe"
+  [ -z "$SICHERUNG_ORDNER" ] || [ -d "$SICHERUNG_ORDNER" ] || SICHERUNG_ORDNER=
+  if [ -z "$SICHERUNG_ORDNER" ]; then
+    for d in "$ziel/daily"/*/; do
+      [ -d "$d" ] || continue
+      d=${d%/}
+      case $vorher in *$'\n'"${d##*/}"$'\n'*) ;; *) neu=$d anzahl=$((anzahl + 1)) ;; esac
+    done
+    [ "$anzahl" != 1 ] || SICHERUNG_ORDNER=$neu
+  fi
+  return "$status"
 }
 
 # Regel 4: vor jedem Zurueckspielen eine zusaetzliche Sicherung des aktuellen Stands, in einem eigenen Ordner.
 weg_zurueck() {
   echo
-  echo "Zustand: Der Checkout steht auf $(kurz HEAD); zuletzt geprueft: ${GEPRUEFT:+$(kurz "$GEPRUEFT")}${GEPRUEFT:-kein Stand gespeichert}."
+  echo "Zustand: Der Checkout steht auf $(kurz HEAD); zuletzt geprueft: $(geprueft_kurz "kein Stand gespeichert")."
   if [ "$MIGRATIONEN" = nein ]; then
     echo "Das Update enthaelt keine Datenbank-Migrationen. Weg zurueck, auf dem Zweig main bleibend:"
     echo "  cd $COMPOSE_DIR && git reset --hard $ALT && $COMPOSE_CMD up -d --build --wait"
@@ -203,8 +225,8 @@ weg_zurueck() {
   fi
   say "Zusaetzliche Sicherung des aktuellen Stands vor dem Weg zurueck (Regel 4)"
   local zweite
-  if BACKUP_DIR="$BACKUP_DIR/vor-rueckweg" sh -c "$UPDATE_BACKUP_CMD"; then
-    zweite=$(neuester_lauf "$BACKUP_DIR/vor-rueckweg/daily")
+  if sicherung "$BACKUP_DIR/vor-rueckweg"; then
+    zweite=$SICHERUNG_ORDNER
     echo "Weg zurueck NUR ueber das Backup von vor dem Update: ${SICHERUNG_VORHER:-(Ordner nicht gefunden, unter $BACKUP_DIR/daily)}"
     echo "Der aktuelle Stand ist zusaetzlich gesichert in: ${zweite:-(Ordner nicht gefunden, unter $BACKUP_DIR/vor-rueckweg/daily)}"
     echo "Ablauf: betrieb.md Abschnitt 9.5, \"Weg zurueck\" (Abschnitt 6, Schritte 4 bis 8). Nicht einfach den alten Commit"
@@ -425,7 +447,7 @@ if ! bauen >"$START_LOG" 2>&1; then
     grep -v 'YN0013' "$START_LOG" | cut -c1-200 | tail -25 || true
     echo
     echo "Die alten Container laufen unveraendert weiter; nichts gestoppt, nichts gesichert."
-    echo "Zuletzt geprueft bleibt ${GEPRUEFT:+$(kurz "$GEPRUEFT")}${GEPRUEFT:-kein Stand}. Nach der Ursache einfach update.sh erneut starten:"
+    echo "Zuletzt geprueft bleibt $(geprueft_kurz "kein Stand"). Nach der Ursache einfach update.sh erneut starten:"
     echo "es baut den Checkout $(kurz HEAD) dann noch einmal (Regel 2)."
     fail "Bau fehlgeschlagen; Ausgabe in $START_LOG"
   fi
@@ -457,8 +479,8 @@ VORHER=$(zaehle)
 case $VORHER in *\?*) fail "Die Daten lassen sich vor dem Update nicht zaehlen ($VORHER); Update nicht begonnen" ;; esac
 read -r konten bestaende buchungen <<<"$VORHER"
 echo "Daten vor dem Update: $konten Konten, $bestaende Bestaende, $buchungen Buchungen"
-BACKUP_DIR="$BACKUP_DIR" sh -c "$UPDATE_BACKUP_CMD" || fail "Backup fehlgeschlagen; Update nicht begonnen. Die alten Container laufen; gebaute Images bleiben."
-SICHERUNG_VORHER=$(neuester_lauf "$BACKUP_DIR/daily")
+sicherung "$BACKUP_DIR" || fail "Backup fehlgeschlagen; Update nicht begonnen. Die alten Container laufen; gebaute Images bleiben."
+SICHERUNG_VORHER=$SICHERUNG_ORDNER
 echo "ok      gesichert${SICHERUNG_VORHER:+: $SICHERUNG_VORHER}"
 
 say "6. Starten"

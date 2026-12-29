@@ -309,7 +309,9 @@ networks:
   net:
     # VC-X-10 (api-design.md §93A rule 9): a fixed private subnet, so docker-compose.proxy.yml can give Caddy a fixed
     # address for DE_TRUSTED_PROXY. Outside the VPN (10.8.0.0/24), the home network and Docker's default pools
-    # (172.17.0.0/12, 192.168.0.0/16). An existing `net` takes it only after `docker compose down` and `up` once.
+    # (172.17.0.0/12, 192.168.0.0/16). On an installation from before VC-X-10, `up` creates `net` anew with it, but
+    # attaches containers whose image did not change to the new `net` without recreating them: they get an address and
+    # no name resolution there (gateway: getaddrinfo ENOTFOUND api). Recreate them once (betrieb.md §9.6.3, "Einführung").
     # Docker hands out addresses only from ip_range (.1–.127), so the fixed address of Caddy (.250) is never taken
     # by another container that starts first.
     ipam:
