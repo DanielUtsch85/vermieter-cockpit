@@ -8,7 +8,7 @@ Implemented routes only: a route in `docs/architecture/api-design.md` that is no
 Contracts, payloads and error codes are in `api-design.md`; the business routes need `Authorization: Bearer <MRE token>` and
 `organizationid: <mreRealmId>` (`mre-integration.md` §47.2).
 
-Routes: 192.
+Routes: 193.
 
 | Method | Path |
 |---|---|
@@ -48,6 +48,7 @@ Routes: 192.
 | GET | `/api/v1/depreciation-assets/:assetId/schedule-versions` |
 | POST | `/api/v1/depreciation-assets/:assetId/schedule-versions` |
 | GET | `/api/v1/depreciation-assets/:assetId/schedule-versions/:versionId` |
+| GET | `/api/v1/depreciation-assets/:assetId/shorter-life-entries/:acquisitionId/entry-sheet.md` |
 | POST | `/api/v1/depreciation-assets/:assetId/void` |
 | GET | `/api/v1/exports/transactions.csv` |
 | GET | `/api/v1/financial-accounts` |
@@ -251,6 +252,7 @@ Routes: 192.
 - GET `/api/v1/depreciation-assets/:assetId/schedule-versions`
 - POST `/api/v1/depreciation-assets/:assetId/schedule-versions`
 - GET `/api/v1/depreciation-assets/:assetId/schedule-versions/:versionId`
+- GET `/api/v1/depreciation-assets/:assetId/shorter-life-entries/:acquisitionId/entry-sheet.md`
 - POST `/api/v1/depreciation-assets/:assetId/void`
 
 ### `exports`

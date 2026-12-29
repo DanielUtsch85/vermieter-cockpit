@@ -7,6 +7,7 @@ import type {
   DepreciationAsset,
   GetDepreciationAsset,
   GetDepreciationSchedule,
+  GetEntrySheet,
   ListPropertyDepreciationAssets,
   PurchaseMethodStatus,
   VoidDepreciationAsset,
@@ -38,6 +39,8 @@ export interface DepreciationAssetCommands {
   readonly confirm: ConfirmDepreciationAsset;
   readonly void: VoidDepreciationAsset;
   readonly schedule: GetDepreciationSchedule;
+  /** §59I amendment (VC-X-155): the entry sheet of a late entry. */
+  readonly entrySheet: GetEntrySheet;
 }
 
 /** The asset's commands with the recorded schedule versions' (§60). */

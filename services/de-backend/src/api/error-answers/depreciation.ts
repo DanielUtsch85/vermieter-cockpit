@@ -23,6 +23,8 @@ import {
   FirstOpenYearOutOfRangeError,
   ConfirmedReleaseNotAllowedError,
   ReleaseValuesDifferError,
+  ShorterLifeEntryNotFoundError,
+  EntrySheetNotApplicableError,
   centsText,
 } from '../../application/index.js';
 import { answer, on, validation } from './answer.js';
@@ -31,6 +33,16 @@ import { answer, on, validation } from './answer.js';
 export const DEPRECIATION_ANSWERS = [
   // The DepreciationAsset (api-design §59, VC-8-01).
   on(DepreciationAssetNotFoundError, (error) => answer(404, 'NOT_FOUND', 'Depreciation asset not found.', { assetId: error.assetId })),
+  // §59I amendment (VC-X-155, rule 1): the entry sheet of a late entry.
+  on(ShorterLifeEntryNotFoundError, (error) =>
+    answer(404, 'NOT_FOUND', 'The asset has no shorter useful life entry for this acquisition.', { acquisitionId: error.acquisitionId }),
+  ),
+  on(EntrySheetNotApplicableError, (error) =>
+    answer(422, 'ENTRY_SHEET_NOT_APPLICABLE', 'The entry has no entry sheet: it is not a late entry, or the schedule refuses it.', {
+      acquisitionId: error.acquisitionId,
+      reason: error.reason,
+    }),
+  ),
   on(BuildingAssetExistsError, (error) =>
     answer(409, 'CONFLICT', 'The PropertyReference already has an active building asset.', { reason: 'BUILDING_ASSET_EXISTS', assetId: error.assetId }),
   ),
