@@ -26,6 +26,7 @@ import {
   createDepreciationAsset,
   getDepreciationAsset,
   getDepreciationSchedule,
+  getEntrySheet,
   getScheduleVersion,
   listScheduleVersions,
   recordScheduleVersion,
@@ -376,6 +377,7 @@ export function createCommands(inputs: BackendInputs): AppCommands {
         fingerprinter,
         ...clock,
       }),
+      entrySheet: getEntrySheet({ source: r.depreciationScheduleSource, fingerprinter, ...clock }),
       recordVersion: recordScheduleVersion({
         repository: r.scheduleVersions,
         recordingEnabled: config.DEPRECIATION_RECORDING_ENABLED,

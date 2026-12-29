@@ -7,6 +7,7 @@ import {
   purchaseMethodStatuses,
   withRecording,
   withStages,
+  withEntrySheets,
   type AssetAmendment,
   type AssetRate,
   type AssetRead,
@@ -577,10 +578,12 @@ export function getDepreciationSchedule(
     // VC-X-45: the stage is the asset's, from the property level (as the version is), over the years shown.
     const property =
       ownerPartyId === null ? schedule : deriveSchedule({ ...base, today, from: schedule.range.from, to: schedule.range.to, ownerPartyId: null }, registry);
-    return withStages(recorded, property, read, {
+    const staged = withStages(recorded, property, read, {
       releasedStage: deps.releasedStage,
       today,
       ...(deps.stageRegistry === undefined ? {} : { stageRegistry: deps.stageRegistry }),
     });
+    // §59I amendment (VC-X-155, rule 7): each release block names its entry sheet and the sheet's current SHA-256.
+    return withEntrySheets(staged, { ...base, today, propertyDisplayName: read.propertyDisplayName ?? null }, registry, deps.fingerprinter);
   };
 }

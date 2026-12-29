@@ -161,6 +161,8 @@ describe.skipIf(databaseUrl === undefined)('the DepreciationAsset (VC-8-01) end 
       'POST /depreciation-assets/:assetId/void',
       // VC-8-02 (§59A): the schedule, on the same router.
       'GET /depreciation-assets/:assetId/schedule',
+      // VC-X-155 (§59I amendment): the entry sheet of a late entry, on the same router.
+      'GET /depreciation-assets/:assetId/shorter-life-entries/:acquisitionId/entry-sheet.md',
       // VC-8-04 (§60): the recorded schedule versions.
       'POST /depreciation-assets/:assetId/schedule-versions',
       'GET /depreciation-assets/:assetId/schedule-versions',

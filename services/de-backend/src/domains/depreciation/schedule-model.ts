@@ -122,6 +122,8 @@ export interface ScheduleRead {
   readonly partyNames?: ReadonlyMap<string, string>;
   /** §60: the asset's `CURRENT` recorded version, read in the same snapshot; `null` without one. */
   readonly currentVersion?: ScheduleVersion | null;
+  /** §59I amendment (VC-X-155): the PropertyReference's cached display name for the entry sheet; `null` without one. */
+  readonly propertyDisplayName?: string | null;
   /**
    * VC-X-45 (A1): the anschaffungsnahe check of each Acquisition of the PropertyReference, as far as the release stage
    * reads it, in the same snapshot; absent where the read does not give them (a purchase is then at least stage 2).

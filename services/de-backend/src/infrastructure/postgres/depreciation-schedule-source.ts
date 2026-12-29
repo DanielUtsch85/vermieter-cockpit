@@ -46,8 +46,20 @@ export class PostgresDepreciationScheduleSource implements DepreciationScheduleS
       const today = businessDayOf(this.now());
       const read = await readScheduleIn(trx, this.capitalizedSources, today, assetId, mreRealmId, ownerPartyId);
       if (read === undefined) return undefined;
-      // §60: the asset's CURRENT recorded version; VC-X-45: the purchases' checks for the stage; both in the same snapshot.
-      return { ...read, currentVersion: await currentVersionOf(trx, assetId), purchaseChecks: await purchaseChecksIn(trx, read, mreRealmId, today) };
+      // §60: the asset's CURRENT recorded version; VC-X-45: the purchases' checks for the stage; VC-X-155: the property's
+      // cached display name for the entry sheet; all in the same snapshot.
+      const property = await trx
+        .selectFrom('property_reference')
+        .select('display_name')
+        .where('id', '=', read.asset.propertyReferenceId)
+        .where('mre_realm_id', '=', mreRealmId)
+        .executeTakeFirst();
+      return {
+        ...read,
+        currentVersion: await currentVersionOf(trx, assetId),
+        purchaseChecks: await purchaseChecksIn(trx, read, mreRealmId, today),
+        propertyDisplayName: property?.display_name ?? null,
+      };
     });
   }
 }

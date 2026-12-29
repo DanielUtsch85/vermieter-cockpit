@@ -70,9 +70,18 @@ export interface ReleaseBlock {
   readonly endedBeforeOpenYear: boolean;
 }
 
+/** §59I amendment (VC-X-155, rule 7): where the entry sheet is and the SHA-256 its route would answer now. */
+export interface EntrySheetRef {
+  readonly path: string;
+  readonly sha256: string;
+  readonly version: number;
+}
+
 /** The block as the schedule shows it (`GET …/schedule`, rule 2's text included). */
 export interface ReleaseBlockView extends Omit<ReleaseBlock, 'endedBeforeOpenYear'> {
   readonly text: string;
+  /** VC-X-155 rule 7: set by the read (`withEntrySheets`); `null` where the sheet is not applicable. */
+  readonly entrySheet?: EntrySheetRef | null;
 }
 
 export const CONFIRMED_VALUES = 'SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH_SWITCH_YEAR_FORECAST';
@@ -182,7 +191,7 @@ const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'A
 export const germanMonth = (label: string) => `${MONTHS[Number(label.slice(5, 7)) - 1]} ${label.slice(0, 4)}`;
 
 /** `2024-07-01` → „01.07.2024“. */
-const germanDate = (date: BusinessDate) => `${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)}`;
+export const germanDate = (date: BusinessDate) => `${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)}`;
 
 /** 27300000 cents → „273.000,00 €“. */
 export function germanAmount(money: Money): string {
@@ -213,8 +222,14 @@ export function releaseText(block: ReleaseBlock, nameOf: (partyId: string) => st
     .map((r) => `${r.ownerPartyId === null ? 'nicht zugeordnet' : (nameOf(r.ownerPartyId) ?? 'Partei ohne Namen')}: ${germanAmount(r.amount)}`)
     .join('\n');
   // VC-X-154 rule 2: the forecast for the switch year after the last month, before the first open year.
-  const forecast = `Prognose für das Wechseljahr ${block.switchYear ?? ''}: Die Restnutzungsdauer ab dem Stichtag trägt unter Einschluss der Änderungen bis ${block.switchYear ?? ''} die Monate bis ${last} (Aussage der Kanzlei, von DE nicht geprüft)`;
+  const forecast = forecastStatement(block.switchYear, block.lastMonth);
   return `${head}: DE rechnet mit Umstellung ab ${germanMonth(block.switchMonth)}, Restwert zum Umstellungsmonat ${owners} und letztem Monat ${last}; ${forecast}; ${open}. Freigeben nur, wenn die Kanzlei genau diese Werte und die Prognose für das Wechseljahr bestätigt. Weicht ihre Aussage ab, kann der Eintrag in DE nicht freigegeben werden.`;
+}
+
+/** VC-X-154 rule 2's forecast part (also the entry sheet's line, VC-X-155 rule 3.7). */
+export function forecastStatement(switchYear: number | null, lastMonth: string): string {
+  const y = switchYear ?? '';
+  return `Prognose für das Wechseljahr ${y}: Die Restnutzungsdauer ab dem Stichtag trägt unter Einschluss der Änderungen bis ${y} die Monate bis ${germanMonth(lastMonth)} (Aussage der Kanzlei, von DE nicht geprüft)`;
 }
 
 /** The block with its text, as the schedule's component carries it. */

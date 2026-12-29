@@ -5,7 +5,15 @@
  * route the cockpit calls is missing, so a new backend state is checked (routes and DTOs, ui-guide.md §2) before the pin
  * moves. Moving the pin is a change of this file with that check, never a side effect.
  *
- * The pin is 0a6c8b5, the `main` commit of the anschaffungsnahe treatment of a source (VC-X-138 Teil 2, #668; taxation.md
+ * The pin is 560164f, the backend commit of the entry sheet per late §59I entry (VC-X-155; depreciation.md §59I
+ * amendment, decided 2026-12-29), with the check of ui-guide.md §2: one route more, `GET
+ * /depreciation-assets/{assetId}/shorter-life-entries/{acquisitionId}/entry-sheet.md` (192 → 193), not called by the
+ * cockpit (no AfA UI code); the schedule's block `shorterUsefulLifeRelease` gains `entrySheet` (the cockpit does not
+ * read the schedule). `git log 0a6c8b5..560164f` over services/de-backend/src/api names besides it: VC-X-31's optional
+ * `create.<i>.acquisitionId` of `POST /property-references/{propertyReferenceId}/ownership-changes` (additive; the
+ * cockpit does not send it, so its requests answer as before), VC-X-157's change kind `DISTRIBUTION_82B_PARTIAL_SALE`
+ * in the tax statements (already in `tax-labels.ts`) and #627's refactoring of the loan routes' preamble (no answer
+ * changed). Commit of this pull request; it reaches `main` with the merge. Before it the pin was 0a6c8b5, the `main` commit of the anschaffungsnahe treatment of a source (VC-X-138 Teil 2, #668; taxation.md
  * §58B amendment of 2026-12-27), with the check of ui-guide.md §2: the inventory is byte for byte the one of 34aa190 (192
  * routes, no route added); `git log 34aa190..0a6c8b5` over services/de-backend/src/api names only #668's commit. It
  * changed two DTOs the cockpit reads, additively plus one removal: a tax classification gained
@@ -70,11 +78,11 @@
  * route more, `GET /rent-reconciliations/tenants/{mreTenantId}/history`, with its DTO `TenantHistoryDto`, 179 routes).
  */
 export const BACKEND_PIN = {
-  commit: '0a6c8b574d6f7568c5169e26494142fc750a3051',
-  /** `Routes: 189.` in the inventory. */
-  routes: 192,
+  commit: '560164f46a27c7aa94c8d6deb7ec1c2376ed81d0',
+  /** `Routes: 193.` in the inventory. */
+  routes: 193,
   /** SHA-256 of `docs/development/api-inventory.md` at the pinned commit. */
-  inventorySha256: 'f14d24167ba601e0c6e99e096e49cec1e6a2f3422f578e2d079fd41f66ba6052',
+  inventorySha256: '3aeb599d1bdfeacbcad28b2a7a27483f7a23e4c0704dd5d7d00a47f97d9dac29',
 } as const;
 
 /** Every DE route the cockpit calls, as the inventory names it (method, path with `:parameter`). */

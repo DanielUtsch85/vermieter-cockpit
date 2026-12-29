@@ -87,6 +87,7 @@ export const unusedCommands: AppCommands = {
     confirm: unused,
     void: unused,
     schedule: unused,
+    entrySheet: unused,
     recordVersion: unused,
     listVersions: unused,
     getVersion: unused,

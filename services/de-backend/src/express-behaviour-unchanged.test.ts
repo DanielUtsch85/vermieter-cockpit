@@ -45,12 +45,14 @@ afterAll(stop);
  * exist on Express 4, so the record cannot hold them; their answers are tested in `api/imports.test.ts`,
  * `api/rent-reconciliations.test.ts`, `api/rent-month-terms.test.ts`, `api/rent-tenant-history.test.ts`,
  * `api/mre-properties.test.ts`, `mre-rent-notice-send.e2e.test.ts`, `api/mre-tenant-lease.test.ts`, `api/loans.test.ts`,
- * `loan-letting-ended-review.e2e.test.ts`, `rent-chargeback.e2e.test.ts` and `api/purchase-part-confirmations.test.ts`. The
+ * `loan-letting-ended-review.e2e.test.ts`, `rent-chargeback.e2e.test.ts`, `api/purchase-part-confirmations.test.ts` and
+ * `api/depreciation-entry-sheet.test.ts`. The
  * counter-check below keeps the list exact.
  */
 const ADDED_SINCE_RECORD = [
   '/api/v1/acquisitions/:acquisitionId/purchase-part-confirmations',
   '/api/v1/acquisitions/:acquisitionId/purchase-part-confirmations/:confirmationId/withdraw',
+  '/api/v1/depreciation-assets/:assetId/shorter-life-entries/:acquisitionId/entry-sheet.md',
   '/api/v1/imports',
   '/api/v1/loans/:loanId/reviews/letting-ended',
   '/api/v1/mre-lease-drifts',
