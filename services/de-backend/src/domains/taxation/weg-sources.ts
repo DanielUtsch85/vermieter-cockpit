@@ -357,9 +357,10 @@ export function planWegClassification(
     NewTaxClassification,
     'taxCategory' | 'treatment' | 'supersedes' | 'taxYear' | 'netAmount' | 'mostlyResidentialConfirmed' | 'anschaffungsnaheAcquisitionId'
   > &
-    Partial<Pick<NewTaxClassification, 'performance' | 'sourceReferences' | 'partialTreatment'>>,
+    Partial<Pick<NewTaxClassification, 'performance' | 'sourceReferences' | 'partialTreatment' | 'beforeTransferCategory'>>,
   registry: RuleRegistry,
   acquisition?: AcquisitionFacts | null,
+  confirmedAcquisitions: readonly AcquisitionFacts[] = [],
 ):
   | {
       readonly kind: 'CLASSIFY';
@@ -390,7 +391,7 @@ export function planWegClassification(
       taxCategories: Object.keys(lines) as TaxCategory[],
     };
   }
-  const fields = treatmentFieldsCheck(source, request, distribution?.rule ?? null, acquisition, registry);
+  const fields = treatmentFieldsCheck(source, request, distribution?.rule ?? null, acquisition, registry, confirmedAcquisitions);
   if ('kind' in fields) return fields;
   if (taxYear !== null && !(facts.allowedTaxYears ?? []).includes(taxYear)) {
     return { kind: 'WITHDRAWAL_TAX_YEAR_OUT_OF_RANGE', taxYear, allowedYears: facts.allowedTaxYears ?? [] };

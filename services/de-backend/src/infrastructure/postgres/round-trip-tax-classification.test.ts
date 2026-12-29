@@ -357,6 +357,37 @@ describe.skipIf(databaseUrl === undefined)('VC-X-145 round trip, slice 5: tax cl
       },
     );
 
+    // VC-X-156 (0096): a split across the transfer date, DEDUCTIBLE without the link, its part before the transfer with a
+    // category (so the part's `category` and a part 0 without treatment are written).
+    const prStart = await propertyReference();
+    await acquisition(prStart);
+    const startSplit = (await booked([split('20000.00', 'MAINTENANCE', prStart)], '2026-06-30')).splitIds[0] as string;
+    all.push(
+      await classify({
+        sourceType: 'TRANSACTION_SPLIT',
+        sourceId: startSplit,
+        sourceReferences: ['Aufmaß zum 14.03.2026 (synthetisch)'],
+        performance: {
+          from: day('2026-01-10'),
+          until: day('2026-06-30'),
+          progress: [{ through: day('2026-03-14'), amount: eur('8000.00') }],
+          progressEstimated: false,
+        },
+        partialTreatment: true,
+        beforeTransferCategory: 'PRODUCTION_COST',
+      }),
+    );
+    const startSplitId = (all[all.length - 1] as TaxClassification).id;
+    expected.push({
+      ...classificationRow,
+      transaction_split_id: startSplit,
+      source_references: ['Aufmaß zum 14.03.2026 (synthetisch)'],
+      performed_from: '2026-01-10',
+      performed_until: '2026-06-30',
+      performance_progress_estimated: false,
+      partial_treatment: true,
+    });
+
     // A refund of an earlier year, counted in a stated tax year (§58A).
     const prInsurance = await propertyReference();
     const refundSplit = (await booked([split('80.00', 'INSURANCE', prInsurance)], '2027-03-01', 'INFLOW')).splitIds[0] as string;
@@ -548,14 +579,23 @@ describe.skipIf(databaseUrl === undefined)('VC-X-145 round trip, slice 5: tax cl
           { through: '2029-03-15', amount: '5600.00' },
         ],
       ],
+      [startSplitId, [{ through: '2026-03-14', amount: '8000.00' }]],
     ]);
     // The parts follow from the points and the window's end (§59F, 239-2): what was performed by the end is capitalised.
     const parts = new Map([
       [
         partial.id,
         [
-          { treatment: 'CAPITALIZED', amount: '5600.00' },
-          { treatment: 'DEDUCTIBLE', amount: '2800.00' },
+          { position: 1, treatment: 'CAPITALIZED', amount: '5600.00', category: null },
+          { position: 2, treatment: 'DEDUCTIBLE', amount: '2800.00', category: null },
+        ],
+      ],
+      // VC-X-156: part 0 before the transfer (no treatment, its category), part 1 from the transfer DEDUCTIBLE.
+      [
+        startSplitId,
+        [
+          { position: 0, treatment: null, amount: '8000.00', category: 'PRODUCTION_COST' },
+          { position: 1, treatment: 'DEDUCTIBLE', amount: '12000.00', category: null },
         ],
       ],
     ]);
@@ -651,15 +691,17 @@ describe.skipIf(databaseUrl === undefined)('VC-X-145 round trip, slice 5: tax cl
     await expectRoundTrip(ctx.pool, 'tax_classification_performance_progress', map, points, { created_txid: TXID });
   });
 
-  it('tax_classification_treatment_part: the two parts of a partial treatment set every column', async () => {
+  it('tax_classification_treatment_part: the parts of two partial treatments (an end split; a start split with its part before the transfer, VC-X-156) set every column', async () => {
     const parts: StoredRecord<Part>[] = built.classifications.flatMap((classification) =>
       (classification.treatmentParts ?? []).map((p) => ({
         record: { classification, position: p.position },
         where: { classification_id: classification.id, position: String(p.position) },
         expected: {
           classification_id: classification.id,
-          position: p.position,
-          ...defined(built.parts.get(classification.id)?.[p.position - 1], 'expected part'),
+          ...defined(
+            built.parts.get(classification.id)?.find((e) => e.position === p.position),
+            'expected part',
+          ),
         },
       })),
     );
@@ -669,6 +711,7 @@ describe.skipIf(databaseUrl === undefined)('VC-X-145 round trip, slice 5: tax cl
       position: (p) => p.position,
       treatment: (p) => part(p)?.treatment,
       amount: (p) => part(p)?.amount.amount,
+      category: (p) => part(p)?.category ?? null,
       created_txid: CREATED_TXID,
     };
     await expectRoundTrip(ctx.pool, 'tax_classification_treatment_part', map, parts, { created_txid: TXID });

@@ -4,7 +4,7 @@ import type { TaxMeaning } from './classification.js';
 import { STRICT_INTEREST_POLICY, interestReasonOf, type InterestFacts, type InterestReason } from './construction-period-interest.js';
 import { borrowerReceivers } from './loan-letting-end.js';
 import { participantsOn, placementOf, shareOut, signedCents, type ViewOwnership } from './tax-year-view.js';
-import { grossPartOf, partAmountOf } from './treatment-parts.js';
+import { beforeTransferPartOf, grossPartOf, partAmountOf } from './treatment-parts.js';
 import type { ReviewState, TaxCategory, Treatment } from './vocabulary.js';
 import type { WegTaxMeaning } from './weg-sources.js';
 
@@ -226,6 +226,9 @@ export function capitalizedPerformanceOf(meaning: CapitalizedSourceInput['meanin
   const whole = { performance: { from: p.from, until: p.until }, performanceProgress: performanceProgressOf(meaning) };
   const capitalized = partAmountOf(meaning.treatmentParts, 'CAPITALIZED');
   if (capitalized === undefined || p.from.slice(0, 4) === p.until.slice(0, 4) || p.progressEstimated === true) return whole;
+  // VC-X-156: a split at the transfer date is not normalised (its capitalised part starts at `S`, not at `from`); it keeps
+  // `partial` and is not computable across a year end until a decision says how (no point may be read as `W` by chance).
+  if (beforeTransferPartOf(meaning.treatmentParts) !== undefined) return whole;
   const gross = centsOf(meaning.amount);
   const used = centsOf(meaning.netAmount ?? meaning.amount);
   const atW = p.progress.filter((x) => grossPartOf(gross, used, centsOf(x.amount)) === centsOf(capitalized));

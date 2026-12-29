@@ -812,8 +812,11 @@ export interface TaxClassificationTable {
 export interface TaxClassificationTreatmentPartTable {
   classification_id: string;
   position: number;
-  treatment: string;
+  /** `null` exactly for position 0, the part before the transfer (VC-X-156, 0096). */
+  treatment: string | null;
   amount: string;
+  /** VC-X-156 (0096): the person's category of the part before the transfer (position 0 only). */
+  category: Generated<string | null>;
   created_txid: Generated<string>;
 }
 

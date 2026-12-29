@@ -12,8 +12,9 @@ import { actor, databaseUrl, day, eur, OTHER_REALM, reasonOf, REALM, useTaxWegDa
  * Projektinhabers, 2026-11-02, 239-2): the partial treatment of a straddling source through the repository (its parts
  * derived from the evidenced points, stored with the classification, recorded in the AuditRecords, superseded and
  * re-classified; no cash row changed; Realm isolation), and each guard past the repository with its counter-check.
- * Only across the window's end: a source begun before the transfer date (the start, or both edges) is refused
- * (`STRADDLES_START`), nothing written (the owner's review of #252). Acquisition: transfer 2026-03-15, window to
+ * Across the window's end; since VC-X-156 (0096) also a source begun before the transfer date with its point on the day
+ * before (the start, or both edges), with the part before the transfer as part 0 (before it was refused, `STRADDLES_START`,
+ * the owner's review of #252). Acquisition: transfer 2026-03-15, window to
  * 2029-03-15. Synthetic data only.
  */
 describe.skipIf(databaseUrl === undefined)('migration 0062: the partial treatment of a straddling source (§59F, 239-2)', () => {
@@ -60,7 +61,7 @@ describe.skipIf(databaseUrl === undefined)('migration 0062: the partial treatmen
       const cashBefore = await cashOf(splitId);
       const created = await ctx.classifications.createClassification(request(splitId, acq), actor);
       if (created.kind !== 'CREATED') throw new Error(JSON.stringify(created));
-      const parts = (c: { treatmentParts?: readonly { position: number; treatment: string; amount: { amount: string } }[] | null }) =>
+      const parts = (c: { treatmentParts?: readonly { position: number; treatment: string | null; amount: { amount: string } }[] | null }) =>
         (c.treatmentParts ?? []).map((p) => [p.position, p.treatment, p.amount.amount]);
       expect([created.classification.treatment, parts(created.classification)]).toEqual([
         'CAPITALIZED',
@@ -126,7 +127,9 @@ describe.skipIf(databaseUrl === undefined)('migration 0062: the partial treatmen
         )
       ).rows[0];
 
-    it('a split across the transfer date or across both edges: refused STRADDLES_START with points on each edge; nothing written', async () => {
+    // VC-X-156 changes this test explicitly: with the points on S − 1 (and W) the split is written with its part before the
+    // transfer; without the point on S − 1 it is refused, nothing written.
+    it('a split across the transfer date or across both edges: written with part 0 BEFORE_TRANSFER (VC-X-156); without the point on S − 1 refused, nothing written', async () => {
       // Booked 2027-12-31, so both periods lie within the plausible years around the source's date.
       const { acq, splitId } = await setup('2027-12-31');
       const cashBefore = await cashOf(splitId);
@@ -146,29 +149,46 @@ describe.skipIf(databaseUrl === undefined)('migration 0062: the partial treatmen
         ],
         progressEstimated: false,
       };
-      for (const performance of [start, both]) {
-        expect(await ctx.classifications.createClassification(request(splitId, acq, { performance }), actor)).toEqual({
-          kind: 'ANSCHAFFUNGSNAHE_NOT_APPLICABLE',
-          reason: 'PERFORMANCE_REQUIRED',
-          acquisitionId: acq,
-          cause: 'STRADDLES_START',
-        });
-      }
+      expect(
+        await ctx.classifications.createClassification(request(splitId, acq, { performance: { ...start, progress: [], progressEstimated: null } }), actor),
+      ).toMatchObject({
+        kind: 'ANSCHAFFUNGSNAHE_NOT_APPLICABLE',
+        reason: 'PERFORMANCE_REQUIRED',
+        acquisitionId: acq,
+        cause: 'SPLIT_NOT_EVIDENCED',
+        beforeTransfer: { lower: eur('0.00'), upper: eur('8400.00') },
+      });
       expect(await written()).toEqual(before);
-      expect((await ctx.classifications.listHistory('TRANSACTION_SPLIT', splitId, REALM)) ?? []).toEqual([]);
-      expect(await cashOf(splitId)).toEqual(cashBefore);
-      // Counter-check: the same split across the end alone is written (a classification, its two parts, an AuditRecord).
-      expect((await ctx.classifications.createClassification(request(splitId, acq), actor)).kind).toBe('CREATED');
+      const parts = (c: { treatmentParts?: readonly { position: number; treatment: string | null; amount: { amount: string } }[] | null }) =>
+        (c.treatmentParts ?? []).map((p) => [p.position, p.treatment, p.amount.amount]);
+      const first = await ctx.classifications.createClassification(request(splitId, acq, { performance: start }), actor);
+      if (first.kind !== 'CREATED') throw new Error(JSON.stringify(first));
+      expect(parts(first.classification)).toEqual([
+        [0, null, '2000.00'],
+        [1, 'CAPITALIZED', '6400.00'],
+      ]);
+      const second = await ctx.classifications.createClassification(
+        request(splitId, acq, { performance: both, supersedes: first.classification.id, beforeTransferCategory: 'PRODUCTION_COST' }),
+        actor,
+      );
+      if (second.kind !== 'CREATED') throw new Error(JSON.stringify(second));
+      expect(parts(second.classification)).toEqual([
+        [0, null, '1000.00'],
+        [1, 'CAPITALIZED', '6000.00'],
+        [2, 'DEDUCTIBLE', '1400.00'],
+      ]);
+      expect(second.classification.treatmentParts?.[0]?.category).toBe('PRODUCTION_COST');
       const after = await written();
-      expect([after.classifications - before.classifications, after.parts - before.parts, after.audits > before.audits]).toEqual([1, 2, true]);
+      expect([after.classifications - before.classifications, after.parts - before.parts]).toEqual([2, 5]);
+      expect(await cashOf(splitId)).toEqual(cashBefore);
     });
 
-    it('a WEG withdrawal across the transfer date: refused STRADDLES_START, nothing written; counter-check: across the end the parts of its unit share', async () => {
+    it('a WEG withdrawal across the transfer date: split at S (VC-X-156); across the end the parts of its unit share', async () => {
       const { pr, membershipId } = await member();
       const acq = await acquisition(pr);
       const statementId = await statement(membershipId);
       const before = await written();
-      const withdrawal = (performance: Performance) =>
+      const withdrawal = (performance: Performance, supersedes: string | null = null) =>
         ctx.classifications.createClassification(
           {
             mreRealmId: REALM,
@@ -178,7 +198,7 @@ describe.skipIf(databaseUrl === undefined)('migration 0062: the partial treatmen
             taxCategory: 'WEG_SPENDING',
             treatment: 'CAPITALIZED',
             reviewState: 'USER_CONFIRMED',
-            supersedes: null,
+            supersedes,
             notes: null,
             sourceReferences: ['Abrechnung des Verwalters (synthetisch)'],
             anschaffungsnaheAcquisitionId: acq,
@@ -193,14 +213,22 @@ describe.skipIf(databaseUrl === undefined)('migration 0062: the partial treatmen
         progress: [{ through: day('2026-03-14'), amount: eur('400.00') }],
         progressEstimated: false,
       });
-      expect(refused).toMatchObject({ kind: 'ANSCHAFFUNGSNAHE_NOT_APPLICABLE', reason: 'PERFORMANCE_REQUIRED', cause: 'STRADDLES_START' });
-      expect(await written()).toEqual(before);
-      const created = await withdrawal({
-        from: day('2029-02-01'),
-        until: day('2029-04-15'),
-        progress: [{ through: day('2029-03-15'), amount: eur('600.00') }],
-        progressEstimated: false,
-      });
+      // VC-X-156 changes this explicitly: across the transfer date with the point on S − 1 the unit share is split at S.
+      if (refused.kind !== 'CREATED') throw new Error(JSON.stringify(refused));
+      expect((refused.classification.treatmentParts ?? []).map((p) => [p.position, p.treatment, p.amount.amount])).toEqual([
+        [0, null, '400.00'],
+        [1, 'CAPITALIZED', '600.00'],
+      ]);
+      expect((await written()).parts - before.parts).toBe(2);
+      const created = await withdrawal(
+        {
+          from: day('2029-02-01'),
+          until: day('2029-04-15'),
+          progress: [{ through: day('2029-03-15'), amount: eur('600.00') }],
+          progressEstimated: false,
+        },
+        refused.classification.id,
+      );
       if (created.kind !== 'CREATED') throw new Error(JSON.stringify(created));
       expect((created.classification.treatmentParts ?? []).map((p) => [p.treatment, p.amount.amount])).toEqual([
         ['CAPITALIZED', '600.00'],
@@ -293,9 +321,12 @@ describe.skipIf(databaseUrl === undefined)('migration 0062: the partial treatmen
     it('tax_classification_partial_treatment: only CAPITALIZED with the link and a performance on MAINTENANCE/WEG_SPENDING, no election; counter-check accepted', async () => {
       const base = await fresh();
       const noLink = { anschaffungsnahe_acquisition_id: null, treatment_rule_code: null, treatment_rule_version: null };
-      // Only this CHECK refuses these two: no performance; and DEDUCTIBLE without a link (a plain classification).
+      // Only this CHECK refuses this one: no performance. VC-X-156 (0096) changes the next explicitly: DEDUCTIBLE without a
+      // link is a split at the transfer date now (accepted by the CHECK; the guards decide its dates and parts); DEDUCTIBLE
+      // with the link stays refused.
       expect(await checkOnly({ ...base, performed_from: null, performed_until: null })).toBe('tax_classification_partial_treatment');
-      expect(await checkOnly({ ...base, ...noLink, treatment: 'DEDUCTIBLE' })).toBe('tax_classification_partial_treatment');
+      expect(await checkOnly({ ...base, ...noLink, treatment: 'DEDUCTIBLE' })).toBe('accepted');
+      expect(await checkOnly({ ...base, treatment: 'DEDUCTIBLE', treatment_rule_code: null, treatment_rule_version: null })).not.toBe('accepted');
       // CAPITALIZED without a link, and another line: refused (0047's CHECKs on the link may refuse first).
       expect(await checkOnly({ ...base, ...noLink })).toBe('tax_classification_partial_treatment');
       expect(await checkOnly({ ...base, tax_category: 'INSURANCE' })).not.toBe('accepted');
@@ -339,10 +370,12 @@ describe.skipIf(databaseUrl === undefined)('migration 0062: the partial treatmen
       expect(await at('2029-03-16', '2029-04-15', true)).toBe('(ANSCHAFFUNGSNAHE_NOT_APPLICABLE)');
       expect(await at('2025-12-01', '2026-03-14', true)).toBe('(ANSCHAFFUNGSNAHE_NOT_APPLICABLE)');
       expect(await at('2029-02-01', '2029-04-15', false)).toBe('(ANSCHAFFUNGSNAHE_NOT_APPLICABLE)');
-      // Begun before the transfer date: across the start, and across both edges, refused past the repository too.
-      expect(await at('2026-03-01', '2026-04-30', true)).toBe('(ANSCHAFFUNGSNAHE_NOT_APPLICABLE)');
-      expect(await at('2026-03-14', '2026-04-30', true)).toBe('(ANSCHAFFUNGSNAHE_NOT_APPLICABLE)');
-      expect(await at('2026-03-01', '2029-04-15', true)).toBe('(ANSCHAFFUNGSNAHE_NOT_APPLICABLE)');
+      // Begun before the transfer date: VC-X-156 (0096) changes this explicitly. The link guard admits the start and both
+      // edges; the parts of an end split (positions 1 and 2) are refused at commit, the part before the transfer missing
+      // (the parts the dates call for: partial-treatment-before-transfer-schema.test.ts).
+      expect(await at('2026-03-01', '2026-04-30', true)).toBe('23000');
+      expect(await at('2026-03-14', '2026-04-30', true)).toBe('23000');
+      expect(await at('2026-03-01', '2029-04-15', true)).toBe('23000');
       // Counter-checks: across the end, also begun on the transfer day or on the window's last day; whole inside, not partial.
       expect(await at('2029-02-01', '2029-04-15', true)).toMatch(UUID);
       expect(await at('2026-03-15', '2029-04-15', true)).toMatch(UUID);

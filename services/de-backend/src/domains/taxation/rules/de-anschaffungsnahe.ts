@@ -124,14 +124,29 @@ export interface PerformanceParameters {
   readonly source: string;
 }
 
+/**
+ * VC-X-156 (§59F Amendment "work across the transfer date"; Entscheidung des Projektinhabers, 2026-12-28, H1–H8, point 8,
+ * and 2026-12-29): the four categories a person may record on the part before the transfer. DE computes nothing from
+ * them (decided question 1; the computation per category is VC-X-159).
+ */
+export const BEFORE_TRANSFER_CATEGORIES = ['BUILDING_ACQUISITION_COST', 'ADDITIONAL_PURCHASE_PRICE', 'PRODUCTION_COST', 'ADVANCE_WERBUNGSKOSTEN'] as const;
+export type BeforeTransferCategory = (typeof BEFORE_TRANSFER_CATEGORIES)[number];
+
 export interface PartialTreatmentParameters {
-  /** 239-2 and question 14 („bis Fristende“) cover the window's end only; the start is open (beratungsfragen.md §4). */
-  readonly straddledEdge: 'END';
+  /**
+   * 239-2 and question 14 („bis Fristende“) cover the window's end (`END`); VC-X-156 (point 8, „Teilung am Fristbeginn“)
+   * admits the window's start too (`START_AND_END`): the part before the transfer is a part of its own.
+   */
+  readonly straddledEdge: 'END' | 'START_AND_END';
   readonly windowPart: 'CAPITALIZED';
   readonly rest: 'DEDUCTIBLE';
   readonly amountsFrom: 'EVIDENCED_POINTS';
   readonly grossWindowPart: 'PRO_RATA_HALF_UP';
   readonly cashCorrection: false;
+  /** VC-X-156: the part before the transfer has no treatment of DE's and stays open until a person classifies it. */
+  readonly beforeTransferPart?: 'OPEN_UNTIL_CLASSIFIED';
+  /** VC-X-156: the categories a person may record on that part (decided list, point 8). */
+  readonly beforeTransferCategories?: readonly BeforeTransferCategory[];
   readonly source: string;
 }
 
@@ -171,6 +186,13 @@ export const ANSCHAFFUNGSNAHE = 'DE_ANSCHAFFUNGSNAHE';
  * 2026-12-28, questions 1–10, question 2 with its deviation): the parameter `treatment` (Steuerrecherche 2026-12-27, G2c,
  * mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-27). The Phase-7 freeze point is not reached.
  * The pinned hash is updated explicitly.
+ *
+ * Changed in place again for VC-X-156 (§59F Amendment "work across the transfer date"; Entscheidung des Projektinhabers,
+ * 2026-12-28, H1–H8, point 8, and 2026-12-29, questions 1–7 as proposed and the code questions): `performance.partialTreatment`
+ * admits the window's start (`straddledEdge` `START_AND_END`), with the part before the transfer open until a person
+ * classifies it (`beforeTransferPart`, `beforeTransferCategories`); Steuerrecherche 2026-12-28, H4 (mündlich bestätigt
+ * durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 28.12.2026). The
+ * Phase-7 freeze point is not reached. The pinned hash is updated explicitly.
  */
 export const DE_ANSCHAFFUNGSNAHE_V1: RuleVersion<AnschaffungsnaheParameters> = {
   ruleCode: ANSCHAFFUNGSNAHE,
@@ -202,12 +224,14 @@ export const DE_ANSCHAFFUNGSNAHE_V1: RuleVersion<AnschaffungsnaheParameters> = {
       estimatedProgress: 'NOT_EVIDENCED',
       straddlingSource: 'SHARE_SHOWN_SPLIT_REQUIRED',
       partialTreatment: {
-        straddledEdge: 'END',
+        straddledEdge: 'START_AND_END',
         windowPart: 'CAPITALIZED',
         rest: 'DEDUCTIBLE',
         amountsFrom: 'EVIDENCED_POINTS',
         grossWindowPart: 'PRO_RATA_HALF_UP',
         cashCorrection: false,
+        beforeTransferPart: 'OPEN_UNTIL_CLASSIFIED',
+        beforeTransferCategories: [...BEFORE_TRANSFER_CATEGORIES],
         source:
           'Entscheidung des Projektinhabers, 2026-11-02 (239-2); Prüfbericht 2026-11-01, Frage 14: die bis Fristende erbrachten Leistungen (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01)',
       },
@@ -246,5 +270,5 @@ export const DE_ANSCHAFFUNGSNAHE_V1: RuleVersion<AnschaffungsnaheParameters> = {
     },
   },
   source:
-    'docs/germany/taxation.md §6; phase-7-plan P7-D6; api-design §58B (review on #167); verification-checklist A2, A6; changed in place 2026-11-01 by api-design §59D (VC-X-42): costClassification, Prüfbericht 2026-11-01, Fragen 10 und 24 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); VC-X-38 in place: Prüfbericht 2026-11-01, Fragen 14, 16 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); owner decision 2026-11-01, api-design §59F; VC-X-38 Part 2 in place: performance.partialTreatment, Entscheidung des Projektinhabers 2026-11-02 (239-2), api-design §59F; VC-X-27 in place: hausgeldMaintenance, Prüfbericht 2026-11-01, Frage 16 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); Entscheidung des Projektinhabers 2026-11-04, api-design §58M; VC-X-56 in place: hausgeldMaintenance.lines MAINTENANCE/CAPITALIZED and aboveThreshold, Steuerrecherche 2026-12-18, D1–D4 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18); Entscheidung des Projektinhabers 2026-12-18 und 2026-12-20, api-design §58M Amendment VC-X-56; VC-X-138 in place: unlinkedCapitalized, Anweisung des Projektinhabers 2026-12-26 (B4) und Entscheidung des Projektinhabers 2026-12-27, api/taxation.md §58B Amendment of 2026-12-26; BFH 14.06.2016, IX R 25/14 (Recherche 2026-12-13, nicht von einer Fachperson bestätigt; beratungsfragen.md §14); VC-X-138 Part 2 in place: treatment, Entscheidung des Projektinhabers 2026-12-28, api/taxation.md §58B Amendment of 2026-12-27; Steuerrecherche 2026-12-27, G2c (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-27)',
+    'docs/germany/taxation.md §6; phase-7-plan P7-D6; api-design §58B (review on #167); verification-checklist A2, A6; changed in place 2026-11-01 by api-design §59D (VC-X-42): costClassification, Prüfbericht 2026-11-01, Fragen 10 und 24 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); VC-X-38 in place: Prüfbericht 2026-11-01, Fragen 14, 16 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); owner decision 2026-11-01, api-design §59F; VC-X-38 Part 2 in place: performance.partialTreatment, Entscheidung des Projektinhabers 2026-11-02 (239-2), api-design §59F; VC-X-27 in place: hausgeldMaintenance, Prüfbericht 2026-11-01, Frage 16 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); Entscheidung des Projektinhabers 2026-11-04, api-design §58M; VC-X-56 in place: hausgeldMaintenance.lines MAINTENANCE/CAPITALIZED and aboveThreshold, Steuerrecherche 2026-12-18, D1–D4 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18); Entscheidung des Projektinhabers 2026-12-18 und 2026-12-20, api-design §58M Amendment VC-X-56; VC-X-138 in place: unlinkedCapitalized, Anweisung des Projektinhabers 2026-12-26 (B4) und Entscheidung des Projektinhabers 2026-12-27, api/taxation.md §58B Amendment of 2026-12-26; BFH 14.06.2016, IX R 25/14 (Recherche 2026-12-13, nicht von einer Fachperson bestätigt; beratungsfragen.md §14); VC-X-138 Part 2 in place: treatment, Entscheidung des Projektinhabers 2026-12-28, api/taxation.md §58B Amendment of 2026-12-27; Steuerrecherche 2026-12-27, G2c (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-27); VC-X-156 in place: performance.partialTreatment at the window start (straddledEdge START_AND_END, beforeTransferPart, beforeTransferCategories), Entscheidung des Projektinhabers 2026-12-28 (H1–H8, Punkt 8) und 2026-12-29, api/depreciation.md §59F Amendment VC-X-156; Steuerrecherche 2026-12-28, H4 (mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 28.12.2026)',
 };

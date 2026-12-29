@@ -3,6 +3,7 @@ import {
   wegSourceKey,
   type AnschaffungsnaheExclusionReason,
   type AnschaffungsnaheTreatment,
+  type BeforeTransferCategory,
   type SourceType,
   type StoredReviewState,
   type TaxCategory,
@@ -70,8 +71,11 @@ export const COLUMNS = [
   // §58L (0069): the recorded interest period.
   sql<string | null>`to_char(interest_period_from, 'YYYY-MM-DD')`.as('interest_period_from'),
   sql<string | null>`to_char(interest_period_until, 'YYYY-MM-DD')`.as('interest_period_until'),
-  // §59F, VC-X-38 Part 2 (0062): the parts of a partial treatment, by position (none without one).
-  sql<PartRow[] | null>`(SELECT json_agg(json_build_object('position', t.position, 'treatment', t.treatment, 'amount', t.amount::text) ORDER BY t.position)
+  // §59F, VC-X-38 Part 2 (0062): the parts of a partial treatment, by position (none without one); VC-X-156 (0096): the
+  // part before the transfer at position 0 with its category.
+  sql<
+    PartRow[] | null
+  >`(SELECT json_agg(json_build_object('position', t.position, 'treatment', t.treatment, 'amount', t.amount::text, 'category', t.category) ORDER BY t.position)
     FROM tax_classification_treatment_part t WHERE t.classification_id = tax_classification.id)`.as('treatment_parts'),
   'supersedes_id',
   'superseded_by',
@@ -87,9 +91,12 @@ interface PointRow {
 }
 
 interface PartRow {
-  readonly position: 1 | 2;
-  readonly treatment: 'CAPITALIZED' | 'DEDUCTIBLE';
+  readonly position: 0 | 1 | 2;
+  /** `null` exactly for position 0 (VC-X-156, 0096). */
+  readonly treatment: 'CAPITALIZED' | 'DEDUCTIBLE' | null;
   readonly amount: string;
+  /** VC-X-156 (0096): the category of the part before the transfer; absent in a snapshot written before. */
+  readonly category?: BeforeTransferCategory | null;
 }
 
 interface ClassificationRow {
@@ -259,7 +266,14 @@ export function toDomain(row: ClassificationRow): TaxClassification {
     // VC-X-38 Part 2: present only on a partial treatment, so every other classification keeps its shape.
     ...(row.treatment_parts === null || row.treatment_parts.length === 0
       ? {}
-      : { treatmentParts: row.treatment_parts.map((p) => ({ position: p.position, treatment: p.treatment, amount: fromNumericAmount(p.amount, 'EUR') })) }),
+      : {
+          treatmentParts: row.treatment_parts.map((p) => ({
+            position: p.position,
+            treatment: p.treatment,
+            amount: fromNumericAmount(p.amount, 'EUR'),
+            ...(p.position === 0 ? { category: p.category ?? null } : {}),
+          })),
+        }),
     // VC-X-40: present only when recorded, so every other classification keeps its shape.
     ...(row.interest_period_from === null || row.interest_period_until === null
       ? {}
@@ -382,7 +396,14 @@ export function toSnapshot(c: TaxClassification): ClassificationSnapshot {
       // VC-X-38 Part 2: only when set.
       ...((c.treatmentParts ?? null) === null
         ? {}
-        : { treatment_parts: (c.treatmentParts ?? []).map((p) => ({ position: p.position, treatment: p.treatment, amount: p.amount.amount })) }),
+        : {
+            treatment_parts: (c.treatmentParts ?? []).map((p) => ({
+              position: p.position,
+              treatment: p.treatment,
+              amount: p.amount.amount,
+              ...(p.position === 0 ? { category: p.category ?? null } : {}),
+            })),
+          }),
       // VC-X-40: only when set.
       ...((c.interestPeriod ?? null) === null
         ? {}

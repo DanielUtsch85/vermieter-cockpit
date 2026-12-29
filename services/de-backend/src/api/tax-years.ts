@@ -1,6 +1,16 @@
 import express, { type Router } from 'express';
 import { z } from 'zod';
-import type { AfaItem, AfaLine, ItemFlag, TaxYearItem, TaxYearLine, TaxYearSection, TaxYearTotals, TaxYearView } from '../application/index.js';
+import {
+  treatmentPartsJson,
+  type AfaItem,
+  type AfaLine,
+  type ItemFlag,
+  type TaxYearItem,
+  type TaxYearLine,
+  type TaxYearSection,
+  type TaxYearTotals,
+  type TaxYearView,
+} from '../application/index.js';
 import { principalOf } from './access-middleware.js';
 import { distributionDto, flagsDto, plain, ref, uuid } from './tax-classification-dto.js';
 import type { TaxationCommands } from './tax-classifications.js';
@@ -129,10 +139,9 @@ function taxYearItemDto(i: TaxYearItem) {
     flags: itemFlagsDto(i.flags),
     // §58D, §58L: the Loan's sets over the interest period and the property's part, on an item from a Loan's interest split only.
     loanAllocation: loanAllocationDto(i.loanAllocation),
-    // §59F, VC-X-38 Part 2: the part of a partially treated source the item stands for (`lineAmount` its amount).
-    ...(i.treatmentPart === undefined
-      ? {}
-      : { treatmentPart: { position: i.treatmentPart.position, treatment: i.treatmentPart.treatment, amount: i.treatmentPart.amount.toJSON() } }),
+    // §59F, VC-X-38 Part 2: the part of a partially treated source the item stands for (`lineAmount` its amount); VC-X-156:
+    // the part before the transfer with `kind` and `category`.
+    ...(i.treatmentPart === undefined ? {} : { treatmentPart: treatmentPartsJson([i.treatmentPart])[0] }),
     // "nicht zugeordnet" (§58C, §58D): the reason, the candidates and the source's own tax meaning or the Loan's allocations.
     ...(i.notAttributed === null ? {} : { reason: i.notAttributed.reason, candidates: i.notAttributed.candidates, href: i.notAttributed.href }),
     // §58L: a Loan's split: its interest period and the days without a set.

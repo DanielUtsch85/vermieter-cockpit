@@ -33,7 +33,7 @@ import { type EveryColumn } from './every-column.js';
 import type { Database, TaxClassificationPerformanceProgressTable, TaxClassificationTable, TaxClassificationTreatmentPartTable } from './schema.js';
 import { wegContextOf } from './tax-property-context.js';
 import { UUID, ENTITY_TYPE, COLUMNS, currentOfWeg, readOne, toDomain, toSnapshot, fromSnapshot } from './tax-classification-rows.js';
-import { factsQuery, acquisitionFactsOf, toRead, timingOf, depositFactsOf } from './tax-source-facts.js';
+import { factsQuery, acquisitionFactsOf, confirmedAcquisitionsOf, toRead, timingOf, depositFactsOf } from './tax-source-facts.js';
 import { costLineNotCountedOf, planCostLine } from './tax-cost-line-store.js';
 
 /** Classifications (§56–§58B): create (superseding the current one), §57's review steps, one classification and a source's history. */
@@ -211,6 +211,8 @@ export async function createClassification(
                     position: p.position,
                     treatment: p.treatment,
                     amount: toNumericAmount(p.amount),
+                    // VC-X-156 (0096): a category only on position 0; every other part writes NULL, the column's default.
+                    category: p.position === 0 ? (p.category ?? null) : null,
                   }) satisfies EveryColumn<TaxClassificationTreatmentPartTable, PartLeftToTheDatabase>,
               ),
             )
@@ -298,7 +300,8 @@ async function planSplit(trx: Transaction<Database>, registry: RuleRegistry, cla
   // §59E: the record named, written first as a no-op (after the Transaction, before the classification is inserted), so
   // the create serialises with the record's amend and void; read after the lock.
   const record = await constructionPeriodRecordOf(trx, realm, classification.constructionPeriodInterestId ?? null);
-  const plan = planClassification(read.facts, current?.id ?? null, classification, registry, derived, acquisition, { loanId: read.loanId, record });
+  const confirmed = await confirmedAcquisitionsOf(trx, realm, read.facts.propertyReferenceId, classification);
+  const plan = planClassification(read.facts, current?.id ?? null, classification, registry, derived, acquisition, { loanId: read.loanId, record }, confirmed);
   if (plan.kind !== 'CLASSIFY') throw new Rejected(plan);
   return {
     current,
@@ -453,7 +456,8 @@ async function planWeg(
   current: { id: string; version: number } | undefined,
 ): Promise<Target> {
   const acquisition = await acquisitionFactsOf(trx, classification.mreRealmId, classification.anschaffungsnaheAcquisitionId ?? null);
-  const plan = planWegClassification(facts, current?.id ?? null, classification, registry, acquisition);
+  const confirmed = await confirmedAcquisitionsOf(trx, classification.mreRealmId, facts.propertyReferenceId, classification);
+  const plan = planWegClassification(facts, current?.id ?? null, classification, registry, acquisition, confirmed);
   if (plan.kind !== 'CLASSIFY') throw new Rejected(plan);
   return {
     current,

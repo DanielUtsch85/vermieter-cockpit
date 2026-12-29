@@ -19,6 +19,8 @@ import { testSchemaName } from './test-schema.test-support.js';
 type Migration = { up: (db: never) => Promise<void>; down: (db: never) => Promise<void> };
 const m0090 = migrations['0090_anschaffungsnahe_extension'] as Migration;
 const m0093 = migrations['0093_anschaffungsnahe_treatment'] as Migration;
+/** 0096 (VC-X-156): its partial-treatment CHECK names `anschaffungsnahe_treatment`, so it is rolled back before 0093 and applied again after. */
+const m0096 = migrations['0096_treatment_part_before_transfer'] as Migration;
 const april = { from: day('2027-04-01'), until: day('2027-04-30'), progress: [], progressEstimated: null };
 const request = (sourceId: string, overrides: Partial<NewTaxClassification> = {}): NewTaxClassification => ({
   mreRealmId: REALM,
@@ -318,9 +320,11 @@ describe.skipIf(databaseUrl === undefined)('the backfill of 0090’s marker (VC-
             .transaction()
             .execute((trx) => step(trx as never)),
         );
+      await inTransaction(m0096.down);
       await inTransaction(m0093.down);
       expect(await marker()).toEqual([true, false]);
       await inTransaction(m0093.up);
+      await inTransaction(m0096.up);
       const read = await h.classifications.findClassification(marked.id, REALM);
       expect([read?.anschaffungsnaheTreatment, read?.anschaffungsnaheExclusionReason, read?.version]).toEqual(['EXCLUDED', 'EXTENSION', marked.version]);
       const untouched = await h.classifications.findClassification(other.id, REALM);
@@ -395,6 +399,7 @@ describe.skipIf(databaseUrl === undefined)('0093 and 0090 down then up (VC-X-138
         expect(await guard()).not.toContain('anschaffungsnahe_extension');
       };
       await latest();
+      await withMigrationLock(() => m0096.down(db));
       await withMigrationLock(() => m0093.down(db));
       expect([await columns(), await constraints()]).toEqual([['anschaffungsnahe_extension'], ['tax_classification_anschaffungsnahe_extension_fit']]);
       expect(await guard()).toContain('NEW.anschaffungsnahe_extension');
@@ -404,6 +409,7 @@ describe.skipIf(databaseUrl === undefined)('0093 and 0090 down then up (VC-X-138
       expect(await guard()).toContain('cost_line_itemized');
       await withMigrationLock(() => m0090.up(db));
       await withMigrationLock(() => m0093.up(db));
+      await withMigrationLock(() => m0096.up(db));
       await latest();
     } finally {
       await downPool.end();
