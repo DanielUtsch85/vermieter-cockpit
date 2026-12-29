@@ -54,9 +54,18 @@ export interface ReleaseBlock {
   readonly endedBeforeOpenYear: boolean;
 }
 
+/** §59I amendment (VC-X-155, rule 7): where the entry sheet is and the SHA-256 its route would answer now. */
+export interface EntrySheetRef {
+  readonly path: string;
+  readonly sha256: string;
+  readonly version: number;
+}
+
 /** The block as the schedule shows it (`GET …/schedule`, rule 2's text included). */
 export interface ReleaseBlockView extends Omit<ReleaseBlock, 'endedBeforeOpenYear'> {
   readonly text: string;
+  /** VC-X-155 rule 7: set by the read (`withEntrySheets`); `null` where the sheet is not applicable. */
+  readonly entrySheet?: EntrySheetRef | null;
 }
 
 export const CONFIRMED_VALUES = 'SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH';
@@ -161,7 +170,7 @@ const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'A
 export const germanMonth = (label: string) => `${MONTHS[Number(label.slice(5, 7)) - 1]} ${label.slice(0, 4)}`;
 
 /** `2024-07-01` → „01.07.2024“. */
-const germanDate = (date: BusinessDate) => `${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)}`;
+export const germanDate = (date: BusinessDate) => `${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)}`;
 
 /** 27300000 cents → „273.000,00 €“. */
 export function germanAmount(money: Money): string {

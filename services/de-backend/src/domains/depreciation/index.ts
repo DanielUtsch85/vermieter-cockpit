@@ -160,6 +160,17 @@ export {
   type ReleaseValue,
   type ReleasedValues,
 } from './release-values.js';
+export type { EntrySheetRef } from './release-values.js';
+export {
+  ENTRY_SHEET_FORMAT,
+  ENTRY_SHEET_VERSION,
+  entrySheetFileName,
+  entrySheetOf,
+  entrySheetPath,
+  withEntrySheets,
+  type EntrySheetInput,
+  type EntrySheetOutcome,
+} from './entry-sheet.js';
 export { isListedPurchase } from './listed-purchase.js';
 export { INFORMATIVE_CODES, RANGE_MAX_YEAR, flagIsOpen, RANGE_MIN_YEAR, SCHEDULE_CALCULATION_VERSION, deriveSchedule, isOwnerOf } from './schedule.js';
 export type { AnyComponent, PurchasePartComponent } from './schedule-model.js';

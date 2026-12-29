@@ -94,10 +94,12 @@ const TENANT = '6512f0c2a1b2c3d4e5f60a61';
  * (VC-X-100), tested in `mre-rent-notice-send.e2e.test.ts`; §37.13 (VC-X-103), tested in `api/mre-tenant-lease.test.ts`;
  * §58V amendment of 2026-12-22, rule 7 (VC-X-115), tested in `api/loans.test.ts` and `loan-letting-ended-review.e2e.test.ts`;
  * §59J amendment of 2026-12-27 (VC-X-147), the purchase-part confirmations, tested in
- * `api/purchase-part-confirmations.test.ts`. In inventory order.
+ * `api/purchase-part-confirmations.test.ts`; the §59I amendment of 2026-12-29 (VC-X-155), the entry sheet, tested in
+ * `api/depreciation-entry-sheet.test.ts`. In inventory order.
  */
 const ADDED_SINCE_RECORD = [
   '/api/v1/acquisitions/:acquisitionId/purchase-part-confirmations',
+  '/api/v1/depreciation-assets/:assetId/shorter-life-entries/:acquisitionId/entry-sheet.md',
   '/api/v1/imports',
   '/api/v1/loans/:loanId/reviews/letting-ended',
   '/api/v1/mre-lease-drifts',

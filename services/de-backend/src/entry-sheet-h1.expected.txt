@@ -1,0 +1,83 @@
+# Eintragsblatt §59I
+
+- Format: entry-sheet; version=1
+- Berechnungsversion: 1
+- Regelversionen (ruleVersionHash):
+  - DE_AFA_BUILDING_LINEAR@2: 13258c9b40c73ff8da0389ec2d575883a557e5066ece0adb67834bb18364b1da
+
+DE rechnet und zeigt; DE prüft weder Fristen noch Gutachten. Das Blatt ist keine Steuerberatung.
+
+## Objekt und Erwerb
+
+- Objekt: Beispielobjekt Nord (synthetisch)
+- Erwerb: 0000cccc-0000-4000-8000-000000000001
+- Vertragsdatum: 01.06.2024
+- Wirtschaftlicher Übergang: 01.07.2024
+- Erworbener Anteil: 1/1
+- Beginn der AfA: Juli 2024
+- Beginn der Vermietung: in DE nicht erfasst; mit der Erklärung der Kanzlei beizufügen
+
+| Teil | Eigentümer | Anteil |
+| --- | --- | --- |
+| OWNER:0000aaaa-0000-4000-8000-000000000021 | Eigentümerin A (synthetisch) | 1/1 |
+
+## Basis
+
+- Kaufpreis: 300.000,00 €
+- Anschaffungsnebenkosten: 0,00 €
+- Aufteilbarer Betrag: 300.000,00 €
+- Gebäudeanteil laut Aufteilung: 300.000,00 €
+- Aufteilung nach: PURCHASE_CONTRACT
+- Bemessungsgrundlage des Gebäudes: 300.000,00 €
+- Anteil Eigentümerin A (synthetisch): 300.000,00 €
+
+## Vorjahre (bis 2025)
+
+- Erklärte, anerkannte und berichtigte AfA je Jahr: in DE nicht erfasst; mit der Erklärung der Kanzlei beizufügen
+- Eigentümerin A (synthetisch): erklärte AfA bis 2025 9.000,00 € (Beleg: Steuerbescheide bis 2025 (synthetisch)); von DE berechnet 9.000,00 €; Differenz 0,00 €
+
+## Erstes offenes Jahr
+
+- Jahr: 2026
+- Grund: in DE nicht erfasst; mit der Erklärung der Kanzlei beizufügen
+
+## Gutachten
+
+- Stichtag: 01.07.2025
+- Datum des Dokuments: 01.07.2025
+- Quelle: Gutachten zur Restnutzungsdauer (synthetisch)
+- Fundstelle: Gutachten Nr. 0000-SYN
+- Nutzungsdauer laut Gutachten: 24 Jahre
+- Ersteller: in DE nicht erfasst; mit der Erklärung der Kanzlei beizufügen
+- Qualifikation: in DE nicht erfasst; mit der Erklärung der Kanzlei beizufügen
+- Methode: in DE nicht erfasst; mit der Erklärung der Kanzlei beizufügen
+
+## Werte
+
+- Umstellungsmonat S: Januar 2026
+- Letzter Monat L (einschließlich): Juni 2049
+- Monatszahl N = L − S + 1: 282
+- Wechseljahr: 2026
+- Rundung: Jahresbetrag = round(R_i × 12 ÷ N), Wechseljahr anteilig, Rest im letzten Jahr
+- Jahresbeträge, wie der AfA-Plan sie nach einer Freigabe mit genau diesen Werten zeigt.
+
+| Teil | Eigentümer | Restwert R_i | Wechseljahr | Jahresbetrag | Letztes Jahr |
+| --- | --- | --- | --- | --- | --- |
+| OWNER:0000aaaa-0000-4000-8000-000000000021 | Eigentümerin A (synthetisch) | 291.000,00 € | 2026: 12.382,98 € | 12.382,98 € | 2049: 6.191,46 € |
+
+## Freigabe
+
+- Stand: nicht freigegeben
+- Freigabevermerk: Restwert ab dem ersten offenen Jahr freigegeben, Steuerberatung (synthetisch)
+
+**Vorlage der Erklärung der Kanzlei (H1c):**
+
+> Für [Beispielobjekt Nord (synthetisch), Eigentümerin A (synthetisch), Vertrag vom 01.06.2024] wurde die Prognose für [2026] unter Einschluss der seit dem Gutachtenstichtag eingetretenen Änderungen geprüft. Erstes für die AfA offenes Jahr [2026, Grund: …]. Bestätigt werden der erste Monat [Januar 2026], das noch verfügbare Volumen [R Eigentümerin A (synthetisch) 291.000,00 €] und der letzte Monat einschließlich [Juni 2049]. Die AfA der Vorjahre ist abgestimmt. Abweichungen und Vorbehalte […]. Eintragsblatt [Version 1, SHA-256 siehe Begleitangabe]. Datum, Funktion und Form der Bestätigung […].
+
+## Beizufügen
+
+- Anlagen V der Vorjahre
+- AfA-Verzeichnisse der Vorjahre
+- Steuerbescheide und Feststellungsbescheide
+- Erläuterungen zu Abweichungen
+- das Gutachten selbst

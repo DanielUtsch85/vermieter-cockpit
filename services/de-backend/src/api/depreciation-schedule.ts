@@ -1,4 +1,5 @@
 import express, { type Router } from 'express';
+import { ENTRY_SHEET_FORMAT, entrySheetFileName } from '../application/index.js';
 import type {
   ComponentYear,
   Flag,
@@ -14,7 +15,7 @@ import type { Money } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
 import { scheduleQuery } from './depreciation-asset-dto.js';
 import type { DepreciationAssetCommands } from './depreciation-assets.js';
-import { readQuery, RESOURCE_ID, sendValidationError } from './validation.js';
+import { NO_QUERY, readQuery, refuseQuery, RESOURCE_ID, sendValidationError } from './validation.js';
 
 /** The schedule of a DepreciationAsset (api-design.md §59A, §59B; backlogs VC-8-02, VC-8-03). */
 export function depreciationScheduleRoutes(commands: DepreciationAssetCommands): Router {
@@ -44,6 +45,38 @@ export function depreciationScheduleRoutes(commands: DepreciationAssetCommands):
         ownerPartyId: query.data.ownerPartyId ?? null,
       })
       .then((schedule) => res.json(scheduleDto(schedule)))
+      .catch(next);
+  });
+
+  /**
+   * §59I amendment (VC-X-155, rule 1): the entry sheet of a late entry as a Markdown download with its SHA-256 in
+   * `X-Entry-Sheet-SHA256`. No query, no `ETag`, `Cache-Control: no-store`; the body is the user's own data and is never
+   * logged (the request log names only the path, which holds only the two ids). No AuditRecord (§58S, decided 2026-12-29).
+   */
+  router.get('/depreciation-assets/:assetId/shorter-life-entries/:acquisitionId/entry-sheet.md', (req, res, next) => {
+    const query = readQuery(NO_QUERY, req);
+    const errors: { field: string; code: string }[] = [];
+    const assetId = req.params['assetId'];
+    const acquisitionId = req.params['acquisitionId'];
+    if (assetId === undefined || !RESOURCE_ID.test(assetId)) errors.push({ field: 'assetId', code: 'INVALID_FORMAT' });
+    if (acquisitionId === undefined || !RESOURCE_ID.test(acquisitionId)) errors.push({ field: 'acquisitionId', code: 'INVALID_FORMAT' });
+    if (errors.length > 0 || assetId === undefined || acquisitionId === undefined) {
+      sendValidationError(res, errors);
+      return;
+    }
+    if (refuseQuery(res, query)) return;
+    commands
+      .entrySheet({ principal: principalOf(res), assetId: assetId.toLowerCase(), acquisitionId: acquisitionId.toLowerCase() })
+      .then((sheet) => {
+        res.status(200);
+        res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Content-Disposition', `attachment; filename="${entrySheetFileName(sheet.assetId, sheet.acquisitionId)}"`);
+        res.setHeader('X-Entry-Sheet-SHA256', sheet.sha256);
+        res.setHeader('X-Entry-Sheet-Format', ENTRY_SHEET_FORMAT);
+        // `end`, not `send`: Express's `send` would add an `ETag`.
+        res.end(Buffer.from(sheet.markdown, 'utf8'));
+      })
       .catch(next);
   });
 
