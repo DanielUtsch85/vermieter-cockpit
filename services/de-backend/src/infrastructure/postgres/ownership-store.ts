@@ -33,11 +33,19 @@ import {
   touchPropertyReferenceOf,
   unlockedRow,
 } from './ownership-rows.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type { Database, OwnershipTable } from './schema.js';
 
 /** The Ownership port (api-design.md §26.1): create, find, close, void, the ownership on a day and the history. */
 
 const CREATE_SCOPE = 'ownership.create';
+
+/**
+ * Columns the INSERT of `create` leaves to the database: the generated ones (`source_references` has a default but is
+ * written), and `voided_at` and `void_reason`, which the void writes. Every other column must be written, or the
+ * typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type LeftToTheDatabase = 'id' | 'created_at' | 'updated_at' | 'version' | 'voided_at' | 'void_reason';
 
 export async function create(
   db: Kysely<Database>,
@@ -103,7 +111,7 @@ export async function create(
             source_references: [...ownership.sourceReferences],
             notes: ownership.notes,
             created_by: actor.actorId,
-          })
+          } satisfies EveryColumn<OwnershipTable, LeftToTheDatabase>)
           .returning('id')
           .executeTakeFirstOrThrow();
         const created = toOwnership(await trx.selectFrom('ownership').select(COLUMNS).where('id', '=', id).executeTakeFirstOrThrow());
