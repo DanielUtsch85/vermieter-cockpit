@@ -29,6 +29,8 @@ const OPEN_ITEM_FLAGS = new Set([
   'PREDECESSOR_CLASSIFIED',
   'REFUND_YEAR_UNKNOWN',
   'ANSCHAFFUNGSNAHE_NO_LONGER_ABOVE',
+  // VC-X-156 (decided question 6): the part before the transfer without a category; BEFORE_TRANSFER_PART_CLASSIFIED is informative.
+  'BEFORE_TRANSFER_PART_OPEN',
   // §58D: about the Loan's allocation itself; no classification of the split clears it.
   'LOAN_INTEREST_CAPITALIZED_NOT_IN_BASIS',
   // §59E: Bauzeitzinsen. CONSTRUCTION_PERIOD_TREATMENT_MIXED is informative once the record is ADVISOR_CONFIRMED.

@@ -298,6 +298,9 @@ describe.skipIf(databaseUrl === undefined)('a cost line capitalised on the check
           const functionOf = async (name: string) =>
             (await downPool.query(`SELECT prosrc FROM pg_proc WHERE proname = $1 AND pronamespace = $2::regnamespace`, [name, downSchema])).rows[0]
               ?.prosrc as string;
+          // 0096 (VC-X-156) replaces 0083's parts function: its own down first (no split at the transfer date here), up again after.
+          const before = migrations['0096_treatment_part_before_transfer'] as typeof migration;
+          await withMigrationLock(() => before.down(db));
           await withMigrationLock(() => migration.down(db));
           const columns = await downPool.query(
             `SELECT column_name FROM information_schema.columns WHERE table_schema = $1 AND table_name = 'tax_classification' AND column_name = 'cost_line_itemized'`,
@@ -312,6 +315,8 @@ describe.skipIf(databaseUrl === undefined)('a cost line capitalised on the check
           expect(await definition('tax_classification_cost_line_fit')).toContain('cost_line_itemized');
           expect(await functionOf('tax_classification_treatment_parts')).toContain('abs(c.weg_cost_line_unit_share)');
           expect(await functionOf('tax_classification_weg_source_fixed')).toContain('cost_line_itemized');
+          await withMigrationLock(() => before.up(db));
+          expect(await functionOf('tax_classification_treatment_parts')).toContain('expected');
         } finally {
           await downPool.end();
         }

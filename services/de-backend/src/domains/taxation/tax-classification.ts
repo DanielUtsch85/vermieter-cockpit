@@ -1,5 +1,6 @@
 import type { BusinessDate, Money, RuleRef } from '../../shared/index.js';
 import type { Performance } from './performance.js';
+import type { BeforeTransferCategory } from './rules/de-anschaffungsnahe.js';
 import type { TreatmentPart } from './treatment-parts.js';
 import type {
   AnschaffungsnaheExclusionReason,
@@ -125,6 +126,8 @@ export interface NewTaxClassification {
   readonly performance?: Performance | null;
   /** §59F (VC-X-38 Part 2): the partial treatment asked for; DE derives its parts from the evidenced points. */
   readonly partialTreatment?: boolean;
+  /** VC-X-156: the person's category of the part before the transfer; only with `partialTreatment`; omitted means open. */
+  readonly beforeTransferCategory?: BeforeTransferCategory | null;
   /** VC-X-56 (§58M Amendment): a `MAINTENANCE` cost line's fact `itemized`; omitted means `false`. */
   readonly itemized?: boolean;
   /** §58L (VC-X-40): a Loan's `LOAN_INTEREST` split only; omitted means `null`. */
@@ -160,6 +163,8 @@ export function classificationFingerprint(c: NewTaxClassification): string {
   const performance = p === null ? [] : [{ vcx38: [p.from, p.until, p.progress.map((x) => [x.through, x.amount.amount]), p.progressEstimated] }];
   // VC-X-38 Part 2's partial treatment only when asked for, so a key stored before still replays.
   const partial = c.partialTreatment === true ? [{ vcx38p2: true }] : [];
+  // VC-X-156's category only when given, so a key stored before still replays.
+  const category = (c.beforeTransferCategory ?? null) === null ? [] : [{ vcx156: c.beforeTransferCategory }];
   // VC-X-56's itemised line only when stated, so a key stored before still replays.
   const itemized = c.itemized === true ? [{ vcx56: true }] : [];
   // VC-X-138's extension marker is `EXCLUDED`/`EXTENSION` now and keeps its part, so a key stored with the marker still
@@ -184,6 +189,7 @@ export function classificationFingerprint(c: NewTaxClassification): string {
     ...record,
     ...performance,
     ...partial,
+    ...category,
     ...itemized,
     ...extension,
     ...period,

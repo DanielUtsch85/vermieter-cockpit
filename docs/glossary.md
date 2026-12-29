@@ -1284,6 +1284,8 @@ Possible source items include:
 
 Tax Classification does not create financial cash movements.
 
+A **partial treatment** (`partialTreatment`, api/depreciation.md §59F) splits a classification of work that straddles an edge of the anschaffungsnahe window into **parts** by the evidenced performance. Since VC-X-156 a work begun before the transfer date has the **part before the transfer** (`BEFORE_TRANSFER`, Teil vor dem Übergang): outside the 15 % check, without a treatment, open until the person records one of four categories (Anschaffungskosten des Gebäudes, zusätzlicher Kaufpreis, Herstellungskosten, vorab entstandene Werbungskosten); DE computes nothing from the category.
+
 ---
 
 # 88. Tax Rule

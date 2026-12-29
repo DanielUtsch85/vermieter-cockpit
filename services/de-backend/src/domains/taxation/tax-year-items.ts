@@ -84,9 +84,23 @@ export function deriveItem(
   const date = dateOf(source);
   const amount = part !== null ? part.amount : propertyCents === null ? source.amount : moneyOfCents(propertyCents, source.amount.currency);
   // §59F (VC-X-38 Part 2): a part is placed by its own treatment (the window part in `capitalized`, the rest on its line).
+  // VC-X-156: the part before the transfer has none of DE's and is never on a line or capitalised; it is listed outside the
+  // view (`notInView`), open until a person records its category (decided questions 1 and 6).
+  const beforeTransfer = part !== null && part.position === 0;
   const treatment = part === null ? source.treatment : part.treatment;
-  const placement: Placement = source.counts ? placementOf({ ...source, treatment, refund: refundOfItem(source) }) : { place: 'UNCLASSIFIED' };
+  const placement: Placement = !source.counts
+    ? { place: 'UNCLASSIFIED' }
+    : beforeTransfer
+      ? { place: 'NOT_IN_VIEW' }
+      : placementOf({ ...source, treatment, refund: refundOfItem(source) });
   const flags: ViewFlag[] = [];
+  if (beforeTransfer && source.counts) {
+    const category = part.category ?? null;
+    const details = { classificationId: source.classificationId, amount: part.amount.toJSON() };
+    flags.push(
+      category === null ? { code: 'BEFORE_TRANSFER_PART_OPEN', details } : { code: 'BEFORE_TRANSFER_PART_CLASSIFIED', details: { ...details, category } },
+    );
+  }
   const distribution = distributionOfItem(source);
   let participants: readonly Participant[];
   let lineCents: bigint | null = null;

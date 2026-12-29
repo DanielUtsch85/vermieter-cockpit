@@ -145,7 +145,13 @@ const PINNED: readonly (readonly [string, number, string])[] = [
   // Projektinhaber am 2026-12-27): the parameter `treatment` (`COUNTS`, `EXCLUDED` with its four reasons, `OPEN`) and the
   // change note in its `source`. Before the documented go-live, so in place. Before: @1 b59b3661…12c3 (the counter-check
   // below recomputes it).
-  ['DE_ANSCHAFFUNGSNAHE', 1, '9f916261eb1941d904548f49de65251389cc09cc5e256961d903f2d09d6e6ad0'],
+  // Again for VC-X-156 (§59F Amendment "work across the transfer date, the split at the window's start"; Entscheidung des
+  // Projektinhabers, 2026-12-28, H1–H8, point 8, and 2026-12-29, questions 1–7 as proposed; Steuerrecherche 2026-12-28, H4,
+  // mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am
+  // 28.12.2026): `performance.partialTreatment.straddledEdge` `START_AND_END`, the parameters `beforeTransferPart` and
+  // `beforeTransferCategories` and the change note in its `source`. Before the start-day freeze, so in place. Before: @1
+  // 9f916261…6ad0 (the counter-check below recomputes it).
+  ['DE_ANSCHAFFUNGSNAHE', 1, '9bf345a5f804f02c4c33cbc27a3e80d085899cb9cf2fa65cb775ec7a4f0f03c1'],
   // New with §59E (VC-X-36, decided by the owner on 2026-11-01; Prüfbericht 2026-11-01, Frage 23, mündlich bestätigt
   // durch den Steuerberater, laut Projektinhaber am 2026-11-01): a classification's `treatmentRule`, so pinned from its
   // first commit on; a change is `@2` (§59E "Frozen rules"). The AfA rules and DE_CATEGORY_DEFAULTS@1 are unchanged.
@@ -197,8 +203,23 @@ const VC_X_138_NOTE =
 /** The change note VC-X-138 Part 2 (§58B Amendment of 2026-12-27) added to `DE_ANSCHAFFUNGSNAHE@1`'s `source`. */
 const VC_X_138_P2_NOTE =
   '; VC-X-138 Part 2 in place: treatment, Entscheidung des Projektinhabers 2026-12-28, api/taxation.md §58B Amendment of 2026-12-27; Steuerrecherche 2026-12-27, G2c (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-27)';
-/** `DE_ANSCHAFFUNGSNAHE@1` as it was before VC-X-138 Part 2: without `treatment` and its change note. */
-const beforeVcx138p2 = (v: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNGSNAHE_V1 => {
+/** The change note VC-X-156 (§59F Amendment "work across the transfer date") added to `DE_ANSCHAFFUNGSNAHE@1`'s `source`. */
+const VC_X_156_NOTE =
+  '; VC-X-156 in place: performance.partialTreatment at the window start (straddledEdge START_AND_END, beforeTransferPart, beforeTransferCategories), Entscheidung des Projektinhabers 2026-12-28 (H1–H8, Punkt 8) und 2026-12-29, api/depreciation.md §59F Amendment VC-X-156; Steuerrecherche 2026-12-28, H4 (mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 28.12.2026)';
+/** `DE_ANSCHAFFUNGSNAHE@1` as it was before VC-X-156: `straddledEdge` `END`, without the part before the transfer and its change note. */
+const beforeVcx156 = (v: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNGSNAHE_V1 => {
+  const partial = v.parameters.performance.partialTreatment;
+  if (partial === undefined) return v;
+  const { beforeTransferPart: _part, beforeTransferCategories: _categories, ...rest } = partial;
+  return {
+    ...v,
+    parameters: { ...v.parameters, performance: { ...v.parameters.performance, partialTreatment: { ...rest, straddledEdge: 'END' } } },
+    source: v.source.replace(VC_X_156_NOTE, ''),
+  };
+};
+/** `DE_ANSCHAFFUNGSNAHE@1` as it was before VC-X-138 Part 2: without `treatment` and its change note (and before VC-X-156). */
+const beforeVcx138p2 = (rule: typeof DE_ANSCHAFFUNGSNAHE_V1): typeof DE_ANSCHAFFUNGSNAHE_V1 => {
+  const v = beforeVcx156(rule);
   const { treatment: _withdrawn, ...parameters } = v.parameters;
   return { ...v, parameters, source: v.source.replace(VC_X_138_P2_NOTE, '') };
 };
@@ -714,6 +735,30 @@ describe('the frozen rule versions (§60)', () => {
     const { treatment: _withdrawn, ...without } = v.parameters;
     expect(hash({ ...v, parameters: without })).not.toBe(hash(v));
     expect(hash(beforeVcx138p2(v))).toBe('b59b3661aed4c7baa2a5fddfc3cb9508e71a5b387cadc6138e31ed09cda612c3');
+  });
+
+  it('counter-checks on a copy of the check rule (VC-X-156, §59F Amendment): the straddled edge, the part before the transfer and each category change the hash; without them and the note the former pinned 9f916261…6ad0', () => {
+    const v = DE_ANSCHAFFUNGSNAHE_V1;
+    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
+    const partial = v.parameters.performance.partialTreatment;
+    expect(partial?.straddledEdge).toBe('START_AND_END');
+    expect(partial?.beforeTransferPart).toBe('OPEN_UNTIL_CLASSIFIED');
+    expect(partial?.beforeTransferCategories).toEqual(['BUILDING_ACQUISITION_COST', 'ADDITIONAL_PURCHASE_PRICE', 'PRODUCTION_COST', 'ADVANCE_WERBUNGSKOSTEN']);
+    expect(v.source).toContain(VC_X_156_NOTE);
+    const withPartial = (p: object) =>
+      ({ ...v, parameters: { ...v.parameters, performance: { ...v.parameters.performance, partialTreatment: p } } }) as typeof v;
+    const { beforeTransferPart: _part, beforeTransferCategories: _categories, ...rest } = partial ?? {};
+    for (const changed of [
+      { ...partial, straddledEdge: 'END' },
+      { ...partial, beforeTransferPart: 'DEDUCTIBLE' },
+      { ...rest, beforeTransferCategories: partial?.beforeTransferCategories },
+      { ...partial, beforeTransferCategories: ['BUILDING_ACQUISITION_COST', 'ADDITIONAL_PURCHASE_PRICE', 'PRODUCTION_COST'] },
+      { ...rest, beforeTransferPart: partial?.beforeTransferPart },
+    ]) {
+      expect(hash(withPartial(changed))).not.toBe(hash(v));
+    }
+    expect(hash({ ...v, source: v.source.replace(VC_X_156_NOTE, '') })).not.toBe(hash(v));
+    expect(hash(beforeVcx156(v))).toBe('9f916261eb1941d904548f49de65251389cc09cc5e256961d903f2d09d6e6ad0');
   });
 
   it('counter-checks on a copy of the plausibility rule (2026-12-18): with verified false and without the change note the former pinned 7d8049fd…cef5', () => {

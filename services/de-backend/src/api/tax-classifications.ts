@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   ANSCHAFFUNGSNAHE_EXCLUSION_REASONS,
   ANSCHAFFUNGSNAHE_TREATMENTS,
+  BEFORE_TRANSFER_CATEGORIES,
   CREATE_REVIEW_STATES,
   DEDUCTIBLE_EXCLUSION_REASONS,
   SOURCE_TYPES,
@@ -92,6 +93,8 @@ export const createBody = z
     performance: performanceBody.nullish(),
     // §59F, VC-X-38 Part 2: the partial treatment of a source straddling the window (its parts derived by DE).
     partialTreatment: z.boolean().optional(),
+    // VC-X-156: the person's category of the part before the transfer (only with `partialTreatment`; omitted: open).
+    beforeTransferCategory: z.enum(BEFORE_TRANSFER_CATEGORIES).nullish(),
     // VC-X-56 (§58M Amendment): a MAINTENANCE cost line's measures evidenced one by one.
     itemized: z.boolean().optional(),
     // §58L (VC-X-40, L4): the interest period of a Loan's interest split, from the lender's statement.
@@ -150,14 +153,25 @@ export const createBody = z
       const performanceIssue = performanceFieldIssue(body);
       if (performanceIssue !== null) issue(ctx, 'performance', performanceIssue);
     }
-    // VC-X-38 Part 2: only as a capitalisation on the check, with the performance its parts are derived from.
+    // VC-X-38 Part 2: only as a capitalisation on the check, with the performance its parts are derived from; VC-X-156
+    // (decided question 2): or as a DEDUCTIBLE Erhaltung source without the link and without its own anschaffungsnahe
+    // treatment, split at the transfer date.
     if (body.partialTreatment === true) {
-      if (!(body.treatment === 'CAPITALIZED' && erhaltung && given(body.anschaffungsnaheAcquisitionId))) {
+      const linkedCapitalized = body.treatment === 'CAPITALIZED' && erhaltung && given(body.anschaffungsnaheAcquisitionId);
+      // A cost line is never split DEDUCTIBLE (the Hausgeld is deducted when paid; 0083's cost_line_fit).
+      const unlinkedDeductible =
+        body.treatment === 'DEDUCTIBLE' &&
+        erhaltung &&
+        body.sourceType !== 'WEG_STATEMENT_COST_LINE' &&
+        !given(body.anschaffungsnaheAcquisitionId) &&
+        !given(body.anschaffungsnaheTreatment);
+      if (!linkedCapitalized && !unlinkedDeductible) {
         issue(ctx, 'partialTreatment', 'NOT_ALLOWED_WITH_TREATMENT');
       } else if (!given(body.performance)) {
         issue(ctx, 'performance', 'REQUIRED');
       }
     }
+    if (given(body.beforeTransferCategory) && body.partialTreatment !== true) issue(ctx, 'beforeTransferCategory', 'NOT_ALLOWED');
     // §59E check 5 (its treatment part) and a split only; never together with an anschaffungsnahe link (one treatmentRule).
     if (
       given(body.constructionPeriodInterestId) &&
@@ -286,6 +300,8 @@ export function taxationRoutes(commands: TaxationCommands): Router {
           performance: body.performance ?? undefined,
           // Only when asked for, so a body without it keeps its request (and fingerprint).
           partialTreatment: body.partialTreatment === true ? true : undefined,
+          // VC-X-156: only when given, so a body without it keeps its request (and fingerprint).
+          beforeTransferCategory: body.beforeTransferCategory ?? undefined,
           // VC-X-56: only when stated, so a body without it keeps its request (and fingerprint).
           itemized: body.itemized === true ? true : undefined,
           interestPeriod: body.interestPeriod ?? undefined,
@@ -398,7 +414,8 @@ export function classificationDto(c: TaxClassification) {
     ...(c.anschaffungsnaheExclusionReason === undefined ? {} : { anschaffungsnaheExclusionReason: c.anschaffungsnaheExclusionReason }),
     constructionPeriodInterestId: c.constructionPeriodInterestId,
     performance: c.performance === null ? null : performanceJson(c.performance),
-    // VC-X-38 Part 2: present only on a partial treatment (the window part CAPITALIZED, the rest DEDUCTIBLE).
+    // VC-X-38 Part 2: present only on a partial treatment (the window part CAPITALIZED, the rest DEDUCTIBLE); VC-X-156: with
+    // the part before the transfer (position 0, `kind` BEFORE_TRANSFER) where the source began before it.
     ...((c.treatmentParts ?? null) === null ? {} : { treatmentParts: treatmentPartsJson(c.treatmentParts ?? []) }),
     // §58L (VC-X-40): present only when recorded (a Loan's interest split).
     ...((c.interestPeriod ?? null) === null ? {} : { interestPeriod: { from: c.interestPeriod?.from, until: c.interestPeriod?.until } }),
