@@ -14,6 +14,7 @@ import { principalOf } from './access-middleware.js';
 import { sendError } from './errors.js';
 import { toMreLeaseDriftDto } from './mre-lease-drift-dto.js';
 import { toMreTenantLeaseDto } from './mre-tenant-lease-dto.js';
+import { readRouteInput } from './route-input.js';
 import { businessDate } from './transaction-dto.js';
 import {
   ifMatchTags,
@@ -153,9 +154,9 @@ export function mreTenantLeaseRoutes(commands: MreTenantLeaseCommands): Router {
   });
 
   router.get('/mre-lease-drifts', (req, res, next) => {
-    const parsed = readQuery(driftListQuery, req);
-    if (refuseQuery(res, parsed)) return;
-    const { page, pageSize, mreTenantId } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: driftListQuery });
+    if (input === undefined) return;
+    const { page, pageSize, mreTenantId } = input.queryData;
     commands
       .listDrifts({ principal: principalOf(res), ...(mreTenantId === undefined ? {} : { mreTenantId }), page, pageSize })
       .then((result) => res.json({ items: result.items.map(toMreLeaseDriftDto), page, pageSize, total: result.total }))

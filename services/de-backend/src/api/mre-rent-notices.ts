@@ -2,6 +2,7 @@ import express, { type Router } from 'express';
 import { z } from 'zod';
 import { MRE_EXTERNAL_ID, RENT_NOTICE_DOCUMENTS, isTermKey, type ReadRentNoticeSending, type SendRentNotice } from '../application/index.js';
 import { principalOf } from './access-middleware.js';
+import { readRouteInput } from './route-input.js';
 import { jsonBody, NO_QUERY, readBody, readQuery, refuseQuery, requiredIdempotencyKey, sendValidationError, type FieldError } from './validation.js';
 
 /**
@@ -27,8 +28,8 @@ export function rentNoticeRoutes(commands: RentNoticeCommands): Router {
 
   // Question 7: the switch, so the cockpit shows „Senden …“ or the text for off.
   router.get('/mre-rent-notices/sending', (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, {});
+    if (input === undefined) return;
     commands
       .sending()
       .then((answer) => res.status(200).json(answer))

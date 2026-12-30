@@ -15,6 +15,7 @@ import {
 } from '../application/index.js';
 import { principalOf } from './access-middleware.js';
 import { sendError } from './errors.js';
+import { readRouteInput } from './route-input.js';
 import { anyOf } from './transaction-dto.js';
 import { fieldErrors, jsonBody, NO_QUERY, PAGING, parse, readBody, readQuery, refuseQuery, RESOURCE_ID, sendValidationError } from './validation.js';
 
@@ -128,9 +129,9 @@ export function importRoutes(commands: ImportCommands): Router {
 
   // §32.6 (#369, VC-X-74): the Realm's batches, newest first, without their rows. Its own path, never `/:importBatchId`.
   router.get('/imports', (req, res, next) => {
-    const parsed = readQuery(batchListQuery, req);
-    if (refuseQuery(res, parsed)) return;
-    const { financialAccountId, status, page, pageSize } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: batchListQuery });
+    if (input === undefined) return;
+    const { financialAccountId, status, page, pageSize } = input.queryData;
     commands
       .listBatches({
         principal: principalOf(res),
