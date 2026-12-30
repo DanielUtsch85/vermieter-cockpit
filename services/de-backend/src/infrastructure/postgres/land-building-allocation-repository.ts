@@ -1,4 +1,4 @@
-import { sql, type Kysely, type Transaction } from 'kysely';
+import { sql, type Kysely, type Selection, type Transaction } from 'kysely';
 import {
   checkAdvisorReasonOnly,
   checkAllocation,
@@ -22,14 +22,17 @@ import { fromNumericAmount, toNumericAmount } from './money-column.js';
 import { type EveryColumn } from './every-column.js';
 import type { Database, LandBuildingAllocationMovablePartTable, LandBuildingAllocationTable } from './schema.js';
 
-/** §58T's comparison columns of 0075, read as text (Money as §31). */
-export interface ComparisonRow {
-  readonly currency: string;
-  readonly comparison_method: string | null;
-  readonly comparison_land: string | null;
-  readonly comparison_building: string | null;
-  readonly comparison_source_references: string[] | null;
-}
+/** §58T's comparison columns of 0075, read as text (Money as §31), with the currency; every read of a comparison selects these. */
+export const COMPARISON_COLUMNS = [
+  'currency',
+  'comparison_method',
+  sql<string | null>`comparison_land_value::text`.as('comparison_land'),
+  sql<string | null>`comparison_building_value::text`.as('comparison_building'),
+  'comparison_source_references',
+] as const;
+
+/** The row as `COMPARISON_COLUMNS` reads it; derived from the list, so the two cannot drift apart (#629, VC-X-145). */
+export type ComparisonRow = Readonly<Selection<Database, 'land_building_allocation', (typeof COMPARISON_COLUMNS)[number]>>;
 
 /** The comparison of a row, or `null` (0075's CHECK: all four columns set or none). */
 export function comparisonOf(row: ComparisonRow): AllocationComparison | null {
@@ -281,7 +284,6 @@ async function allocationsOf(trx: Transaction<Database>, acquisitionId: string, 
       sql<string>`a.total_allocable_amount::text`.as('total'),
       sql<string>`a.land_amount::text`.as('land'),
       sql<string>`a.building_amount::text`.as('building'),
-      'a.currency',
       'a.method',
       'a.review_state',
       sql<string>`to_char(a.effective_date, 'YYYY-MM-DD')`.as('effective_date'),
@@ -291,10 +293,7 @@ async function allocationsOf(trx: Transaction<Database>, acquisitionId: string, 
       'a.supersedes_id',
       'a.superseded_at',
       'a.created_at',
-      'a.comparison_method',
-      sql<string | null>`a.comparison_land_value::text`.as('comparison_land'),
-      sql<string | null>`a.comparison_building_value::text`.as('comparison_building'),
-      'a.comparison_source_references',
+      ...COMPARISON_COLUMNS,
       'a.deviation_reason',
       sql<string | null>`(SELECT s.id FROM land_building_allocation s WHERE s.supersedes_id = a.id)`.as('superseded_by_id'),
       // §58T amendment of 2026-12-23 (VC-X-123): the Acquisition's contract date selects the regime (derived, rule 2).

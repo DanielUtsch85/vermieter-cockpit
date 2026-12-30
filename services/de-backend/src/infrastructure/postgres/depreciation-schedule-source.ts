@@ -16,7 +16,7 @@ import { capitalizedItemsIn, type CapitalizedSourcesReader } from './capitalized
 import { depreciationSnapshot, readAsset } from './depreciation-asset-reads.js';
 import { purchaseChecksIn } from './depreciation-purchase-checks.js';
 import { currentVersionOf } from './depreciation-schedule-version-reads.js';
-import { comparisonOf, movablePartsOf } from './land-building-allocation-repository.js';
+import { COMPARISON_COLUMNS, comparisonOf, movablePartsOf } from './land-building-allocation-repository.js';
 import { fromNumericAmount } from './money-column.js';
 import { purchasePartFingerprint } from './purchase-part-confirmation-repository.js';
 import type { Database } from './schema.js';
@@ -154,16 +154,12 @@ export async function readScheduleIn(
             'acquisition_id',
             'method',
             'review_state',
-            'currency',
             sql<string>`total_allocable_amount::text`.as('total'),
             sql<string>`building_amount::text`.as('building'),
             // §58T (VC-X-44): what the plausibility flags read; never a figure.
             sql<string>`land_amount::text`.as('land'),
             sql<string>`to_char(effective_date, 'YYYY-MM-DD')`.as('effective_date'),
-            'comparison_method',
-            sql<string | null>`comparison_land_value::text`.as('comparison_land'),
-            sql<string | null>`comparison_building_value::text`.as('comparison_building'),
-            'comparison_source_references',
+            ...COMPARISON_COLUMNS,
             'deviation_reason',
           ])
           .where('acquisition_id', 'in', ids)
