@@ -20,6 +20,7 @@ import {
 import { Money, zod3 } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
 import { toDto as ownershipDto } from './ownerships.js';
+import { readRouteInput } from './route-input.js';
 import {
   jsonBody,
   money,
@@ -147,16 +148,9 @@ export function acquisitionRoutes(commands: AcquisitionCommands): Router {
   const router = express.Router();
 
   router.post('/acquisitions', jsonBody('32kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(createBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { idempotency: true, bodySchema: createBody });
+    if (input === undefined) return;
+    const body = input.bodyData;
     commands
       .create({
         principal: principalOf(res),
@@ -170,7 +164,7 @@ export function acquisitionRoutes(commands: AcquisitionCommands): Router {
         sellerPartyIds: body.sellerPartyIds ?? [],
         sourceReferences: (body.sourceReferences ?? []).filter((reference): reference is string => reference !== null),
         notes: body.notes ?? null,
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        ...input.idempotency,
       })
       .then(({ acquisition, replayed }) => {
         if (replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -180,9 +174,9 @@ export function acquisitionRoutes(commands: AcquisitionCommands): Router {
   });
 
   router.get('/acquisitions', (req, res, next) => {
-    const parsed = readQuery(listQuery, req);
-    if (refuseQuery(res, parsed)) return;
-    const { page, pageSize, ...filter } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: listQuery });
+    if (input === undefined) return;
+    const { page, pageSize, ...filter } = input.queryData;
     commands
       .list({ principal: principalOf(res), filter: definedOnly(filter), page: { page, pageSize } })
       .then((result) => res.json({ ...result, items: result.items.map(toDto) }))
@@ -190,54 +184,29 @@ export function acquisitionRoutes(commands: AcquisitionCommands): Router {
   });
 
   router.get('/acquisitions/:acquisitionId', (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const acquisitionId = readId(req.params['acquisitionId'], 'acquisitionId', res);
-    if (acquisitionId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { id: 'acquisitionId' });
+    if (input === undefined) return;
     commands
-      .get({ principal: principalOf(res), acquisitionId })
+      .get({ principal: principalOf(res), acquisitionId: input.id })
       .then((acquisition) => sendAcquisition(res, acquisition))
       .catch(next);
   });
 
   router.post('/acquisitions/:acquisitionId/cancel', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const acquisitionId = readId(req.params['acquisitionId'], 'acquisitionId', res);
-    if (acquisitionId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(cancelBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'acquisitionId', ifMatch: true, bodySchema: cancelBody });
+    if (input === undefined) return;
     commands
-      .cancel({
-        principal: principalOf(res),
-        acquisitionId,
-        reason: parsed.data.reason,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
-      })
+      .cancel({ principal: principalOf(res), acquisitionId: input.id, reason: input.bodyData.reason, ...input.expected })
       .then(({ acquisition }) => sendAcquisition(res, acquisition))
       .catch(next);
   });
 
   router.post('/acquisitions/:acquisitionId/confirm', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const acquisitionId = readId(req.params['acquisitionId'], 'acquisitionId', res);
-    if (acquisitionId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
     // No body, or an empty object (§28.1).
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(confirmBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'acquisitionId', ifMatch: true, bodySchema: confirmBody });
+    if (input === undefined) return;
     commands
-      .confirm({ principal: principalOf(res), acquisitionId, ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }) })
+      .confirm({ principal: principalOf(res), acquisitionId: input.id, ...input.expected })
       .then(({ acquisition, changed }) => {
         if (!changed) res.setHeader('Idempotent-Replayed', 'true');
         sendAcquisition(res, acquisition);
@@ -314,13 +283,11 @@ export function acquisitionRoutes(commands: AcquisitionCommands): Router {
   });
 
   router.get('/property-references/:propertyReferenceId/acquisitions', (req, res, next) => {
-    const parsed = readQuery(propertyListQuery, req);
-    const propertyReferenceId = readId(req.params['propertyReferenceId'], 'propertyReferenceId', res);
-    if (propertyReferenceId === undefined) return;
-    if (refuseQuery(res, parsed)) return;
-    const { page, pageSize, ...filter } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: propertyListQuery, id: 'propertyReferenceId' });
+    if (input === undefined) return;
+    const { page, pageSize, ...filter } = input.queryData;
     commands
-      .listForPropertyReference({ principal: principalOf(res), propertyReferenceId, filter: definedOnly(filter), page: { page, pageSize } })
+      .listForPropertyReference({ principal: principalOf(res), propertyReferenceId: input.id, filter: definedOnly(filter), page: { page, pageSize } })
       .then((result) => res.json({ ...result, items: result.items.map(toDto) }))
       .catch(next);
   });
