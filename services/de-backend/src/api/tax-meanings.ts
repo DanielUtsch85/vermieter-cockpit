@@ -20,6 +20,7 @@ import {
 } from '../application/index.js';
 import { principalOf } from './access-middleware.js';
 import { definedOnly, readId } from './acquisitions.js';
+import { readRouteInput } from './route-input.js';
 import { distributionDto, flagsDto, plain, ref } from './tax-classification-dto.js';
 import type { TaxationCommands } from './tax-classifications.js';
 import { NO_QUERY, PAGING, pathParam, readQuery, refuseQuery, sendValidationError } from './validation.js';
@@ -51,8 +52,7 @@ export function taxMeaningRoutes(commands: TaxationCommands): Router {
   const router = express.Router();
 
   router.get('/tax-rules', (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    if (refuseQuery(res, query)) return;
+    if (readRouteInput(req, res, {}) === undefined) return;
     commands
       .listRules()
       .then((rules) => res.json({ items: rules.map(ruleDto) }))
@@ -60,8 +60,7 @@ export function taxMeaningRoutes(commands: TaxationCommands): Router {
   });
 
   router.get('/tax-rules/:ruleCode', (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    if (refuseQuery(res, query)) return;
+    if (readRouteInput(req, res, {}) === undefined) return;
     commands
       .getRule({ ruleCode: req.params['ruleCode'] ?? '' })
       .then((rule) => res.json(ruleDto(rule)))
@@ -69,10 +68,9 @@ export function taxMeaningRoutes(commands: TaxationCommands): Router {
   });
 
   router.get('/transaction-splits/:splitId/tax-meaning', (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const splitId = readId(req.params['splitId'], 'splitId', res);
-    if (splitId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { id: 'splitId' });
+    if (input === undefined) return;
+    const splitId = input.id;
     commands
       .taxMeaning({ principal: principalOf(res), splitId })
       .then((meaning) => res.json(meaningDto(meaning)))
@@ -80,10 +78,9 @@ export function taxMeaningRoutes(commands: TaxationCommands): Router {
   });
 
   router.get('/security-deposits/:depositId/tax-meaning', (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const depositId = readId(req.params['depositId'], 'depositId', res);
-    if (depositId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { id: 'depositId' });
+    if (input === undefined) return;
+    const depositId = input.id;
     commands
       .depositTaxMeaning({ principal: principalOf(res), depositId })
       .then((meaning) => res.json(depositMeaningDto(meaning)))
@@ -107,10 +104,9 @@ export function taxMeaningRoutes(commands: TaxationCommands): Router {
   wegRoute('/weg-special-assessments/:assessmentId/uses/:position/tax-meaning', 'assessmentId', (input) => commands.useTaxMeaning(input));
 
   router.get('/acquisitions/:acquisitionId/anschaffungsnahe-herstellungskosten', (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const acquisitionId = readId(req.params['acquisitionId'], 'acquisitionId', res);
-    if (acquisitionId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { id: 'acquisitionId' });
+    if (input === undefined) return;
+    const acquisitionId = input.id;
     commands
       .anschaffungsnahe({ principal: principalOf(res), acquisitionId })
       .then((check) => res.json(checkDto(check)))
@@ -118,11 +114,10 @@ export function taxMeaningRoutes(commands: TaxationCommands): Router {
   });
 
   router.get('/property-references/:propertyReferenceId/tax-meanings', (req, res, next) => {
-    const parsed = readQuery(meaningsQuery, req);
-    const propertyReferenceId = readId(req.params['propertyReferenceId'], 'propertyReferenceId', res);
-    if (propertyReferenceId === undefined) return;
-    if (refuseQuery(res, parsed)) return;
-    const { year, reviewState, origin, taxCategory, sourceType, page, pageSize } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: meaningsQuery, id: 'propertyReferenceId' });
+    if (input === undefined) return;
+    const propertyReferenceId = input.id;
+    const { year, reviewState, origin, taxCategory, sourceType, page, pageSize } = input.queryData;
     commands
       .taxMeanings({
         principal: principalOf(res),

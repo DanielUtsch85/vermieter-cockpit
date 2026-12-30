@@ -14,21 +14,9 @@ import {
 } from '../application/index.js';
 import { Money, zod3 } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
-import { businessDate, definedOnly, optionalText, readId } from './acquisitions.js';
-import {
-  dayOfMonth,
-  jsonBody,
-  money,
-  NO_QUERY,
-  PAGING,
-  readBody,
-  readIdempotencyKey,
-  readIfMatch,
-  readQuery,
-  refuseQuery,
-  RESOURCE_ID,
-  sendValidationError,
-} from './validation.js';
+import { businessDate, definedOnly, optionalText } from './acquisitions.js';
+import { readRouteInput } from './route-input.js';
+import { dayOfMonth, jsonBody, money, PAGING, RESOURCE_ID } from './validation.js';
 
 const uuid = zod3.transform(z.string().regex(RESOURCE_ID), (id) => id.toLowerCase());
 
@@ -102,18 +90,10 @@ export function wegEconomicPlanRoutes(commands: WegEconomicPlanCommands): Router
   const router = express.Router();
 
   router.post('/weg-memberships/:membershipId/economic-plans', jsonBody('64kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const membershipId = readId(req.params['membershipId'], 'membershipId', res);
-    if (membershipId === undefined) return;
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(planBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { id: 'membershipId', idempotency: true, bodySchema: planBody });
+    if (input === undefined) return;
+    const membershipId = input.id;
+    const body = input.bodyData;
     commands
       .create({
         principal: principalOf(res),
@@ -131,7 +111,7 @@ export function wegEconomicPlanRoutes(commands: WegEconomicPlanCommands): Router
         costLines: body.costLines ?? [],
         sourceReferences: (body.sourceReferences ?? []).filter((reference): reference is string => reference !== null),
         notes: body.notes ?? null,
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        ...input.idempotency,
       })
       .then(({ plan, replayed }) => {
         if (replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -141,11 +121,10 @@ export function wegEconomicPlanRoutes(commands: WegEconomicPlanCommands): Router
   });
 
   router.get('/weg-memberships/:membershipId/economic-plans', (req, res, next) => {
-    const parsed = readQuery(listQuery, req);
-    const membershipId = readId(req.params['membershipId'], 'membershipId', res);
-    if (membershipId === undefined) return;
-    if (refuseQuery(res, parsed)) return;
-    const { page, pageSize, status, financialYear } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: listQuery, id: 'membershipId' });
+    if (input === undefined) return;
+    const membershipId = input.id;
+    const { page, pageSize, status, financialYear } = input.queryData;
     commands
       .list({ principal: principalOf(res), membershipId, filter: definedOnly({ statuses: status, financialYear }), page: { page, pageSize } })
       .then((result) => res.json({ ...result, items: result.items.map(planDto) }))
@@ -153,10 +132,9 @@ export function wegEconomicPlanRoutes(commands: WegEconomicPlanCommands): Router
   });
 
   router.get('/weg-economic-plans/:planId', (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const economicPlanId = readId(req.params['planId'], 'planId', res);
-    if (economicPlanId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { id: 'planId' });
+    if (input === undefined) return;
+    const economicPlanId = input.id;
     commands
       .get({ principal: principalOf(res), economicPlanId })
       .then((plan) => sendPlan(res, plan))
@@ -164,35 +142,26 @@ export function wegEconomicPlanRoutes(commands: WegEconomicPlanCommands): Router
   });
 
   router.post('/weg-economic-plans/:planId/void', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const economicPlanId = readId(req.params['planId'], 'planId', res);
-    if (economicPlanId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(voidBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'planId', ifMatch: true, bodySchema: voidBody });
+    if (input === undefined) return;
+    const economicPlanId = input.id;
     commands
       .void({
         principal: principalOf(res),
         economicPlanId,
-        reason: parsed.data.reason,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        reason: input.bodyData.reason,
+        ...input.expected,
       })
       .then(({ plan }) => sendPlan(res, plan))
       .catch(next);
   });
 
   router.get('/transactions/:transactionId/hausgeld-proposal', (req, res, next) => {
-    const parsed = readQuery(proposalQuery, req);
-    const transactionId = readId(req.params['transactionId'], 'transactionId', res);
-    if (transactionId === undefined) return;
-    if (refuseQuery(res, parsed)) return;
+    const input = readRouteInput(req, res, { querySchema: proposalQuery, id: 'transactionId' });
+    if (input === undefined) return;
+    const transactionId = input.id;
     commands
-      .hausgeldProposal({ principal: principalOf(res), transactionId, propertyReferenceId: parsed.data.propertyReferenceId ?? null })
+      .hausgeldProposal({ principal: principalOf(res), transactionId, propertyReferenceId: input.queryData.propertyReferenceId ?? null })
       .then((proposal) => res.json(proposalDto(proposal)))
       .catch(next);
   });

@@ -23,8 +23,9 @@ import {
 } from '../application/index.js';
 import { Money, zod3 } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
-import { businessDate, optionalText, readId } from './acquisitions.js';
-import { integerIn, jsonBody, money, NO_QUERY, readBody, readIdempotencyKey, readQuery, refuseQuery, RESOURCE_ID, sendValidationError } from './validation.js';
+import { businessDate, optionalText } from './acquisitions.js';
+import { readRouteInput } from './route-input.js';
+import { integerIn, jsonBody, money, RESOURCE_ID } from './validation.js';
 
 const uuid = zod3.transform(z.string().regex(RESOURCE_ID), (id) => id.toLowerCase());
 
@@ -131,18 +132,9 @@ export function landBuildingAllocationRoutes(commands: LandBuildingAllocationCom
   const router = express.Router();
 
   router.post('/acquisitions/:acquisitionId/land-building-allocation', jsonBody('32kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const acquisitionId = readId(req.params['acquisitionId'], 'acquisitionId', res);
-    if (acquisitionId === undefined) return;
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(body, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const b = parsed.data;
+    const input = readRouteInput(req, res, { id: 'acquisitionId', idempotency: true, bodySchema: body });
+    if (input === undefined) return;
+    const { id: acquisitionId, bodyData: b } = input;
     commands
       .create({
         principal: principalOf(res),
@@ -173,7 +165,7 @@ export function landBuildingAllocationRoutes(commands: LandBuildingAllocationCom
           remainingUsefulLifeMonths: p.remainingUsefulLifeMonths,
           remainingUsefulLifeBasis: p.remainingUsefulLifeBasis,
         })),
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        ...input.idempotency,
       })
       .then(({ allocation, replayed }) => {
         if (replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -183,10 +175,9 @@ export function landBuildingAllocationRoutes(commands: LandBuildingAllocationCom
   });
 
   router.get('/acquisitions/:acquisitionId/land-building-allocations', (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const acquisitionId = readId(req.params['acquisitionId'], 'acquisitionId', res);
-    if (acquisitionId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { id: 'acquisitionId' });
+    if (input === undefined) return;
+    const acquisitionId = input.id;
     commands
       .list({ principal: principalOf(res), acquisitionId })
       .then(({ current, items }) => res.json({ current: current === null ? null : toDto(current), items: items.map((a) => toDto(a)) }))
