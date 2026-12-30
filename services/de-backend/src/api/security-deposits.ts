@@ -19,20 +19,9 @@ import {
 } from '../application/index.js';
 import { Money, zod3 } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
-import { businessDate, definedOnly, optionalText, readId } from './acquisitions.js';
-import {
-  jsonBody,
-  money,
-  NO_QUERY,
-  PAGING,
-  readBody,
-  readIdempotencyKey,
-  readIfMatch,
-  readQuery,
-  refuseQuery,
-  RESOURCE_ID,
-  sendValidationError,
-} from './validation.js';
+import { businessDate, definedOnly, optionalText } from './acquisitions.js';
+import { readRouteInput } from './route-input.js';
+import { jsonBody, money, PAGING, RESOURCE_ID } from './validation.js';
 
 const uuid = zod3.transform(z.string().regex(RESOURCE_ID), (id) => id.toLowerCase());
 const mreTenantId = z.string().regex(MRE_EXTERNAL_ID);
@@ -124,16 +113,9 @@ export function securityDepositRoutes(commands: SecurityDepositCommands): Router
   const router = express.Router();
 
   router.post('/security-deposits', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(createBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { idempotency: true, bodySchema: createBody });
+    if (input === undefined) return;
+    const body = input.bodyData;
     commands
       .create({
         principal: principalOf(res),
@@ -144,7 +126,7 @@ export function securityDepositRoutes(commands: SecurityDepositCommands): Router
         // A residential deposit bears interest (§ 551 Abs. 3 BGB, P5-D5).
         interestBearing: body.interestBearing ?? true,
         notes: body.notes ?? null,
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        ...input.idempotency,
       })
       .then(({ deposit, replayed }) => {
         if (replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -154,9 +136,9 @@ export function securityDepositRoutes(commands: SecurityDepositCommands): Router
   });
 
   router.get('/security-deposits', (req, res, next) => {
-    const parsed = readQuery(listQuery, req);
-    if (refuseQuery(res, parsed)) return;
-    const { page, pageSize, status, state, ...rest } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: listQuery });
+    if (input === undefined) return;
+    const { page, pageSize, status, state, ...rest } = input.queryData;
     commands
       .list({ principal: principalOf(res), filter: definedOnly({ statuses: status, states: state, ...rest }), page: { page, pageSize } })
       .then((result) => res.json({ ...result, items: result.items.map(toDto) }))
@@ -164,33 +146,24 @@ export function securityDepositRoutes(commands: SecurityDepositCommands): Router
   });
 
   router.get('/security-deposits/:securityDepositId', (req, res, next) => {
-    const parsed = readQuery(getQuery, req);
-    const securityDepositId = readId(req.params['securityDepositId'], 'securityDepositId', res);
-    if (securityDepositId === undefined) return;
-    if (refuseQuery(res, parsed)) return;
+    const input = readRouteInput(req, res, { querySchema: getQuery, id: 'securityDepositId' });
+    if (input === undefined) return;
+    const securityDepositId = input.id;
     commands
       .get({
         principal: principalOf(res),
         securityDepositId,
-        ...(parsed.data.checkMre === 'true' ? { checkMre: { authorizationHeader: req.headers.authorization ?? '' } } : {}),
+        ...(input.queryData.checkMre === 'true' ? { checkMre: { authorizationHeader: req.headers.authorization ?? '' } } : {}),
       })
       .then((deposit) => sendDeposit(res, deposit))
       .catch(next);
   });
 
   router.post('/security-deposits/:securityDepositId/amend', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const securityDepositId = readId(req.params['securityDepositId'], 'securityDepositId', res);
-    if (securityDepositId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(amendBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { id: 'securityDepositId', ifMatch: true, bodySchema: amendBody });
+    if (input === undefined) return;
+    const securityDepositId = input.id;
+    const body = input.bodyData;
     const changes: DepositChanges = definedOnly({
       expectedAmount: body.expectedAmount,
       holdingFinancialAccountId: body.holdingFinancialAccountId,
@@ -198,73 +171,49 @@ export function securityDepositRoutes(commands: SecurityDepositCommands): Router
       notes: body.notes,
     });
     commands
-      .amend({ principal: principalOf(res), securityDepositId, changes, ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }) })
+      .amend({ principal: principalOf(res), securityDepositId, changes, ...input.expected })
       .then(({ deposit }) => sendDeposit(res, deposit))
       .catch(next);
   });
 
   router.post('/security-deposits/:securityDepositId/void', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const securityDepositId = readId(req.params['securityDepositId'], 'securityDepositId', res);
-    if (securityDepositId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(voidBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'securityDepositId', ifMatch: true, bodySchema: voidBody });
+    if (input === undefined) return;
+    const securityDepositId = input.id;
     commands
       .void({
         principal: principalOf(res),
         securityDepositId,
-        reason: parsed.data.reason,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        reason: input.bodyData.reason,
+        ...input.expected,
       })
       .then(({ deposit }) => sendDeposit(res, deposit))
       .catch(next);
   });
 
   router.post('/security-deposits/:securityDepositId/close', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const securityDepositId = readId(req.params['securityDepositId'], 'securityDepositId', res);
-    if (securityDepositId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(closeBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { id: 'securityDepositId', ifMatch: true, bodySchema: closeBody });
+    if (input === undefined) return;
+    const securityDepositId = input.id;
+    const body = input.bodyData;
     commands
       .close({
         principal: principalOf(res),
         securityDepositId,
         request: { closingDate: body.closingDate, reason: body.reason, closingNote: body.closingNote ?? null },
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        ...input.expected,
       })
       .then(({ deposit }) => sendDeposit(res, deposit))
       .catch(next);
   });
 
   router.post('/security-deposits/:securityDepositId/reopen', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const securityDepositId = readId(req.params['securityDepositId'], 'securityDepositId', res);
-    if (securityDepositId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
     // An empty body is `{}` (§47.4).
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(reopenBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'securityDepositId', ifMatch: true, bodySchema: reopenBody });
+    if (input === undefined) return;
+    const securityDepositId = input.id;
     commands
-      .reopen({ principal: principalOf(res), securityDepositId, ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }) })
+      .reopen({ principal: principalOf(res), securityDepositId, ...input.expected })
       .then(({ deposit }) => sendDeposit(res, deposit))
       .catch(next);
   });
