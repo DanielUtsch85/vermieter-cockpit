@@ -1,4 +1,4 @@
-import { sql, type Kysely, type Transaction } from 'kysely';
+import { sql, type Kysely, type Transaction, type Selection } from 'kysely';
 import {
   canonicalFacts,
   pickFacts,
@@ -105,30 +105,8 @@ async function propertiesOf(trx: Trx, ids: readonly string[]): Promise<Map<strin
   return map;
 }
 
-type RecordRow = {
-  id: string;
-  mre_realm_id: string;
-  loan_id: string | null;
-  measure: string;
-  herstellung_from: string;
-  herstellung_until: string | null;
-  use_intent: string;
-  advance_expense_deductible: boolean;
-  n: string;
-  d: string;
-  earlier_years_treatment: string;
-  source_references: string[];
-  notes: string | null;
-  review_state: string;
-  advisor_party_id: string | null;
-  status: string;
-  voided_at: Date | null;
-  void_reason: string | null;
-  created_at: Date;
-  created_by: string;
-  updated_at: Date;
-  version: number;
-};
+/** The row as `RECORD_COLUMNS` reads it; derived from the list, so the two cannot drift apart (#629, VC-X-145). */
+type RecordRow = Selection<Database, 'construction_period_interest', (typeof RECORD_COLUMNS)[number]>;
 
 function toRecord(r: RecordRow, propertyReferenceIds: readonly string[]): ConstructionPeriodInterest {
   return {
