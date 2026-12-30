@@ -9,6 +9,7 @@ import {
   type PartyExternalReference,
 } from '../application/index.js';
 import { principalOf } from './access-middleware.js';
+import { readRouteInput } from './route-input.js';
 import { EMPTY_BODY, jsonBody, NO_QUERY, PAGING, readBody, readIfMatch, readQuery, refuseQuery, RESOURCE_ID, sendValidationError } from './validation.js';
 
 /** Phase 2: MRE Tenants only (api-design.md §20.1); `metadata` is not accepted yet. */
@@ -37,23 +38,17 @@ export function externalReferenceRoutes(commands: ExternalReferenceCommands): Ro
   const router = express.Router();
 
   router.post('/parties/:partyId/external-references', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const partyId = readId(req.params['partyId'], 'partyId', res);
-    if (partyId === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(createBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'partyId', bodySchema: createBody });
+    if (input === undefined) return;
+    const partyId = input.id;
     commands
       .create({
         principal: principalOf(res),
         // Present: the access guard has already verified it.
         authorizationHeader: req.headers.authorization ?? '',
         partyId,
-        mreRealmId: parsed.data.mreRealmId,
-        externalId: parsed.data.externalId,
+        mreRealmId: input.bodyData.mreRealmId,
+        externalId: input.bodyData.externalId,
       })
       .then(({ reference, created }) => sendReference(res.status(created ? 201 : 200), reference))
       .catch(next);
@@ -86,11 +81,10 @@ export function externalReferenceRoutes(commands: ExternalReferenceCommands): Ro
   });
 
   router.get('/parties/:partyId/external-references', (req, res, next) => {
-    const parsed = readQuery(listQuery, req);
-    const partyId = readId(req.params['partyId'], 'partyId', res);
-    if (partyId === undefined) return;
-    if (refuseQuery(res, parsed)) return;
-    const { page, pageSize, status } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: listQuery, id: 'partyId' });
+    if (input === undefined) return;
+    const partyId = input.id;
+    const { page, pageSize, status } = input.queryData;
     commands
       .list({ principal: principalOf(res), partyId, filter: status === undefined ? {} : { status }, page: { page, pageSize } })
       .then((result) => {

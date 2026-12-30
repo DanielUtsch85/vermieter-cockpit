@@ -13,18 +13,8 @@ import {
   type Party,
 } from '../application/index.js';
 import { principalOf } from './access-middleware.js';
-import {
-  jsonBody,
-  NO_QUERY,
-  PAGING,
-  readBody,
-  readIdempotencyKey,
-  readIfMatch,
-  readQuery,
-  refuseQuery,
-  RESOURCE_ID,
-  sendValidationError,
-} from './validation.js';
+import { readRouteInput } from './route-input.js';
+import { jsonBody, PAGING } from './validation.js';
 
 /** Trimmed, at most `max`; empty (or null) becomes null (api-design.md §19.1). */
 const optionalText = (max: number) => zod3.transform(z.string().trim().max(max).nullable(), (value) => (value === '' ? null : value));
@@ -89,16 +79,9 @@ export function partyRoutes(commands: PartyCommands): Router {
   const router = express.Router();
 
   router.post('/parties', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(createBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { idempotency: true, bodySchema: createBody });
+    if (input === undefined) return;
+    const body = input.bodyData;
     commands
       .create({
         principal: principalOf(res),
@@ -110,7 +93,7 @@ export function partyRoutes(commands: PartyCommands): Router {
         registrationNumber: body.registrationNumber ?? null,
         email: body.email ?? null,
         phone: body.phone ?? null,
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        ...input.idempotency,
       })
       .then(({ party, replayed }) => {
         if (replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -120,9 +103,9 @@ export function partyRoutes(commands: PartyCommands): Router {
   });
 
   router.get('/parties', (req, res, next) => {
-    const parsed = readQuery(listQuery, req);
-    if (refuseQuery(res, parsed)) return;
-    const { page, pageSize, ...filter } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: listQuery });
+    if (input === undefined) return;
+    const { page, pageSize, ...filter } = input.queryData;
     commands
       .list({
         principal: principalOf(res),
@@ -143,10 +126,9 @@ export function partyRoutes(commands: PartyCommands): Router {
   });
 
   router.get('/parties/:partyId', (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const partyId = readPartyId(req.params['partyId'], res);
-    if (partyId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { id: 'partyId' });
+    if (input === undefined) return;
+    const partyId = input.id;
     commands
       .get({ principal: principalOf(res), partyId })
       .then((party) => sendParty(res, party))
@@ -154,58 +136,36 @@ export function partyRoutes(commands: PartyCommands): Router {
   });
 
   router.post('/parties/:partyId/amend', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const partyId = readPartyId(req.params['partyId'], res);
-    if (partyId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(amendBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'partyId', ifMatch: true, bodySchema: amendBody });
+    if (input === undefined) return;
+    const partyId = input.id;
     commands
       .amend({
         principal: principalOf(res),
         partyId,
-        changes: parsed.data,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        changes: input.bodyData,
+        ...input.expected,
       })
       .then(({ party }) => sendParty(res, party))
       .catch(next);
   });
 
   router.post('/parties/:partyId/deactivate', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const partyId = readPartyId(req.params['partyId'], res);
-    if (partyId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(deactivateBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'partyId', ifMatch: true, bodySchema: deactivateBody });
+    if (input === undefined) return;
+    const partyId = input.id;
     commands
       .deactivate({
         principal: principalOf(res),
         partyId,
-        reason: parsed.data.reason,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        reason: input.bodyData.reason,
+        ...input.expected,
       })
       .then(({ party }) => sendParty(res, party))
       .catch(next);
   });
 
   return router;
-}
-
-function readPartyId(value: string | undefined, res: Response): string | undefined {
-  if (value !== undefined && RESOURCE_ID.test(value)) return value.toLowerCase();
-  sendValidationError(res, [{ field: 'partyId', code: 'INVALID_FORMAT' }]);
-  return undefined;
 }
 
 /** A single Party with its version as `ETag` for the next `If-Match` (api-design.md §16.1). */
