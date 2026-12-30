@@ -320,10 +320,11 @@ describe('the rate (B11; §59B "The rate and the end")', () => {
 
   it('a confirmed shorter life of the owner’s purchase from the start: under Part 1 the item parts are not computed (SUBSEQUENT_COST_SHORTER_LIFE_NOT_SUPPORTED), under Part 2 they run to the purchase’s last month, never 1/30', () => {
     // §59G Part 2 (the rule): 2027-01 to the purchase's L 2056-06, 354 months, so 12/354 = 2/59 a year, never 1/30.
-    const part2 = item(derive(ext({ asset: asset({ shorterUsefulLives: [life()] }) })));
+    // §59K (VC-X-160): an entry from the start states O = Y1 = 2026 (changed explicitly; before: none stated).
+    const part2 = item(derive(ext({ asset: asset({ shorterUsefulLives: [life({ firstOpenYear: 2026 })] }) })));
     expect(part2.owners.map((o) => o.rate)).toEqual(['2/59', '2/59']);
     expect(part2.end).toEqual({ lastYear: 2056, lastMonth: '2056-06' });
-    const s = derive(ext({ asset: asset({ shorterUsefulLives: [life()] }) }), part1);
+    const s = derive(ext({ asset: asset({ shorterUsefulLives: [life({ firstOpenYear: 2026 })] }) }), part1);
     const c = item(s);
     expect(c.owners.map((o) => o.rate)).toEqual([null, null]);
     expect(owner(yearOf(c, 2027), A)).toMatchObject({
@@ -344,7 +345,7 @@ describe('the rate (B11; §59B "The rate and the end")', () => {
       calculationStatus: 'NOT_CALCULABLE',
       reasons: [{ code: 'USEFUL_LIFE_NOT_CONFIRMED' }],
     });
-    const notShorter = item(derive(ext({ asset: asset({ shorterUsefulLives: [life({ usefulLifeYears: 60 })] }) })));
+    const notShorter = item(derive(ext({ asset: asset({ shorterUsefulLives: [life({ usefulLifeYears: 60, firstOpenYear: 2026 })] }) })));
     expect(notShorter.owners.map((o) => o.rate)).toEqual(['1/50', '1/50']);
     expect(ownerAmounts(yearOf(notShorter, 2027))).toEqual(['144.00', '96.00']);
     expect(codes(notShorter.flags)).not.toContain('SUBSEQUENT_COST_SHORTER_LIFE_TO_VERIFY');
@@ -352,7 +353,8 @@ describe('the rate (B11; §59B "The rate and the end")', () => {
 
   it('an heir’s part and the NOT_OWNED part run at the band’s rate, pools of their own beside a 1/n purchase pool (whose own part is not computed, §59G Part 1)', () => {
     const input = (): ScheduleInput => ({
-      asset: asset({ shorterUsefulLives: [life()] }),
+      // §59K (VC-X-160): the entry from the start states O = Y1 = 2026 (changed explicitly; before: none stated).
+      asset: asset({ shorterUsefulLives: [life({ firstOpenYear: 2026 })] }),
       acquisitions: [acquisition({ acquiredShare: { numerator: 3, denominator: 5 } })],
       ownerships: [ownership(A, '3/5', '2026-07-01', null, W), ownership(C, '1/5', '2027-01-01', null, null)],
       capitalizedItems: [
@@ -432,7 +434,10 @@ describe('the rate (B11; §59B "The rate and the end")', () => {
       verified: p.bands.length === 2 ? { ...p.verified, shorterUsefulLifeThresholds: false } : p.verified,
     }));
     const input: ScheduleInput = {
-      asset: asset({ shorterUsefulLives: [life({ evidence: { ...life().evidence, date: day('2020-01-01'), valuationDate: day('2020-01-01') } })] }),
+      // §59K (VC-X-160): the entry from the start states O = Y1 = 2020 (changed explicitly; before: none stated).
+      asset: asset({
+        shorterUsefulLives: [life({ evidence: { ...life().evidence, date: day('2020-01-01'), valuationDate: day('2020-01-01') }, firstOpenYear: 2020 })],
+      }),
       acquisitions: [acquisition({ contractDate: day('2019-11-01'), economicTransferDate: day('2020-01-01') })],
       ownerships: [ownership(A, '1/1', '2020-01-01', null, W)],
       capitalizedItems: [capitalized(EXTENSION, '2022-03-03', '1000.00', [[A, '1/1']])],

@@ -25,7 +25,9 @@ const checks: readonly PurchaseCheckFacts[] = [{ acquisitionId: W, status: 'NOT_
 const readWith = (input: ScheduleInput): ScheduleRead => ({ ...readOf(input), purchaseChecks: checks });
 const base = acc8();
 const withRepair = acc8({ capitalizedItems: [repair({ anschaffungsnaheAcquisitionId: null })] });
-const withLife = acc8({ asset: asset({ shorterUsefulLives: [life()] }) });
+// §59K (VC-X-160; "Effect on existing data, clients and tests"): ACC8's entry from the start states its first open year
+// O = Y1 = 2026, so it stays FROM_START with today's figures (changed explicitly; before: none stated).
+const withLife = acc8({ asset: asset({ shorterUsefulLives: [life({ firstOpenYear: 2026 })] }) });
 const fingerprintOf = (input: ScheduleInput, year: number) => inputFingerprint(live(input, registry, year, today).inputs, year, identity);
 const request = (input: ScheduleInput, throughYear: number, extra: Partial<RecordRequest> = {}): RecordRequest => ({
   throughYear,

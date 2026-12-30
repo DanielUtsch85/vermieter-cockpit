@@ -243,6 +243,16 @@ export interface ShorterUsefulLifeParameters {
   };
   /** A declared AfA other than the computed one: the owner's years from the Stichtag's year not computed (`DECLARED_AFA_DIFFERS`). */
   readonly declaredAfaDiffers: 'NOT_COMPUTABLE';
+  /**
+   * §59K (VC-X-160; Entscheidung des Projektinhabers, 2026-12-29, B1–B5): an entry **from the start** (its Stichtag and
+   * its document in or before the component's first year) needs the first open year too (`LATE_EVIDENCE_RELEASE`). With
+   * the first year open (`O ≤ Y1`) it stays `FROM_START`, today's series; with earlier years closed (`O > Y1`) it needs
+   * the release of a late evidence, its declared AfA per owner through `O − 1` included, which must equal, to the cent,
+   * either the `1/n` series from the start or the band-rate series (both permissible, B3); the closed years show the
+   * series it matched, and from January of `O` the residual `b_i − declaredAfa_i` is spread to `L = F + 12·n − 1`.
+   * `NONE` keeps an entry from the start `FROM_START` whatever its first open year (before §59K, a test registry).
+   */
+  readonly fromStartClosedYears: 'LATE_EVIDENCE_RELEASE' | 'NONE';
   readonly source: string;
 }
 
@@ -273,9 +283,17 @@ const CONFIRMED = 'Prüfbericht 01.11.2026, mündlich bestätigt durch den Steue
 const SPREAD_FLOOR_NOTE =
   '; in place 2026-12-29: FIXED_YEARLY_REMAINDER_IN_LAST_YEAR rundet den Jahresbetrag ab (floor auf den Cent), wenn der Rest im letzten Jahr sonst negativ würde (Entscheidung des Projektinhabers vom 2026-12-29, A2; api-design §59I Nachtrag VC-X-162)';
 
+/**
+ * The decision of 2026-12-29 at the end of `shorterUsefulLife.source` (VC-X-160; api `depreciation.md` §59K): the new
+ * parameter `fromStartClosedYears`, taken into @1 and @2 in place before the first enablement.
+ */
+const FROM_START_CLOSED_YEARS_NOTE =
+  '; Entscheidung des Projektinhabers vom 2026-12-29 (api-design §59K, VC-X-160: ein Eintrag mit Nachweis von Anfang an nennt das erste offene Jahr; sind frühere Jahre abgeschlossen, Freigabe wie beim späten Nachweis mit der erklärten AfA je Eigentümer, die auf den Cent der 1/n-Reihe ab Beginn oder der Bandsatz-Reihe entspricht, sonst DECLARED_AFA_DIFFERS; ab dem ersten offenen Jahr Basis minus erklärte AfA mit dem festen Jahresbetrag)';
+
 const SHORTER_LIFE_SOURCE =
   'Prüfbericht 2026-11-01, Frage 8 (mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-11-01); Entscheidungen des Projektinhabers vom 2026-11-02 (api-design §59G Teil 1 und Teil 2: Fragen 2, 3, 4, 5, 8, 11); Entscheidung des Projektinhabers vom 2026-12-15 (api-design §59I: Umstellung zum Stichtag, frühestens im ersten offenen Jahr); Entscheidung des Projektinhabers vom 2026-12-20 (api-design §59I Nachtrag: die Freigabe bestätigt Umstellungsmonat, Restwert je Eigentümer und letzten Monat; Steuerrecherche 2026-12-18, S-A1, mündlich bestätigt durch den Steuerberater, laut Projektinhaber am 2026-12-18); Entscheidung des Projektinhabers vom 2026-12-28 (api-design §59I Nachtrag VC-X-150: fester Jahresbetrag ab dem Umstellungsmonat, Rest im letzten Jahr, auch für nachträgliche Kosten über die Restnutzungsdauer; Steuerrecherche 2026-12-28, H1a und H2a, mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 2026-12-28); Entscheidung des Projektinhabers vom 2026-12-29 (api-design §59I Nachtrag VC-X-154: die Freigabe bestätigt zusätzlich die Prognose für das Wechseljahr; Steuerrecherche 2026-12-28, H1a, mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme 946b0d5e…fb28, laut Projektinhaber am 2026-12-28)' +
-  SPREAD_FLOOR_NOTE;
+  SPREAD_FLOOR_NOTE +
+  FROM_START_CLOSED_YEARS_NOTE;
 
 const COMMON = {
   // §59G Parts 1 and 2 (VC-X-41), taken into both versions in place before the first productive enablement (§60 open
@@ -309,6 +327,8 @@ const COMMON = {
       confirmedValues: 'SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH_SWITCH_YEAR_FORECAST',
     },
     declaredAfaDiffers: 'NOT_COMPUTABLE',
+    // §59K (VC-X-160; Entscheidung des Projektinhabers, 2026-12-29, B5): in place before the first enablement.
+    fromStartClosedYears: 'LATE_EVIDENCE_RELEASE',
     source: SHORTER_LIFE_SOURCE,
   },
   basis: {

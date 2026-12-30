@@ -12,7 +12,9 @@ import { sha256Fingerprinter } from './infrastructure/hashing/index.js';
  * January 2026, `L` June 2049, the yearly amounts of VC-X-150), not released, byte for byte against the stored file, and
  * its checksum: SHA-256 of exactly the UTF-8 bytes of the body (mutation 2). The file is synthetic; it changes only with
  * a decided change of the sheet, the rule or the calculation (`ENTRY_SHEET_RECORD=1` writes it anew, for review). At the
- * top level, not in a layer: it reads a file and hashes with `node:crypto` over the domain's test fixtures.
+ * top level, not in a layer: it reads a file and hashes with `node:crypto` over the domain's test fixtures. VC-X-160
+ * (§59K, decided 2026-12-29) changed `DE_AFA_BUILDING_LINEAR@2` in place: the file was written anew and differs only in
+ * that rule's `ruleVersionHash` line (40e36ccb…6daf → 2ef0e21f…445e), so its checksum moved with it.
  */
 const expectedFile = new URL('./entry-sheet-h1.expected.txt', import.meta.url);
 

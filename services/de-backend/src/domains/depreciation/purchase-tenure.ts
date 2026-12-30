@@ -1,13 +1,14 @@
 import { ownershipStart } from '../acquisition/index.js';
-import { addDays, divideHalfUp, type BusinessDate, type RuleVersion } from '../../shared/index.js';
+import { addDays, centsOf, divideHalfUp, type BusinessDate, type RuleVersion } from '../../shared/index.js';
 import { continuousOwners } from '../ownership/index.js';
 import { ONE, ZERO, add, byText, cmp, div, firstDay, frac, lastDayOf, maxDate, mul, show, yearOfDate, yearOfMonth, type Frac } from './exact.js';
 import type { BuildingLinearParameters } from './rules/de-afa-building-linear.js';
 import type { ScheduleAcquisition, ScheduleInput, ScheduleOwnership } from './schedule-model.js';
-import { heldOn, type Part, type Work } from './purchase-work.js';
+import { heldOn, type ClosedSeries, type Part, type Work } from './purchase-work.js';
 import { releaseBlockOf } from './release-values.js';
 import { heldAtSwitch, residualStopOf } from './residual-value.js';
 import { fixedYearlyAmounts } from './fixed-yearly-spread.js';
+import { declaredAfaOf } from './shorter-life.js';
 
 /**
  * The owners' tenure in the purchase components (api-design.md §59A, §28.1A; P8-D8, P8-D9): the still-held fraction
@@ -127,7 +128,14 @@ export function walkOwnerMonths(
         w.residual !== null && p.basisCents !== null && heldAtSwitch(fractionAt, w.residual.switchMonth) === 'FULL'
           ? { switchMonth: w.residual.switchMonth, basisCents: p.basisCents }
           : undefined;
-      accumulateMonths(w, p, fractionAt, spread);
+      // §59K (VC-X-160): an entry from the start with closed years: the owner's declared AfA through `O − 1` picks the
+      // series its closed years show (`1/n` from the start, or the band); the residual at `S` follows from it.
+      const declared = w.entry === undefined || w.residual === null ? undefined : declaredAfaOf(w.entry, p.ownerPartyId, w.residual.fromYear);
+      p.closedSeries =
+        spread !== undefined && w.residual?.fromStart === true
+          ? closedSeriesOf(w, fractionAt, spread.basisCents, spread.switchMonth, declared === undefined ? undefined : centsOf(declared.amount))
+          : null;
+      accumulateMonths(monthsOf(w, p), p, fractionAt, spread);
       const legalBasis = disposal?.legalBasis ?? null;
       const noteDisposal = (lastDay: BusinessDate) => {
         const year = yearOfDate(lastDay);
@@ -150,6 +158,38 @@ export function uncoveredIn(steps: readonly { date: BusinessDate; held: Frac; co
   const gap = inYear.find((s) => cmp(s.held, s.covered) > 0);
   return gap === undefined ? undefined : { from: maxDate(gap.date, start), heldShare: show(gap.held), coveredShare: show(gap.covered) };
 }
+
+/**
+ * §59K rule 3 (VC-X-160; Entscheidung des Projektinhabers, 2026-12-29, B3 and the follow-up on question 3): an owner's
+ * AfA through `O − 1` under the two permissible series, `round(b_i · C_i(S − 1))` from the walked months weighted by the
+ * still-held fraction (the owner's own cumulative, edge case 6), and the series the stored cumulative declared AfA equals
+ * to the cent (`null`: neither, or none recorded). The `1/n` series is tried first; the two differ whenever the life is
+ * shorter. Shared by the derivation and the recomputation of a recorded version (§60), which reads the stored amount.
+ */
+export function closedSeriesOf(
+  w: Pick<Work, 'firstMonth' | 'monthly' | 'bandMonthly'>,
+  fractionAt: (m: number) => Frac,
+  basisCents: bigint,
+  switchMonth: number,
+  declaredCents: bigint | undefined,
+): ClosedSeries {
+  const through = (monthly: ReadonlyMap<number, Frac>) => {
+    let cumulative = ZERO;
+    for (let m = w.firstMonth ?? switchMonth; m < switchMonth; m++) cumulative = add(cumulative, mul(fractionAt(m), monthly.get(m) ?? ZERO));
+    return basisCents === 0n ? 0n : divideHalfUp(basisCents * cumulative.n, cumulative.d);
+  };
+  const reciprocalCents = through(w.monthly);
+  const bandCents = through(w.bandMonthly ?? w.monthly);
+  const matched = declaredCents === undefined ? null : declaredCents === reciprocalCents ? 'RECIPROCAL' : declaredCents === bandCents ? 'BAND' : null;
+  return { reciprocalCents, bandCents, matched };
+}
+
+/** §59K: the nominal months a part's years follow: the band-rate series for an owner whose declared AfA matched it. */
+export const monthsOf = (w: Pick<Work, 'firstMonth' | 'lastMonth' | 'monthly' | 'bandMonthly'>, p: Pick<Part, 'closedSeries'>) => ({
+  firstMonth: w.firstMonth,
+  lastMonth: w.lastMonth,
+  monthly: p.closedSeries?.matched === 'BAND' && w.bandMonthly !== null ? w.bandMonthly : w.monthly,
+});
 
 /**
  * A purchase part's months (§59A "Per owner"): the counted months, the last counted month's fraction and the exact

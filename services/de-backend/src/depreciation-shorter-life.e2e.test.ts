@@ -79,7 +79,9 @@ describe.skipIf(databaseUrl === undefined)('the shorter useful life from its Sti
       const before = await moneyRows();
 
       // A Stichtag in the first year: 1/30 from 2026-07, as before VC-X-41.
-      const fromStart = await amend(building, entry(w, '2026-06-15'));
+      // §59K (VC-X-160; Entscheidung des Projektinhabers, 2026-12-29, B1): an entry from the start states its first open
+      // year; 2026, the first year, is open, so `FROM_START` exactly as before (changed explicitly).
+      const fromStart = await amend(building, entry(w, '2026-06-15', { firstOpenYear: 2026 }));
       expect(fromStart.shorterUsefulLives[0].evidence).toEqual({
         source: 'Gutachten zur Restnutzungsdauer (synthetisch)',
         date: '2026-08-10',
@@ -233,7 +235,7 @@ describe.skipIf(databaseUrl === undefined)('the shorter useful life from its Sti
     async () => {
       const { w, building } = await acc8(1);
       at('2027-03-01');
-      await amend(building, entry(w, '2026-06-15'));
+      await amend(building, entry(w, '2026-06-15', { firstOpenYear: 2026 }));
       // The row as 0056 leaves an entry stored before it (the guard stops every write without a Stichtag, so the fixture lifts it).
       await api.ctx.pool.query(`ALTER TABLE depreciation_asset_useful_life DISABLE TRIGGER depreciation_asset_useful_life_valuation_date`);
       await api.ctx.pool.query(`UPDATE depreciation_asset_useful_life SET valuation_date = NULL WHERE asset_id = $1`, [building]);
@@ -250,7 +252,7 @@ describe.skipIf(databaseUrl === undefined)('the shorter useful life from its Sti
       const noted = await post(`/depreciation-assets/${building}/amend`, { notes: 'Altbestand (synthetisch)' }, 200);
       expect(noted.shorterUsefulLives[0].evidence).toMatchObject({ date: '2026-08-10', valuationDate: null });
       // Restating the entry with its Stichtag is a change (its state reset unless named): here named, so it computes again.
-      await amend(building, entry(w, '2026-06-15'));
+      await amend(building, entry(w, '2026-06-15', { firstOpenYear: 2026 }));
       expect((await schedule(building, 'from=2026&to=2026')).years[0].amount.amount).toBe('4240.00');
     },
   );
@@ -289,7 +291,8 @@ describe.skipIf(databaseUrl === undefined)('the shorter useful life from its Sti
       422,
       {
         code: 'DECLARED_AFA_NOT_APPLICABLE',
-        message: "A declared AfA belongs only to a shorter useful life whose valuationDate or document date lies after its Acquisition's contract year.",
+        message:
+          "A declared AfA belongs only to a shorter useful life whose valuationDate, document date or firstOpenYear lies after its Acquisition's contract year.",
         details: { index: 0, acquisitionId: w, valuationDate: '2026-06-15', contractDate: '2026-05-20' },
       },
     ]);
@@ -306,7 +309,7 @@ describe.skipIf(databaseUrl === undefined)('the shorter useful life from its Sti
 
   it('Realm isolation: another Realm can neither read nor amend the entry; a body without a Stichtag is 400 REQUIRED', async () => {
     const { w, building } = await acc8(2);
-    await amend(building, entry(w, '2026-06-15'));
+    await amend(building, entry(w, '2026-06-15', { firstOpenYear: 2026 }));
     expect((await call('GET', `/depreciation-assets/${building}`, undefined, { realm: REALM_B })).status).toBe(404);
     expect((await call('POST', `/depreciation-assets/${building}/amend`, { shorterUsefulLives: [entry(w, '2030-01-01')] }, { realm: REALM_B })).status).toBe(
       404,

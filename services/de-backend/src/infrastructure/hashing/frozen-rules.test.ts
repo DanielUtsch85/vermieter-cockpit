@@ -102,8 +102,17 @@ const PINNED: readonly (readonly [string, number, string])[] = [
   // shows amounts rounded down. Recording is still disabled.
   // Before (main aedd5a16, after VC-X-154): @1 f5c98dd1…6850, @2 ee5bb792…0dce. After: @1 e72955c8…d345, @2 40e36ccb…6daf (the counter-check below
   // recomputes the before).
-  ['DE_AFA_BUILDING_LINEAR', 1, 'e72955c885bd9077e62e42989c3b2bb7aa61a01bbbdb21ea2bde1f850db9d345'],
-  ['DE_AFA_BUILDING_LINEAR', 2, '40e36ccb166b66980db44a6d96997eb15ce2ea4d9a8de89001a28b9367f76daf'],
+  // Again for @1 and @2 for §59K "An Entry with Evidence from the Start, Entered after Earlier Years Are Closed"
+  // (VC-X-160; Entscheidung des Projektinhabers, 2026-12-29, B5: „neuer Parameter fromStartClosedYears in @1 und @2, Pins
+  // ausdrücklich“, and the start go of 2026-12-29: „mit Migration (erweiterter Guard aus 0080) und Pins @1/@2
+  // ausdrücklich“), in place before the first enablement: the new `shorterUsefulLife.fromStartClosedYears`
+  // LATE_EVIDENCE_RELEASE and the decision at the end of `shorterUsefulLife.source`. An entry from the start now needs its
+  // first open year; with `O ≤ Y1` its figures are unchanged, with `O > Y1` it switches on `b_i − declaredAfa_i` from
+  // January of `O`. Recording is still disabled.
+  // Before (main d4e86eb7): @1 e72955c8…d345, @2 40e36ccb…6daf. After: @1 434fe6c5…bab2, @2 2ef0e21f…445e (the
+  // counter-check below recomputes the before).
+  ['DE_AFA_BUILDING_LINEAR', 1, '434fe6c5c81533ed83129a0e20e15c6967198056efb7f073b055041746a3bab2'],
+  ['DE_AFA_BUILDING_LINEAR', 2, '2ef0e21fa8f17844aea92103991d845c8db8257770a3209d390a4f76e328445e'],
   // Changed in place for §59H (VC-X-101; Steuerrecherche 2026-12-18, S-C1 und S-C2, mündlich bestätigt durch den
   // Steuerberater, laut Projektinhaber am 2026-12-18; Entscheidung des Projektinhabers, 2026-12-15 question 5 and
   // 2026-12-18, the code go), before the first enablement: the new `basis.laterItems.addition` (method, from the start of
@@ -236,14 +245,34 @@ const VC_X_154_SOURCE =
 const SPREAD_FLOOR_NOTE =
   '; in place 2026-12-29: FIXED_YEARLY_REMAINDER_IN_LAST_YEAR rundet den Jahresbetrag ab (floor auf den Cent), wenn der Rest im letzten Jahr sonst negativ würde (Entscheidung des Projektinhabers vom 2026-12-29, A2; api-design §59I Nachtrag VC-X-162)';
 
-/** §59I's amendment of 2026-12-29 (VC-X-162): the building rule without the change note of `shorterUsefulLife.source`. */
-const before162Of = <R extends typeof DE_AFA_BUILDING_LINEAR_V1>(rule: R): R => ({
-  ...rule,
-  parameters: {
-    ...rule.parameters,
-    shorterUsefulLife: { ...rule.parameters.shorterUsefulLife, source: rule.parameters.shorterUsefulLife.source.replace(SPREAD_FLOOR_NOTE, '') },
-  },
-});
+/** The decision of 2026-12-29 at the end of `shorterUsefulLife.source` of @1 and @2 (VC-X-160, §59K). */
+const FROM_START_CLOSED_YEARS_NOTE =
+  '; Entscheidung des Projektinhabers vom 2026-12-29 (api-design §59K, VC-X-160: ein Eintrag mit Nachweis von Anfang an nennt das erste offene Jahr; sind frühere Jahre abgeschlossen, Freigabe wie beim späten Nachweis mit der erklärten AfA je Eigentümer, die auf den Cent der 1/n-Reihe ab Beginn oder der Bandsatz-Reihe entspricht, sonst DECLARED_AFA_DIFFERS; ab dem ersten offenen Jahr Basis minus erklärte AfA mit dem festen Jahresbetrag)';
+
+/** §59K (VC-X-160): the building rule as VC-X-162 left it: no `fromStartClosedYears`, the source without its decision. */
+const before160Of = <R extends typeof DE_AFA_BUILDING_LINEAR_V1>(rule: R): R => {
+  const { fromStartClosedYears, ...shorter } = rule.parameters.shorterUsefulLife;
+  void fromStartClosedYears;
+  return {
+    ...rule,
+    parameters: { ...rule.parameters, shorterUsefulLife: { ...shorter, source: shorter.source.replace(FROM_START_CLOSED_YEARS_NOTE, '') } },
+  };
+};
+
+/**
+ * §59I's amendment of 2026-12-29 (VC-X-162): the building rule without the change note of `shorterUsefulLife.source`.
+ * VC-X-160's parameter and decision came after it, so they are taken out first (`before160Of`).
+ */
+const before162Of = <R extends typeof DE_AFA_BUILDING_LINEAR_V1>(current: R): R => {
+  const rule = before160Of(current);
+  return {
+    ...rule,
+    parameters: {
+      ...rule.parameters,
+      shorterUsefulLife: { ...rule.parameters.shorterUsefulLife, source: rule.parameters.shorterUsefulLife.source.replace(SPREAD_FLOOR_NOTE, '') },
+    },
+  };
+};
 
 const V1_BEFORE_151 = before162Of({ ...DE_AFA_BUILDING_LINEAR_V1, source: DE_AFA_BUILDING_LINEAR_V1.source.replace(H5_NOTE, '') });
 
@@ -311,9 +340,33 @@ describe('the frozen rule versions (§60)', () => {
     expect(hash({ ...v, effectiveTo: '2040-01-01' as BusinessDate })).toBe(hash(v));
   });
 
+  it('counter-check of VC-X-160 (§59K, decided 2026-12-29): the building rules without fromStartClosedYears had the former pinned hashes, and the other value moves the hash', () => {
+    // The hashes before are main's at d4e86eb7 (after VC-X-162).
+    expect(ruleVersionHash(before160Of(DE_AFA_BUILDING_LINEAR_V1), sha256Fingerprinter)).toBe(
+      'e72955c885bd9077e62e42989c3b2bb7aa61a01bbbdb21ea2bde1f850db9d345',
+    );
+    expect(ruleVersionHash(before160Of(DE_AFA_BUILDING_LINEAR_V2), sha256Fingerprinter)).toBe(
+      '40e36ccb166b66980db44a6d96997eb15ce2ea4d9a8de89001a28b9367f76daf',
+    );
+    const v = DE_AFA_BUILDING_LINEAR_V2;
+    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
+    const shorter = v.parameters.shorterUsefulLife;
+    expect(shorter.fromStartClosedYears).toBe('LATE_EVIDENCE_RELEASE');
+    expect(shorter.source.endsWith(FROM_START_CLOSED_YEARS_NOTE)).toBe(true);
+    expect(shorter.source.split(FROM_START_CLOSED_YEARS_NOTE)).toHaveLength(2);
+    // The other value (today's behaviour before §59K, a test registry) and the source without the decision each move it.
+    expect(hash({ ...v, parameters: { ...v.parameters, shorterUsefulLife: { ...shorter, fromStartClosedYears: 'NONE' } } })).not.toBe(hash(v));
+    expect(
+      hash({ ...v, parameters: { ...v.parameters, shorterUsefulLife: { ...shorter, source: shorter.source.replace(FROM_START_CLOSED_YEARS_NOTE, '') } } }),
+    ).not.toBe(hash(v));
+    // Both versions carry the same parameter; only the bands and `verified` differ (§59A).
+    expect(DE_AFA_BUILDING_LINEAR_V1.parameters.shorterUsefulLife).toEqual(shorter);
+  });
+
   it('counter-check of VC-X-162 (§59I amendment of 2026-12-29, A2): the building rules without the change note had the former pinned hashes; the note is in both, once, and no parameter changed', () => {
     for (const rule of [DE_AFA_BUILDING_LINEAR_V1, DE_AFA_BUILDING_LINEAR_V2]) {
-      expect(rule.parameters.shorterUsefulLife.source.endsWith(SPREAD_FLOOR_NOTE)).toBe(true);
+      // VC-X-160's decision follows the note (`before160Of`).
+      expect(before160Of(rule).parameters.shorterUsefulLife.source.endsWith(SPREAD_FLOOR_NOTE)).toBe(true);
       expect(rule.parameters.shorterUsefulLife.source.split(SPREAD_FLOOR_NOTE)).toHaveLength(2);
       expect(rule.parameters.shorterUsefulLife.spreadAmounts).toBe('FIXED_YEARLY_REMAINDER_IN_LAST_YEAR');
     }
