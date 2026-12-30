@@ -16,7 +16,8 @@ import {
 import { principalOf } from './access-middleware.js';
 import { eurCents, signedEurCents } from './cents.js';
 import { businessDate, optionalText, readId } from './acquisitions.js';
-import { jsonBody, money, NO_QUERY, readBody, readIdempotencyKey, readIfMatch, readQuery, refuseQuery, sendValidationError } from './validation.js';
+import { readRouteInput } from './route-input.js';
+import { jsonBody, money, NO_QUERY, readBody, readIfMatch, readQuery, refuseQuery, sendValidationError } from './validation.js';
 import { rebasedOnDto } from './loan-terms.js';
 
 const perProperty = zod3.transform(z.enum(['true', 'false']), (value) => value === 'true').optional();
@@ -59,41 +60,31 @@ export function loanDebtRoutes(commands: LoanDebtCommands): Router {
   const router = express.Router();
 
   router.get('/loans/:loanId/remaining-debt', (req, res, next) => {
-    const parsed = readQuery(debtQuery, req);
-    const loanId = readId(req.params['loanId'], 'loanId', res);
-    if (loanId === undefined) return;
-    if (refuseQuery(res, parsed)) return;
-    const { asOf } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: debtQuery, id: 'loanId' });
+    if (input === undefined) return;
+    const loanId = input.id;
+    const { asOf } = input.queryData;
     commands
-      .remainingDebt({ principal: principalOf(res), loanId, perProperty: parsed.data.perProperty ?? false, ...(asOf === undefined ? {} : { asOf }) })
+      .remainingDebt({ principal: principalOf(res), loanId, perProperty: input.queryData.perProperty ?? false, ...(asOf === undefined ? {} : { asOf }) })
       .then((debt) => res.json(toDebtDto(loanId, debt)))
       .catch(next);
   });
 
   router.get('/loans/:loanId/payments', (req, res, next) => {
-    const parsed = readQuery(paymentsQuery, req);
-    const loanId = readId(req.params['loanId'], 'loanId', res);
-    if (loanId === undefined) return;
-    if (refuseQuery(res, parsed)) return;
+    const input = readRouteInput(req, res, { querySchema: paymentsQuery, id: 'loanId' });
+    if (input === undefined) return;
+    const loanId = input.id;
     commands
-      .payments({ principal: principalOf(res), loanId, year: parsed.data.year, perProperty: parsed.data.perProperty ?? false })
+      .payments({ principal: principalOf(res), loanId, year: input.queryData.year, perProperty: input.queryData.perProperty ?? false })
       .then((p) => res.json(toPaymentsDto(loanId, p)))
       .catch(next);
   });
 
   router.post('/loans/:loanId/balance-statements', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const loanId = readId(req.params['loanId'], 'loanId', res);
-    if (loanId === undefined) return;
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(createBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { id: 'loanId', idempotency: true, bodySchema: createBody });
+    if (input === undefined) return;
+    const loanId = input.id;
+    const body = input.bodyData;
     commands
       .createStatement({
         principal: principalOf(res),
@@ -102,7 +93,7 @@ export function loanDebtRoutes(commands: LoanDebtCommands): Router {
         balance: body.balance,
         source: body.source,
         notes: body.notes ?? null,
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        ...input.idempotency,
       })
       .then(({ statement, replayed }) => {
         if (replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -138,12 +129,11 @@ export function loanDebtRoutes(commands: LoanDebtCommands): Router {
   });
 
   router.get('/loans/:loanId/balance-statements', (req, res, next) => {
-    const parsed = readQuery(listQuery, req);
-    const loanId = readId(req.params['loanId'], 'loanId', res);
-    if (loanId === undefined) return;
-    if (refuseQuery(res, parsed)) return;
+    const input = readRouteInput(req, res, { querySchema: listQuery, id: 'loanId' });
+    if (input === undefined) return;
+    const loanId = input.id;
     commands
-      .listStatements({ principal: principalOf(res), loanId, ...(parsed.data.status === undefined ? {} : { status: parsed.data.status }) })
+      .listStatements({ principal: principalOf(res), loanId, ...(input.queryData.status === undefined ? {} : { status: input.queryData.status }) })
       .then((items) => res.json({ items: items.map(toStatementDto) }))
       .catch(next);
   });

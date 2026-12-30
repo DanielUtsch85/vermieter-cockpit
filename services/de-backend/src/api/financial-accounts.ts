@@ -11,18 +11,8 @@ import {
 } from '../application/index.js';
 import { isSupportedCurrency, normalizeIban, zod3 } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
-import {
-  EMPTY_BODY,
-  jsonBody,
-  NO_QUERY,
-  PAGING,
-  readBody,
-  readIdempotencyKey,
-  readQuery,
-  refuseQuery,
-  RESOURCE_ID,
-  sendValidationError,
-} from './validation.js';
+import { readRouteInput } from './route-input.js';
+import { EMPTY_BODY, jsonBody, NO_QUERY, PAGING, readBody, readQuery, refuseQuery, RESOURCE_ID, sendValidationError } from './validation.js';
 
 /** Field mapping verbatim from data-model.md §16 (api-design.md §29.1). Exported for the client contract (types only). */
 export const createBody = z
@@ -57,25 +47,17 @@ export function financialAccountRoutes(commands: FinancialAccountCommands): Rout
   const router = express.Router();
 
   router.post('/financial-accounts', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    const idempotencyKey = idempotency.key;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(createBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { idempotency: true, bodySchema: createBody });
+    if (input === undefined) return;
 
     commands
       .create({
         principal: principalOf(res),
-        accountType: parsed.data.accountType,
-        displayName: parsed.data.displayName,
-        currency: parsed.data.currency,
-        iban: parsed.data.iban ?? null,
-        ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+        accountType: input.bodyData.accountType,
+        displayName: input.bodyData.displayName,
+        currency: input.bodyData.currency,
+        iban: input.bodyData.iban ?? null,
+        ...input.idempotency,
       })
       .then(({ account, replayed }) => {
         // A replay answers like the original request; the header tells them apart.
@@ -86,9 +68,9 @@ export function financialAccountRoutes(commands: FinancialAccountCommands): Rout
   });
 
   router.get('/financial-accounts', (req, res, next) => {
-    const parsed = readQuery(listQuery, req);
-    if (refuseQuery(res, parsed)) return;
-    const { page, pageSize, status, accountType } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: listQuery });
+    if (input === undefined) return;
+    const { page, pageSize, status, accountType } = input.queryData;
     commands
       .list({
         principal: principalOf(res),

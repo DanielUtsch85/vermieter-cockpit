@@ -36,22 +36,9 @@ import { Money, zod3 } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
 import { toMonthTermsDto, toTenantHistoryDto } from './rent-term-dtos.js';
 import { splitProposalDto } from './rent-split-proposal-dto.js';
-import { definedOnly, optionalText, readId } from './acquisitions.js';
-import {
-  fieldErrors,
-  jsonBody,
-  money,
-  NO_QUERY,
-  PAGING,
-  parse,
-  readBody,
-  readIdempotencyKey,
-  readIfMatch,
-  readQuery,
-  refuseQuery,
-  RESOURCE_ID,
-  sendValidationError,
-} from './validation.js';
+import { definedOnly, optionalText } from './acquisitions.js';
+import { readRouteInput } from './route-input.js';
+import { fieldErrors, jsonBody, money, NO_QUERY, PAGING, parse, readQuery, refuseQuery, RESOURCE_ID, sendValidationError } from './validation.js';
 
 const uuid = zod3.transform(z.string().regex(RESOURCE_ID), (id) => id.toLowerCase());
 const mreTenantId = z.string().regex(MRE_EXTERNAL_ID);
@@ -156,16 +143,9 @@ export function rentReconciliationRoutes(commands: RentReconciliationCommands): 
   const router = express.Router();
 
   router.post('/rent-reconciliations', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(createBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { idempotency: true, bodySchema: createBody });
+    if (input === undefined) return;
+    const body = input.bodyData;
     commands
       .create({
         principal: principalOf(res),
@@ -175,7 +155,7 @@ export function rentReconciliationRoutes(commands: RentReconciliationCommands): 
         mreRentTerm: body.mreRentTerm,
         matchedAmount: body.matchedAmount,
         notes: body.notes ?? null,
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        ...input.idempotency,
       })
       .then(({ reconciliation, replayed }) => {
         if (replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -185,35 +165,30 @@ export function rentReconciliationRoutes(commands: RentReconciliationCommands): 
   });
 
   router.post('/rent-reconciliations/suggest', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(suggestBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { bodySchema: suggestBody });
+    if (input === undefined) return;
     commands
-      .suggest({ principal: principalOf(res), authorizationHeader: req.headers.authorization ?? '', ...parsed.data })
+      .suggest({ principal: principalOf(res), authorizationHeader: req.headers.authorization ?? '', ...input.bodyData })
       .then((result) => res.json(toSuggestDto(result)))
       .catch(next);
   });
 
   // §37.6 (#126): a read, never a write. Registered before `/rent-reconciliations/:reconciliationId`.
   router.get('/rent-reconciliations/split-proposal', (req, res, next) => {
-    const parsed = readQuery(splitProposalQuery, req);
-    if (refuseQuery(res, parsed)) return;
+    const input = readRouteInput(req, res, { querySchema: splitProposalQuery });
+    if (input === undefined) return;
     commands
-      .splitProposal({ principal: principalOf(res), authorizationHeader: req.headers.authorization ?? '', ...parsed.data })
+      .splitProposal({ principal: principalOf(res), authorizationHeader: req.headers.authorization ?? '', ...input.queryData })
       .then((proposal) => res.json(splitProposalDto(proposal)))
       .catch(next);
   });
 
   // §37.7 (a), #364: DE alone, never MRE. Registered before `/rent-reconciliations/:reconciliationId`, which would answer it 400.
   router.get('/rent-reconciliations/tenants', (req, res, next) => {
-    const parsed = readQuery(tenantsQuery, req);
-    if (refuseQuery(res, parsed)) return;
+    const input = readRouteInput(req, res, { querySchema: tenantsQuery });
+    if (input === undefined) return;
     commands
-      .tenants({ principal: principalOf(res), page: parsed.data })
+      .tenants({ principal: principalOf(res), page: input.queryData })
       .then((result) => res.json({ ...result, items: result.items.map(toTenantDto) }))
       .catch(next);
   });
@@ -253,56 +228,40 @@ export function rentReconciliationRoutes(commands: RentReconciliationCommands): 
   });
 
   router.post('/rent-reconciliations/:reconciliationId/confirm', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const reconciliationId = readId(req.params['reconciliationId'], 'reconciliationId', res);
-    if (reconciliationId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(confirmBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'reconciliationId', ifMatch: true, bodySchema: confirmBody });
+    if (input === undefined) return;
+    const reconciliationId = input.id;
     commands
       .confirm({
         principal: principalOf(res),
         authorizationHeader: req.headers.authorization ?? '',
         reconciliationId,
-        ...(parsed.data.matchedAmount === undefined ? {} : { matchedAmount: parsed.data.matchedAmount }),
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        ...(input.bodyData.matchedAmount === undefined ? {} : { matchedAmount: input.bodyData.matchedAmount }),
+        ...input.expected,
       })
       .then(({ reconciliation }) => sendReconciliation(res, reconciliation))
       .catch(next);
   });
 
   router.post('/rent-reconciliations/:reconciliationId/reject', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const reconciliationId = readId(req.params['reconciliationId'], 'reconciliationId', res);
-    if (reconciliationId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(releaseBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'reconciliationId', ifMatch: true, bodySchema: releaseBody });
+    if (input === undefined) return;
+    const reconciliationId = input.id;
     commands
       .reject({
         principal: principalOf(res),
         reconciliationId,
-        reason: parsed.data.reason,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        reason: input.bodyData.reason,
+        ...input.expected,
       })
       .then(({ reconciliation }) => sendReconciliation(res, reconciliation))
       .catch(next);
   });
 
   router.get('/rent-reconciliations', (req, res, next) => {
-    const parsed = readQuery(listQuery, req);
-    if (refuseQuery(res, parsed)) return;
-    const { page, pageSize, ...filter } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: listQuery });
+    if (input === undefined) return;
+    const { page, pageSize, ...filter } = input.queryData;
     commands
       .list({ principal: principalOf(res), filter: definedOnly(filter), page: { page, pageSize } })
       .then((result) => res.json({ ...result, items: result.items.map(toDto) }))
@@ -339,10 +298,9 @@ export function rentReconciliationRoutes(commands: RentReconciliationCommands): 
   });
 
   router.get('/transactions/:transactionId/rent-reconciliations', (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const transactionId = readId(req.params['transactionId'], 'transactionId', res);
-    if (transactionId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { id: 'transactionId' });
+    if (input === undefined) return;
+    const transactionId = input.id;
     commands
       .transactionCoverage({ principal: principalOf(res), transactionId })
       .then((result) => res.json(toTransactionDto(result)))
@@ -350,12 +308,11 @@ export function rentReconciliationRoutes(commands: RentReconciliationCommands): 
   });
 
   router.get('/rent-reconciliations/:reconciliationId', (req, res, next) => {
-    const query = readQuery(getQuery, req);
-    const reconciliationId = readId(req.params['reconciliationId'], 'reconciliationId', res);
-    if (reconciliationId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { querySchema: getQuery, id: 'reconciliationId' });
+    if (input === undefined) return;
+    const reconciliationId = input.id;
     const read =
-      query.data.checkMre === 'true'
+      input.queryData.checkMre === 'true'
         ? commands.getWithPresence({ principal: principalOf(res), authorizationHeader: req.headers.authorization ?? '', reconciliationId })
         : commands.get({ principal: principalOf(res), reconciliationId }).then((reconciliation) => ({ reconciliation, mrePresence: null }));
     read
@@ -370,18 +327,12 @@ export function rentReconciliationRoutes(commands: RentReconciliationCommands): 
   // §37.15 (VC-X-137), Frage 1: „Zur Kenntnis genommen, Zuordnung bleibt“. Stores and audits the acknowledgement of the
   // hint the reconciliation carries now; the reconciliation itself (status, version, MRE) stays as it is.
   router.post('/rent-reconciliations/:reconciliationId/acknowledge-return', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const reconciliationId = readId(req.params['reconciliationId'], 'reconciliationId', res);
-    if (reconciliationId === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(acknowledgeReturnBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'reconciliationId', bodySchema: acknowledgeReturnBody });
+    if (input === undefined) return;
+    const reconciliationId = input.id;
     const principal = principalOf(res);
     commands
-      .acknowledgeReturn({ principal, reconciliationId, returnTransactionId: parsed.data.returnTransactionId })
+      .acknowledgeReturn({ principal, reconciliationId, returnTransactionId: input.bodyData.returnTransactionId })
       .then(async () => {
         const reconciliation = await commands.get({ principal, reconciliationId });
         const returnHint = await commands.returnHint({ principal, reconciliationId });
@@ -397,22 +348,14 @@ export function rentReconciliationRoutes(commands: RentReconciliationCommands): 
     ['remove-from-mre', commands.removeFromMre],
   ] as const) {
     router.post(`/rent-reconciliations/:reconciliationId/${path}`, jsonBody('16kb'), (req, res, next) => {
-      const query = readQuery(NO_QUERY, req);
-      const reconciliationId = readId(req.params['reconciliationId'], 'reconciliationId', res);
-      if (reconciliationId === undefined) return;
-      const ifMatch = readIfMatch(req, res);
-      if (ifMatch === undefined) return;
-      if (refuseQuery(res, query)) return;
-      const parsed = readBody(writeBackBody, req);
-      if (!parsed.ok) {
-        sendValidationError(res, parsed.errors);
-        return;
-      }
+      const input = readRouteInput(req, res, { id: 'reconciliationId', ifMatch: true, bodySchema: writeBackBody });
+      if (input === undefined) return;
+      const reconciliationId = input.id;
       command({
         principal: principalOf(res),
         authorizationHeader: req.headers.authorization ?? '',
         reconciliationId,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        ...input.expected,
       })
         .then(({ reconciliation }) => sendReconciliation(res, reconciliation))
         .catch(next);
@@ -420,23 +363,15 @@ export function rentReconciliationRoutes(commands: RentReconciliationCommands): 
   }
 
   router.post('/rent-reconciliations/:reconciliationId/release', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const reconciliationId = readId(req.params['reconciliationId'], 'reconciliationId', res);
-    if (reconciliationId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(releaseBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'reconciliationId', ifMatch: true, bodySchema: releaseBody });
+    if (input === undefined) return;
+    const reconciliationId = input.id;
     commands
       .release({
         principal: principalOf(res),
         reconciliationId,
-        reason: parsed.data.reason,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        reason: input.bodyData.reason,
+        ...input.expected,
       })
       .then(({ reconciliation }) => sendReconciliation(res, reconciliation))
       .catch(next);

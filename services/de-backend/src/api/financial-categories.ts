@@ -7,6 +7,7 @@ import {
   type ListFinancialCategories,
 } from '../application/index.js';
 import { sendError } from './errors.js';
+import { readRouteInput } from './route-input.js';
 import { NO_QUERY, readQuery, refuseQuery, sendValidationError } from './validation.js';
 
 export interface FinancialCategoryQueries {
@@ -19,8 +20,8 @@ export function financialCategoryRoutes(queries: FinancialCategoryQueries): Rout
   const router = express.Router();
 
   router.get('/financial-categories', (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, {});
+    if (input === undefined) return;
     queries
       .list()
       .then((categories) => {

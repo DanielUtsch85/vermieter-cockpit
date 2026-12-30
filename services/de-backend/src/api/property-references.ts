@@ -13,6 +13,7 @@ import {
 } from '../application/index.js';
 import { principalOf } from './access-middleware.js';
 import { sendError } from './errors.js';
+import { readRouteInput } from './route-input.js';
 import { EMPTY_BODY, jsonBody, NO_QUERY, PAGING, readBody, readQuery, refuseQuery, RESOURCE_ID, sendValidationError } from './validation.js';
 
 /**
@@ -47,20 +48,15 @@ export function propertyReferenceRoutes(commands: PropertyReferenceCommands): Ro
   const router = express.Router();
 
   router.post('/property-references/link', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(linkBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { bodySchema: linkBody });
+    if (input === undefined) return;
 
     commands
       .link({
         principal: principalOf(res),
         // Present: the access guard has already verified it.
         authorizationHeader: req.headers.authorization ?? '',
-        ...parsed.data,
+        ...input.bodyData,
       })
       .then(({ reference, created }) => {
         res.status(created ? 201 : 200).json(toDto(reference));
@@ -74,9 +70,9 @@ export function propertyReferenceRoutes(commands: PropertyReferenceCommands): Ro
 
   // Both reads answer from DE's cached data and never call MRE (§23.3).
   router.get('/property-references', (req, res, next) => {
-    const parsed = readQuery(listQuery, req);
-    if (refuseQuery(res, parsed)) return;
-    const { page, pageSize, externalReferenceState } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: listQuery });
+    if (input === undefined) return;
+    const { page, pageSize, externalReferenceState } = input.queryData;
     commands
       .list({
         principal: principalOf(res),
