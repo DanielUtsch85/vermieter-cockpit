@@ -238,8 +238,10 @@ describe('the entry sheet of a late entry (§59I amendment, VC-X-155)', () => {
 
   it('404 / 422 outcomes: no entry; FROM_START; a refusal before §59I names the schedule’s first reason (edge case 3)', () => {
     expect(outcome(h1Sheet(), '0000cccc-0000-4000-8000-000000000009')).toEqual({ kind: 'NO_ENTRY' });
-    // An early Gutachten (Stichtag at the purchase): the shorter life from the start, no late entry.
-    const fromStart = h1Sheet({ evidence: { ...gutachten([]).evidence, date: day('2024-07-01'), valuationDate: day('2024-07-01') }, firstOpenYear: null });
+    // An early Gutachten (Stichtag at the purchase): the shorter life from the start, no late entry. §59K (VC-X-160;
+    // Entscheidung des Projektinhabers, 2026-12-29, B1; changed explicitly): it states its first open year, here the first
+    // year 2024 (open), so FROM_START; without it, or with a later one, the sheet is served (entry-sheet-from-start.test.ts).
+    const fromStart = h1Sheet({ evidence: { ...gutachten([]).evidence, date: day('2024-07-01'), valuationDate: day('2024-07-01') }, firstOpenYear: 2024 });
     expect(outcome(fromStart)).toEqual({ kind: 'NOT_APPLICABLE', reason: 'FROM_START' });
     const unallocated = withInput(h1Sheet(), (i) => ({ ...i, acquisitions: i.acquisitions.map((a) => ({ ...a, allocation: null })) }));
     const refused = outcome(unallocated);

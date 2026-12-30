@@ -133,7 +133,8 @@ describe('no confirmed STANDARD entry, no figure (§59C)', () => {
       derive(
         acc8({
           asset: asset({
-            shorterUsefulLives: [life({ evidence: { ...standard().evidence, valuationDate: day('2026-06-15') } })],
+            // §59K (VC-X-160): the entry from the start states O = Y1 = 2026 (changed explicitly; before: none stated).
+            shorterUsefulLives: [life({ evidence: { ...standard().evidence, valuationDate: day('2026-06-15') }, firstOpenYear: 2026 })],
           }),
         }),
       ),

@@ -75,7 +75,7 @@ export const DEPRECIATION_ANSWERS = [
     answer(
       422,
       'DECLARED_AFA_NOT_APPLICABLE',
-      "A declared AfA belongs only to a shorter useful life whose valuationDate or document date lies after its Acquisition's contract year.",
+      "A declared AfA belongs only to a shorter useful life whose valuationDate, document date or firstOpenYear lies after its Acquisition's contract year.",
       {
         index: error.index,
         acquisitionId: error.acquisitionId,

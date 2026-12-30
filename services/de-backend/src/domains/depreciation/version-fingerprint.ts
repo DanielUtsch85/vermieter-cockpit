@@ -25,10 +25,20 @@ export function truncateInputs(inputs: VersionInputs, year: number): VersionInpu
     const first = firstYearOfComponent(c);
     return first === null || first <= year;
   };
-  // §59G Part 2: the declared AfA reaches the years from `YE` only (it is stated through `YE − 1`).
+  // §59G Part 2: the declared AfA reaches the years from `YE` only (it is stated through `YE − 1`). §59K (VC-X-160): on an
+  // entry from the start (its Stichtag in or before the first year, no late document stored) it picks the series of the
+  // closed years per owner, so it reaches every year from the first.
   const acquisition = (c: VersionComponent): VersionComponent['acquisition'] => {
     const a = released(c.acquisition);
     if (a === null || a.shorterLifeDeclaredAfa === undefined) return a;
+    const first = firstYearOfComponent(c);
+    const fromStart =
+      first !== null &&
+      a.shorterLifeValuationDate !== undefined &&
+      a.shorterLifeValuationDate !== null &&
+      Number(a.shorterLifeValuationDate.slice(0, 4)) <= first &&
+      a.shorterLifeEvidenceDate === undefined;
+    if (fromStart) return a;
     const { shorterLifeDeclaredAfa, ...rest } = a;
     return shorterLifeDeclaredAfa.every((r) => r.throughYear + 1 <= year) ? a : { ...rest, shorterLifeDeclaredAfa: [] };
   };

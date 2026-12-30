@@ -115,7 +115,8 @@ describe('rules 1 and 2: the block and its text', () => {
     const ended = blockOf(example([gutachten('2024-07-01', 2026, { usefulLifeYears: 1 })]));
     expect(ended).toMatchObject({ switchMonth: '2026-01', lastMonth: '2025-06', residualValues: null });
     expect(ended?.text).toContain('kein Wert zu bestätigen');
-    expect(blockOf(example([gutachten('2020-01-01', null)]))).toBeNull();
+    // §59K (VC-X-160) changes this line explicitly: an entry from the start states O = Y1 to stay FROM_START (before: none).
+    expect(blockOf(example([gutachten('2020-01-01', 2020)]))).toBeNull();
     expect(blockOf(example([]))).toBeNull();
   });
 
@@ -232,7 +233,8 @@ describe('rule 3: the comparison (edge cases 4 and 7)', () => {
     const sent = values('2024-07', '2054-06', [[PART_A, '273000.00']]);
     const unreviewed = gutachten('2024-07-01', 2023, { reviewState: 'NEEDS_REVIEW', releaseNote: null });
     expect(check(example([unreviewed]), [named(unreviewed, sent)])).toEqual({ kind: 'CONFIRMED_RELEASE_NOT_ALLOWED', index: 0 });
-    const fromStart = gutachten('2020-01-01', null);
+    // §59K (VC-X-160) changes this line explicitly: O = Y1 keeps the entry FROM_START (before: none stated).
+    const fromStart = gutachten('2020-01-01', 2020);
     expect(check(example([fromStart]), [named(fromStart, sent)])).toEqual({ kind: 'CONFIRMED_RELEASE_NOT_ALLOWED', index: 0 });
   });
 });
