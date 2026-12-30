@@ -15,6 +15,7 @@ import {
 } from '../application/index.js';
 import { principalOf } from './access-middleware.js';
 import { readId } from './acquisitions.js';
+import { readRouteInput } from './route-input.js';
 import { integerIn, jsonBody, NO_QUERY, readBody, readIdempotencyKey, readQuery, refuseQuery, RESOURCE_ID, sendValidationError } from './validation.js';
 
 /**
@@ -101,12 +102,11 @@ export function scheduleVersionRoutes(commands: ScheduleVersionCommands): Router
   });
 
   router.get('/depreciation-assets/:assetId/schedule-versions', (req, res, next) => {
-    const query = readQuery(listQuery, req);
-    const assetId = readId(req.params['assetId'], 'assetId', res);
-    if (assetId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { querySchema: listQuery, id: 'assetId' });
+    if (input === undefined) return;
+    const assetId = input.id;
     commands
-      .listVersions({ principal: principalOf(res), assetId, statuses: query.data.status ?? null })
+      .listVersions({ principal: principalOf(res), assetId, statuses: input.queryData.status ?? null })
       .then((versions) => res.json({ items: versions.map(headerDto) }))
       .catch(next);
   });
