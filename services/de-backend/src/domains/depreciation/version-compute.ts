@@ -207,8 +207,11 @@ function itemWork(c: VersionComponent, ctx: ItemContext, separate: boolean, pool
           };
         }
         return spreadRate(registry, asset, {
-          // §59K edge case 8: an entry from the start held back to its first open year, as `FROM_START`.
+          // §59K edge case 8: an entry from the start held back to its first open year, as `FROM_START` before `S` and
+          // spread again from `S` (`restartMonth`), as the derivation's guard.
           switchMonth: governing.residual === null || governing.residual.fromStart ? governing.firstMonth : governing.residual.switchMonth,
+          restartMonth:
+            governing.residual?.fromStart === true && governing.residual.switchMonth <= governing.lastMonth ? governing.residual.switchMonth : undefined,
           lastMonth: governing.lastMonth,
           usefulLifeYears: p.usefulLifeYears ?? 0,
           firstMonth: monthOf(`${p.firstMonth}-01` as BusinessDate),

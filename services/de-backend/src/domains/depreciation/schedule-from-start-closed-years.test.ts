@@ -15,7 +15,7 @@ import {
   withParameters,
   yearOf,
 } from './schedule-purchase.test-support.js';
-import { A, B, W, acquisition, capitalized, day, eur, life, ownership } from './schedule.test-support.js';
+import { A, B, C, W, X, acquisition, capitalized, day, eur, life, ownership } from './schedule.test-support.js';
 import { EXTENSION, item, owner } from './schedule-items.test-support.js';
 import { switchPlanOf } from './shorter-life.js';
 import { DE_AFA_BUILDING_LINEAR_V1 } from './rules/de-afa-building-linear.js';
@@ -322,7 +322,7 @@ describe('later costs in the pool (§59K edge case 8)', () => {
   });
   const rows = (input: ScheduleInput) => item(deriveReleased(input)).years.map((y) => [y.year, amount(owner(y, A)?.amount)]);
 
-  it('a cost in a closed year and one after O run as for FROM_START, to L 2045-03: the figures of O = Y1; a differing owner’s part stops from O', () => {
+  it('a cost in a closed year (spread again from S) and one after O, to L 2045-03: for 26,700.00 the figures of O = Y1; a differing owner’s part stops from O', () => {
     for (const date of ['2020-03-03', '2025-06-10']) {
       const matched = rows(withCost(report(2023, { declaredAfa: [declared('46500.00')] }), date));
       const fromStart = rows(withCost(report(2015), date));
@@ -339,6 +339,111 @@ describe('later costs in the pool (§59K edge case 8)', () => {
       null,
     ]);
     expect(codes(owner(at(2023), A)?.reasons ?? [])).toEqual(['DECLARED_AFA_DIFFERS']);
+  });
+});
+
+describe('later costs in the pool spread again from S (§59K edge case 8, "as for a switch")', () => {
+  // A cost whose FROM_START fixed amount differs from the amount of its value left at S spread again over S … L (267
+  // months): synthetic, found by search; 10,259.91 on 2016-11-20.
+  const cost = (entry: ShorterUsefulLife) => ({
+    ...example([entry]),
+    capitalizedItems: [capitalized(EXTENSION, '2016-11-20', '10259.91', [[A, '1/1']])],
+  });
+  const rows = (input: ScheduleInput) => item(deriveReleased(input)).years.map((y) => [y.year, amount(owner(y, A)?.amount)] as const);
+  const cents = (v: string | null | undefined) => BigInt((v ?? '0').replace('.', ''));
+  const halfUp = (n: bigint, d: bigint) => (2n * n + d) / (2n * d);
+
+  it('the closed years show FROM_START’s amounts; from 2023 round((K − shown) × 12 ÷ 267) a year, the remainder in 2045', () => {
+    const matched = rows(cost(report(2023, { declaredAfa: [declared('46500.00')] })));
+    const fromStart = rows(cost(report(2015)));
+    const closed = (r: typeof matched) => r.filter(([y]) => y < 2023);
+    expect(closed(matched)).toEqual(closed(fromStart));
+    const shown = closed(matched).reduce((s, [, a]) => s + cents(a), 0n);
+    const yearly = halfUp((1025991n - shown) * 12n, 267n);
+    for (const [year, value] of matched.filter(([y]) => y >= 2023 && y < 2045)) expect(cents(value), String(year)).toBe(yearly);
+    expect(cents(matched.find(([y]) => y === 2045)?.[1])).toBe(1025991n - shown - 22n * yearly);
+    expect(matched[matched.length - 1]?.[0]).toBe(2045);
+    // Here the spread again moves a cent a year against FROM_START (350.76 against 350.77) and 2045 (87.80 against 87.58).
+    expect([matched.find(([y]) => y === 2023)?.[1], matched.find(([y]) => y === 2045)?.[1]]).toEqual(['350.76', '87.80']);
+    expect([fromStart.find(([y]) => y === 2023)?.[1], fromStart.find(([y]) => y === 2045)?.[1]]).toEqual(['350.77', '87.58']);
+  });
+
+  it('the stored inputs recompute the spread again to the cent (§60)', () => {
+    const state = live(releasedInput(cost(report(2023, { declaredAfa: [declared('46500.00')] }))), registry, 2046);
+    expect(computeVersionEntries(state.inputs, registry, 2015, 2046)).toEqual(state.entries);
+  });
+});
+
+describe('the rounding of the cumulative series and a share reduced before O (§59K rule 3, edge case 6)', () => {
+  it('a cumulative 1/30 series with half a cent or more (basis 180,000.02: 4,650,000.52 cents) rounds half-up to 46,500.01, which then matches', () => {
+    const input = sole(
+      exactBasis('180000.02', { contractDate: day('2015-03-01'), economicTransferDate: day('2015-04-01') }),
+      { buildingCompletionYear: 1958, shorterUsefulLives: [report(2023, { declaredAfa: [declared('46500.01')] })] },
+      { from: 2015, to: 2046 },
+    );
+    expect(reasonsOf(input, A, 2023)).toEqual([]);
+    expect(ownerIn(yearOf(component(deriveReleased(input)), 2022), A)?.residualValue?.amount).toBe('133500.01');
+    const truncated = sole(
+      exactBasis('180000.02', { contractDate: day('2015-03-01'), economicTransferDate: day('2015-04-01') }),
+      { buildingCompletionYear: 1958, shorterUsefulLives: [report(2023, { declaredAfa: [declared('46500.00')] })] },
+      { from: 2015, to: 2046 },
+    );
+    expect(reasonsOf(truncated, A, 2023)).toEqual([
+      {
+        code: 'DECLARED_AFA_DIFFERS',
+        details: {
+          acquisitionId: W,
+          throughYear: 2022,
+          declaredAfa: { amount: '46500.00', currency: 'EUR' },
+          computedAfa: { amount: '46500.01', currency: 'EUR' },
+          bandRateAfa: { amount: '27900.00', currency: 'EUR' },
+        },
+      },
+    ]);
+  });
+
+  it('A sells half on 2019-07-01: the still-held fraction at S decides (PART, as §59I edge case 8), A never reaches the switch, its declared AfA is not compared', () => {
+    const base = example([report(2023, { declaredAfa: [declared('36000.00')] })]);
+    const sale = acquisition({
+      id: X,
+      purchasePrice: eur('90000.00'),
+      acquiredShare: { numerator: 1, denominator: 2 },
+      contractDate: day('2019-05-15'),
+      economicTransferDate: day('2019-07-01'),
+      sellerPartyIds: [A],
+      allocation: {
+        id: '0000bbbb-0000-4000-8000-000000000160',
+        method: 'PURCHASE_CONTRACT',
+        reviewState: 'CONFIRMED',
+        totalAllocableAmount: eur('90000.00'),
+        buildingAmount: eur('90000.00'),
+      },
+    });
+    const input: ScheduleInput = {
+      ...base,
+      acquisitions: [...base.acquisitions, sale],
+      ownerships: [ownership(A, '1/1', '2015-04-01', '2019-06-30', W), ownership(A, '1/2', '2019-07-01', null, W), ownership(C, '1/2', '2019-07-01', null, X)],
+    };
+    const c = component(deriveReleased(input));
+    // The closed years at 1/30 of A's weighted part: 6,000.00 through 2018, 4,500.00 in 2019 (6 + 6 × ½), 3,000.00 after.
+    expect([2018, 2019, 2022].map((y) => amount(ownerIn(yearOf(c, y), A)?.amount))).toEqual(['6000.00', '4500.00', '3000.00']);
+    // From O not computable for A (SHARE_REDUCED_BEFORE_SWITCH, as §59I edge case 8): its declared AfA is not compared.
+    expect(reasonsOf(input, A, 2023)).toEqual([
+      {
+        code: 'SHORTER_USEFUL_LIFE_RESIDUAL_NOT_SUPPORTED',
+        details: {
+          acquisitionId: W,
+          evidenceDate: '2015-04-01',
+          valuationDate: '2015-04-01',
+          firstYear: 2015,
+          fromYear: 2023,
+          cause: 'SHARE_REDUCED_BEFORE_SWITCH',
+        },
+      },
+    ]);
+    expect([2023, 2045].map((y) => amount(ownerIn(yearOf(c, y), A)?.amount))).toEqual([null, null]);
+    // The release block names A's value left from its own weighted cumulative: 180,000.00 − 36,000.00.
+    expect(component(derive(input)).shorterUsefulLifeRelease?.residualValues?.map((r) => [r.ownerPartyId, r.amount.amount])).toEqual([[A, '144000.00']]);
   });
 });
 

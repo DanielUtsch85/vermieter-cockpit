@@ -65,7 +65,16 @@ export interface PartRate {
    * `L` from `from` (`max(S, its first month)`) shows fixed yearly amounts from there, the remainder in the year of `L`
    * (`item-pools.ts` `fixedYearlyReading`); absent on every other rate.
    */
-  readonly spread?: { readonly from: number; readonly lastMonth: number };
+  readonly spread?: {
+    readonly from: number;
+    readonly lastMonth: number;
+    /**
+     * §59K edge case 8 (VC-X-160; "run from `S` to `L` with this `S`, as for a switch; before `S` as for `FROM_START`
+     * today"): with an entry from the start held back to its first open year, the years before `S` show `FROM_START`'s
+     * fixed amounts from `from`, and the value left at `S` is spread again from `S` as at a switch (`fixedYearlyReading`).
+     */
+    readonly restartMonth?: number;
+  };
 }
 
 export interface Reading {
@@ -366,8 +375,8 @@ export function partOf(
         } else if (guard !== null && 'spread' in guard) {
           // §59G Part 2 (`REMAINING_USEFUL_LIFE`): what is left of the part runs with the purchase to its last month `L`;
           // an owner of the purchase not computed from `YE` (release, declared AfA) stops the part from then too.
-          const { w: pw, switchMonth, lastMonth, usefulLifeYears } = guard.spread;
-          rate = spreadRate(registry, asset, { switchMonth, lastMonth, usefulLifeYears, firstMonth });
+          const { w: pw, switchMonth, lastMonth, usefulLifeYears, restartMonth } = guard.spread;
+          rate = spreadRate(registry, asset, { switchMonth, lastMonth, usefulLifeYears, firstMonth, restartMonth });
           const own = purchases.find(({ w, p }) => w === pw && p.ownerPartyId === part.participant)?.p.residualStop;
           if (own !== null && own !== undefined && own.reasons[0] !== undefined) stopFrom = { year: own.year, reason: own.reasons[0] };
         } else if (guard !== null && guard.fromYear === null) {
@@ -417,7 +426,15 @@ export function partOf(
 
 type Guard =
   | { readonly fromYear: number | null; readonly reason: Flag }
-  | { readonly spread: { readonly w: Work; readonly switchMonth: number; readonly lastMonth: number; readonly usefulLifeYears: number } };
+  | {
+      readonly spread: {
+        readonly w: Work;
+        readonly switchMonth: number;
+        readonly lastMonth: number;
+        readonly usefulLifeYears: number;
+        readonly restartMonth: number | undefined;
+      };
+    };
 
 /**
  * §59G: a later cost in a pool with a purchase whose shorter life applies. One that starts after the evidenced remaining
@@ -444,9 +461,11 @@ function shorterLifeGuard(pool: readonly { readonly w: Work }[], firstMonth: num
     const governing = index === 0;
     if (rule === 'REMAINING_USEFUL_LIFE' && governing && w.computable && lastMonth !== null && (c.kind === 'FROM_START' || w.residual !== null)) {
       // §59K edge case 8 (VC-X-160): with an entry from the start held back to its first open year, a later cost runs as
-      // for `FROM_START` (from its own month to `L`), never at the band before `S`.
-      const switchMonth = c.kind === 'FROM_EVIDENCE_YEAR' && !c.fromStart ? c.switchMonth : (w.firstMonth as number);
-      return { spread: { w, switchMonth, lastMonth, usefulLifeYears: c.entry.usefulLifeYears } };
+      // for `FROM_START` before `S` (from its own month to `L`, never at the band), and from `S` as for a switch.
+      const fromStart = c.kind === 'FROM_EVIDENCE_YEAR' && c.fromStart;
+      const switchMonth = c.kind === 'FROM_EVIDENCE_YEAR' && !fromStart ? c.switchMonth : (w.firstMonth as number);
+      const restartMonth = fromStart && c.switchMonth <= lastMonth ? c.switchMonth : undefined;
+      return { spread: { w, switchMonth, lastMonth, usefulLifeYears: c.entry.usefulLifeYears, restartMonth } };
     }
     if (c.kind === 'FROM_START' || yearOfMonth(firstMonth) >= c.fromYear) return { fromYear: null, reason };
     return { fromYear: c.fromYear, reason };
@@ -463,18 +482,27 @@ function shorterLifeGuard(pool: readonly { readonly w: Work }[], firstMonth: num
 export function spreadRate(
   registry: RuleRegistry,
   asset: DepreciationAsset,
-  c: { readonly switchMonth: number; readonly lastMonth: number; readonly usefulLifeYears: number; readonly firstMonth: number },
+  c: {
+    readonly switchMonth: number;
+    readonly lastMonth: number;
+    readonly usefulLifeYears: number;
+    readonly firstMonth: number;
+    /** §59K edge case 8: `S` of an entry from the start held back to its first open year (the value left is spread again). */
+    readonly restartMonth?: number | undefined;
+  },
 ): PartRate {
   const band = bandRate(registry, asset);
   const from = Math.max(c.switchMonth, c.firstMonth);
+  const restart = c.restartMonth !== undefined && c.restartMonth > from ? c.restartMonth : undefined;
   return {
     kind: 'SHORTER_USEFUL_LIFE',
     usefulLifeYears: c.usefulLifeYears,
-    spread: { from, lastMonth: c.lastMonth },
+    spread: restart === undefined ? { from, lastMonth: c.lastMonth } : { from, lastMonth: c.lastMonth, restartMonth: restart },
     annualOf: (y) => {
       const annual = band.annualOf(y);
       if (annual === undefined || y < yearOfMonth(from)) return annual;
-      return frac(12n, BigInt(c.lastMonth - from + 1));
+      const since = restart !== undefined && y >= yearOfMonth(restart) ? restart : from;
+      return frac(12n, BigInt(c.lastMonth - since + 1));
     },
     stepOf: (m, used) => {
       if (m < c.switchMonth) return minF(twelfth(band.annualOf(yearOfMonth(m)) ?? ZERO), sub(ONE, used));
