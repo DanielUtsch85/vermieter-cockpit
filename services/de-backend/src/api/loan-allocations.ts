@@ -20,18 +20,8 @@ import {
 } from '../application/index.js';
 import { principalOf } from './access-middleware.js';
 import { businessDate, optionalText, readId } from './acquisitions.js';
-import {
-  bodyToChooseSchema,
-  jsonBody,
-  NO_QUERY,
-  readBody,
-  readIdempotencyKey,
-  readIfMatch,
-  readQuery,
-  refuseQuery,
-  RESOURCE_ID,
-  sendValidationError,
-} from './validation.js';
+import { readRouteInput } from './route-input.js';
+import { bodyToChooseSchema, jsonBody, NO_QUERY, readBody, readIfMatch, readQuery, refuseQuery, RESOURCE_ID, sendValidationError } from './validation.js';
 
 const uuid = zod3.transform(z.string().regex(RESOURCE_ID), (id) => id.toLowerCase());
 
@@ -190,18 +180,12 @@ export function loanAllocationRoutes(commands: LoanAllocationCommands): Router {
   const router = express.Router();
 
   router.post('/loans/:loanId/allocations', jsonBody('64kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const loanId = readId(req.params['loanId'], 'loanId', res);
-    if (loanId === undefined) return;
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = isWhollyOutsideBody(bodyToChooseSchema(req)) ? readBody(wholeOutsideBody, req) : readBody(createBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    // The schema is chosen from the raw body (§58V amendment of 2026-12-22); choosing answers nothing.
+    const bodySchema = isWhollyOutsideBody(bodyToChooseSchema(req)) ? wholeOutsideBody : createBody;
+    const input = readRouteInput(req, res, { id: 'loanId', idempotency: true, bodySchema });
+    if (input === undefined) return;
+    const loanId = input.id;
+    const body = input.bodyData;
     const allocations: RequestedAllocation[] = body.allocations.map((a) => ({
       propertyReferenceId: a.propertyReferenceId,
       share: a.share ?? null,
@@ -220,7 +204,7 @@ export function loanAllocationRoutes(commands: LoanAllocationCommands): Router {
         ...(body.useEvidence == null ? {} : { useEvidence: body.useEvidence }),
         // §58V amendment (VC-X-115): only when given, so every other request (and fingerprint) is exactly as before.
         ...(body.lettingEnd == null ? {} : { lettingEnd: body.lettingEnd }),
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        ...input.idempotency,
       })
       .then(({ set, replayed }) => {
         if (replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -256,11 +240,10 @@ export function loanAllocationRoutes(commands: LoanAllocationCommands): Router {
   });
 
   router.get('/loans/:loanId/allocations', (req, res, next) => {
-    const parsed = readQuery(listQuery, req);
-    const loanId = readId(req.params['loanId'], 'loanId', res);
-    if (loanId === undefined) return;
-    if (refuseQuery(res, parsed)) return;
-    const { status, asOf } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: listQuery, id: 'loanId' });
+    if (input === undefined) return;
+    const loanId = input.id;
+    const { status, asOf } = input.queryData;
     const principal = principalOf(res);
     (asOf === undefined
       ? commands.list({ principal, loanId, ...(status === undefined ? {} : { status }) }).then((items) => ({ items: items.map(toDto) }))
@@ -271,12 +254,11 @@ export function loanAllocationRoutes(commands: LoanAllocationCommands): Router {
   });
 
   router.get('/property-references/:propertyReferenceId/loans', (req, res, next) => {
-    const parsed = readQuery(propertyQuery, req);
-    const propertyReferenceId = readId(req.params['propertyReferenceId'], 'propertyReferenceId', res);
-    if (propertyReferenceId === undefined) return;
-    if (refuseQuery(res, parsed)) return;
+    const input = readRouteInput(req, res, { querySchema: propertyQuery, id: 'propertyReferenceId' });
+    if (input === undefined) return;
+    const propertyReferenceId = input.id;
     commands
-      .propertyLoans({ principal: principalOf(res), propertyReferenceId, ...(parsed.data.asOf === undefined ? {} : { asOf: parsed.data.asOf }) })
+      .propertyLoans({ principal: principalOf(res), propertyReferenceId, ...(input.queryData.asOf === undefined ? {} : { asOf: input.queryData.asOf }) })
       .then((items) => res.json({ items: items.map(toPropertyLoanDto) }))
       .catch(next);
   });

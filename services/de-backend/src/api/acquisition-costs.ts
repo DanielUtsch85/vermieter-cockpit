@@ -17,18 +17,8 @@ import { Money, zod3 } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
 import { classificationDto } from './acquisition-cost-classifications.js';
 import { businessDate, definedOnly, optionalText, readId } from './acquisitions.js';
-import {
-  jsonBody,
-  money,
-  NO_QUERY,
-  readBody,
-  readIdempotencyKey,
-  readIfMatch,
-  readQuery,
-  refuseQuery,
-  RESOURCE_ID,
-  sendValidationError,
-} from './validation.js';
+import { readRouteInput } from './route-input.js';
+import { jsonBody, money, NO_QUERY, readBody, readIfMatch, readQuery, refuseQuery, RESOURCE_ID, sendValidationError } from './validation.js';
 
 const uuid = zod3.transform(z.string().regex(RESOURCE_ID), (id) => id.toLowerCase());
 
@@ -86,18 +76,10 @@ export function acquisitionCostRoutes(commands: AcquisitionCostCommands): Router
   const router = express.Router();
 
   router.post('/acquisitions/:acquisitionId/costs', jsonBody('32kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const acquisitionId = readId(req.params['acquisitionId'], 'acquisitionId', res);
-    if (acquisitionId === undefined) return;
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(costBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { id: 'acquisitionId', idempotency: true, bodySchema: costBody });
+    if (input === undefined) return;
+    const acquisitionId = input.id;
+    const body = input.bodyData;
     commands
       .createCost({
         principal: principalOf(res),
@@ -108,7 +90,7 @@ export function acquisitionCostRoutes(commands: AcquisitionCostCommands): Router
         counterpartyPartyId: body.counterpartyPartyId ?? null,
         sourceReferences: (body.sourceReferences ?? []).filter((reference): reference is string => reference !== null),
         notes: body.notes ?? null,
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        ...input.idempotency,
       })
       .then(({ cost, replayed }) => {
         if (replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -144,36 +126,27 @@ export function acquisitionCostRoutes(commands: AcquisitionCostCommands): Router
   });
 
   router.get('/acquisitions/:acquisitionId/costs', (req, res, next) => {
-    const parsed = readQuery(costQuery, req);
-    const acquisitionId = readId(req.params['acquisitionId'], 'acquisitionId', res);
-    if (acquisitionId === undefined) return;
-    if (refuseQuery(res, parsed)) return;
+    const input = readRouteInput(req, res, { querySchema: costQuery, id: 'acquisitionId' });
+    if (input === undefined) return;
+    const acquisitionId = input.id;
     commands
-      .listCosts({ principal: principalOf(res), acquisitionId, filter: definedOnly(parsed.data) })
+      .listCosts({ principal: principalOf(res), acquisitionId, filter: definedOnly(input.queryData) })
       .then((costs) => res.json({ items: costs.map(costDto) }))
       .catch(next);
   });
 
   router.post('/acquisitions/:acquisitionId/payments', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const acquisitionId = readId(req.params['acquisitionId'], 'acquisitionId', res);
-    if (acquisitionId === undefined) return;
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(paymentBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'acquisitionId', idempotency: true, bodySchema: paymentBody });
+    if (input === undefined) return;
+    const acquisitionId = input.id;
     commands
       .linkPayment({
         principal: principalOf(res),
         acquisitionId,
-        transactionId: parsed.data.transactionId,
-        acquisitionCostId: parsed.data.acquisitionCostId ?? null,
-        amount: parsed.data.amount,
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        transactionId: input.bodyData.transactionId,
+        acquisitionCostId: input.bodyData.acquisitionCostId ?? null,
+        amount: input.bodyData.amount,
+        ...input.idempotency,
       })
       .then(({ payment, replayed }) => {
         if (replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -209,12 +182,11 @@ export function acquisitionCostRoutes(commands: AcquisitionCostCommands): Router
   });
 
   router.get('/acquisitions/:acquisitionId/payments', (req, res, next) => {
-    const parsed = readQuery(paymentQuery, req);
-    const acquisitionId = readId(req.params['acquisitionId'], 'acquisitionId', res);
-    if (acquisitionId === undefined) return;
-    if (refuseQuery(res, parsed)) return;
+    const input = readRouteInput(req, res, { querySchema: paymentQuery, id: 'acquisitionId' });
+    if (input === undefined) return;
+    const acquisitionId = input.id;
     commands
-      .listPayments({ principal: principalOf(res), acquisitionId, filter: definedOnly(parsed.data) })
+      .listPayments({ principal: principalOf(res), acquisitionId, filter: definedOnly(input.queryData) })
       .then(({ purchasePrice, items }) => res.json({ purchasePrice: priceDto(purchasePrice), items: items.map(paymentDto) }))
       .catch(next);
   });
