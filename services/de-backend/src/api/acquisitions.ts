@@ -20,6 +20,7 @@ import {
 import { Money, zod3 } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
 import { toDto as ownershipDto } from './ownerships.js';
+import { readRouteInput } from './route-input.js';
 import {
   jsonBody,
   money,
@@ -224,20 +225,11 @@ export function acquisitionRoutes(commands: AcquisitionCommands): Router {
   });
 
   router.post('/acquisitions/:acquisitionId/confirm', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const acquisitionId = readId(req.params['acquisitionId'], 'acquisitionId', res);
-    if (acquisitionId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
     // No body, or an empty object (§28.1).
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(confirmBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'acquisitionId', ifMatch: true, bodySchema: confirmBody });
+    if (input === undefined) return;
     commands
-      .confirm({ principal: principalOf(res), acquisitionId, ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }) })
+      .confirm({ principal: principalOf(res), acquisitionId: input.id, ...input.expected })
       .then(({ acquisition, changed }) => {
         if (!changed) res.setHeader('Idempotent-Replayed', 'true');
         sendAcquisition(res, acquisition);
