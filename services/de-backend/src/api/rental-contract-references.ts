@@ -15,8 +15,9 @@ import {
 } from '../application/index.js';
 import { zod3 } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
-import { businessDate, optionalText, readId } from './acquisitions.js';
-import { dayOfMonth, jsonBody, NO_QUERY, readBody, readIdempotencyKey, readIfMatch, readQuery, refuseQuery, sendValidationError } from './validation.js';
+import { businessDate, optionalText } from './acquisitions.js';
+import { readRouteInput } from './route-input.js';
+import { dayOfMonth, jsonBody } from './validation.js';
 
 const mreTenantId = z.string().regex(MRE_EXTERNAL_ID);
 
@@ -67,16 +68,9 @@ export function rentalContractReferenceRoutes(commands: RentalContractReferenceC
   const router = express.Router();
 
   router.post('/rental-contract-references', jsonBody('32kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(createBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { idempotency: true, bodySchema: createBody });
+    if (input === undefined) return;
+    const body = input.bodyData;
     commands
       .create({
         principal: principalOf(res),
@@ -85,7 +79,7 @@ export function rentalContractReferenceRoutes(commands: RentalContractReferenceC
         rentDueDays: entriesOf(body.rentDueDays ?? []),
         notes: body.notes ?? null,
         sourceReferences: body.sourceReferences ?? [],
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        ...input.idempotency,
       })
       .then(({ reference, replayed }) => {
         if (replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -96,19 +90,18 @@ export function rentalContractReferenceRoutes(commands: RentalContractReferenceC
   });
 
   router.get('/rental-contract-references', (req, res, next) => {
-    const parsed = readQuery(listQuery, req);
-    if (refuseQuery(res, parsed)) return;
+    const input = readRouteInput(req, res, { querySchema: listQuery });
+    if (input === undefined) return;
     commands
-      .list({ principal: principalOf(res), mreTenantId: parsed.data.mreTenantId })
+      .list({ principal: principalOf(res), mreTenantId: input.queryData.mreTenantId })
       .then((items) => res.json({ items: items.map(referenceDto) }))
       .catch(next);
   });
 
   router.get('/rental-contract-references/:rentalContractReferenceId', (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const rentalContractReferenceId = readId(req.params['rentalContractReferenceId'], 'rentalContractReferenceId', res);
-    if (rentalContractReferenceId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { id: 'rentalContractReferenceId' });
+    if (input === undefined) return;
+    const rentalContractReferenceId = input.id;
     commands
       .get({ principal: principalOf(res), rentalContractReferenceId })
       .then((reference) => sendReference(res, reference))
@@ -116,18 +109,9 @@ export function rentalContractReferenceRoutes(commands: RentalContractReferenceC
   });
 
   router.post('/rental-contract-references/:rentalContractReferenceId/amend', jsonBody('32kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const rentalContractReferenceId = readId(req.params['rentalContractReferenceId'], 'rentalContractReferenceId', res);
-    if (rentalContractReferenceId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(amendBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { id: 'rentalContractReferenceId', ifMatch: true, bodySchema: amendBody });
+    if (input === undefined) return;
+    const { id: rentalContractReferenceId, bodyData: body } = input;
     commands
       .amend({
         principal: principalOf(res),
@@ -135,7 +119,7 @@ export function rentalContractReferenceRoutes(commands: RentalContractReferenceC
         ...(body.rentDueDays === undefined ? {} : { rentDueDays: entriesOf(body.rentDueDays) }),
         ...(body.notes === undefined ? {} : { notes: body.notes }),
         ...(body.sourceReferences === undefined ? {} : { sourceReferences: body.sourceReferences }),
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        ...input.expected,
       })
       .then(({ reference }) => sendReference(res, reference))
       .catch(next);
