@@ -31,12 +31,13 @@ import {
 } from '../application/index.js';
 import { zod3 } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
-import { definedOnly, optionalText, readId } from './acquisitions.js';
+import { definedOnly, optionalText } from './acquisitions.js';
 import { interestPeriodBody, performanceBody, performanceFieldIssue, positiveEur } from './tax-classification-performance.js';
 import { ref, uuid } from './tax-classification-dto.js';
 import { taxMeaningRoutes } from './tax-meanings.js';
 import { taxYearRoutes } from './tax-years.js';
-import { integerIn, jsonBody, NO_QUERY, readBody, readIdempotencyKey, readIfMatch, readQuery, refuseQuery, sendValidationError } from './validation.js';
+import { readRouteInput } from './route-input.js';
+import { integerIn, jsonBody } from './validation.js';
 
 const issue = (ctx: z.RefinementCtx, path: string, code: string) => ctx.addIssue({ code: 'custom', path: [path], params: { code } });
 const has = (list: readonly string[], value: unknown) => typeof value === 'string' && list.includes(value);
@@ -262,16 +263,9 @@ export function taxationRoutes(commands: TaxationCommands): Router {
   router.use(taxYearRoutes(commands));
 
   router.post('/tax-classifications', jsonBody('64kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(createBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { idempotency: true, bodySchema: createBody });
+    if (input === undefined) return;
+    const body = input.bodyData;
     commands
       .create({
         principal: principalOf(res),
@@ -306,7 +300,7 @@ export function taxationRoutes(commands: TaxationCommands): Router {
           itemized: body.itemized === true ? true : undefined,
           interestPeriod: body.interestPeriod ?? undefined,
         }),
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        ...input.idempotency,
       })
       .then(({ classification, replayed }) => {
         if (replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -317,50 +311,42 @@ export function taxationRoutes(commands: TaxationCommands): Router {
   });
 
   router.get('/tax-classifications', (req, res, next) => {
-    const parsed = readQuery(historyQuery, req);
-    if (refuseQuery(res, parsed)) return;
+    const input = readRouteInput(req, res, { querySchema: historyQuery });
+    if (input === undefined) return;
+    const { queryData } = input;
     commands
       .history({
         principal: principalOf(res),
-        sourceType: parsed.data.sourceType,
-        sourceId: parsed.data.sourceId,
-        sourcePosition: parsed.data.sourcePosition ?? null,
+        sourceType: queryData.sourceType,
+        sourceId: queryData.sourceId,
+        sourcePosition: queryData.sourcePosition ?? null,
       })
       .then((items) => res.json({ items: items.map(classificationDto) }))
       .catch(next);
   });
 
   router.get('/tax-classifications/:classificationId', (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const classificationId = readId(req.params['classificationId'], 'classificationId', res);
-    if (classificationId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { id: 'classificationId' });
+    if (input === undefined) return;
+    const classificationId = input.id;
     commands
       .get({ principal: principalOf(res), classificationId })
       .then((classification) => sendClassification(res, classification))
       .catch(next);
   });
 
-  /** §57's three steps: `If-Match`, the body read with `schema` (`readBody`), the step made of it by `stepOf`. */
+  /** §57's three steps: `If-Match`, the body read with `schema` (`readRouteInput`), the step made of it by `stepOf`. */
   const reviewRoute = <S extends z.ZodTypeAny>(path: string, schema: S, stepOf: (data: z.output<S>) => ReviewStep) =>
     router.post(`/tax-classifications/:classificationId/${path}`, jsonBody('16kb'), (req, res, next) => {
-      const query = readQuery(NO_QUERY, req);
-      const classificationId = readId(req.params['classificationId'], 'classificationId', res);
-      if (classificationId === undefined) return;
-      const ifMatch = readIfMatch(req, res);
-      if (ifMatch === undefined) return;
-      if (refuseQuery(res, query)) return;
-      const read = readBody(schema, req);
-      if (!read.ok) {
-        sendValidationError(res, read.errors);
-        return;
-      }
+      const input = readRouteInput(req, res, { id: 'classificationId', ifMatch: true, bodySchema: schema });
+      if (input === undefined) return;
       commands
         .review({
           principal: principalOf(res),
-          classificationId,
-          step: stepOf(read.data),
-          ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+          classificationId: input.id,
+          // `schema` is generic here, so `bodyData`'s conditional type stays unresolved; it was read with `schema`.
+          step: stepOf(input.bodyData as z.output<S>),
+          ...input.expected,
         })
         .then(({ classification }) => sendClassification(res, classification))
         .catch(next);
