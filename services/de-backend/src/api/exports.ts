@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { ExportProperty, ExportTransactions, PropertyExport, TransactionExportHead } from '../application/index.js';
 import { principalOf } from './access-middleware.js';
 import { costDto, paymentDto } from './acquisition-costs.js';
-import { readId, toDto as acquisitionDto } from './acquisitions.js';
+import { toDto as acquisitionDto } from './acquisitions.js';
 import { toDto as landBuildingAllocationDto } from './land-building-allocations.js';
 import { toDto as allocationSetDto } from './loan-allocations.js';
 import { toStatementDto } from './loan-debt.js';
@@ -13,10 +13,10 @@ import { toDto as ownershipDto } from './ownerships.js';
 import { toDto as partyDto } from './parties.js';
 import { toDto as propertyReferenceDto } from './property-references.js';
 import { logUnhandled } from './request-log.js';
+import { readRouteInput } from './route-input.js';
 import { toDto as depositDto } from './security-deposits.js';
 import { CSV_DIALECTS, CSV_ROWS, csvHead, csvRecords, type CsvDialect, type CsvRows } from './transaction-csv.js';
 import { checkDateRange, filterFields, listFilter } from './transaction-dto.js';
-import { NO_QUERY, pathParam, readQuery, refuseQuery } from './validation.js';
 import { membershipDto, wegDto } from './wegs.js';
 
 /**
@@ -31,7 +31,7 @@ export interface ExportCommands {
 
 /**
  * §30.1's filters (the same schema), `rows` and `dialect`; anything else, `page` and `pageSize` included, is `400`, named
- * by `readQuery` (§58W; the JSON route takes no parameter, `NO_QUERY`).
+ * by `readQuery` through `readRouteInput` (§58W; the JSON route takes no parameter, `NO_QUERY`).
  */
 const csvQuery = filterFields
   .extend({ rows: z.enum(CSV_ROWS).default('transactions'), dialect: z.enum(CSV_DIALECTS).default('rfc4180') })
@@ -111,9 +111,9 @@ export function exportRoutes(commands: ExportCommands): Router {
   const router = express.Router();
 
   router.get('/exports/transactions.csv', (req: Request, res: Response, next) => {
-    const query = readQuery(csvQuery, req);
-    if (refuseQuery(res, query)) return;
-    const { rows, dialect, ...filters } = query.data;
+    const input = readRouteInput(req, res, { querySchema: csvQuery });
+    if (input === undefined) return;
+    const { rows, dialect, ...filters } = input.queryData;
     const principal = principalOf(res);
     commands
       .transactions({
@@ -142,12 +142,10 @@ export function exportRoutes(commands: ExportCommands): Router {
   });
 
   router.get('/property-references/:propertyReferenceId/export.json', (req: Request, res: Response, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const propertyReferenceId = readId(pathParam(req, 'propertyReferenceId'), 'propertyReferenceId', res);
-    if (propertyReferenceId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { id: 'propertyReferenceId' });
+    if (input === undefined) return;
     commands
-      .property({ principal: principalOf(res), propertyReferenceId })
+      .property({ principal: principalOf(res), propertyReferenceId: input.id })
       .then((doc) => {
         res.status(200);
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
