@@ -84,6 +84,11 @@ describe('Rent reconciliation routes: the first error of several (#627)', () => 
     expect(await fields(url, 'GET', `${base}${path === '' ? '' : `/${path}`}?x=1`)).toContain(queryError);
   });
 
+  it.each(['tenants', ''])('GET /rent-reconciliations/%s: a valid paging value beside the unknown key is read by the schema', async (path) => {
+    const url = await start();
+    expect(await fields(url, 'GET', `${base}${path === '' ? '' : `/${path}`}?page=1&x=1`)).toEqual([queryError]);
+  });
+
   it.each(['confirm', 'reject', 'write-back-to-mre', 'remove-from-mre', 'release'])(
     'POST /rent-reconciliations/:reconciliationId/%s: the id, If-Match, the query, the body',
     async (command) => {
