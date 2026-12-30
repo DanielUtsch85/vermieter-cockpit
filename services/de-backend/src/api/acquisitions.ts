@@ -26,6 +26,7 @@ import {
   NO_QUERY,
   PAGING,
   readBody,
+  readId,
   readIdempotencyKey,
   readIfMatch,
   readQuery,
@@ -332,11 +333,8 @@ export function definedOnly<T extends Record<string, unknown>>(filter: T): { [K 
   return Object.fromEntries(Object.entries(filter).filter(([, value]) => value !== undefined)) as { [K in keyof T]: Exclude<T[K], undefined> };
 }
 
-export function readId(value: string | undefined, field: string, res: Response): string | undefined {
-  if (value !== undefined && RESOURCE_ID.test(value)) return value.toLowerCase();
-  sendValidationError(res, [{ field, code: 'INVALID_FORMAT' }]);
-  return undefined;
-}
+/** Moved to `validation.ts` (#627, VC-X-144) so `route-input.ts` reads it without an import cycle; kept here for its callers. */
+export { readId };
 
 /** A single Acquisition with its version as `ETag` for the next `If-Match` (api-design.md §16.1). */
 function sendAcquisition(res: Response, acquisition: Acquisition): void {

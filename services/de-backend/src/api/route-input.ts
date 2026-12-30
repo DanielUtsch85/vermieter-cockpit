@@ -1,7 +1,6 @@
 import type { Request, Response } from 'express';
 import type { z } from 'zod';
-import { readId } from './acquisitions.js';
-import { NO_QUERY, pathParam, readBody, readIdempotencyKey, readIfMatch, readQuery, refuseQuery, sendValidationError } from './validation.js';
+import { NO_QUERY, pathParam, readBody, readId, readIdempotencyKey, readIfMatch, readQuery, refuseQuery, sendValidationError } from './validation.js';
 
 /**
  * What a route reads before its command (#627, backlog VC-X-144): the query (default: none), a path id, `If-Match`,

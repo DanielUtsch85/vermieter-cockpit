@@ -22,8 +22,9 @@ import {
 import { WEG_SPLIT_CATEGORIES, isWegSplit } from '../../domains/ledger/index.js';
 import { checkVersion, type AuditActor, type BusinessDate } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
+import { type EveryColumn } from './every-column.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
-import type { Database } from './schema.js';
+import type { Database, WegMembershipTable } from './schema.js';
 import {
   MEMBERSHIP_COLUMNS,
   MEMBERSHIP_ENTITY,
@@ -35,6 +36,13 @@ import {
   toMembership,
   toMembershipSnapshot,
 } from './weg-rows.js';
+
+/**
+ * Columns the INSERT of a membership leaves to the database: the generated ones (`id`, `created_at`, `updated_at`,
+ * `version`); and those a later step writes: `voided_at`, `voided_by`, `void_reason` (the void). Every other column must
+ * be written, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type MembershipLeftToTheDatabase = 'id' | 'created_at' | 'updated_at' | 'version' | 'voided_at' | 'voided_by' | 'void_reason';
 
 /** The memberships of a WEG (api-design.md §49.2–§49.3): create, find, list, the unit's history, amend, end and void. */
 
@@ -98,7 +106,7 @@ export async function createMembership(
             source_references: [...membership.sourceReferences],
             notes: membership.notes,
             created_by: actor.actorId,
-          })
+          } satisfies EveryColumn<WegMembershipTable, MembershipLeftToTheDatabase>)
           .returning('id')
           .executeTakeFirstOrThrow();
         const created = await readMembership(trx, id);

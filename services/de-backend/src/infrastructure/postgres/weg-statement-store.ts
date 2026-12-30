@@ -26,9 +26,10 @@ import {
 } from '../../domains/weg/index.js';
 import { checkVersion, type AuditActor, type Money, type BusinessDate, type VersionConflict } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
+import { type EveryColumn } from './every-column.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
 import { toNumericAmount } from './money-column.js';
-import type { Database } from './schema.js';
+import type { Database, WegAnnualStatementTable, WegStatementCostLineTable } from './schema.js';
 import {
   COLUMNS,
   LINE_COLUMNS,
@@ -43,6 +44,21 @@ import {
   toStoredReserve,
   type StatementRow,
 } from './weg-statement-rows.js';
+
+/**
+ * Columns the INSERT of an annual statement (`DRAFT`) leaves to the database: the generated ones (`id`, `created_at`,
+ * `updated_at`, `version`); and those a later step writes: `superseded_by_id` (the confirmation of a successor),
+ * `confirmed_at`, `confirmed_by` (the confirmation), `voided_at`, `voided_by`, `void_reason` (the void). Every other
+ * column must be written, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type StatementLeftToTheDatabase =
+  'id' | 'created_at' | 'updated_at' | 'version' | 'superseded_by_id' | 'confirmed_at' | 'confirmed_by' | 'voided_at' | 'voided_by' | 'void_reason';
+
+/**
+ * Columns the INSERT of a statement's cost lines leaves to the database: only the generated `id`. Every other column
+ * must be written, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type CostLineLeftToTheDatabase = 'id';
 
 /** The statements' lifecycle (api-design.md §50): create, replace, confirm, void, find and list. */
 
@@ -97,7 +113,7 @@ export async function createStatement(
             membership_id: statement.membershipId,
             status: 'DRAFT' satisfies StatementStatus,
             created_by: actor.actorId,
-          })
+          } satisfies EveryColumn<WegAnnualStatementTable, StatementLeftToTheDatabase>)
           .returning('id')
           .executeTakeFirstOrThrow();
         await insertLines(trx, inserted.id, statement.mreRealmId, lines);
@@ -522,21 +538,24 @@ async function insertLines(trx: Transaction<Database>, statementId: string, mreR
   await trx
     .insertInto('weg_statement_cost_line')
     .values(
-      lines.map((line) => ({
-        mre_realm_id: mreRealmId,
-        statement_id: statementId,
-        position: line.position,
-        account: line.account,
-        cost_group: line.group,
-        allocation_key: line.allocationKey,
-        allocation_total: line.allocationTotal,
-        allocation_share: line.allocationShare,
-        total_amount: toNumericAmount(line.totalAmount),
-        unit_share: toNumericAmount(line.unitShare),
-        currency: 'EUR',
-        classification: line.classification,
-        classification_source: line.classificationSource,
-      })),
+      lines.map(
+        (line) =>
+          ({
+            mre_realm_id: mreRealmId,
+            statement_id: statementId,
+            position: line.position,
+            account: line.account,
+            cost_group: line.group,
+            allocation_key: line.allocationKey,
+            allocation_total: line.allocationTotal,
+            allocation_share: line.allocationShare,
+            total_amount: toNumericAmount(line.totalAmount),
+            unit_share: toNumericAmount(line.unitShare),
+            currency: 'EUR',
+            classification: line.classification,
+            classification_source: line.classificationSource,
+          }) satisfies EveryColumn<WegStatementCostLineTable, CostLineLeftToTheDatabase>,
+      ),
     )
     .execute();
 }

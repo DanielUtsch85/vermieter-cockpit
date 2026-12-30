@@ -1,6 +1,15 @@
 import type { Transaction } from 'kysely';
 import type { AuditActor } from '../../shared/index.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type { AuditRecordTable, Database } from './schema.js';
+
+/**
+ * Columns an INSERT of an AuditRecord leaves to the database: the generated ones (`id`, `occurred_at`, which a writer may
+ * still set, as the audit hold does); and those a later step writes: `contact_erased_at`, `identity_erased_at` (the
+ * erasure, VC-X-24 Part 2). Every other column must be written, `previous_version`, `new_version` and `actor_id` included
+ * although they are nullable, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+export type AuditRecordLeftToTheDatabase = 'id' | 'occurred_at' | 'contact_erased_at' | 'identity_erased_at';
 
 /**
  * Writes an AuditRecord (data-model.md §57). Always inside the transaction of
@@ -25,6 +34,6 @@ export async function writeAudit(
       previous_version: details.previousVersion ?? null,
       new_version: details.newVersion ?? null,
       metadata: JSON.stringify(details.metadata),
-    })
+    } satisfies EveryColumn<AuditRecordTable, AuditRecordLeftToTheDatabase>)
     .execute();
 }
