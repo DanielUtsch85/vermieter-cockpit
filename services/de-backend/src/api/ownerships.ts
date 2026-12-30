@@ -15,18 +15,8 @@ import {
   type VoidOwnership,
 } from '../application/index.js';
 import { principalOf } from './access-middleware.js';
-import {
-  jsonBody,
-  NO_QUERY,
-  OPTIONAL_PAGING,
-  readBody,
-  readIdempotencyKey,
-  readIfMatch,
-  readQuery,
-  refuseQuery,
-  RESOURCE_ID,
-  sendValidationError,
-} from './validation.js';
+import { readRouteInput } from './route-input.js';
+import { jsonBody, OPTIONAL_PAGING, RESOURCE_ID } from './validation.js';
 
 const businessDate = zod3.transform(z.string(), (value, ctx) => {
   const result = checkBusinessDate(value);
@@ -132,16 +122,9 @@ export function ownershipRoutes(commands: OwnershipCommands): Router {
   const router = express.Router();
 
   router.post('/ownerships', jsonBody('32kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(createBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { idempotency: true, bodySchema: createBody });
+    if (input === undefined) return;
+    const body = input.bodyData;
     commands
       .create({
         principal: principalOf(res),
@@ -153,7 +136,7 @@ export function ownershipRoutes(commands: OwnershipCommands): Router {
         acquisitionId: body.acquisitionId ?? null,
         sourceReferences: (body.sourceReferences ?? []).filter((reference): reference is string => reference !== null),
         notes: body.notes ?? null,
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        ...input.idempotency,
       })
       .then(({ ownership, replayed }) => {
         if (replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -163,79 +146,50 @@ export function ownershipRoutes(commands: OwnershipCommands): Router {
   });
 
   router.get('/ownerships/:ownershipId', (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const ownershipId = readId(req.params['ownershipId'], 'ownershipId', res);
-    if (ownershipId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { id: 'ownershipId' });
+    if (input === undefined) return;
     commands
-      .get({ principal: principalOf(res), ownershipId })
+      .get({ principal: principalOf(res), ownershipId: input.id })
       .then((ownership) => sendOwnership(res, ownership))
       .catch(next);
   });
 
   router.post('/ownerships/:ownershipId/close', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const ownershipId = readId(req.params['ownershipId'], 'ownershipId', res);
-    if (ownershipId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(closeBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'ownershipId', ifMatch: true, bodySchema: closeBody });
+    if (input === undefined) return;
     commands
       .close({
         principal: principalOf(res),
-        ownershipId,
-        validUntil: parsed.data.validUntil,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        ownershipId: input.id,
+        validUntil: input.bodyData.validUntil,
+        ...input.expected,
       })
       .then(({ ownership }) => sendOwnership(res, ownership))
       .catch(next);
   });
 
   router.post('/ownerships/:ownershipId/void', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const ownershipId = readId(req.params['ownershipId'], 'ownershipId', res);
-    if (ownershipId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(voidBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'ownershipId', ifMatch: true, bodySchema: voidBody });
+    if (input === undefined) return;
     commands
       .void({
         principal: principalOf(res),
-        ownershipId,
-        reason: parsed.data.reason,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        ownershipId: input.id,
+        reason: input.bodyData.reason,
+        ...input.expected,
       })
       .then(({ ownership }) => sendOwnership(res, ownership))
       .catch(next);
   });
 
   router.post('/property-references/:propertyReferenceId/ownership-changes', jsonBody('64kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const propertyReferenceId = readId(req.params['propertyReferenceId'], 'propertyReferenceId', res);
-    if (propertyReferenceId === undefined) return;
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(changeBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { id: 'propertyReferenceId', idempotency: true, bodySchema: changeBody });
+    if (input === undefined) return;
+    const body = input.bodyData;
     commands
       .change({
         principal: principalOf(res),
-        propertyReferenceId,
+        propertyReferenceId: input.id,
         effectiveDate: body.effectiveDate,
         reason: body.reason,
         close: body.close,
@@ -247,7 +201,7 @@ export function ownershipRoutes(commands: OwnershipCommands): Router {
           notes: c.notes ?? null,
           ...(c.acquisitionId === undefined ? {} : { acquisitionId: c.acquisitionId }),
         })),
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        ...input.idempotency,
       })
       .then(({ result, status }) => {
         if (status === 'REPLAYED') res.setHeader('Idempotent-Replayed', 'true');
@@ -257,11 +211,10 @@ export function ownershipRoutes(commands: OwnershipCommands): Router {
   });
 
   router.get('/property-references/:propertyReferenceId/ownerships', (req, res, next) => {
-    const parsed = readQuery(ownershipQuery, req);
-    const propertyReferenceId = readId(req.params['propertyReferenceId'], 'propertyReferenceId', res);
-    if (propertyReferenceId === undefined) return;
-    if (refuseQuery(res, parsed)) return;
-    const { asOf, page, pageSize } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: ownershipQuery, id: 'propertyReferenceId' });
+    if (input === undefined) return;
+    const propertyReferenceId = input.id;
+    const { asOf, page, pageSize } = input.queryData;
     commands
       .read(
         asOf === undefined
@@ -286,12 +239,6 @@ export function ownershipRoutes(commands: OwnershipCommands): Router {
   });
 
   return router;
-}
-
-function readId(value: string | undefined, field: string, res: Response): string | undefined {
-  if (value !== undefined && RESOURCE_ID.test(value)) return value.toLowerCase();
-  sendValidationError(res, [{ field, code: 'INVALID_FORMAT' }]);
-  return undefined;
 }
 
 /** A single Ownership with its version as `ETag` for the next `If-Match` (api-design.md §16.1). */

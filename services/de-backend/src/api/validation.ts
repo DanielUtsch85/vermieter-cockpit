@@ -253,6 +253,13 @@ export function bodyToChooseSchema(req: Request): unknown {
   return raw;
 }
 
+/** A path id (`RESOURCE_ID`, lower-cased), or `400 INVALID_FORMAT` on `field` (the former `readId` of `acquisitions.ts`). */
+export function readId(value: string | undefined, field: string, res: Response): string | undefined {
+  if (value !== undefined && RESOURCE_ID.test(value)) return value.toLowerCase();
+  sendValidationError(res, [{ field, code: 'INVALID_FORMAT' }]);
+  return undefined;
+}
+
 /**
  * A path parameter as Express matched it. Express 5's types allow a list (a wildcard segment); no route has one, so a
  * parameter is a string or absent, and anything else reads as absent (the route's own `INVALID_FORMAT`). VC-X-66.
