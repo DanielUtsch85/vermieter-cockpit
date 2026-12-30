@@ -4,7 +4,8 @@ import type { ConfirmPurchaseParts, ListPurchasePartConfirmations, PurchasePartC
 import { zod3 } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
 import { readId } from './acquisitions.js';
-import { jsonBody, NO_QUERY, readBody, readIdempotencyKey, readIfMatch, readQuery, refuseQuery, RESOURCE_ID, sendValidationError } from './validation.js';
+import { readRouteInput } from './route-input.js';
+import { jsonBody, NO_QUERY, readBody, readIfMatch, readQuery, refuseQuery, RESOURCE_ID, sendValidationError } from './validation.js';
 
 /**
  * The confirmation of an Acquisition's purchase parts (api-design.md §59J amendment of 2026-12-27, VC-X-147, rule 4;
@@ -30,21 +31,16 @@ export function purchasePartConfirmationRoutes(commands: PurchasePartConfirmatio
   const router = express.Router();
 
   router.post(PATH, jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const acquisitionId = readId(req.params['acquisitionId'], 'acquisitionId', res);
-    if (acquisitionId === undefined) return;
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(confirmPurchasePartsBody, req);
-    if (!parsed.ok) return sendValidationError(res, parsed.errors);
+    const input = readRouteInput(req, res, { id: 'acquisitionId', idempotency: true, bodySchema: confirmPurchasePartsBody });
+    if (input === undefined) return;
+    const acquisitionId = input.id;
     commands
       .confirm({
         principal: principalOf(res),
         acquisitionId,
-        allocationId: parsed.data.allocationId,
-        reason: parsed.data.reason ?? null,
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        allocationId: input.bodyData.allocationId,
+        reason: input.bodyData.reason ?? null,
+        ...input.idempotency,
       })
       .then(({ confirmation, created, replayed }) => {
         if (replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -56,10 +52,9 @@ export function purchasePartConfirmationRoutes(commands: PurchasePartConfirmatio
   });
 
   router.get(PATH, (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const acquisitionId = readId(req.params['acquisitionId'], 'acquisitionId', res);
-    if (acquisitionId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { id: 'acquisitionId' });
+    if (input === undefined) return;
+    const acquisitionId = input.id;
     commands
       .list({ principal: principalOf(res), acquisitionId })
       .then((items) => res.json({ items: items.map(toDto) }))
