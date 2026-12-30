@@ -1,6 +1,15 @@
 import type { Kysely } from 'kysely';
 import { AUDIT_HOLD_RELEASED_ACTION, AUDIT_HOLD_SET_ACTION, AUDIT_HOLD_YEARS } from '../../domains/audit/index.js';
-import type { Database } from './schema.js';
+import { type AuditRecordLeftToTheDatabase } from './audit.js';
+import { type EveryColumn } from './every-column.js';
+import type { AuditRecordTable, AuditRetentionHoldTable, Database } from './schema.js';
+
+/**
+ * Columns the INSERT of a retention hold leaves to the database: the generated ones (`id`, `created_at`, which the hold
+ * still sets to its `now`); and the one a later step writes: `released_at` (the release). Every other column must be
+ * written, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type HoldLeftToTheDatabase = 'id' | 'created_at' | 'released_at';
 
 /**
  * VC-X-24 Part 2 (api/audit.md §58U Amendment of 2026-12-27 rule 5; Entscheidung des Projektinhabers, 2026-12-27,
@@ -53,7 +62,13 @@ export async function auditHold(db: Kysely<Database>, request: HoldRequest): Pro
       if (open !== undefined) return { kind: 'ALREADY_HELD', holdId: open.id };
       const created = await trx
         .insertInto('audit_retention_hold')
-        .values({ mre_realm_id: request.mreRealmId, party_id: party.id, year: request.year, reason: request.set, created_at: request.now })
+        .values({
+          mre_realm_id: request.mreRealmId,
+          party_id: party.id,
+          year: request.year,
+          reason: request.set,
+          created_at: request.now,
+        } satisfies EveryColumn<AuditRetentionHoldTable, HoldLeftToTheDatabase>)
         .returning('id')
         .executeTakeFirstOrThrow();
       await trx
@@ -68,7 +83,7 @@ export async function auditHold(db: Kysely<Database>, request: HoldRequest): Pro
           previous_version: null,
           new_version: null,
           metadata: JSON.stringify({ holdId: created.id, year: request.year, reason: request.set }),
-        })
+        } satisfies EveryColumn<AuditRecordTable, AuditRecordLeftToTheDatabase>)
         .execute();
       return { kind: 'SET', holdId: created.id };
     }
@@ -86,7 +101,7 @@ export async function auditHold(db: Kysely<Database>, request: HoldRequest): Pro
         previous_version: null,
         new_version: null,
         metadata: JSON.stringify({ holdId: open.id, year: request.year }),
-      })
+      } satisfies EveryColumn<AuditRecordTable, AuditRecordLeftToTheDatabase>)
       .execute();
     return { kind: 'RELEASED', holdId: open.id };
   });

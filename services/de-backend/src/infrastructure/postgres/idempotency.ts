@@ -1,6 +1,14 @@
 import { sql, type Transaction } from 'kysely';
 import { IDEMPOTENCY_RETENTION_MS } from './idempotency-retention.js';
-import type { Database } from './schema.js';
+import { type EveryColumn } from './every-column.js';
+import type { Database, IdempotencyKeyTable } from './schema.js';
+
+/**
+ * Columns the claim of an idempotency key leaves to the database: the generated one (`created_at`); and those a later
+ * step writes: `resource_id`, `result` (`recordIdempotentResult`, in the same transaction). Every other column must be
+ * written, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type KeyLeftToTheDatabase = 'created_at' | 'resource_id' | 'result';
 
 /**
  * `Idempotency-Key` store (api-design.md §15), shared by all commands that accept one.
@@ -58,7 +66,12 @@ export async function claimIdempotencyKey(trx: Transaction<Database>, ref: Idemp
     .execute();
   const claimed = await trx
     .insertInto('idempotency_key')
-    .values({ mre_realm_id: ref.mreRealmId, scope: ref.scope, key: ref.key, request_fingerprint: fingerprint })
+    .values({
+      mre_realm_id: ref.mreRealmId,
+      scope: ref.scope,
+      key: ref.key,
+      request_fingerprint: fingerprint,
+    } satisfies EveryColumn<IdempotencyKeyTable, KeyLeftToTheDatabase>)
     .onConflict((oc) => oc.columns(['mre_realm_id', 'scope', 'key']).doNothing())
     .returning('key')
     .executeTakeFirst();
