@@ -1,4 +1,4 @@
-import { sql, type Transaction } from 'kysely';
+import { sql, type Transaction, type Selection } from 'kysely';
 import {
   wegSourceKey,
   type AnschaffungsnaheExclusionReason,
@@ -99,58 +99,8 @@ interface PartRow {
   readonly category?: BeforeTransferCategory | null;
 }
 
-interface ClassificationRow {
-  id: string;
-  mre_realm_id: string;
-  source_type: string;
-  transaction_split_id: string | null;
-  security_deposit_id: string | null;
-  weg_annual_statement_id: string | null;
-  weg_reserve_position: number | null;
-  weg_withdrawal_unit_share: string | null;
-  weg_special_assessment_id: string | null;
-  weg_use_position: number | null;
-  weg_use_date: string | null;
-  weg_use_unit_share: string | null;
-  weg_cost_line_position: number | null;
-  weg_cost_line_unit_share: string | null;
-  cost_line_itemized: boolean;
-  anschaffungsnahe_treatment: string | null;
-  anschaffungsnahe_exclusion_reason: string | null;
-  tax_category: string;
-  treatment: string | null;
-  review_state: string;
-  rule_code: string;
-  rule_version: number;
-  treatment_rule_code: string | null;
-  treatment_rule_version: number | null;
-  advisor_party_id: string | null;
-  notes: string | null;
-  source_references: string[];
-  tax_year: number | null;
-  refund_of_year: number | null;
-  deposit_closing_date: string | null;
-  deposit_retained_amount: string | null;
-  net_amount: string | null;
-  annually_recurring: boolean;
-  distribution_years: number | null;
-  mostly_residential_confirmed: boolean | null;
-  anschaffungsnahe_acquisition_id: string | null;
-  construction_period_interest_id: string | null;
-  performed_from: string | null;
-  performed_until: string | null;
-  performance_progress_estimated: boolean | null;
-  performance_progress: PointRow[] | null;
-  treatment_parts: PartRow[] | null;
-  interest_period_from: string | null;
-  interest_period_until: string | null;
-  supersedes_id: string | null;
-  superseded_by: string | null;
-  superseded_at: Date | null;
-  created_at: Date;
-  created_by: string;
-  version: number;
-}
+/** The row as `COLUMNS` reads it; derived from the list, so the two cannot drift apart (#629, VC-X-145). */
+type ClassificationRow = Selection<Database, 'tax_classification', (typeof COLUMNS)[number]>;
 
 /** The current classification of each WEG source, by `sourceType/sourceId/position`. */
 export async function currentOfWeg(trx: Transaction<Database>, facts: readonly WegSourceFacts[]): Promise<Map<string, TaxClassification>> {
