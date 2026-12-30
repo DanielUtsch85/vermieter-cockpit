@@ -14,8 +14,9 @@ import {
   type VoidConstructionPeriodInterest,
 } from '../application/index.js';
 import { principalOf } from './access-middleware.js';
-import { businessDate, optionalText, readId } from './acquisitions.js';
-import { jsonBody, NO_QUERY, readBody, readIdempotencyKey, readIfMatch, readQuery, refuseQuery, RESOURCE_ID, sendValidationError } from './validation.js';
+import { businessDate, optionalText } from './acquisitions.js';
+import { readRouteInput } from './route-input.js';
+import { jsonBody, RESOURCE_ID } from './validation.js';
 
 const uuid = zod3.transform(z.string().regex(RESOURCE_ID), (id) => id.toLowerCase());
 
@@ -95,16 +96,9 @@ export function constructionPeriodInterestRoutes(commands: ConstructionPeriodInt
   const base = '/construction-period-interest';
 
   router.post(base, jsonBody('64kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(createBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const b = parsed.data;
+    const input = readRouteInput(req, res, { idempotency: true, bodySchema: createBody });
+    if (input === undefined) return;
+    const b = input.bodyData;
     commands
       .create({
         principal: principalOf(res),
@@ -119,7 +113,7 @@ export function constructionPeriodInterestRoutes(commands: ConstructionPeriodInt
         earlierYearsTreatment: b.earlierYearsTreatment,
         sourceReferences: b.sourceReferences,
         notes: b.notes ?? null,
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        ...input.idempotency,
       })
       .then(({ record, replayed }) => {
         if (replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -130,21 +124,19 @@ export function constructionPeriodInterestRoutes(commands: ConstructionPeriodInt
   });
 
   router.get(base, (req, res, next) => {
-    const query = readQuery(listQuery, req);
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { querySchema: listQuery });
+    if (input === undefined) return;
     commands
-      .list({ principal: principalOf(res), ...definedOf(query.data) })
+      .list({ principal: principalOf(res), ...definedOf(input.queryData) })
       .then((records) => res.json({ items: records.map(recordDto) }))
       .catch(next);
   });
 
   router.get(`${base}/:recordId`, (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const id = readId(req.params['recordId'], 'recordId', res);
-    if (id === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { id: 'recordId' });
+    if (input === undefined) return;
     commands
-      .get({ principal: principalOf(res), id })
+      .get({ principal: principalOf(res), id: input.id })
       .then(({ record, classifications }) => {
         res.setHeader('ETag', `"${record.version}"`);
         res.json({ ...recordDto(record), classifications: classifications.map(namingDto) });
@@ -160,23 +152,10 @@ export function constructionPeriodInterestRoutes(commands: ConstructionPeriodInt
     }>,
   ) =>
     router.post(`${base}/:recordId/${path}`, jsonBody('64kb'), (req, res, next) => {
-      const query = readQuery(NO_QUERY, req);
-      const id = readId(req.params['recordId'], 'recordId', res);
-      if (id === undefined) return;
-      const ifMatch = readIfMatch(req, res);
-      if (ifMatch === undefined) return;
-      if (refuseQuery(res, query)) return;
-      const parsed = readBody(schema, req);
-      if (!parsed.ok) {
-        sendValidationError(res, parsed.errors);
-        return;
-      }
-      run({
-        principal: principalOf(res),
-        id,
-        fields: parsed.data,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
-      })
+      const input = readRouteInput(req, res, { id: 'recordId', ifMatch: true, bodySchema: schema });
+      if (input === undefined) return;
+      // The generic schema leaves the spec's body type open; the body was read by `schema` itself.
+      run({ principal: principalOf(res), id: input.id, fields: input.bodyData as z.infer<B>, ...input.expected })
         .then(({ record }) => send(res, record))
         .catch(next);
     });
