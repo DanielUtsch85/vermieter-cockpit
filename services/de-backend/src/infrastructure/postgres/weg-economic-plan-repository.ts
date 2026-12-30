@@ -1,4 +1,4 @@
-import { sql, type Kysely, type Transaction } from 'kysely';
+import { sql, type Kysely, type Selection, type Transaction } from 'kysely';
 import {
   derivePlan,
   financialYearOf,
@@ -20,9 +20,18 @@ import {
 } from '../../domains/weg/index.js';
 import { Money, checkVersion, type AuditActor, type BusinessDate } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
+import { type EveryColumn } from './every-column.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
 import { fromNumericAmount, toNumericAmount } from './money-column.js';
-import type { Database } from './schema.js';
+import type { Database, WegEconomicPlanTable } from './schema.js';
+
+/**
+ * Columns the INSERT of a Wirtschaftsplan leaves to the database: the generated ones (`id`, `created_at`, `updated_at`,
+ * `version`); and those a later step writes: `voided_at`, `voided_by`, `void_reason` (the void). Every other column must
+ * be written, `advance_due_day` and `cost_lines` included although they have a default, or the typecheck fails
+ * (`EveryColumn`, #629, VC-X-145).
+ */
+type PlanLeftToTheDatabase = 'id' | 'created_at' | 'updated_at' | 'version' | 'voided_at' | 'voided_by' | 'void_reason';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENTITY_TYPE = 'WegEconomicPlan';
@@ -55,30 +64,8 @@ const COLUMNS = [
   'version',
 ] as const;
 
-interface PlanRow {
-  id: string;
-  mre_realm_id: string;
-  membership_id: string;
-  financial_year: number;
-  effective_from: string;
-  resolution_date: string | null;
-  advance_due_day: number | null;
-  monthly_hausgeld: string;
-  monthly_reserve_contribution: string;
-  recoverable_costs: string;
-  non_recoverable_costs: string;
-  income: string | null;
-  annual_reserve_contribution: string | null;
-  currency: string;
-  cost_lines: unknown;
-  status: string;
-  voided_at: Date | null;
-  void_reason: string | null;
-  source_references: string[];
-  notes: string | null;
-  created_at: Date;
-  version: number;
-}
+/** The row as `COLUMNS` reads it; derived from the list, so the two cannot drift apart (#629, VC-X-145). */
+type PlanRow = Selection<Database, 'weg_economic_plan', (typeof COLUMNS)[number]>;
 
 /** A cost line as stored in `cost_lines` (jsonb), Money as its JSON. */
 interface StoredCostLine {
@@ -177,7 +164,7 @@ export class PostgresWegEconomicPlanRepository implements WegEconomicPlanReposit
               source_references: [...plan.sourceReferences],
               notes: plan.notes,
               created_by: actor.actorId,
-            })
+            } satisfies EveryColumn<WegEconomicPlanTable, PlanLeftToTheDatabase>)
             .onConflict((oc) => oc.columns(['membership_id', 'effective_from']).where('status', '=', 'ACTIVE').doNothing())
             .returning('id')
             .executeTakeFirst();

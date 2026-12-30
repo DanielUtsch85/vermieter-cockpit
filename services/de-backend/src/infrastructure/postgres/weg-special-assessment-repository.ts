@@ -1,4 +1,4 @@
-import { sql, type Kysely, type Transaction } from 'kysely';
+import { sql, type Kysely, type Selection, type Transaction } from 'kysely';
 import type { SplitAssessment } from '../../domains/ledger/index.js';
 import {
   changedAssessmentFields,
@@ -22,9 +22,17 @@ import {
 } from '../../domains/weg/index.js';
 import { Money, checkVersion, type AuditActor, type BusinessDate } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
+import { type EveryColumn } from './every-column.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
 import { fromNumericAmount, toNumericAmount } from './money-column.js';
-import type { Database } from './schema.js';
+import type { Database, WegSpecialAssessmentTable } from './schema.js';
+
+/**
+ * Columns the INSERT of a special assessment leaves to the database: the generated ones (`id`, `created_at`,
+ * `updated_at`, `version`); and those a later step writes: `uses` (recording a use), `voided_at`, `voided_by`,
+ * `void_reason` (the void). Every other column must be written, or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type AssessmentLeftToTheDatabase = 'id' | 'created_at' | 'updated_at' | 'version' | 'uses' | 'voided_at' | 'voided_by' | 'void_reason';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENTITY_TYPE = 'WegSpecialAssessment';
@@ -53,25 +61,8 @@ const COLUMNS = [
   'version',
 ] as const;
 
-interface AssessmentRow {
-  id: string;
-  mre_realm_id: string;
-  membership_id: string;
-  description: string;
-  resolution_date: string;
-  purpose: string;
-  total_amount: string | null;
-  unit_share: string;
-  instalments: unknown;
-  uses: unknown;
-  status: string;
-  voided_at: Date | null;
-  void_reason: string | null;
-  source_references: string[];
-  notes: string | null;
-  created_at: Date;
-  version: number;
-}
+/** The row as `COLUMNS` reads it; derived from the list, so the two cannot drift apart (#629, VC-X-145). */
+type AssessmentRow = Selection<Database, 'weg_special_assessment', (typeof COLUMNS)[number]>;
 
 type MoneyJson = { amount: string; currency: string };
 interface StoredInstalment {
@@ -157,7 +148,7 @@ export class PostgresWegSpecialAssessmentRepository implements WegSpecialAssessm
               resolution_date: assessment.resolutionDate,
               status: 'ACTIVE',
               created_by: actor.actorId,
-            })
+            } satisfies EveryColumn<WegSpecialAssessmentTable, AssessmentLeftToTheDatabase>)
             .returning('id')
             .executeTakeFirstOrThrow();
           const created = await readOne(trx, inserted.id);

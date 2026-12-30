@@ -16,9 +16,17 @@ import {
 } from '../../domains/weg/index.js';
 import { checkVersion, type AuditActor } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
+import { type EveryColumn } from './every-column.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
-import type { Database } from './schema.js';
+import type { Database, WegTable } from './schema.js';
 import { Rejected, UUID, WEG_COLUMNS, WEG_ENTITY, fromWegSnapshot, readWeg, toWeg, toWegSnapshot } from './weg-rows.js';
+
+/**
+ * Columns the INSERT of a WEG leaves to the database: the generated ones (`id`, `created_at`, `updated_at`, `version`);
+ * and those a later step writes: `voided_at`, `voided_by`, `void_reason` (the void). Every other column must be written,
+ * or the typecheck fails (`EveryColumn`, #629, VC-X-145).
+ */
+type WegLeftToTheDatabase = 'id' | 'created_at' | 'updated_at' | 'version' | 'voided_at' | 'voided_by' | 'void_reason';
 
 /** The WEG itself (api-design.md §49.1): create, find, list, amend and void. */
 
@@ -57,7 +65,7 @@ export async function createWeg(
             financial_year_start_month: weg.financialYearStartMonth,
             notes: weg.notes,
             created_by: actor.actorId,
-          })
+          } satisfies EveryColumn<WegTable, WegLeftToTheDatabase>)
           .returning('id')
           .executeTakeFirstOrThrow();
         const created = await readWeg(trx, id);
