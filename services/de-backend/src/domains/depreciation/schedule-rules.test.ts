@@ -128,7 +128,8 @@ describe('reasons, the rule versions and the historical cases (§59A, decided 20
   it('a shorter useful life under @1 is CALCULATED: Frage 8 covers the thresholds of @1 (owner 2026-11-01); with them unverified the flag is back', () => {
     const input = sole(
       { contractDate: day('2020-03-01'), economicTransferDate: day('2020-04-01') },
-      { shorterUsefulLives: [life({ evidence: { ...life().evidence, date: day('2020-04-01'), valuationDate: day('2020-04-01') } })] },
+      // §59K (VC-X-160): the entry from the start states O = Y1 (changed explicitly; before: none stated).
+      { shorterUsefulLives: [life({ evidence: { ...life().evidence, date: day('2020-04-01'), valuationDate: day('2020-04-01') }, firstOpenYear: 2020 })] },
       { from: 2022, to: 2023 },
     );
     const statuses = (registry?: RuleRegistry) =>
@@ -186,8 +187,11 @@ describe('reasons, the rule versions and the historical cases (§59A, decided 20
   });
 
   it('a shorter life: applied (SHORTER_USEFUL_LIFE), not confirmed (not computable), not shorter (band rate, open); the later evidence: schedule-shorter-life.test.ts', () => {
+    // §59K (VC-X-160): the entry from the start states O = Y1 = 2026 (changed explicitly; before: none stated).
     const run = (entry: Parameters<typeof life>[0]) =>
-      component(derive(sole({ economicTransferDate: day('2026-01-01') }, { shorterUsefulLives: [life(entry)] }, { from: 2026, to: 2026 })));
+      component(
+        derive(sole({ economicTransferDate: day('2026-01-01') }, { shorterUsefulLives: [life({ firstOpenYear: 2026, ...entry })] }, { from: 2026, to: 2026 })),
+      );
     const applied = run({});
     expect([applied.status, codes(applied.flags), amount(yearOf(applied, 2026).amount), yearOf(applied, 2026).calculationStatus]).toEqual([
       'COMPUTABLE',
@@ -209,6 +213,7 @@ describe('reasons, the rule versions and the historical cases (§59A, decided 20
       evidence: { ...life().evidence, valuationDate: day('2027-02-01') },
       reviewState: 'ADVISOR_CONFIRMED',
       releaseNote: 'Freigabe (synthetisch)',
+      firstOpenYear: null,
     });
     expect(codes(later.flags)).not.toContain('USEFUL_LIFE_START_TO_VERIFY');
     expect(amount(yearOf(later, 2026).amount)).toBe('5088.00');
@@ -372,6 +377,9 @@ describe('H5 (c): a shorter useful life of 2006–2022 under @1, confirmed by th
         documentReference: 'Gutachten Nr. 0000-SYN',
         valuationDate: day('2015-04-01'),
       },
+      // §59K (VC-X-160) changes this reference explicitly: an entry from the start states its first open year; with
+      // O = Y1 = 2015 it stays FROM_START, today's series (before: none stated).
+      firstOpenYear: 2015,
       ...overrides,
     });
   const h5 = (entries: readonly ShorterUsefulLife[]): ScheduleInput =>

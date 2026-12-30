@@ -3,7 +3,7 @@
 - Format: entry-sheet; version=1
 - Berechnungsversion: 1
 - Regelversionen (ruleVersionHash):
-  - DE_AFA_BUILDING_LINEAR@2: 40e36ccb166b66980db44a6d96997eb15ce2ea4d9a8de89001a28b9367f76daf
+  - DE_AFA_BUILDING_LINEAR@2: 2ef0e21fa8f17844aea92103991d845c8db8257770a3209d390a4f76e328445e
 
 DE rechnet und zeigt; DE prüft weder Fristen noch Gutachten. Das Blatt ist keine Steuerberatung.
 

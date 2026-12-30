@@ -111,7 +111,8 @@ describe('what counts as a change (§60)', () => {
       ],
     },
     'the completion year': { ...base, asset: asset({ buildingCompletionYear: 1920 }) },
-    'a shorter life’s years': { ...base, asset: asset({ shorterUsefulLives: [life({ usefulLifeYears: 30 })] }) },
+    // §59K (VC-X-160): the entry from the start states O = Y1 = 2026 (changed explicitly; before: none stated).
+    'a shorter life’s years': { ...base, asset: asset({ shorterUsefulLives: [life({ usefulLifeYears: 30, firstOpenYear: 2026 })] }) },
   };
   for (const [name, changed] of Object.entries(counting)) {
     it(`${name} changes the fingerprint of 2027`, () => {

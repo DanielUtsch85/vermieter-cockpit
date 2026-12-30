@@ -95,7 +95,9 @@ describe.skipIf(databaseUrl === undefined)('release stages for recording (VC-X-4
       reviewState,
       advisorPartyId: null,
       releaseNote: null,
-      firstOpenYear: null,
+      // §59K (VC-X-160; Entscheidung des Projektinhabers, 2026-12-29, B1): an entry from the start states its first open
+      // year; 2026, the first year, is open, so `FROM_START` exactly as before (changed explicitly).
+      firstOpenYear: 2026,
       declaredAfa: [],
     },
   ];

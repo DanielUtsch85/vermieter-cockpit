@@ -57,6 +57,7 @@ describe('DE_RECORDING_STAGES@1 (§60A, A3)', () => {
   });
 });
 
+// §59K (VC-X-160): every entry from the start here states O = Y1 = 2026, so it stays FROM_START (changed explicitly).
 describe('the stage of a component and of a year (§60A)', () => {
   it('a purchase alone is stage 1 in each of its years; a year without a component is stage 1 with none', () => {
     expect(summary(acc8(), [2025, 2026, 2027])).toEqual([
@@ -95,7 +96,7 @@ describe('the stage of a component and of a year (§60A)', () => {
     const [y2026, y2027] = stagesOf(acc8({ capitalizedItems: [interest] }), [2026, 2027]);
     expect([y2026?.stage, y2027?.stage]).toEqual([1, 2]);
     expect(y2027?.components.find((c) => c.kind === 'CAPITALIZED_ITEM')?.criteria).toEqual(['CAPITALIZED_ITEM', 'LOAN_INTEREST_COMPONENT']);
-    const withLife = acc8({ asset: asset({ shorterUsefulLives: [life()] }), capitalizedItems: [interest] });
+    const withLife = acc8({ asset: asset({ shorterUsefulLives: [life({ firstOpenYear: 2026 })] }), capitalizedItems: [interest] });
     expect(stagesOf(withLife, [2027]).map((y) => y.stage)).toEqual([3]);
     // A PropertyReference's interest split (no Loan) is Loan interest by its category too.
     const plain = capitalized(EXTENSION, '2027-02-01', '4000.00', undefined, { taxCategory: 'LOAN_INTEREST' });
@@ -105,14 +106,19 @@ describe('the stage of a component and of a year (§60A)', () => {
   it.each(['UNREVIEWED', 'NEEDS_REVIEW', 'CONFIRMED', 'ADVISOR_CONFIRMED'] as const)(
     'a purchase with a %s shorter-life entry is 3 („auch unbestätigt“)',
     (state) => {
-      const input = acc8({ asset: asset({ shorterUsefulLives: [life({ reviewState: state, advisorPartyId: state === 'ADVISOR_CONFIRMED' ? C : null })] }) });
+      const input = acc8({
+        asset: asset({ shorterUsefulLives: [life({ reviewState: state, advisorPartyId: state === 'ADVISOR_CONFIRMED' ? C : null, firstOpenYear: 2026 })] }),
+      });
       expect(summary(input, [2026])).toEqual([[2026, 3, [[P, 3, ['PURCHASE', 'SHORTER_USEFUL_LIFE_ENTRY']]]]]);
     },
   );
 
   it('a shorter-life entry of another purchase raises nothing; an item in the pool of the shorter-life purchase is 3', () => {
     expect(stagesOf(acc8({ asset: asset({ shorterUsefulLives: [life({ acquisitionId: X })] }) }), [2026])[0]?.stage).toBe(1);
-    const input = acc8({ asset: asset({ shorterUsefulLives: [life()] }), capitalizedItems: [repair({ anschaffungsnaheAcquisitionId: null })] });
+    const input = acc8({
+      asset: asset({ shorterUsefulLives: [life({ firstOpenYear: 2026 })] }),
+      capitalizedItems: [repair({ anschaffungsnaheAcquisitionId: null })],
+    });
     expect(stagesOf(input, [2027])[0]?.components.find((c) => c.kind === 'CAPITALIZED_ITEM')).toMatchObject({
       stage: 3,
       criteria: ['CAPITALIZED_ITEM', 'SHORTER_USEFUL_LIFE_ENTRY'],
@@ -186,7 +192,7 @@ describe('the stage of a component and of a year (§60A)', () => {
   it('a not-computable component still raises its years; a purchase without a start raises every year of the run', () => {
     const a = acquisition();
     const unconfirmed = acc8({
-      asset: asset({ shorterUsefulLives: [life()] }),
+      asset: asset({ shorterUsefulLives: [life({ firstOpenYear: 2026 })] }),
       acquisitions: [acquisition({ allocation: { ...(a.allocation as NonNullable<typeof a.allocation>), reviewState: 'UNREVIEWED' } })],
     });
     const schedule = deriveSchedule({ ...unconfirmed, from: 2026, to: 2027 }, registry);
@@ -257,7 +263,7 @@ describe('the stage of a component and of a year (§60A)', () => {
   });
 
   it('the stage changes no figure: the schedule is the same object whatever is derived from it', () => {
-    const input = acc8({ asset: asset({ shorterUsefulLives: [life()] }), capitalizedItems: [repair()] });
+    const input = acc8({ asset: asset({ shorterUsefulLives: [life({ firstOpenYear: 2026 })] }), capitalizedItems: [repair()] });
     const schedule = deriveSchedule({ ...input, from: 2026, to: 2028 }, registry);
     const before = JSON.stringify(schedule);
     yearStages(schedule, readWith(input), [2026, 2027, 2028], rule);

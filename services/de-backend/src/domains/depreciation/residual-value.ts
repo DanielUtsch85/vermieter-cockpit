@@ -72,7 +72,24 @@ export function residualStopOf(w: Work, p: Part, parameters: BuildingLinearParam
   // §59I amendment (VC-X-111, rule 4): stored values that differ from the computed ones end the release, directly after.
   const changed = valuesChangedReason(w.release, entry.releasedValues);
   if (changed !== null) reasons.push(changed);
-  if (declared !== undefined && switchKnown) {
+  if (declared !== undefined && switchKnown && c.fromStart && p.closedSeries !== null && p.closedSeries !== undefined) {
+    // §59K rule 3 (VC-X-160; Entscheidung des Projektinhabers, 2026-12-29, B3): from the start with closed years, both
+    // series are permissible; the stored cumulative through `O − 1` equals one of them to the cent, or the owner is
+    // blocked, `details` naming both (`computedAfa` the `1/n` series, `bandRateAfa` the band-rate series).
+    const series = p.closedSeries;
+    if (series.matched === null) {
+      reasons.push({
+        code: 'DECLARED_AFA_DIFFERS',
+        details: {
+          acquisitionId,
+          throughYear: fromYear - 1,
+          declaredAfa: declared.amount.toJSON(),
+          computedAfa: moneyOfCents(series.reciprocalCents, declared.amount.currency).toJSON(),
+          bandRateAfa: moneyOfCents(series.bandCents, declared.amount.currency).toJSON(),
+        },
+      });
+    }
+  } else if (declared !== undefined && switchKnown) {
     const computed = shownCumulativeCents(p, fromYear - 1);
     // Equal to the cent, never within a tolerance: DE corrects neither amount and picks neither (open question 11).
     if (centsOf(declared.amount) !== computed) {

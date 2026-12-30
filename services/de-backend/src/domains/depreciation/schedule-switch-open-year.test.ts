@@ -91,8 +91,9 @@ describe('the switch plan (§59I rules 3 and 4, pure)', () => {
     expect(plan('2024-12-31', 2023)).toMatchObject({ switchMonth: 2024 * 12 + 11, lastMonth: 2054 * 12 + 10 });
   });
 
-  it('a Stichtag in the first year after F: FROM_START (S = F), with or without a first open year; the document of the first year', () => {
-    expect(plan('2020-07-01', null).kind).toBe('FROM_START');
+  it('a Stichtag in the first year after F: FROM_START (S = F) with O = Y1; without O the first open year missing (§59K rule 1); the document of the first year', () => {
+    // §59K (VC-X-160) changes this test explicitly: an entry from the start needs O; before, `null` was FROM_START too.
+    expect(plan('2020-07-01', null)).toMatchObject({ kind: 'SWITCH', switchMonth: F, firstOpenYearMissing: true, fromStart: true });
     expect(plan('2020-07-01', 2020).kind).toBe('FROM_START');
   });
 
@@ -271,8 +272,9 @@ describe('§59I’s example (the columns O = 2023 and O = 2026)', () => {
     expect(reasons[0]?.details).toMatchObject({ missing: ['FIRST_OPEN_YEAR', 'CONFIRMED_VALUES'] });
   });
 
-  it('a Stichtag in the first year (2020-07-01, its document too): FROM_START, 10,000.00 a year through December 2049, no O needed', () => {
-    const input = example([gutachten('2020-07-01', null)]);
+  it('a Stichtag in the first year (2020-07-01, its document too): FROM_START with O = Y1, 10,000.00 a year through December 2049', () => {
+    // §59K (VC-X-160) changes this test explicitly: the entry states O = 2020 (before: none needed).
+    const input = example([gutachten('2020-07-01', 2020)]);
     expect(amounts(input, [2020, 2049, 2050])).toEqual(['10000.00', '10000.00', null]);
   });
 

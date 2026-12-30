@@ -95,7 +95,8 @@ export function entrySheetOf(input: EntrySheetInput, acquisitionId: string, regi
   // with exactly the values of its block (Entscheidung des Projektinhabers, 2026-12-29, A1): before a release the schedule
   // shows no figure for an entry that is not `ADVISOR_CONFIRMED`, and the Kanzlei confirms the values before the release.
   const figures = block.state === 'RELEASED' ? component : (asReleased(base, entry, block, registry) ?? component);
-  const markdown = render({ input, propertyDisplayName, entry, component, figures, block, registry, fingerprinter });
+  const series = closedSeriesOf(base, entry, component, block, registry);
+  const markdown = render({ input, propertyDisplayName, entry, component, figures, block, series, registry, fingerprinter });
   return { kind: 'SHEET', markdown, sha256: fingerprinter.sha256Hex(markdown) };
 }
 
@@ -127,11 +128,13 @@ interface RenderInput {
   /** The component whose yearly figures the sheet prints (`component` itself once released). */
   readonly figures: ScheduleComponent;
   readonly block: ReleaseBlockView;
+  /** §59K edge case 9: the two series of an entry from the start with closed years; `null` for any other entry. */
+  readonly series: ClosedSeriesView | null;
   readonly registry: RuleRegistry;
   readonly fingerprinter: Fingerprinter;
 }
 
-function render({ input, propertyDisplayName, entry, component, figures, block, registry, fingerprinter }: RenderInput): string {
+function render({ input, propertyDisplayName, entry, component, figures, block, series, registry, fingerprinter }: RenderInput): string {
   const nameOf = (partyId: string | null) => (partyId === null ? 'nicht zugeordnet' : sheetText(input.partyNames?.get(partyId) ?? partyId));
   const acquisition = input.acquisitions.find((a) => a.id === component.acquisitionId);
   const money = (m: Money | null | undefined) => (m === null || m === undefined ? NOT_KNOWN : germanAmount(m));
@@ -210,6 +213,20 @@ function render({ input, propertyDisplayName, entry, component, figures, block, 
     push(
       `- ${nameOf(o)}: erklärte AfA bis ${declared.throughYear} ${germanAmount(declared.amount)} (Beleg: ${sheetText(declared.evidenceReference)}); von DE berechnet ${money(computed)}; Differenz ${computed === null ? NOT_KNOWN : germanAmount(declared.amount.subtract(computed))}${differs ? ' (DECLARED_AFA_DIFFERS offen)' : ''}`,
     );
+    // §59K edge case 9 (VC-X-160): for an entry from the start with closed years, both series and the one matched.
+    if (series !== null && declared.throughYear === series.throughYear) {
+      const reciprocal = computedThrough(series.reciprocal, o, series.throughYear);
+      const band = computedThrough(series.band, o, series.throughYear);
+      const matched =
+        reciprocal !== null && declared.amount.equals(reciprocal)
+          ? 'der 1/n-Reihe ab Beginn'
+          : band !== null && declared.amount.equals(band)
+            ? 'der Bandsatz-Reihe'
+            : 'keiner der beiden Reihen';
+      push(
+        `  - Reihe der abgeschlossenen Jahre (§59K): 1/n-Reihe ab Beginn ${money(reciprocal)}; Bandsatz-Reihe ${money(band)}; die erklärte AfA entspricht ${matched}`,
+      );
+    }
   }
   push('');
 
@@ -324,6 +341,41 @@ function asReleased(base: Omit<EntrySheetInput, 'propertyDisplayName'>, entry: S
   const asset = { ...base.asset, shorterUsefulLives: base.asset.shorterUsefulLives.map((e) => (e === entry ? released : e)) };
   const schedule = deriveSchedule({ ...base, asset, from: RANGE_MIN_YEAR, to: RANGE_MAX_YEAR, ownerPartyId: null }, registry);
   return schedule.components.find((c): c is ScheduleComponent => c.kind === 'ACQUISITION' && c.acquisitionId === entry.acquisitionId);
+}
+
+/** §59K edge case 9: the purchase component with its closed years at `1/n` from the start, and with them at the band rate. */
+interface ClosedSeriesView {
+  readonly throughYear: number;
+  readonly reciprocal: ScheduleComponent;
+  readonly band: ScheduleComponent;
+}
+
+/**
+ * §59K edge case 9 (VC-X-160; Entscheidung des Projektinhabers, 2026-12-29, B6: „dasselbe Blatt“): for an entry from the
+ * start (Stichtag and document in or before the first year) with a first open year after it, the schedule's own two
+ * series through `O − 1`: the entry without a declared AfA (its closed years then show the `1/n` series) and the purchase
+ * without the entry (the band-rate series from `F`). Computes no amount of its own; `null` for any other entry.
+ */
+function closedSeriesOf(
+  base: Omit<EntrySheetInput, 'propertyDisplayName'>,
+  entry: ShorterUsefulLife,
+  component: ScheduleComponent,
+  block: ReleaseBlockView,
+  registry: RuleRegistry,
+): ClosedSeriesView | null {
+  const first = component.start === null ? null : year(component.start.month);
+  const valuation = entry.evidence.valuationDate ?? null;
+  if (first === null || valuation === null || block.switchMonth === null) return null;
+  if (year(valuation) > first || year(entry.evidence.date) > first || year(block.switchMonth) <= first) return null;
+  const derived = (lives: readonly ShorterUsefulLife[]) =>
+    deriveSchedule(
+      { ...base, asset: { ...base.asset, shorterUsefulLives: lives }, from: RANGE_MIN_YEAR, to: RANGE_MAX_YEAR, ownerPartyId: null },
+      registry,
+    ).components.find((c): c is ScheduleComponent => c.kind === 'ACQUISITION' && c.acquisitionId === entry.acquisitionId);
+  const others = base.asset.shorterUsefulLives.filter((e) => e !== entry);
+  const reciprocal = derived([...others, { ...entry, declaredAfa: [], releasedValues: null }]);
+  const band = derived(others);
+  return reciprocal === undefined || band === undefined ? null : { throughYear: year(block.switchMonth) - 1, reciprocal, band };
 }
 
 /** The component's owners in their order, each once (an owner with two tenures is one part). */

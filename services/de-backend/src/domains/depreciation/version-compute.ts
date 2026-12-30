@@ -7,7 +7,7 @@ import { walkPools } from './item-pools.js';
 import { remainingLifeRate } from './purchase-part.js';
 import { splitBasis } from './year-parts.js';
 import { buildingRuleOn } from './rate.js';
-import { accumulateMonths } from './purchase-tenure.js';
+import { accumulateMonths, closedSeriesOf, monthsOf } from './purchase-tenure.js';
 import { nominalMonths, type Part, type ResidualPlan, type Work } from './purchase-work.js';
 import { heldAtSwitch } from './residual-value.js';
 import { switchPlanOf } from './shorter-life.js';
@@ -100,16 +100,30 @@ function purchaseWork(c: VersionComponent, registry: RuleRegistry, completionYea
         });
   const residual: ResidualPlan | null =
     plan !== null && plan.kind === 'SWITCH' && years !== null
-      ? { switchMonth: plan.switchMonth, lastMonth: plan.lastMonth, fromYear: Math.floor(plan.switchMonth / 12), usefulLifeYears: years }
+      ? {
+          switchMonth: plan.switchMonth,
+          lastMonth: plan.lastMonth,
+          fromYear: Math.floor(plan.switchMonth / 12),
+          usefulLifeYears: years,
+          fromStart: plan.fromStart,
+        }
       : null;
+  // §59K (VC-X-160): an entry from the start held back to its first open year runs at `1/n` before `S`, as the derivation.
   const entry: RateEntry | undefined =
-    years !== null && residual === null
+    years !== null && (residual === null || residual.fromStart)
       ? { usefulLifeYears: years, reviewState: c.acquisition?.shorterLifeReviewState === 'ADVISOR_CONFIRMED' ? 'ADVISOR_CONFIRMED' : 'CONFIRMED' }
       : undefined;
   const nominal =
     completionYear === null
       ? { monthly: new Map<number, Frac>(), rates: new Map(), yearsWithoutRule: [], lastMonth: null }
       : nominalMonths(registry, { firstMonth, startYear: yearOfDate(start), completionYear, entry, supportedYear, residual });
+  // §59K: the band-rate series beside it; each owner's stored declared AfA through `O − 1` picks the series (`closedSeriesOf`).
+  const bandMonthly =
+    residual?.fromStart === true && completionYear !== null
+      ? nominalMonths(registry, { firstMonth, startYear: yearOfDate(start), completionYear, entry: undefined, supportedYear, residual }).monthly
+      : null;
+  const declaredOf = (partyId: string | null) =>
+    c.acquisition?.shorterLifeDeclaredAfa?.find((r) => r.partyId === partyId && residual !== null && r.throughYear === residual.fromYear - 1)?.amount;
   const parts: Part[] = c.parts.map((stored) => {
     const fractionAt = fractionAtOf(stored.fractions);
     const part: Part = {
@@ -135,7 +149,12 @@ function purchaseWork(c: VersionComponent, registry: RuleRegistry, completionYea
       residual !== null && fractionAt !== null && heldAtSwitch(fractionAt, residual.switchMonth) === 'FULL'
         ? { switchMonth: residual.switchMonth, basisCents: stored.basis }
         : undefined;
-    if (fractionAt !== null) accumulateMonths({ firstMonth, lastMonth: nominal.lastMonth, monthly: nominal.monthly }, part, fractionAt, spread);
+    const months = { firstMonth, lastMonth: nominal.lastMonth, monthly: nominal.monthly, bandMonthly };
+    part.closedSeries =
+      spread !== undefined && fractionAt !== null && residual?.fromStart === true
+        ? closedSeriesOf(months, fractionAt, stored.basis, spread.switchMonth, declaredOf(stored.ownerPartyId))
+        : null;
+    if (fractionAt !== null) accumulateMonths(monthsOf(months, part), part, fractionAt, spread);
     return part;
   });
   return {
@@ -159,6 +178,7 @@ function purchaseWork(c: VersionComponent, registry: RuleRegistry, completionYea
     parts,
     computable: nominal.lastMonth !== null,
     monthly: nominal.monthly,
+    bandMonthly,
     lastMonth: nominal.lastMonth,
     rates: nominal.rates,
   };
@@ -187,7 +207,11 @@ function itemWork(c: VersionComponent, ctx: ItemContext, separate: boolean, pool
           };
         }
         return spreadRate(registry, asset, {
-          switchMonth: governing.residual?.switchMonth ?? governing.firstMonth,
+          // §59K edge case 8: an entry from the start held back to its first open year, as `FROM_START` before `S` and
+          // spread again from `S` (`restartMonth`), as the derivation's guard.
+          switchMonth: governing.residual === null || governing.residual.fromStart ? governing.firstMonth : governing.residual.switchMonth,
+          restartMonth:
+            governing.residual?.fromStart === true && governing.residual.switchMonth <= governing.lastMonth ? governing.residual.switchMonth : undefined,
           lastMonth: governing.lastMonth,
           usefulLifeYears: p.usefulLifeYears ?? 0,
           firstMonth: monthOf(`${p.firstMonth}-01` as BusinessDate),

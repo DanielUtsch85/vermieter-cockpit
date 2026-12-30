@@ -72,6 +72,20 @@ export interface Part {
    * the declared AfA missing, the declared AfA differing, a share reduced before the switch); `null` otherwise.
    */
   residualStop: { readonly year: number; readonly reasons: readonly Flag[] } | null;
+  /**
+   * §59K (VC-X-160): for an entry from the start that switches, the owner's AfA through `O − 1` under both permissible
+   * series (`round(b_i · C_i(O − 1))`, the `1/n` series from the start and the band-rate series) and the one the owner's
+   * declared AfA matched (`null`: none matched or none recorded; the closed years then show the `1/n` series). Set once
+   * the part's months are walked; `null` for every other part.
+   */
+  closedSeries?: ClosedSeries | null;
+}
+
+/** §59K: an owner's AfA through `O − 1` under the two permissible series, and the series the declared AfA matched. */
+export interface ClosedSeries {
+  readonly reciprocalCents: bigint;
+  readonly bandCents: bigint;
+  readonly matched: 'RECIPROCAL' | 'BAND' | null;
 }
 
 /** §59G Part 2: a late evidence whose residual value is spread from the switch month `S` through the last month `L`. */
@@ -81,6 +95,12 @@ export interface ResidualPlan {
   /** The year of `S` (§59I: the Stichtag's year, or the first open year when the switch is held back to it). */
   readonly fromYear: number;
   readonly usefulLifeYears: number;
+  /**
+   * §59K (VC-X-160): an entry from the start with earlier years closed: the component's months before `S` run at `1/n`
+   * from `F` (`Work.monthly`), the band-rate series beside them (`Work.bandMonthly`), and a later cost runs as for
+   * `FROM_START` (edge case 8).
+   */
+  readonly fromStart: boolean;
 }
 
 /** A purchase component under derivation (internal; read by `schedule-items.ts`). */
@@ -123,6 +143,11 @@ export interface Work {
   release: ReleaseBlock | null;
   /** month index → the nominal share of the basis depreciated in it (capped), from the first month to the last. */
   readonly monthly: Map<number, Frac>;
+  /**
+   * §59K (VC-X-160): for an entry from the start that switches (`residual.fromStart`), the band-rate series' nominal
+   * months beside `monthly` (the `1/n` series): before `S` at the band's rate, from `S` the same spread; `null` otherwise.
+   */
+  readonly bandMonthly: Map<number, Frac> | null;
   lastMonth: number | null;
   /** year → the rate of the year, when known. */
   readonly rates: Map<number, YearRate>;
@@ -216,7 +241,12 @@ export function purchaseWorkOf(ctx: PurchaseContext, a: ScheduleAcquisition, own
     },
   });
   if (shorterLife.kind === 'BLOCKED') reasons.push(shorterLife.reason);
-  const rateEntry = shorterLife.kind === 'FROM_START' ? shorterLife.entry : undefined;
+  // §59K (VC-X-160): an entry from the start held back to its first open year runs at `1/n` from the start before `S`,
+  // as `FROM_START` does (the series the evidence from the start says; per owner the band, if the declared AfA matches it).
+  const rateEntry =
+    shorterLife.kind === 'FROM_START' || (shorterLife.kind === 'FROM_EVIDENCE_YEAR' && shorterLife.fromStart && shorterLife.shorter)
+      ? shorterLife.entry
+      : undefined;
   // §59G Part 2: a late evidence that is shorter switches to the residual value at `S` (the rule's `fromEvidenceYear`).
   const residual: ResidualPlan | null =
     shorterLife.kind === 'FROM_EVIDENCE_YEAR' &&
@@ -228,6 +258,7 @@ export function purchaseWorkOf(ctx: PurchaseContext, a: ScheduleAcquisition, own
           lastMonth: shorterLife.lastMonth,
           fromYear: shorterLife.fromYear,
           usefulLifeYears: shorterLife.entry.usefulLifeYears,
+          fromStart: shorterLife.fromStart,
         }
       : null;
   if (start === null) reasons.push({ code: 'TRANSFER_DATE_MISSING', details: { contractDate: a.contractDate } });
@@ -250,6 +281,11 @@ export function purchaseWorkOf(ctx: PurchaseContext, a: ScheduleAcquisition, own
     completionYear !== null && firstMonth !== null && startYear !== null
       ? nominalMonths(registry, { firstMonth, startYear, completionYear, entry: rateEntry, supportedYear, residual })
       : { monthly: new Map<number, Frac>(), rates: new Map<number, YearRate>(), yearsWithoutRule: [] as number[], lastMonth: null };
+  // §59K: the band-rate series beside it, for the owners' comparison and an owner whose declared AfA matches it.
+  const bandMonthly =
+    residual?.fromStart === true && completionYear !== null && firstMonth !== null && startYear !== null
+      ? nominalMonths(registry, { firstMonth, startYear, completionYear, entry: undefined, supportedYear, residual }).monthly
+      : null;
   if (yearsWithoutRule.length > 0 && !historical) reasons.push({ code: 'NO_APPLICABLE_RULE', details: { yearsWithoutRule } });
 
   const flags: Flag[] = [];
@@ -381,6 +417,7 @@ export function purchaseWorkOf(ctx: PurchaseContext, a: ScheduleAcquisition, own
     release: null,
     computable: assetReasons.length === 0 && reasons.length === 0 && lastMonth !== null && parts.length > 0 && parts.every((p) => p.basisCents !== null),
     monthly,
+    bandMonthly,
     lastMonth,
     rates,
   };

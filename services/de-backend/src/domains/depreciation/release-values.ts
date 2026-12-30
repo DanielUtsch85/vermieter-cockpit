@@ -87,12 +87,15 @@ export interface ReleaseBlockView extends Omit<ReleaseBlock, 'endedBeforeOpenYea
 export const CONFIRMED_VALUES = 'SWITCH_MONTH_RESIDUAL_PER_OWNER_LAST_MONTH_SWITCH_YEAR_FORECAST';
 
 /** `R_i` of one part at `S`: `b_i − round(b_i · C_i(S − 1))` from the walked months; 0 for a part no longer held at `S`. */
-function residualOf(w: Pick<Work, 'firstMonth' | 'monthly'>, p: Part, switchMonth: number): bigint | null {
+function residualOf(w: Pick<Work, 'firstMonth' | 'monthly' | 'bandMonthly'>, p: Part, switchMonth: number): bigint | null {
   if (p.basisCents === null || p.fractionAt === null || w.firstMonth === null) return null;
   // Not held at `S` (`heldAtSwitch` NONE; not imported, `residual-value.ts` reads this module).
   if (cmp(p.fractionAt(switchMonth), ZERO) === 0) return 0n;
+  // §59K (VC-X-160): an owner whose declared AfA matched the band-rate series follows it (`monthsOf`, not imported:
+  // `purchase-tenure.ts` reads this module); `R_i = b_i − declaredAfa_i` either way.
+  const monthly = p.closedSeries?.matched === 'BAND' && w.bandMonthly !== null ? w.bandMonthly : w.monthly;
   let cumulative = ZERO;
-  for (let m = w.firstMonth; m < switchMonth; m++) cumulative = add(cumulative, mul(p.fractionAt(m), w.monthly.get(m) ?? ZERO));
+  for (let m = w.firstMonth; m < switchMonth; m++) cumulative = add(cumulative, mul(p.fractionAt(m), monthly.get(m) ?? ZERO));
   const b = p.basisCents;
   return b === 0n ? 0n : b - divideHalfUp(b * cumulative.n, cumulative.d);
 }

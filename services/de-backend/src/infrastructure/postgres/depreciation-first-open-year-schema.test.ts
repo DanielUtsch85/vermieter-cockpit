@@ -97,6 +97,11 @@ describe.skipIf(databaseUrl === undefined)('migration 0080: the first open year 
       const run = (step: 'up' | 'down') => withMigrationLock(() => migration[step](createDatabase(pool) as never));
       try {
         await migrateToLatest(pool, { migrationTableSchema: schema });
+        // 0097 (VC-X-160, this guard widened again) sorts after 0080: its own down first (no declared AfA of an entry from
+        // the start here), not applied again.
+        await withMigrationLock(() =>
+          (migrations['0097_shorter_life_declared_afa_from_start'] as { down: (db: never) => Promise<void> }).down(createDatabase(pool) as never),
+        );
         await run('down');
         const ownerId = (
           await pool.query(
