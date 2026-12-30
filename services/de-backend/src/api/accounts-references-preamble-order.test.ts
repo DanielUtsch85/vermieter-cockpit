@@ -14,7 +14,6 @@ import { commandsWith } from './app.test-support.js';
  * keep its case, `POST /transactions` (it rewrites a body error) and `GET /financial-categories/:code` keep their own preamble.
  */
 const REALM = '64b0c0ffee0000000000000a';
-const ID = '0b6f1f9e-2f2c-4a8e-9d55-1f0d8c1e2a3b';
 const admin: PrincipalVerifier = async (_auth, mreRealmId) => ({ email: 'anna@example.com', mreRealmId: mreRealmId ?? '', mreRole: 'administrator' });
 let server: Server | undefined;
 
