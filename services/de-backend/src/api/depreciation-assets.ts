@@ -13,7 +13,6 @@ import type {
   VoidDepreciationAsset,
 } from '../application/index.js';
 import { principalOf } from './access-middleware.js';
-import { readId } from './acquisitions.js';
 import {
   amendBody,
   confirmBody,
@@ -29,7 +28,8 @@ import {
 } from './depreciation-asset-dto.js';
 import { depreciationScheduleRoutes } from './depreciation-schedule.js';
 import { scheduleVersionRoutes, type ScheduleVersionCommands } from './depreciation-schedule-versions.js';
-import { jsonBody, NO_QUERY, readBody, readIdempotencyKey, readIfMatch, readQuery, refuseQuery, sendValidationError } from './validation.js';
+import { readRouteInput } from './route-input.js';
+import { jsonBody } from './validation.js';
 
 export interface DepreciationAssetCommands {
   readonly create: CreateDepreciationAsset;
@@ -51,16 +51,9 @@ export function depreciationAssetRoutes(commands: DepreciationAssetCommandsWithV
   const router = express.Router();
 
   router.post('/depreciation-assets', jsonBody('64kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(createBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { idempotency: true, bodySchema: createBody });
+    if (input === undefined) return;
+    const body = input.bodyData;
     const separate = body.assetType === 'SEPARATE_ASSET';
     commands
       .create({
@@ -93,7 +86,7 @@ export function depreciationAssetRoutes(commands: DepreciationAssetCommandsWithV
           advisorPartyId: e.advisorPartyId ?? null,
         })),
         notes: body.notes ?? null,
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        ...input.idempotency,
       })
       .then(({ asset, replayed, methods }) => {
         if (replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -104,45 +97,35 @@ export function depreciationAssetRoutes(commands: DepreciationAssetCommandsWithV
   });
 
   router.get('/depreciation-assets/:assetId', (req, res, next) => {
-    const query = readQuery(getQuery, req);
-    const assetId = readId(req.params['assetId'], 'assetId', res);
-    if (assetId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { querySchema: getQuery, id: 'assetId' });
+    if (input === undefined) return;
+    const { id: assetId, queryData } = input;
     commands
-      .get({ principal: principalOf(res), assetId, ...(query.data.year === undefined ? {} : { year: query.data.year }) })
+      .get({ principal: principalOf(res), assetId, ...(queryData.year === undefined ? {} : { year: queryData.year }) })
       .then(({ asset, rate, methods }) => sendAsset(res, asset, rate, methods))
       .catch(next);
   });
 
   router.get('/property-references/:propertyReferenceId/depreciation-assets', (req, res, next) => {
-    const query = readQuery(listQuery, req);
-    const propertyReferenceId = readId(req.params['propertyReferenceId'], 'propertyReferenceId', res);
-    if (propertyReferenceId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { querySchema: listQuery, id: 'propertyReferenceId' });
+    if (input === undefined) return;
+    const { id: propertyReferenceId, queryData } = input;
     commands
       .listForPropertyReference({
         principal: principalOf(res),
         propertyReferenceId,
-        statuses: query.data.status ?? null,
-        ...(query.data.year === undefined ? {} : { year: query.data.year }),
+        statuses: queryData.status ?? null,
+        ...(queryData.year === undefined ? {} : { year: queryData.year }),
       })
       .then((items) => res.json({ items: items.map(({ asset, rate, methods }) => assetDto(asset, rate, methods)) }))
       .catch(next);
   });
 
   router.post('/depreciation-assets/:assetId/amend', jsonBody('64kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const assetId = readId(req.params['assetId'], 'assetId', res);
-    if (assetId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(amendBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { id: 'assetId', ifMatch: true, bodySchema: amendBody });
+    if (input === undefined) return;
+    const assetId = input.id;
+    const body = input.bodyData;
     commands
       .amend({
         principal: principalOf(res),
@@ -158,55 +141,39 @@ export function depreciationAssetRoutes(commands: DepreciationAssetCommandsWithV
         ...(body.shorterUsefulLives === undefined ? {} : { shorterUsefulLives: entriesOf(body.shorterUsefulLives) }),
         ...(body.purchaseMethods === undefined ? {} : { purchaseMethods: purchaseMethodsOf(body.purchaseMethods) }),
         ...(body.reviewState === undefined ? {} : { reviewState: body.reviewState }),
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        ...input.expected,
       })
       .then(({ asset, methods }) => sendAsset(res, asset, null, methods))
       .catch(next);
   });
 
   router.post('/depreciation-assets/:assetId/confirm', jsonBody('32kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const assetId = readId(req.params['assetId'], 'assetId', res);
-    if (assetId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(confirmBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'assetId', ifMatch: true, bodySchema: confirmBody });
+    if (input === undefined) return;
+    const assetId = input.id;
     commands
       .confirm({
         principal: principalOf(res),
         assetId,
-        reviewState: parsed.data.reviewState,
-        advisorPartyId: parsed.data.advisorPartyId ?? null,
-        note: parsed.data.note ?? null,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        reviewState: input.bodyData.reviewState,
+        advisorPartyId: input.bodyData.advisorPartyId ?? null,
+        note: input.bodyData.note ?? null,
+        ...input.expected,
       })
       .then(({ asset, methods }) => sendAsset(res, asset, null, methods))
       .catch(next);
   });
 
   router.post('/depreciation-assets/:assetId/void', jsonBody('32kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const assetId = readId(req.params['assetId'], 'assetId', res);
-    if (assetId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(voidBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'assetId', ifMatch: true, bodySchema: voidBody });
+    if (input === undefined) return;
+    const assetId = input.id;
     commands
       .void({
         principal: principalOf(res),
         assetId,
-        reason: parsed.data.reason,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        reason: input.bodyData.reason,
+        ...input.expected,
       })
       .then(({ asset, methods }) => sendAsset(res, asset, null, methods))
       .catch(next);
