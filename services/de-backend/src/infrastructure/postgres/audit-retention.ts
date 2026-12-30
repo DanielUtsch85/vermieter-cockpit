@@ -1,4 +1,4 @@
-import { sql, type Kysely, type Transaction } from 'kysely';
+import { sql, type Kysely, type Selectable, type Transaction } from 'kysely';
 import {
   AUDIT_CONTACT_YEARS,
   AUDIT_MARKER,
@@ -13,7 +13,9 @@ import {
   type PseudonymisedMetadata,
 } from '../../domains/audit/index.js';
 import type { CleanupTimers } from './idempotency-retention.js';
-import type { Database } from './schema.js';
+import { type AuditRecordLeftToTheDatabase } from './audit.js';
+import { type EveryColumn } from './every-column.js';
+import type { AuditRecordTable, Database } from './schema.js';
 
 /**
  * VC-X-24 (api/audit.md §58U; Entscheidung des Projektinhabers, 2026-11-06) as amended by Part 2 (§58U Amendment of
@@ -40,13 +42,8 @@ export const AUDIT_RETENTION_ACTOR = 'audit-retention';
 
 export type PseudonymisationBasis = 'RETENTION_EXPIRED' | 'ERASURE_REQUEST';
 
-export interface AuditRecordRow {
-  readonly id: string;
-  readonly entity_type: string;
-  readonly entity_id: string;
-  readonly occurred_at: Date;
-  readonly metadata: unknown;
-}
+/** The record as the retention pass selects it; derived from the table, so the two cannot drift apart (#629, VC-X-145). */
+export type AuditRecordRow = Readonly<Pick<Selectable<AuditRecordTable>, 'id' | 'entity_type' | 'entity_id' | 'occurred_at' | 'metadata'>>;
 
 const COLUMN = { CONTACT: 'contact_erased_at', IDENTITY: 'identity_erased_at' } as const satisfies Record<AuditValueClass, string>;
 
@@ -91,7 +88,7 @@ export async function eraseAuditRecordClass(
         basis,
         dueSince: (due.getTime() <= now.getTime() ? due : now).toISOString(),
       }),
-    })
+    } satisfies EveryColumn<AuditRecordTable, AuditRecordLeftToTheDatabase>)
     .execute();
   return replaced;
 }
