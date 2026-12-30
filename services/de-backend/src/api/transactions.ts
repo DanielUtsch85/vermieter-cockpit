@@ -14,6 +14,7 @@ import {
   type SetTransactionSplits,
 } from '../application/index.js';
 import { principalOf } from './access-middleware.js';
+import { readRouteInput } from './route-input.js';
 import { jsonBody, NO_QUERY, readBody, readIdempotencyKey, readQuery, refuseQuery, RESOURCE_ID, sendValidationError } from './validation.js';
 import { createBody, listQuery, propertyReferenceListQuery, listFilter, sendPage, setVersionTag, toSplitDto, toDto } from './transaction-dto.js';
 import { transactionLifecycleRoutes } from './transaction-lifecycle.js';
@@ -38,9 +39,9 @@ export function transactionRoutes(commands: TransactionCommands): Router {
   const router = express.Router();
 
   router.get('/transactions', (req, res, next) => {
-    const parsed = readQuery(listQuery, req);
-    if (refuseQuery(res, parsed)) return;
-    const q = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: listQuery });
+    if (input === undefined) return;
+    const q = input.queryData;
     commands
       .list({ principal: principalOf(res), filter: listFilter(q), page: { page: q.page, pageSize: q.pageSize } })
       .then((result) => sendPage(res, result))
