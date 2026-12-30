@@ -49,7 +49,8 @@ export const scenarios = (): Record<string, ScheduleInput> => ({
   }),
   'a shorter life, an heir and NOT_OWNED': {
     ...acc8(),
-    asset: asset({ shorterUsefulLives: [life()] }),
+    // §59K (VC-X-160): ACC8's entry from the start states O = Y1 = 2026, so it stays FROM_START (changed explicitly).
+    asset: asset({ shorterUsefulLives: [life({ firstOpenYear: 2026 })] }),
     acquisitions: [acquisition({ acquiredShare: { numerator: 3, denominator: 5 } })],
     ownerships: [ownership(A, '3/5', '2026-07-01', null, W), ownership(C, '1/5', '2027-01-01', null, null)],
     // §59G Part 1 (VC-X-41): a later cost in A's 1/n pool is not computed (SUBSEQUENT_COST_SHORTER_LIFE_NOT_SUPPORTED), so

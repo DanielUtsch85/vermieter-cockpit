@@ -227,6 +227,11 @@ describe.skipIf(databaseUrl === undefined)('the schema of 0073 past the reposito
         // applied again (defs lists the schema's functions and indexes).
         // 0085 (VC-X-115, a column on loan_allocation_set and 0077's two functions replaced) sorts after 0084: its own down
         // first (no set wholly outside letting here), not applied again.
+        // 0097 (VC-X-160, 0080's guard of the declared AfA widened) sorts after 0095: its own down first (no declared AfA of
+        // an entry from the start here), not applied again.
+        await withMigrationLock(() =>
+          (migrations['0097_shorter_life_declared_afa_from_start'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never),
+        );
         // 0095 (VC-X-154, a column on depreciation_asset_useful_life only) sorts after 0094: its own down first (no forecast
         // here), not applied again.
         await withMigrationLock(() =>

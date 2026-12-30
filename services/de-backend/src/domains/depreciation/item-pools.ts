@@ -185,6 +185,19 @@ function fixedYearlyReading(p: ItemPart, reading: Reading): Reading {
   const fractions = new Map<number, Frac>();
   for (const m of months) fractions.set(yearOfMonth(m), add(fractions.get(yearOfMonth(m)) ?? ZERO, p.fractionAt(m)));
   const amounts = fixedYearlyAmounts(value, spread.lastMonth - spread.from + 1, fractions);
+  // §59K edge case 8 (VC-X-160): the years before `S` keep `FROM_START`'s fixed amounts; what is left of the value shown
+  // is spread again from `S` (January of the first open year) to `L`, as at a switch, the remainder in the year of `L`.
+  const restart = spread.restartMonth;
+  if (restart !== undefined && months.some((m) => m >= restart)) {
+    let shown = 0n;
+    const after = new Map<number, Frac>();
+    for (const [year, f] of fractions) {
+      if (year < yearOfMonth(restart)) shown += amounts.get(year) ?? 0n;
+      else after.set(year, f);
+    }
+    for (const year of after.keys()) amounts.delete(year);
+    for (const [year, amount] of fixedYearlyAmounts(value - shown, spread.lastMonth - restart + 1, after)) amounts.set(year, amount);
+  }
   const monthly = new Map(reading.monthly);
   for (const m of months) {
     const inYear = fractions.get(yearOfMonth(m)) as Frac;

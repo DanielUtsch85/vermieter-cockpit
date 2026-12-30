@@ -137,7 +137,9 @@ export function randomSchedule(random: () => number, ids: RandomIds, run: number
       classificationId: pick(ids.classifications),
       ...overrides,
     });
-  const shorterLife = chance(0.15) ? [life({ acquisitionId: w.id, usefulLifeYears: between(5, 45) })] : [];
+  // §59K (VC-X-160): an entry from the start (Stichtag 2026 in or before the first year) states O = Y1; a late one none,
+  // as before (changed explicitly; the draws are unchanged).
+  const shorterLife = chance(0.15) ? [life({ acquisitionId: w.id, usefulLifeYears: between(5, 45), firstOpenYear: firstYear >= 2026 ? firstYear : null })] : [];
 
   if (chance(0.25)) {
     // A separate asset (§59B): one to three of its items, perhaps a refund, from its acquisition on (from 2023, the
