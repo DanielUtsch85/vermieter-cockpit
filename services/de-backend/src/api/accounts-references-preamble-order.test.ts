@@ -74,4 +74,12 @@ describe('Financial account, property reference, transaction and category routes
       expect(await fields(url, 'GET', `${path}x=1`)).toContain(queryError);
     },
   );
+
+  it.each(['/financial-accounts', '/property-references', '/transactions'])(
+    'GET %s: a valid paging value beside the unknown key is read by the schema',
+    async (path) => {
+      const url = await start();
+      expect(await fields(url, 'GET', `${path}?page=1&x=1`)).toEqual([queryError]);
+    },
+  );
 });
