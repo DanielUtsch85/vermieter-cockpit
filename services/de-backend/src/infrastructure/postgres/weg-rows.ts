@@ -1,4 +1,4 @@
-import { sql, type Transaction } from 'kysely';
+import { sql, type Transaction, type Selection } from 'kysely';
 import {
   meaFromColumns,
   type MembershipStatus,
@@ -31,19 +31,8 @@ export const WEG_COLUMNS = [
   'version',
 ] as const;
 
-export interface WegRow {
-  id: string;
-  mre_realm_id: string;
-  status: string;
-  display_name: string;
-  administrator_party_id: string | null;
-  financial_year_start_month: number;
-  notes: string | null;
-  voided_at: Date | null;
-  void_reason: string | null;
-  created_at: Date;
-  version: number;
-}
+/** The row as `WEG_COLUMNS` reads it; derived from the list, so the two cannot drift apart (#629, VC-X-145). */
+export type WegRow = Selection<Database, 'weg', (typeof WEG_COLUMNS)[number]>;
 
 /** Every column, the MEA as exact text and the dates as `YYYY-MM-DD`. */
 export const MEMBERSHIP_COLUMNS = [
@@ -64,23 +53,8 @@ export const MEMBERSHIP_COLUMNS = [
   'version',
 ] as const;
 
-export interface MembershipRow {
-  id: string;
-  mre_realm_id: string;
-  weg_id: string;
-  property_reference_id: string;
-  mea_numerator: string;
-  mea_denominator: string;
-  valid_from: string;
-  valid_until: string | null;
-  status: string;
-  voided_at: Date | null;
-  void_reason: string | null;
-  source_references: string[];
-  notes: string | null;
-  created_at: Date;
-  version: number;
-}
+/** The row as `MEMBERSHIP_COLUMNS` reads it; derived from the list, so the two cannot drift apart (#629, VC-X-145). */
+export type MembershipRow = Selection<Database, 'weg_membership', (typeof MEMBERSHIP_COLUMNS)[number]>;
 
 /** Thrown inside the transaction to roll back the key claim and every write together. */
 export class Rejected<T extends { readonly kind: string }> extends Error {
