@@ -15,8 +15,9 @@ import {
 } from '../application/index.js';
 import { Money, zod3 } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
-import { businessDate, definedOnly, optionalText, readId } from './acquisitions.js';
-import { jsonBody, money, NO_QUERY, PAGING, readBody, readIdempotencyKey, readIfMatch, readQuery, refuseQuery, sendValidationError } from './validation.js';
+import { businessDate, definedOnly, optionalText } from './acquisitions.js';
+import { readRouteInput } from './route-input.js';
+import { jsonBody, money, PAGING } from './validation.js';
 
 const positive = money.superRefine((m, ctx) => {
   if (m instanceof Money && !m.isPositive()) ctx.addIssue({ code: 'custom', params: { code: 'NOT_POSITIVE' } });
@@ -105,24 +106,16 @@ export function wegSpecialAssessmentRoutes(commands: WegSpecialAssessmentCommand
   const router = express.Router();
 
   router.post('/weg-memberships/:membershipId/special-assessments', jsonBody('64kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const membershipId = readId(req.params['membershipId'], 'membershipId', res);
-    if (membershipId === undefined) return;
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(createBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'membershipId', idempotency: true, bodySchema: createBody });
+    if (input === undefined) return;
+    const membershipId = input.id;
     commands
       .create({
         principal: principalOf(res),
         membershipId,
-        resolutionDate: parsed.data.resolutionDate,
-        ...contentOf(parsed.data),
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        resolutionDate: input.bodyData.resolutionDate,
+        ...contentOf(input.bodyData),
+        ...input.idempotency,
       })
       .then(({ assessment, replayed }) => {
         if (replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -132,11 +125,10 @@ export function wegSpecialAssessmentRoutes(commands: WegSpecialAssessmentCommand
   });
 
   router.get('/weg-memberships/:membershipId/special-assessments', (req, res, next) => {
-    const parsed = readQuery(listQuery, req);
-    const membershipId = readId(req.params['membershipId'], 'membershipId', res);
-    if (membershipId === undefined) return;
-    if (refuseQuery(res, parsed)) return;
-    const { page, pageSize, status, purpose, asOf } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: listQuery, id: 'membershipId' });
+    if (input === undefined) return;
+    const membershipId = input.id;
+    const { page, pageSize, status, purpose, asOf } = input.queryData;
     commands
       .list({
         principal: principalOf(res),
@@ -158,80 +150,55 @@ export function wegSpecialAssessmentRoutes(commands: WegSpecialAssessmentCommand
   });
 
   router.get('/weg-special-assessments/:assessmentId', (req, res, next) => {
-    const parsed = readQuery(asOfQuery, req);
-    const assessmentId = readId(req.params['assessmentId'], 'assessmentId', res);
-    if (assessmentId === undefined) return;
-    if (refuseQuery(res, parsed)) return;
+    const input = readRouteInput(req, res, { querySchema: asOfQuery, id: 'assessmentId' });
+    if (input === undefined) return;
+    const assessmentId = input.id;
     commands
-      .get({ principal: principalOf(res), assessmentId, ...(parsed.data.asOf === undefined ? {} : { asOf: parsed.data.asOf }) })
+      .get({ principal: principalOf(res), assessmentId, ...(input.queryData.asOf === undefined ? {} : { asOf: input.queryData.asOf }) })
       .then((assessment) => sendAssessment(res, assessment))
       .catch(next);
   });
 
   router.post('/weg-special-assessments/:assessmentId/amend', jsonBody('64kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const assessmentId = readId(req.params['assessmentId'], 'assessmentId', res);
-    if (assessmentId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(amendBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'assessmentId', ifMatch: true, bodySchema: amendBody });
+    if (input === undefined) return;
+    const assessmentId = input.id;
     commands
       .amend({
         principal: principalOf(res),
         assessmentId,
-        value: contentOf(parsed.data),
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        value: contentOf(input.bodyData),
+        ...input.expected,
       })
       .then(({ assessment }) => sendAssessment(res, assessment))
       .catch(next);
   });
 
   router.post('/weg-special-assessments/:assessmentId/void', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const assessmentId = readId(req.params['assessmentId'], 'assessmentId', res);
-    if (assessmentId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(voidBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'assessmentId', ifMatch: true, bodySchema: voidBody });
+    if (input === undefined) return;
+    const assessmentId = input.id;
     commands
       .void({
         principal: principalOf(res),
         assessmentId,
-        value: parsed.data.reason,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        value: input.bodyData.reason,
+        ...input.expected,
       })
       .then(({ assessment }) => sendAssessment(res, assessment))
       .catch(next);
   });
 
   router.put('/weg-special-assessments/:assessmentId/uses', jsonBody('64kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const assessmentId = readId(req.params['assessmentId'], 'assessmentId', res);
-    if (assessmentId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(usesBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'assessmentId', ifMatch: true, bodySchema: usesBody });
+    if (input === undefined) return;
+    const assessmentId = input.id;
     commands
       .replaceUses({
         principal: principalOf(res),
         assessmentId,
-        value: parsed.data.uses,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        value: input.bodyData.uses,
+        ...input.expected,
       })
       .then(({ assessment }) => sendAssessment(res, assessment))
       .catch(next);

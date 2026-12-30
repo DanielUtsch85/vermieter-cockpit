@@ -24,20 +24,9 @@ import {
   type WegMembership,
 } from '../application/index.js';
 import { principalOf } from './access-middleware.js';
-import { businessDate, definedOnly, optionalText, readId } from './acquisitions.js';
-import {
-  jsonBody,
-  NO_QUERY,
-  OPTIONAL_PAGING,
-  PAGING,
-  readBody,
-  readIdempotencyKey,
-  readIfMatch,
-  readQuery,
-  refuseQuery,
-  RESOURCE_ID,
-  sendValidationError,
-} from './validation.js';
+import { businessDate, definedOnly, optionalText } from './acquisitions.js';
+import { readRouteInput } from './route-input.js';
+import { jsonBody, OPTIONAL_PAGING, PAGING, RESOURCE_ID } from './validation.js';
 
 const uuid = zod3.transform(z.string().regex(RESOURCE_ID), (id) => id.toLowerCase());
 
@@ -167,16 +156,9 @@ export function wegRoutes(commands: WegCommands): Router {
   const router = express.Router();
 
   router.post('/wegs', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(wegBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { idempotency: true, bodySchema: wegBody });
+    if (input === undefined) return;
+    const body = input.bodyData;
     commands
       .createWeg({
         principal: principalOf(res),
@@ -185,7 +167,7 @@ export function wegRoutes(commands: WegCommands): Router {
         // The calendar year unless the WEG's Wirtschaftsjahr differs (data-model §27).
         financialYearStartMonth: body.financialYearStartMonth ?? 1,
         notes: body.notes ?? null,
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        ...input.idempotency,
       })
       .then(({ weg, replayed }) => {
         if (replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -195,9 +177,9 @@ export function wegRoutes(commands: WegCommands): Router {
   });
 
   router.get('/wegs', (req, res, next) => {
-    const parsed = readQuery(wegListQuery, req);
-    if (refuseQuery(res, parsed)) return;
-    const { page, pageSize, status, ...rest } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: wegListQuery });
+    if (input === undefined) return;
+    const { page, pageSize, status, ...rest } = input.queryData;
     commands
       .listWegs({ principal: principalOf(res), filter: definedOnly({ statuses: status, ...rest }), page: { page, pageSize } })
       .then((result) => res.json({ ...result, items: result.items.map(wegDto) }))
@@ -205,10 +187,9 @@ export function wegRoutes(commands: WegCommands): Router {
   });
 
   router.get('/wegs/:wegId', (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const wegId = readId(req.params['wegId'], 'wegId', res);
-    if (wegId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { id: 'wegId' });
+    if (input === undefined) return;
+    const wegId = input.id;
     commands
       .getWeg({ principal: principalOf(res), wegId })
       .then((weg) => sendWeg(res, weg))
@@ -216,18 +197,10 @@ export function wegRoutes(commands: WegCommands): Router {
   });
 
   router.post('/wegs/:wegId/amend', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const wegId = readId(req.params['wegId'], 'wegId', res);
-    if (wegId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(wegAmendBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { id: 'wegId', ifMatch: true, bodySchema: wegAmendBody });
+    if (input === undefined) return;
+    const wegId = input.id;
+    const body = input.bodyData;
     const changes: WegChanges = definedOnly({
       displayName: body.displayName,
       administratorPartyId: body.administratorPartyId,
@@ -235,47 +208,31 @@ export function wegRoutes(commands: WegCommands): Router {
       notes: body.notes,
     });
     commands
-      .amendWeg({ principal: principalOf(res), wegId, changes, ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }) })
+      .amendWeg({ principal: principalOf(res), wegId, changes, ...input.expected })
       .then(({ weg }) => sendWeg(res, weg))
       .catch(next);
   });
 
   router.post('/wegs/:wegId/void', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const wegId = readId(req.params['wegId'], 'wegId', res);
-    if (wegId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(voidBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'wegId', ifMatch: true, bodySchema: voidBody });
+    if (input === undefined) return;
+    const wegId = input.id;
     commands
       .voidWeg({
         principal: principalOf(res),
         wegId,
-        reason: parsed.data.reason,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        reason: input.bodyData.reason,
+        ...input.expected,
       })
       .then(({ weg }) => sendWeg(res, weg))
       .catch(next);
   });
 
   router.post('/wegs/:wegId/memberships', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const wegId = readId(req.params['wegId'], 'wegId', res);
-    if (wegId === undefined) return;
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(membershipBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { id: 'wegId', idempotency: true, bodySchema: membershipBody });
+    if (input === undefined) return;
+    const wegId = input.id;
+    const body = input.bodyData;
     commands
       .createMembership({
         principal: principalOf(res),
@@ -286,7 +243,7 @@ export function wegRoutes(commands: WegCommands): Router {
         validUntil: body.validUntil ?? null,
         sourceReferences: references(body.sourceReferences),
         notes: body.notes ?? null,
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        ...input.idempotency,
       })
       .then(({ membership, replayed }) => {
         if (replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -296,11 +253,10 @@ export function wegRoutes(commands: WegCommands): Router {
   });
 
   router.get('/wegs/:wegId/memberships', (req, res, next) => {
-    const parsed = readQuery(membershipListQuery, req);
-    const wegId = readId(req.params['wegId'], 'wegId', res);
-    if (wegId === undefined) return;
-    if (refuseQuery(res, parsed)) return;
-    const { page, pageSize, status, ...rest } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: membershipListQuery, id: 'wegId' });
+    if (input === undefined) return;
+    const wegId = input.id;
+    const { page, pageSize, status, ...rest } = input.queryData;
     commands
       .listMemberships({ principal: principalOf(res), wegId, filter: definedOnly({ statuses: status, ...rest }), page: { page, pageSize } })
       .then((result) => res.json({ ...result, items: result.items.map(membershipDto) }))
@@ -308,10 +264,9 @@ export function wegRoutes(commands: WegCommands): Router {
   });
 
   router.get('/weg-memberships/:membershipId', (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const membershipId = readId(req.params['membershipId'], 'membershipId', res);
-    if (membershipId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { id: 'membershipId' });
+    if (input === undefined) return;
+    const membershipId = input.id;
     commands
       .getMembership({ principal: principalOf(res), membershipId })
       .then((membership) => sendMembership(res, membership))
@@ -319,18 +274,10 @@ export function wegRoutes(commands: WegCommands): Router {
   });
 
   router.post('/weg-memberships/:membershipId/amend', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const membershipId = readId(req.params['membershipId'], 'membershipId', res);
-    if (membershipId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(membershipAmendBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
-    const body = parsed.data;
+    const input = readRouteInput(req, res, { id: 'membershipId', ifMatch: true, bodySchema: membershipAmendBody });
+    if (input === undefined) return;
+    const membershipId = input.id;
+    const body = input.bodyData;
     const changes: MembershipChanges = definedOnly({
       // `null` clears the list (§49.2).
       sourceReferences: body.sourceReferences === undefined ? undefined : references(body.sourceReferences),
@@ -341,64 +288,47 @@ export function wegRoutes(commands: WegCommands): Router {
         principal: principalOf(res),
         membershipId,
         changes,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        ...input.expected,
       })
       .then(({ membership }) => sendMembership(res, membership))
       .catch(next);
   });
 
   router.post('/weg-memberships/:membershipId/end', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const membershipId = readId(req.params['membershipId'], 'membershipId', res);
-    if (membershipId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(endBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'membershipId', ifMatch: true, bodySchema: endBody });
+    if (input === undefined) return;
+    const membershipId = input.id;
     commands
       .endMembership({
         principal: principalOf(res),
         membershipId,
-        validUntil: parsed.data.validUntil,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        validUntil: input.bodyData.validUntil,
+        ...input.expected,
       })
       .then(({ membership }) => sendMembership(res, membership))
       .catch(next);
   });
 
   router.post('/weg-memberships/:membershipId/void', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const membershipId = readId(req.params['membershipId'], 'membershipId', res);
-    if (membershipId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(voidBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'membershipId', ifMatch: true, bodySchema: voidBody });
+    if (input === undefined) return;
+    const membershipId = input.id;
     commands
       .voidMembership({
         principal: principalOf(res),
         membershipId,
-        reason: parsed.data.reason,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        reason: input.bodyData.reason,
+        ...input.expected,
       })
       .then(({ membership }) => sendMembership(res, membership))
       .catch(next);
   });
 
   router.get('/property-references/:propertyReferenceId/weg-memberships', (req, res, next) => {
-    const parsed = readQuery(unitQuery, req);
-    const propertyReferenceId = readId(req.params['propertyReferenceId'], 'propertyReferenceId', res);
-    if (propertyReferenceId === undefined) return;
-    if (refuseQuery(res, parsed)) return;
-    const { asOf, page, pageSize } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: unitQuery, id: 'propertyReferenceId' });
+    if (input === undefined) return;
+    const propertyReferenceId = input.id;
+    const { asOf, page, pageSize } = input.queryData;
     commands
       .readUnitMemberships(
         asOf === undefined

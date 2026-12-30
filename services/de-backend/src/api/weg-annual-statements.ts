@@ -23,21 +23,9 @@ import {
 } from '../application/index.js';
 import { Money, zod3 } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
-import { businessDate, definedOnly, optionalText, readId } from './acquisitions.js';
-import {
-  EMPTY_BODY,
-  jsonBody,
-  NO_QUERY,
-  PAGING,
-  readBody,
-  readIdempotencyKey,
-  readIfMatch,
-  readQuery,
-  refuseQuery,
-  RESOURCE_ID,
-  sendValidationError,
-  signedMoney,
-} from './validation.js';
+import { businessDate, definedOnly, optionalText } from './acquisitions.js';
+import { readRouteInput } from './route-input.js';
+import { EMPTY_BODY, jsonBody, PAGING, RESOURCE_ID, signedMoney } from './validation.js';
 
 const uuid = zod3.transform(z.string().regex(RESOURCE_ID), (id) => id.toLowerCase());
 
@@ -225,23 +213,15 @@ export function wegAnnualStatementRoutes(commands: WegAnnualStatementCommands): 
   const router = express.Router();
 
   router.post('/weg-memberships/:membershipId/annual-statements', jsonBody('256kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const membershipId = readId(req.params['membershipId'], 'membershipId', res);
-    if (membershipId === undefined) return;
-    const idempotency = readIdempotencyKey(req, res);
-    if (idempotency === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(statementBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'membershipId', idempotency: true, bodySchema: statementBody });
+    if (input === undefined) return;
+    const membershipId = input.id;
     commands
       .create({
         principal: principalOf(res),
         membershipId,
-        ...contentOf(parsed.data),
-        ...(idempotency.key === undefined ? {} : { idempotencyKey: idempotency.key }),
+        ...contentOf(input.bodyData),
+        ...input.idempotency,
       })
       .then(({ statement, replayed }) => {
         if (replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -251,11 +231,10 @@ export function wegAnnualStatementRoutes(commands: WegAnnualStatementCommands): 
   });
 
   router.get('/weg-memberships/:membershipId/annual-statements', (req, res, next) => {
-    const parsed = readQuery(listQuery, req);
-    const membershipId = readId(req.params['membershipId'], 'membershipId', res);
-    if (membershipId === undefined) return;
-    if (refuseQuery(res, parsed)) return;
-    const { page, pageSize, status, financialYear } = parsed.data;
+    const input = readRouteInput(req, res, { querySchema: listQuery, id: 'membershipId' });
+    if (input === undefined) return;
+    const membershipId = input.id;
+    const { page, pageSize, status, financialYear } = input.queryData;
     commands
       .list({ principal: principalOf(res), membershipId, filter: definedOnly({ statuses: status, financialYear }), page: { page, pageSize } })
       .then((result) =>
@@ -271,10 +250,9 @@ export function wegAnnualStatementRoutes(commands: WegAnnualStatementCommands): 
   });
 
   router.get('/weg-annual-statements/:statementId', (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const statementId = readId(req.params['statementId'], 'statementId', res);
-    if (statementId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { id: 'statementId' });
+    if (input === undefined) return;
+    const statementId = input.id;
     commands
       .get({ principal: principalOf(res), statementId })
       .then((statement) => sendStatement(res, statement))
@@ -282,74 +260,49 @@ export function wegAnnualStatementRoutes(commands: WegAnnualStatementCommands): 
   });
 
   router.put('/weg-annual-statements/:statementId', jsonBody('256kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const statementId = readId(req.params['statementId'], 'statementId', res);
-    if (statementId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(statementBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'statementId', ifMatch: true, bodySchema: statementBody });
+    if (input === undefined) return;
+    const statementId = input.id;
     commands
       .replace({
         principal: principalOf(res),
         statementId,
-        content: contentOf(parsed.data),
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        content: contentOf(input.bodyData),
+        ...input.expected,
       })
       .then(({ statement }) => sendStatement(res, statement))
       .catch(next);
   });
 
   router.post('/weg-annual-statements/:statementId/confirm', jsonBody('1kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const statementId = readId(req.params['statementId'], 'statementId', res);
-    if (statementId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(EMPTY_BODY, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'statementId', ifMatch: true, bodySchema: EMPTY_BODY });
+    if (input === undefined) return;
+    const statementId = input.id;
     commands
-      .confirm({ principal: principalOf(res), statementId, ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }) })
+      .confirm({ principal: principalOf(res), statementId, ...input.expected })
       .then(({ statement }) => sendStatement(res, statement))
       .catch(next);
   });
 
   router.post('/weg-annual-statements/:statementId/void', jsonBody('16kb'), (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const statementId = readId(req.params['statementId'], 'statementId', res);
-    if (statementId === undefined) return;
-    const ifMatch = readIfMatch(req, res);
-    if (ifMatch === undefined) return;
-    if (refuseQuery(res, query)) return;
-    const parsed = readBody(voidBody, req);
-    if (!parsed.ok) {
-      sendValidationError(res, parsed.errors);
-      return;
-    }
+    const input = readRouteInput(req, res, { id: 'statementId', ifMatch: true, bodySchema: voidBody });
+    if (input === undefined) return;
+    const statementId = input.id;
     commands
       .void({
         principal: principalOf(res),
         statementId,
-        reason: parsed.data.reason,
-        ...(ifMatch.versions === undefined ? {} : { expectedVersions: ifMatch.versions }),
+        reason: input.bodyData.reason,
+        ...input.expected,
       })
       .then(({ statement }) => sendStatement(res, statement))
       .catch(next);
   });
 
   router.get('/weg-annual-statements/:statementId/comparison', (req, res, next) => {
-    const query = readQuery(NO_QUERY, req);
-    const statementId = readId(req.params['statementId'], 'statementId', res);
-    if (statementId === undefined) return;
-    if (refuseQuery(res, query)) return;
+    const input = readRouteInput(req, res, { id: 'statementId' });
+    if (input === undefined) return;
+    const statementId = input.id;
     commands
       .comparison({ principal: principalOf(res), statementId })
       .then((comparison) => res.json(comparisonDto(comparison)))
@@ -357,12 +310,11 @@ export function wegAnnualStatementRoutes(commands: WegAnnualStatementCommands): 
   });
 
   router.get('/transactions/:transactionId/settlement-proposal', (req, res, next) => {
-    const parsed = readQuery(settlementQuery, req);
-    const transactionId = readId(req.params['transactionId'], 'transactionId', res);
-    if (transactionId === undefined) return;
-    if (refuseQuery(res, parsed)) return;
+    const input = readRouteInput(req, res, { querySchema: settlementQuery, id: 'transactionId' });
+    if (input === undefined) return;
+    const transactionId = input.id;
     commands
-      .settlementProposal({ principal: principalOf(res), transactionId, statementId: parsed.data.statementId })
+      .settlementProposal({ principal: principalOf(res), transactionId, statementId: input.queryData.statementId })
       .then((proposal) => res.json(settlementDto(proposal)))
       .catch(next);
   });
