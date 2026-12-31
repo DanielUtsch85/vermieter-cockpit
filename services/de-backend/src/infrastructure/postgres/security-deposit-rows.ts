@@ -1,4 +1,4 @@
-import { sql, type Transaction } from 'kysely';
+import { sql, type Selection, type Transaction } from 'kysely';
 import {
   cashKindOf,
   deriveFigures,
@@ -44,26 +44,8 @@ export const COLUMNS = [
   'version',
 ] as const;
 
-export interface DepositRow {
-  id: string;
-  mre_realm_id: string;
-  status: string;
-  mre_tenant_id: string;
-  expected_amount: string;
-  currency: string;
-  expected_amount_source: string;
-  holding_financial_account_id: string | null;
-  interest_bearing: boolean;
-  notes: string | null;
-  voided_at: Date | null;
-  void_reason: string | null;
-  closing_date: string | null;
-  closing_reason: string | null;
-  closing_note: string | null;
-  held_at_closing: string | null;
-  created_at: Date;
-  version: number;
-}
+/** The row as `COLUMNS` reads it; derived from the list, so the two cannot drift apart (#629, VC-X-145). */
+export type DepositRow = Selection<Database, 'security_deposit', (typeof COLUMNS)[number]>;
 
 /**
  * The deposits a split write names, locked `FOR UPDATE` in id order after the Transaction and its Loans (P5-D9), with
