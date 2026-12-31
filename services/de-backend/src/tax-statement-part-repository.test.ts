@@ -405,7 +405,20 @@ describe.skipIf(databaseUrl === undefined)('part changes of the allocation sets 
     expect(await rowsSnapshot(ctx.pool)).toEqual(acknowledged);
   });
 
-  it('the plans: the set records by audit_record_entity_idx and the Loans by loan_allocation_property_reference_idx, inside the view snapshot', async () => {
+  /** The tables of the two planned reads (VC-X-165: analysed before each `EXPLAIN`). */
+  const PLAN_TABLES = [
+    'audit_record',
+    'loan_allocation_set',
+    'loan_allocation',
+    'loan',
+    'transaction_split',
+    'ledger_transaction',
+    'financial_category',
+    'tax_classification',
+    'weg_annual_statement',
+  ] as const;
+
+  it('the plans: the set records by audit_record_entity_idx and the entries of the Loans by an index of 0026, inside the view snapshot', async () => {
     const { P1 } = await example();
     const sent: CompiledQuery[] = [];
     const logged = new Kysely<Database>({ dialect: new PostgresDialect({ pool: ctx.pool }), log: (e) => void (e.level === 'query' && sent.push(e.query)) });
@@ -415,6 +428,9 @@ describe.skipIf(databaseUrl === undefined)('part changes of the allocation sets 
       if (query === undefined) throw new Error('query not sent');
       const client = await ctx.pool.connect();
       try {
+        // VC-X-165: fresh statistics first, so the plan follows the example's data and not whether autovacuum has
+        // analysed these small tables yet (a run chose `loan_allocation_set_loan_idx` on stale estimates).
+        for (const table of PLAN_TABLES) await client.query(`ANALYZE ${table}`);
         await client.query('SET enable_seqscan = off');
         return JSON.stringify((await client.query(`EXPLAIN (FORMAT JSON) ${query.sql}`, [...query.parameters])).rows[0]['QUERY PLAN']);
       } finally {
@@ -423,6 +439,9 @@ describe.skipIf(databaseUrl === undefined)('part changes of the allocation sets 
       }
     };
     expect(await planOf((s, p) => s.includes('from "audit_record"') && p.includes('LoanAllocationSet'))).toContain('audit_record_entity_idx');
-    expect(await planOf((s, p) => s.includes('"las"."status" in') && p.includes('VOID'))).toContain('loan_allocation_property_reference_idx');
+    // VC-X-165: the entries by the PropertyReference (0026's loan_allocation_property_reference_idx) or, from the set
+    // side, by 0026's unique (set_id, property_reference_id): whichever the planner prices lower on so few rows, as
+    // tax-year-loan-interest-repository.test.ts and construction-period-repository.test.ts assert the same read.
+    expect(await planOf((s, p) => s.includes('"las"."status" in') && p.includes('VOID'))).toMatch(/"Index Name":"loan_allocation_property(_reference_idx)?"/);
   });
 });
