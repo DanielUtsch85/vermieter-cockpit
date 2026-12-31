@@ -50,7 +50,16 @@ describe.skipIf(databaseUrl === undefined)('a year leaves and reaches final agai
       const recordOf = async (entityId: string, action: string) =>
         (await api.ctx.pool.query(`SELECT id FROM audit_record WHERE entity_id = $1 AND action = $2`, [entityId, action])).rows[0].id as string;
       await stageAudit(api.ctx.pool, `UPDATE audit_record SET occurred_at = '2026-07-01T10:00:00Z' WHERE id = $1`, [await recordOf(termsId, 'CREATED')]);
-      await post(`/loans/${loanId}/allocations`, { validFrom: '2026-07-01', basis: 'MANUAL', allocations: [{ propertyReferenceId: pr, share: '1/1' }] });
+      const set = await post(`/loans/${loanId}/allocations`, {
+        validFrom: '2026-07-01',
+        basis: 'MANUAL',
+        allocations: [{ propertyReferenceId: pr, share: '1/1' }],
+      });
+      // The set's CREATED record is staged in 2026 as the terms' is: written at the real clock, it would be a part change
+      // made after 2026's end once the test runs after 31 December 2026 (Europe/Berlin), and 2026 would never be final.
+      await stageAudit(api.ctx.pool, `UPDATE audit_record SET occurred_at = '2026-07-01T10:00:00Z' WHERE id = $1`, [
+        await recordOf(set.allocationSetId as string, 'CREATED'),
+      ]);
       const account = await api.account();
       // Paid on 2027-01-04, due 2026-12-31: December's interest, in 2026 by the 10-day rule; classified by the user.
       const [interest] = await booked(account, 'OUTFLOW', '2027-01-04', [{ amount: eur('250.00'), financialCategoryCode: 'LOAN_INTEREST', loanId }]);
