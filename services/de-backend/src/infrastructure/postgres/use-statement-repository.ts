@@ -221,7 +221,7 @@ export async function statementsOf(
   by:
     | { readonly id: string }
     | { readonly propertyReferenceId: string; readonly year: number; readonly validOnly?: boolean }
-    // §58S's export (VC-X-134, decided 2027-01-01): every year and status, by year, creation, id.
+    // §58S's export (VC-X-134, decided 2026-12-31): every year and status, by year, creation, id.
     | { readonly propertyReferenceId: string; readonly allYears: true },
 ): Promise<UseStatement[]> {
   let query = trx.selectFrom('use_statement').select(STATEMENT_COLUMNS).where('mre_realm_id', '=', mreRealmId);
