@@ -64,3 +64,28 @@ export function neighbourYear(year: string, step: -1 | 1): string | undefined {
   const next = Number(year) + step;
   return next < 1000 || next > 9999 ? undefined : String(next);
 }
+
+/** A row of the plan's year: an entry of the plan, or a special repayment booked between the entries (VC-X-164 rule 2). */
+export type PlanRow<E, S> = { readonly kind: 'INSTALMENT'; readonly entry: E } | { readonly kind: 'SPECIAL_REPAYMENT'; readonly special: S };
+
+/**
+ * The rows of the tab „Plan“ in one year (VC-X-164 rule 2): the entries due in `year` and the special repayments booked
+ * in it, in the order the schedule answers them: by date, a special repayment on an entry's date after that entry. Only
+ * an order of what the backend sent; nothing is computed. Dates are compared as text (`YYYY-MM-DD`), never through `Date`.
+ */
+export function planRowsInYear<E extends { readonly paymentDate: string }, S extends { readonly bookingDate: string }>(
+  entries: readonly E[],
+  specials: readonly S[],
+  year: string,
+): readonly PlanRow<E, S>[] {
+  const shown = entriesInYear(entries, year);
+  const booked = specials.filter((special) => special.bookingDate.startsWith(`${year}-`));
+  const rows: PlanRow<E, S>[] = [];
+  let i = 0;
+  for (const entry of shown) {
+    for (; i < booked.length && (booked[i] as S).bookingDate < entry.paymentDate; i++) rows.push({ kind: 'SPECIAL_REPAYMENT', special: booked[i] as S });
+    rows.push({ kind: 'INSTALMENT', entry });
+  }
+  for (; i < booked.length; i++) rows.push({ kind: 'SPECIAL_REPAYMENT', special: booked[i] as S });
+  return rows;
+}

@@ -83,7 +83,7 @@ function reads(options: { readonly ownerships?: number } = {}) {
       loanIds: () => found(['l']),
       membershipIds: () => found(['m']),
       deposits: () => found({ attributed: ['d'], severalCandidates: [{ securityDepositId: 'd2', candidates: ['p', 'q'] }] }),
-      // §58ZA (VC-X-134, decided 2027-01-01): a VALID and a VOID use statement, each one record.
+      // §58ZA (VC-X-134, decided 2026-12-31): a VALID and a VOID use statement, each one record.
       useStatements: () =>
         found([
           { id: 'u1', status: 'VOID' },

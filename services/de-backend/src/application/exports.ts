@@ -138,7 +138,7 @@ export interface PropertyExport {
     readonly reason: 'SEVERAL_PROPERTY_REFERENCES';
     readonly candidates: readonly string[];
   }[];
-  /** §58ZA (VC-X-134, Entscheidung des Projektinhabers, 2027-01-01): the use statements, additively. */
+  /** §58ZA (VC-X-134, Entscheidung des Projektinhabers, 2026-12-31): the use statements, additively. */
   readonly useStatements: readonly UseStatement[];
   readonly parties: readonly Party[];
 }
@@ -220,7 +220,7 @@ export function exportProperty(deps: { readonly snapshots: PropertyExportSnapsho
         candidates: [...d.candidates],
       }));
 
-      // §58ZA (VC-X-134, decided 2027-01-01): every use statement of P, any year and status; they name no Party.
+      // §58ZA (VC-X-134, decided 2026-12-31): every use statement of P, any year and status; they name no Party.
       const useStatements = await reads.scope.useStatements(p, realm);
 
       // §19.1: every Party a `…PartyId` / `…PartyIds` field above names, once, by id.

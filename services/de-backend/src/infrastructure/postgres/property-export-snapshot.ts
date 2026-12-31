@@ -46,7 +46,7 @@ export class PropertyExportScope {
   constructor(private readonly trx: Transaction<Database>) {}
 
   /** Every Acquisition of P, `DRAFT`, `CONFIRMED` and `CANCELLED`: contract date, creation, id. */
-  /** §58ZA (VC-X-134, decided 2027-01-01): P's use statements of every year, `VOID` included, by year, creation, id. */
+  /** §58ZA (VC-X-134, decided 2026-12-31): P's use statements of every year, `VOID` included, by year, creation, id. */
   async useStatements(propertyReferenceId: string, mreRealmId: string): Promise<UseStatement[]> {
     return statementsOf(this.trx, mreRealmId, { propertyReferenceId, allYears: true });
   }

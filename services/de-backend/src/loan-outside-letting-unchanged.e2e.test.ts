@@ -416,7 +416,7 @@ describe.skipIf(databaseUrl === undefined)('existing allocation sets unchanged b
     const uses = { count: 0 };
     for (const [key, r] of Object.entries(reads))
       if (key.startsWith('view ')) reads[key] = { ...(r as { body: unknown }), body: withoutUse((r as { body: unknown }).body, uses) };
-    // §58ZA (VC-X-134, decided 2027-01-01): each property's file answers its two FULL_RENT statements in `useStatements`,
+    // §58ZA (VC-X-134, decided 2026-12-31): each property's file answers its two FULL_RENT statements in `useStatements`,
     // additively; checked and removed before the ids are named, as `use`.
     for (const [key, r] of Object.entries(reads)) {
       if (!key.startsWith('export ')) continue;

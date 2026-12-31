@@ -5,15 +5,33 @@
  * route the cockpit calls is missing, so a new backend state is checked (routes and DTOs, ui-guide.md §2) before the pin
  * moves. Moving the pin is a change of this file with that check, never a side effect.
  *
- * The pin is 967f21e, the backend commit of the use statements (VC-X-134 code PR 1; taxation.md §58ZA, decided
- * 2026-12-31), with the check of ui-guide.md §2: three routes more (196), `GET` and `POST
- * /property-references/{propertyReferenceId}/use-statements` and `POST /use-statements/{statementId}/void`, none called
- * by the cockpit (no cockpit code before the owner's go on the ui-guide pull request, §58ZA question 12). DTOs the
- * cockpit reads, additively: the tax-year view gains the block `use` (not read) and the year flags `USE_STATUS_MISSING`,
- * `USE_REDUCTION_NOT_APPLIED` (open), `USE_REDUCED_RENT`, `USE_VACANT` (shown by code with „Hinweis von DE“, rule 6's
- * fallback); the acknowledgements' `changeKind` gains `USE_STATEMENT_CREATED` and `USE_STATEMENT_VOIDED` (kept out of
- * `CHANGE_KINDS`, so the cockpit's list of known kinds stays as it is; their words come with code PR 2); `GET /tax-rules` lists `DE_REDUCED_RENT`. The inventory of main c19f695d is byte for byte
- * the one of 560164f. Commit of this pull request; it reaches `main` with the merge. Before it the pin was 560164f, the backend commit of the entry sheet per late §59I entry (VC-X-155; depreciation.md §59I
+ * The pin is fca065b, `main` after the merge of #760 (VC-X-134 code PR 1) onto #761 (VC-X-164 backend), with the check
+ * of ui-guide.md §2: the inventory is byte for byte the one of 967f21e (196 routes); the backend is the union of the
+ * two states checked below, so both checks hold together and no other DTO the cockpit reads changed. Before it, on
+ * `main`, the pin was 967f21e, the backend commit of the use statements (VC-X-134 code PR 1; taxation.md §58ZA,
+ * decided 2026-12-31), with the check of ui-guide.md §2: three routes more (196), `GET` and `POST
+ * /property-references/{propertyReferenceId}/use-statements` and `POST /use-statements/{statementId}/void`, none
+ * called by the cockpit (no cockpit code before the owner's go on the ui-guide pull request, §58ZA question 12). DTOs
+ * the cockpit reads, additively: the tax-year view gains the block `use` (not read) and the year flags
+ * `USE_STATUS_MISSING`, `USE_REDUCTION_NOT_APPLIED` (open), `USE_REDUCED_RENT`, `USE_VACANT` (shown by code with
+ * „Hinweis von DE“, rule 6's fallback); the acknowledgements' `changeKind` gains `USE_STATEMENT_CREATED` and
+ * `USE_STATEMENT_VOIDED` (kept out of `CHANGE_KINDS`, so the cockpit's list of known kinds stays as it is; their words
+ * come with code PR 2); `GET /tax-rules` lists `DE_REDUCED_RENT`. The inventory of main c19f695d is byte for byte the
+ * one of 560164f. On this pull request's branch the pin was 843b2cc, the backend commit of the special repayments
+ * (VC-X-164; api/financing.md §41, Amendment of 2026-12-31; on `main` since #761 was merged as a merge commit,
+ * fe4a7de, whose backend is the same), with the check of ui-guide.md §2: the inventory is byte for byte the one of
+ * 560164f (193 routes, no route added). Three DTOs the cockpit reads changed, additively: the schedule's `items` carry
+ * `kind` and interleave the rows of kind `SPECIAL_REPAYMENT` (the client keeps them apart, shown in „Plan“),
+ * `rebasedOn` gains `kind`; the payments gain `transactions` and `byKind`, each item and `outsideLetting`
+ * `specialRepayment` (shown in „Zahlungen“); the remaining debt gains `specialRepaymentsToDate` (shown in
+ * „Überblick“). `git log 560164f..843b2cc` over services/de-backend/src/api names besides it: #627's refactorings of
+ * the routes' preamble (no answer changed), VC-X-154's required `switchYearForecast` of an AfA release confirmation
+ * and VC-X-160's declared AfA (AfA routes, not called by the cockpit), and VC-X-156's part before the transfer: a tax
+ * classification's `treatmentParts` and a tax-year item's `treatmentPart` may carry `kind` and `category`, a refusal
+ * `beforeTransfer`, and a tax-year item the flags `BEFORE_TRANSFER_PART_OPEN` and `BEFORE_TRANSFER_PART_CLASSIFIED`
+ * (the cockpit reads `treatmentParts` only for being set, and shows a flag without a German text with its code, §7.4).
+ * Before both the pin was 560164f, the backend commit of the entry sheet per late §59I entry (VC-X-155;
+ * depreciation.md §59I
  * amendment, decided 2026-12-29), with the check of ui-guide.md §2: one route more, `GET
  * /depreciation-assets/{assetId}/shorter-life-entries/{acquisitionId}/entry-sheet.md` (192 → 193), not called by the
  * cockpit (no AfA UI code); the schedule's block `shorterUsefulLifeRelease` gains `entrySheet` (the cockpit does not
@@ -86,7 +104,7 @@
  * route more, `GET /rent-reconciliations/tenants/{mreTenantId}/history`, with its DTO `TenantHistoryDto`, 179 routes).
  */
 export const BACKEND_PIN = {
-  commit: '967f21ed492c59015f1ea806e99c47c63c0d791c',
+  commit: 'fca065bf904cbef0272a2c211f3b3fddd55e5904',
   /** `Routes: 196.` in the inventory. */
   routes: 196,
   /** SHA-256 of `docs/development/api-inventory.md` at the pinned commit. */

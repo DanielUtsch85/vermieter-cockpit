@@ -117,7 +117,7 @@ function actualAfter(loan: Pick<Loan, 'principalOriginal'>, splits: readonly Cou
 }
 
 /**
- * VC-X-164 question 12 (Entscheidung des Projektinhabers, 2027-01-01): the day a booked payment takes effect in the plan,
+ * VC-X-164 question 12 (Entscheidung des Projektinhabers, 2026-12-31): the day a booked payment takes effect in the plan,
  * a special repayment's value date (without one its booking date, question 11), a regular debit's booking date.
  */
 const effectiveDate = (payment: BookedPayment): BusinessDate => (payment.regular ? payment.bookingDate : (payment.valueDate ?? payment.bookingDate));

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { LOAN, paymentProposal } from './fixtures.test-support';
-import { draftFromLoanProposal, entryText, proposalFlagText, purposeFormatText, sourceText } from './payment-proposal';
+import {
+  draftAsSpecialRepayment,
+  draftFromLoanProposal,
+  entryText,
+  proposalFlagText,
+  purposeFormatText,
+  sourceText,
+  specialRepaymentQuestion,
+} from './payment-proposal';
 
 /** Finanzierung F3 (Issue #409; api-design.md §41.5): the payment proposal as draft rows and as German text. Synthetic data. */
 
@@ -62,5 +70,34 @@ describe('the source, the entry and the flags in German (§7.4: an unknown code 
       text: 'Hinweis des Servers ohne deutsche Beschreibung (constructor).',
       known: false,
     });
+  });
+});
+
+describe('VC-X-164: „Als Sondertilgung buchen“ and the difference above the rate (question 9, ui-guide.md §6.8)', () => {
+  it('a difference above the plan is #410’s text, with the amount; below the plan stays as it was', () => {
+    const over = { code: 'AMOUNT_DIFFERS_FROM_SCHEDULE', details: { difference: EUR('100.00') } };
+    expect(proposalFlagText(over, EUR('1000.00'))).toEqual({
+      text: `100,00${NBSP}€ über der Rate, geht in die Tilgung (Sondertilgung in der Rate).`,
+      known: true,
+    });
+    const under = { code: 'AMOUNT_DIFFERS_FROM_SCHEDULE', details: { difference: EUR('-100.00') } };
+    expect(proposalFlagText(under, EUR('1000.00')).text).toContain('unter der Rate laut Plan');
+  });
+
+  it('the draft: the whole amount as one LOAN_PRINCIPAL split of the chosen Loan; no Loan or an unreadable amount gives none', () => {
+    expect(
+      draftAsSpecialRepayment(LOAN, EUR('5000.00'), newKey)?.map((row) => [row.financialCategoryCode, row.amount, row.reference, row.description]),
+    ).toEqual([['LOAN_PRINCIPAL', '5000,00', { kind: 'loan', loanId: LOAN }, '']]);
+    expect(draftAsSpecialRepayment('', EUR('5000.00'), newKey)).toBeUndefined();
+    expect(draftAsSpecialRepayment(LOAN, EUR('fünf'), newKey)).toBeUndefined();
+  });
+
+  it('the Rückfrage verbatim, from the value date; without one from the booking date (question 11)', () => {
+    expect(specialRepaymentQuestion({ amount: EUR('5000.00'), valueDate: '2027-02-15', bookingDate: '2027-02-16' })).toBe(
+      `Die Restschuld sinkt um 5.000,00${NBSP}€ ab dem 15.02.2027; der Tilgungsplan wird ab diesem Tag neu gerechnet.`,
+    );
+    expect(specialRepaymentQuestion({ amount: EUR('5000.00'), valueDate: null, bookingDate: '2027-02-16' })).toBe(
+      `Die Restschuld sinkt um 5.000,00${NBSP}€ ab dem 16.02.2027; der Tilgungsplan wird ab diesem Tag neu gerechnet.`,
+    );
   });
 });

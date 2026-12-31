@@ -466,6 +466,7 @@ function PaymentsPart(props: LoanPageProps & { readonly read: LoanRead }) {
       yearHref={yearHref}
       onChoose={(next) => navigate(yearHref(next))}
       allocationHref={loanPath(props.realmId, props.loanId, 'zuordnung')}
+      transactionHref={(id) => transactionPath(props.realmId, id)}
       onRetry={() => {
         if (payments.isError) void payments.refetch();
         if (perProperty.isError) void perProperty.refetch();

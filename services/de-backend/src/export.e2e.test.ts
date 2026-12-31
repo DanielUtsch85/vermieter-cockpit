@@ -170,7 +170,7 @@ describe.skipIf(databaseUrl === undefined)('the property export end to end (VC-X
     id['bProperty'] = bp[0].id as string;
     id['bParty'] = (await json<{ partyId: string }>(await call(REALM_B, 'POST', '/parties', { partyType: 'PERSON', displayName: 'Bea B' }), 201)).partyId;
 
-    // §58ZA (VC-X-134, Entscheidung des Projektinhabers, 2027-01-01): P's use statements of 2027, one voided and the VALID
+    // §58ZA (VC-X-134, Entscheidung des Projektinhabers, 2026-12-31): P's use statements of 2027, one voided and the VALID
     // one with a reduced rent; one of 2026; Realm B's statement on its own property must not reach A's files.
     const statement = async (realm: string, pr: string, body: unknown) =>
       (await json<{ statementId: string }>(await call(realm, 'POST', `/property-references/${pr}/use-statements`, body), 201)).statementId;
@@ -272,7 +272,7 @@ describe.skipIf(databaseUrl === undefined)('the property export end to end (VC-X
     ]);
     expect(JSON.stringify(doc)).not.toContain(id['none']);
 
-    // §58ZA (VC-X-134, decided 2027-01-01): every use statement of P, `VOID` included, by year, creation, id; each the
+    // §58ZA (VC-X-134, decided 2026-12-31): every use statement of P, `VOID` included, by year, creation, id; each the
     // list route's element; additive, `exportFormatVersion` stays 1.
     const uses = doc['useStatements'] as { statementId: string; status: string }[];
     expect(uses.map((u) => [u.statementId, u.status])).toEqual([

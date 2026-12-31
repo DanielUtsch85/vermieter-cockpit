@@ -104,7 +104,7 @@ export function propertyExportDto(doc: PropertyExport) {
       reason: d.reason,
       candidates: [...d.candidates],
     })),
-    // §58ZA (VC-X-134, Entscheidung des Projektinhabers, 2027-01-01): additively, the statement route's DTO.
+    // §58ZA (VC-X-134, Entscheidung des Projektinhabers, 2026-12-31): additively, the statement route's DTO.
     useStatements: doc.useStatements.map(useStatementDto),
     parties: doc.parties.map(partyDto),
   };

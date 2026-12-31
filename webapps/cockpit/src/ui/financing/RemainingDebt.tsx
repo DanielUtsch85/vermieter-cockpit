@@ -105,6 +105,10 @@ function DebtFigures(props: Parameters<typeof RemainingDebtSection>[0] & { reado
           <MoneyText money={d.principalOriginal} />
           {', getilgt bis zum Stichtag '}
           <MoneyText money={d.principalPaid} />
+          <span className="block">
+            {`davon Sondertilgungen bis ${day(d.asOf)}: `}
+            <MoneyText money={d.specialRepaymentsToDate} />
+          </span>
         </DataRow>
         <DataRow label="Restschuld (Plan)">
           <Planned money={d.planned} why={noPlan} />
@@ -128,7 +132,7 @@ function DebtFigures(props: Parameters<typeof RemainingDebtSection>[0] & { reado
             <span className="text-muted">Bis zum Stichtag keine gebuchte Zahlung</span>
           ) : (
             <>
-              {`Zahlung vom ${day(d.rebasedOn.bookingDate)}, danach Ist-Restschuld `}
+              {`${d.rebasedOn.kind === 'SPECIAL_REPAYMENT' ? 'Sondertilgung' : 'Zahlung'} vom ${day(d.rebasedOn.bookingDate)}, danach Ist-Restschuld `}
               <MoneyText money={d.rebasedOn.actualBalance} /> <Link href={props.transactionHref(d.rebasedOn.transactionId)}>Buchung öffnen</Link>
             </>
           )}

@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
-import type { LoanScheduleDto, LoanScheduleEntryDto } from '../../api/loan-figures';
+import type { LoanScheduleDto, LoanScheduleEntryDto, LoanScheduleSpecialRepaymentDto } from '../../api/loan-figures';
 import { formatBusinessDate } from '../../format/dates';
 import { DateText, MoneyText } from '../format';
 import { Link } from '../Link';
 import type { Loadable } from '../RealmChoice';
 import { LoadingState, Notice, ReadProblem } from '../states';
-import { entriesInYear, neighbourYear } from '../../financing/figure-params';
+import { entriesInYear, neighbourYear, planRowsInYear } from '../../financing/figure-params';
 import { entryText } from '../../financing/payment-proposal';
-import { endReasonText, PLAN_SOURCE } from './figure-labels';
+import { endReasonText, paymentKindText, PLAN_SOURCE } from './figure-labels';
 import { amountCellClass, FigureCell, FigureTable, figureRowClass, FlagList, SourceNote, YearChoice } from './figure-parts';
 import { DataRow } from '../forms/form-parts';
 
@@ -78,8 +78,8 @@ export function PlanTab(props: {
         <SourceNote>{PLAN_SOURCE}</SourceNote>
       </div>
       <p className="text-muted">
-        Ein Plan aus den gültigen Konditionen, kein Bankauszug: die Zinsen gelten je volles Zahlungsintervall, die Bank kann um Cent abweichen. Maßgeblich sind
-        die bestätigten Buchungen.
+        Ein Plan aus den gültigen Konditionen, kein Bankauszug: die Zinsen gelten je volles Zahlungsintervall, im Intervall einer Sondertilgung taggenau ab
+        ihrer Wertstellung (30/360); die Bank kann um Cent abweichen. Maßgeblich sind die bestätigten Buchungen.
       </p>
       {schedule.status === 'pending' ? (
         <LoadingState label="Plan wird geladen …" />
@@ -124,7 +124,7 @@ function PlanView(props: Parameters<typeof PlanTab>[0] & { readonly plan: LoanSc
           ) : (
             <div className="flex flex-col gap-2">
               <p>
-                {`Seit der Zahlung vom ${day(rebasedOn.bookingDate)} rechnet der Plan ${rebasedOn.entryNumber === 0 ? 'ab dem ersten Eintrag' : `nach Eintrag ${rebasedOn.entryNumber}`} von der tatsächlichen Restschuld `}
+                {`Seit der ${rebasedOn.kind === 'SPECIAL_REPAYMENT' ? 'Sondertilgung' : 'Zahlung'} vom ${day(rebasedOn.bookingDate)} rechnet der Plan ${rebasedOn.entryNumber === 0 ? 'ab dem ersten Eintrag' : `nach Eintrag ${rebasedOn.entryNumber}`} von der tatsächlichen Restschuld `}
                 <MoneyText money={rebasedOn.actualBalance} />
                 {' aus. '}
                 <Link href={transactionHref(rebasedOn.transactionId)}>Buchung öffnen</Link>
@@ -138,7 +138,7 @@ function PlanView(props: Parameters<typeof PlanTab>[0] & { readonly plan: LoanSc
         <p>
           Ohne gültige Konditionen gibt es keine Planeinträge. <Link href={termsHref}>Konditionen erfassen</Link>
         </p>
-      ) : plan.items.length === 0 ? (
+      ) : plan.items.length === 0 && plan.specialRepayments.length === 0 ? (
         <p className="text-muted">Der Plan hat keine Zahlungen.</p>
       ) : (
         <YearEntries {...props} />
@@ -155,6 +155,8 @@ function PlanView(props: Parameters<typeof PlanTab>[0] & { readonly plan: LoanSc
 function YearEntries(props: Parameters<typeof PlanView>[0]) {
   const { plan, year } = props;
   const entries = entriesInYear(plan.items, year);
+  const rows = planRowsInYear(plan.items, plan.specialRepayments, year);
+  const specials = rows.length - entries.length;
   // A link „Eintrag 10“ lands here with `#eintrag-10`: the entry is brought into view and focused once its year is shown.
   const shown = entries.map((entry) => entry.number).join(',');
   useEffect(() => {
@@ -186,7 +188,7 @@ function YearEntries(props: Parameters<typeof PlanView>[0]) {
         onChoose={props.onChoose}
         hint="Ein Kalenderjahr, vierstellig; gezeigt werden die Planeinträge dieses Jahres."
       />
-      {entries.length === 0 ? (
+      {rows.length === 0 ? (
         <p>
           {`Im Jahr ${year} ist keine Zahlung geplant; der Plan läuft vom ${first === null ? 'unbekannt' : day(first)} bis zum ${last === null ? 'unbekannt' : day(last)}.`}
           {first !== null && first.slice(0, 4) !== year && (
@@ -199,12 +201,16 @@ function YearEntries(props: Parameters<typeof PlanView>[0]) {
       ) : (
         <div className="rounded-card border border-border p-4 lg:p-0">
           <FigureTable
-            caption={`Planeinträge ${year}, ${entries.length} ${entries.length === 1 ? 'Zahlung' : 'Zahlungen'}`}
+            caption={`Planeinträge ${year}, ${entries.length} ${entries.length === 1 ? 'Zahlung' : 'Zahlungen'}${specials === 0 ? '' : `, ${specials} ${specials === 1 ? 'Sondertilgung' : 'Sondertilgungen'}`}`}
             heads={['Nr. und Zahlungstag', 'Restschuld vorher', 'Zinsen', 'Tilgung', 'Rate', 'Restschuld danach']}
           >
-            {entries.map((entry) => (
-              <Entry key={entry.number} entry={entry} transactionHref={props.transactionHref} />
-            ))}
+            {rows.map((row) =>
+              row.kind === 'INSTALMENT' ? (
+                <Entry key={row.entry.number} entry={row.entry} transactionHref={props.transactionHref} />
+              ) : (
+                <SpecialRepayment key={row.special.transactionId} special={row.special} transactionHref={props.transactionHref} />
+              ),
+            )}
           </FigureTable>
         </div>
       )}
@@ -259,6 +265,54 @@ function Entry({ entry: e, transactionHref }: { readonly entry: LoanScheduleEntr
           </td>
         </tr>
       )}
+    </>
+  );
+}
+
+/**
+ * A special repayment between the entries (VC-X-164 rule 2; ui-guide.md §6.8 „Sondertilgung“): not numbered, its amount
+ * as principal and the actual remaining debt after it, the booking as a link, and every flag of the row in full,
+ * among them the hint „Zinswirkung nach Wertstellung …“ (Entscheidung des Projektinhabers, 2026-12-31, question 1).
+ */
+function SpecialRepayment({
+  special: s,
+  transactionHref,
+}: {
+  readonly special: LoanScheduleSpecialRepaymentDto;
+  readonly transactionHref: (id: string) => string;
+}) {
+  const none = <span className="text-muted">–</span>;
+  return (
+    <>
+      <tr className={figureRowClass}>
+        <FigureCell label="Nr. und Zahlungstag">
+          {`${paymentKindText(s.kind)} · ${day(s.bookingDate)}`}
+          {s.valueDate !== null && s.valueDate !== s.bookingDate && <span className="block text-label text-muted">{`Wertstellung ${day(s.valueDate)}`}</span>}
+        </FigureCell>
+        <FigureCell label="Restschuld vorher" className={amountCellClass}>
+          {none}
+        </FigureCell>
+        <FigureCell label="Zinsen" className={amountCellClass}>
+          {none}
+        </FigureCell>
+        <FigureCell label="Tilgung" className={amountCellClass}>
+          <MoneyText money={s.amount} />
+        </FigureCell>
+        <FigureCell label="Rate" className={amountCellClass}>
+          {none}
+        </FigureCell>
+        <FigureCell label="Restschuld danach" className={amountCellClass}>
+          <MoneyText money={s.balanceAfter} />
+        </FigureCell>
+      </tr>
+      <tr className="max-lg:block">
+        <td colSpan={6} className="p-2 max-lg:block max-lg:px-0">
+          <div className="flex flex-col gap-1">
+            <Link href={transactionHref(s.transactionId)}>Buchung öffnen</Link>
+            <FlagList flags={s.flags} label={`Hinweise zur Sondertilgung vom ${day(s.bookingDate)}`} transactionHref={transactionHref} />
+          </div>
+        </td>
+      </tr>
     </>
   );
 }
