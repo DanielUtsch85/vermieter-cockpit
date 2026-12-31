@@ -26,7 +26,7 @@
 
 **Stand 28.12.2026:** Die offenen AfA-Punkte der §§ 4 und 5 und zwei Prüfvermerke aus `api/financing.md` §58V und §59A gingen als Fragenkatalog vom 28.12.2026 ([`beratungsfragen-afa-2026-12-28.md`](beratungsfragen-afa-2026-12-28.md), H1–H8) an die Beratung: **H1 bis H5 sind offene Nachfragen zu § 4, H6 zu § 5**; H7 und H8 haben je einen neuen Abschnitt (§§ 16 und 17). Die Antworten, eine Steuerrecherche zu 28 Teilfragen, hat die Kanzlei mündlich geprüft und für richtig befunden, zur Ausgangsfassung mit Prüfsumme `946b0d5e…fb28`, laut Projektinhaber am 28.12.2026, einschließlich der Einzelfallvorbehalte; abgelegt ist die Fassung mit Prüfvermerk (`e3328542…1757`). Dokument und Abgleich: [`steuerrecherche-2026-12-28-abgleich.md`](steuerrecherche-2026-12-28-abgleich.md). Die Antworten stehen je Abschnitt unten. **Seit dem 28.12.2026 braucht die Bestätigung je §59I-Eintrag bei der Freigabe von Stufe 3 eine schriftliche Erklärung der Kanzlei (E-Mail genügt)**; die mündliche Form zum Dokument mit Prüfsumme bleibt für Recherchedokumente. § 5 bleibt offen (H6 ist Einzelfall).
 
-**Stand 31.12.2026:** Abschnitt 18 neu (Nutzung je Objekt und Jahr, § 21 Abs. 2 EStG; [`api/taxation.md` §58ZA](../architecture/api/taxation.md#58za-the-use-of-a-property-per-year-reduced-rent-own-use-and-vacancy--21-abs-2-estg-vc-x-134-specified-a-migration-at-implementation), VC-X-134; Entscheidung des Projektinhabers, 2026-12-31, Punkt 1 (f): „Die Steuerfragen gehen in beratungsfragen.md als neuer Punkt; die Recherche vom 27.12. (G5) ist Grundlage, keine Bestätigung.“).
+**Stand 31.12.2026:** Abschnitt 18 neu (Nutzung je Objekt und Jahr, § 21 Abs. 2 EStG; [`api/taxation.md` §58ZA](../architecture/api/taxation.md#58za-the-use-of-a-property-per-year-reduced-rent-own-use-and-vacancy--21-abs-2-estg-vc-x-134-decided-a-migration-at-implementation), VC-X-134; Entscheidung des Projektinhabers, 2026-12-31, Punkt 1 (f): „Die Steuerfragen gehen in beratungsfragen.md als neuer Punkt; die Recherche vom 27.12. (G5) ist Grundlage, keine Bestätigung.“).
 
 **Stand 15.12.2026:** Eine Steuerrecherche beantwortet dieselben elf Fragen (R-A1 bis R-D1); der Projektinhaber hat sie am 15.12.2026 übergeben („Bitte als Antworten auf die Steuerfragen einloggen!“). Die Notiz mit Wortlaut und Abgleich gegen DE ist [`steuerrecherche-2026-12-15.md`](steuerrecherche-2026-12-15.md). Je Abschnitt steht die Antwort unten als „Antwort (Recherche 15.12.2026)“. Der Projektinhaber hat sie am 15.12.2026 eingeordnet: „Recherche, keine Fachbestätigung“ (kein Live-Abgleich der amtlichen Texte; sie zitiert bei B1 noch BMF 20.10.2017 und kennt das Schreiben vom 26.01.2026 nicht). Sie bestätigt nichts im Sinne der Prüfliste oder des Freigabeprotokolls. Seine Entscheidungen vom 15.12.2026 zu P1, P5 bis P8 und §59G Frage 2 stehen in der Notiz, Abschnitt 3. Was sie offenlässt, bleibt als Frage an die Kanzlei stehen.
 
@@ -341,7 +341,7 @@
 
 **Beantwortet (27.12.2026); Umsetzung VC-X-134 (P2, eigener Spec-PR).** Eine neue Entscheidung ist damit nicht verbunden; bis dahin bleibt es beim Satz im Cockpit.
 
-**Stand 31.12.2026:** Die Spec ist [`api/taxation.md` §58ZA](../architecture/api/taxation.md#58za-the-use-of-a-property-per-year-reduced-rent-own-use-and-vacancy--21-abs-2-estg-vc-x-134-specified-a-migration-at-implementation) (VC-X-134, offene Fragen beim Projektinhaber). Die Antwort oben ist ihre Grundlage, keine Bestätigung ihrer Rechenregel (Entscheidung des Projektinhabers, 2026-12-31, Punkt 1 (f)); die Fragen zur Rechenregel stehen in § 18.
+**Stand 31.12.2026:** Die Spec ist [`api/taxation.md` §58ZA](../architecture/api/taxation.md#58za-the-use-of-a-property-per-year-reduced-rent-own-use-and-vacancy--21-abs-2-estg-vc-x-134-decided-a-migration-at-implementation) (VC-X-134, entschieden am 31.12.2026). Die Antwort oben ist ihre Grundlage, keine Bestätigung ihrer Rechenregel (Entscheidung des Projektinhabers, 2026-12-31, Punkt 1 (f)); die Fragen zur Rechenregel stehen in § 18.
 
 ---
 
@@ -401,7 +401,7 @@
 
 ---
 
-## 18. Nutzung je Objekt und Jahr: verbilligte Vermietung, Selbstnutzung, Leerstand (§ 21 Abs. 2 EStG; [`api/taxation.md` §58ZA](../architecture/api/taxation.md#58za-the-use-of-a-property-per-year-reduced-rent-own-use-and-vacancy--21-abs-2-estg-vc-x-134-specified-a-migration-at-implementation), VC-X-134)
+## 18. Nutzung je Objekt und Jahr: verbilligte Vermietung, Selbstnutzung, Leerstand (§ 21 Abs. 2 EStG; [`api/taxation.md` §58ZA](../architecture/api/taxation.md#58za-the-use-of-a-property-per-year-reduced-rent-own-use-and-vacancy--21-abs-2-estg-vc-x-134-decided-a-migration-at-implementation), VC-X-134)
 
 **Frage** (erfundene Werte): Der Nutzer gibt je Objekt und Jahr Zeiträume an: voll vermietet, verbilligt vermietet (vereinbarte und ortsübliche Warmmiete mit Beleg, auf Wunsch eine selbst bestätigte Totalüberschussprognose), selbstgenutzt oder unentgeltlich überlassen, leer stehend. DE rechnet das Entgeltverhältnis und kürzt die Werbungskosten einschließlich AfA und Schuldzinsen nach den Stufen ab 2021 (unter 50 % anteilig; 50 % bis unter 66 % mit positiver Prognose voll, sonst anteilig; ab 66 % voll; selbstgenutzt kein Abzug). Beispiel: Das Objekt wird vom 01.01. bis 30.06. selbst genutzt und vom 01.07. bis 31.12. für 700 € warm vermietet, ortsüblich 1.200 € warm, ohne Prognose; Werbungskosten 12.800 €.
 (a) Trägt eine Aufteilung jeder Werbungskostenzeile, der AfA und der Schuldzinsen nach Tagen über die Zeiträume des Jahres, oder ist jede Ausgabe ihrem Zeitraum nach Zahlungs- oder Verursachungstag zuzuordnen? (Im Beispiel nach Tagen: 181 Tage ohne Abzug, 184 Tage zu 7/12, abziehbar 12.800 € × 184/365 × 7/12 = 3.764,02 €.)
@@ -411,7 +411,7 @@
 (e) Jahre vor 2021: Reicht es, dass DE dort nicht kürzt und das Jahr offen lässt?
 (f) Rundung: Genügt eine Rundung auf den Cent je Zeile am Ende der Rechnung?
 
-**Stand der Spezifikation:** [`api/taxation.md` §58ZA](../architecture/api/taxation.md#58za-the-use-of-a-property-per-year-reduced-rent-own-use-and-vacancy--21-abs-2-estg-vc-x-134-specified-a-migration-at-implementation) (VC-X-134), offene Fragen beim Projektinhaber. Die Steuerrecherche vom 27.12.2026 (S-G5, § 13) ist Grundlage, keine Bestätigung (Entscheidung des Projektinhabers, 2026-12-31, Punkt 1 (f)).
+**Stand der Spezifikation:** [`api/taxation.md` §58ZA](../architecture/api/taxation.md#58za-the-use-of-a-property-per-year-reduced-rent-own-use-and-vacancy--21-abs-2-estg-vc-x-134-decided-a-migration-at-implementation) (VC-X-134), entschieden (Entscheidung des Projektinhabers, 2026-12-31). Die Fragen (a) bis (f) gehen an die Kanzlei, (c) vor der Freigabe der Regel; die Bestätigung der Rechenregel schriftlich (E-Mail genügt) zum Dokument mit Prüfsumme. Die Steuerrecherche vom 27.12.2026 (S-G5, § 13) ist Grundlage, keine Bestätigung (Entscheidung des Projektinhabers, 2026-12-31, Punkt 1 (f)).
 
 **Was die Software tut:** Sie zieht die Werbungskosten voll ab (§ 13). Nach der Spec bleibt jedes Jahr ohne Angabe vorläufig, und die Kürzung wird erst nach Bestätigung dieser Rechenregel durch die Kanzlei und der Freigabe durch den Projektinhaber gerechnet; bis dahin zeigt DE Status und Verhältnis.
 

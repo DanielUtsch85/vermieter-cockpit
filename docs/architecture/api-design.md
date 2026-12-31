@@ -2021,9 +2021,9 @@ All 24 red. M1's lint red is ESLint's `no-restricted-syntax` on `req.body`; M23 
 
 **§58Y. Three Informative Hints from the Tax Research of 2026-12-13 (VC-X-99 P1, P4, P9, implemented: no migration)** – moved to [`api/taxation.md`](api/taxation.md#58y-three-informative-hints-from-the-tax-research-of-2026-12-13-vc-x-99-p1-p4-p9-implemented-no-migration).
 
-<a id="58za-the-use-of-a-property-per-year-reduced-rent-own-use-and-vacancy--21-abs-2-estg-vc-x-134-specified-a-migration-at-implementation"></a>
+<a id="58za-the-use-of-a-property-per-year-reduced-rent-own-use-and-vacancy--21-abs-2-estg-vc-x-134-decided-a-migration-at-implementation"></a>
 
-**§58ZA. The Use of a Property per Year: Reduced Rent, Own Use and Vacancy (§ 21 Abs. 2 EStG; VC-X-134, specified: a migration at implementation)** – in [`api/taxation.md`](api/taxation.md#58za-the-use-of-a-property-per-year-reduced-rent-own-use-and-vacancy--21-abs-2-estg-vc-x-134-specified-a-migration-at-implementation).
+**§58ZA. The Use of a Property per Year: Reduced Rent, Own Use and Vacancy (§ 21 Abs. 2 EStG; VC-X-134, decided: a migration at implementation)** – in [`api/taxation.md`](api/taxation.md#58za-the-use-of-a-property-per-year-reduced-rent-own-use-and-vacancy--21-abs-2-estg-vc-x-134-decided-a-migration-at-implementation).
 
 <a id="59-depreciation-asset-api-vc-8-01-implemented-migration-0049"></a>
 

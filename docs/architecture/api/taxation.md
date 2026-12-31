@@ -22,7 +22,7 @@ Part of the API design, split out of [`api-design.md`](../api-design.md) (Etappe
 | [§58L](#58l-loan-interest-by-periods-of-use-not-by-the-booking-date-vc-x-40-implemented-migration-0069) | Loan Interest by Periods of Use, Not by the Booking Date (VC-X-40, implemented: migration 0069) |
 | [§58M](#58m-maintenance-paid-from-the-hausgeld-in-the-anschaffungsnahe-check-vc-x-27-implemented-migration-0068-vc-x-56-implemented-migration-0083) | Maintenance Paid from the Hausgeld in the Anschaffungsnahe Check (VC-X-27, implemented: migration 0068; VC-X-56 implemented: migration 0083) |
 | [§58Y](#58y-three-informative-hints-from-the-tax-research-of-2026-12-13-vc-x-99-p1-p4-p9-implemented-no-migration) | Three Informative Hints from the Tax Research of 2026-12-13 (VC-X-99 P1, P4, P9, implemented: no migration) |
-| [§58ZA](#58za-the-use-of-a-property-per-year-reduced-rent-own-use-and-vacancy--21-abs-2-estg-vc-x-134-specified-a-migration-at-implementation) | The Use of a Property per Year: Reduced Rent, Own Use and Vacancy (§ 21 Abs. 2 EStG; VC-X-134, specified: a migration at implementation) |
+| [§58ZA](#58za-the-use-of-a-property-per-year-reduced-rent-own-use-and-vacancy--21-abs-2-estg-vc-x-134-decided-a-migration-at-implementation) | The Use of a Property per Year: Reduced Rent, Own Use and Vacancy (§ 21 Abs. 2 EStG; VC-X-134, decided: a migration at implementation) |
 | [§58C, amendment of 2026-12-25](#amendment-of-2026-12-25-the-cockpits-area-steuern-vc-x-131-specified-no-migration) | The cockpit's area „Steuern“ (VC-X-131, specified) |
 
 ---
@@ -1174,7 +1174,7 @@ The two lines of `ui-guide.md` §6.11 carry these texts word for word; the cockp
 
 # 58C. Tax-Year View (VC-7-04, implemented: migration 0048)
 
-**Status:** implemented (VC-7-04, migration 0048; VC-7-05 review on #171). **Amended by VC-X-157: implemented (migration 0094, PR #699)** (§ 82b, an owner reduces their share during a distribution, and the year of the fold at a full sale; decided 2026-12-29; "Amendment: § 82b, an owner reduces their share during a distribution" at the end of this section). **Amended by VC-8-05: implemented, no migration** (the AfA in the view, `result.basis`, `final`; section "VC-8-05: the AfA in the view" below and its "As implemented (VC-8-05)"; builds on §60 (VC-8-04, implemented with the recording switch off, so productive AfA figures stay a provisional preview and no productive year with AfA is final until recording is enabled)). **Amended by VC-X-29: implemented** (the interest of an allocated Loan in the figures, `LOAN_INTEREST_NOT_ATTRIBUTED` narrowed; §58D). **Amended by VC-X-28: specified, not implemented** (acknowledgements of `ATTRIBUTION_INPUT_CHANGED`, the flag widened to reconciliations and Loan terms, the confirmation of a multi-entry `PURCHASE_PRICE` set; §58E). **Amended by VC-X-134: specified, open questions pending** (the use of a property per year, § 21 Abs. 2 EStG: a block `use`, the flags `USE_STATUS_MISSING` and `USE_REDUCTION_NOT_APPLIED`, and so `final`; [§58ZA](#58za-the-use-of-a-property-per-year-reduced-rent-own-use-and-vacancy--21-abs-2-estg-vc-x-134-specified-a-migration-at-implementation)).
+**Status:** implemented (VC-7-04, migration 0048; VC-7-05 review on #171). **Amended by VC-X-157: implemented (migration 0094, PR #699)** (§ 82b, an owner reduces their share during a distribution, and the year of the fold at a full sale; decided 2026-12-29; "Amendment: § 82b, an owner reduces their share during a distribution" at the end of this section). **Amended by VC-8-05: implemented, no migration** (the AfA in the view, `result.basis`, `final`; section "VC-8-05: the AfA in the view" below and its "As implemented (VC-8-05)"; builds on §60 (VC-8-04, implemented with the recording switch off, so productive AfA figures stay a provisional preview and no productive year with AfA is final until recording is enabled)). **Amended by VC-X-29: implemented** (the interest of an allocated Loan in the figures, `LOAN_INTEREST_NOT_ATTRIBUTED` narrowed; §58D). **Amended by VC-X-28: specified, not implemented** (acknowledgements of `ATTRIBUTION_INPUT_CHANGED`, the flag widened to reconciliations and Loan terms, the confirmation of a multi-entry `PURCHASE_PRICE` set; §58E). **Amended by VC-X-134: decided, not implemented** (the use of a property per year, § 21 Abs. 2 EStG: a block `use`, the flags `USE_STATUS_MISSING` and `USE_REDUCTION_NOT_APPLIED`, and so `final`; [§58ZA](#58za-the-use-of-a-property-per-year-reduced-rent-own-use-and-vacancy--21-abs-2-estg-vc-x-134-decided-a-migration-at-implementation)).
 
 Decisions P7-D7 and P7-D8 of `docs/development/phase-7-plan.md` (`docs/product/reports.md` §2.2; `docs/germany/taxation.md` §3–§7, §10; domain-model §45, §47; checklist A1, A4, A5, A10–A12). VC-7-01 to VC-7-03 give every source a **tax meaning** and a tax year (§55, §58A, §58B). VC-7-04 adds the one read that turns them into Einkünfte aus Vermietung und Verpachtung: per PropertyReference and tax year, and per owner. It is derived on every read and never stored (P7-D8; snapshots are Phase 9's, ADR-040). It writes nothing: no cash, no split, no classification, no AuditRecord (ADR-006). The AfA block stayed empty in Phase 7; VC-8-05 fills it (below).
 
@@ -5377,9 +5377,9 @@ The project owner's go, 2026-12-27, verbatim (point 1): „Steuern-Code-PR 3 (VC
 
 ---
 
-# 58ZA. The Use of a Property per Year: Reduced Rent, Own Use and Vacancy (§ 21 Abs. 2 EStG; VC-X-134, specified: a migration at implementation)
+# 58ZA. The Use of a Property per Year: Reduced Rent, Own Use and Vacancy (§ 21 Abs. 2 EStG; VC-X-134, decided: a migration at implementation)
 
-**Status:** **specified, open questions pending** (VC-X-134; spec pull request, documents only; Entscheidung des Projektinhabers, 2026-12-31, point 1, below verbatim). The rule and the edge cases below are proposals within the owner's frame (a)–(f); the open questions at the end are the owner's. No code before the owner decides them. Until a later release, DE reduces no deduction in production (frame (f)): the first code pull request adds the statement, the status, the ratio and the open flags, and no figure of the view changes; the reduction itself is a second code pull request after the Kanzlei's confirmation (rule 9).
+**Status:** **decided** (VC-X-134; spec pull request #758; Entscheidung des Projektinhabers, 2026-12-31: frame (a)–(f), then questions 1–14 as proposed with additions to 3, 6, 9 and 12; below, "Decided"). Code PR 1 (backend: tables, routes, the view block, the flags, `DE_REDUCED_RENT@1` with `released: false` and its pin; the migration only creates, it converts no data) has its start go once this spec is merged. Code PR 2 (cockpit) only after the owner's go on a ui-guide pull request with the cockpit spec; no cockpit code before. Code PR 3 (the reduction, `@2` released) only after the Kanzlei's written confirmation and the owner's release. Until a later release, DE reduces no deduction in production (frame (f)): the first code pull request adds the statement, the status, the ratio and the open flags, and no figure of the view changes; the reduction itself is a second code pull request after the Kanzlei's confirmation (rule 9).
 
 **Why §58ZA:** VC-X-134 is a backlog item of its own; the §58 letters A to Z are all taken (verified on main `958326e6`: §58N–§58X in the split files, §58Y in `api/taxation.md`, §58Z in `api-design.md`; no open pull request adds a §58 section). §58ZA is the next free name after §58Z. It sits in `api/taxation.md` because it amends the tax-year view (§58C).
 
@@ -5556,3 +5556,24 @@ The next free number at implementation: a table of statements (`id`, `mre_realm_
 12. **The cockpit (ui-guide; reserved).** **Proposal:** in „Steuern“, per year, a block „Nutzung im Jahr“ with the periods, the ratio and tier, and a form to enter or void a statement; „zu prüfen“ for uncovered days; the sentence `NOT_CHECKED_21_2` is replaced by the year's use. The wording of every text is the owner's; the spec pull request for ui-guide follows this decision. **Alternative:** keep `NOT_CHECKED_21_2` until the release, with the block beside it.
 13. **`taxation.md` "Out of Scope".** **Proposal:** § 21 Abs. 2 EStG leaves the list with the first code pull request, and the sentence names what DE does until the release („Status und Verhältnis, Kürzung nach Freigabe“). **Alternative:** it leaves the list only with the release.
 14. **The order of the code pull requests.** **Proposal:** first backend (table, routes, view block, flags, rule version with pin), then the cockpit, then after confirmation and release the reduction. **Alternative:** backend and cockpit in one pull request.
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-31)
+
+The owner's words (chat, 2026-12-31), verbatim:
+
+> == #758 (VC-X-134, Nutzung je Objekt und Jahr) ==
+> 1–14 wie vorgeschlagen. Ergänzungen:
+> - Zu 3: Solange Tage ungedeckt sind, ist das Jahr nicht final; das Cockpit zeigt die volle Kürzungsgrundlage mit „zu prüfen“, nie als abgeschlossen.
+> - Zu 6: Leerstand mit Anteil 1 nur mit dem Hinweis; §18 (c) an die Kanzlei, vor der Freigabe der Regel.
+> - Zu 9: schriftlich (E-Mail genügt), zum Dokument mit Prüfsumme; Freigabe der Kürzung durch mich nach dieser Bestätigung.
+> - Zu 12: Die Texte kommen als eigener ui-guide-PR mit der Cockpit-Spec zu mir; bis dahin kein Cockpit-Code.
+> Start-Go für Code-PR 1 (Backend: Tabelle, Routen, Ansichtsblock, Flags, DE_REDUCED_RENT@1 mit released:false und Pin) nach Merge der Spec; die Migration legt nur an, wandelt keine Daten. Code-PR 2 (Cockpit) nach dem ui-guide-Go. Code-PR 3 (Kürzung, @2 released) erst nach Bestätigung der Kanzlei und meiner Freigabe.
+> Reihenfolge: #759 Backend, #758 PR 1, #759 Cockpit, #758 PR 2.
+
+Per question: 1, 2, 4, 5, 7, 8, 10, 11, 13 and 14 **as proposed**, so the rules and edge cases above stand as written. With the additions:
+
+- **3:** as proposed (uncovered days keep `USE_STATUS_MISSING` open after the release, the figures the full deduction); while days are uncovered the year is not final, and the cockpit shows the full basis of the reduction with „zu prüfen“, never as closed.
+- **6:** as proposed (share 1 with `USE_VACANT` and its hint, nothing more); `beratungsfragen.md` §18 (c) goes to the Kanzlei before the rule is released.
+- **9:** in writing (an e-mail suffices), to this document with its checksum; the owner releases the reduction after that confirmation.
+- **12:** as proposed in substance; the cockpit's texts come to the owner as a ui-guide pull request of their own, with the cockpit spec; no cockpit code before the owner's go on it.
+- **Order** of the code pull requests of both items: #759 backend, #758 code PR 1, #759 cockpit, #758 code PR 2; code PR 3 (the reduction) after the Kanzlei's confirmation and the owner's release.
