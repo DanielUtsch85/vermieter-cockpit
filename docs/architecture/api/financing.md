@@ -1091,10 +1091,10 @@ Entry 2: 15 days (2027-01-31 to the value date 2027-02-15) on 119 700.00 and 15 
 
 1. Name a payment with both splits `SPECIAL_REPAYMENT`.
 2. Compute the interval's interest on the reduced balance for the full interval (today's rule), or on the balance before for the full interval.
-5. Count the days from the booking date instead of the value date.
-6. Count actual calendar days instead of 30/360.
 3. Count a reversed special repayment.
 4. Leave the special repayment out of `byKind` but in `principal`.
+5. Count the days from the booking date instead of the value date.
+6. Count actual calendar days instead of 30/360.
 
 ### Migration
 
