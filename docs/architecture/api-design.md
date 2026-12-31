@@ -24,7 +24,7 @@ it leaves an entry with its old anchor and a link, so `api-design §19` and ever
 | Financing: loans, plans, remaining debt | [`api/financing.md`](api/financing.md) | §41–§46, §58O–§58P, §58V |
 | Security deposits | [`api/security-deposit.md`](api/security-deposit.md) | §47 |
 | WEG: owners' associations, annual statements, special assessments | [`api/weg.md`](api/weg.md) | §49–§51A |
-| Taxation: classification, tax rules, the tax-year view | [`api/taxation.md`](api/taxation.md) | §55–§58M, §58Y |
+| Taxation: classification, tax rules, the tax-year view | [`api/taxation.md`](api/taxation.md) | §55–§58M, §58Y, §58ZA |
 | Depreciation (AfA): assets, schedules, recorded versions, release stages | [`api/depreciation.md`](api/depreciation.md) | §59–§60B |
 | Audit: audit context, retention and pseudonymisation of AuditRecords | [`api/audit.md`](api/audit.md) | §17, §58U |
 
@@ -2020,6 +2020,10 @@ All 24 red. M1's lint red is ESLint's `no-restricted-syntax` on `req.body`; M23 
 <a id="58y-three-informative-hints-from-the-tax-research-of-2026-12-13-vc-x-99-p1-p4-p9-implemented-no-migration"></a>
 
 **§58Y. Three Informative Hints from the Tax Research of 2026-12-13 (VC-X-99 P1, P4, P9, implemented: no migration)** – moved to [`api/taxation.md`](api/taxation.md#58y-three-informative-hints-from-the-tax-research-of-2026-12-13-vc-x-99-p1-p4-p9-implemented-no-migration).
+
+<a id="58za-the-use-of-a-property-per-year-reduced-rent-own-use-and-vacancy--21-abs-2-estg-vc-x-134-decided-a-migration-at-implementation"></a>
+
+**§58ZA. The Use of a Property per Year: Reduced Rent, Own Use and Vacancy (§ 21 Abs. 2 EStG; VC-X-134, decided: a migration at implementation)** – in [`api/taxation.md`](api/taxation.md#58za-the-use-of-a-property-per-year-reduced-rent-own-use-and-vacancy--21-abs-2-estg-vc-x-134-decided-a-migration-at-implementation).
 
 <a id="59-depreciation-asset-api-vc-8-01-implemented-migration-0049"></a>
 

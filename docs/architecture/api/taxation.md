@@ -22,6 +22,7 @@ Part of the API design, split out of [`api-design.md`](../api-design.md) (Etappe
 | [§58L](#58l-loan-interest-by-periods-of-use-not-by-the-booking-date-vc-x-40-implemented-migration-0069) | Loan Interest by Periods of Use, Not by the Booking Date (VC-X-40, implemented: migration 0069) |
 | [§58M](#58m-maintenance-paid-from-the-hausgeld-in-the-anschaffungsnahe-check-vc-x-27-implemented-migration-0068-vc-x-56-implemented-migration-0083) | Maintenance Paid from the Hausgeld in the Anschaffungsnahe Check (VC-X-27, implemented: migration 0068; VC-X-56 implemented: migration 0083) |
 | [§58Y](#58y-three-informative-hints-from-the-tax-research-of-2026-12-13-vc-x-99-p1-p4-p9-implemented-no-migration) | Three Informative Hints from the Tax Research of 2026-12-13 (VC-X-99 P1, P4, P9, implemented: no migration) |
+| [§58ZA](#58za-the-use-of-a-property-per-year-reduced-rent-own-use-and-vacancy--21-abs-2-estg-vc-x-134-decided-a-migration-at-implementation) | The Use of a Property per Year: Reduced Rent, Own Use and Vacancy (§ 21 Abs. 2 EStG; VC-X-134, decided: a migration at implementation) |
 | [§58C, amendment of 2026-12-25](#amendment-of-2026-12-25-the-cockpits-area-steuern-vc-x-131-specified-no-migration) | The cockpit's area „Steuern“ (VC-X-131, specified) |
 
 ---
@@ -1173,7 +1174,7 @@ The two lines of `ui-guide.md` §6.11 carry these texts word for word; the cockp
 
 # 58C. Tax-Year View (VC-7-04, implemented: migration 0048)
 
-**Status:** implemented (VC-7-04, migration 0048; VC-7-05 review on #171). **Amended by VC-X-157: implemented (migration 0094, PR #699)** (§ 82b, an owner reduces their share during a distribution, and the year of the fold at a full sale; decided 2026-12-29; "Amendment: § 82b, an owner reduces their share during a distribution" at the end of this section). **Amended by VC-8-05: implemented, no migration** (the AfA in the view, `result.basis`, `final`; section "VC-8-05: the AfA in the view" below and its "As implemented (VC-8-05)"; builds on §60 (VC-8-04, implemented with the recording switch off, so productive AfA figures stay a provisional preview and no productive year with AfA is final until recording is enabled)). **Amended by VC-X-29: implemented** (the interest of an allocated Loan in the figures, `LOAN_INTEREST_NOT_ATTRIBUTED` narrowed; §58D). **Amended by VC-X-28: specified, not implemented** (acknowledgements of `ATTRIBUTION_INPUT_CHANGED`, the flag widened to reconciliations and Loan terms, the confirmation of a multi-entry `PURCHASE_PRICE` set; §58E).
+**Status:** implemented (VC-7-04, migration 0048; VC-7-05 review on #171). **Amended by VC-X-157: implemented (migration 0094, PR #699)** (§ 82b, an owner reduces their share during a distribution, and the year of the fold at a full sale; decided 2026-12-29; "Amendment: § 82b, an owner reduces their share during a distribution" at the end of this section). **Amended by VC-8-05: implemented, no migration** (the AfA in the view, `result.basis`, `final`; section "VC-8-05: the AfA in the view" below and its "As implemented (VC-8-05)"; builds on §60 (VC-8-04, implemented with the recording switch off, so productive AfA figures stay a provisional preview and no productive year with AfA is final until recording is enabled)). **Amended by VC-X-29: implemented** (the interest of an allocated Loan in the figures, `LOAN_INTEREST_NOT_ATTRIBUTED` narrowed; §58D). **Amended by VC-X-28: specified, not implemented** (acknowledgements of `ATTRIBUTION_INPUT_CHANGED`, the flag widened to reconciliations and Loan terms, the confirmation of a multi-entry `PURCHASE_PRICE` set; §58E). **Amended by VC-X-134: decided, not implemented** (the use of a property per year, § 21 Abs. 2 EStG: a block `use`, the flags `USE_STATUS_MISSING` and `USE_REDUCTION_NOT_APPLIED`, and so `final`; [§58ZA](#58za-the-use-of-a-property-per-year-reduced-rent-own-use-and-vacancy--21-abs-2-estg-vc-x-134-decided-a-migration-at-implementation)).
 
 Decisions P7-D7 and P7-D8 of `docs/development/phase-7-plan.md` (`docs/product/reports.md` §2.2; `docs/germany/taxation.md` §3–§7, §10; domain-model §45, §47; checklist A1, A4, A5, A10–A12). VC-7-01 to VC-7-03 give every source a **tax meaning** and a tax year (§55, §58A, §58B). VC-7-04 adds the one read that turns them into Einkünfte aus Vermietung und Verpachtung: per PropertyReference and tax year, and per owner. It is derived on every read and never stored (P7-D8; snapshots are Phase 9's, ADR-040). It writes nothing: no cash, no split, no classification, no AuditRecord (ADR-006). The AfA block stayed empty in Phase 7; VC-8-05 fills it (below).
 
@@ -5373,3 +5374,207 @@ The project owner's go, 2026-12-27, verbatim (point 1): „Steuern-Code-PR 3 (VC
 10. **Deviations.** (a) The WEG area's paths need the WEG's id, which no flag names, so a link to a statement or a position goes to the area „WEG“ and names the statement (and position) by id. (b) A source of `ASSESSMENT_CHANGE_175_AO` that is not a statement line is named by its type and id: a split's id is not a booking's. (c) `ASSESSMENT_CHANGE_175_AO` and `HAUSGELD_SHARE_CAPITALIZED` are flags of the view, not of the check: test 8 shows them on the view, the other four on the check. (d) The check page's labels (section headings, field names, the status words, the link labels „Zur 15 %-Prüfung“, „Zur 15 %-Prüfung des Erwerbs“, „Frühere Fassung:“) are the cockpit's, as in code PRs 1 and 2; the pull request lists them. (e) A refusal of the check's read is shown as in every area (`ReadProblem`); the spec names no text of its own.
 11. **Tests** (14 new). `ui/taxes/steuern-check.test.tsx` (13: the view's Acquisitions with status, window, reasons and the link; „keine“; the check's one read with every value as sent and every amount a field of the answer; `final`; `unlinkedCapitalized` under „Unbestimmt“; another Acquisition refused; a malformed id not found without a request; „Einordnen“ on an entry; the four §6.11 texts of the check with their values; the pre-warning with one percentage; the two view texts and `LINE_SHARE_DIFFERS` at the statement, `ASSESSMENT_CHANGE_175_AO` in both directions, not in error colour and without amounts; the fallback without values; every kind of the backend with words). `api/tax-years.test.ts` (1 new: the path, the answer as sent, another Acquisition refused; the gate with eleven routes). `ui/taxes/steuern-errors.test.tsx` and `routing.test.ts` (the path, the menu, the `available` text), `ui/shell.test.tsx` (the menu entry visible, after „Erwerbe“; the old assertion turned around). Fixtures by the backend's own `checkDto` (`taxes/check-fixtures.test-support.ts`, loaded by path in the test only). Mutations, each alone, every one red: the menu entry hidden again (`menu: false`; the shell, routing and paths tests); an AfA route added to `USED_ROUTES` (both gates); the percentage computed in the browser; `unlinkedCapitalized` dropped; the level of `LINE_SHARE_DIFFERS` ignored; another Acquisition accepted; the kinds' words dropped; the pre-warning's upper bound ignored; the check counted as a route of „Erwerbe“ (the narrowed gate); the not itemised positions without links; the two directions of § 175 AO swapped; the view's Acquisitions without the link; the §6.11 texts replaced by „Hinweis von DE“.
 12. **No migration, no backend behaviour change, no change of `DEPRECIATION_RECORDING_ENABLED` or its stage.**
+
+---
+
+# 58ZA. The Use of a Property per Year: Reduced Rent, Own Use and Vacancy (§ 21 Abs. 2 EStG; VC-X-134, decided: a migration at implementation)
+
+**Status:** **decided** (VC-X-134; spec pull request #758; Entscheidung des Projektinhabers, 2026-12-31: frame (a)–(f), then questions 1–14 as proposed with additions to 3, 6, 9 and 12; below, "Decided"). Code PR 1 (backend: tables, routes, the view block, the flags, `DE_REDUCED_RENT@1` with `released: false` and its pin; the migration only creates, it converts no data) has its start go once this spec is merged. Code PR 2 (cockpit) only after the owner's go on a ui-guide pull request with the cockpit spec; no cockpit code before. Code PR 3 (the reduction, `@2` released) only after the Kanzlei's written confirmation and the owner's release. Until a later release, DE reduces no deduction in production (frame (f)): the first code pull request adds the statement, the status, the ratio and the open flags, and no figure of the view changes; the reduction itself is a second code pull request after the Kanzlei's confirmation (rule 9).
+
+**Why §58ZA:** VC-X-134 is a backlog item of its own; the §58 letters A to Z are all taken (verified on main `958326e6`: §58N–§58X in the split files, §58Y in `api/taxation.md`, §58Z in `api-design.md`; no open pull request adds a §58 section). §58ZA is the next free name after §58Z. It sits in `api/taxation.md` because it amends the tax-year view (§58C).
+
+**What it amends:**
+- §58C (the tax-year view): a new block `use`, new year flags and their levels in §58C's review table, and so `final`.
+- `docs/germany/taxation.md` "Out of Scope": § 21 Abs. 2 EStG leaves the list once the first code pull request is merged (open question 13).
+- The cockpit's sentence „Nicht von DE geprüft: verbilligte oder unentgeltliche Überlassung (§ 21 Abs. 2 EStG).“ (ui-guide §6.13; Anweisung des Projektinhabers, 2026-12-26, A2): replaced by the year's use (open question 12).
+- `docs/germany/beratungsfragen.md`: a new point §18 (frame (f)).
+
+**Unchanged guarantees:**
+- Income is never reduced: rent, advances and every other Einnahme of the year are summed as today, at a reduced rent too.
+- Until the release of rule 9, every money figure of the view is byte for byte as today; only `use`, the new flags, `review` and `final` change.
+- DE never derives a use from rents, rent arrears, contracts or MRE data (frame (a)): the use is the user's statement.
+- Every money sum in integer cents, exact fractions for shares and ratios, Realm isolation, no MRE call in the view (P7-D9), the view derived on every read and never stored (P7-D8).
+- `DEPRECIATION_RECORDING_ENABLED` and its stage are not touched; the AfA figures of the view stay a preview while recording is off (§58C, VC-8-05).
+
+### The decided basis (verbatim)
+
+The owner on 2026-12-31 (chat, decision on the next work):
+
+> 1. Ja, #618 zuerst: Spec mit nummerierten offenen Fragen, ohne Code. Rahmen, der in die Spec gehört:
+>    a) Status je Einheit und Jahr: „voll vermietet“, „verbilligt“, „selbstgenutzt / unentgeltlich überlassen“, „leer stehend“; ohne Angabe gilt das Jahr als offen („zu prüfen“), nicht als voll abziehbar. Die Angabe macht der Nutzer; DE leitet sie nicht aus Mieten ab.
+>    b) Bei „verbilligt“ verlangt DE die ortsübliche Miete (Warmmiete, § 21 Abs. 2 S. 1 EStG) als Eingabe mit Beleg und rechnet das Entgeltverhältnis; die Stufen nach heutigem Recht (unter 50 %: anteilig; 50 % bis unter 66 %: nur mit Totalüberschussprognose voll; ab 66 %: voll) als Regelversion mit Pin. Die Totalüberschussprognose rechnet DE nicht; der Nutzer bestätigt sie als Angabe mit Beleg, sonst anteilig.
+>    c) Die Kürzung des Werbungskostenabzugs ist eine Steuerzahl und bleibt bei DE, nie im Browser (ui-guide §5.2). Ein Jahr mit Status „offen“ oder „zu prüfen“ ist nicht final.
+>    d) Selbstnutzung: kein Abzug für die Einheit im Zeitraum; AfA und Zinsen dieser Einheit werden im Zeitraum nicht angesetzt, mit sichtbarem Hinweis.
+>    e) Zeiträume innerhalb des Jahres (Wechsel im Jahr) als offene Frage mit Vorschlag.
+>    f) Die Steuerfragen gehen in beratungsfragen.md als neuer Punkt; die Recherche vom 27.12. (G5) ist Grundlage, keine Bestätigung. Freigabe der Rechenregel erst nach Bestätigung durch die Kanzlei, bis dahin nur Hinweis und Status, keine Kürzung produktiv.
+
+The earlier decision it continues (#618, the owner's comment of 2026-12-26): „Der Fall kommt in die Liste dessen, was DE nicht abdeckt, und das Steuerjahr sagt das im Cockpit (#631); eine Abfrage je Einheit und Jahr folgt später. Backlog: VC-X-134 (#631).“
+
+**The research it rests on:** the tax research of 2026-12-27, S-G5 ([`steuerrecherche-2026-12-27.md`](../../germany/steuerrecherche-2026-12-27.md) G5a–G5d, [`steuerrecherche-2026-12-27-abgleich.md`](../../germany/steuerrecherche-2026-12-27-abgleich.md); `beratungsfragen.md` §13). By frame (f) it is the basis of this section, not a confirmation of its rule; this section presents no reading as confirmed.
+
+### As the code stands (main `958326e6`)
+
+Paths relative to `services/de-backend/src/` unless named otherwise.
+
+- **No unit below the property.** DE has no unit entity: the MRE `Property` is the rentable object (`data-model.md` "MRE does not expose … `Property → Unit → Lease`"; `UnitReference` is deferred, `data-model.md` "UnitReference — Deferred"). DE's `PropertyReference` (`property_reference`, migration 0002) names one MRE Property. So "je Einheit" of frame (a) is **per PropertyReference** in this section.
+- **The view is per PropertyReference.** `GET /api/v1/property-references/{id}/tax-years/{year}[?ownerPartyId=]` (`api/tax-years.ts`), built by `buildTaxYearView` (`domains/taxation/tax-year-view.ts`) from `readTaxYear` (`infrastructure/postgres/tax-year-reads.ts`). Werbungskosten, the AfA (one `BUILDING` asset per PropertyReference) and the interest (the Loan's share for the PropertyReference, §58D, by periods of use, §58L) are attributed to the PropertyReference and, through Ownerships, to its owners; nothing is attributed below it.
+- **No use statement.** No table or field records reduced rent, own use, free use or vacancy per property and year; `ortsüblich`, `verbilligt` and the 50 % and 66 % thresholds occur nowhere in the backend. Every Werbungskosten line is deducted in full.
+- **`final`.** `reviewOf` (`domains/taxation/tax-year-review.ts`) sets `final: open.size === 0` over `OPEN_ITEM_FLAGS`, `OPEN_YEAR_FLAGS` and the state-dependent flags of `flagIsOpen`. A year can be `final: true` with a reduced rent or with own use.
+- **The cockpit.** `webapps/cockpit/src/ui/taxes/TaxYearView.tsx`, `YearState`: when `view.review.final` is true it shows „Keine offenen Punkte nach den Regeln von DE“, „Das ist keine steuerliche Prüfung.“ and `NOT_CHECKED_21_2`, the sentence of #618 (test `steuern-view.test.tsx`).
+- **Rules.** `domains/taxation/rules/versions.ts` lists `DE_CATEGORY_DEFAULTS`, `DE_CASH_TIMING`, `DE_WEG_SPENDING`, `DE_82B_DISTRIBUTION`, `DE_ANSCHAFFUNGSNAHE` and `DE_CONSTRUCTION_PERIOD_INTEREST`, each `@1`; their pins are in `infrastructure/hashing/frozen-rules.test.ts`. No taxation rule has a release switch; the only switch of its kind is the AfA's `DEPRECIATION_RECORDING_ENABLED` (`config.ts`).
+- **Precedents.** A use of a Loan outside letting is a set with periods and free-text evidence (`loan_allocation_set.use_evidence text[]`, 1–10 texts of 1–500 characters, migration 0077; `letting_end 'SELF_USE'`, 0085; §58V); a period of interest is an inclusive date range (`interest_period_from`/`_until`, 0069; §58L, weights by days in `domains/taxation/loan-interest-periods.ts`); evidence of a statement is free text or `evidence_source`/`evidence_date`/`evidence_document_reference` (0049); there is no document table.
+
+### The statement (proposal)
+
+A **use statement** (Nutzungsangabe) per PropertyReference and tax year, made by the user:
+
+1. **Periods.** A statement holds 1–12 periods, each an inclusive date range inside the tax year (`from` ≤ `until`, both in `year`), ordered and without overlap, each with one use:
+   - `FULL_RENT` („voll vermietet“): let at the agreed rent, which the user states is not below the local rent in a way § 21 Abs. 2 EStG would reach;
+   - `REDUCED_RENT` („verbilligt“): let below the local rent; needs the inputs of item 2;
+   - `OWN_USE_OR_FREE` („selbstgenutzt / unentgeltlich überlassen“): used by an owner, or left to someone without rent;
+   - `VACANT` („leer stehend“): neither let nor used.
+2. **The inputs of `REDUCED_RENT`** (frame (b)):
+   - `agreedRent`: the agreed warm rent per month (Kaltmiete plus the operating costs the tenant pays, G5b), money (`{ amount, currency }`, `amount > 0`), with `agreedRentEvidence` (1–10 texts, e.g. the contract);
+   - `localRent`: the local warm rent per month (ortsübliche Miete, Kaltmiete plus the operating costs that could be passed on, § 21 Abs. 2 S. 1 EStG, G5b), money (`amount > 0`), with `localRentBasis` (`MIETSPIEGEL`, `MIETDATENBANK`, `GUTACHTEN` or `VERGLEICHSWOHNUNGEN`, G5c) and `localRentEvidence` (1–10 texts: the source, its date, the comparable flats);
+   - `forecast` (optional, frame (b)): the user's statement of a Totalüberschussprognose, `POSITIVE` or `NEGATIVE`, with `forecastEvidence` (1–10 texts, e.g. the calculation and who made it). DE does not compute the forecast.
+   The inputs of item 2 are refused on any other use (`422`).
+3. **The year's days.** The periods need not cover the year; a day of the year on which the property has a `VALID` Ownership (§26.1) and no period is **uncovered** (frame (a): „ohne Angabe gilt das Jahr als offen“). Days without an Ownership need no period (open question 2).
+4. **One current statement.** At most one `VALID` statement per PropertyReference and year; a statement is frozen once created; a correction voids it and creates a new one (as LoanAllocation sets are append-only, §41.3). A voided statement stays readable with its AuditRecords.
+
+### The rule (proposal)
+
+1. **The ratio** of a `REDUCED_RENT` period is `agreedRent / localRent`, an exact fraction (reduced), never rounded before it is compared with a threshold (G5b: „Keine vorzeitige Rundung an den Schwellen“). Shown as the fraction and a percentage for display only.
+2. **The tier** of the ratio `q` by the rule version `DE_REDUCED_RENT@1` (rule 7):
+   - `q < 1/2` (band `BELOW_HALF`): `PARTIAL`, deduction in the ratio `q` (frame (b) „unter 50 %: anteilig“);
+   - `1/2 ≤ q < 66/100` (band `FORECAST_DECIDES`): `FULL` with a `POSITIVE` forecast, `PARTIAL` with a `NEGATIVE` forecast or without one (frame (b) „sonst anteilig“; open question 5);
+   - `q ≥ 66/100` (band `FROM_66`): `FULL` (frame (b) „ab 66 %: voll“).
+   Exactly 50 % is the middle tier, exactly 66 % is `FULL` (the research's table, G5a).
+3. **The share deductible in a period:** `FULL_RENT` and `VACANT` 1 (vacancy: rule 6), `REDUCED_RENT` by its tier (`FULL` 1, `PARTIAL` `q`), `OWN_USE_OR_FREE` 0 (frame (d): no deduction in the period).
+4. **What the share applies to** (frame (c), (d); G5d „Die Kürzung umfasst grundsätzlich auch zugehörige AfA und Schuldzinsen“): every Werbungskosten line of the view, the AfA lines `AFA_BUILDING` and `AFA_SEPARATE_ASSETS` and the line `LOAN_INTEREST` included. Income is never reduced.
+5. **Periods within the year** (frame (e); open question 1): each line's year amount is split over the year's days by days, and each day of a period takes that period's share; a day without a period, whether uncovered or without a `VALID` Ownership, keeps share 1: `deductible = amount × (1 − Σ(days of period p × (1 − share of p)) / days of the year)`. Uncovered days keep the year open (rule 8, `USE_STATUS_MISSING`) and still show the full deduction (open question 3, decided as proposed: „das Cockpit zeigt die volle Kürzungsgrundlage mit ‚zu prüfen‘“); days without an Ownership need no period (point 3 of the decided basis, open question 2) and are not reduced. Example (synthetic): bought on 2027-07-01, `FULL_RENT` from 2027-07-01 to 2027-12-31: every line fully deductible (`1 − 0/365`). §18 (a)'s example (181 days own use, share 0; 184 days reduced at 7/12) stays 12 800.00 × (1 − (181 × 1 + 184 × 5/12)/365) = 12 800.00 × 184/365 × 7/12 = 3 764.02. (Corrected 2026-12-31 after the review of #758: the formula before divided only the periods' days by all days of the year, which reduced uncovered and unowned days to share 0 against decided questions 2 and 3.)
+6. **Vacancy** (`VACANT`): deducted in full (share 1), with the informative flag `USE_VACANT` (details: the periods), whose hint says that a deduction in a vacancy needs the intention to let, which DE does not check (open question 6).
+7. **The rule version** `DE_REDUCED_RENT@1` (Taxation, `domains/taxation/rules/`, listed in its `versions.ts`): `legalBasis` „§ 21 Abs. 2 EStG in der Fassung ab dem Veranlagungszeitraum 2021“, `effectiveFrom` 2021-01-01, `effectiveTo` `null`; `parameters`: `partialBelow` 1/2, `fullFrom` 66/100 (both as `{ numerator, denominator }`), `comparedRent: 'WARM'`, `forecast: 'USER_STATEMENT'`, `released: false` (rule 9); `source`: this section, the decision of 2026-12-31 and S-G5. Pinned in `frozen-rules.test.ts` when introduced, with a counter-check for each parameter. A year before 2021 has no applicable version (open question 7).
+8. **The flags of the year and `final`** (frame (a), (c)), at the property level and at each owner's level:
+   - `USE_STATUS_MISSING` (**open**): the year has uncovered days, or no `VALID` statement at all; `details: { uncovered: [{ from, until }] }`. The cockpit's label is „zu prüfen“.
+   - `USE_REDUCTION_NOT_APPLIED` (**open**): a period's share is below 1 (`PARTIAL`, `OWN_USE_OR_FREE`) while `DE_REDUCED_RENT` is not released (rule 9), or the year has no applicable rule version (rule 7); `details: { periods: [{ from, until, use, tier, ratio }] }`. The figures are then the full deduction of today, and the year is not final.
+   - `USE_OWN_OR_FREE` (informative, once released): the hint of frame (d) that the AfA and the interest of the period are not deducted; `details: { periods }`.
+   - `USE_REDUCED_RENT` (informative): a `REDUCED_RENT` period with its ratio, tier and forecast; at tier `FULL` it is the only flag of the period.
+   - `USE_VACANT` (informative): rule 6.
+   So a year is final only when every owned day has a period and either every share is 1, or the release of rule 9 applies the shares. Until then, a year with a reduced rent below the full tier or with own use is never final.
+9. **The release (frame (f)).** `released: false` in `DE_REDUCED_RENT@1` means: the view computes the ratio, the tier and the share and shows them in `use`, but applies no share to a figure. The shares are applied only after the Kanzlei has confirmed this rule (open question 9) and the owner has released it; the release is its own code pull request (a new version `DE_REDUCED_RENT@2` with `released: true`, or in place before the freeze point with an explicit pin change, open question 10). This spec specifies both steps; the first code pull request builds only the first.
+10. **The view's block `use`** (both levels, the same at the owner level since the use is the property's):
+    `use: { statementId | null, periods: [{ from, until, days, use, agreedRent, localRent, localRentBasis, ratio: { numerator, denominator } | null, ratioPercent: string | null, forecast, band: 'BELOW_HALF' | 'FORECAST_DECIDES' | 'FROM_66' | null, tier: 'FULL' | 'PARTIAL' | null, share: { numerator, denominator }, applied: boolean }], uncovered: [{ from, until, days }], ruleVersion: 'DE_REDUCED_RENT@1' | null }`.
+    After the release, each reduced line also carries `beforeUse` (the full amount) and `notDeducted` (the difference), so the reduction is traceable (§91); the totals and `result` are computed from the reduced lines. The browser computes none of it (frame (c), ui-guide §5.2).
+
+### Routes (proposal)
+
+```text
+GET  /api/v1/property-references/{id}/use-statements?year=      (VC-X-134, §58ZA)
+POST /api/v1/property-references/{id}/use-statements            (VC-X-134, §58ZA; Idempotency-Key)
+POST /api/v1/use-statements/{statementId}/void                  (VC-X-134, §58ZA; If-Match)
+```
+
+- Strict bodies and queries (§58W, §58X); `year` 2000–2100.
+- `POST` creates a `VALID` statement; `409 USE_STATEMENT_EXISTS` with `details.statementId` when one is `VALID` for the year.
+- Validation (`422`, with `details`): `PERIOD_OUTSIDE_YEAR`, `PERIODS_OVERLAP`, `PERIOD_ORDER`, `REDUCED_RENT_INPUT_MISSING`, `REDUCED_RENT_INPUT_NOT_ALLOWED`, `RENT_NOT_POSITIVE`.
+- Every create and void writes an AuditRecord (`UseStatement`, `CREATED`, `VOIDED`).
+- A statement created or voided after 31 December of its year is an input change of a possibly filed year: it raises `ATTRIBUTION_INPUT_CHANGED` there by §58E's rule (open question 11).
+
+### Edge cases (proposal)
+
+1. **A change of use within the year** (frame (e)): two or more periods; split by days (rule 5).
+2. **A rent change within a reduced letting:** a new period with the new `agreedRent` (G5d „Bei einem Mietwechsel oder einer Änderung der Konditionen Zeiträume trennen“).
+3. **A property bought or sold in the year:** only owned days need a period (statement item 3).
+4. **One owner uses the property, others let it:** not representable; the use is the property's, for all owners alike (open question 8).
+5. **A part of the property used by the owner** (one room, one flat of a house that is one MRE Property): not representable; the user states the whole property's use, and the hint says so (open question 8).
+6. **A year with interest or AfA but no income** (vacancy before the first letting, own use): the use decides, not the income; DE reads no rent to infer it (frame (a)).
+7. **A `VOID` statement:** the year falls back to no statement (`USE_STATUS_MISSING`).
+8. **A `REDUCED_RENT` with `agreedRent ≥ localRent`:** `q ≥ 1` is tier `FULL`; DE accepts it and shows the ratio (no refusal: the user's statement stands).
+
+### Example (synthetic)
+
+A property let to a relative from 1 January to 31 December 2027 at 300.00 € Kaltmiete plus 200.00 € operating costs; local rent 1,000.00 € plus 200.00 € (Mietspiegel). Werbungskosten of the year 12,800.00 €, the AfA and interest included.
+
+| | |
+|---|---|
+| Ratio | 500 / 1,200 = 5/12 (41.666… %) |
+| Tier | `PARTIAL` (below 1/2) |
+| Before the release | `use` shows 5/12 and `PARTIAL`; `USE_REDUCTION_NOT_APPLIED` (open); Werbungskosten 12,800.00 € as today; `final: false` |
+| After the release | Werbungskosten 5,333.33 € (12,800.00 × 5/12; rounding open question 4), `notDeducted` 7,466.67 € |
+
+The same property at 700.00 € warm (7/12, 58.33… %) is in the band `FORECAST_DECIDES`: `FULL` with a `POSITIVE` forecast, otherwise `PARTIAL` at 7/12. At 792.00 € warm (66/100 exactly) it is `FULL`.
+
+### Effect on existing data, clients and tests
+
+- **Every year of every property becomes provisional** with the first code pull request: no statement exists, so each owned day is uncovered and `USE_STATUS_MISSING` is open (frame (a)). The user enters one statement per property and year (often one `FULL_RENT` period over the year) to clear it.
+- No figure changes before the release; ACC7 keeps its figures, and its expected `final` changes explicitly where a year was final.
+- The cockpit's sentence `NOT_CHECKED_21_2` and its test change (open question 12).
+- No backfill: DE derives no statement.
+
+### Migration
+
+The next free number at implementation: a table of statements (`id`, `mre_realm_id`, `property_reference_id` with a composite foreign key, `tax_year`, `status VALID|VOID`, `version`, `notes`, timestamps; a partial unique index on one `VALID` per property and year) and a table of periods (`statement_id`, `position`, `period_from`, `period_until`, `use`, the money pairs `agreed_rent_amount`/`_currency` and `local_rent_amount`/`_currency` as `NUMERIC` with scale ≤ 2 and `> 0`, `local_rent_basis`, the evidence arrays as `text[]` 1–10 of 1–500 characters, `forecast`). Database-enforced: periods inside the year, ordered and without overlap (a deferred constraint trigger, serialised on the statement), the reduced-rent inputs present exactly on `REDUCED_RENT`, a statement frozen after insert except `VALID → VOID` with `version + 1`.
+
+### Tests the implementation needs
+
+- Schema tests past the repository, each with a counter-check: overlap, period outside the year, inputs on another use, a second `VALID` statement, a frozen statement.
+- The tier at the edges: `q` = 1/2 − ε, 1/2, 66/100 − ε, 66/100, 1 and above; with and without a forecast in the middle tier.
+- `USE_STATUS_MISSING` with no statement, with a gap, with a sale in the year (days without an Ownership need none).
+- `USE_REDUCTION_NOT_APPLIED` keeps `final` false; a `FULL_RENT` year over all owned days with no other open flag is final.
+- Before the release, every figure of the view equals today's (a test over the existing fixtures).
+- Realm isolation of the routes; idempotency of `POST`; `If-Match` on void; AuditRecords.
+- Pin and counter-checks of `DE_REDUCED_RENT@1`.
+- After the release (second code pull request): the example's figures, the split by days over two periods, the owner level, `beforeUse`/`notDeducted`.
+- Rule 5's formula: a purchase in the year with `FULL_RENT` from the purchase on is fully deductible; uncovered days keep share 1 (and `USE_STATUS_MISSING` open); §18 (a)'s 3 764.02; computed in code PR 1 already (the share in `use`), applied in code PR 3.
+
+### Mutations (each applied alone, each must turn a test red)
+
+1. Compare `q` after rounding to a whole percent (65.5 % rounded to 66 %).
+2. `<=` instead of `<` at 1/2, and `>` instead of `>=` at 66/100.
+3. Treat the middle tier without a forecast as `FULL`.
+4. Let `USE_STATUS_MISSING` be informative.
+5. Apply a share while `released: false`.
+6. Reduce an Einnahme line.
+7. Leave `LOAN_INTEREST` or the AfA lines out of the reduction (after the release).
+
+### Release note
+
+„Steuern: Je Objekt und Jahr geben Sie an, ob es voll vermietet, verbilligt vermietet, selbst genutzt oder unentgeltlich überlassen war oder leer stand. Ohne diese Angabe bleibt das Jahr vorläufig. Bei verbilligter Vermietung zeigt DE das Verhältnis zur ortsüblichen Miete; die Kürzung der Werbungskosten rechnet DE erst nach der Freigabe.“ (wording open question 12)
+
+### Open questions (for the owner; all reserved by §33A.2: tax law, amounts, the cockpit's wording)
+
+1. **Periods within the year (frame (e)).** **Proposal:** split each Werbungskosten line, the AfA and the interest over the year's days by days (rule 5), one key for all lines, as §58L weighs interest by days. **Alternatives:** (a) each cash item by its date into its period, the AfA by months and the interest by §58L's periods: closer to when a cost arose, but a cost paid in a let period for an own-use period (an annual insurance) follows its payment, not its use; (b) whole months only: simpler, but a change on the 15th has no exact place.
+2. **Which days need a period.** **Proposal:** the days on which the property has a `VALID` Ownership (statement item 3). **Alternative:** every day of the year: a statement for a property bought in December would then need a period for January–November, which says nothing.
+3. **Uncovered days after the release.** **Proposal:** the year stays open (`USE_STATUS_MISSING`), and the figures show the full deduction with the flag, as before the release; DE never guesses a use. **Alternative:** uncovered days take share 0 (nothing deducted until stated): stricter, but the figures then change silently when a statement is entered.
+4. **Rounding the reduced amount (amounts; reserved).** **Proposal:** per line, exact fraction over all periods, rounded half up to the cent once per line (as `periodInterest` of #93 rounds once per amount); `notDeducted` = before − after, so the two add up. The owner level: each owner's part of a line reduced the same way. **Alternative:** round per period and line: sums of periods then add up exactly, but a line can differ by a cent from the year's computation.
+5. **The middle tier without a forecast.** **Proposal:** as frame (b) says, `PARTIAL` („sonst anteilig“), with the informative flag `USE_REDUCED_RENT` naming the missing forecast. **Alternative:** open until a forecast is stated, as the research's table reads („Ohne Ergebnis offenhalten“, G5a): no figure would then rest on a missing statement, but the year stays provisional although frame (b) fixes the result.
+6. **Vacancy.** **Proposal:** share 1 with the informative `USE_VACANT` and its hint (rule 6). **Alternatives:** (a) the user states the intention to let with evidence, otherwise open; (b) a vacancy between own use and letting follows the next or previous period. Point §18 (c) asks the Kanzlei.
+7. **Years before 2021.** **Proposal:** no version applies; a share below 1 in such a year raises `USE_REDUCTION_NOT_APPLIED` (open) for good, and the reading is the Kanzlei's (research: „Für historische Jahre 2012 bis 2020 galt eine andere Systematik mit einer Grenze von 66 % ohne die heutige Zwischenstufe“). **Alternative:** a `DE_REDUCED_RENT@0` for 2012–2020 with only the 66 % threshold: closed years are rarely revisited, and it adds a rule without a confirmed reading.
+8. **Own use of a part, or by one owner.** **Proposal:** not supported; the statement is the whole property's, and the cockpit says so; a mixed case is stated as the use that applies and resolved outside DE. **Alternative:** a share of area per period: needs a floor area DE does not hold (no unit below the MRE Property).
+9. **The Kanzlei's confirmation (frame (f)).** **Proposal:** the Kanzlei confirms this section's rule (thresholds, ratio, rule 4, rule 5 and the answers to §18) to the document with its checksum; because the release changes productive figures, in writing, an e-mail sufficing, as for a productive stage-3 entry. **Alternative:** orally to the document with its checksum, recorded by the owner, as the research of 2026-12-27.
+10. **How the release is coded.** **Proposal:** `DE_REDUCED_RENT@2` with `released: true`, `@1` ending the day before; stored references keep `@1`. **Alternative:** in place before the freeze point with an explicit pin change and a comment (the freeze point of the Phase-7 rules is the go-live, which has not happened).
+11. **A statement changed after the year's end.** **Proposal:** it raises `ATTRIBUTION_INPUT_CHANGED` in that year by §58E's rule (a filed year may be affected). **Alternative:** no flag; the AuditRecord alone shows it.
+12. **The cockpit (ui-guide; reserved).** **Proposal:** in „Steuern“, per year, a block „Nutzung im Jahr“ with the periods, the ratio and tier, and a form to enter or void a statement; „zu prüfen“ for uncovered days; the sentence `NOT_CHECKED_21_2` is replaced by the year's use. The wording of every text is the owner's; the spec pull request for ui-guide follows this decision. **Alternative:** keep `NOT_CHECKED_21_2` until the release, with the block beside it.
+13. **`taxation.md` "Out of Scope".** **Proposal:** § 21 Abs. 2 EStG leaves the list with the first code pull request, and the sentence names what DE does until the release („Status und Verhältnis, Kürzung nach Freigabe“). **Alternative:** it leaves the list only with the release.
+14. **The order of the code pull requests.** **Proposal:** first backend (table, routes, view block, flags, rule version with pin), then the cockpit, then after confirmation and release the reduction. **Alternative:** backend and cockpit in one pull request.
+
+### Decided (Entscheidung des Projektinhabers, 2026-12-31)
+
+The owner's words (chat, 2026-12-31), verbatim:
+
+> == #758 (VC-X-134, Nutzung je Objekt und Jahr) ==
+> 1–14 wie vorgeschlagen. Ergänzungen:
+> - Zu 3: Solange Tage ungedeckt sind, ist das Jahr nicht final; das Cockpit zeigt die volle Kürzungsgrundlage mit „zu prüfen“, nie als abgeschlossen.
+> - Zu 6: Leerstand mit Anteil 1 nur mit dem Hinweis; §18 (c) an die Kanzlei, vor der Freigabe der Regel.
+> - Zu 9: schriftlich (E-Mail genügt), zum Dokument mit Prüfsumme; Freigabe der Kürzung durch mich nach dieser Bestätigung.
+> - Zu 12: Die Texte kommen als eigener ui-guide-PR mit der Cockpit-Spec zu mir; bis dahin kein Cockpit-Code.
+> Start-Go für Code-PR 1 (Backend: Tabelle, Routen, Ansichtsblock, Flags, DE_REDUCED_RENT@1 mit released:false und Pin) nach Merge der Spec; die Migration legt nur an, wandelt keine Daten. Code-PR 2 (Cockpit) nach dem ui-guide-Go. Code-PR 3 (Kürzung, @2 released) erst nach Bestätigung der Kanzlei und meiner Freigabe.
+> Reihenfolge: #759 Backend, #758 PR 1, #759 Cockpit, #758 PR 2.
+
+Per question: 1, 2, 4, 5, 7, 8, 10, 11, 13 and 14 **as proposed**, so the rules and edge cases above stand as written. With the additions:
+
+- **3:** as proposed (uncovered days keep `USE_STATUS_MISSING` open after the release, the figures the full deduction); while days are uncovered the year is not final, and the cockpit shows the full basis of the reduction with „zu prüfen“, never as closed.
+- **6:** as proposed (share 1 with `USE_VACANT` and its hint, nothing more); `beratungsfragen.md` §18 (c) goes to the Kanzlei before the rule is released.
+- **9:** in writing (an e-mail suffices), to this document with its checksum; the owner releases the reduction after that confirmation.
+- **12:** as proposed in substance; the cockpit's texts come to the owner as a ui-guide pull request of their own, with the cockpit spec; no cockpit code before the owner's go on it.
+- **Order** of the code pull requests of both items: #759 backend, #758 code PR 1, #759 cockpit, #758 code PR 2; code PR 3 (the reduction) after the Kanzlei's confirmation and the owner's release.
