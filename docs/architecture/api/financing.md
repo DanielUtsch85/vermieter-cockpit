@@ -1155,6 +1155,12 @@ Per question:
     - **valued before the entry, booked after it:** the entry is the first after the value date, so it takes the segment from the value date (the plan restarts from the value date after the fact).
     A regular debit keeps its booking date and its matched entry. The amounts are in rule 3.
 
+Direction 2 confirmed (Entscheidung des Projektinhabers, 2027-01-01, a repetition of the answer above), verbatim:
+
+> Nein. Bei Wertstellung 27.02. und Buchung 01.03. rechnet die Rate vom 28.02. taggenau: 27 Tage alte und 3 Tage gesenkte Restschuld, 298,00 €, nicht 299,25 €. Die Wertstellung bestimmt die Zinsrechnung in beiden Richtungen; mein Halbsatz „die Rate dazwischen rechnet noch mit der alten Restschuld“ gilt nur für Richtung 1 (Buchung vor dem Termin, Wertstellung danach). Spec und Code wie gebaut, kein Umbau.
+
+So the reading per direction above stands, with the amounts of rule 3; spec and code unchanged.
+
 ---
 
 # 42. Create Loan
