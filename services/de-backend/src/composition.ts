@@ -161,6 +161,9 @@ import {
   confirmPurchaseParts,
   listPurchasePartConfirmations,
   withdrawPurchasePartConfirmation,
+  createUseStatement,
+  listUseStatements,
+  voidUseStatement,
   listAcknowledgements,
   listConfirmations,
   withdrawAcknowledgement,
@@ -272,6 +275,11 @@ export function createCommands(inputs: BackendInputs): AppCommands {
       confirm: confirmPurchaseParts({ repository: r.purchasePartConfirmations }),
       list: listPurchasePartConfirmations({ repository: r.purchasePartConfirmations }),
       withdraw: withdrawPurchasePartConfirmation({ repository: r.purchasePartConfirmations }),
+    },
+    useStatements: {
+      create: createUseStatement({ repository: r.useStatements }),
+      list: listUseStatements({ repository: r.useStatements }),
+      void: voidUseStatement({ repository: r.useStatements }),
     },
     landBuildingAllocations: {
       create: createLandBuildingAllocation({ repository: r.landBuildingAllocations }),

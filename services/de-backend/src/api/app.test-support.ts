@@ -25,6 +25,7 @@ export const unusedCommands: AppCommands = {
   landBuildingAllocations: { create: unused, list: unused },
   costClassifications: { create: unused, list: unused },
   purchasePartConfirmations: { confirm: unused, list: unused, withdraw: unused },
+  useStatements: { create: unused, list: unused, void: unused },
   constructionPeriodInterest: { create: unused, get: unused, list: unused, amend: unused, confirm: unused, void: unused },
   acquisitionCosts: { createCost: unused, voidCost: unused, listCosts: unused, linkPayment: unused, unlinkPayment: unused, listPayments: unused },
   loans: { create: unused, get: unused, list: unused, amend: unused, void: unused, close: unused, reviews: unused, lettingEndedProposal: unused },

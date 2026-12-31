@@ -49,6 +49,7 @@ export { PostgresWegSpecialAssessmentRepository } from './weg-special-assessment
 export { PostgresTaxClassificationRepository } from './tax-classification-repository.js';
 export { PostgresTaxStatementRepository } from './tax-statement-repository.js';
 export { PostgresPurchasePartConfirmationRepository } from './purchase-part-confirmation-repository.js';
+export { PostgresUseStatementRepository } from './use-statement-repository.js';
 export { checkStoredRuleReferences } from './tax-rule-check.js';
 export { purgeExpiredIdempotencyKeys, startIdempotencyKeyCleanup } from './idempotency-retention.js';
 export { pseudonymiseDueAuditRecords, startAuditPseudonymisation } from './audit-retention.js';

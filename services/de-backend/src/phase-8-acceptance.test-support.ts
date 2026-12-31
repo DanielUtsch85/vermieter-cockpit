@@ -6,6 +6,7 @@ import type { Express } from 'express';
 import { createApp } from './api/index.js';
 import { testCommands } from './composition.test-support.js';
 import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
+import { insertFullRentYears } from './infrastructure/postgres/use-statement-full-rent.test-support.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre } from './integrations/mre/fake-mre.test-support.js';
@@ -280,6 +281,11 @@ export function useAcc8(name: `${string}_e2e`) {
       }),
     /** The schema's pool, for state written past the API (the §59E amendment's classifications stored before the lock). */
     pool: () => ctx.pool,
+    /**
+     * §58ZA (VC-X-134): a FULL_RENT statement over each year (`insertFullRentYears`), for a test that asserts `final` or
+     * a year's flags as before §58ZA; no figure changes.
+     */
+    fullRent: async (pr: string, years: readonly number[]) => insertFullRentYears(ctx.pool, null, pr, years),
     /** Every row (with its `version`) of the cash tables: AfA is never cash (ACC8 counter-check). */
     cashRows: async () => {
       const rows: Record<string, unknown> = {};

@@ -296,8 +296,20 @@ describe('GET /property-references/{id}/tax-years/{year} (§58C)', () => {
       [B, { amount: { amount: '375.00', currency: 'EUR' }, kind: 'SURPLUS', basis: 'BEFORE_DEPRECIATION' }],
       [SELLER, { amount: { amount: '375.00', currency: 'EUR' }, kind: 'SURPLUS', basis: 'BEFORE_DEPRECIATION' }],
     ]);
-    expect(v.flags.map((f) => f.code)).toEqual(['DEPRECIATION_NOT_AVAILABLE', 'UNATTRIBUTED_ITEMS']);
+    // §58ZA (VC-X-134): no use statement for 2027, so USE_STATUS_MISSING (open) names the owned days; no figure moves.
+    expect(v.flags.map((f) => f.code)).toEqual(['DEPRECIATION_NOT_AVAILABLE', 'UNATTRIBUTED_ITEMS', 'USE_STATUS_MISSING']);
+    expect(v.flags.find((f) => f.code === 'USE_STATUS_MISSING')).toEqual({
+      code: 'USE_STATUS_MISSING',
+      details: { uncovered: [{ from: '2027-01-01', until: '2027-12-31' }] },
+    });
+    expect(v['use']).toEqual({
+      statementId: null,
+      periods: [],
+      uncovered: [{ from: '2027-01-01', until: '2027-12-31', days: 365 }],
+      ruleVersion: 'DE_REDUCED_RENT@1',
+    });
     expect(v.review.final).toBe(false);
+    expect((v.review as unknown as { open: { code: string }[] }).open).toContainEqual({ code: 'USE_STATUS_MISSING', count: 1 });
     expect(v['ruleVersions']).toEqual([
       expect.objectContaining({ ruleCode: 'DE_CASH_TIMING', version: 1, status: 'ACTIVE', itemCount: 5 }),
       expect.objectContaining({ ruleCode: 'DE_CATEGORY_DEFAULTS', version: 1, status: 'ACTIVE', itemCount: 6 }),
@@ -585,7 +597,8 @@ describe('GET /property-references/{id}/tax-years/{year} (§58C)', () => {
       ],
       [SELLER, expect.any(Array), 'AFTER_DEPRECIATION'],
     ]);
-    expect((v['flags'] as Json[]).map((f) => f['code'])).toEqual(['DEPRECIATION_SCHEDULE_NOT_RECORDED', 'UNATTRIBUTED_ITEMS']);
+    // §58ZA (VC-X-134): without a use statement the year also shows USE_STATUS_MISSING.
+    expect((v['flags'] as Json[]).map((f) => f['code'])).toEqual(['DEPRECIATION_SCHEDULE_NOT_RECORDED', 'UNATTRIBUTED_ITEMS', 'USE_STATUS_MISSING']);
     expect(v['review'].open).toEqual(expect.arrayContaining([{ code: 'SUBSEQUENT_COST_END_TO_VERIFY', count: 1 }]));
     const a = (await (await get(base, `/property-references/${PR}/tax-years/2027?ownerPartyId=${A}`)).json()) as Json;
     const own = (a['werbungskosten'].lines as Json[]).at(-2)?.['items'][1];

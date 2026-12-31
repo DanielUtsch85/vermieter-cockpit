@@ -6,6 +6,7 @@ import { createApp } from './api/index.js';
 import { testCommands } from './composition.test-support.js';
 import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { rowsSnapshot } from './infrastructure/postgres/tax-year-view.test-support.js';
+import { insertFullRentYears } from './infrastructure/postgres/use-statement-full-rent.test-support.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre } from './integrations/mre/fake-mre.test-support.js';
@@ -77,6 +78,8 @@ describe.skipIf(databaseUrl === undefined)('the interest of an allocated Loan in
         )
       ).rows[0].id as string;
     const [P1, P2] = [await property(1), await property(2)].sort() as [string, string];
+    // §58ZA (VC-X-134): a FULL_RENT statement over each year, so `final` and the flags asserted here stay as before.
+    for (const pr of [P1, P2]) await insertFullRentYears(pool, REALM, pr, [2027, 2028]);
     const party = async (displayName: string) =>
       (await json<{ partyId: string }>(await A('POST', '/parties', { partyType: 'PERSON', displayName }), 201)).partyId;
     const [ownerA, ownerB] = [await party('Eigentümerin A'), await party('Eigentümer B')].sort() as [string, string];

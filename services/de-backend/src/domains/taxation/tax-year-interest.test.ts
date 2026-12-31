@@ -11,6 +11,7 @@ import { TAXATION_RULE_VERSIONS } from './rules/versions.js';
 import type { TaxYearDepreciationAsset } from './tax-year-depreciation.js';
 import { UNCHANGED, asset, component, depreciationOf, part } from './tax-year-depreciation.test-support.js';
 import { buildTaxYearView, loanInterestOf, type TaxYearRead, type TaxYearView, type ViewOwnership } from './tax-year-view.js';
+import { withFullRent } from './use-statement.test-support.js';
 
 /**
  * §59E "The flag's lifecycle" in the tax-year view (VC-X-36; the owner's decision of 2026-11-01:
@@ -154,7 +155,8 @@ function readOf(
   };
 }
 function viewOf(read: TaxYearRead, ownerPartyId: string | null = null): TaxYearView {
-  const outcome = buildTaxYearView(read, { year: 2026, ownerPartyId, today, registry: TAX_RULES, fingerprinter });
+  // §58ZA (VC-X-134): a FULL_RENT statement over the year, so `final` and the flags asserted here stay as before.
+  const outcome = buildTaxYearView(withFullRent(read, 2026), { year: 2026, ownerPartyId, today, registry: TAX_RULES, fingerprinter });
   if (outcome.kind !== 'VIEW') throw new Error(outcome.kind);
   return outcome.view;
 }

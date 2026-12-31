@@ -276,6 +276,31 @@ export function view(f: TaxFixtures, options: ViewOptions = {}): TaxYearDto {
       { ruleCode: 'DE_TAX_MAINTENANCE', version: 1, title: 'Erhaltungsaufwand', legalBasis: '§ 9 EStG', status: 'SUPERSEDED', itemCount: 0 },
       { ruleCode: 'DE_TAX_MAINTENANCE', version: 2, title: 'Erhaltungsaufwand', legalBasis: '§ 9 EStG', status: 'ACTIVE', itemCount: 1 },
     ],
+    // §58ZA (VC-X-134, backend code PR 1): the domain view's block `use`, which the backend's `taxYearDto` maps; a
+    // FULL_RENT statement over the year, so no use flag belongs to this view. The cockpit does not read it (code PR 2).
+    use: {
+      statementId: '8c3d7f6a-9e0b-4f12-a345-6e7f8091a2b3',
+      periods: [
+        {
+          from: `${YEAR}-01-01`,
+          until: `${YEAR}-12-31`,
+          days: 365,
+          use: 'FULL_RENT',
+          agreedRent: null,
+          localRent: null,
+          localRentBasis: null,
+          ratio: null,
+          ratioPercent: null,
+          forecast: null,
+          band: null,
+          tier: null,
+          share: { numerator: '1', denominator: '1' },
+          applied: false,
+        },
+      ],
+      uncovered: [],
+      ruleVersion: 'DE_REDUCED_RENT@1',
+    },
     ...options.overrides,
   };
   return f.dto(view);

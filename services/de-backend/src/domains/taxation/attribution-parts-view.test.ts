@@ -25,6 +25,7 @@ import { testFingerprinter as fingerprinter } from './fingerprinter.test-support
 import type { TaxYearAcknowledgement } from './tax-statements.js';
 import { flagIsOpen } from './tax-year-review.js';
 import { buildTaxYearView, type TaxYearItem, type TaxYearRead, type TaxYearView } from './tax-year-view.js';
+import { withFullRent } from './use-statement.test-support.js';
 
 /**
  * §58G (VC-X-48) in the view, pure: `PROPERTY_PART_CHANGED` as a year flag and an item flag, its level by state (open
@@ -33,7 +34,8 @@ import { buildTaxYearView, type TaxYearItem, type TaxYearRead, type TaxYearView 
  * history. The example of §58G with its numbers. Synthetic values only.
  */
 const viewOf = (read: TaxYearRead, year: number, ownerPartyId: string | null = null): TaxYearView => {
-  const outcome = buildTaxYearView(read, { year, ownerPartyId, today, registry: TAX_RULES, fingerprinter });
+  // §58ZA (VC-X-134): a FULL_RENT statement over the year, so `final` and the flags asserted here stay as before.
+  const outcome = buildTaxYearView(withFullRent(read, year), { year, ownerPartyId, today, registry: TAX_RULES, fingerprinter });
   if (outcome.kind !== 'VIEW') throw new Error(outcome.kind);
   return outcome.view;
 };

@@ -287,6 +287,26 @@ describe.skipIf(databaseUrl === undefined)('valid queries answer as before VC-X-
       instalments += 1;
     }
     expect(instalments).toBeGreaterThan(0);
+    // §58ZA (VC-X-134, after this record): the rule list names `DE_REDUCED_RENT`. With that entry removed (and checked
+    // to be there, `released: false`) the answer is the record, byte for byte.
+    const rules = answers['/tax-rules'];
+    if (rules !== undefined) {
+      const { items } = JSON.parse(rules.text) as { items: { ruleCode: string; versions: { parameters?: { released?: boolean } }[] }[] };
+      const added = items.filter((i) => i.ruleCode === 'DE_REDUCED_RENT');
+      expect(added.map((i) => i.versions.map((v) => v.parameters?.released))).toEqual([[false]]);
+      answers['/tax-rules'] = { ...rules, text: JSON.stringify({ items: items.filter((i) => i.ruleCode !== 'DE_REDUCED_RENT') }) };
+    }
+    expect(rules).toBeDefined();
+    // §58ZA (VC-X-134, Entscheidung des Projektinhabers, 2027-01-01, after this record): the property file answers
+    // `useStatements` before `parties`, additively; this fixture has none. With it checked and removed, the record.
+    const fileKey = Object.keys(answers).find((k) => k.endsWith('/export.json'));
+    const file = fileKey === undefined ? undefined : answers[fileKey];
+    expect(file?.status).toBe(200);
+    if (fileKey !== undefined && file !== undefined) {
+      const { useStatements, ...rest } = JSON.parse(file.text) as { useStatements?: unknown };
+      expect(useStatements).toEqual([]);
+      answers[fileKey] = { ...file, text: JSON.stringify(rest) };
+    }
     expect(Object.keys(answers)).toEqual(Object.keys(before));
     for (const [path, answer] of Object.entries(answers)) expect(answer, path).toEqual(before[path]);
     // Counter-check: the record holds the money of the fixture (the comparison is not of empty answers).

@@ -15,6 +15,7 @@ import { RENTAL_CONTRACT_REFERENCE_ANSWERS } from './error-answers/rental-contra
 import { SECURITY_DEPOSIT_ANSWERS } from './error-answers/security-deposit.js';
 import { TAXATION_ANSWERS } from './error-answers/taxation.js';
 import { TAX_STATEMENT_ANSWERS } from './error-answers/tax-statements.js';
+import { USE_STATEMENT_ANSWERS } from './error-answers/use-statements.js';
 import { WEG_ANSWERS } from './error-answers/weg.js';
 
 export { access, type ErrorAnswer } from './error-answers/answer.js';
@@ -46,6 +47,7 @@ const TABLE = [
   ...WEG_ANSWERS,
   ...TAXATION_ANSWERS,
   ...TAX_STATEMENT_ANSWERS,
+  ...USE_STATEMENT_ANSWERS,
   ...DEPRECIATION_ANSWERS,
   ...EXPORT_ANSWERS,
 ];

@@ -13,6 +13,8 @@ import { PostgresPropertyReferenceRepository } from './property-reference-reposi
 import { PostgresSecurityDepositRepository } from './security-deposit-repository.js';
 import { DEPOSIT_RENT_CODES, depositFactsOf } from './tax-source-facts.js';
 import { PostgresWegRepository } from './weg-repository.js';
+import { statementsOf } from './use-statement-repository.js';
+import type { UseStatement } from '../../domains/taxation/index.js';
 
 /**
  * The property export (api-design.md §58S, VC-X-04) reads in one `REPEATABLE READ READ ONLY` snapshot, through the
@@ -44,6 +46,11 @@ export class PropertyExportScope {
   constructor(private readonly trx: Transaction<Database>) {}
 
   /** Every Acquisition of P, `DRAFT`, `CONFIRMED` and `CANCELLED`: contract date, creation, id. */
+  /** §58ZA (VC-X-134, decided 2027-01-01): P's use statements of every year, `VOID` included, by year, creation, id. */
+  async useStatements(propertyReferenceId: string, mreRealmId: string): Promise<UseStatement[]> {
+    return statementsOf(this.trx, mreRealmId, { propertyReferenceId, allYears: true });
+  }
+
   async acquisitionIds(propertyReferenceId: string, mreRealmId: string): Promise<string[]> {
     const rows = await this.trx
       .selectFrom('acquisition')

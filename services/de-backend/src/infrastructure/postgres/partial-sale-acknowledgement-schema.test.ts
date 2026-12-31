@@ -110,7 +110,12 @@ describe.skipIf(databaseUrl === undefined)('the schema of 0094 past the reposito
           migrations: Object.fromEntries(Object.entries(migrations).filter(([name]) => name < '0094')),
         });
         const original = await defs();
-        await migrateToLatest(down, { migrationTableSchema: downSchema });
+        // Up to 0097: 0098 (VC-X-134) widens these CHECKs and this guard again; its own down/up test is in
+        // use-statement-schema.test.ts.
+        await migrateToLatest(down, {
+          migrationTableSchema: downSchema,
+          migrations: Object.fromEntries(Object.entries(migrations).filter(([name]) => name < '0098')),
+        });
         const after = await defs();
         expect(after).not.toEqual(original);
         expect(after[0]).toContain(`'${KIND}') THEN`);

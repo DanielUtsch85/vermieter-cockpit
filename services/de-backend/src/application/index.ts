@@ -833,6 +833,36 @@ export type {
   Treatment,
 } from '../domains/taxation/index.js';
 export {
+  UseStatementExistsError,
+  UseStatementNotFoundError,
+  UseStatementRefusedError,
+  createUseStatement,
+  listUseStatements,
+  useStatementFingerprint,
+  voidUseStatement,
+} from './use-statements.js';
+export type { CreateUseStatement, CreateUseStatementInput, ListUseStatements, VoidUseStatement } from './use-statements.js';
+export {
+  FORECASTS,
+  LOCAL_RENT_BASES,
+  MAX_USE_EVIDENCE,
+  MAX_USE_PERIODS,
+  USES,
+  USE_STATEMENT_CHANGE_KINDS,
+  USE_STATEMENT_STATUSES,
+} from '../domains/taxation/index.js';
+export type {
+  Forecast,
+  LocalRentBasis,
+  TaxYearUse,
+  Use,
+  UsePeriod,
+  UseStatement,
+  UseStatementRefusal,
+  UseStatementRepository,
+  UseStatementRequest,
+} from '../domains/taxation/index.js';
+export {
   RentalContractReferenceExistsError,
   RentalContractReferenceNotFoundError,
   RentalContractTenantNotFoundError,

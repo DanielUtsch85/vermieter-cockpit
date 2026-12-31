@@ -16,11 +16,17 @@ export const CHANGE_KINDS = [
   'DEPOSIT_REOPENED',
   'DEPOSIT_CLOSED',
 ] as const;
-export type ChangeKind = (typeof CHANGE_KINDS)[number];
-export type ChangeEntityType = 'RentalContractReference' | 'RentPaymentReconciliation' | 'LoanTerms' | 'Loan' | 'SecurityDeposit';
+/**
+ * §58ZA (VC-X-134, decided question 11): a use statement created or voided after 31 December of its year. Kept beside
+ * `CHANGE_KINDS`, whose list the cockpit gives German words (code PR 2 of VC-X-134 adds them); the acknowledgement route
+ * takes both lists. Its items are none: a statement moves no item into or out of a year.
+ */
+export const USE_STATEMENT_CHANGE_KINDS = ['USE_STATEMENT_CREATED', 'USE_STATEMENT_VOIDED'] as const;
+export type ChangeKind = (typeof CHANGE_KINDS)[number] | (typeof USE_STATEMENT_CHANGE_KINDS)[number];
+export type ChangeEntityType = 'RentalContractReference' | 'RentPaymentReconciliation' | 'LoanTerms' | 'Loan' | 'SecurityDeposit' | 'UseStatement';
 
 /** §58I Part 1: a deposit kind's items are deposit closings, every other year kind's are splits (Frage 3: the kind tells). */
-export const DEPOSIT_YEAR_KINDS: readonly ChangeKind[] = ['DEPOSIT_REOPENED', 'DEPOSIT_CLOSED'];
+export const DEPOSIT_YEAR_KINDS: readonly (typeof CHANGE_KINDS)[number][] = ['DEPOSIT_REOPENED', 'DEPOSIT_CLOSED'];
 export const isDepositYearKind = (kind: string) => (DEPOSIT_YEAR_KINDS as readonly string[]).includes(kind);
 
 export interface ChangeItem {
