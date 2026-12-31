@@ -3,7 +3,7 @@ import { largestRemainder } from '../acquisition/index.js';
 import type { Fraction } from '../ownership/index.js';
 import { setOn, type LoanAllocationSetView } from './allocation.js';
 import { debtFrom, type ClosingReason, type Loan, type LoanStatus } from './loan.js';
-import { rebasedOnDay, reconciledPlan, type RebasedOn, type ReconciledPlan } from './rebase.js';
+import { kindOf, rebasedOnDay, reconciledPlan, type PaymentKind, type RebasedOn, type ReconciledPlan } from './rebase.js';
 import { toCents, type FixedRateEnd, type ScheduleEndReason, type SchedulePeriod } from './terms.js';
 
 /**
@@ -18,6 +18,8 @@ export type LoanSplitCategory = 'LOAN_INTEREST' | 'LOAN_PRINCIPAL';
 export interface CountedSplit {
   readonly transactionId: string;
   readonly bookingDate: BusinessDate;
+  /** The Transaction's value date (VC-X-164 rule 3); absent or `null` when it has none. */
+  readonly valueDate?: BusinessDate | null;
   readonly category: LoanSplitCategory;
   /** Cents, ≥ 0. */
   readonly amount: bigint;
@@ -240,6 +242,8 @@ export type RemainingDebt = DebtOnDay & {
   readonly closing: Closing | null;
   /** The rebased plan's balance at the end of the fixed-rate period, as in the schedule's summary (#119, §58O). */
   readonly fixedRateEnd: FixedRateEnd | null;
+  /** VC-X-164 rule 5: the special repayments booked from `debtFrom` to `asOf`, cents (Loan level only). */
+  readonly specialRepaymentsToDate: bigint;
 };
 
 export type RemainingDebtPerProperty = RemainingDebt & {
@@ -278,11 +282,31 @@ export function remainingDebt(inputs: DebtInputs, asOf: BusinessDate, perPropert
         : null,
     // §58O question 12 (b): the rebased plan's, as the schedule's summary.
     fixedRateEnd: reconciled.plan.schedule.summary.fixedRateEnd,
+    specialRepaymentsToDate: reconciled.specialRepayments.reduce(
+      (sum, r) => (r.bookingDate >= debtFrom(loan) && r.bookingDate <= asOf ? sum + r.amount : sum),
+      0n,
+    ),
   };
   if (!perProperty) return { kind: 'LOAN_LEVEL', debt };
   const set = setOn(sets, asOf);
   if (set === null) return { kind: 'LOAN_NOT_ALLOCATED', asOf };
   return { kind: 'PER_PROPERTY', debt: { ...debt, allocationSetId: set.id, ...debtOfSet(debt, set) } };
+}
+
+/** VC-X-164 rule 4: one booked payment of the year with its kind (rule 1). */
+export interface YearTransaction {
+  readonly transactionId: string;
+  readonly bookingDate: BusinessDate;
+  readonly kind: PaymentKind;
+  /** Cents. */
+  readonly interest: bigint;
+  readonly principal: bigint;
+}
+
+/** VC-X-164 rule 4: the year's sums per kind; they add up to `interest` and `principal`. */
+export interface PaymentsByKind {
+  readonly instalment: { readonly interest: bigint; readonly principal: bigint; readonly count: number };
+  readonly specialRepayment: { readonly principal: bigint; readonly count: number };
 }
 
 export interface YearPayments {
@@ -291,18 +315,47 @@ export interface YearPayments {
   readonly principal: bigint;
   /** The number of Transactions. */
   readonly payments: number;
+  /** VC-X-164 rule 4: in booking order, then Transaction. */
+  readonly transactions: readonly YearTransaction[];
+  readonly byKind: PaymentsByKind;
 }
 
 export interface PropertyPayments {
   readonly propertyReferenceId: string;
   readonly interest: bigint;
   readonly principal: bigint;
+  /** VC-X-164 rule 4: its part of the special repayments (within `principal`), distributed as the principal is. */
+  readonly specialRepayment: bigint;
 }
 
 /** §58V rule 7: the part outside letting of the year's payments, summed over the splits whose set had one. */
 export interface OutsideLettingPayments {
   readonly interest: bigint;
   readonly principal: bigint;
+  /** VC-X-164 rule 4: its part of the special repayments. */
+  readonly specialRepayment: bigint;
+}
+
+/** VC-X-164 rule 4: the year's counted splits as payments, each with its kind, in booking order, then Transaction. */
+function yearTransactions(splits: readonly CountedSplit[]): YearTransaction[] {
+  const byTransaction = new Map<string, { bookingDate: BusinessDate; interest: bigint; principal: bigint; regular: boolean }>();
+  for (const s of splits) {
+    const seen = byTransaction.get(s.transactionId) ?? { bookingDate: s.bookingDate, interest: 0n, principal: 0n, regular: false };
+    if (s.category === 'LOAN_INTEREST') {
+      seen.interest += s.amount;
+      seen.regular = true;
+    } else seen.principal += s.amount;
+    byTransaction.set(s.transactionId, seen);
+  }
+  return [...byTransaction.entries()]
+    .map(([transactionId, p]) => ({
+      transactionId,
+      bookingDate: p.bookingDate,
+      kind: kindOf(p),
+      interest: p.interest,
+      principal: p.principal,
+    }))
+    .sort((x, y) => (x.bookingDate !== y.bookingDate ? (x.bookingDate < y.bookingDate ? -1 : 1) : x.transactionId < y.transactionId ? -1 : 1));
 }
 
 export type YearPaymentsOutcome =
@@ -330,36 +383,53 @@ export function paymentsInYear(inputs: DebtInputs, year: number, perProperty: bo
     .filter((s) => s.bookingDate.startsWith(prefix))
     .sort((x, y) => (x.bookingDate < y.bookingDate ? -1 : x.bookingDate > y.bookingDate ? 1 : 0));
   const sum = (category: LoanSplitCategory) => splits.reduce((total, s) => (s.category === category ? total + s.amount : total), 0n);
+  const transactions = yearTransactions(splits);
+  const instalments = transactions.filter((t) => t.kind === 'INSTALMENT');
+  const specials = transactions.filter((t) => t.kind === 'SPECIAL_REPAYMENT');
+  const special = new Set(specials.map((t) => t.transactionId));
   const payments: YearPayments = {
     year,
     interest: sum('LOAN_INTEREST'),
     principal: sum('LOAN_PRINCIPAL'),
-    payments: new Set(splits.map((s) => s.transactionId)).size,
+    payments: transactions.length,
+    transactions,
+    byKind: {
+      instalment: {
+        interest: instalments.reduce((t, p) => t + p.interest, 0n),
+        principal: instalments.reduce((t, p) => t + p.principal, 0n),
+        count: instalments.length,
+      },
+      specialRepayment: { principal: specials.reduce((t, p) => t + p.principal, 0n), count: specials.length },
+    },
   };
   if (!perProperty) return { kind: 'LOAN_LEVEL', payments };
-  const totals = new Map<string, { interest: bigint; principal: bigint }>();
-  let outside: { interest: bigint; principal: bigint } | null = null;
-  const add = (entry: { interest: bigint; principal: bigint }, category: LoanSplitCategory, part: bigint) => {
-    if (category === 'LOAN_INTEREST') entry.interest += part;
-    else entry.principal += part;
+  const totals = new Map<string, { interest: bigint; principal: bigint; specialRepayment: bigint }>();
+  let outside: { interest: bigint; principal: bigint; specialRepayment: bigint } | null = null;
+  const add = (entry: { interest: bigint; principal: bigint; specialRepayment: bigint }, s: CountedSplit, part: bigint) => {
+    if (s.category === 'LOAN_INTEREST') entry.interest += part;
+    else {
+      entry.principal += part;
+      // VC-X-164 rule 4: the same part of the same split, so it is distributed exactly as the principal.
+      if (special.has(s.transactionId)) entry.specialRepayment += part;
+    }
   };
   for (const s of splits) {
     const set = setOn(sets, s.bookingDate);
     if (set === null) return { kind: 'LOAN_NOT_ALLOCATED', bookingDate: s.bookingDate };
     const parts = distributeSet(s.amount, set.allocations, set.outsideLetting?.share ?? null);
     set.allocations.forEach((a, i) => {
-      const entry = totals.get(a.propertyReferenceId) ?? { interest: 0n, principal: 0n };
-      add(entry, s.category, parts.parts[i] as bigint);
+      const entry = totals.get(a.propertyReferenceId) ?? { interest: 0n, principal: 0n, specialRepayment: 0n };
+      add(entry, s, parts.parts[i] as bigint);
       totals.set(a.propertyReferenceId, entry);
     });
     if (parts.outsideLetting !== null) {
-      outside ??= { interest: 0n, principal: 0n };
-      add(outside, s.category, parts.outsideLetting);
+      outside ??= { interest: 0n, principal: 0n, specialRepayment: 0n };
+      add(outside, s, parts.outsideLetting);
     }
   }
   const items = [...totals.entries()]
     .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))
-    .map(([propertyReferenceId, t]) => ({ propertyReferenceId, interest: t.interest, principal: t.principal }));
+    .map(([propertyReferenceId, t]) => ({ propertyReferenceId, interest: t.interest, principal: t.principal, specialRepayment: t.specialRepayment }));
   return { kind: 'PER_PROPERTY', payments, items, outsideLetting: outside };
 }
 

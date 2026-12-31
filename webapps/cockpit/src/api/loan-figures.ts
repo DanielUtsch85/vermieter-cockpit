@@ -3,8 +3,9 @@ import type {
   LoanBalanceStatementDto,
   LoanPaymentProposalDto,
   LoanPaymentsDto,
-  LoanScheduleDto,
+  LoanScheduleDto as LoanScheduleWireDto,
   LoanScheduleEntryDto,
+  LoanScheduleSpecialRepaymentDto,
   RemainingDebtDto,
 } from '@vermieter-cockpit/de-backend/client-contract';
 import { apiPath, type DeClient } from './client';
@@ -16,9 +17,18 @@ export type {
   LoanBalanceStatementDto,
   LoanPaymentProposalDto,
   LoanPaymentsDto,
-  LoanScheduleDto,
   LoanScheduleEntryDto,
+  LoanScheduleSpecialRepaymentDto,
   RemainingDebtDto,
+};
+
+/**
+ * The plan as the cockpit reads it: the entries in `items`, the special repayments the answer interleaves between them
+ * (VC-X-164 rule 2) apart in `specialRepayments`, each in the answer's order.
+ */
+export type LoanScheduleDto = Omit<LoanScheduleWireDto, 'items'> & {
+  readonly items: readonly LoanScheduleEntryDto[];
+  readonly specialRepayments: readonly LoanScheduleSpecialRepaymentDto[];
 };
 
 /**
@@ -35,9 +45,15 @@ const unexpected = (message: string) => new ApiError(200, CLIENT_CODES.unexpecte
 
 /** `GET /loans/{loanId}/schedule` (§41.4): the whole plan (no window), with `rebasedOn` and each entry's flags. */
 export async function getLoanSchedule(client: DeClient, loanId: string, signal?: AbortSignal): Promise<LoanScheduleDto> {
-  const { data } = await client.get<LoanScheduleDto>(apiPath`/loans/${loanId}/schedule`, withSignal(signal));
+  const { data } = await client.get<LoanScheduleWireDto>(apiPath`/loans/${loanId}/schedule`, withSignal(signal));
   checkLoan(loanId, [data]);
-  return data;
+  const items: LoanScheduleEntryDto[] = [];
+  const specialRepayments: LoanScheduleSpecialRepaymentDto[] = [];
+  for (const item of data.items) {
+    if (item.kind === 'SPECIAL_REPAYMENT') specialRepayments.push(item);
+    else items.push(item);
+  }
+  return { ...data, items, specialRepayments };
 }
 
 type PerPropertyMember = 'allocationSetId' | 'items' | 'outsideLetting';

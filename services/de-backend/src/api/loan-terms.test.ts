@@ -309,6 +309,7 @@ describe('GET /api/v1/loans/{id}/schedule', () => {
     },
     rebasedOn: null,
     deviations: new Map(),
+    specialRepayments: [],
   } as unknown as LoanScheduleResult;
 
   it('the items as Money with their numbers, the summary; from/to reach the read; BEFORE_FROM; unknown parameters 400; an unknown Loan 404', async () => {
@@ -330,6 +331,7 @@ describe('GET /api/v1/loans/{id}/schedule', () => {
       to: '2027-02-28',
       items: [
         {
+          kind: 'INSTALMENT',
           number: 2,
           paymentDate: '2027-02-28',
           termsId: TERMS,
@@ -379,7 +381,7 @@ describe('GET /api/v1/loans/{id}/schedule', () => {
     };
     const rebased = {
       ...schedule,
-      rebasedOn: { bookingDate: '2027-01-31', entryNumber: 1, actualBalance: 70_600n, transactionId: TERMS, flags: [flag] },
+      rebasedOn: { kind: 'INSTALMENT', bookingDate: '2027-01-31', entryNumber: 1, actualBalance: 70_600n, transactionId: TERMS, flags: [flag] },
       deviations: new Map([
         [2, [flag]],
         [3, [flag]],
@@ -391,12 +393,50 @@ describe('GET /api/v1/loans/{id}/schedule', () => {
     // The window holds entry 2 only; entry 3's flag is outside it.
     expect(res.items.map((i) => [i.number, i.flags])).toEqual([[2, [{ code: 'BOOKED_SPLIT_DIFFERS_FROM_PLAN', details }]]]);
     expect(res.rebasedOn).toEqual({
+      kind: 'INSTALMENT',
       bookingDate: '2027-01-31',
       entryNumber: 1,
       actualBalance: m('706.00'),
       transactionId: TERMS,
       flags: [{ code: 'BOOKED_SPLIT_DIFFERS_FROM_PLAN', details }],
     });
+  });
+
+  it("VC-X-164 rule 2: special repayments between the entries, by date, one on an entry's date after it, not numbered; rebasedOn.kind", async () => {
+    const m = (amount: string) => ({ amount, currency: 'EUR' });
+    const row = (transactionId: string, bookingDate: string, valueDate: string, flags: string[]) => ({
+      transactionId,
+      bookingDate,
+      valueDate,
+      amount: 10_000n,
+      balanceAfter: 30_853n,
+      flags,
+    });
+    const withSpecials = {
+      ...schedule,
+      specialRepayments: [
+        row('s-1', '2027-02-15', '2027-02-14', ['SPECIAL_REPAYMENT_INTEREST_BY_VALUE_DATE']),
+        row('s-2', '2027-02-28', '2027-02-28', ['SPECIAL_REPAYMENT_INTEREST_BY_VALUE_DATE', 'VALUE_DATE_MISSING']),
+      ],
+      rebasedOn: { kind: 'SPECIAL_REPAYMENT', bookingDate: '2027-02-28', entryNumber: 2, actualBalance: 30_853n, transactionId: 's-2', flags: [] },
+    } as unknown as LoanScheduleResult;
+    const base = await start({ loanTerms: { schedule: async () => withSpecials } });
+    const res = (await (await call(base, 'GET', `/loans/${LOAN}/schedule`)).json()) as { items: Record<string, unknown>[]; rebasedOn: { kind: string } };
+    expect(res.items.map((i) => [i.kind, i.number ?? i.transactionId])).toEqual([
+      ['SPECIAL_REPAYMENT', 's-1'],
+      ['INSTALMENT', 2],
+      ['SPECIAL_REPAYMENT', 's-2'],
+    ]);
+    expect(res.items[0]).toEqual({
+      kind: 'SPECIAL_REPAYMENT',
+      bookingDate: '2027-02-15',
+      valueDate: '2027-02-14',
+      amount: m('100.00'),
+      transactionId: 's-1',
+      balanceAfter: m('308.53'),
+      flags: [{ code: 'SPECIAL_REPAYMENT_INTEREST_BY_VALUE_DATE' }],
+    });
+    expect(res.rebasedOn.kind).toBe('SPECIAL_REPAYMENT');
   });
 });
 

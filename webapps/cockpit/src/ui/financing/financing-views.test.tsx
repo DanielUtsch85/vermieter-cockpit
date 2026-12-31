@@ -33,7 +33,7 @@ describe('the booked-split flag once only (point 1)', () => {
   };
   const plan = schedule({
     items: [scheduleEntry(), scheduleEntry({ number: 10, paymentDate: '2028-01-31', flags: [flag] })],
-    rebasedOn: { bookingDate: '2028-01-31', entryNumber: 10, actualBalance: eur('100.00'), transactionId: BOOKED_TX, flags: [flag] },
+    rebasedOn: { kind: 'INSTALMENT', bookingDate: '2028-01-31', entryNumber: 10, actualBalance: eur('100.00'), transactionId: BOOKED_TX, flags: [flag] },
   });
 
   it('above, a sentence with a link to the entry in its year; the link lands on the entry, which carries the flag in full', async () => {

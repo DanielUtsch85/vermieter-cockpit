@@ -64,7 +64,9 @@ describe('the rebase (§58O question 12 (b))', () => {
 
   it('Loan F after the stub: the next entries from the actual 119 760.00; difference 0.00, differenceAsContracted +60.00', () => {
     const r = reconciledPlan(loanF, termsF, stubF);
-    expect(r.rebases).toEqual([{ bookingDate: '2027-05-31', entryNumber: 1, actualBalance: 11_976_000n, transactionId: 'f-1', flags: expect.any(Array) }]);
+    expect(r.rebases).toEqual([
+      { kind: 'INSTALMENT', bookingDate: '2027-05-31', entryNumber: 1, actualBalance: 11_976_000n, transactionId: 'f-1', flags: expect.any(Array) },
+    ]);
     expect(rows(r.plan.schedule.entries.slice(0, 3))).toEqual([
       // Entry 1 stays the contract's; it is the booked one.
       ['2027-05-31', 30_000n, 30_000n, 11_970_000n],
@@ -112,16 +114,24 @@ describe('the rebase (§58O question 12 (b))', () => {
     expect(reconciledPlan(loanF, termsF, debit('f-1', '2027-05-31', 30_000n, 30_000n)).deviations.size).toBe(0);
   });
 
-  it('Loan M after a special repayment: it matches no entry, the rebase starts with entry 2 (286.75 / 313.25 / 114 386.75)', () => {
+  it('Loan M after a special repayment: it matches no entry, the rebase starts with entry 2, day-exact from its value date (293.00 / 307.00 / 114 393.00; VC-X-164 rule 3)', () => {
     const loanM = loanOf();
     const terms = [period()];
     const splits = [...debit('m-1', '2027-01-31', 30_000n, 30_000n), ...special('m-s', '2027-02-15', 500_000n)];
     const r = reconciledPlan(loanM, terms, splits);
-    expect(r.rebases.at(-1)).toMatchObject({ bookingDate: '2027-02-15', entryNumber: 1, actualBalance: 11_470_000n, transactionId: 'm-s', flags: [] });
+    expect(r.rebases.at(-1)).toMatchObject({
+      kind: 'SPECIAL_REPAYMENT',
+      bookingDate: '2027-02-15',
+      entryNumber: 1,
+      actualBalance: 11_470_000n,
+      transactionId: 'm-s',
+      flags: [],
+    });
+    // Before VC-X-164 (the full interval on the reduced balance): 286.75 / 313.25 / 114 386.75, then 285.97 / 314.03 / 114 072.72.
     expect(rows(r.plan.schedule.entries.slice(0, 3))).toEqual([
       ['2027-01-31', 30_000n, 30_000n, 11_970_000n],
-      ['2027-02-28', 28_675n, 31_325n, 11_438_675n],
-      ['2027-03-31', 28_597n, 31_403n, 11_407_272n],
+      ['2027-02-28', 29_300n, 30_700n, 11_439_300n],
+      ['2027-03-31', 28_598n, 31_402n, 11_407_898n],
     ]);
     expect(r.contract.schedule.entries[1]).toMatchObject({ interest: 29_925n, principal: 30_075n, balanceAfter: 11_939_925n });
     expect(debtOn(loanM, terms, splits, day('2027-02-20'))).toMatchObject({
@@ -182,7 +192,8 @@ describe('the rebase (§58O question 12 (b))', () => {
     const terms = [period()];
     const splits = [...debit('m-1', '2027-01-31', 30_000n, 30_000n), ...special('m-s', '2027-02-10', 11_940_000n)];
     const r = reconciledPlan(loanOf(), terms, splits);
-    expect(rows(r.plan.schedule.entries.slice(1))).toEqual([['2027-02-28', 75n, 30_000n, 0n]]);
+    // VC-X-164 rule 3: 10 days on 119 700.00 and 20 on 300.00 (before: 0.75 on 300.00 for the full interval).
+    expect(rows(r.plan.schedule.entries.slice(1))).toEqual([['2027-02-28', 10_025n, 30_000n, 0n]]);
     expect(r.plan.schedule.summary.endReason).toBe('PAID_OFF');
     expect(loanSchedule(loanOf(), terms).entries.length).toBe(r.contract.schedule.entries.length);
     expect(r.contract.schedule.entries.length).toBeGreaterThan(200);

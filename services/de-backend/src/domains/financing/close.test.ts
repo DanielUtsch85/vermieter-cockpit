@@ -150,7 +150,7 @@ describe('effects of CLOSED (§41.7)', () => {
       plannedAsContracted: 0n,
       differenceAsContracted: 0n,
       planEndReason: 'CLOSED',
-      rebasedOn: { bookingDate: '2027-02-28', entryNumber: 2, actualBalance: 40_853n, transactionId: 'tx-2027-02-28', flags: [] },
+      rebasedOn: { kind: 'SPECIAL_REPAYMENT', bookingDate: '2027-02-28', entryNumber: 2, actualBalance: 40_853n, transactionId: 'tx-2027-02-28', flags: [] },
     });
     expect(debtOn(closed, [], paid, day('2028-01-01'))).toEqual({
       principalPaid: 59_147n,

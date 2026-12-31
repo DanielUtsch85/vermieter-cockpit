@@ -86,6 +86,7 @@ describe('the tab „Plan“ (api-design.md §41.4)', () => {
               schedule({
                 items: [scheduleEntry({ flags: [flag, unknown] }), scheduleEntry({ number: 2, paymentDate: '2027-02-28' })],
                 rebasedOn: {
+                  kind: 'INSTALMENT',
                   bookingDate: '2027-01-31',
                   entryNumber: 1,
                   actualBalance: { amount: '706.00', currency: 'EUR' },
@@ -396,8 +397,19 @@ describe('the tab „Zahlungen“ (api-design.md §41.6)', () => {
             json(
               200,
               payments({
-                items: [{ propertyReferenceId: PROPERTY, interest: { amount: '4.27', currency: 'EUR' }, principal: { amount: '295.74', currency: 'EUR' } }],
-                outsideLetting: { interest: { amount: '4.26', currency: 'EUR' }, principal: { amount: '295.73', currency: 'EUR' } },
+                items: [
+                  {
+                    propertyReferenceId: PROPERTY,
+                    interest: { amount: '4.27', currency: 'EUR' },
+                    principal: { amount: '295.74', currency: 'EUR' },
+                    specialRepayment: { amount: '0.00', currency: 'EUR' },
+                  },
+                ],
+                outsideLetting: {
+                  interest: { amount: '4.26', currency: 'EUR' },
+                  principal: { amount: '295.73', currency: 'EUR' },
+                  specialRepayment: { amount: '0.00', currency: 'EUR' },
+                },
               }),
             ),
         ],

@@ -170,6 +170,8 @@ export function toDebtDto(loanId: string, d: RemainingDebt | RemainingDebtPerPro
             actualOnClosingDate: signedEurCents(d.closing.actualOnClosingDate),
           },
     fixedRateEnd: d.fixedRateEnd === null ? null : { date: d.fixedRateEnd.date, balance: eurCents(d.fixedRateEnd.balance) },
+    // VC-X-164 rule 5: Loan level only.
+    specialRepaymentsToDate: eurCents(d.specialRepaymentsToDate),
     ...('items' in d
       ? {
           allocationSetId: d.allocationSetId,
@@ -205,12 +207,40 @@ export function toPaymentsDto(loanId: string, p: Awaited<ReturnType<GetLoanPayme
     payments: p.payments,
     // §58Y Part C: informative; changes no figure.
     instalments: p.instalments,
+    // VC-X-164 rule 4: each payment with its kind, and the sums per kind.
+    transactions: p.transactions.map((t) => ({
+      transactionId: t.transactionId,
+      bookingDate: t.bookingDate,
+      kind: t.kind,
+      interest: eurCents(t.interest),
+      principal: eurCents(t.principal),
+    })),
+    byKind: {
+      instalment: {
+        interest: eurCents(p.byKind.instalment.interest),
+        principal: eurCents(p.byKind.instalment.principal),
+        count: p.byKind.instalment.count,
+      },
+      specialRepayment: { principal: eurCents(p.byKind.specialRepayment.principal), count: p.byKind.specialRepayment.count },
+    },
     ...(p.items === undefined
       ? {}
       : {
-          items: p.items.map((i) => ({ propertyReferenceId: i.propertyReferenceId, interest: eurCents(i.interest), principal: eurCents(i.principal) })),
+          items: p.items.map((i) => ({
+            propertyReferenceId: i.propertyReferenceId,
+            interest: eurCents(i.interest),
+            principal: eurCents(i.principal),
+            specialRepayment: eurCents(i.specialRepayment),
+          })),
           // §58V rule 7: beside items, never one of them; null when no split of the year had a part outside letting.
-          outsideLetting: p.outsideLetting == null ? null : { interest: eurCents(p.outsideLetting.interest), principal: eurCents(p.outsideLetting.principal) },
+          outsideLetting:
+            p.outsideLetting == null
+              ? null
+              : {
+                  interest: eurCents(p.outsideLetting.interest),
+                  principal: eurCents(p.outsideLetting.principal),
+                  specialRepayment: eurCents(p.outsideLetting.specialRepayment),
+                },
         }),
   };
 }

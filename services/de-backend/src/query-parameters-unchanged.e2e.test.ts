@@ -287,6 +287,46 @@ describe.skipIf(databaseUrl === undefined)('valid queries answer as before VC-X-
       instalments += 1;
     }
     expect(instalments).toBeGreaterThan(0);
+    // VC-X-164 (§58O amendment, special repayments, Entscheidung des Projektinhabers, 2026-12-31): the schedule's entries
+    // and its `rebasedOn` carry `kind` first, the payments read `transactions`, `byKind` and `specialRepayment` per item,
+    // the remaining debt `specialRepaymentsToDate`. The fixture books no special repayment: with each removed (and checked
+    // to be `INSTALMENT` or zero) the answer is the record, byte for byte.
+    let special = 0;
+    const zero = (m: unknown) => (m as { amount?: string } | undefined)?.amount === '0.00';
+    const withoutKind = (x: unknown, path: string) => {
+      if (x === null) return x;
+      const { kind, ...rest } = x as { kind?: string };
+      expect(kind, path).toBe('INSTALMENT');
+      return rest;
+    };
+    const withoutPart = (x: unknown, path: string) => {
+      if (x === null) return x;
+      const { specialRepayment, ...rest } = x as { specialRepayment?: unknown };
+      expect(zero(specialRepayment), path).toBe(true);
+      return rest;
+    };
+    for (const [path, answer] of Object.entries(answers)) {
+      if (!/^\/loans\/[^/]+\/(schedule|payments|remaining-debt)\?/.test(path) || answer.status !== 200) continue;
+      const { transactions, byKind, specialRepaymentsToDate, ...body } = JSON.parse(answer.text) as Record<string, unknown>;
+      if (path.includes('/schedule?')) {
+        body['items'] = (body['items'] as unknown[]).map((x) => withoutKind(x, path));
+        body['rebasedOn'] = withoutKind(body['rebasedOn'], path);
+      } else if (path.includes('/payments?')) {
+        expect(
+          (transactions as { kind: string }[]).every((t) => t.kind === 'INSTALMENT'),
+          path,
+        ).toBe(true);
+        expect((byKind as { specialRepayment: { count: number } }).specialRepayment.count, path).toBe(0);
+        body['items'] = (body['items'] as unknown[]).map((x) => withoutPart(x, path));
+        body['outsideLetting'] = withoutPart(body['outsideLetting'], path);
+      } else {
+        expect(zero(specialRepaymentsToDate), path).toBe(true);
+        body['rebasedOn'] = withoutKind(body['rebasedOn'], path);
+      }
+      answers[path] = { ...answer, text: JSON.stringify(body) };
+      special += 1;
+    }
+    expect(special).toBe(3);
     expect(Object.keys(answers)).toEqual(Object.keys(before));
     for (const [path, answer] of Object.entries(answers)) expect(answer, path).toEqual(before[path]);
     // Counter-check: the record holds the money of the fixture (the comparison is not of empty answers).

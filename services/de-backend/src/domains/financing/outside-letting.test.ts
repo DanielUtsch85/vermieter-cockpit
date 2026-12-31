@@ -250,12 +250,22 @@ describe('§58V rule 7: Financing per property, the part outside letting beside 
     const out = paymentsInYear({ loan, periods: [], sets: view, splits, statements: [] }, 2027, true);
     expect(out).toEqual({
       kind: 'PER_PROPERTY',
-      payments: { year: 2027, interest: 105_001n, principal: 100_000n, payments: 2 },
+      payments: {
+        year: 2027,
+        interest: 105_001n,
+        principal: 100_000n,
+        payments: 2,
+        transactions: [
+          { transactionId: 't1', bookingDate: '2027-03-31', kind: 'INSTALMENT', interest: 45_001n, principal: 100_000n },
+          { transactionId: 't2', bookingDate: '2027-04-30', kind: 'INSTALMENT', interest: 60_000n, principal: 0n },
+        ],
+        byKind: { instalment: { interest: 105_001n, principal: 100_000n, count: 2 }, specialRepayment: { principal: 0n, count: 0 } },
+      },
       items: [
-        { propertyReferenceId: P1, interest: 22_501n + 37_500n, principal: 50_000n },
-        { propertyReferenceId: P2, interest: 13_500n + 22_500n, principal: 30_000n },
+        { propertyReferenceId: P1, interest: 22_501n + 37_500n, principal: 50_000n, specialRepayment: 0n },
+        { propertyReferenceId: P2, interest: 13_500n + 22_500n, principal: 30_000n, specialRepayment: 0n },
       ],
-      outsideLetting: { interest: 9_000n, principal: 20_000n },
+      outsideLetting: { interest: 9_000n, principal: 20_000n, specialRepayment: 0n },
     });
     // Only S2 in 2028: no split had a part, so outsideLetting is null.
     const later = paymentsInYear(
