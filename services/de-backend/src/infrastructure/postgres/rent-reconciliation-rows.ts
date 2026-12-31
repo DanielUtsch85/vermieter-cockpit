@@ -1,4 +1,4 @@
-import { sql, type Transaction } from 'kysely';
+import { sql, type Transaction, type Selection } from 'kysely';
 import {
   RENT_CATEGORIES,
   type MrePaymentSnapshot,
@@ -56,42 +56,8 @@ export const COLUMNS = [
   'version',
 ] as const;
 
-export interface ReconciliationRow {
-  id: string;
-  mre_realm_id: string;
-  status: string;
-  transaction_id: string;
-  mre_tenant_id: string;
-  mre_rent_term: string;
-  matched_amount: string;
-  currency: string;
-  confidence: string | null;
-  suggestion_reason: string | null;
-  suggestion_hint: string | null;
-  older_open_term: string | null;
-  confirmed_at: Date | null;
-  confirmed_by: string | null;
-  released_at: Date | null;
-  released_by: string | null;
-  release_reason: string | null;
-  rejected_at: Date | null;
-  rejected_by: string | null;
-  reject_reason: string | null;
-  notes: string | null;
-  mre_write_back_state: string;
-  mre_write_back_attempt_id: string | null;
-  mre_write_back_lease_until: Date | null;
-  mre_written_back_at: Date | null;
-  mre_written_back_by: string | null;
-  mre_payment: unknown;
-  mre_write_back_error: string | null;
-  mre_write_back_failed_at: Date | null;
-  mre_last_lease_until: Date | null;
-  mre_removed_at: Date | null;
-  mre_removed_by: string | null;
-  created_at: Date;
-  version: number;
-}
+/** The row as `COLUMNS` reads it; derived from the list, so the two cannot drift apart (#629, VC-X-145). */
+export type ReconciliationRow = Selection<Database, 'rent_payment_reconciliation', (typeof COLUMNS)[number]>;
 
 /** `mre_payment` as stored: DE's payment as MRE stores it, the amount as Money JSON. */
 export interface PaymentColumn {
