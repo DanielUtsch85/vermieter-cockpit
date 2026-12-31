@@ -1,4 +1,4 @@
-import { sql, type Transaction } from 'kysely';
+import { sql, type Transaction, type Selection } from 'kysely';
 import { type AcquisitionRefusal, type Ownership, type OwnershipId, type OwnershipStatus, type PredecessorRefusal } from '../../domains/ownership/index.js';
 import { addDays, type BusinessDate } from '../../shared/index.js';
 import type { Database } from './schema.js';
@@ -31,24 +31,8 @@ export const COLUMNS = [
   'version',
 ] as const;
 
-export interface OwnershipRow {
-  id: string;
-  mre_realm_id: string;
-  property_reference_id: string;
-  owner_party_id: string;
-  share_numerator: number;
-  share_denominator: number;
-  valid_from: string;
-  valid_until: string | null;
-  status: string;
-  voided_at: Date | null;
-  void_reason: string | null;
-  acquisition_id: string | null;
-  source_references: string[];
-  notes: string | null;
-  created_at: Date;
-  version: number;
-}
+/** The row as `COLUMNS` reads it; derived from the list, so the two cannot drift apart (#629, VC-X-145). */
+export type OwnershipRow = Selection<Database, 'ownership', (typeof COLUMNS)[number]>;
 
 /** Thrown inside the transaction to roll back the key claim and every write together. */
 export class Rejected<T extends { readonly kind: string }> extends Error {
