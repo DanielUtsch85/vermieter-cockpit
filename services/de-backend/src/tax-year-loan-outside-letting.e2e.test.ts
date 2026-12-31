@@ -196,10 +196,11 @@ describe.skipIf(databaseUrl === undefined)('a Loan partly used outside letting (
     const payments = await json<View>(await A('GET', `/loans/${ids['L']}/payments?year=2027&perProperty=true`), 200);
     expect([payments.interest, payments.principal]).toEqual([eur('1050.01'), eur('1000.00')]);
     expect(payments.items).toEqual([
-      { propertyReferenceId: P1, interest: eur('600.01'), principal: eur('500.00') },
-      { propertyReferenceId: P2, interest: eur('360.00'), principal: eur('300.00') },
+      { propertyReferenceId: P1, interest: eur('600.01'), principal: eur('500.00'), specialRepayment: eur('0.00') },
+      { propertyReferenceId: P2, interest: eur('360.00'), principal: eur('300.00'), specialRepayment: eur('0.00') },
     ]);
-    expect(payments.outsideLetting).toEqual({ interest: eur('90.00'), principal: eur('200.00') });
+    // VC-X-164 rule 4: every payment of the fixture carries interest, so no part is a special repayment.
+    expect(payments.outsideLetting).toEqual({ interest: eur('90.00'), principal: eur('200.00'), specialRepayment: eur('0.00') });
     expect((await json<View>(await A('GET', `/loans/${ids['L']}/payments?year=2027`), 200)).outsideLetting).toBeUndefined();
   });
 

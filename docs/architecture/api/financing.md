@@ -6,7 +6,7 @@ Part of the API design, split out of [`api-design.md`](../api-design.md) (Etappe
 |---|---|
 | [§41](#41-loan-api) | Loan API |
 | [§41, amendment of 2026-12-23](#amendment-of-2026-12-23-the-cockpits-step-f4-correction-and-closing-vc-x-124-decided-no-migration) | The cockpit's step F4, correction and closing (VC-X-124, decided) |
-| [§41, amendment of 2026-12-31](#amendment-of-2026-12-31-special-repayments-named-in-the-plan-the-payments-and-the-remaining-debt-vc-x-164-decided-no-migration) | Special repayments named in the plan, the payments and the remaining debt (VC-X-164, decided: no migration) |
+| [§41, amendment of 2026-12-31](#amendment-of-2026-12-31-special-repayments-named-in-the-plan-the-payments-and-the-remaining-debt-vc-x-164-implemented-no-migration) | Special repayments named in the plan, the payments and the remaining debt (VC-X-164, implemented: no migration) |
 | [§42](#42-create-loan) | Create Loan |
 | [§43](#43-loan-terms) | Loan Terms |
 | [§44](#44-loan-allocation) | Loan Allocation |
@@ -1012,9 +1012,9 @@ Code PR #591; paths relative to `webapps/cockpit/src/`. No migration, no route, 
 
 ---
 
-## Amendment of 2026-12-31: special repayments named in the plan, the payments and the remaining debt (VC-X-164, decided: no migration)
+## Amendment of 2026-12-31: special repayments named in the plan, the payments and the remaining debt (VC-X-164, implemented: no migration)
 
-**Status:** **decided** (VC-X-164; issue #410; spec pull request #759; Entscheidung des Projektinhabers, 2026-12-31: question 1 the alternative (a), day-exact under 30/360 from the value date; 2–8 and 10 as proposed; 9 with an adapted confirmation; Entscheidung des Projektinhabers, 2027-01-01: questions 11 and 12 as proposed; below, "Decided"). The rules below are written as decided. The backend code pull request has its start go once this spec is merged (amounts change: the interest of the interval); the cockpit follows without a further go.
+**Status:** **decided** (VC-X-164; issue #410; spec pull request #759; Entscheidung des Projektinhabers, 2026-12-31: question 1 the alternative (a), day-exact under 30/360 from the value date; 2–8 and 10 as proposed; 9 with an adapted confirmation; Entscheidung des Projektinhabers, 2027-01-01: questions 11 and 12 as proposed; below, "Decided"). The rules below are written as decided. **Backend implemented** (code pull request, below "As implemented (VC-X-164, backend)"); the cockpit follows without a further go.
 
 **What it amends:** §41.4 (the schedule: a row per special repayment, `rebasedOn.kind`), §41.6 (the payments of a year: each payment with its kind, sums per kind; the remaining debt: `specialRepaymentsToDate`), §58O open question 12 (b) (the interest of the interval in which a special repayment is booked, open question 1), ui-guide §6.8 (open question 9).
 
@@ -1154,6 +1154,20 @@ Per question:
     - **booked before the entry, valued after it:** the entry between still bears interest on the old remaining debt; the next entry takes the segment from the value date;
     - **valued before the entry, booked after it:** the entry is the first after the value date, so it takes the segment from the value date (the plan restarts from the value date after the fact).
     A regular debit keeps its booking date and its matched entry. The amounts are in rule 3.
+
+### As implemented (VC-X-164, backend)
+
+1. **Rule 1:** `kindOf` (`domains/financing/rebase.ts`): a booked payment without a `LOAN_INTEREST` split is `SPECIAL_REPAYMENT`, else `INSTALMENT`; the rebase's own test, named. `rebasedOn` carries `kind`.
+2. **Rule 3:** the counted splits carry the Transaction's `valueDate` (`countedSplitsOf`, `ledger_transaction.value_date`). A special repayment restarts the plan at the first entry after its value date and hands that entry the parts of its interval before the value date (`PlanRestart.accrual`); the entry's interest is `accruedInterest` (`domains/financing/accrual.ts`): `round_half_up((Σ bₖ × dₖ + B_after × (D − Σ dₖ)) × rate / 360)` in one rounding, `D = 30 × paymentIntervalMonths`, the days by `days360` (German 30/360). Without segments it is exactly `periodInterest`, so every plan without a special repayment is cent for cent as before (`bank-method.test.ts` unchanged). Two special repayments in one interval add a segment each. The interval's start is the previous entry's date, for the first entry its own interval back from it.
+3. **Questions 11 and 12 (Entscheidung des Projektinhabers, 2027-01-01, as proposed):** without a value date the booking date stands in, the row carries `VALUE_DATE_MISSING`. The plan is re-anchored in the order the payments take effect (`effectiveDate`: a special repayment's value date, a regular debit's booking date), each restart from the actual remaining debt after the payments effective on or before its day (`actualEffective`); so a special repayment changes the first entry after its value date: booked before an entry and valued after it, that entry bears interest on the old debt; valued before an entry and booked after it, that entry takes the segment from the value date (rule 3's amounts, 299.25 and 298.00). `rebasedOn` is the latest booked restart on or before the day. A special repayment's row keeps `balanceAfter` by its booking date.
+4. **Rule 2:** `GET /loans/{id}/schedule` interleaves `{ kind: 'SPECIAL_REPAYMENT', bookingDate, valueDate, amount, transactionId, balanceAfter, flags }` between the entries (by booking date; on an entry's date after it), not numbered; the entries carry `kind: 'INSTALMENT'`. The rows follow `from`/`to` and a `CLOSED` Loan's closing as the entries. Flags: `SPECIAL_REPAYMENT_INTEREST_BY_VALUE_DATE` always, `VALUE_DATE_MISSING`, `PRINCIPAL_ONLY_ON_DUE_DATE` (question 6: its amount is the plan's payment of the entry nearest its booking date).
+5. **Rule 4:** `GET /loans/{id}/payments` gains `transactions` and `byKind`; with `perProperty=true` each item and `outsideLetting` gain `specialRepayment` (the same parts of the same splits as `principal`, so they sum exactly). `outsideLetting.specialRepayment` is beside the spec's text, so the parts sum to `byKind.specialRepayment.principal` with a part outside letting.
+6. **Rule 5:** `GET /loans/{id}/remaining-debt` gains `specialRepaymentsToDate` (Loan level; in the per-property answer also at the top, never in `items`).
+7. **A regular debit of the entry before the interval, taking effect after a special repayment in it** (January's debit booked late): it re-anchors from its own entry as before (§58O (b)), and the special repayment's segments stay, each lower by the debit's principal, so the entry bears day-exact interest as decided (no deviation).
+8. **The cockpit** reads the new answer with the entries in `items` and the special repayments apart (`webapps/cockpit/src/api/loan-figures.ts`); it shows nothing new yet (the cockpit pull request follows).
+9. **Tests:** `special-repayment.test.ts` (the example, question 12 both ways and the late regular debit, value vs. booking date, `d = 0`, two in one interval, before the first entry, intervals 1, 3, 6, 12, paid off, `days360`, rounding once, the flags, rule 1), `rebase.test.ts` (Loan M and the large special repayment updated explicitly), `debt.test.ts` (rule 4 per property, rule 5), the routes' tests, the cockpit's client test. No migration.
+10. **Mutations** (each applied alone, restored from a copy): 1 (both kinds `SPECIAL_REPAYMENT`) turns `debt.test.ts` rule 4 and five more red; 2 (the reduced balance, or the balance before, for the full interval) the example in `rebase.test.ts` and `special-repayment.test.ts`; 3 (a reversed original counted) `loan-debt-repository.test.ts` „a reversed special repayment does not count“; 4 (`byKind` without the special repayment) `debt.test.ts` rule 4; 5 (the days from the booking date) „counts from the value date“; 6 (calendar days) the 30/360 test, quarterly and half-yearly.
+11. **Records:** `query-parameters-unchanged` and `loan-outside-letting-unchanged` are not re-recorded: the new fields are removed before the comparison and checked to be there (`kind` `INSTALMENT`, the special repayments zero), as `instalments` was.
 
 ---
 

@@ -193,6 +193,7 @@ const eur = (amount: string) => ({ amount, currency: 'EUR' });
 
 export function scheduleEntry(overrides: Partial<LoanScheduleEntryDto> = {}): LoanScheduleEntryDto {
   return {
+    kind: 'INSTALMENT',
     number: 1,
     paymentDate: '2027-01-31',
     termsId: TERMS,
@@ -233,6 +234,7 @@ export function schedule(overrides: Partial<LoanScheduleDto> = {}): LoanSchedule
       fixedRateEnd: { date: '2027-02-28', balance: eur('408.53') },
     },
     rebasedOn: null,
+    specialRepayments: [],
     ...overrides,
   };
 }
@@ -254,6 +256,7 @@ export function remainingDebt(overrides: Partial<RemainingDebtDto> = {}): Remain
     latestStatement: null,
     closing: null,
     fixedRateEnd: null,
+    specialRepaymentsToDate: eur('0.00'),
     ...overrides,
   };
 }
@@ -279,6 +282,11 @@ export function payments(overrides: Partial<LoanPaymentsDto> = {}): LoanPayments
     principal: eur('591.47'),
     payments: 2,
     instalments: { status: 'AS_PLANNED', paymentIntervalMonths: 1, expected: 2, booked: 2, missing: [], extra: [], ambiguous: [], asOf: '2027-03-15' },
+    transactions: [
+      { transactionId: 'tx-1', bookingDate: '2027-01-31', kind: 'INSTALMENT', interest: eur('5.00'), principal: eur('295.00') },
+      { transactionId: 'tx-2', bookingDate: '2027-02-28', kind: 'INSTALMENT', interest: eur('3.53'), principal: eur('296.47') },
+    ],
+    byKind: { instalment: { interest: eur('8.53'), principal: eur('591.47'), count: 2 }, specialRepayment: { principal: eur('0.00'), count: 0 } },
     ...overrides,
   };
 }

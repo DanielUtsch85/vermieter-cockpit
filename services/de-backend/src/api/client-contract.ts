@@ -348,8 +348,12 @@ export type AmendWegSpecialAssessmentInputDto = z.input<typeof amendWegSpecialAs
 export type WegAssessmentUsesInputDto = z.input<typeof wegAssessmentUsesBody>;
 /** `GET /loans/{id}/schedule` (api-design.md §41.4): the plan derived from the terms, rebased on the booked payments. */
 export type LoanScheduleDto = Wire<ReturnType<typeof toScheduleDto>>;
+/** A row of the plan (VC-X-164 rule 2): an entry or a special repayment between the entries, by `kind`. */
+export type LoanScheduleItemDto = LoanScheduleDto['items'][number];
 /** One entry of the plan (§41.4), with its flags (`BOOKED_SPLIT_DIFFERS_FROM_PLAN`, §58O question 12 (c)). */
-export type LoanScheduleEntryDto = LoanScheduleDto['items'][number];
+export type LoanScheduleEntryDto = Extract<LoanScheduleItemDto, { readonly kind: 'INSTALMENT' }>;
+/** A special repayment between the entries (VC-X-164 rule 2), not numbered, with its informative flags. */
+export type LoanScheduleSpecialRepaymentDto = Extract<LoanScheduleItemDto, { readonly kind: 'SPECIAL_REPAYMENT' }>;
 /**
  * `GET /loans/{id}/remaining-debt` (api-design.md §41.6): the Loan-level figures, and with `perProperty=true` also
  * `allocationSetId`, `items` and `outsideLetting` (optional members: they exist only in that answer).

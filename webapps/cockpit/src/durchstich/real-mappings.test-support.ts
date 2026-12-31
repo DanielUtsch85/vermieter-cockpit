@@ -108,7 +108,7 @@ export interface RealMappings {
       loan: unknown,
       periods: readonly unknown[],
       splits: readonly unknown[],
-    ) => { plan: { schedule: unknown }; rebases: readonly unknown[]; deviations: unknown };
+    ) => { plan: { schedule: unknown }; rebases: readonly unknown[]; deviations: unknown; specialRepayments: readonly unknown[] };
     readonly remainingDebt: (inputs: unknown, asOf: string, perProperty: boolean) => { kind: string; debt?: unknown; asOf?: string; status?: string };
     readonly paymentsInYear: (
       inputs: unknown,

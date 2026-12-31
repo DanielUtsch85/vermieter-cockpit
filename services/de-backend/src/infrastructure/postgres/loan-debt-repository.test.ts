@@ -187,7 +187,7 @@ describe.skipIf(databaseUrl === undefined)('Remaining debt and lender statements
     if (outcome.kind !== 'CREATED') throw new Error(outcome.kind);
     return outcome.set.id;
   }
-  async function transaction(bookingDate: string, amount: string, realm = REALM): Promise<string> {
+  async function transaction(bookingDate: string, amount: string, realm = REALM, valueDate: string | null = null): Promise<string> {
     const { account } = (await accounts.create({ mreRealmId: realm, accountType: 'BANK', displayName: 'Giro', currency: 'EUR', iban: null }, actor)) as {
       account: { id: string };
     };
@@ -198,7 +198,7 @@ describe.skipIf(databaseUrl === undefined)('Remaining debt and lender statements
         amount: eur(amount),
         direction: 'OUTFLOW',
         bookingDate: day(bookingDate),
-        valueDate: null,
+        valueDate: valueDate === null ? null : day(valueDate),
         description: 'Rate',
         propertyReferenceId: null,
       },
@@ -301,20 +301,60 @@ describe.skipIf(databaseUrl === undefined)('Remaining debt and lender statements
         [a, 1n, 2n],
         [b, 1n, 2n],
       ]);
-      await pay(l.id, '2027-01-31', '5.00', '295.00');
-      await pay(l.id, '2027-02-28', '3.53', '296.47');
+      const t1 = await pay(l.id, '2027-01-31', '5.00', '295.00');
+      const t2 = await pay(l.id, '2027-02-28', '3.53', '296.47');
       // January wholly to a; February's 3.53 and 296.47 by halves, the odd cent to the smaller propertyReferenceId.
       const feb = (id: string) => (id === [a, b].sort()[0] ? { interest: 177n, principal: 14_824n } : { interest: 176n, principal: 14_823n });
       expect(paymentsInYear(await inputsOf(l.id), 2027, true)).toEqual({
         kind: 'PER_PROPERTY',
-        payments: { year: 2027, interest: 853n, principal: 59_147n, payments: 2 },
+        payments: {
+          year: 2027,
+          interest: 853n,
+          principal: 59_147n,
+          payments: 2,
+          // VC-X-164 rule 4: both carry interest, so both are instalments.
+          transactions: [
+            { transactionId: t1, bookingDate: '2027-01-31', kind: 'INSTALMENT', interest: 500n, principal: 29_500n },
+            { transactionId: t2, bookingDate: '2027-02-28', kind: 'INSTALMENT', interest: 353n, principal: 29_647n },
+          ],
+          byKind: { instalment: { interest: 853n, principal: 59_147n, count: 2 }, specialRepayment: { principal: 0n, count: 0 } },
+        },
         items: [
-          { propertyReferenceId: a, interest: 500n + feb(a).interest, principal: 29_500n + feb(a).principal },
-          { propertyReferenceId: b, interest: feb(b).interest, principal: feb(b).principal },
+          { propertyReferenceId: a, interest: 500n + feb(a).interest, principal: 29_500n + feb(a).principal, specialRepayment: 0n },
+          { propertyReferenceId: b, interest: feb(b).interest, principal: feb(b).principal, specialRepayment: 0n },
         ].sort((x, y) => (x.propertyReferenceId < y.propertyReferenceId ? -1 : 1)),
         // §58V (additive): no set of the year has a part outside letting.
         outsideLetting: null,
       });
+    });
+
+    it("the counted splits carry the Transaction's value date, or null without one (VC-X-164 rule 3)", async () => {
+      const l = await loan();
+      // A special repayment: principal only, booked on 2027-02-17, valued on 2027-02-15.
+      const withValue = await transaction('2027-02-17', '5000.00', REALM, '2027-02-15');
+      expect((await splits.replaceSplits(withValue, REALM, [split('5000.00', 'LOAN_PRINCIPAL', l.id)], actor)).kind).toBe('REPLACED');
+      expect((await transactions.confirm(withValue, REALM, actor)).kind).toBe('CONFIRMED');
+      const without = await pay(l.id, '2027-03-31', '286.75', '313.25');
+      const counted = (await inputsOf(l.id)).splits;
+      expect(counted.filter((s) => s.transactionId === withValue).map((s) => [s.bookingDate, s.valueDate])).toEqual([['2027-02-17', '2027-02-15']]);
+      expect(new Set(counted.filter((s) => s.transactionId === without).map((s) => s.valueDate))).toEqual(new Set([null]));
+    });
+
+    it('a reversed special repayment does not count: not in the splits, the payments by kind or the special repayments to date (VC-X-164)', async () => {
+      const l = await loan();
+      await pay(l.id, '2027-01-31', '5.00', '295.00');
+      const special = await transaction('2027-02-15', '5000.00', REALM, '2027-02-15');
+      expect((await splits.replaceSplits(special, REALM, [split('5000.00', 'LOAN_PRINCIPAL', l.id)], actor)).kind).toBe('REPLACED');
+      expect((await transactions.confirm(special, REALM, actor)).kind).toBe('CONFIRMED');
+      // Counter-check: confirmed, it counts as a special repayment.
+      expect(paymentsInYear(await inputsOf(l.id), 2027, false)).toMatchObject({
+        payments: { byKind: { specialRepayment: { principal: 500_000n, count: 1 } } },
+      });
+      expect((await corrections.correct(special, REALM, { reason: 'doppelt', replacement: null }, actor)).kind).toBe('CORRECTED');
+      const inputs = await inputsOf(l.id);
+      expect(inputs.splits.some((s) => s.transactionId === special)).toBe(false);
+      expect(paymentsInYear(inputs, 2027, false)).toMatchObject({ payments: { byKind: { specialRepayment: { principal: 0n, count: 0 } } } });
+      expect(await debtOf(l.id, '2027-03-01')).toMatchObject({ debt: { specialRepaymentsToDate: 0n } });
     });
 
     it('Realm isolation: a foreign or unknown Loan has no inputs', async () => {

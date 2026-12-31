@@ -55,6 +55,8 @@ describe('getLoanPayments (§41.6)', () => {
       interest: 500n,
       principal: 0n,
       payments: 1,
+      transactions: [{ transactionId: 't', bookingDate: '2027-01-31', kind: 'INSTALMENT', interest: 500n, principal: 0n }],
+      byKind: { instalment: { interest: 500n, principal: 0n, count: 1 }, specialRepayment: { principal: 0n, count: 0 } },
       instalments: { status: 'NO_SCHEDULE', paymentIntervalMonths: null, expected: 0, booked: 0, missing: [], extra: [], ambiguous: [], asOf: '2027-03-15' },
     });
     await expect(read(inputs({ splits }), true)).rejects.toMatchObject({ details: { bookingDate: '2027-01-31' } });

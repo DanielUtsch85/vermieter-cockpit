@@ -2,6 +2,7 @@ import { addDays, addMonths, type AuditActor, type BusinessDate, type Money, typ
 import { debtFrom, type Loan, type LoanStatus } from './loan.js';
 import type { CountedSplit } from './debt.js';
 import type { ProposalTransaction } from './payment-proposal.js';
+import { accruedInterest, type AccrualSegment } from './accrual.js';
 
 /**
  * Loan terms (data-model.md §22, api-design.md §41.2, backlog VC-3-02): the Loan's conditions as periods, appended
@@ -134,6 +135,11 @@ export interface PlanRestart {
   readonly balance: bigint;
   /** The last booked payment's date the balance is the actual remaining debt on. */
   readonly bookingDate: BusinessDate;
+  /**
+   * VC-X-164 rule 3: the parts of the entry's interval before the special repayments' value dates; the entry at `index`
+   * then bears interest day-exact (`accruedInterest`). Absent for a regular debit's restart.
+   */
+  readonly accrual?: readonly AccrualSegment[];
 }
 
 /** A restart as the walk applied it: `index` is where it took effect (earlier than asked where the plan had ended). */
@@ -172,10 +178,13 @@ function walkSchedule(
   let nextPaymentDate: BusinessDate | null = null;
   let months = 0;
   const applied: AppliedRestart[] = [];
+  // VC-X-164 rule 3: the segments of the next entry's interval, from a special repayment's restart at its own entry.
+  let accrual: readonly AccrualSegment[] = [];
   // §58O (b): a restart reached by the entries, or one the plan ended before (it resumes from the actual debt).
   const restart = () => {
     for (let r = restarts[applied.length]; r !== undefined && (entries.length >= r.index || balance <= 0n); r = restarts[applied.length]) {
       balance = r.balance;
+      accrual = entries.length === r.index ? (r.accrual ?? []) : [];
       applied.push({ ...r, index: entries.length, requestedIndex: r.index });
     }
   };
@@ -189,7 +198,8 @@ function walkSchedule(
       if (balance <= 0n || months + n > MAX_PAYMENTS) break;
       const paymentDate = addMonths(period.firstPaymentDate, k * n);
       if ((next !== null && paymentDate >= next) || (maturityDate !== null && paymentDate > maturityDate)) break;
-      const interest = periodInterest(balance, period.interestRate, n);
+      const interest = accrual.length > 0 ? accruedInterest(accrual, balance, period.interestRate, n) : periodInterest(balance, period.interestRate, n);
+      accrual = [];
       const principal =
         period.repaymentModel === 'ANNUITY' && period.scheduledPayment !== null ? minBig(maxBig(toCents(period.scheduledPayment) - interest, 0n), balance) : 0n;
       entries.push({

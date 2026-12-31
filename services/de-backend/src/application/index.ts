@@ -433,6 +433,7 @@ export type {
 export { PAYMENT_INTERVALS, REPAYMENT_MODELS, TERMS_STATUSES, formatRate, parseRate } from '../domains/financing/index.js';
 export type {
   BookedSplitDeviation,
+  SpecialRepaymentRow,
   LoanTermsView,
   NumberedScheduleEntry,
   RebasedOn,

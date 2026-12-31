@@ -89,7 +89,13 @@ export function createFiguresFake(
     const { entries, summary } = reconciled.plan.schedule as { entries: unknown; summary: unknown };
     return json(
       200,
-      f.toScheduleDto(loan.id, null, null, { entries, summary, rebasedOn: reconciled.rebases.at(-1) ?? null, deviations: reconciled.deviations }),
+      f.toScheduleDto(loan.id, null, null, {
+        entries,
+        summary,
+        rebasedOn: reconciled.rebases.at(-1) ?? null,
+        deviations: reconciled.deviations,
+        specialRepayments: reconciled.specialRepayments,
+      }),
     );
   };
 
