@@ -6,8 +6,7 @@
  * moves. Moving the pin is a change of this file with that check, never a side effect.
  *
  * The pin is 843b2cc, the backend commit of the special repayments (VC-X-164; api/financing.md §41, Amendment of
- * 2026-12-31; branch feat/vc-x-164-sondertilgung-backend, not yet on `main`: a squash merge gives it another id, and the
- * pin then moves to that `main` commit with the same check), with the check of ui-guide.md §2: the inventory is byte for
+ * 2026-12-31; on `main` since #761 was merged as a merge commit, fe4a7de, whose backend is the same), with the check of ui-guide.md §2: the inventory is byte for
  * byte the one of 560164f (193 routes, no route added). Three DTOs the cockpit reads changed, additively: the schedule's
  * `items` carry `kind` and interleave the rows of kind `SPECIAL_REPAYMENT` (the client keeps them apart, shown in
  * „Plan“), `rebasedOn` gains `kind`; the payments gain `transactions` and `byKind`, each item and `outsideLetting`
