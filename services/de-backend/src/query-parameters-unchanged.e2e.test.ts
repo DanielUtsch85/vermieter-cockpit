@@ -337,7 +337,7 @@ describe.skipIf(databaseUrl === undefined)('valid queries answer as before VC-X-
       answers['/tax-rules'] = { ...rules, text: JSON.stringify({ items: items.filter((i) => i.ruleCode !== 'DE_REDUCED_RENT') }) };
     }
     expect(rules).toBeDefined();
-    // §58ZA (VC-X-134, Entscheidung des Projektinhabers, 2027-01-01, after this record): the property file answers
+    // §58ZA (VC-X-134, Entscheidung des Projektinhabers, 2026-12-31, after this record): the property file answers
     // `useStatements` before `parties`, additively; this fixture has none. With it checked and removed, the record.
     const fileKey = Object.keys(answers).find((k) => k.endsWith('/export.json'));
     const file = fileKey === undefined ? undefined : answers[fileKey];

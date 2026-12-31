@@ -269,7 +269,7 @@ describe('GET /api/v1/exports/transactions.csv', () => {
   });
 });
 
-/** §58ZA (VC-X-134, Entscheidung des Projektinhabers, 2027-01-01): a voided statement and the VALID one of 2027 (synthetic). */
+/** §58ZA (VC-X-134, Entscheidung des Projektinhabers, 2026-12-31): a voided statement and the VALID one of 2027 (synthetic). */
 const period = (from: string, until: string, use: UsePeriod['use']): UsePeriod => ({
   from: from as BusinessDate,
   until: until as BusinessDate,
@@ -376,7 +376,7 @@ describe('GET /api/v1/property-references/{id}/export.json', () => {
       'parties',
     ]);
     expect(body).toMatchObject({ exportFormat: 'vermieter-cockpit.property-export', exportFormatVersion: 1, generatedAt: '2026-11-06T12:00:00.000Z' });
-    // §58ZA (VC-X-134, decided 2027-01-01): the statements as the statement route answers them, `VOID` included; additive.
+    // §58ZA (VC-X-134, decided 2026-12-31): the statements as the statement route answers them, `VOID` included; additive.
     expect(body['useStatements']).toEqual([
       {
         statementId: '0000e5e5-0000-4000-8000-000000000011',

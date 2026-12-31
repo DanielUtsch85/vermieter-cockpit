@@ -76,7 +76,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresPropertyExportSnapshots (VC-
     ).rejects.toThrow(/read-only transaction/);
   });
 
-  it('the use statements (§58ZA, VC-X-134, decided 2027-01-01): every year and status of P, by year, creation, id; Realm only', async () => {
+  it('the use statements (§58ZA, VC-X-134, decided 2026-12-31): every year and status of P, by year, creation, id; Realm only', async () => {
     const statement = async (realm: string, pr: string, year: number) =>
       (
         await pool.query(

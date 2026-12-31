@@ -921,7 +921,7 @@ A settlement counted as an advance does not turn ACC6 red (its back-payment is b
 | Before the release no figure of the view changes, at both levels; a released `DE_REDUCED_RENT` version makes the view refuse | TYU |
 | A statement created or voided after its year raises `ATTRIBUTION_INPUT_CHANGED` there, acknowledged by its kind | USC; USR |
 | `DE_REDUCED_RENT@1` pinned, a counter-check per parameter | FR |
-| The property export lists every use statement of P (every year, `VOID` included, the statement DTO), of the Realm only, additively (decided 2027-01-01) | `application/exports.test.ts`; `api/exports.test.ts`; `export.e2e.test.ts`; `infrastructure/postgres/property-export-snapshot.test.ts` |
+| The property export lists every use statement of P (every year, `VOID` included, the statement DTO), of the Realm only, additively (decided 2026-12-31) | `application/exports.test.ts`; `api/exports.test.ts`; `export.e2e.test.ts`; `infrastructure/postgres/property-export-snapshot.test.ts` |
 
 ## 45. Phase 7 exit (VC-7-05, roadmap Phase 7; implemented)
 
