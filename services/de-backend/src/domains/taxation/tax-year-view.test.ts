@@ -27,6 +27,7 @@ import {
   type ViewOwnership,
 } from './tax-year-view.js';
 import { TAX_CATEGORIES, TREATMENTS, treatmentFits, type Origin, type ReviewState, type TaxCategory, type Treatment } from './vocabulary.js';
+import { withFullRent } from './use-statement.test-support.js';
 
 /** Taxation's own versions (api-design §59): a domain test builds its registry and never imports `domains/tax-rules/`. */
 const TAX_RULES = new RuleRegistry(TAXATION_RULE_VERSIONS);
@@ -131,7 +132,8 @@ const readOf = (items: readonly TaxListItem[], ownerships: readonly ViewOwnershi
 });
 
 function viewOf(read: TaxYearRead, year = 2027, ownerPartyId: string | null = null): TaxYearView {
-  const outcome = buildTaxYearView(read, { year, ownerPartyId, today, registry: TAX_RULES, fingerprinter });
+  // §58ZA (VC-X-134): a FULL_RENT statement over the year, so `final` and the flags asserted here stay as before.
+  const outcome = buildTaxYearView(withFullRent(read, year), { year, ownerPartyId, today, registry: TAX_RULES, fingerprinter });
   if (outcome.kind !== 'VIEW') throw new Error(outcome.kind);
   return outcome.view;
 }

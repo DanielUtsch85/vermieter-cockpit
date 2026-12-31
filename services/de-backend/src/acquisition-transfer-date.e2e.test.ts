@@ -65,6 +65,8 @@ describe.skipIf(databaseUrl === undefined)('recording the economic transfer date
     async () => {
       at('2025-06-01');
       const pr = await api.link(PROPERTIES[0] as string);
+      // §58ZA (VC-X-134): a FULL_RENT statement over each year, so `final` and the flags asserted here stay as before.
+      await api.fullRent(pr, [2024, 2025, 2026]);
       const [a, s] = [await api.party('Käuferin A (synthetisch)'), await api.party('Verkäufer S (synthetisch)')];
       const { acquisitionId: l, allocationId } = await api.legacy({
         pr,
@@ -213,6 +215,8 @@ describe.skipIf(databaseUrl === undefined)('recording the economic transfer date
     async () => {
       at('2025-06-01');
       const pr = await api.link(PROPERTIES[1] as string);
+      // §58ZA (VC-X-134): a FULL_RENT statement over each year, so `final` and the flags asserted here stay as before.
+      await api.fullRent(pr, [2024, 2025, 2026]);
       const [a, s] = [await api.party('Käufer A2 (synthetisch)'), await api.party('Verkäuferin S2 (synthetisch)')];
       // S2 bought P2 in 2023 through DE: her Ownership carries K, a part of K's AfA component.
       const { acquisitionId: k } = await api.purchase({

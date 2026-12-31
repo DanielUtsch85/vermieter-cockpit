@@ -10,6 +10,7 @@ import { flagIsOpen } from './tax-year-review.js';
 import { buildTaxYearView, type TaxYearRead, type TaxYearView } from './tax-year-view.js';
 import { matchAcknowledgement, nothingToConfirm, planAcknowledgement, type TaxYearAcknowledgement } from './tax-statements.js';
 import type { ReviewState } from './vocabulary.js';
+import { withFullRent } from './use-statement.test-support.js';
 
 /**
  * §58E Parts 2 and 3 (VC-X-28), pure: the change fingerprint, the matching of an acknowledgement, the order of checks
@@ -124,7 +125,8 @@ const readOf = (o: Partial<TaxYearRead> = {}): TaxYearRead => ({
   ...o,
 });
 const viewOf = (read: TaxYearRead, year = 2028): TaxYearView => {
-  const outcome = buildTaxYearView(read, { year, ownerPartyId: null, today, registry: TAX_RULES, fingerprinter });
+  // §58ZA (VC-X-134): a FULL_RENT statement over the year, so `final` and the flags asserted here stay as before.
+  const outcome = buildTaxYearView(withFullRent(read, year), { year, ownerPartyId: null, today, registry: TAX_RULES, fingerprinter });
   if (outcome.kind !== 'VIEW') throw new Error(outcome.kind);
   return outcome.view;
 };

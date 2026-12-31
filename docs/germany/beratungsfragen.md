@@ -413,6 +413,6 @@
 
 **Stand der Spezifikation:** [`api/taxation.md` §58ZA](../architecture/api/taxation.md#58za-the-use-of-a-property-per-year-reduced-rent-own-use-and-vacancy--21-abs-2-estg-vc-x-134-decided-a-migration-at-implementation) (VC-X-134), entschieden (Entscheidung des Projektinhabers, 2026-12-31). Die Fragen (a) bis (f) gehen an die Kanzlei, (c) vor der Freigabe der Regel; die Bestätigung der Rechenregel schriftlich (E-Mail genügt) zum Dokument mit Prüfsumme. Die Steuerrecherche vom 27.12.2026 (S-G5, § 13) ist Grundlage, keine Bestätigung (Entscheidung des Projektinhabers, 2026-12-31, Punkt 1 (f)).
 
-**Was die Software tut:** Sie zieht die Werbungskosten voll ab (§ 13). Nach der Spec bleibt jedes Jahr ohne Angabe vorläufig, und die Kürzung wird erst nach Bestätigung dieser Rechenregel durch die Kanzlei und der Freigabe durch den Projektinhaber gerechnet; bis dahin zeigt DE Status und Verhältnis.
+**Was die Software tut:** Sie zieht die Werbungskosten voll ab (§ 13). Nach der Spec bleibt jedes Jahr ohne Angabe vorläufig, und die Kürzung wird erst nach Bestätigung dieser Rechenregel durch die Kanzlei und der Freigabe durch den Projektinhaber gerechnet; bis dahin zeigt DE Status und Verhältnis. Umgesetzt im Backend mit VC-X-134 Code-PR 1 (Migration 0098): die Angabe je Objekt und Jahr, das Verhältnis, die Stufe nach `DE_REDUCED_RENT@1` (nicht freigegeben) und die offenen Hinweise; keine Zahl ändert sich, das Cockpit zeigt es noch nicht.
 
 **Antwort:** offen.

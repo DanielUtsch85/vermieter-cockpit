@@ -1,5 +1,6 @@
 import { Kysely, PostgresDialect, type CompiledQuery } from 'kysely';
 import { describe, expect, it } from 'vitest';
+import { fullRentOnce } from './infrastructure/postgres/use-statement-full-rent.test-support.js';
 import { acknowledgeAttributionChange, getTaxYearView, withdrawAcknowledgement, type RealmPrincipal } from './application/index.js';
 import type { SplitInput } from './domains/ledger/index.js';
 import { sha256Fingerprinter as fingerprinter } from './infrastructure/hashing/index.js';
@@ -33,8 +34,17 @@ describe.skipIf(databaseUrl === undefined)('the deposit s other movers (§58I)',
   const statements = () => new PostgresTaxStatementRepository(createDatabase(ctx.pool));
   const corrections = () => new PostgresCorrectionRepository(createDatabase(ctx.pool));
   const acknowledge = () => acknowledgeAttributionChange({ repository: statements(), fingerprinter, now });
-  const view = (pr: string, year: number, realm = REALM) =>
-    getTaxYearView({ repository: ctx.classifications, fingerprinter, now })({ principal: principal(realm), propertyReferenceId: pr, year, ownerPartyId: null });
+  // §58ZA (VC-X-134): a FULL_RENT statement over the year, so `final` and the flags asserted here stay as before.
+  const fullRent = fullRentOnce(() => ctx.pool, REALM);
+  const view = async (pr: string, year: number, realm = REALM) => {
+    await fullRent(pr, year);
+    return getTaxYearView({ repository: ctx.classifications, fingerprinter, now })({
+      principal: principal(realm),
+      propertyReferenceId: pr,
+      year,
+      ownerPartyId: null,
+    });
+  };
   const entries = async (pr: string, year: number, code: string) => ((await view(pr, year)).flags.find((f) => f.code === code)?.details ?? []) as Entry[];
   const level = async (pr: string, year: number, code: string) => {
     const v = await view(pr, year);

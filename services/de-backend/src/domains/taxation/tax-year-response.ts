@@ -9,6 +9,7 @@ import type { Origin, ReviewState, SourceType, TaxCategory, Treatment } from './
 import type { ConfirmationMark } from './tax-statements.js';
 import type { TreatmentPart } from './treatment-parts.js';
 import type { InterestPeriodSource } from './loan-interest-periods.js';
+import type { TaxYearUse } from './tax-year-use.js';
 
 /** The tax-year view as it answers (api-design.md §58C "Response"): its items, lines, sections, totals and review. */
 
@@ -281,4 +282,6 @@ export interface TaxYearView {
   readonly flags: readonly ViewFlag[];
   readonly review: TaxYearReview;
   readonly ruleVersions: readonly TaxYearRuleVersion[];
+  /** §58ZA rule 10 (VC-X-134): the year's use, the same at both levels; no figure of the view depends on it before the release. */
+  readonly use: TaxYearUse;
 }

@@ -9,6 +9,7 @@ import {
   PARTIAL_SALE_FLAG,
   PART_CHANGE_KINDS,
   TAX_STATEMENT_STATUSES,
+  USE_STATEMENT_CHANGE_KINDS,
   type PartItem,
   type AcknowledgeAttributionChange,
   type ConfirmAllocationSet,
@@ -56,7 +57,8 @@ const uuid = z.string().regex(RESOURCE_ID);
 // §58N: and OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER (Entscheidung des Projektinhabers, 2026-11-04, Frage 5).
 // §58Q: and OWNERSHIP_EXTENDED_TO_ECONOMIC_TRANSFER (Entscheidung des Projektinhabers, 2026-11-05, Frage 7).
 // VC-X-157: and DISTRIBUTION_82B_PARTIAL_SALE (Entscheidung des Projektinhabers, 2026-12-29, question 4).
-const kind = z.enum([...CHANGE_KINDS, ...PART_CHANGE_KINDS, OWNERSHIP_START_FLAG, OWNERSHIP_EXTENDED_FLAG, PARTIAL_SALE_FLAG]);
+// VC-X-134 (§58ZA, decided question 11): and the use statements' two kinds.
+const kind = z.enum([...CHANGE_KINDS, ...PART_CHANGE_KINDS, OWNERSHIP_START_FLAG, OWNERSHIP_EXTENDED_FLAG, PARTIAL_SALE_FLAG, ...USE_STATEMENT_CHANGE_KINDS]);
 // Exported for the client contract's type only (taxation.md amendment of 2026-12-25, VC-X-131 code PR 2, rule 8).
 export const acknowledgeBody = z.object({ auditRecordId: uuid, kind: kind.optional(), expectedFingerprint: z.string().regex(FINGERPRINT), reason }).strict();
 // Exported for the client contract's type only (§41 amendment of 2026-12-23, step F4, rule 7).

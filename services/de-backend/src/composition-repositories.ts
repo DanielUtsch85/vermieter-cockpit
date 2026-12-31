@@ -28,6 +28,7 @@ import {
   PostgresTaxClassificationRepository,
   PostgresTaxStatementRepository,
   PostgresPurchasePartConfirmationRepository,
+  PostgresUseStatementRepository,
   PostgresTransactionExport,
   PostgresTransactionQueries,
   PostgresTransactionRepository,
@@ -57,6 +58,7 @@ export interface BackendRepositories {
   readonly costClassifications: PostgresAcquisitionCostClassificationRepository;
   /** VC-X-147 (§59J amendment of 2026-12-27): the confirmation of an Acquisition's purchase parts. */
   readonly purchasePartConfirmations: PostgresPurchasePartConfirmationRepository;
+  readonly useStatements: PostgresUseStatementRepository;
   readonly landBuildingAllocations: PostgresLandBuildingAllocationRepository;
   readonly constructionPeriodInterest: PostgresConstructionPeriodInterestRepository;
   readonly securityDeposits: PostgresSecurityDepositRepository;
@@ -107,6 +109,7 @@ export function createRepositories(db: Kysely<Database>, overrides: Partial<Back
     acquisitionCosts: new PostgresAcquisitionCostRepository(db),
     costClassifications: new PostgresAcquisitionCostClassificationRepository(db),
     purchasePartConfirmations: new PostgresPurchasePartConfirmationRepository(db),
+    useStatements: new PostgresUseStatementRepository(db),
     landBuildingAllocations: new PostgresLandBuildingAllocationRepository(db),
     constructionPeriodInterest: new PostgresConstructionPeriodInterestRepository(db),
     securityDeposits: new PostgresSecurityDepositRepository(db),

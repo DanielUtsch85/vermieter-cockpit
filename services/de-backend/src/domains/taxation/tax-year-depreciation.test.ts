@@ -17,6 +17,7 @@ import {
   type ViewOwnership,
 } from './tax-year-view.js';
 import type { TaxCategory, Treatment } from './vocabulary.js';
+import { withFullRent } from './use-statement.test-support.js';
 
 /**
  * VC-8-05 (api-design.md §58C "VC-8-05: the AfA in the view"; decided 2026-10-31, second set: the cap counts the AfA
@@ -102,7 +103,14 @@ const readOf = (depreciation: TaxYearDepreciation, items: readonly TaxListItem[]
   depreciation,
 });
 function viewOf(read: TaxYearRead, ownerPartyId: string | null = null): TaxYearView {
-  const outcome = buildTaxYearView(read, { year: read.depreciation.year, ownerPartyId, today, registry: TAX_RULES, fingerprinter });
+  // §58ZA (VC-X-134): a FULL_RENT statement over the year, so `final` and the flags asserted here stay as before.
+  const outcome = buildTaxYearView(withFullRent(read, read.depreciation.year), {
+    year: read.depreciation.year,
+    ownerPartyId,
+    today,
+    registry: TAX_RULES,
+    fingerprinter,
+  });
   if (outcome.kind !== 'VIEW') throw new Error(outcome.kind);
   return outcome.view;
 }

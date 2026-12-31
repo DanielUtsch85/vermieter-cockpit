@@ -16,6 +16,7 @@ import type { Ownership, OwnershipRepository } from '../domains/ownership/index.
 import type { Party, PartyRepository } from '../domains/party/index.js';
 import type { PropertyReference, PropertyReferenceRepository } from '../domains/property-reference/index.js';
 import type { DepositView, SecurityDepositRepository } from '../domains/security-deposit/index.js';
+import type { UseStatement } from '../domains/taxation/index.js';
 import type { Weg, WegMembership, WegRepository } from '../domains/weg/index.js';
 import type { RealmPrincipal } from './access.js';
 import { PropertyReferenceNotFoundError } from './refresh-property-reference.js';
@@ -91,6 +92,8 @@ export interface PropertyExportReads {
     acquisitionIds(propertyReferenceId: string, mreRealmId: string): Promise<readonly string[]>;
     loanIds(propertyReferenceId: string, mreRealmId: string): Promise<readonly string[]>;
     membershipIds(propertyReferenceId: string, mreRealmId: string): Promise<readonly string[]>;
+    /** §58ZA (VC-X-134): P's use statements of every year, `VOID` included, by year, creation, id. */
+    useStatements(propertyReferenceId: string, mreRealmId: string): Promise<readonly UseStatement[]>;
     deposits(
       propertyReferenceId: string,
       mreRealmId: string,
@@ -135,6 +138,8 @@ export interface PropertyExport {
     readonly reason: 'SEVERAL_PROPERTY_REFERENCES';
     readonly candidates: readonly string[];
   }[];
+  /** §58ZA (VC-X-134, Entscheidung des Projektinhabers, 2027-01-01): the use statements, additively. */
+  readonly useStatements: readonly UseStatement[];
   readonly parties: readonly Party[];
 }
 
@@ -158,6 +163,7 @@ function recordCount(doc: Omit<PropertyExport, 'generatedAt' | 'mreRealmId'>): n
     2 * doc.wegMemberships.length +
     doc.securityDeposits.length +
     doc.securityDepositsNotAttributed.length +
+    doc.useStatements.length +
     doc.parties.length
   );
 }
@@ -214,6 +220,9 @@ export function exportProperty(deps: { readonly snapshots: PropertyExportSnapsho
         candidates: [...d.candidates],
       }));
 
+      // §58ZA (VC-X-134, decided 2027-01-01): every use statement of P, any year and status; they name no Party.
+      const useStatements = await reads.scope.useStatements(p, realm);
+
       // §19.1: every Party a `…PartyId` / `…PartyIds` field above names, once, by id.
       const partyIds = new Set<string>();
       const name = (id: string | null) => {
@@ -245,6 +254,7 @@ export function exportProperty(deps: { readonly snapshots: PropertyExportSnapsho
         wegMemberships,
         securityDeposits,
         securityDepositsNotAttributed,
+        useStatements,
         parties,
       };
       const total = recordCount(doc);

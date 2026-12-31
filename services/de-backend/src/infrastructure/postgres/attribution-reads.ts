@@ -11,6 +11,7 @@ import { periodsOf } from './loan-terms-repository.js';
 import type { Database } from './schema.js';
 import { currentOf } from './tax-classification-rows.js';
 import { countingSplits, factsQuery } from './tax-source-facts.js';
+import { useStatementRecordsOf } from './use-statement-repository.js';
 
 /**
  * What `ATTRIBUTION_INPUT_CHANGED` reads (api-design.md §58C, §58E Part 1), in the caller's snapshot: the counting
@@ -35,7 +36,9 @@ export async function attributionInputOf(
   registry: RuleRegistry,
 ): Promise<AttributionInput> {
   const deposits = await depositClosingHistoriesOf(trx, mreRealmId, propertyReferenceId);
-  return { ...(await windowInputOf(trx, mreRealmId, propertyReferenceId, year, registry)), deposits };
+  // §58ZA (VC-X-134, decided question 11): the records of the year's use statements.
+  const useStatements = await useStatementRecordsOf(trx, mreRealmId, propertyReferenceId, year);
+  return { ...(await windowInputOf(trx, mreRealmId, propertyReferenceId, year, registry)), deposits, useStatements };
 }
 
 /** The candidates booked in a window at an edge of `year` and their inputs' histories (§58E Part 1). */

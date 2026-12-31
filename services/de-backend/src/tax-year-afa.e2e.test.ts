@@ -22,6 +22,7 @@ import {
   migrateToLatest,
 } from './infrastructure/postgres/index.js';
 import { rowsSnapshot } from './infrastructure/postgres/tax-year-view.test-support.js';
+import { insertFullRentYears } from './infrastructure/postgres/use-statement-full-rent.test-support.js';
 import { confirmedStatementsOf } from './infrastructure/postgres/weg-statements.test-support.js';
 import { classifyAsTransfer } from './infrastructure/postgres/acquisition-cost-classification.test-support.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
@@ -188,6 +189,8 @@ describe.skipIf(databaseUrl === undefined)('the AfA in the tax-year view (VC-8-0
         [realm, mrePropertyId],
       )
     ).rows[0].id as string;
+    // §58ZA (VC-X-134): a FULL_RENT statement over each year of ACC8, so `final` and the flags asserted here stay as before.
+    await insertFullRentYears(pool, realm, pr, [2025, 2026, 2027, 2028, 2029, 2030]);
     const [a, b] = [await party('Käuferin A', realm), await party('Käufer B', realm)].sort() as [string, string];
     const acquisitions = new PostgresAcquisitionRepository(db());
     const created = await acquisitions.create(

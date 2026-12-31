@@ -6,6 +6,7 @@ import { testFingerprinter as fingerprinter } from './fingerprinter.test-support
 import { TAXATION_RULE_VERSIONS } from './rules/versions.js';
 import { NO_DEPRECIATION } from './tax-year-depreciation.js';
 import { buildTaxYearView, type TaxYearRead, type TaxYearView } from './tax-year-view.js';
+import { withFullRent } from './use-statement.test-support.js';
 
 /**
  * §58K (VC-X-34; tax review of 2026-11-01, questions 3 and 14, mündlich bestätigt durch den Steuerberater, laut
@@ -215,7 +216,8 @@ describe('the tax-year view lists the check from the contract year on (§58K, bu
     depreciation: NO_DEPRECIATION(year),
   });
   const viewOf = (checks: AnschaffungsnaheCheck[], year: number): TaxYearView => {
-    const outcome = buildTaxYearView(readOf(checks, year), { year, ownerPartyId: null, today, registry: TAX_RULES, fingerprinter });
+    // §58ZA (VC-X-134): a FULL_RENT statement over the year, so `final` and the flags asserted here stay as before.
+    const outcome = buildTaxYearView(withFullRent(readOf(checks, year), year), { year, ownerPartyId: null, today, registry: TAX_RULES, fingerprinter });
     if (outcome.kind !== 'VIEW') throw new Error(outcome.kind);
     return outcome.view;
   };

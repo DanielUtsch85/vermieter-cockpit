@@ -9,6 +9,7 @@ import {
   type TaxYearLine,
   type TaxYearSection,
   type TaxYearTotals,
+  type TaxYearUse,
   type TaxYearView,
 } from '../application/index.js';
 import { principalOf } from './access-middleware.js';
@@ -274,5 +275,31 @@ export function taxYearDto(v: TaxYearView) {
     flags: flagsDto(v.flags),
     review: v.review,
     ruleVersions: v.ruleVersions,
+    use: useDto(v.use),
+  };
+}
+
+/** §58ZA rule 10 (VC-X-134): the year's use after `ruleVersions`; the rents as money, the fractions as integer strings. */
+function useDto(u: TaxYearUse) {
+  return {
+    statementId: u.statementId,
+    periods: u.periods.map((p) => ({
+      from: p.from,
+      until: p.until,
+      days: p.days,
+      use: p.use,
+      agreedRent: p.agreedRent?.toJSON() ?? null,
+      localRent: p.localRent?.toJSON() ?? null,
+      localRentBasis: p.localRentBasis,
+      ratio: p.ratio,
+      ratioPercent: p.ratioPercent,
+      forecast: p.forecast,
+      band: p.band,
+      tier: p.tier,
+      share: p.share,
+      applied: p.applied,
+    })),
+    uncovered: u.uncovered.map((r) => ({ from: r.from, until: r.until, days: r.days })),
+    ruleVersion: u.ruleVersion,
   };
 }

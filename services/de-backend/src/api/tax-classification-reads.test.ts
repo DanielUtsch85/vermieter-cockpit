@@ -230,7 +230,7 @@ describe('GET /tax-rules (§58)', () => {
     const list = (await (await get(base, '/tax-rules')).json()) as { items: { ruleCode: string; versions: Record<string, unknown>[] }[] };
     // VC-7-02 adds DE_CASH_TIMING (§58A), VC-7-03 three rules of its own (§58B), VC-8-01 Depreciation's DE_AFA_BUILDING_LINEAR (§59),
     // VC-8-03 DE_AFA_MOVABLE_LINEAR (§59B), VC-X-36 DE_CONSTRUCTION_PERIOD_INTEREST (§59E), VC-X-44 DE_LAND_BUILDING_PLAUSIBILITY (§58T),
-    // VC-X-123 DE_LAND_BUILDING_ALLOCATION_REGIME (§58T amendment of 2026-12-23).
+    // VC-X-123 DE_LAND_BUILDING_ALLOCATION_REGIME (§58T amendment of 2026-12-23), VC-X-134 DE_REDUCED_RENT (§58ZA rule 7).
     expect(list.items.map((r) => r.ruleCode)).toEqual([
       'DE_82B_DISTRIBUTION',
       'DE_AFA_BUILDING_LINEAR',
@@ -241,6 +241,7 @@ describe('GET /tax-rules (§58)', () => {
       'DE_CONSTRUCTION_PERIOD_INTEREST',
       'DE_LAND_BUILDING_ALLOCATION_REGIME',
       'DE_LAND_BUILDING_PLAUSIBILITY',
+      'DE_REDUCED_RENT',
       'DE_WEG_SPENDING',
     ]);
     const defaults = list.items[5];
@@ -252,7 +253,18 @@ describe('GET /tax-rules (§58)', () => {
       expect.objectContaining({ ruleCode: 'DE_82B_DISTRIBUTION', version: 1, effectiveFrom: '2004-01-01', legalBasis: '§ 82b EStDV; § 84 Abs. 4a EStDV' }),
     ]);
     expect(list.items[3]?.versions[0]).toMatchObject({ effectiveFrom: '2004-01-01', parameters: { thresholdPercent: 15, windowYears: 3 } });
-    expect(list.items[9]?.versions[0]).toMatchObject({ effectiveFrom: '2000-01-01', legalBasis: '§ 9 Abs. 1, § 11 Abs. 2 EStG; BFH IX R 19/24' });
+    expect(list.items[10]?.versions[0]).toMatchObject({ effectiveFrom: '2000-01-01', legalBasis: '§ 9 Abs. 1, § 11 Abs. 2 EStG; BFH IX R 19/24' });
+    // VC-X-134 (§58ZA rule 7): from 2021, not released (no figure is reduced before code PR 3).
+    expect(list.items[9]?.versions).toEqual([
+      expect.objectContaining({
+        ruleCode: 'DE_REDUCED_RENT',
+        version: 1,
+        effectiveFrom: '2021-01-01',
+        effectiveTo: null,
+        parameters: expect.objectContaining({ released: false, comparedRent: 'WARM' }),
+        status: 'ACTIVE',
+      }),
+    ]);
     // VC-X-44 (§58T): the plausibility threshold, confirmed as a reason to review on 2026-12-18 (not a legal tolerance).
     expect(list.items[8]?.versions[0]).toMatchObject({
       effectiveFrom: '2006-01-01',

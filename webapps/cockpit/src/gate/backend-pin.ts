@@ -5,7 +5,15 @@
  * route the cockpit calls is missing, so a new backend state is checked (routes and DTOs, ui-guide.md §2) before the pin
  * moves. Moving the pin is a change of this file with that check, never a side effect.
  *
- * The pin is 560164f, the backend commit of the entry sheet per late §59I entry (VC-X-155; depreciation.md §59I
+ * The pin is 967f21e, the backend commit of the use statements (VC-X-134 code PR 1; taxation.md §58ZA, decided
+ * 2026-12-31), with the check of ui-guide.md §2: three routes more (196), `GET` and `POST
+ * /property-references/{propertyReferenceId}/use-statements` and `POST /use-statements/{statementId}/void`, none called
+ * by the cockpit (no cockpit code before the owner's go on the ui-guide pull request, §58ZA question 12). DTOs the
+ * cockpit reads, additively: the tax-year view gains the block `use` (not read) and the year flags `USE_STATUS_MISSING`,
+ * `USE_REDUCTION_NOT_APPLIED` (open), `USE_REDUCED_RENT`, `USE_VACANT` (shown by code with „Hinweis von DE“, rule 6's
+ * fallback); the acknowledgements' `changeKind` gains `USE_STATEMENT_CREATED` and `USE_STATEMENT_VOIDED` (kept out of
+ * `CHANGE_KINDS`, so the cockpit's list of known kinds stays as it is; their words come with code PR 2); `GET /tax-rules` lists `DE_REDUCED_RENT`. The inventory of main c19f695d is byte for byte
+ * the one of 560164f. Commit of this pull request; it reaches `main` with the merge. Before it the pin was 560164f, the backend commit of the entry sheet per late §59I entry (VC-X-155; depreciation.md §59I
  * amendment, decided 2026-12-29), with the check of ui-guide.md §2: one route more, `GET
  * /depreciation-assets/{assetId}/shorter-life-entries/{acquisitionId}/entry-sheet.md` (192 → 193), not called by the
  * cockpit (no AfA UI code); the schedule's block `shorterUsefulLifeRelease` gains `entrySheet` (the cockpit does not
@@ -78,11 +86,11 @@
  * route more, `GET /rent-reconciliations/tenants/{mreTenantId}/history`, with its DTO `TenantHistoryDto`, 179 routes).
  */
 export const BACKEND_PIN = {
-  commit: '560164f46a27c7aa94c8d6deb7ec1c2376ed81d0',
-  /** `Routes: 193.` in the inventory. */
-  routes: 193,
+  commit: '967f21ed492c59015f1ea806e99c47c63c0d791c',
+  /** `Routes: 196.` in the inventory. */
+  routes: 196,
   /** SHA-256 of `docs/development/api-inventory.md` at the pinned commit. */
-  inventorySha256: '3aeb599d1bdfeacbcad28b2a7a27483f7a23e4c0704dd5d7d00a47f97d9dac29',
+  inventorySha256: 'daefa44bfcc03f9bc509d0d54cf2a2cf2e828edc665d9d39297c04ded9a3f28a',
 } as const;
 
 /** Every DE route the cockpit calls, as the inventory names it (method, path with `:parameter`). */

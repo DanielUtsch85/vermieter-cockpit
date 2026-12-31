@@ -32,6 +32,8 @@ import { sectionsOf, withAfa, withoutItems } from './tax-year-sections.js';
 import { NOT_OWNED, type ViewOwnership } from './tax-year-shares.js';
 import { PROPOSED_BY_10_DAY_RULE, type ProposedSplit } from './ten-day-proposal.js';
 import { matchAcknowledgement, type LoanAllocationTaxConfirmation, type TaxYearAcknowledgement } from './tax-statements.js';
+import { useFlags, useOfYear } from './tax-year-use.js';
+import type { UseStatement } from './use-statement.js';
 
 /**
  * The tax-year view (api-design.md §58C, phase-7-plan P7-D7, P7-D8): §55's per-year list, with the interest of the
@@ -160,6 +162,8 @@ export interface TaxYearRead {
    * the check, from the same snapshot; each reverses its share on `WEG_HAUSGELD` and enters `capitalized` in its year.
    */
   readonly capitalizedCostLines?: readonly CapitalizedCostLine[];
+  /** §58ZA (VC-X-134): the PropertyReference's `VALID` use statement of `year`, from the same snapshot; absent or `null`: none. */
+  readonly useStatement?: UseStatement | null;
 }
 
 export type TaxYearOutcome =
@@ -361,6 +365,9 @@ export function buildTaxYearView(
     });
   const notFinal = acquisitions.filter((a) => !a.final || a.status === 'NOT_COMPUTABLE');
   if (notFinal.length > 0) flags.push({ code: 'ANSCHAFFUNGSNAHE_CHECK_NOT_FINAL', details: { acquisitionIds: notFinal.map((a) => a.acquisitionId) } });
+  // §58ZA rules 8 and 10 (VC-X-134): the year's use and its flags, the same at both levels; no figure depends on them (rule 9).
+  const use = useOfYear(read.useStatement ?? null, read.ownerships, year, registry);
+  flags.push(...useFlags(use));
 
   // The owners and NOT_OWNED at the property level: summed from their parts, never distributed (§27.4's F4b).
   let owners: TaxYearView['owners'] = null;
@@ -429,6 +436,7 @@ export function buildTaxYearView(
         today,
         afa.ruleRefs,
       ),
+      use,
     },
   };
 }

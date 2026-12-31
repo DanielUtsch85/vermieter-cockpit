@@ -10,6 +10,7 @@ import { TAXATION_RULE_VERSIONS } from './rules/versions.js';
 import type { TaxYearAcknowledgement } from './tax-statements.js';
 import { NO_DEPRECIATION } from './tax-year-depreciation.js';
 import { buildTaxYearView, type TaxYearItem, type TaxYearRead, type TaxYearView } from './tax-year-view.js';
+import { withFullRent } from './use-statement.test-support.js';
 
 /**
  * §58H (VC-X-49) in the view, pure: the deposit's part change as the year flag `PROPERTY_PART_CHANGED` and the item
@@ -93,7 +94,8 @@ function readOf(pr: string, reconciliations: DepositReconciliationHistory[], ext
   };
 }
 const viewOf = (read: TaxYearRead): TaxYearView => {
-  const outcome = buildTaxYearView(read, { year: 2027, ownerPartyId: null, today, registry: TAX_RULES, fingerprinter });
+  // §58ZA (VC-X-134): a FULL_RENT statement over the year, so `final` and the flags asserted here stay as before.
+  const outcome = buildTaxYearView(withFullRent(read, 2027), { year: 2027, ownerPartyId: null, today, registry: TAX_RULES, fingerprinter });
   if (outcome.kind !== 'VIEW') throw new Error(outcome.kind);
   return outcome.view;
 };

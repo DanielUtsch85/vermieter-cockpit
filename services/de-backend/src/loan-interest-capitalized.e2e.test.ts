@@ -54,6 +54,8 @@ describe.skipIf(databaseUrl === undefined)('capitalised Loan interest in the AfA
     async () => {
       at('2026-07-01');
       const p1 = await api.link(PROPERTIES[0] as string);
+      // §58ZA (VC-X-134): a FULL_RENT statement over each year, so `final` and the flags asserted here stay as before.
+      await api.fullRent(p1, [2026, 2027, 2028]);
       const [a, b] = [await api.party('Käuferin A'), await api.party('Käufer B')].sort() as [string, string];
       const w = await api.purchase({
         pr: p1,

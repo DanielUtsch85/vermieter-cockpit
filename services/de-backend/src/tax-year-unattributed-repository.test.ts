@@ -1,5 +1,6 @@
 import { Kysely, PostgresDialect, type CompiledQuery } from 'kysely';
 import { describe, expect, it } from 'vitest';
+import { fullRentOnce } from './infrastructure/postgres/use-statement-full-rent.test-support.js';
 import { getTaxYearView, type RealmPrincipal } from './application/index.js';
 import { sha256Fingerprinter as fingerprinter } from './infrastructure/hashing/index.js';
 import type { Database } from './infrastructure/postgres/schema.js';
@@ -21,8 +22,17 @@ const today = day('2029-10-30');
 
 describe.skipIf(databaseUrl === undefined)('an unattributed deposit closed anew since its classification (§58J)', () => {
   const { ctx, propertyReference, booked, split, rent, depositRequest } = useTaxYearDatabase('tax_year_unattributed_repository_test');
-  const view = (pr: string, year: number, realm = REALM) =>
-    getTaxYearView({ repository: ctx.classifications, fingerprinter, now })({ principal: principal(realm), propertyReferenceId: pr, year, ownerPartyId: null });
+  // §58ZA (VC-X-134): a FULL_RENT statement over the year, so `final` and the flags asserted here stay as before.
+  const fullRent = fullRentOnce(() => ctx.pool, REALM);
+  const view = async (pr: string, year: number, realm = REALM) => {
+    await fullRent(pr, year);
+    return getTaxYearView({ repository: ctx.classifications, fingerprinter, now })({
+      principal: principal(realm),
+      propertyReferenceId: pr,
+      year,
+      ownerPartyId: null,
+    });
+  };
   const listed = async (pr: string, year: number) => (await view(pr, year)).notAttributed.items.map((i) => i.sourceId);
   /** The open codes but OWNERSHIP_INCOMPLETE (these PropertyReferences have no Ownership). */
   const openCodes = (v: Awaited<ReturnType<typeof view>>) => v.review.open.map((o) => o.code).filter((c) => c !== 'OWNERSHIP_INCOMPLETE');

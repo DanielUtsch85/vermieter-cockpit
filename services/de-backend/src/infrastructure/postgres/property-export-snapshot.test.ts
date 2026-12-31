@@ -76,6 +76,35 @@ describe.skipIf(databaseUrl === undefined)('PostgresPropertyExportSnapshots (VC-
     ).rejects.toThrow(/read-only transaction/);
   });
 
+  it('the use statements (§58ZA, VC-X-134, decided 2027-01-01): every year and status of P, by year, creation, id; Realm only', async () => {
+    const statement = async (realm: string, pr: string, year: number) =>
+      (
+        await pool.query(
+          `WITH s AS (INSERT INTO use_statement (mre_realm_id, property_reference_id, tax_year, status, created_by) VALUES ($1, $2, $3, 'VALID', 'seed') RETURNING id, mre_realm_id)
+           INSERT INTO use_statement_period (statement_id, mre_realm_id, position, period_from, period_until, use)
+           SELECT id, mre_realm_id, 0, make_date($3, 1, 1), make_date($3, 12, 31), 'FULL_RENT' FROM s RETURNING statement_id`,
+          [realm, pr, year],
+        )
+      ).rows[0].statement_id as string;
+    const voided = await statement(REALM, id['p'] as string, 2028);
+    await pool.query(`UPDATE use_statement SET status = 'VOID', voided_at = now(), void_reason = 'seed', version = 2 WHERE id = $1`, [voided]);
+    const valid2028 = await statement(REALM, id['p'] as string, 2028);
+    const valid2027 = await statement(REALM, id['p'] as string, 2027);
+    await statement(OTHER, id['foreign'] as string, 2027);
+    const seen = await snapshots.read(async (reads) => ({
+      own: (await reads.scope.useStatements(id['p'] as string, REALM)).map((u) => [u.id, u.year, u.status, u.periods.length]),
+      foreign: await reads.scope.useStatements(id['foreign'] as string, REALM),
+    }));
+    expect(seen).toEqual({
+      own: [
+        [valid2027, 2027, 'VALID', 1],
+        [voided, 2028, 'VOID', 1],
+        [valid2028, 2028, 'VALID', 1],
+      ],
+      foreign: [],
+    });
+  });
+
   it('the scope reads the Realm only: another Realm property and its records are neither found nor listed', async () => {
     await ownership(id['foreign'] as string, id['foreignOwner'] as string, OTHER);
     const found = await snapshots.read(async (reads) => ({

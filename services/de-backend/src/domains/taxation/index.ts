@@ -57,6 +57,8 @@ export type {
   PerformanceParameters,
 } from './rules/de-anschaffungsnahe.js';
 export type { CashTimingParameters } from './rules/de-cash-timing.js';
+export { DE_REDUCED_RENT_V1, REDUCED_RENT } from './rules/de-reduced-rent.js';
+export type { ReducedRentParameters, RuleFraction } from './rules/de-reduced-rent.js';
 export {
   DUE_DATE_SOURCES,
   TIMING_SOURCES,
@@ -174,7 +176,61 @@ export {
 } from './weg-sources.js';
 export type { DateSource, MeaFraction, OtherWegSource, WegNotCounted, WegSourceFacts, WegSourceFlag, WegTaxMeaning, WegTaxMeaningFlag } from './weg-sources.js';
 export { distributionOf, withTreatmentEffects } from './treatment-effects.js';
-export { CHANGE_KINDS, amendmentLists, attributionChanges, changeEntry, changeFingerprint, listBefore } from './attribution-changes.js';
+export {
+  CHANGE_KINDS,
+  USE_STATEMENT_CHANGE_KINDS,
+  amendmentLists,
+  attributionChanges,
+  changeEntry,
+  changeFingerprint,
+  listBefore,
+} from './attribution-changes.js';
+export { useStatementChanges } from './use-statement-changes.js';
+export type { UseStatementRecord } from './use-statement-changes.js';
+export {
+  FORECASTS,
+  LOCAL_RENT_BASES,
+  MAX_USE_EVIDENCE,
+  MAX_USE_PERIODS,
+  USES,
+  USE_STATEMENT_STATUSES,
+  bandOf,
+  checkUseStatement,
+  periodShare,
+  ratioPercent,
+  rentRatio,
+  tierOf,
+} from './use-statement.js';
+export type {
+  Band,
+  CreateUseStatementOutcome,
+  Forecast,
+  LocalRentBasis,
+  PeriodShare,
+  Tier,
+  Use,
+  UsePeriod,
+  UseStatement,
+  UseStatementRefusal,
+  UseStatementRepository,
+  UseStatementRequest,
+  UseStatementStatus,
+  VoidUseStatementOutcome,
+} from './use-statement.js';
+export {
+  OPEN_USE_FLAGS,
+  USE_OWN_OR_FREE,
+  USE_REDUCED_RENT,
+  USE_REDUCTION_NOT_APPLIED,
+  USE_STATUS_MISSING,
+  USE_VACANT,
+  deductibleShareOfYear,
+  reducedRentRuleOf,
+  uncoveredDays,
+  useFlags,
+  useOfYear,
+} from './tax-year-use.js';
+export type { FractionText, TaxYearUse, TaxYearUsePeriod } from './tax-year-use.js';
 export type {
   AttributionCandidate,
   AttributionChange,

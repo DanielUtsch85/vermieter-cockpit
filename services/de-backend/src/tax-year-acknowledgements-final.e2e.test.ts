@@ -20,6 +20,8 @@ describe.skipIf(databaseUrl === undefined)('a year leaves and reaches final agai
     async () => {
       at('2026-07-01');
       const pr = await api.link(PROPERTIES[0] as string);
+      // §58ZA (VC-X-134): a FULL_RENT statement over each year, so `final` and the flags asserted here stay as before.
+      await api.fullRent(pr, [2026, 2027]);
       const [a, b] = [await api.party('Käuferin A'), await api.party('Käufer B')].sort() as [string, string];
       const { acquisitionId: w } = await api.purchase({
         pr,

@@ -1082,6 +1082,44 @@ export interface AcquisitionPurchasePartConfirmationTable {
   version: Generated<number>;
 }
 
+/** §58ZA (VC-X-134, migration 0098): a user's statement of a PropertyReference's use in one tax year. */
+export interface UseStatementTable {
+  id: Generated<string>;
+  mre_realm_id: string;
+  property_reference_id: string;
+  tax_year: number;
+  status: string;
+  notes: string | null;
+  voided_at: Date | null;
+  void_reason: string | null;
+  created_at: Generated<Date>;
+  created_by: string;
+  updated_at: Generated<Date>;
+  version: Generated<number>;
+  /** `bigint`: read as a string; never written (the inserting transaction's). */
+  created_txid: Generated<string>;
+}
+
+/** §58ZA (migration 0098): a period of a use statement; the inputs of a reduced rent exactly on `REDUCED_RENT`. */
+export interface UseStatementPeriodTable {
+  statement_id: string;
+  mre_realm_id: string;
+  position: number;
+  /** `date` columns: written as `YYYY-MM-DD`, read through `to_char`. */
+  period_from: string;
+  period_until: string;
+  use: string;
+  agreed_rent_amount: string | null;
+  agreed_rent_currency: string | null;
+  agreed_rent_evidence: string[] | null;
+  local_rent_amount: string | null;
+  local_rent_currency: string | null;
+  local_rent_basis: string | null;
+  local_rent_evidence: string[] | null;
+  forecast: string | null;
+  forecast_evidence: string[] | null;
+}
+
 export interface Database {
   property_reference: PropertyReferenceTable;
   audit_record: AuditRecordTable;
@@ -1134,4 +1172,6 @@ export interface Database {
   tax_year_acknowledgement_part_item: TaxYearAcknowledgementPartItemTable;
   loan_allocation_tax_confirmation: LoanAllocationTaxConfirmationTable;
   acquisition_purchase_part_confirmation: AcquisitionPurchasePartConfirmationTable;
+  use_statement: UseStatementTable;
+  use_statement_period: UseStatementPeriodTable;
 }

@@ -13,6 +13,7 @@ import type { TaxYearAcknowledgement } from './tax-statements.js';
 import { NO_DEPRECIATION } from './tax-year-depreciation.js';
 import { flagIsOpen, notCountedIsOpen } from './tax-year-review.js';
 import { buildTaxYearView, type TaxYearItem, type TaxYearRead, type TaxYearView } from './tax-year-view.js';
+import { withFullRent } from './use-statement.test-support.js';
 
 /**
  * §58I (VC-X-50) in the view, pure: the deposit kinds as `ATTRIBUTION_INPUT_CHANGED` (the year flag, the item flag on
@@ -87,7 +88,8 @@ function read(
   };
 }
 const viewOf = (r: TaxYearRead, year: number): TaxYearView => {
-  const outcome = buildTaxYearView(r, { year, ownerPartyId: null, today, registry: TAX_RULES, fingerprinter });
+  // §58ZA (VC-X-134): a FULL_RENT statement over the year, so `final` and the flags asserted here stay as before.
+  const outcome = buildTaxYearView(withFullRent(r, year), { year, ownerPartyId: null, today, registry: TAX_RULES, fingerprinter });
   if (outcome.kind !== 'VIEW') throw new Error(outcome.kind);
   return outcome.view;
 };
