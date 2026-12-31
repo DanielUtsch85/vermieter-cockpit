@@ -1,4 +1,4 @@
-import { sql } from 'kysely';
+import { sql, type Selection } from 'kysely';
 import type {
   AssetReviewState,
   AssetStatus,
@@ -12,7 +12,7 @@ import type {
 } from '../../domains/depreciation/index.js';
 import { sortedDeclaredAfa } from '../../domains/depreciation/index.js';
 import { Money, type BusinessDate } from '../../shared/index.js';
-import type { DeclaredAfaRow } from './schema.js';
+import type { Database, DeclaredAfaRow } from './schema.js';
 
 /** The DepreciationAsset rows (migrations 0049, 0051, 0053, 0056, 0061): the columns read, their mapping, the stored fields and the snapshot. */
 
@@ -39,27 +39,8 @@ export const ASSET_COLUMNS = [
   'version',
 ] as const;
 
-export interface AssetRow {
-  id: string;
-  mre_realm_id: string;
-  property_reference_id: string;
-  asset_type: string;
-  status: string;
-  building_completion_year: number | null;
-  description: string | null;
-  useful_life_years: number | null;
-  useful_life_basis: string | null;
-  acquired_on: string | null;
-  source_references: string[];
-  depreciation_method: string;
-  review_state: string;
-  advisor_party_id: string | null;
-  notes: string | null;
-  voided_at: Date | null;
-  void_reason: string | null;
-  created_at: Date;
-  version: number;
-}
+/** The row as `ASSET_COLUMNS` reads it; derived from the list, so the two cannot drift apart (#629, VC-X-145). */
+export type AssetRow = Selection<Database, 'depreciation_asset', (typeof ASSET_COLUMNS)[number]>;
 
 export interface EntryRow {
   asset_id: string;

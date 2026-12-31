@@ -1,4 +1,4 @@
-import { sql, type Transaction } from 'kysely';
+import { sql, type Transaction, type Selection } from 'kysely';
 import { ownershipStartFlag, type Acquisition, type AcquisitionId, type AcquisitionStatus } from '../../domains/acquisition/index.js';
 import type { BusinessDate } from '../../shared/index.js';
 import { fromNumericAmount } from './money-column.js';
@@ -36,31 +36,8 @@ export const COLUMNS = [
   'version',
 ] as const;
 
-export interface AcquisitionRow {
-  id: string;
-  mre_realm_id: string;
-  property_reference_id: string;
-  status: string;
-  purchase_price: string;
-  currency: string;
-  acquired_share_numerator: number;
-  acquired_share_denominator: number;
-  contract_date: string;
-  economic_transfer_date: string | null;
-  economic_transfer_recorded_at: Date | null;
-  economic_transfer_source_references: string[] | null;
-  ownership_aligned_at: Date | null;
-  ownership_alignment_source_references: string[] | null;
-  confirmed_ownership_start: string | null;
-  land_registry_transfer_date: string | null;
-  source_references: string[];
-  notes: string | null;
-  cancelled_at: Date | null;
-  cancellation_reason: string | null;
-  confirmed_at: Date | null;
-  created_at: Date;
-  version: number;
-}
+/** The row as `COLUMNS` reads it; derived from the list, so the two cannot drift apart (#629, VC-X-145). */
+export type AcquisitionRow = Selection<Database, 'acquisition', (typeof COLUMNS)[number]>;
 
 export async function readOne(trx: Transaction<Database>, id: string): Promise<Acquisition> {
   const row = await trx.selectFrom('acquisition').select(COLUMNS).where('id', '=', id).executeTakeFirstOrThrow();
