@@ -6,6 +6,8 @@ import { Link } from '../Link';
 import { ACKNOWLEDGEABLE_FLAGS, AcknowledgementList, ChangeFlag, changeEntriesOf } from './Acknowledgements';
 import { TaxCommandsProvider, type TaxCommands } from './tax-commands';
 import { FlagDetails, FlagEntry, ItemList, type TaxFlagDto, type TaxYearItemDto } from './TaxItems';
+import { USE_FLAG_CODES } from './use-labels';
+import { finalUseLine, UseFlagEntry, UseOfYear } from './UseOfYear';
 import {
   AFA_LINES,
   AFA_YEAR_FLAGS,
@@ -22,7 +24,8 @@ import {
 
 /**
  * The tax-year view of „Steuern“, code PR 1 (taxation.md amendment of 2026-12-25, VC-X-131 rules 2–6; ui-guide.md
- * §6.13): read only, top to bottom as rule 3 orders it. Every amount is a field of the answer; nothing is summed,
+ * §6.13): read only, top to bottom as rule 3 orders it, with „Nutzung im Jahr“ after „Stand des Jahres“ (§58ZA, VC-X-134
+ * code PR 2, decided question 2; `UseOfYear.tsx`). Every amount is a field of the answer; nothing is summed,
  * rounded or computed here. Without the AfA (rule 5): the lines `AFA_BUILDING` and `AFA_SEPARATE_ASSETS` and the block
  * `depreciation` are never rendered, and the result and the Werbungskosten total only with `BEFORE_DEPRECIATION`.
  * Below `sm` every line is a card with the amount under its label, so nothing scrolls sideways at 390 px (test 11).
@@ -138,13 +141,12 @@ function ByBasis({ basis, money, label }: { readonly basis: string; readonly mon
 }
 
 /**
- * What DE does not check, next to „Keine offenen Punkte …“ (#618; Anweisung des Projektinhabers, 2026-12-26, A2; ui-guide
- * §6.13): verbilligte oder unentgeltliche Überlassung is out of scope (docs/germany/taxation.md).
+ * A year flag; the four acknowledgeable flags with their changes to acknowledge (rule 8; owner, 2026-12-26); the use
+ * flags with their sentences (§58ZA, VC-X-134 code PR 2; ui-guide §6.13 T20–T26, T23a).
  */
-export const NOT_CHECKED_21_2 = 'Nicht von DE geprüft: verbilligte oder unentgeltliche Überlassung (§ 21 Abs. 2 EStG).';
-
-/** A year flag; the four acknowledgeable flags with their changes to acknowledge (rule 8; owner, 2026-12-26). */
-function YearFlag({ flag, realmId, party }: { readonly flag: TaxFlagDto; readonly realmId: string; readonly party?: ViewNames['party'] }) {
+function YearFlag(props: { readonly flag: TaxFlagDto; readonly view: TaxYearDto; readonly realmId: string; readonly party?: ViewNames['party'] }) {
+  const { flag, realmId, party } = props;
+  if (USE_FLAG_CODES.has(flag.code)) return <UseFlagEntry flag={flag} view={props.view} />;
   const entries = ACKNOWLEDGEABLE_FLAGS.has(flag.code) ? changeEntriesOf(flag) : undefined;
   return entries === undefined ? (
     <FlagEntry flag={flag} realmId={realmId} />
@@ -166,7 +168,8 @@ function YearState({ view, realmId, party }: { readonly view: TaxYearDto; readon
         <div className="flex flex-col gap-1">
           <p className="font-semibold">Keine offenen Punkte nach den Regeln von DE</p>
           <p>Das ist keine steuerliche Prüfung.</p>
-          <p>{NOT_CHECKED_21_2}</p>
+          {/* §58ZA decided question 12: the year's use replaces the sentence of #618 (T30, T31). */}
+          <p>{finalUseLine(view.use)}</p>
         </div>
       ) : (
         <div className="flex flex-col gap-2">
@@ -192,7 +195,7 @@ function YearState({ view, realmId, party }: { readonly view: TaxYearDto; readon
       {yearFlags.length > 0 && (
         <ul aria-label="Hinweise zum Jahr" className="flex flex-col gap-2">
           {yearFlags.map((flag, i) => (
-            <YearFlag key={`${flag.code}-${i}`} flag={flag} realmId={realmId} {...(party === undefined ? {} : { party })} />
+            <YearFlag key={`${flag.code}-${i}`} flag={flag} view={view} realmId={realmId} {...(party === undefined ? {} : { party })} />
           ))}
         </ul>
       )}
@@ -363,6 +366,7 @@ export function TaxYearPage({
           </p>
         </header>
         <YearState view={view} realmId={realmId} party={names.party} />
+        <UseOfYear view={view} />
         <Section id="ergebnis" title="Ergebnis">
           <ByBasis basis={basis} money={view.result.amount} label="Ergebnis" />
         </Section>

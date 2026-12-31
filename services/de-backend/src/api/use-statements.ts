@@ -22,7 +22,7 @@ import { integerIn, jsonBody, money } from './validation.js';
  * The use statements of a PropertyReference per tax year (api-design.md §58ZA "Routes", VC-X-134 code PR 1; Entscheidung
  * des Projektinhabers, 2026-12-31): create (`Idempotency-Key`), list per year, void (`If-Match`). Strict bodies and
  * queries (§58W, §58X): the shape is checked here (`400`, all field errors at once), §58ZA's rules by the use case
- * (`422`), one `VALID` statement per year (`409`). API only; no cockpit code before the owner's go (question 12).
+ * (`422`), one `VALID` statement per year (`409`). Called by the cockpit's „Nutzung im Jahr“ since code PR 2 (ui-guide §6.13).
  */
 
 export interface UseStatementCommands {
@@ -57,7 +57,8 @@ export const createUseStatementBody = z
   })
   .strict();
 
-const voidBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
+// Exported for the client contract's type only (VC-X-134 code PR 2, the cockpit's „Ungültig setzen“).
+export const voidUseStatementBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
 
 /** `year` is required, 2000–2100 (§58C's range): the list is one year's. */
 const listQuery = z.object({
@@ -117,7 +118,7 @@ export function useStatementRoutes(commands: UseStatementCommands): Router {
   });
 
   router.post('/use-statements/:statementId/void', jsonBody('16kb'), (req, res, next) => {
-    const input = readRouteInput(req, res, { id: 'statementId', ifMatch: true, bodySchema: voidBody });
+    const input = readRouteInput(req, res, { id: 'statementId', ifMatch: true, bodySchema: voidUseStatementBody });
     if (input === undefined) return;
     commands
       .void({ principal: principalOf(res), statementId: input.id, reason: input.bodyData.reason, ...input.expected })

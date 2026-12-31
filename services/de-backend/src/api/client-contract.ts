@@ -67,6 +67,7 @@ import type { acknowledgeBody, acknowledgementDto, confirmBody as createTaxConfi
 import type { advisorBody, classificationDto, createBody as createTaxClassificationBody, markBody } from './tax-classifications.js';
 import type { checkDto as anschaffungsnaheCheckDto } from './tax-meanings.js';
 import type { taxYearDto } from './tax-years.js';
+import type { createUseStatementBody, useStatementDto, voidUseStatementBody } from './use-statements.js';
 import type { amendMrePropertyBody } from './mre-properties.js';
 import type { sendRentNoticeBody } from './mre-rent-notices.js';
 import type { toMrePropertyDto } from './mre-property-dto.js';
@@ -280,6 +281,15 @@ export type MarkNeedsReviewInputDto = z.input<typeof markBody>;
  */
 export type TaxYearAcknowledgementDto = Wire<ReturnType<typeof acknowledgementDto>>;
 export type CreateAcknowledgementInputDto = z.input<typeof acknowledgeBody>;
+
+/**
+ * A use statement of a PropertyReference and year as `GET …/use-statements?year=` lists it and its two commands answer
+ * it (taxation.md §58ZA; the cockpit's „Nutzung im Jahr“, VC-X-134 code PR 2), and the bodies of `POST
+ * …/use-statements` and of `POST /use-statements/{statementId}/void`.
+ */
+export type UseStatementDto = Wire<ReturnType<typeof useStatementDto>>;
+export type CreateUseStatementInputDto = z.input<typeof createUseStatementBody>;
+export type VoidUseStatementInputDto = z.input<typeof voidUseStatementBody>;
 
 /**
  * A security deposit as `GET /security-deposits`, `GET /security-deposits/{id}` and every command answer it (api-design.md

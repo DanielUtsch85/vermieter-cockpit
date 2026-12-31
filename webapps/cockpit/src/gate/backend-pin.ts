@@ -11,7 +11,8 @@
  * `main`, the pin was 967f21e, the backend commit of the use statements (VC-X-134 code PR 1; taxation.md §58ZA,
  * decided 2026-12-31), with the check of ui-guide.md §2: three routes more (196), `GET` and `POST
  * /property-references/{propertyReferenceId}/use-statements` and `POST /use-statements/{statementId}/void`, none
- * called by the cockpit (no cockpit code before the owner's go on the ui-guide pull request, §58ZA question 12). DTOs
+ * called by the cockpit then (no cockpit code before the owner's go on the ui-guide pull request, §58ZA question 12;
+ * called since VC-X-134 code PR 2, see `USED_ROUTES`). DTOs
  * the cockpit reads, additively: the tax-year view gains the block `use` (not read) and the year flags
  * `USE_STATUS_MISSING`, `USE_REDUCTION_NOT_APPLIED` (open), `USE_REDUCED_RENT`, `USE_VACANT` (shown by code with
  * „Hinweis von DE“, rule 6's fallback); the acknowledgements' `changeKind` gains `USE_STATEMENT_CREATED` and
@@ -334,6 +335,13 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   // no depreciation, and the gates of „Erwerbe“ and „Steuern“ still forbid `depreciation`, `afa`, `building-value` and
   // `cost-classif` everywhere (api/acquisitions.test.ts, api/tax-years.test.ts).
   ['GET', '/api/v1/acquisitions/:acquisitionId/anschaffungsnahe-herstellungskosten'],
+  // „Steuern“, „Nutzung im Jahr“ (VC-X-134 code PR 2; taxation.md §58ZA, decided questions 1–12): the use statements of
+  // a property and year, entered with an `Idempotency-Key` of the intent and voided with `If-Match`. In the pinned
+  // inventory since 967f21e (above); `git diff fca065b..27b7e69` over services/de-backend/src changes comments only and
+  // the inventory is unchanged, so the pin stays. The backend only exports `voidUseStatementBody` for types.
+  ['GET', '/api/v1/property-references/:propertyReferenceId/use-statements'],
+  ['POST', '/api/v1/property-references/:propertyReferenceId/use-statements'],
+  ['POST', '/api/v1/use-statements/:statementId/void'],
   // Finanzierung, step F2 (Issue #409; ui-guide.md §6.8): the plan (api-design.md §41.4), the remaining debt on a day and
   // the payments of a year, each also per property, and the lender's statements read and recorded with an
   // `Idempotency-Key` of the intent (§41.6). All routes are in the pinned inventory; their DTOs did not change since the

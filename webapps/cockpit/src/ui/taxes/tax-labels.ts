@@ -1,4 +1,5 @@
 import type { TaxYearDto } from '../../api/tax-years';
+import { USE_FLAG_TEXTS } from './use-labels';
 
 /**
  * The words of „Steuern“, code PR 1 (taxation.md amendment of 2026-12-25, VC-X-131 rules 3–6 and 10): a code the cockpit
@@ -100,7 +101,7 @@ const SOURCE_TYPE_TEXTS: Readonly<Record<string, string>> = {
 export const sourceTypeText = (code: string): string => SOURCE_TYPE_TEXTS[code] ?? code;
 
 /**
- * The kinds of a change (`kind` of `ATTRIBUTION_INPUT_CHANGED`, §58E Part 1, §58H, §58I; of `PROPERTY_PART_CHANGED`,
+ * The kinds of a change (`kind` of `ATTRIBUTION_INPUT_CHANGED`, §58E Part 1, §58H, §58I, §58ZA; of `PROPERTY_PART_CHANGED`,
  * §58G, §58I, §58P; the two ownership flags of §58N and §58Q; and VC-X-157's partial sale) in German words (VC-X-131 code PR 3; the owner's note
  * of 2026-12-26: „die Arten der Änderungen (`kind`) bekommen deutsche Wörter statt des Codes“). Shown with the code; a
  * kind without words here shows its code alone. „Zur Kenntnis nehmen“ still sends the code as the entry gives it.
@@ -127,6 +128,9 @@ const CHANGE_KIND_TEXTS: Readonly<Record<string, string>> = {
   OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER: 'Eigentum beginnt vor dem Übergang des wirtschaftlichen Eigentums',
   OWNERSHIP_EXTENDED_TO_ECONOMIC_TRANSFER: 'Eigentum des Verkäufers bis zum Übergang des wirtschaftlichen Eigentums verlängert',
   DISTRIBUTION_82B_PARTIAL_SALE: 'Anteil während einer Verteilung nach § 82b EStDV teilweise verkauft',
+  // §58ZA (VC-X-134 code PR 2; ui-guide §6.13 T40, T41): an entry of ATTRIBUTION_INPUT_CHANGED that moves no item.
+  USE_STATEMENT_CREATED: 'Angabe zur Nutzung erfasst',
+  USE_STATEMENT_VOIDED: 'Angabe zur Nutzung ungültig gesetzt',
 };
 
 export const CHANGE_KIND_CODES: readonly string[] = Object.keys(CHANGE_KIND_TEXTS);
@@ -153,6 +157,9 @@ const FLAG_TEXTS: Readonly<Record<string, string>> = {
   OWNERSHIP_INCOMPLETE: 'Nicht zugeordneter Anteil',
   // VC-X-146 (ui-guide §6.13; Go des Projektinhabers, 2026-12-27, Abend, Frage 4 zu #648).
   LOAN_BORROWER_NOT_OWNER: 'Darlehensnehmer ohne Eigentum am Objekt',
+  // §58ZA (VC-X-134 code PR 2; ui-guide §6.13 T20, T22, T24, T26): the labels of the use flags, the two open ones also
+  // under „Vorläufig“.
+  ...USE_FLAG_TEXTS,
 };
 
 export const flagText = (code: string): string | undefined => FLAG_TEXTS[code];

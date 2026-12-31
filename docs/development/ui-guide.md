@@ -533,12 +533,68 @@ Ergänzt §6.11 für den Bereich „Steuern“ (P2, nach den P1-Bereichen; api-d
 **Wie zu bauen (entschieden, api-design §58C, Ergänzung vom 2026-12-25, VC-X-131; Go des Projektinhabers vom 2026-12-26 auf dem Spec-PR):**
 
 - Auswahl von Objekt und Jahr; Sicht je Objekt und je Eigentümer aus einer Route. Jeder Betrag ist ein Feld der Antwort; das Cockpit summiert, rundet und rechnet keine steuerlichen Werte.
-- „Vorläufig“, solange offene Punkte stehen, mit ihrer Zahl je Art. Ohne offene Punkte: „Keine offenen Punkte nach den Regeln von DE“ mit dem Satz „Das ist keine steuerliche Prüfung.“ und der Zeile „Nicht von DE geprüft: verbilligte oder unentgeltliche Überlassung (§ 21 Abs. 2 EStG).“ (Anweisung des Projektinhabers, 2026-12-26, zu #618, mit dem Go für diesen Satz). Nie „endgültig“, „geprüft“ oder „bestätigt“ für ein Jahr.
+- „Vorläufig“, solange offene Punkte stehen, mit ihrer Zahl je Art. Ohne offene Punkte: „Keine offenen Punkte nach den Regeln von DE“ mit dem Satz „Das ist keine steuerliche Prüfung.“ und der Zeile „Nutzung im Jahr laut Ihrer Angabe: {Nutzungen}. DE prüft diese Angabe nicht.“ (T30; {Nutzungen}: je Zeitraum „{T3} vom {von} bis {bis}“, verbunden mit „; “; Beispiel: „Nutzung im Jahr laut Ihrer Angabe: voll vermietet vom 01.01.2027 bis 31.12.2027. DE prüft diese Angabe nicht.“); ohne Zeiträume „Für dieses Jahr gibt es keine Angabe zur Nutzung.“ (T31). Die Zeile ersetzt „Nicht von DE geprüft: verbilligte oder unentgeltliche Überlassung (§ 21 Abs. 2 EStG).“ (Anweisung des Projektinhabers, 2026-12-26, zu #618; ersetzt nach api/taxation.md §58ZA, entschiedene Frage 12, mit dem ui-guide-Go des Projektinhabers vom 2026-12-31 zu #763, VC-X-134). Nie „endgültig“, „geprüft“ oder „bestätigt“ für ein Jahr.
 - Keine AfA-Zeilen und kein AfA-Block. Ergebnis und Summe der Werbungskosten nur bei der Grundlage `BEFORE_DEPRECIATION`, mit dem Satz „Ergebnis vor AfA. Die AfA zeigt das Cockpit noch nicht.“ Bei `AFTER_DEPRECIATION` und `PARTIAL_DEPRECIATION` an beiden Stellen kein Betrag, sondern der Satz „Ergebnis und Summe der Werbungskosten enthalten eine vorläufige AfA, die das Cockpit noch nicht zeigt; beide erscheinen erst mit der AfA-Oberfläche.“
 - Einordnen mit Rückfrage wie in Schritt F4 der Finanzierung (If-Match, Idempotency-Key, 412 behält den Entwurf); „Vom Steuerberater bestätigt“ nur als Erfassung „laut Eingabe“.
 - Hinweise: ein Satz, was DE festgestellt hat, ein Satz, was der Nutzer in DE tun kann; Fragen zum Einzelfall gehen an die Kanzlei.
 - **`LOAN_BORROWER_NOT_OWNER`** (offener Punkt am Zinsposten eines Darlehens, api/taxation.md §58D, Ergänzung vom 2026-12-27, Regel 6, VC-X-146; Bezeichnung „Darlehensnehmer ohne Eigentum am Objekt“; Go des Projektinhabers, 2026-12-27, Abend, Frage 4 zu #648): „Ein Darlehensnehmer dieses Darlehens ist am maßgeblichen Tag nicht Eigentümer des Objekts; DE rechnet ihm keine Zinsen zu. Prüfen Sie die Darlehensnehmer des Darlehens und die Eigentumsanteile; wer die Zinsen tatsächlich trägt, klären Sie mit Ihrer Kanzlei.“
 - Die Steuerbestätigung einer Darlehenszuordnung bleibt in „Finanzierung“.
+
+**Nutzung im Jahr (VC-X-134, api/taxation.md §58ZA; ui-guide-Go des Projektinhabers, 2026-12-31, zu #763: „Texte T1–T84 wörtlich wie vorgeschlagen“; T23a nach Frage 11, Entscheidung des Projektinhabers, 2026-12-31; T27 hat das Go und wird mit Code-PR 3 gebaut):**
+
+Werte in geschweiften Klammern kommen aus der Antwort und werden nie im Browser berechnet (§5.2); Beträge in Beispielen sind erfunden. Die Nummern (T1 …) sind die der Spezifikation.
+
+- **T1** (Einleitung des Abschnitts „Nutzung im Jahr“): „Hier geben Sie an, wie das Objekt in diesem Jahr genutzt wurde. Die Angabe gilt für das ganze Objekt und alle Eigentümer; DE leitet sie nicht aus Mieten, Verträgen oder MRE ab.“
+- **T2** (`statementId: null`): „Für {Jahr} gibt es noch keine Angabe zur Nutzung.“
+- **T3** (`use`): `FULL_RENT` „voll vermietet“, `REDUCED_RENT` „verbilligt vermietet“, `OWN_USE_OR_FREE` „selbstgenutzt / unentgeltlich überlassen“, `VACANT` „leer stehend“.
+- **T4** (`localRentBasis`): `MIETSPIEGEL` „Mietspiegel“, `MIETDATENBANK` „Mietdatenbank“, `GUTACHTEN` „Gutachten“, `VERGLEICHSWOHNUNGEN` „Vergleichswohnungen“.
+- **T5** (`band`, angezeigt als „Bereich: …“): `BELOW_HALF` „unter 50 %“, `FORECAST_DECIDES` „50 % bis unter 66 %“, `FROM_66` „ab 66 %“.
+- **T6** (`tier`, angezeigt als „Stufe laut Regel von DE: …“): `FULL` „voll“, `PARTIAL` „anteilig“.
+- **T7** (`band`/`tier` `null`): „keine Stufe: für dieses Jahr hat DE keine Regel zur verbilligten Vermietung“
+- **T8** (`forecast`): „Totalüberschussprognose (Ihre Angabe): positiv“ / „… negativ“ / „… keine Angabe“
+- **T9** (ein Zeitraum, den `USE_REDUCTION_NOT_APPLIED` nennt): „Anteil laut Regel von DE: {share} – nicht angewendet“
+- **T10** (unter den Zeiträumen, mit `USE_REDUCTION_NOT_APPLIED`): „DE kürzt die Werbungskosten, auch AfA und Schuldzinsen, nicht, bevor die Kanzlei des Projekts diese Regel bestätigt und der Projektinhaber sie freigegeben hat. Bis dahin stehen sie ungekürzt in der Sicht, und das Jahr bleibt vorläufig.“
+- **T11** (`ruleVersion: null`): „Für dieses Jahr hat DE keine Regel zur verbilligten Vermietung; klären Sie die Behandlung mit Ihrer Kanzlei.“
+- **T12** (ein Lauf von `uncovered`): „Ohne Angabe: {von} bis {bis} ({Tage} Tage) – zu prüfen“
+- **T13** (unter den Läufen ohne Angabe): „Für diese Tage stehen die Werbungskosten ungekürzt in der Sicht. Das Jahr bleibt vorläufig, bis Sie die Nutzung für jeden Tag mit Eigentum angeben.“
+- **T20** (`USE_STATUS_MISSING`, Bezeichnung, auch unter „Vorläufig“): „Nutzung im Jahr: zu prüfen“
+- **T21** (`USE_STATUS_MISSING`, Satz): mit Läufen „Für {Zeiträume} fehlt die Angabe, wie das Objekt genutzt wurde; die Werbungskosten dieser Tage stehen ungekürzt in der Sicht, und das Jahr bleibt vorläufig. Geben Sie unter „Nutzung im Jahr“ an, ob das Objekt voll vermietet, verbilligt vermietet, selbstgenutzt oder unentgeltlich überlassen war oder leer stand.“ Ohne Läufe (`uncovered: []`): „Für dieses Jahr gibt es keine Angabe zur Nutzung; das Jahr bleibt vorläufig. Geben Sie die Nutzung unter „Nutzung im Jahr“ an.“ {Zeiträume}: „{von} bis {bis}“ je Eintrag, verbunden mit „, “.
+- **T22** (`USE_REDUCTION_NOT_APPLIED`, Bezeichnung, auch unter „Vorläufig“): „Kürzung nach § 21 Abs. 2 EStG nicht angewendet“
+- **T23** (`USE_REDUCTION_NOT_APPLIED`, Satz): „Nach Ihrer Angabe zur Nutzung liegt der Anteil laut Regel von DE für {Zeiträume} unter 1. DE kürzt die Werbungskosten, auch AfA und Schuldzinsen, nicht, bevor die Kanzlei des Projekts diese Regel bestätigt und der Projektinhaber sie freigegeben hat; bis dahin stehen sie ungekürzt in der Sicht, und das Jahr bleibt vorläufig. Fragen zum Einzelfall klären Sie mit Ihrer Kanzlei.“ Mit `use.ruleVersion: null` stattdessen, wenn jeder Zeitraum in `details.periods` `REDUCED_RENT` ist: „Für dieses Jahr hat DE keine Regel zur verbilligten Vermietung; DE kürzt nichts, und das Jahr bleibt vorläufig. Klären Sie die Behandlung mit Ihrer Kanzlei.“
+- **T23a** (`USE_REDUCTION_NOT_APPLIED`, Satz mit `use.ruleVersion: null`, wenn nicht jeder Zeitraum in `details.periods` `REDUCED_RENT` ist; welcher Satz gilt, liest das Cockpit aus `details.periods[].use`): „Für dieses Jahr hat DE keine Regel nach § 21 Abs. 2 EStG; DE kürzt die Werbungskosten nicht, auch nicht für die Zeiträume, in denen das Objekt nach Ihrer Angabe selbstgenutzt oder unentgeltlich überlassen war, und das Jahr bleibt vorläufig. Klären Sie die Behandlung mit Ihrer Kanzlei.“
+- **T24** (`USE_REDUCED_RENT`, Bezeichnung): „Verbilligte Vermietung“
+- **T25** (`USE_REDUCED_RENT`, Satz): „Für {Zeiträume} ist das Objekt nach Ihrer Angabe verbilligt vermietet; Verhältnis und Stufe stehen unter „Nutzung im Jahr“. DE kürzt die Werbungskosten nicht, bevor die Kanzlei des Projekts diese Regel bestätigt und der Projektinhaber sie freigegeben hat.“ Hat ein genannter Zeitraum den Bereich `FORECAST_DECIDES` und `forecast: null`, dazu: „Im Bereich von 50 % bis unter 66 % gilt nach der Regel von DE die Stufe „voll“ nur mit Ihrer Angabe einer positiven Totalüberschussprognose mit Beleg, sonst „anteilig“; DE rechnet die Prognose nicht.“ (der Bereich aus dem Zeitraum des Abschnitts, nach den Daten zugeordnet)
+- **T26** (`USE_VACANT`, Bezeichnung und Satz): „Leerstand“: „Für {Zeiträume} stand das Objekt nach Ihrer Angabe leer; DE zieht die Werbungskosten dieser Tage ab. Das setzt voraus, dass Sie das Objekt vermieten wollten; das prüft DE nicht. Fragen zum Einzelfall klären Sie mit Ihrer Kanzlei.“
+- **T30, T31** (`review.final: true`): siehe die Zeile zu „Vorläufig“ oben.
+- **T40** (Art der Änderung `USE_STATEMENT_CREATED`): „Angabe zur Nutzung erfasst“
+- **T41** (Art der Änderung `USE_STATEMENT_VOIDED`): „Angabe zur Nutzung ungültig gesetzt“
+- **T50** (Sicht je Eigentümer): „Die Nutzung gilt für das ganze Objekt. Angeben und ungültig setzen können Sie sie in der Sicht des Objekts.“
+- **T51** (Knöpfe und Überschriften): „Nutzung angeben“, „Angaben anzeigen“, „Frühere Angaben“, „Ungültig seit {Datum}: {Grund}“, „Zeitraum {n}“, „von“, „bis“, „Nutzung“, „Zeitraum hinzufügen“, „Zeitraum entfernen“, „Notiz (optional)“, „Weiter“, „Abbrechen“, „Neu angeben“
+- **T52** (eine `VALID`-Angabe): „Nicht änderbar: Angabe ungültig setzen und neu angeben.“
+- **T53** (die Eingaben bei `REDUCED_RENT`): „Vereinbarte Warmmiete je Monat (Kaltmiete und Betriebskosten, die der Mieter zahlt)“, „Beleg zur vereinbarten Miete (eine Angabe je Zeile, z. B. der Mietvertrag)“, „Ortsübliche Warmmiete je Monat (Kaltmiete und umlagefähige Betriebskosten)“, „Grundlage der ortsüblichen Miete“, „Beleg zur ortsüblichen Miete (eine Angabe je Zeile: Quelle, Stand, Vergleichswohnungen)“, „Totalüberschussprognose (Ihre Angabe)“ mit „keine Angabe“, „positiv“, „negativ“, „Beleg zur Prognose (eine Angabe je Zeile, z. B. die Berechnung und wer sie erstellt hat)“
+- **T54** (die eigenen Probleme des Formulars): „Zeitraum {n}: bitte die Nutzung wählen.“, „Zeitraum {n}: bitte „von“ und „bis“ angeben.“, „Zeitraum {n}: Betrag im Format 1.234,56 angeben.“, „Zeitraum {n}: bitte die Grundlage der ortsüblichen Miete wählen.“, „Zeitraum {n}: mindestens ein Beleg je Miete.“, „Zeitraum {n}: zur Prognose gehört ein Beleg.“, „Beleg: höchstens 10 Angaben mit je höchstens 500 Zeichen.“, „Höchstens 12 Zeiträume.“
+- **T55** (unter den Zeiträumen des Formulars): „Die Angabe gilt für das ganze Objekt. Nutzt nur ein Eigentümer das Objekt oder nur einen Teil davon, kann DE das nicht abbilden: Geben Sie die Nutzung an, die für das Objekt gilt, und klären Sie den Fall mit Ihrer Kanzlei.“
+- **T60** (bei den Eingaben von `REDUCED_RENT`): „DE rechnet aus den beiden Warmmieten das Verhältnis und die Stufe; die Totalüberschussprognose rechnet DE nicht. DE kürzt die Werbungskosten nicht, bevor die Kanzlei des Projekts diese Regel bestätigt und der Projektinhaber sie freigegeben hat; bis dahin stehen sie ungekürzt in der Sicht, und das Jahr bleibt vorläufig, solange der Anteil unter 1 liegt.“
+- **T61** (Rückfrage, Titel): „Nutzung für {Jahr} angeben?“
+- **T62** (Rückfrage, Satz): „Die Angabe ist danach fest. Stimmt sie nicht, setzen Sie sie ungültig und geben die Nutzung neu an; die ungültige Angabe bleibt sichtbar.“
+- **T63** (Rückfrage, Knöpfe): „Ja, Nutzung angeben“, beim Senden „Wird gespeichert …“
+
+Ablehnungen nach dem Muster dieses Abschnitts (§7.4 bleibt):
+
+- **T70** (`409`, `reason: USE_STATEMENT_EXISTS`): „Nutzung nicht angegeben. Für dieses Jahr gibt es inzwischen eine Angabe zur Nutzung. Die Sicht wurde neu geladen; Ihre Angaben sind erhalten. Wollen Sie die Angabe ersetzen, setzen Sie sie zuerst ungültig.“
+- **T71** (`422 PERIOD_OUTSIDE_YEAR`): „Zeitraum {n} liegt nicht ganz im Jahr {Jahr}.“
+- **T72** (`422 PERIOD_ORDER`): „Zeitraum {n}: „bis“ liegt vor „von“, oder der Zeitraum beginnt vor dem vorigen. Bitte die Zeiträume nach Datum ordnen.“
+- **T73** (`422 PERIODS_OVERLAP`): „Zeitraum {n} überschneidet sich mit dem vorigen.“
+- **T74** (`422 REDUCED_RENT_INPUT_MISSING`): „Zeitraum {n} (verbilligt vermietet): es fehlen {Felder}.“
+- **T75** (`422 REDUCED_RENT_INPUT_NOT_ALLOWED`): „Zeitraum {n}: Mieten, Grundlage, Belege und Prognose gibt es nur bei „verbilligt vermietet“.“
+- **T76** (`422 RENT_NOT_POSITIVE`): „Zeitraum {n}: {Felder} muss über 0,00 € liegen.“
+- **T77** (`{Felder}`, verbunden mit „, “): `agreedRent` „vereinbarte Warmmiete“, `agreedRentEvidence` „Beleg zur vereinbarten Miete“, `localRent` „ortsübliche Warmmiete“, `localRentBasis` „Grundlage der ortsüblichen Miete“, `localRentEvidence` „Beleg zur ortsüblichen Miete“, `forecast` „Totalüberschussprognose“, `forecastEvidence` „Beleg zur Prognose“
+- **T78** (ein `422`-Code ohne Text): „Nutzung nicht angegeben. Der Server hat die Angaben abgelehnt ({Code}).“
+- **T80** (Ungültig setzen, Grund): „Grund (Pflicht)“
+- **T81** (Ungültig setzen, Titel der Rückfrage): „Angabe zur Nutzung ungültig setzen?“
+- **T82** (Ungültig setzen, Satz der Rückfrage): „Das Jahr hat danach keine Angabe zur Nutzung und bleibt vorläufig, bis Sie eine neue angeben. Die ungültige Angabe bleibt mit Ihrem Grund sichtbar.“
+- **T83** (Ungültig setzen, Knöpfe): „Ungültig setzen“, „Ja, ungültig setzen“, beim Senden „Wird ungültig gesetzt …“
+- **T84** (Ungültig setzen, `412`): „Die Angabe zur Nutzung wurde inzwischen geändert.“, dann das bestehende „Es wurde nichts gesendet; die Sicht wurde neu geladen, Ihre Angaben sind erhalten. Bitte prüfen und erneut senden.“
 
 ## 7. Client-Architektur und Authentifizierung
 

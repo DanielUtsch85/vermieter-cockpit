@@ -341,10 +341,15 @@ const backendSrc = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..
 
 describe('the change kinds in German words (the owner’s note of 2026-12-26)', () => {
   it('every kind the acknowledgement route takes has words; an entry shows them with its code, and still sends the code', async () => {
-    const rule = (await import(/* @vite-ignore */ resolve(backendSrc, 'domains/taxation/attribution-rule.ts'))) as { CHANGE_KINDS: readonly string[] };
+    const rule = (await import(/* @vite-ignore */ resolve(backendSrc, 'domains/taxation/attribution-rule.ts'))) as {
+      CHANGE_KINDS: readonly string[];
+      USE_STATEMENT_CHANGE_KINDS: readonly string[];
+    };
     const parts = (await import(/* @vite-ignore */ resolve(backendSrc, 'domains/taxation/attribution-parts.ts'))) as { PART_CHANGE_KINDS: readonly string[] };
     const kinds = [
       ...rule.CHANGE_KINDS,
+      // §58ZA (VC-X-134 code PR 2): the use statements' two kinds, kept out of CHANGE_KINDS by the backend.
+      ...rule.USE_STATEMENT_CHANGE_KINDS,
       ...parts.PART_CHANGE_KINDS,
       'OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER',
       'OWNERSHIP_EXTENDED_TO_ECONOMIC_TRANSFER',

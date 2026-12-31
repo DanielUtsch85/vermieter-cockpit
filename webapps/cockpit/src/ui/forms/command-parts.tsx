@@ -156,12 +156,19 @@ export function CommandAnswer<A extends string>(props: {
 }
 
 /** „Grund“: required, 1–500 characters after trimming (rule 2), checked once „Weiter“ was pressed. */
-export function ReasonField(props: { readonly id: string; readonly value: string; readonly tried: boolean; readonly onChange: (value: string) => void }) {
+export function ReasonField(props: {
+  readonly id: string;
+  readonly value: string;
+  readonly tried: boolean;
+  readonly onChange: (value: string) => void;
+  /** The field's label where an area's words name it otherwise („Grund (Pflicht)“, ui-guide §6.13 T80); „Grund“ by default. */
+  readonly label?: string;
+}) {
   const problem = props.tried ? checkReason(props.value) : undefined;
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <label htmlFor={props.id} className="font-semibold">
-        Grund
+        {props.label ?? 'Grund'}
       </label>
       <textarea
         id={props.id}
