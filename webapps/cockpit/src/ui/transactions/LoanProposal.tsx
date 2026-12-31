@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api/errors';
 import type { LoanPaymentProposalDto } from '../../api/loan-figures';
-import { draftFromLoanProposal, entryText, proposalFlagText, sourceText } from '../../financing/payment-proposal';
+import {
+  draftAsSpecialRepayment,
+  draftFromLoanProposal,
+  entryText,
+  proposalFlagText,
+  sourceText,
+  specialRepaymentQuestion,
+} from '../../financing/payment-proposal';
 import { splitsEditable } from '../../transactions/split-draft';
 import { endReasonText, PLAN_SOURCE } from '../financing/figure-labels';
 import { MoneyText } from '../format';
 import { IdText } from '../IdText';
-import { ErrorState, LoadingState, Notice, secondaryButtonClass } from '../states';
+import { buttonClass, ErrorState, LoadingState, Notice, secondaryButtonClass } from '../states';
 import { categoryName, choosableLoans, loanChoiceText, type References } from './references';
 import type { DraftSlot } from './SplitEditor';
 import { inputClass } from '../forms/input-class';
@@ -16,6 +23,9 @@ type Read =
   | { readonly status: 'reading'; readonly loanId: string }
   | { readonly status: 'error'; readonly loanId: string; readonly error: unknown }
   | { readonly status: 'read'; readonly loanId: string; readonly proposal: LoanPaymentProposalDto; readonly applied: boolean };
+
+/** „Als Sondertilgung buchen“: the Rückfrage for a Loan, then its outcome. */
+type Special = { readonly stage: 'asked' | 'applied' | 'declined'; readonly loanId: string };
 
 /** Refusals of `GET …/payment-proposal` (§41.5) beyond the general text: what they mean for this Transaction. */
 function refusalText(error: unknown): string | undefined {
@@ -47,6 +57,7 @@ export function LoanProposal(props: {
   const t = props.slot.transaction;
   const [chosen, setChosen] = useState('');
   const [read, setRead] = useState<Read | undefined>(undefined);
+  const [special, setSpecial] = useState<Special | undefined>(undefined);
   const request = useRef<AbortController | undefined>(undefined);
   const slot = useRef(props.slot);
   slot.current = props.slot;
@@ -99,6 +110,7 @@ export function LoanProposal(props: {
             onChange={(event) => {
               setChosen(event.target.value);
               setRead(undefined);
+              setSpecial(undefined);
             }}
           >
             <option value="">Darlehen wählen</option>
@@ -112,6 +124,14 @@ export function LoanProposal(props: {
         <button type="button" className={secondaryButtonClass} disabled={loanId === '' || props.slot.disabled || read?.status === 'reading'} onClick={propose}>
           Zinsen und Tilgung vorschlagen
         </button>
+        <button
+          type="button"
+          className={secondaryButtonClass}
+          disabled={loanId === '' || props.slot.disabled}
+          onClick={() => setSpecial({ stage: 'asked', loanId })}
+        >
+          Als Sondertilgung buchen
+        </button>
       </div>
       {props.references.loans.status === 'pending' && <LoadingState label="Darlehen werden geladen …" />}
       {props.references.loans.status === 'error' && <ErrorState error={props.references.loans.error} />}
@@ -123,6 +143,29 @@ export function LoanProposal(props: {
         <ErrorState error={read.error}>{refusalText(read.error) !== undefined && <p className="mt-2">{refusalText(read.error)}</p>}</ErrorState>
       )}
       {read?.status === 'read' && <ProposalView proposal={read.proposal} applied={read.applied} references={props.references} />}
+      {special?.stage === 'asked' && (
+        <SpecialRepaymentAsk
+          transaction={t}
+          loanId={special.loanId}
+          references={props.references}
+          disabled={props.slot.disabled}
+          onYes={() => {
+            const chosenLoan = special.loanId;
+            props.slot.apply((newKey) => draftAsSpecialRepayment(chosenLoan, slot.current.transaction.amount, newKey));
+            setSpecial({ stage: 'applied', loanId: chosenLoan });
+          }}
+          onNo={() => setSpecial({ stage: 'declined', loanId: special.loanId })}
+        />
+      )}
+      {(special?.stage === 'applied' || special?.stage === 'declined') && (
+        <div role="status">
+          <Notice tone="info">
+            {special.stage === 'applied'
+              ? 'Als Sondertilgung in den Entwurf übernommen. Noch ist nichts gespeichert: „Aufteilung speichern“ sendet die Aufteilung.'
+              : 'Nicht übernommen; der Entwurf ist unverändert.'}
+          </Notice>
+        </div>
+      )}
     </section>
   );
 }
@@ -180,6 +223,56 @@ function ProposalView(props: { readonly proposal: LoanPaymentProposalDto; readon
         ) : (
           <Notice tone="warning">Der Vorschlag passt nicht zum Betrag dieser Buchung oder der Entwurf ist gerade gesperrt; er wurde nicht übernommen.</Notice>
         )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The Rückfrage of „Als Sondertilgung buchen“ (VC-X-164; ui-guide.md §6.8; Entscheidung des Projektinhabers, 2026-12-31,
+ * question 9, the confirmation adapted to question 1): the decided sentence with the amount and the value date (without
+ * one the booking date, question 11), the Loan and the one split it puts into the draft. „Ja“ fills the draft only; it
+ * is saved with „Aufteilung speichern“ and counts once the booking is confirmed (§41.5), never by itself (§6.8).
+ */
+function SpecialRepaymentAsk(props: {
+  readonly transaction: DraftSlot['transaction'];
+  readonly loanId: string;
+  readonly references: References;
+  readonly disabled: boolean;
+  readonly onYes: () => void;
+  readonly onNo: () => void;
+}) {
+  const t = props.transaction;
+  const loan = choosableLoans(props.references).find((l) => l.loanId === props.loanId);
+  const fits = draftAsSpecialRepayment(props.loanId, t.amount, () => '') !== undefined;
+  return (
+    <div role="group" aria-label="Als Sondertilgung buchen?" className="flex flex-col gap-3 rounded-card border border-border p-4">
+      <p className="font-semibold">Als Sondertilgung buchen?</p>
+      <p>{specialRepaymentQuestion(t)}</p>
+      <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[14rem_1fr]">
+        <dt className="text-muted">Darlehen</dt>
+        <dd className="min-w-0 break-words">{loan === undefined ? props.loanId : loanChoiceText(loan, props.references)}</dd>
+        <dt className="text-muted">Teilbetrag</dt>
+        <dd className="min-w-0 break-words">
+          <IdText name={categoryName(props.references, 'LOAN_PRINCIPAL')} id="LOAN_PRINCIPAL" missing="Unbekannte Kategorie" />
+          {': '}
+          <MoneyText money={t.amount} />
+        </dd>
+      </dl>
+      <p className="text-label text-muted">
+        Der ganze Betrag wird Tilgung dieses Darlehens, ohne Zinsanteil. Übernommen wird nur in den Entwurf; gespeichert wird erst mit „Aufteilung speichern“,
+        gezählt erst mit „Buchung bestätigen“.
+      </p>
+      {!fits && <Notice tone="warning">Der Betrag dieser Buchung ist nicht lesbar; er wird nicht übernommen.</Notice>}
+      <div className="flex flex-wrap gap-4">
+        {fits && (
+          <button type="button" className={buttonClass} disabled={props.disabled} onClick={props.onYes}>
+            Ja, in den Entwurf übernehmen
+          </button>
+        )}
+        <button type="button" className={secondaryButtonClass} onClick={props.onNo}>
+          {fits ? 'Nein' : 'Schließen'}
+        </button>
       </div>
     </div>
   );

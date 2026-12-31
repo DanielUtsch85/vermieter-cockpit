@@ -66,8 +66,27 @@ export function flagText(flag: FlagLike): FlagText {
       known: true,
     };
   }
+  const special = has(SPECIAL_REPAYMENT_FLAGS, flag.code);
+  if (special !== undefined) return { text: special, transactionId: undefined, known: true };
   return { text: `Hinweis des Servers ohne deutsche Beschreibung (${flag.code}).`, transactionId: undefined, known: false };
 }
+
+/**
+ * The informative flags of a special repayment's row (VC-X-164 rule 3, `api/financing.md` §41, Amendment of 2026-12-31):
+ * the hint is the owner's text (Entscheidung des Projektinhabers, 2026-12-31, question 1); without a value date the
+ * booking date stands in (question 11); a principal-only payment of the plan's amount may be a regular one (question 6).
+ */
+const SPECIAL_REPAYMENT_FLAGS: Readonly<Record<string, string>> = {
+  SPECIAL_REPAYMENT_INTEREST_BY_VALUE_DATE: 'Zinswirkung nach Wertstellung; mit dem ersten echten Kontoauszug nach einer Sondertilgung prüfen.',
+  VALUE_DATE_MISSING: 'Die Buchung hat keine Wertstellung; die Zinswirkung rechnet ab dem Buchungsdatum.',
+  PRINCIPAL_ONLY_ON_DUE_DATE:
+    'Ohne Zinsanteil gebucht und so hoch wie die Rate laut Plan am nächsten Termin; DE zählt die Zahlung als Sondertilgung. Ist es die reguläre Rate, bitte die Aufteilung der Buchung prüfen.',
+};
+
+const PAYMENT_KINDS: Readonly<Record<string, string>> = { INSTALMENT: 'Rate', SPECIAL_REPAYMENT: 'Sondertilgung' };
+
+/** The kind of a booked payment (VC-X-164 rule 1; ui-guide.md §6.8 „Sondertilgung“); an unknown kind keeps its code (§7.4). */
+export const paymentKindText = (kind: string): string => has(PAYMENT_KINDS, kind) ?? `Unbekannte Art (${kind})`;
 
 /**
  * A refused read of the figures (§41.6): a `VOID` Loan counts nowhere (`409 LOAN_NOT_ACTIVE`), and amounts per property

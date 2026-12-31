@@ -437,6 +437,12 @@ Liste über /loans, Detail über /loans/{id}. Tabs: Überblick, Konditionen, Pla
 - Steuerbestätigung nur an einer Zuordnung nach Kaufpreisen mit mehreren Objekten: „Steuerlich bestätigt am {Datum}: {Grund}“, „Steuerlich bestätigen“ (Grund, optional Steuerberater; „Ihre eigene Angabe: Der Kaufpreisschlüssel dieses Satzes gibt die Nutzung und die steuerliche Zuordnung der Zinsen wieder. DE prüft das nicht.“) und „Bestätigung zurückziehen“ mit Grund. Nie „Löschen“.
 - Ablehnungen aus dem Code mit ihren Details erklärt (Buchungen und Darlehen als Links, die Restschuld bei „Zurückgezahlt“); ein unbekannter Grund neutral: „Der Vorgang wurde abgelehnt ({Grund}). Bitte die Seite neu laden.“
 
+**Sondertilgungen (VC-X-164; ui-guide-Go des Projektinhabers, 2026-12-31, zu Frage 9 von `api/financing.md` §41, Nachtrag vom 2026-12-31, mit der Anpassung an Frage 1):**
+
+- Im Detail einer Ausgangsbuchung mit Darlehen: „Als Sondertilgung buchen“, mit der Rückfrage „Die Restschuld sinkt um <Betrag> ab dem <Wertstellungsdatum>; der Tilgungsplan wird ab diesem Tag neu gerechnet.“
+- Die Bezeichnung „Sondertilgung“; in der Restschuld „davon Sondertilgungen bis <Datum>“.
+- Bei `AMOUNT_DIFFERS_FROM_SCHEDULE` mit positiver Differenz: „<Differenz> über der Rate, geht in die Tilgung (Sondertilgung in der Rate)“.
+
 ### 6.9 Kautionen
 
 Liste und Detail vorhanden. Im Detail expectedAmount und die abgeleiteten received, interestCredited, returned, outstanding, held sowie Status/Flags anzeigen. Der gespeicherte status ACTIVE/CLOSED/VOID und der abgeleitete Fachzustand sind verschieden.
