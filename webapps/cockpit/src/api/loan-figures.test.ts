@@ -40,6 +40,25 @@ describe('GET /loans/{id}/schedule (api-design.md §41.4)', () => {
     await expect(getLoanSchedule(de, LOAN)).rejects.toMatchObject({ code: CLIENT_CODES.unexpected });
     await expect(getLoanSchedule(de, LOAN)).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
   });
+
+  it('VC-X-164 rule 2: the special repayments between the entries go to specialRepayments, the entries stay in items, each in order', async () => {
+    const special = (transactionId: string, bookingDate: string) => ({
+      kind: 'SPECIAL_REPAYMENT' as const,
+      bookingDate,
+      valueDate: bookingDate,
+      amount: { amount: '50.00', currency: 'EUR' },
+      transactionId,
+      balanceAfter: { amount: '358.53', currency: 'EUR' },
+      flags: [{ code: 'SPECIAL_REPAYMENT_INTEREST_BY_VALUE_DATE' as const }],
+    });
+    const plan = schedule();
+    const [first, ...rest] = plan.items;
+    const wire = { ...plan, specialRepayments: undefined, items: [special('s-1', '2027-01-15'), first, special('s-2', '2027-02-10'), ...rest] };
+    const { client: de } = client(json(200, wire));
+    const read = await getLoanSchedule(de, LOAN);
+    expect(read.items).toEqual(plan.items);
+    expect(read.specialRepayments.map((s) => s.transactionId)).toEqual(['s-1', 's-2']);
+  });
 });
 
 describe('GET /loans/{id}/remaining-debt (api-design.md §41.6)', () => {
@@ -86,7 +105,20 @@ describe('GET /loans/{id}/payments?year= (api-design.md §41.6)', () => {
   it('the year and perProperty go into the query; another Loan, another year or no per-property part is refused', async () => {
     const { client: de, calls } = client(
       json(200, payments()),
-      json(200, payments({ items: [{ propertyReferenceId: PROPERTY, interest: payments().interest, principal: payments().principal }], outsideLetting: null })),
+      json(
+        200,
+        payments({
+          items: [
+            {
+              propertyReferenceId: PROPERTY,
+              interest: payments().interest,
+              principal: payments().principal,
+              specialRepayment: { amount: '0.00', currency: 'EUR' },
+            },
+          ],
+          outsideLetting: null,
+        }),
+      ),
       json(200, payments({ loanId: LOAN_OTHER })),
       json(200, payments({ year: 2026 })),
       json(200, payments()),

@@ -110,6 +110,44 @@ function withoutInstalments(body: unknown, seen: { count: number }): unknown {
 }
 
 /**
+ * VC-X-164 (§58O amendment, special repayments, Entscheidung des Projektinhabers, 2026-12-31, after this record): the
+ * payments read answers `transactions` and `byKind` and a `specialRepayment` on each item and on `outsideLetting`; the
+ * remaining debt answers `specialRepaymentsToDate`. The fixture books no special repayment: each is removed where it is
+ * zero (and checked to be there), `transactions` where its kinds are all `INSTALMENT`, `byKind` where its special
+ * repayments are none, and the `kind` of the remaining debt's `rebasedOn` where it is `INSTALMENT`.
+ */
+function withoutSpecialRepayments(body: unknown, seen: { count: number }): unknown {
+  const zero = (m: unknown) => (m as { amount?: string } | undefined)?.amount === '0.00';
+  const { transactions, byKind, specialRepaymentsToDate, ...rest } = body as Record<string, unknown>;
+  if ('specialRepaymentsToDate' in (body as object)) {
+    expect(zero(specialRepaymentsToDate)).toBe(true);
+    seen.count += 1;
+  }
+  if ('transactions' in (body as object) || 'byKind' in (body as object)) {
+    expect((transactions as { kind: string }[]).every((t) => t.kind === 'INSTALMENT')).toBe(true);
+    expect((byKind as { specialRepayment: { count: number } }).specialRepayment.count).toBe(0);
+    seen.count += 1;
+  }
+  const part = (x: unknown) => {
+    if (x === null || typeof x !== 'object') return x;
+    const { specialRepayment, ...others } = x as Record<string, unknown>;
+    if (!('specialRepayment' in x)) return x;
+    expect(zero(specialRepayment)).toBe(true);
+    seen.count += 1;
+    return others;
+  };
+  if (rest['rebasedOn'] !== null && typeof rest['rebasedOn'] === 'object') {
+    const { kind, ...others } = rest['rebasedOn'] as { kind?: string };
+    expect(kind).toBe('INSTALMENT');
+    seen.count += 1;
+    rest['rebasedOn'] = others;
+  }
+  if (Array.isArray(rest['items'])) rest['items'] = rest['items'].map(part);
+  if ('outsideLetting' in rest) rest['outsideLetting'] = part(rest['outsideLetting']);
+  return rest;
+}
+
+/**
  * §58ZA (VC-X-134, after this record): a view answers the block `use`. The record is kept as recorded before 0098; here
  * `use` is removed from each view and counted, each the fixture's one FULL_RENT period over the year, nothing uncovered.
  */
@@ -402,14 +440,17 @@ describe.skipIf(databaseUrl === undefined)('existing allocation sets unchanged b
     const seen = { count: 0 };
     const levels = { count: 0 };
     const instalments = { count: 0 };
+    const special = { count: 0 };
     const after = Object.fromEntries(
       Object.entries(withoutNewNulls(now, seen) as Record<string, { status: number; body: unknown }>).map(([key, r]) => [
         key,
         key.startsWith('view ')
           ? { ...r, body: withoutItemFlagLevels(r.body, levels) }
           : key.startsWith('payments ') && r.status === 200
-            ? { ...r, body: withoutInstalments(r.body, instalments) }
-            : r,
+            ? { ...r, body: withoutSpecialRepayments(withoutInstalments(r.body, instalments), special) }
+            : key.startsWith('debt ') && r.status === 200
+              ? { ...r, body: withoutSpecialRepayments(r.body, special) }
+              : r,
       ]),
     );
     // VC-X-146 (§58D Amendment of 2026-12-27, Entscheidung des Projektinhabers, 2026-12-27): the record's owner figures of
@@ -427,6 +468,8 @@ describe.skipIf(databaseUrl === undefined)('existing allocation sets unchanged b
     expect(uses.count).toBe(Object.keys(before).filter((k) => k.startsWith('view ') || k.startsWith('export ')).length);
     // Every payments read answers its instalments (§58Y Part C).
     expect(instalments.count).toBe(Object.entries(before).filter(([k, r]) => k.startsWith('payments ') && (r as { status: number }).status === 200).length);
+    // Every payments and debt read answers the special repayments' fields (VC-X-164).
+    expect(special.count).toBeGreaterThan(0);
     // The record itself proves its case: the odd cent, the part change's fingerprint, the price key's flag, the VOID set.
     const text = JSON.stringify(before);
     for (const needle of ['"amount":"33.34"', 'PROPERTY_PART_CHANGED', 'changeFingerprint', 'LOAN_ALLOCATION_BY_PURCHASE_PRICE_TO_VERIFY', '"status":"VOID"'])

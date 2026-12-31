@@ -9,6 +9,7 @@ import {
   type CreateLoanTerms,
   type GetLoanSchedule,
   type BookedSplitDeviation,
+  type SpecialRepaymentRow,
   type GetPaymentProposal,
   type PaymentProposalResult,
   type ListLoanTerms,
@@ -225,6 +226,7 @@ export const rebasedOnDto = (r: RebasedOn | null) =>
   r === null
     ? null
     : {
+        kind: r.kind,
         bookingDate: r.bookingDate,
         entryNumber: r.entryNumber,
         actualBalance: eurCents(r.actualBalance),
@@ -260,8 +262,14 @@ export function toProposalDto(p: PaymentProposalResult) {
   };
 }
 
-export function toScheduleDto(loanId: string, from: string | null, to: string | null, { entries, summary, rebasedOn, deviations }: LoanScheduleResult) {
+export function toScheduleDto(
+  loanId: string,
+  from: string | null,
+  to: string | null,
+  { entries, summary, rebasedOn, deviations, specialRepayments }: LoanScheduleResult,
+) {
   const entry = (e: NumberedScheduleEntry) => ({
+    kind: 'INSTALMENT' as const,
     number: e.number,
     paymentDate: e.paymentDate,
     termsId: e.termsId,
@@ -276,7 +284,7 @@ export function toScheduleDto(loanId: string, from: string | null, to: string | 
     loanId,
     from,
     to,
-    items: entries.map(entry),
+    items: interleaved(entries, specialRepayments, entry, specialRow),
     summary: {
       payments: summary.payments,
       firstPaymentDate: summary.firstPaymentDate,
@@ -289,6 +297,34 @@ export function toScheduleDto(loanId: string, from: string | null, to: string | 
     },
     rebasedOn: rebasedOnDto(rebasedOn),
   };
+}
+
+/** VC-X-164 rule 2: a special repayment between the entries, not numbered; its flags informative. */
+const specialRow = (r: SpecialRepaymentRow) => ({
+  kind: 'SPECIAL_REPAYMENT' as const,
+  bookingDate: r.bookingDate,
+  valueDate: r.valueDate,
+  amount: eurCents(r.amount),
+  transactionId: r.transactionId,
+  balanceAfter: eurCents(r.balanceAfter),
+  flags: r.flags.map((code) => ({ code })),
+});
+
+/** VC-X-164 rule 2: entries and special repayments by date; a special repayment on an entry's date after that entry. */
+function interleaved<E, S>(
+  entries: readonly NumberedScheduleEntry[],
+  specials: readonly SpecialRepaymentRow[],
+  entry: (e: NumberedScheduleEntry) => E,
+  special: (r: SpecialRepaymentRow) => S,
+): (E | S)[] {
+  const out: (E | S)[] = [];
+  let i = 0;
+  for (const e of entries) {
+    for (; i < specials.length && (specials[i] as SpecialRepaymentRow).bookingDate < e.paymentDate; i++) out.push(special(specials[i] as SpecialRepaymentRow));
+    out.push(entry(e));
+  }
+  for (; i < specials.length; i++) out.push(special(specials[i] as SpecialRepaymentRow));
+  return out;
 }
 
 function sendTerms(res: Response, terms: LoanTermsView): void {

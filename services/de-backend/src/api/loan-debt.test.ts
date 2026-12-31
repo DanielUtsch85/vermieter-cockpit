@@ -50,6 +50,7 @@ const debt = {
   plannedAsContracted: 70_500n,
   differenceAsContracted: -80_500n,
   rebasedOn: {
+    kind: 'INSTALMENT',
     bookingDate: '2027-02-28',
     entryNumber: 2,
     actualBalance: 40_853n,
@@ -67,6 +68,7 @@ const debt = {
   latestStatement: null,
   closing: null,
   fixedRateEnd: null,
+  specialRepaymentsToDate: 50_000n,
 } as unknown as RemainingDebt;
 
 const admin: PrincipalVerifier = async (_auth, mreRealmId) => ({ email: 'anna@example.com', mreRealmId: mreRealmId ?? '', mreRole: 'administrator' });
@@ -115,6 +117,7 @@ describe('GET /api/v1/loans/{id}/remaining-debt', () => {
       plannedAsContracted: { amount: '705.00', currency: 'EUR' },
       differenceAsContracted: { amount: '-805.00', currency: 'EUR' },
       rebasedOn: {
+        kind: 'INSTALMENT',
         bookingDate: '2027-02-28',
         entryNumber: 2,
         actualBalance: { amount: '408.53', currency: 'EUR' },
@@ -134,6 +137,8 @@ describe('GET /api/v1/loans/{id}/remaining-debt', () => {
       latestStatement: null,
       closing: null,
       fixedRateEnd: null,
+      // VC-X-164 rule 5.
+      specialRepaymentsToDate: { amount: '500.00', currency: 'EUR' },
     });
     await call(base, 'GET', `/loans/${LOAN}/remaining-debt`);
     expect(seen).toEqual([
@@ -155,6 +160,7 @@ describe('GET /api/v1/loans/{id}/remaining-debt', () => {
       latestStatement: statementView,
       closing: { closingDate: '2027-02-28', reason: 'REFINANCED', refinancedByLoanId: 'new', actualOnClosingDate: -1n },
       fixedRateEnd: { date: '2036-09-30', balance: 0n },
+      specialRepaymentsToDate: 0n,
       allocationSetId: 'set',
       items: [
         { propertyReferenceId: 'p-a', share: { numerator: 2n, denominator: 3n }, actual: -1n, planned: null, difference: null },
@@ -216,6 +222,13 @@ const INSTALMENTS = {
   asOf: '2028-01-15' as never,
 };
 
+/** VC-X-164 rule 4: one instalment and one special repayment (synthetic). */
+const TRANSACTIONS = [
+  { transactionId: 'tx-1', bookingDate: '2027-01-31' as never, kind: 'INSTALMENT' as const, interest: 853n, principal: 29_147n },
+  { transactionId: 'tx-2', bookingDate: '2027-02-15' as never, kind: 'SPECIAL_REPAYMENT' as const, interest: 0n, principal: 30_000n },
+];
+const BY_KIND = { instalment: { interest: 853n, principal: 29_147n, count: 1 }, specialRepayment: { principal: 30_000n, count: 1 } };
+
 describe('GET /api/v1/loans/{id}/payments', () => {
   it('200 Loan level and per property', async () => {
     const base = await start({
@@ -226,7 +239,9 @@ describe('GET /api/v1/loans/{id}/payments', () => {
           principal: 59_147n,
           payments: 2,
           instalments: INSTALMENTS,
-          ...(perProperty ? { items: [{ propertyReferenceId: 'p-a', interest: 853n, principal: 59_147n }] } : {}),
+          transactions: TRANSACTIONS,
+          byKind: BY_KIND,
+          ...(perProperty ? { items: [{ propertyReferenceId: 'p-a', interest: 853n, principal: 59_147n, specialRepayment: 30_000n }] } : {}),
         }),
       },
     });
@@ -238,10 +253,38 @@ describe('GET /api/v1/loans/{id}/payments', () => {
       payments: 2,
       // §58Y Part C: the same object at both levels, passed through as the command gives it.
       instalments: INSTALMENTS,
+      // VC-X-164 rule 4.
+      transactions: [
+        {
+          transactionId: 'tx-1',
+          bookingDate: '2027-01-31',
+          kind: 'INSTALMENT',
+          interest: { amount: '8.53', currency: 'EUR' },
+          principal: { amount: '291.47', currency: 'EUR' },
+        },
+        {
+          transactionId: 'tx-2',
+          bookingDate: '2027-02-15',
+          kind: 'SPECIAL_REPAYMENT',
+          interest: { amount: '0.00', currency: 'EUR' },
+          principal: { amount: '300.00', currency: 'EUR' },
+        },
+      ],
+      byKind: {
+        instalment: { interest: { amount: '8.53', currency: 'EUR' }, principal: { amount: '291.47', currency: 'EUR' }, count: 1 },
+        specialRepayment: { principal: { amount: '300.00', currency: 'EUR' }, count: 1 },
+      },
     });
     expect(await (await call(base, 'GET', `/loans/${LOAN}/payments?year=2027&perProperty=true`)).json()).toMatchObject({
       instalments: INSTALMENTS,
-      items: [{ propertyReferenceId: 'p-a', interest: { amount: '8.53', currency: 'EUR' }, principal: { amount: '591.47', currency: 'EUR' } }],
+      items: [
+        {
+          propertyReferenceId: 'p-a',
+          interest: { amount: '8.53', currency: 'EUR' },
+          principal: { amount: '591.47', currency: 'EUR' },
+          specialRepayment: { amount: '300.00', currency: 'EUR' },
+        },
+      ],
     });
   });
 
@@ -254,10 +297,12 @@ describe('GET /api/v1/loans/{id}/payments', () => {
           principal: 59_147n,
           payments: 2,
           instalments: INSTALMENTS,
+          transactions: TRANSACTIONS,
+          byKind: BY_KIND,
           ...(perProperty
             ? {
-                items: [{ propertyReferenceId: 'p-a', interest: 800n, principal: 50_000n }],
-                outsideLetting: year === 2027 ? null : { interest: 53n, principal: 9_147n },
+                items: [{ propertyReferenceId: 'p-a', interest: 800n, principal: 50_000n, specialRepayment: 25_000n }],
+                outsideLetting: year === 2027 ? null : { interest: 53n, principal: 9_147n, specialRepayment: 5_000n },
               }
             : {}),
         }),
@@ -265,12 +310,15 @@ describe('GET /api/v1/loans/{id}/payments', () => {
     });
     const money = (amount: string) => `{"amount":"${amount}","currency":"EUR"}`;
     const head = (year: number) =>
-      `{"loanId":"${LOAN}","year":${year},"interest":${money('8.53')},"principal":${money('591.47')},"payments":2,"instalments":${JSON.stringify(INSTALMENTS)}`;
-    const items = `"items":[{"propertyReferenceId":"p-a","interest":${money('8.00')},"principal":${money('500.00')}}]`;
+      `{"loanId":"${LOAN}","year":${year},"interest":${money('8.53')},"principal":${money('591.47')},"payments":2,"instalments":${JSON.stringify(INSTALMENTS)}` +
+      `,"transactions":[{"transactionId":"tx-1","bookingDate":"2027-01-31","kind":"INSTALMENT","interest":${money('8.53')},"principal":${money('291.47')}},` +
+      `{"transactionId":"tx-2","bookingDate":"2027-02-15","kind":"SPECIAL_REPAYMENT","interest":${money('0.00')},"principal":${money('300.00')}}]` +
+      `,"byKind":{"instalment":{"interest":${money('8.53')},"principal":${money('291.47')},"count":1},"specialRepayment":{"principal":${money('300.00')},"count":1}}`;
+    const items = `"items":[{"propertyReferenceId":"p-a","interest":${money('8.00')},"principal":${money('500.00')},"specialRepayment":${money('250.00')}}]`;
     expect(await (await call(base, 'GET', `/loans/${LOAN}/payments?year=2027`)).text()).toBe(`${head(2027)}}`);
     expect(await (await call(base, 'GET', `/loans/${LOAN}/payments?year=2027&perProperty=true`)).text()).toBe(`${head(2027)},${items},"outsideLetting":null}`);
     expect(await (await call(base, 'GET', `/loans/${LOAN}/payments?year=2028&perProperty=true`)).text()).toBe(
-      `${head(2028)},${items},"outsideLetting":{"interest":${money('0.53')},"principal":${money('91.47')}}}`,
+      `${head(2028)},${items},"outsideLetting":{"interest":${money('0.53')},"principal":${money('91.47')},"specialRepayment":${money('50.00')}}}`,
     );
   });
 

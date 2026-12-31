@@ -428,6 +428,7 @@ export async function countedSplitsOf(trx: Transaction<Database>, loanId: string
     .select([
       's.transaction_id',
       sql<string>`to_char(t.booking_date, 'YYYY-MM-DD')`.as('booking_date'),
+      sql<string | null>`to_char(t.value_date, 'YYYY-MM-DD')`.as('value_date'),
       'c.code',
       sql<string>`(s.amount * 100)::bigint::text`.as('cents'),
     ])
@@ -441,6 +442,7 @@ export async function countedSplitsOf(trx: Transaction<Database>, loanId: string
   return rows.map((r) => ({
     transactionId: r.transaction_id,
     bookingDate: r.booking_date as BusinessDate,
+    valueDate: r.value_date as BusinessDate | null,
     category: r.code as LoanSplitCategory,
     amount: BigInt(r.cents),
   }));

@@ -124,7 +124,7 @@ export type { PaymentProposal, ProposalFlag, ProposalSource, ProposalTransaction
 export { BBBANK_LOAN_DEBIT, LOAN_PURPOSE_FORMATS, germanAmountCents, readPurpose } from './purpose-formats.js';
 export type { PurposeFormat, PurposeReading } from './purpose-formats.js';
 export { rebasedOnDay, reconciledPlan } from './rebase.js';
-export type { BookedSplitDeviation, RebasedOn, ReconciledPlan } from './rebase.js';
+export type { BookedSplitDeviation, PaymentKind, RebasedOn, ReconciledPlan, SpecialRepaymentFlag, SpecialRepaymentRow } from './rebase.js';
 export {
   STATEMENT_STATUSES,
   actualOn,
@@ -168,6 +168,8 @@ export type {
   VoidStatementOutcome,
   VoidStatementPlan,
   YearPayments,
+  YearTransaction,
+  PaymentsByKind,
   YearPaymentsOutcome,
 } from './debt.js';
 export { planClose } from './close.js';

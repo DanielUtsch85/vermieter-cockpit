@@ -128,7 +128,7 @@ describe('debtOn (§41.6)', () => {
       plannedAsContracted: 40_853n,
       differenceAsContracted: 0n,
       planEndReason: 'PAID_OFF',
-      rebasedOn: { bookingDate: '2027-02-28', entryNumber: 2, actualBalance: 40_853n, transactionId: 'tx-2027-02-28', flags: [] },
+      rebasedOn: { kind: 'INSTALMENT', bookingDate: '2027-02-28', entryNumber: 2, actualBalance: 40_853n, transactionId: 'tx-2027-02-28', flags: [] },
     });
   });
 
@@ -153,7 +153,7 @@ describe('debtOn (§41.6)', () => {
       difference: 0n,
       plannedAsContracted: 40_853n,
       differenceAsContracted: -10_000n,
-      rebasedOn: { bookingDate: '2027-03-01', entryNumber: 2, actualBalance: 30_853n, transactionId: 'special' },
+      rebasedOn: { kind: 'SPECIAL_REPAYMENT', bookingDate: '2027-03-01', entryNumber: 2, actualBalance: 30_853n, transactionId: 'special' },
     });
   });
 
@@ -363,10 +363,24 @@ describe('paymentsInYear (§41.6)', () => {
     ['p-a', 1n, 2n],
   ]);
 
+  /** VC-X-164 rule 4: the year's payments, all instalments here. */
+  const yearOf2027 = {
+    year: 2027,
+    interest: 954n,
+    principal: 59_148n,
+    payments: 3,
+    transactions: [
+      { transactionId: 'tx-2027-01-31', bookingDate: '2027-01-31', kind: 'INSTALMENT', interest: 500n, principal: 29_500n },
+      { transactionId: 'tx-2027-02-28', bookingDate: '2027-02-28', kind: 'INSTALMENT', interest: 353n, principal: 29_647n },
+      { transactionId: 'july', bookingDate: '2027-07-31', kind: 'INSTALMENT', interest: 101n, principal: 1n },
+    ],
+    byKind: { instalment: { interest: 954n, principal: 59_148n, count: 3 }, specialRepayment: { principal: 0n, count: 0 } },
+  };
+
   it('sums the year by category and counts Transactions', () => {
     expect(paymentsInYear(inputs({ splits: yearSplits }), 2027, false)).toEqual({
       kind: 'LOAN_LEVEL',
-      payments: { year: 2027, interest: 954n, principal: 59_148n, payments: 3 },
+      payments: yearOf2027,
     });
   });
 
@@ -375,11 +389,11 @@ describe('paymentsInYear (§41.6)', () => {
     // January/February by 2/3 : 1/3, July by 1/2 : 1/2 (1 cent of principal to p-a, the smaller key).
     expect(outcome).toEqual({
       kind: 'PER_PROPERTY',
-      payments: { year: 2027, interest: 954n, principal: 59_148n, payments: 3 },
+      payments: yearOf2027,
       items: [
-        { propertyReferenceId: 'p-a', interest: 333n + 235n + 51n, principal: 19_667n + 19_765n + 1n },
-        { propertyReferenceId: 'p-b', interest: 167n + 118n, principal: 9_833n + 9_882n },
-        { propertyReferenceId: 'p-c', interest: 50n, principal: 0n },
+        { propertyReferenceId: 'p-a', interest: 333n + 235n + 51n, principal: 19_667n + 19_765n + 1n, specialRepayment: 0n },
+        { propertyReferenceId: 'p-b', interest: 167n + 118n, principal: 9_833n + 9_882n, specialRepayment: 0n },
+        { propertyReferenceId: 'p-c', interest: 50n, principal: 0n, specialRepayment: 0n },
       ],
       // §58V (additive): no set of the year has a part outside letting.
       outsideLetting: null,
@@ -387,6 +401,39 @@ describe('paymentsInYear (§41.6)', () => {
     if (outcome.kind !== 'PER_PROPERTY') return;
     expect(outcome.items.reduce((s, i) => s + i.interest, 0n)).toBe(954n);
     expect(outcome.items.reduce((s, i) => s + i.principal, 0n)).toBe(59_148n);
+  });
+
+  it('VC-X-164 rule 4: a special repayment in transactions and byKind; byKind sums to the totals; per property its part, summing exactly', () => {
+    const withSpecial = [...yearSplits, split('2027-03-10', 'LOAN_PRINCIPAL', 10_001n, 'special')];
+    const outcome = paymentsInYear(inputs({ splits: withSpecial, sets: [first, second] }), 2027, true);
+    if (outcome.kind !== 'PER_PROPERTY') throw new Error(outcome.kind);
+    const { payments } = outcome;
+    expect(payments.transactions.map((t) => [t.transactionId, t.kind])).toEqual([
+      ['tx-2027-01-31', 'INSTALMENT'],
+      ['tx-2027-02-28', 'INSTALMENT'],
+      ['special', 'SPECIAL_REPAYMENT'],
+      ['july', 'INSTALMENT'],
+    ]);
+    expect(payments.byKind).toEqual({ instalment: { interest: 954n, principal: 59_148n, count: 3 }, specialRepayment: { principal: 10_001n, count: 1 } });
+    expect(payments.byKind.instalment.interest).toBe(payments.interest);
+    expect(payments.byKind.instalment.principal + payments.byKind.specialRepayment.principal).toBe(payments.principal);
+    expect(payments.payments).toBe(payments.byKind.instalment.count + payments.byKind.specialRepayment.count);
+    // March by the first set, 2/3 : 1/3 by largest remainder: 6 667 and 3 334, as its principal.
+    expect(outcome.items.map((i) => [i.propertyReferenceId, i.specialRepayment])).toEqual([
+      ['p-a', 6_667n],
+      ['p-b', 3_334n],
+      ['p-c', 0n],
+    ]);
+    expect(outcome.items.reduce((t, i) => t + i.specialRepayment, 0n)).toBe(10_001n);
+  });
+
+  it('VC-X-164 rule 5: specialRepaymentsToDate before, on and after its booking date', () => {
+    const extra = [...twoPayments, split('2027-03-01', 'LOAN_PRINCIPAL', 10_000n, 'special')];
+    const on = (asOf: string) => {
+      const outcome = remainingDebt(inputs({ splits: extra }), day(asOf), false);
+      return outcome.kind === 'LOAN_LEVEL' ? outcome.debt.specialRepaymentsToDate : null;
+    };
+    expect([on('2027-02-28'), on('2027-03-01'), on('2027-12-31')]).toEqual([0n, 10_000n, 10_000n]);
   });
 
   it('a counted split of the year on a day without a set: LOAN_NOT_ALLOCATED with the first such booking date', () => {

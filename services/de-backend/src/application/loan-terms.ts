@@ -5,6 +5,7 @@ import {
   scheduleWindow,
   termsFingerprint,
   type BookedSplitDeviation,
+  type SpecialRepaymentRow,
   type PaymentProposal,
   type RebasedOn,
   type Schedule,
@@ -138,6 +139,8 @@ export function listLoanTerms(deps: { readonly repository: LoanTermsRepository }
 export type LoanScheduleResult = Schedule & {
   readonly rebasedOn: RebasedOn | null;
   readonly deviations: ReadonlyMap<number, readonly BookedSplitDeviation[]>;
+  /** VC-X-164 rule 2: the special repayments in `[from, to]` (a `CLOSED` Loan's not after its closing), by booking date. */
+  readonly specialRepayments: readonly SpecialRepaymentRow[];
 };
 
 export type GetLoanSchedule = (input: {
@@ -152,7 +155,19 @@ export function getLoanSchedule(deps: { readonly repository: LoanTermsRepository
     const inputs = await deps.repository.scheduleInputs(loanId, principal.mreRealmId);
     if (inputs === undefined) throw new LoanNotFoundError(loanId);
     const reconciled = reconciledPlan(inputs.loan, inputs.periods, inputs.splits);
-    return { ...scheduleWindow(reconciled.plan.schedule, from, to), rebasedOn: reconciled.rebases.at(-1) ?? null, deviations: reconciled.deviations };
+    const { loan } = inputs;
+    const specialRepayments = reconciled.specialRepayments.filter(
+      (r) =>
+        (from === undefined || r.bookingDate >= from) &&
+        (to === undefined || r.bookingDate <= to) &&
+        !(loan.status === 'CLOSED' && loan.closingDate !== null && r.bookingDate > loan.closingDate),
+    );
+    return {
+      ...scheduleWindow(reconciled.plan.schedule, from, to),
+      rebasedOn: reconciled.rebases.at(-1) ?? null,
+      deviations: reconciled.deviations,
+      specialRepayments,
+    };
   };
 }
 
