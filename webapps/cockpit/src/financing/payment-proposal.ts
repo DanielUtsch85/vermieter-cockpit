@@ -155,7 +155,7 @@ export function draftAsSpecialRepayment(
  * The Rückfrage of „Als Sondertilgung buchen“ (VC-X-164 question 9, the confirmation adapted to question 1; Entscheidung
  * des Projektinhabers, 2026-12-31), verbatim: „Die Restschuld sinkt um <Betrag> ab dem <Wertstellungsdatum>; der
  * Tilgungsplan wird ab diesem Tag neu gerechnet.“ Without a value date the booking date stands in (question 11,
- * Entscheidung des Projektinhabers, 2027-01-01), as the plan computes it.
+ * Entscheidung des Projektinhabers, 2026-12-31), as the plan computes it.
  */
 export function specialRepaymentQuestion(transaction: {
   readonly amount: { readonly amount: string; readonly currency: string };
