@@ -6,6 +6,7 @@ Part of the API design, split out of [`api-design.md`](../api-design.md) (Etappe
 |---|---|
 | [§41](#41-loan-api) | Loan API |
 | [§41, amendment of 2026-12-23](#amendment-of-2026-12-23-the-cockpits-step-f4-correction-and-closing-vc-x-124-decided-no-migration) | The cockpit's step F4, correction and closing (VC-X-124, decided) |
+| [§41, amendment of 2026-12-31](#amendment-of-2026-12-31-special-repayments-named-in-the-plan-the-payments-and-the-remaining-debt-vc-x-164-specified-no-migration) | Special repayments named in the plan, the payments and the remaining debt (VC-X-164, specified: no migration) |
 | [§42](#42-create-loan) | Create Loan |
 | [§43](#43-loan-terms) | Loan Terms |
 | [§44](#44-loan-allocation) | Loan Allocation |
@@ -1008,6 +1009,111 @@ Code PR #591; paths relative to `webapps/cockpit/src/`. No migration, no route, 
 8. **Tests.** `api/tax-confirmations.test.ts` (test 1 at the client: path, body, key and `If-Match`; the foreign answer refused), `ui/financing/financing-tax-confirmation.test.tsx` (tests 1, 2 and 7 in the area, edge case 6), `api/loans.test.ts` and `gate/backend-pin.test.ts` (rule 7). The browser walk of test 8 covers code PR 1's actions only; the cockpit creates no `PURCHASE_PRICE` set, so a browser walk would need a set seeded through the API: not added.
 9. **Mutations**, each applied alone on a copy, each turned a test red: 1 (the withdraw without `If-Match`), 2 (the withdraw with an empty reason), 5 (the confirmation offered on a `MANUAL` set), 8 (recording sent at „Weiter“, before „Ja“); besides, a new key on „Erneut senden“ and „Schriftlich bestätigt“ in the text.
 10. **Deviation:** none from rule 6.
+
+---
+
+## Amendment of 2026-12-31: special repayments named in the plan, the payments and the remaining debt (VC-X-164, specified: no migration)
+
+**Status:** **specified, open questions pending** (VC-X-164; issue #410; spec pull request, documents only; Entscheidung des Projektinhabers, 2026-12-31, point 2, below verbatim). The rules and edge cases are proposals; the open questions at the end are the owner's. No code before the owner decides them.
+
+**What it amends:** §41.4 (the schedule: a row per special repayment, `rebasedOn.kind`), §41.6 (the payments of a year: each payment with its kind, sums per kind; the remaining debt: `specialRepaymentsToDate`), §58O open question 12 (b) (the interest of the interval in which a special repayment is booked, open question 1), ui-guide §6.8 (open question 9).
+
+**Unchanged guarantees:**
+- The ledger stays the truth (ADR-015): nothing is stored, no split, classification or cash changes; no migration.
+- Which payment counts (§41.5), `actual`, `principalPaid`, `differenceAsContracted`, the contract plan (`loanSchedule`) and everything Taxation reads from it: due dates, §58A's 10-day rule, §58L's periods, every figure of the tax-year view. A special repayment is principal, which is no tax figure (`LOAN_PRINCIPAL`, `DE_CATEGORY_DEFAULTS@1`).
+- The bank method of #93 (`bank-method.test.ts`, Entscheidung des Projektinhabers, 2026-12-31): 30/360, interest rounded half up to the cent per payment, the year as the sum of its payments. Every plan without a special repayment is cent for cent as today.
+- No check of a contractual right to special repayments, and no category of its own for a Vorfälligkeitsentschädigung (recorded in #410 as „Entscheidung des Projektinhabers, 2026-12-06“; open question 8).
+- Realm isolation, the snapshots of §41.6, the order of refusals of every route.
+
+### The decided basis (verbatim)
+
+The owner on 2026-12-31 (chat, decision on the next work): „2. Danach #410 Sondertilgung: Spec mit Fragen, nach der Bankmethode aus #752.“
+
+The bank method it refers to (Entscheidung des Projektinhabers, 2026-12-31, on #93): „Monatszins = Restschuld des Vormonats × Nominalzins ÷ 12 (30/360), kaufmännisch auf den Cent gerundet je Monat; Tilgung = Rate − Zins; die Jahreszeilen sind Summen der Monate.“ The bank's plan the owner compared has no special repayment; how that bank computes the interest of a month with one is not shown by it (open question 1).
+
+The scope of #410 (the issue of 2026-12-06): a special repayment is named as such in the plan, the payments of a year and the remaining debt, and can be booked from a booking's detail in the cockpit; „Keine Prüfung des vertraglichen Sondertilgungsrechts“; „keine Vorfälligkeitsentschädigung als eigene Kategorie“; „Keine Änderung an Rebase-Regel, Steuerjahressicht oder Zinsperioden.“
+
+### As the code stands (main `958326e6`)
+
+Paths relative to `services/de-backend/src/`.
+
+- **The rule exists, unnamed.** `domains/financing/rebase.ts`, `reconciledPlan`: a booked payment with a `LOAN_INTEREST` split is regular and matched to its nearest entry; a principal-only payment matches no entry and restarts the plan with the first entry after its booking date, from the actual remaining debt then (§58O open question 12 (b), decided 2026-11-05). Nothing in a response says which payment was which.
+- **The interest after a special repayment.** The restarted entry computes its interest on the reduced balance for its **full** interval (`periodInterest`, `domains/financing/terms.ts`, the full interval on every entry, §41.4). §58O's example: 120 000.00 at 3 %, 600.00 monthly, entry 1 on 2027-01-31 as planned, 5 000.00 principal-only on 2027-02-15: entry 2 (2027-02-28) 286.75 / 313.25 / 114 386.75, entry 3 285.97 / 314.03 / 114 072.72.
+- **The payments of a year** (`paymentsInYear`, `domains/financing/debt.ts`; §41.6): `interest`, `principal`, `payments` (a count) and `instalments` (VC-X-99's count of interest instalments against the plan); no list of payments.
+- **The remaining debt** (§41.6): `actual`, `planned`, `difference`, `plannedAsContracted`, `differenceAsContracted`, `rebasedOn` (`{ bookingDate, entryNumber, actualBalance, transactionId, flags }`), no sum of special repayments.
+- **`specialRepaymentLimit`** is stored on the terms and shown, informative only (§41.2).
+- **The cockpit** (`webapps/cockpit/src/ui/financing/`: `PlanTab.tsx`, `PaymentsTab.tsx`, `RemainingDebt.tsx`; `ui/transactions/LoanProposal.tsx`): no special repayment is labelled; booking one is the general split editor with `LOAN_PRINCIPAL` and the Loan.
+
+### The rule (proposal)
+
+1. **The kind of a payment.** A booked payment of a Loan (the counted splits of one Transaction with that `loanId`, §41.5) is `SPECIAL_REPAYMENT` when it has a `LOAN_PRINCIPAL` split and no `LOAN_INTEREST` split, else `INSTALMENT`. It is exactly the rebase's rule, named, not changed. An instalment with a higher amount than planned stays `INSTALMENT` with `AMOUNT_DIFFERS_FROM_SCHEDULE` (#410).
+2. **The schedule (§41.4).** Between the entries, one row per special repayment booked on or before the read: `{ kind: 'SPECIAL_REPAYMENT', bookingDate, amount, transactionId, balanceAfter }`, `balanceAfter` the actual remaining debt after it; the plan's entries carry `kind: 'INSTALMENT'`. The rows are ordered by date, a special repayment on an entry's date after that entry. `rebasedOn` gains `kind`. A row is not numbered (entry numbers stay the plan's).
+3. **The interest of the interval with a special repayment (amounts; open question 1).** Proposal, by the bank method („Restschuld des Vormonats“): the entry whose interval contains the booking date keeps its interest on the balance **before** the special repayment; its principal is `payment − interest` and its balance starts from the actual remaining debt after the special repayment; the reduced balance bears interest from the following entry. §58O's example becomes: entry 2 **299.25 / 300.75 / 114 399.25**, entry 3 **286.00 / 314.00 / 114 085.25**. A special repayment booked on an entry's date after that entry is paid affects the next entry only.
+4. **The payments of a year (§41.6).** The response gains `transactions: [{ transactionId, bookingDate, kind, interest, principal }]` in booking order, and `byKind: { instalment: { interest, principal, count }, specialRepayment: { principal, count } }`; `interest`, `principal`, `payments` and `instalments` stay as they are. With `perProperty=true` each item of `items` gains `specialRepayment` (its part of the special repayments, distributed as the principal is).
+5. **The remaining debt (§41.6).** `specialRepaymentsToDate`: the sum of the special repayments booked from `debtFrom` to `asOf`, so `differenceAsContracted` can be read (Loan level only; open question 5).
+6. **No check of the right.** `specialRepaymentLimit` stays informative; DE neither sums special repayments against it nor refuses one (#410).
+
+### Edge cases (proposal)
+
+1. **Two special repayments in one interval:** each named; by rule 3 the interval's interest stays on the balance before the first, and the next entry starts from the balance after the last.
+2. **A special repayment before the first entry** (between payout and the first payment): by rule 3 the first entry keeps its interest on `principalOriginal`.
+3. **A special repayment reversed:** a reversal does not count (§41.5), so the payment disappears from every list and the plan as before.
+4. **A Loan at 0 %, or an `INTEREST_ONLY` period:** a regular debit at 0 % has no interest split and would be named `SPECIAL_REPAYMENT` (and is today a restart without a matched entry). Open question 6.
+5. **A special repayment that pays the Loan off:** the plan ends (`PAID_OFF`, §41.4); the row shows `balanceAfter` 0.00.
+6. **A `CLOSED` Loan:** rows after `closingDate` are not shown, as the plan's entries (§41.7).
+
+### Example (synthetic, §58O's Loan M)
+
+| Row | Date | Kind | Interest | Principal | Balance after |
+|---|---|---|---:|---:|---:|
+| 1 | 2027-01-31 | `INSTALMENT` | 300.00 | 300.00 | 119 700.00 |
+| – | 2027-02-15 | `SPECIAL_REPAYMENT` | – | 5 000.00 | 114 700.00 |
+| 2 | 2027-02-28 | `INSTALMENT` | 299.25 (today 286.75) | 300.75 | 114 399.25 |
+| 3 | 2027-03-31 | `INSTALMENT` | 286.00 (today 285.97) | 314.00 | 114 085.25 |
+
+The payments of 2027 (rows 1 and the special repayment booked): `byKind.specialRepayment` { principal 5 000.00, count 1 }; the remaining debt on 2027-02-20: `specialRepaymentsToDate` 5 000.00, `differenceAsContracted` −5 000.00.
+
+### Effect on existing clients and tests
+
+- New response fields only; the goldens of the Loan responses are recorded anew, and only the new fields may differ (#410).
+- Under rule 3 the planned rows after a special repayment change (`planned`, `difference`, `fixedRateEnd` of such a Loan); every Loan without one is byte for byte as today. The tests of §58O's example and `rebase.test.ts` change explicitly.
+- No tax figure changes (Taxation reads the contract plan and the booked splits).
+
+### Tests the implementation needs
+
+- Rule 1 at its edges: principal only, interest only, both, a reversal.
+- Rule 3 with the example: the entry of the interval, the next entry, a special repayment on an entry's date, two in one interval, one before the first entry; with each `paymentIntervalMonths` (1, 3, 6, 12).
+- The payments read: `transactions` ordered, `byKind` sums equal `interest` and `principal`, `perProperty` parts summing to the totals.
+- `specialRepaymentsToDate` before, on and after a booking date.
+- Every plan without a special repayment equal to today's (`bank-method.test.ts` unchanged).
+
+### Mutations (each applied alone, each must turn a test red)
+
+1. Name a payment with both splits `SPECIAL_REPAYMENT`.
+2. Compute the interval's interest on the reduced balance (today's rule) under rule 3.
+3. Count a reversed special repayment.
+4. Leave the special repayment out of `byKind` but in `principal`.
+
+### Migration
+
+None: the kind is derived from the splits.
+
+### Release note
+
+„Finanzierung: Sondertilgungen heißen jetzt so, im Tilgungsplan als eigene Zeile, in der Zahlungsliste eines Jahres mit Summe und in der Restschuld als ‚davon Sondertilgungen‘. Gebucht werden sie aus der Buchung heraus.“ (wording open question 9)
+
+### Open questions (for the owner; reserved by §33A.2 where marked)
+
+1. **The interest of the interval with a special repayment (amounts; reserved).** **Proposal:** rule 3, the bank method as decided („Restschuld des Vormonats“): the interval's interest stays on the balance before the special repayment, the reduction bears interest from the next entry. **Alternatives:** (a) day-exact under 30/360 within the interval (in the example: 15 days on 119 700.00 and 15 on 114 700.00, entry 2 **293.00 / 307.00 / 114 393.00**, entry 3 285.98 / 314.02 / 114 078.98); (b) today's rule, the full interval on the reduced balance (286.75 / 313.25). The bank's plan of #93 shows no special repayment; a statement of the bank after a real special repayment would show which applies. The plan is a plan either way; the booked splits are what counts.
+2. **The kind rule.** **Proposal:** rule 1, principal-only is `SPECIAL_REPAYMENT` (the rebase's rule, #410). **Alternative:** a special repayment only when also its amount is not the plan's payment (fewer false names at 0 %), at the cost of a second rule beside the rebase's.
+3. **The schedule's rows.** **Proposal:** interleaved rows without a number (rule 2). **Alternative:** a separate list `specialRepayments` beside `items`.
+4. **The payments read's shape.** **Proposal:** `transactions` and `byKind` (rule 4); #410's names `specialRepayments` and `instalments` cannot both be added, since `instalments` already names VC-X-99's count. **Alternative:** `specialRepayments` (sum) and `instalmentPayments` (sum), no list.
+5. **`specialRepaymentsToDate` per property.** **Proposal:** Loan level only. **Alternative:** also in `items` with `perProperty=true`, distributed by the set on each booking date.
+6. **A Loan at 0 % or an interest-free regular debit.** **Proposal:** as rule 1, named `SPECIAL_REPAYMENT`, with an informative flag `PRINCIPAL_ONLY_ON_DUE_DATE` when its amount equals the plan's payment and its date is nearest an entry; the rebase unchanged. **Alternative:** match such a debit to its entry as a regular one (a change of the rebase rule, which #410 excludes).
+7. **`fixedRateEnd`.** **Proposal:** unchanged, the plan's figure (ui-guide §6.8). **Alternative:** a second figure with the special repayments booked so far.
+8. **The scope of 2026-12-06.** The decision is recorded in #410 („Entscheidung des Projektinhabers, 2026-12-06“), not in a chat this session saw. **Proposal:** it stands: no check of the right, no category for a Vorfälligkeitsentschädigung (booked as the user classifies it).
+9. **The cockpit (ui-guide; reserved).** **Proposal:** #410's texts: „Als Sondertilgung buchen“ on the detail of an outgoing booking with a Loan, the confirmation „Die Restschuld sinkt um <Betrag>; der Tilgungsplan wird ab dem nächsten Termin neu gerechnet.“ (under rule 3: „ab dem übernächsten Termin“ when the booking lies inside an interval, open with question 1), the label „Sondertilgung“, „davon Sondertilgungen bis <Datum>“, and at `AMOUNT_DIFFERS_FROM_SCHEDULE` with a positive difference „<Differenz> über der Rate, geht in die Tilgung (Sondertilgung in der Rate)“. The wording is the owner's.
+10. **The order of the code pull requests.** **Proposal:** backend first (rules 1–5, goldens), then the cockpit. **Alternative:** one pull request.
 
 ---
 
