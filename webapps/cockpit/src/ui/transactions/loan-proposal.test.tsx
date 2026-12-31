@@ -250,7 +250,8 @@ describe('F3: Zinsen und Tilgung vorschlagen (§41.5; §6.8: only a proposal, no
     expect(region.querySelector('[role="status"] > div')?.className).toContain('bg-info-bg');
     const flags = items.map((item) => item.textContent);
     expect(flags).toEqual([
-      `Die Zahlung liegt 100,00${NBSP}€ über der Rate laut Plan (1.000,00${NBSP}€); die Tilgung nimmt die Differenz auf. Das kann eine geänderte Rate oder eine zusätzliche Tilgung sein.`,
+      // VC-X-164 question 9: above the rate, #410's text (ui-guide.md §6.8).
+      `100,00${NBSP}€ über der Rate, geht in die Tilgung (Sondertilgung in der Rate).`,
       'Die Zahlung deckt die Zinsen des Planeintrags nicht; vorgeschlagen sind Zinsen in Höhe der Zahlung, keine Tilgung.',
       'Der Planeintrag sieht nur Zinsen vor (tilgungsfrei); der Rest der Zahlung ist nicht verplant und bleibt als nicht zugeordneter Rest stehen.',
       'Der Verwendungszweck passt zu Darlehenslastschrift der BBBank, nennt aber keine lesbare Aufteilung. Vorgeschlagen ist die Aufteilung laut Plan.',
@@ -339,5 +340,72 @@ describe('F3: Zinsen und Tilgung vorschlagen (§41.5; §6.8: only a proposal, no
     expect(button('Zinsen und Tilgung vorschlagen').disabled).toBe(true);
     fireEvent.click(button('Zinsen und Tilgung vorschlagen'));
     expect(callsTo(calls, PROPOSAL)).toHaveLength(0);
+  });
+});
+
+describe('VC-X-164: „Als Sondertilgung buchen“ (ui-guide.md §6.8; question 9, the confirmation adapted; only into the draft)', () => {
+  const ask = () => screen.getByRole('group', { name: 'Als Sondertilgung buchen?' });
+
+  it('the Rückfrage with the amount and the value date; „Ja“ puts one LOAN_PRINCIPAL row of the Loan into the draft, nothing is sent', async () => {
+    const calls = area({
+      [DETAIL]: [() => outflow({ amount: { amount: '5000.00', currency: 'EUR' }, bookingDate: '2027-02-16', valueDate: '2027-02-15' })],
+      [LOANS]: [() => json(200, page([loan()]))],
+      [PARTIES]: [() => json(200, page([organization()]))],
+      [PUT]: [() => saved(4)],
+    });
+    await screen.findByRole('form', { name: 'Aufteilung bearbeiten' });
+    await settle();
+    fireEvent.click(button('Als Sondertilgung buchen'));
+    expect(ask().textContent).toContain(`Die Restschuld sinkt um 5.000,00${NBSP}€ ab dem 15.02.2027; der Tilgungsplan wird ab diesem Tag neu gerechnet.`);
+    expect(ask().textContent).toContain(`DarlehenTB-2026-001 · Testbank Nord eG · 250.000,00${NBSP}€ · 15.01.2026`);
+    expect(ask().textContent).toContain(`TeilbetragDarlehenstilgung: 5.000,00${NBSP}€`);
+    expect(commands(calls)).toEqual([]);
+    fireEvent.click(within(ask()).getByRole('button', { name: 'Ja, in den Entwurf übernehmen' }));
+    expect(rows()).toEqual([['LOAN_PRINCIPAL', '5000,00', 'loan', LOAN]]);
+    expect(screen.getByText(/^Als Sondertilgung in den Entwurf übernommen\. Noch ist nichts gespeichert/)).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Als Sondertilgung buchen?' })).toBeNull();
+    expect(commands(calls)).toEqual([]);
+    // Saved only with „Aufteilung speichern“, as one principal-only split of the Loan; nothing is confirmed.
+    fireEvent.click(button('Aufteilung speichern'));
+    await waitFor(() => expect(commands(calls)).toEqual([PUT]));
+    expect(sent(callsTo(calls, PUT)[0]).splits).toEqual([
+      { amount: { amount: '5000.00', currency: 'EUR' }, financialCategoryCode: 'LOAN_PRINCIPAL', loanId: LOAN },
+    ]);
+  });
+
+  it('without a value date the booking date stands in (question 11); „Nein“ leaves the draft as it was', async () => {
+    const calls = area({
+      [DETAIL]: [() => outflow({ valueDate: null, bookingDate: '2027-02-16' })],
+      [LOANS]: [() => json(200, page([loan()]))],
+    });
+    await screen.findByRole('form', { name: 'Aufteilung bearbeiten' });
+    await settle();
+    const before = rows();
+    fireEvent.click(button('Als Sondertilgung buchen'));
+    expect(ask().textContent).toContain(`Die Restschuld sinkt um 1.000,00${NBSP}€ ab dem 16.02.2027; der Tilgungsplan wird ab diesem Tag neu gerechnet.`);
+    fireEvent.click(within(ask()).getByRole('button', { name: 'Nein' }));
+    expect(rows()).toEqual(before);
+    expect(screen.getByText('Nicht übernommen; der Entwurf ist unverändert.')).toBeTruthy();
+    expect(commands(calls)).toEqual([]);
+  });
+
+  it('with several Loans none is guessed; another Loan chosen closes an open Rückfrage; an inflow offers nothing', async () => {
+    area({
+      [DETAIL]: [() => outflow()],
+      [LOANS]: [() => json(200, page([loan(), loan({ loanId: LOAN_OTHER, contractNumber: 'TB-ZWEI' })]))],
+    });
+    await screen.findByRole('form', { name: 'Aufteilung bearbeiten' });
+    await settle();
+    expect(button('Als Sondertilgung buchen').disabled).toBe(true);
+    type(control('vorschlag-darlehen'), LOAN_OTHER);
+    fireEvent.click(button('Als Sondertilgung buchen'));
+    expect(ask().textContent).toContain('TB-ZWEI');
+    type(control('vorschlag-darlehen'), LOAN);
+    expect(screen.queryByRole('group', { name: 'Als Sondertilgung buchen?' })).toBeNull();
+    cleanup();
+    area({ [DETAIL]: [() => json(200, detail({ direction: 'INFLOW' }), { etag: '"3"' })], [LOANS]: [() => json(200, page([loan()]))] });
+    await screen.findByRole('form', { name: 'Aufteilung bearbeiten' });
+    await settle();
+    expect(screen.queryByRole('button', { name: 'Als Sondertilgung buchen' })).toBeNull();
   });
 });

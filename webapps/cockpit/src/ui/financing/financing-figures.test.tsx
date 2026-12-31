@@ -426,7 +426,7 @@ describe('the tab „Zahlungen“ (api-design.md §41.6)', () => {
         .getAllByRole('row')
         .slice(1)
         .map((row) => row.textContent),
-    ).toEqual([`Testhaus Wohnung 1${euro('4,27')}${euro('295,74')}`, `Außerhalb der Vermietung${euro('4,26')}${euro('295,73')}`]);
+    ).toEqual([`Testhaus Wohnung 1${euro('4,27')}${euro('295,74')}${euro('0,00')}`, `Außerhalb der Vermietung${euro('4,26')}${euro('295,73')}${euro('0,00')}`]);
     expect(urlOf(calls, PAYMENTS)).toEqual([`/api/v1/loans/${LOAN}/payments?year=2027`, `/api/v1/loans/${LOAN}/payments?year=2027&perProperty=true`]);
     // The same year choice as „Plan“ (Entscheidung des Projektinhabers, 2026-12-06): a field and „Vorjahr“, „Folgejahr“.
     const years = screen.getByRole('navigation', { name: 'Jahre der Zahlungen' });
@@ -465,8 +465,8 @@ describe('the tab „Zahlungen“ (api-design.md §41.6)', () => {
       `${loanPath(REALM_A, LOAN, 'zahlungen')}?jahr=2027`,
     );
     expect(await screen.findByText('Keine Beträge je Objekt in diesem Jahr.')).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Zahlungen je Objekt' })).toBeTruthy();
-    expect(screen.queryByRole('table')).toBeNull();
+    const perProperty = screen.getByRole('region', { name: 'Zahlungen je Objekt' });
+    expect(within(perProperty).queryByRole('table')).toBeNull();
   });
 
   it('§58Y Part C: one neutral line when the interest instalments differ from the plan, none when as planned', async () => {

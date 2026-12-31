@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asOfSearch, berlinToday, entriesInYear, neighbourYear, readAsOf, readPlanYear, readYear, stepYear, yearSearch } from './figure-params';
+import { asOfSearch, berlinToday, entriesInYear, neighbourYear, planRowsInYear, readAsOf, readPlanYear, readYear, stepYear, yearSearch } from './figure-params';
 import { checkStatement, EMPTY_STATEMENT_FORM } from './statement-draft';
 
 /**
@@ -86,5 +86,35 @@ describe('„Bankbestätigung erfassen“ (api-design.md §41.6)', () => {
     expect(checkStatement({ ...form, source: 'x'.repeat(201) })).toEqual({ ok: false, problems: ['SOURCE_TOO_LONG'] });
     expect(checkStatement({ ...form, notes: 'x'.repeat(2000) })).toMatchObject({ ok: true });
     expect(checkStatement({ ...form, notes: 'x'.repeat(2001) })).toEqual({ ok: false, problems: ['NOTES_TOO_LONG'] });
+  });
+});
+
+describe('VC-X-164 rule 2: the rows of the plan in one year', () => {
+  const entry = (paymentDate: string) => ({ paymentDate });
+  const special = (bookingDate: string) => ({ bookingDate });
+  const shown = (rows: ReturnType<typeof planRowsInYear<{ paymentDate: string }, { bookingDate: string }>>) =>
+    rows.map((row) => (row.kind === 'INSTALMENT' ? `R ${row.entry.paymentDate}` : `S ${row.special.bookingDate}`));
+
+  it('by date, a special repayment on an entry’s date after that entry; before the first and after the last kept', () => {
+    const entries = [entry('2027-01-31'), entry('2027-02-28'), entry('2027-03-31')];
+    const specials = [special('2027-01-10'), special('2027-02-15'), special('2027-02-28'), special('2027-04-02')];
+    expect(shown(planRowsInYear(entries, specials, '2027'))).toEqual([
+      'S 2027-01-10',
+      'R 2027-01-31',
+      'S 2027-02-15',
+      'R 2027-02-28',
+      'S 2027-02-28',
+      'R 2027-03-31',
+      'S 2027-04-02',
+    ]);
+  });
+
+  it('only the year’s: entries by their due date, special repayments by their booking date; a year with neither has no rows', () => {
+    const entries = [entry('2026-12-31'), entry('2027-01-31')];
+    const specials = [special('2026-12-31'), special('2027-01-05')];
+    expect(shown(planRowsInYear(entries, specials, '2026'))).toEqual(['R 2026-12-31', 'S 2026-12-31']);
+    expect(shown(planRowsInYear(entries, specials, '2027'))).toEqual(['S 2027-01-05', 'R 2027-01-31']);
+    expect(planRowsInYear(entries, specials, '2028')).toEqual([]);
+    expect(shown(planRowsInYear([], [special('2027-06-01')], '2027'))).toEqual(['S 2027-06-01']);
   });
 });

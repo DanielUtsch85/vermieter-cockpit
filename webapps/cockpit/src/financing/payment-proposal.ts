@@ -98,8 +98,10 @@ export function proposalFlagText(
       const amount = field(difference, 'amount');
       const under = typeof amount === 'string' && amount.startsWith('-');
       const size = under ? money({ ...(difference as object), amount: amount.slice(1) }) : money(difference);
+      // VC-X-164 question 9 (ui-guide go, Entscheidung des Projektinhabers, 2026-12-31): above the rate, #410's text.
+      if (!under) return { text: `${size} über der Rate, geht in die Tilgung (Sondertilgung in der Rate).`, known: true };
       return {
-        text: `Die Zahlung liegt ${size} ${under ? 'unter' : 'über'} der Rate laut Plan (${money(entryPayment)}); die Tilgung nimmt die Differenz auf. Das kann eine geänderte Rate oder eine zusätzliche Tilgung sein.`,
+        text: `Die Zahlung liegt ${size} unter der Rate laut Plan (${money(entryPayment)}); die Tilgung nimmt die Differenz auf. Das kann eine geänderte Rate oder eine zusätzliche Tilgung sein.`,
         known: true,
       };
     }
@@ -133,3 +135,33 @@ export function proposalFlagText(
 /** The matched plan entry (§41.5 `scheduleEntry`): „Nr. 2 · 28.02.2027“, as the tab „Plan“ names its entries. */
 export const entryText = (entry: { readonly number: number; readonly paymentDate: string }): string =>
   `Nr. ${entry.number} · ${formatBusinessDate(entry.paymentDate) ?? entry.paymentDate}`;
+
+/**
+ * „Als Sondertilgung buchen“ (VC-X-164; ui-guide.md §6.8): the whole amount of the Transaction as one `LOAN_PRINCIPAL`
+ * split of the chosen Loan, the draft row the Rückfrage puts into the split editor. A payment with principal and no
+ * interest is the special repayment of rule 1; nothing is saved or confirmed here. Undefined for an unreadable amount.
+ */
+export function draftAsSpecialRepayment(
+  loanId: string,
+  transactionAmount: { readonly amount: string; readonly currency: string },
+  newKey: () => string,
+): DraftRow[] | undefined {
+  const amount = decimalToInput(transactionAmount.amount);
+  if (loanId === '' || amount === undefined || decimalToCents(transactionAmount.amount) === undefined) return undefined;
+  return [{ key: newKey(), amount, financialCategoryCode: 'LOAN_PRINCIPAL', reference: { kind: 'loan', loanId }, kept: undefined, description: '' }];
+}
+
+/**
+ * The Rückfrage of „Als Sondertilgung buchen“ (VC-X-164 question 9, the confirmation adapted to question 1; Entscheidung
+ * des Projektinhabers, 2026-12-31), verbatim: „Die Restschuld sinkt um <Betrag> ab dem <Wertstellungsdatum>; der
+ * Tilgungsplan wird ab diesem Tag neu gerechnet.“ Without a value date the booking date stands in (question 11,
+ * Entscheidung des Projektinhabers, 2026-12-31), as the plan computes it.
+ */
+export function specialRepaymentQuestion(transaction: {
+  readonly amount: { readonly amount: string; readonly currency: string };
+  readonly valueDate: string | null;
+  readonly bookingDate: string;
+}): string {
+  const from = transaction.valueDate ?? transaction.bookingDate;
+  return `Die Restschuld sinkt um ${money(transaction.amount)} ab dem ${formatBusinessDate(from) ?? from}; der Tilgungsplan wird ab diesem Tag neu gerechnet.`;
+}

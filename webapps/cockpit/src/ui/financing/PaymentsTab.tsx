@@ -3,11 +3,12 @@ import type { LoanPaymentsDto } from '../../api/loan-figures';
 import type { PageDto } from '../../api/loans';
 import type { PropertyReferenceDto } from '../../api/transactions';
 import { stepYear } from '../../financing/figure-params';
+import { formatBusinessDate } from '../../format/dates';
 import { MoneyText } from '../format';
 import { Link } from '../Link';
 import type { Loadable } from '../RealmChoice';
 import { LoadingState, Notice, ReadProblem } from '../states';
-import { ACTUAL_SOURCE, figureRefusalText } from './figure-labels';
+import { ACTUAL_SOURCE, figureRefusalText, paymentKindText } from './figure-labels';
 import { amountCellClass, FigureCell, FigureTable, figureRowClass, PropertyName, SourceNote, YearChoice } from './figure-parts';
 import { DataRow } from '../forms/form-parts';
 import { InstalmentHint } from './InstalmentHint';
@@ -28,6 +29,7 @@ export function PaymentsTab(props: {
   readonly yearHref: (year: string) => string;
   readonly onChoose: (year: string) => void;
   readonly allocationHref: string;
+  readonly transactionHref: (transactionId: string) => string;
   readonly onRetry: () => void;
 }) {
   const { payments } = props;
@@ -79,6 +81,7 @@ export function PaymentsTab(props: {
                 </DataRow>
               </dl>
               <InstalmentHint instalments={payments.data.instalments} />
+              <ByKind payments={payments.data} transactionHref={props.transactionHref} />
               <p className="text-label text-muted">
                 Gezählt werden bestätigte Buchungen mit Darlehensbezug (Zinsen und Tilgung), nach Buchungstag; ein Storno zählt nicht.
               </p>
@@ -126,7 +129,7 @@ function PerPropertyTable({ payments, properties }: { readonly payments: LoanPay
   if (items.length === 0 && (payments.outsideLetting ?? null) === null) return <p className="text-muted">Keine Beträge je Objekt in diesem Jahr.</p>;
   return (
     <div className="rounded-card border border-border p-4 lg:p-0">
-      <FigureTable caption={`Zahlungen ${payments.year} je Objekt`} heads={['Objekt', 'Zinsen', 'Tilgung']}>
+      <FigureTable caption={`Zahlungen ${payments.year} je Objekt`} heads={['Objekt', 'Zinsen', 'Tilgung', 'davon Sondertilgungen']}>
         {items.map((item) => (
           <tr key={item.propertyReferenceId} className={figureRowClass}>
             <FigureCell label="Objekt">
@@ -137,6 +140,9 @@ function PerPropertyTable({ payments, properties }: { readonly payments: LoanPay
             </FigureCell>
             <FigureCell label="Tilgung" className={amountCellClass}>
               <MoneyText money={item.principal} />
+            </FigureCell>
+            <FigureCell label="davon Sondertilgungen" className={amountCellClass}>
+              <MoneyText money={item.specialRepayment} />
             </FigureCell>
           </tr>
         ))}
@@ -149,10 +155,64 @@ function PerPropertyTable({ payments, properties }: { readonly payments: LoanPay
             <FigureCell label="Tilgung" className={amountCellClass}>
               <MoneyText money={payments.outsideLetting.principal} />
             </FigureCell>
+            <FigureCell label="davon Sondertilgungen" className={amountCellClass}>
+              <MoneyText money={payments.outsideLetting.specialRepayment} />
+            </FigureCell>
           </tr>
         )}
       </FigureTable>
       <p className="p-2 text-label text-muted">Verteilt von DE nach der Zuordnung, die am Buchungstag jeder Zahlung galt.</p>
     </div>
+  );
+}
+
+const bookings = (count: number) => `${count} ${count === 1 ? 'Buchung' : 'Buchungen'}`;
+
+/**
+ * The payments of the year by kind (VC-X-164 rule 4; ui-guide.md §6.8 „Sondertilgung“): the sums per kind as DE sends
+ * them (`byKind`, they add up to the totals above), and each counted booking with its kind, in booking order
+ * (`transactions`). Nothing is summed or classified here (§5.2): the kind is the backend's.
+ */
+function ByKind({ payments, transactionHref }: { readonly payments: LoanPaymentsDto; readonly transactionHref: (id: string) => string }) {
+  const { instalment, specialRepayment } = payments.byKind;
+  return (
+    <section aria-labelledby="zahlungen-art" className="flex flex-col gap-2">
+      <h3 id="zahlungen-art" className="font-semibold">
+        Raten und Sondertilgungen
+      </h3>
+      <dl aria-label={`Zahlungen ${payments.year} nach Art`} className="divide-y divide-border">
+        <DataRow label="Raten">
+          {'Zinsen '}
+          <MoneyText money={instalment.interest} />
+          {', Tilgung '}
+          <MoneyText money={instalment.principal} />
+          <span className="block text-label text-muted">{bookings(instalment.count)}</span>
+        </DataRow>
+        <DataRow label="Sondertilgungen">
+          <MoneyText money={specialRepayment.principal} />
+          <span className="block text-label text-muted">{bookings(specialRepayment.count)}</span>
+        </DataRow>
+      </dl>
+      {payments.transactions.length > 0 && (
+        <div className="rounded-card border border-border p-4 lg:p-0">
+          <FigureTable caption={`Gezählte Buchungen ${payments.year}`} heads={['Buchungstag', 'Art', 'Zinsen', 'Tilgung']}>
+            {payments.transactions.map((t) => (
+              <tr key={t.transactionId} className={figureRowClass}>
+                <FigureCell label="Buchungstag">
+                  <Link href={transactionHref(t.transactionId)}>{formatBusinessDate(t.bookingDate) ?? t.bookingDate}</Link>
+                </FigureCell>
+                <FigureCell label="Art">{paymentKindText(t.kind)}</FigureCell>
+                <FigureCell label="Zinsen" className={amountCellClass}>
+                  <MoneyText money={t.interest} />
+                </FigureCell>
+                <FigureCell label="Tilgung" className={amountCellClass}>
+                  <MoneyText money={t.principal} />
+                </FigureCell>
+              </tr>
+            ))}
+          </FigureTable>
+        </div>
+      )}
+    </section>
   );
 }
