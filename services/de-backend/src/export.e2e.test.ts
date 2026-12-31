@@ -169,6 +169,35 @@ describe.skipIf(databaseUrl === undefined)('the property export end to end (VC-X
     );
     id['bProperty'] = bp[0].id as string;
     id['bParty'] = (await json<{ partyId: string }>(await call(REALM_B, 'POST', '/parties', { partyType: 'PERSON', displayName: 'Bea B' }), 201)).partyId;
+
+    // §58ZA (VC-X-134, Entscheidung des Projektinhabers, 2027-01-01): P's use statements of 2027, one voided and the VALID
+    // one with a reduced rent; one of 2026; Realm B's statement on its own property must not reach A's files.
+    const statement = async (realm: string, pr: string, body: unknown) =>
+      (await json<{ statementId: string }>(await call(realm, 'POST', `/property-references/${pr}/use-statements`, body), 201)).statementId;
+    const fullRent = (year: number) => ({ year, periods: [{ from: `${year}-01-01`, until: `${year}-12-31`, use: 'FULL_RENT' }] });
+    id['use2027Void'] = await statement(REALM_A, p, fullRent(2027));
+    await json(await A('POST', `/use-statements/${id['use2027Void']}/void`, { reason: 'falsch erfasst' }, { 'if-match': '"1"' }), 200);
+    id['use2027'] = await statement(REALM_A, p, {
+      year: 2027,
+      notes: 'Tochter',
+      periods: [
+        { from: '2027-01-01', until: '2027-06-30', use: 'OWN_USE_OR_FREE' },
+        {
+          from: '2027-07-01',
+          until: '2027-12-31',
+          use: 'REDUCED_RENT',
+          agreedRent: eur('700.00'),
+          agreedRentEvidence: ['Mietvertrag'],
+          localRent: eur('1200.00'),
+          localRentBasis: 'MIETSPIEGEL',
+          localRentEvidence: ['Mietspiegel 2027'],
+          forecast: 'POSITIVE',
+          forecastEvidence: ['Prognose'],
+        },
+      ],
+    });
+    id['use2026'] = await statement(REALM_A, p, fullRent(2026));
+    id['useB'] = await statement(REALM_B, id['bProperty'], fullRent(2027));
   });
 
   it('the file of P: every collection in every status, in the export order, each element deep-equal to its single read', async () => {
@@ -243,6 +272,25 @@ describe.skipIf(databaseUrl === undefined)('the property export end to end (VC-X
     ]);
     expect(JSON.stringify(doc)).not.toContain(id['none']);
 
+    // §58ZA (VC-X-134, decided 2027-01-01): every use statement of P, `VOID` included, by year, creation, id; each the
+    // list route's element; additive, `exportFormatVersion` stays 1.
+    const uses = doc['useStatements'] as { statementId: string; status: string }[];
+    expect(uses.map((u) => [u.statementId, u.status])).toEqual([
+      [id['use2026'], 'VALID'],
+      [id['use2027Void'], 'VOID'],
+      [id['use2027'], 'VALID'],
+    ]);
+    expect(uses).toEqual([
+      ...(await read(`/property-references/${p}/use-statements?year=2026`)).items!,
+      ...(await read(`/property-references/${p}/use-statements?year=2027`)).items!,
+    ]);
+    expect((uses[2] as unknown as { periods: { use: string; agreedRent: unknown }[] }).periods.map((x) => [x.use, x.agreedRent])).toEqual([
+      ['OWN_USE_OR_FREE', null],
+      ['REDUCED_RENT', eur('700.00')],
+    ]);
+    expect(Object.keys(doc).slice(-2)).toEqual(['useStatements', 'parties']);
+    expect(doc['exportFormatVersion']).toBe(1);
+
     const parties = doc['parties'] as { partyId: string; status: string }[];
     const named = ['seller', 'buyer', 'notary', 'bank', 'oldBank', 'hv'].map((k) => id[k] as string).sort();
     expect(parties.map((x) => x.partyId)).toEqual(named);
@@ -259,6 +307,8 @@ describe.skipIf(databaseUrl === undefined)('the property export end to end (VC-X
     expect(doc['securityDeposits']).toEqual([]);
     expect((doc['loans'] as { loan: { loanId: string } }[]).map((l) => l.loan.loanId)).toEqual([id['shared'], id['qLoan']].sort());
     expect(doc['acquisitions']).toEqual([]);
+    // §58ZA: Q has no use statement; P's are not in Q's file.
+    expect(doc['useStatements']).toEqual([]);
     expect(JSON.stringify(doc)).not.toContain(id['none']);
   });
 
@@ -268,7 +318,7 @@ describe.skipIf(databaseUrl === undefined)('the property export end to end (VC-X
     expect(await asB.json()).toMatchObject({ error: { code: 'NOT_FOUND', details: { propertyReferenceId: id['p'] } } });
     expect((await A('GET', `/property-references/${id['bProperty']}/export.json`)).status).toBe(404);
     const text = JSON.stringify(await read(`/property-references/${id['p']}/export.json`));
-    for (const foreign of [REALM_B, id['bProperty'] as string, id['bParty'] as string]) expect(text).not.toContain(foreign);
+    for (const foreign of [REALM_B, id['bProperty'] as string, id['bParty'] as string, id['useB'] as string]) expect(text).not.toContain(foreign);
     const csv = await (await A('GET', '/exports/transactions.csv?rows=splits')).text();
     expect(csv.split('\r\n').length).toBeGreaterThan(5);
     expect((await (await call(REALM_B, 'GET', '/exports/transactions.csv')).text()).split('\r\n')).toHaveLength(2);

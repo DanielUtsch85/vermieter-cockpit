@@ -8,6 +8,7 @@ import { TAXATION_RULE_VERSIONS } from './rules/versions.js';
 import type { TaxClassification } from './tax-classification.js';
 import { NO_DEPRECIATION } from './tax-year-depreciation.js';
 import { TAX_YEAR_ITEM_LIMIT, buildTaxYearView, type TaxYearItem, type TaxYearRead, type TaxYearView } from './tax-year-view.js';
+import { withFullRent } from './use-statement.test-support.js';
 
 /**
  * §58J (VC-X-51) in the view, pure: a deposit closing without a PropertyReference whose classification names an earlier
@@ -92,7 +93,8 @@ function readOf(pr: string, o: { unattributed?: DepositTaxMeaning[]; sources?: T
   };
 }
 const outcomeOf = (r: TaxYearRead, ownerPartyId: string | null = null) =>
-  buildTaxYearView(r, { year: 2028, ownerPartyId, today, registry: TAX_RULES, fingerprinter });
+  // §58ZA (VC-X-134): a FULL_RENT statement over the year, so `final` and the flags asserted here stay as before.
+  buildTaxYearView(withFullRent(r, 2028), { year: 2028, ownerPartyId, today, registry: TAX_RULES, fingerprinter });
 const viewOf = (r: TaxYearRead, ownerPartyId: string | null = null): TaxYearView => {
   const outcome = outcomeOf(r, ownerPartyId);
   if (outcome.kind !== 'VIEW') throw new Error(outcome.kind);

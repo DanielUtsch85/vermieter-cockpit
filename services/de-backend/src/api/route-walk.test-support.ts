@@ -61,6 +61,8 @@ export const REQUIRED_QUERY: Readonly<Record<string, string>> = {
   // §58V amendment of 2026-12-22, rule 7 (VC-X-115): the PropertyReference of the review is required.
   'GET /api/v1/loans/:loanId/reviews/letting-ended': `propertyReferenceId=${UUID}`,
   'GET /api/v1/property-references/:propertyReferenceId/tax-meanings': 'year=2027',
+  // §58ZA (VC-X-134): the year of the use statements is required.
+  'GET /api/v1/property-references/:propertyReferenceId/use-statements': 'year=2027',
   'GET /api/v1/rent-reconciliations/split-proposal': `transactionId=${UUID}&mreTenantId=6512f0c2a1b2c3d4e5f60a61&mreRentTerm=2027010100`,
   // §37.7 (b) (#364): the window is required.
   'GET /api/v1/rent-reconciliations/terms/:mreTenantId': 'from=2027-01&to=2027-03',

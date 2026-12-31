@@ -8,6 +8,7 @@ import { interestPeriodOf, type InterestPeriod } from './loan-interest-periods.j
 import { TAXATION_RULE_VERSIONS } from './rules/versions.js';
 import { buildTaxYearView, type LoanInterestSplit, type TaxYearRead, type TaxYearView, type ViewOwnership } from './tax-year-view.js';
 import type { Treatment } from './vocabulary.js';
+import { withFullRent } from './use-statement.test-support.js';
 
 /**
  * Fixtures of §58L's examples (api-design.md §58L "Examples (synthetic)", VC-X-40): PropertyReferences P1 < P2, P1 owned
@@ -130,7 +131,8 @@ export function readOf(
 }
 
 export function viewOf(read: TaxYearRead, year = 2027, ownerPartyId: string | null = null): TaxYearView {
-  const outcome = buildTaxYearView(read, { year, ownerPartyId, today, registry: TAX_RULES, fingerprinter });
+  // §58ZA (VC-X-134): a FULL_RENT statement over the year, so `final` and the flags asserted here stay as before.
+  const outcome = buildTaxYearView(withFullRent(read, year), { year, ownerPartyId, today, registry: TAX_RULES, fingerprinter });
   if (outcome.kind !== 'VIEW') throw new Error(outcome.kind);
   return outcome.view;
 }

@@ -8,7 +8,7 @@ Implemented routes only: a route in `docs/architecture/api-design.md` that is no
 Contracts, payloads and error codes are in `api-design.md`; the business routes need `Authorization: Bearer <MRE token>` and
 `organizationid: <mreRealmId>` (`mre-integration.md` §47.2).
 
-Routes: 193.
+Routes: 196.
 
 | Method | Path |
 |---|---|
@@ -121,6 +121,8 @@ Routes: 193.
 | POST | `/api/v1/property-references/:propertyReferenceId/tax-years/:year/acknowledgements` |
 | POST | `/api/v1/property-references/:propertyReferenceId/tax-years/:year/acknowledgements/:acknowledgementId/withdraw` |
 | GET | `/api/v1/property-references/:propertyReferenceId/transactions` |
+| GET | `/api/v1/property-references/:propertyReferenceId/use-statements` |
+| POST | `/api/v1/property-references/:propertyReferenceId/use-statements` |
 | GET | `/api/v1/property-references/:propertyReferenceId/weg-memberships` |
 | POST | `/api/v1/property-references/link` |
 | GET | `/api/v1/rent-reconciliations` |
@@ -173,6 +175,7 @@ Routes: 193.
 | POST | `/api/v1/transactions/:transactionId/reverse` |
 | GET | `/api/v1/transactions/:transactionId/settlement-proposal` |
 | PUT | `/api/v1/transactions/:transactionId/splits` |
+| POST | `/api/v1/use-statements/:statementId/void` |
 | GET | `/api/v1/weg-annual-statements/:statementId` |
 | PUT | `/api/v1/weg-annual-statements/:statementId` |
 | GET | `/api/v1/weg-annual-statements/:statementId/comparison` |
@@ -366,6 +369,8 @@ Routes: 193.
 - POST `/api/v1/property-references/:propertyReferenceId/tax-years/:year/acknowledgements`
 - POST `/api/v1/property-references/:propertyReferenceId/tax-years/:year/acknowledgements/:acknowledgementId/withdraw`
 - GET `/api/v1/property-references/:propertyReferenceId/transactions`
+- GET `/api/v1/property-references/:propertyReferenceId/use-statements`
+- POST `/api/v1/property-references/:propertyReferenceId/use-statements`
 - GET `/api/v1/property-references/:propertyReferenceId/weg-memberships`
 - POST `/api/v1/property-references/link`
 
@@ -439,6 +444,10 @@ Routes: 193.
 - POST `/api/v1/transactions/:transactionId/reverse`
 - GET `/api/v1/transactions/:transactionId/settlement-proposal`
 - PUT `/api/v1/transactions/:transactionId/splits`
+
+### `use-statements`
+
+- POST `/api/v1/use-statements/:statementId/void`
 
 ### `weg-annual-statements`
 

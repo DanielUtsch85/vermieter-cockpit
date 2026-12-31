@@ -236,6 +236,8 @@ describe.skipIf(databaseUrl === undefined)('Tax classification (VC-7-01) end to 
       ],
       // VC-X-44 (§58T): the plausibility warning's rule, deciding no figure.
       ['DE_LAND_BUILDING_PLAUSIBILITY', [[1, 'ACTIVE']]],
+      // VC-X-134 (§58ZA rule 7): the reduced-rent rule, `released: false`, deciding no figure before its release.
+      ['DE_REDUCED_RENT', [[1, 'ACTIVE']]],
       ['DE_WEG_SPENDING', [[1, 'ACTIVE']]],
     ]);
     const before = await cash();

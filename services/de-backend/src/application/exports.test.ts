@@ -83,6 +83,12 @@ function reads(options: { readonly ownerships?: number } = {}) {
       loanIds: () => found(['l']),
       membershipIds: () => found(['m']),
       deposits: () => found({ attributed: ['d'], severalCandidates: [{ securityDepositId: 'd2', candidates: ['p', 'q'] }] }),
+      // §58ZA (VC-X-134, decided 2027-01-01): a VALID and a VOID use statement, each one record.
+      useStatements: () =>
+        found([
+          { id: 'u1', status: 'VOID' },
+          { id: 'u2', status: 'VALID' },
+        ] as never),
     },
   } satisfies PropertyExportReads;
   return { reads: r, looked };
@@ -103,6 +109,11 @@ describe('exportProperty', () => {
     expect(doc.loans).toHaveLength(1);
     expect(doc.loans[0]?.balanceStatements).toEqual([]);
     expect(doc.securityDepositsNotAttributed).toEqual([{ securityDepositId: 'd2', reason: 'SEVERAL_PROPERTY_REFERENCES', candidates: ['p', 'q'] }]);
+    // §58ZA (VC-X-134): the use statements as the scope reads them, `VOID` included; they name no Party.
+    expect(doc.useStatements.map((u) => [u.id, u.status])).toEqual([
+      ['u1', 'VOID'],
+      ['u2', 'VALID'],
+    ]);
     expect(doc.generatedAt.toISOString()).toBe('2026-11-06T12:00:00.000Z');
     expect(doc.mreRealmId).toBe(principal.mreRealmId);
   });
@@ -114,9 +125,9 @@ describe('exportProperty', () => {
   it('EXPORT_TOO_LARGE above 10000 records: counted over all collections, at the limit exported', async () => {
     expect(PROPERTY_EXPORT_LIMIT).toBe(10_000);
     // 1 property + 1 ownership + acquisition (1 + 1 cost + 1 payment + 1 allocation) + loan 1 + membership and WEG 2
-    // + 1 deposit + 1 not attributed + 8 Parties = 19.
-    await expect(run(reads().reads, 19)).resolves.toBeDefined();
-    await expect(run(reads().reads, 18)).rejects.toEqual(new ExportTooLargeError(19, 18));
+    // + 1 deposit + 1 not attributed + 2 use statements (§58ZA, VC-X-134) + 8 Parties = 21.
+    await expect(run(reads().reads, 21)).resolves.toBeDefined();
+    await expect(run(reads().reads, 20)).rejects.toEqual(new ExportTooLargeError(21, 20));
     // The Ownership history alone above the limit: refused with its total, before anything else is read.
     await expect(run(reads({ ownerships: 10_001 }).reads)).rejects.toEqual(new ExportTooLargeError(10_001, 10_000));
   });

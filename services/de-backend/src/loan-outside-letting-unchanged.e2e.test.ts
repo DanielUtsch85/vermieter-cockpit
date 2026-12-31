@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type pg from 'pg';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { stageAudit } from './infrastructure/postgres/audit-stage.test-support.js';
+import { insertFullRentYears } from './infrastructure/postgres/use-statement-full-rent.test-support.js';
 import { databaseUrl, REALM_A, usePhase2App } from './phase-2-acceptance.test-support.js';
 
 /**
@@ -146,6 +147,22 @@ function withoutSpecialRepayments(body: unknown, seen: { count: number }): unkno
   return rest;
 }
 
+/**
+ * §58ZA (VC-X-134, after this record): a view answers the block `use`. The record is kept as recorded before 0098; here
+ * `use` is removed from each view and counted, each the fixture's one FULL_RENT period over the year, nothing uncovered.
+ */
+function withoutUse(body: unknown, seen: { count: number }): unknown {
+  if (body === null || typeof body !== 'object' || !('use' in body)) return body;
+  const { use, ...rest } = body as { use: { periods: { use: string; from: string; until: string }[]; uncovered: unknown[]; ruleVersion: string | null } };
+  expect([use.periods.map((p) => [p.use, p.from.slice(5), p.until.slice(5)]), use.uncovered, use.ruleVersion]).toEqual([
+    [['FULL_RENT', '01-01', '12-31']],
+    [],
+    'DE_REDUCED_RENT@1',
+  ]);
+  seen.count += 1;
+  return rest;
+}
+
 /** Removes the new keys where they are `null` (and `allocationRegime` where it is `BFH_CASE_LAW`); counts them, so the test can show they were answered. */
 function withoutNewNulls(value: unknown, seen: { count: number }): unknown {
   if (Array.isArray(value)) return value.map((x) => withoutNewNulls(x, seen));
@@ -194,6 +211,9 @@ describe.skipIf(databaseUrl === undefined)('existing allocation sets unchanged b
         `INSERT INTO property_reference (id, mre_realm_id, mre_property_id, external_reference_state, created_by) VALUES ($1, $2, $3, 'ACTIVE', 'x')`,
         [id, REALM_A, `6512f0c2a1b2c3d4e5f6a04${i + 1}`],
       );
+      // §58ZA (VC-X-134, after this record): a FULL_RENT statement over each year, so the views' flags, `review` and
+      // `final` stay as recorded; the block `use` is checked and removed before the comparison (below).
+      await insertFullRentYears(pool, REALM_A, id, [2027, 2028]);
     }
     for (const [id, display, type] of [
       [O1, 'Eigentümerin Eins', 'PERSON'],
@@ -387,7 +407,30 @@ describe.skipIf(databaseUrl === undefined)('existing allocation sets unchanged b
       expect(sums[added]).toBe('0');
       delete sums[added];
     }
+    // 0098 (VC-X-134, §58ZA, two new tables): the six FULL_RENT statements of the fixture (above) and their periods, not part
+    // of the record (`created_txid` is the inserting transaction's, no figure).
+    expect([sums['use_statement.count'], sums['use_statement_period.count'], sums['use_statement.tax_year']]).toEqual(['6', '6', String(3 * (2027 + 2028))]);
+    for (const key of Object.keys(sums)) if (key.startsWith('use_statement.') || key.startsWith('use_statement_period.')) delete sums[key];
     reads['sums'] = sums;
+    // §58ZA: `use` is removed before the ids are named, so its (random) statement ids shift no name of the record.
+    const uses = { count: 0 };
+    for (const [key, r] of Object.entries(reads))
+      if (key.startsWith('view ')) reads[key] = { ...(r as { body: unknown }), body: withoutUse((r as { body: unknown }).body, uses) };
+    // §58ZA (VC-X-134, decided 2027-01-01): each property's file answers its two FULL_RENT statements in `useStatements`,
+    // additively; checked and removed before the ids are named, as `use`.
+    for (const [key, r] of Object.entries(reads)) {
+      if (!key.startsWith('export ')) continue;
+      const { useStatements, ...rest } = (r as { body: { useStatements: { year: number; status: string; periods: { use: string }[] }[] } }).body;
+      expect(
+        useStatements.map((u) => [u.year, u.status, u.periods.map((x) => x.use)]),
+        key,
+      ).toEqual([
+        [2027, 'VALID', ['FULL_RENT']],
+        [2028, 'VALID', ['FULL_RENT']],
+      ]);
+      reads[key] = { ...(r as object), body: rest };
+      uses.count += 1;
+    }
     const now = normalize(reads, names);
 
     if (RECORD) {
@@ -421,6 +464,8 @@ describe.skipIf(databaseUrl === undefined)('existing allocation sets unchanged b
     expect(seen.count).toBeGreaterThan(50);
     // The item flags of the views carry their level (the price key's flag on the Loan items among them).
     expect(levels.count).toBeGreaterThan(0);
+    // Every view answers its block `use` and every property file its `useStatements` (§58ZA), the fixture's FULL_RENT years.
+    expect(uses.count).toBe(Object.keys(before).filter((k) => k.startsWith('view ') || k.startsWith('export ')).length);
     // Every payments read answers its instalments (§58Y Part C).
     expect(instalments.count).toBe(Object.entries(before).filter(([k, r]) => k.startsWith('payments ') && (r as { status: number }).status === 200).length);
     // Every payments and debt read answers the special repayments' fields (VC-X-164).

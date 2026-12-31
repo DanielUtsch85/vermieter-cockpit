@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Kysely, PostgresDialect, type CompiledQuery } from 'kysely';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { fullRentOnce } from './use-statement-full-rent.test-support.js';
 import { deriveSchedule, type ScheduleComponent } from '../../domains/depreciation/index.js';
 import { TAX_RULES } from '../../domains/tax-rules/index.js';
 import { buildTaxYearView, type TaxYearView } from '../../domains/taxation/index.js';
@@ -46,7 +47,10 @@ describe.skipIf(databaseUrl === undefined)('the AfA in the tax-year view: the ad
   });
 
   const tax = () => new PostgresTaxClassificationRepository(createDatabase(ctx.pool));
+  // §58ZA (VC-X-134): a FULL_RENT statement over the year, so `final` and the flags asserted here stay as before.
+  const fullRent = fullRentOnce(() => ctx.pool, REALM);
   async function view(pr: string, year: number, ownerPartyId: string | null = null, today = TODAY): Promise<TaxYearView> {
+    await fullRent(pr, year);
     const read = await tax().readTaxYear(pr, REALM, year, ownerPartyId, today);
     if (read === undefined) throw new Error('no read');
     const outcome = buildTaxYearView(read, { year, ownerPartyId, today, registry: TAX_RULES, fingerprinter });

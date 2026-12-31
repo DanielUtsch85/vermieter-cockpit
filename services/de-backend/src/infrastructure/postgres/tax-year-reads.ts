@@ -35,6 +35,7 @@ import { statementsOfYear } from './tax-statement-rows.js';
 import { COUNTED, factsQuery, meaningsOf, yearWindow, overriddenTo, countingSplits, toRead, depositFactsOf } from './tax-source-facts.js';
 import { type Effects, effectsOf, splitWithEffects, wegWithEffects } from './tax-treatment-effects.js';
 import { capitalizedCostLineSources, capitalizedCostLinesOf } from './tax-cost-line-capitalized.js';
+import { validUseStatementOf } from './use-statement-repository.js';
 
 /**
  * The tax year (§58A–§58C): §55's items of a year as the list and the view read them, the view's other inputs, and the
@@ -142,6 +143,8 @@ export async function readTaxYear(
     const shareReductions = await shareReductionFactsOf(trx, ownerships);
     // VC-X-56: the cost lines capitalised on the check, in this snapshot (their reversal and item).
     const capitalizedCostLines = await capitalizedCostLinesOf(trx, mreRealmId, propertyReferenceId);
+    // VC-X-134 (§58ZA rule 10): the year's VALID use statement, in this snapshot.
+    const useStatement = await validUseStatementOf(trx, mreRealmId, propertyReferenceId, year);
     if (afterOwnReads !== undefined) await afterOwnReads();
     const depreciation = await taxYearDepreciationIn(trx, {
       mreRealmId,
@@ -172,6 +175,7 @@ export async function readTaxYear(
       ownershipAlignments,
       shareReductions,
       capitalizedCostLines,
+      useStatement,
     };
   });
 }

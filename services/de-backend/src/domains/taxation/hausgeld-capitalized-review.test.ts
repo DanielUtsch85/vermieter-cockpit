@@ -9,6 +9,7 @@ import { TAXATION_RULE_VERSIONS } from './rules/versions.js';
 import type { TaxClassification } from './tax-classification.js';
 import { UNCHANGED, asset, component, depreciationOf, part } from './tax-year-depreciation.test-support.js';
 import { buildTaxYearView, type TaxYearView, type ViewOwnership } from './tax-year-view.js';
+import { fullRentYear } from './use-statement.test-support.js';
 
 /**
  * §58M "Amendment: the Hausgeld maintenance share above 15 %" (VC-X-56; Entscheidung des Projektinhabers, 2026-12-20):
@@ -95,6 +96,8 @@ function viewOf(lines: readonly CapitalizedCostLine[]): TaxYearView {
       // A building recorded and unchanged, so the AfA raises nothing open of its own.
       depreciation: depreciationOf(2028, [asset('asset-b', [component('ACQUISITION:acq-q', [part('A', '4000.00')])], { recording: UNCHANGED })]),
       capitalizedCostLines: lines,
+      // §58ZA (VC-X-134): a FULL_RENT statement over the year, so `final` asserted here stays as before.
+      useStatement: fullRentYear(2028),
     },
     { year: 2028, ownerPartyId: null, today: day('2029-03-01'), registry: TAX_RULES, fingerprinter },
   );

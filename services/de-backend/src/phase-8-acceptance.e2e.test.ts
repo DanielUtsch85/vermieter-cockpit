@@ -59,6 +59,8 @@ describe.skipIf(databaseUrl === undefined)('Phase 8 acceptance (roadmap exit)', 
   async function acc8Unit(property: number, transfer: string, reviewState: 'CONFIRMED' | 'UNREVIEWED' = 'CONFIRMED', withMethod = true, classify = true) {
     at('2026-07-01');
     const pr = await api.link(PROPERTIES[property] as string);
+    // §58ZA (VC-X-134): a FULL_RENT statement over each year of ACC8, so `final` and the flags asserted here stay as before.
+    await api.fullRent(pr, [2025, 2026, 2027, 2028, 2029, 2030]);
     const [a, b] = await buyers();
     const {
       acquisitionId: w,

@@ -6,6 +6,7 @@ import { createApp } from './api/index.js';
 import { testCommands } from './composition.test-support.js';
 import { createDatabase, migrateToLatest } from './infrastructure/postgres/index.js';
 import { rowsSnapshot } from './infrastructure/postgres/tax-year-view.test-support.js';
+import { insertFullRentYears } from './infrastructure/postgres/use-statement-full-rent.test-support.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { HttpMreClient } from './integrations/mre/index.js';
 import { signJwt, startFakeMre, type FakeMre } from './integrations/mre/fake-mre.test-support.js';
@@ -101,6 +102,8 @@ describe.skipIf(databaseUrl === undefined)('an unattributed deposit closed anew 
       `INSERT INTO property_reference (mre_realm_id, mre_property_id, external_reference_state, created_by) VALUES ($1, $2, 'ACTIVE', 'x') RETURNING id`,
       [realm, mrePropertyId],
     );
+    // §58ZA (VC-X-134): a FULL_RENT statement over each year, so `final` and the flags asserted here stay as before.
+    await insertFullRentYears(pool, realm, rows[0].id as string, [2026, 2027, 2028]);
     return rows[0].id as string;
   }
   async function booked(direction: 'INFLOW' | 'OUTFLOW', bookingDate: string, splits: Record<string, unknown>[]) {

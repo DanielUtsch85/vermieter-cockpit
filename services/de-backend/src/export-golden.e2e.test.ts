@@ -216,8 +216,16 @@ describe.skipIf(databaseUrl === undefined)('the data export of the spec example 
     expect(res.headers.get('x-export-generated-at')).toBe('2026-11-06T12:00:00.000Z');
     expect(res.headers.get('content-disposition')).toBe(`attachment; filename="objekt-${P}-2026-11-06.json"`);
     expect(res.headers.get('etag')).toBeNull();
-    const doc = (await res.json()) as Record<string, unknown>;
+    const answered = (await res.json()) as Record<string, unknown>;
     const expected = JSON.parse(golden('objekt-example.json').toString('utf8')) as Record<string, unknown>;
+    // §58ZA (VC-X-134, Entscheidung des Projektinhabers, 2027-01-01, after this record): the file answers `useStatements`
+    // before `parties`, additively; the example has none. With it checked and removed, the file is the record.
+    const { useStatements, ...doc } = answered;
+    expect([useStatements, Object.keys(answered).indexOf('useStatements'), Object.keys(answered).indexOf('parties')]).toEqual([
+      [],
+      Object.keys(answered).length - 2,
+      Object.keys(answered).length - 1,
+    ]);
     expect(doc).toStrictEqual(expected);
     // Keys in the order of the table and of each DTO (jsonb keeps `cachedAddress` in its own order, MRE's cached value).
     expect(Object.keys(doc)).toEqual(Object.keys(expected));

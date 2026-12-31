@@ -13,6 +13,7 @@ import { financialCategoryRoutes, type FinancialCategoryQueries } from './financ
 import { importRoutes, type ImportCommands } from './imports.js';
 import { costClassificationRoutes, type CostClassificationCommands } from './acquisition-cost-classifications.js';
 import { purchasePartConfirmationRoutes, type PurchasePartConfirmationCommands } from './purchase-part-confirmations.js';
+import { useStatementRoutes, type UseStatementCommands } from './use-statements.js';
 import { constructionPeriodInterestRoutes, type ConstructionPeriodInterestCommands } from './construction-period-interest.js';
 import { landBuildingAllocationRoutes, type LandBuildingAllocationCommands } from './land-building-allocations.js';
 import { loanAllocationRoutes, type LoanAllocationCommands } from './loan-allocations.js';
@@ -73,6 +74,8 @@ export interface AppCommands {
   readonly costClassifications: CostClassificationCommands;
   /** The confirmation of an Acquisition's purchase parts (VC-X-147, §59J amendment of 2026-12-27). */
   readonly purchasePartConfirmations: PurchasePartConfirmationCommands;
+  /** §58ZA (VC-X-134): the use statements of a PropertyReference per tax year. */
+  readonly useStatements: UseStatementCommands;
   /** Loans, including closing (VC-3-01, VC-3-07). */
   readonly loans: LoanCommands;
   readonly securityDeposits: SecurityDepositCommands;
@@ -183,6 +186,7 @@ export function createApp(deps: AppDependencies): Express {
   api.use(acquisitionCostRoutes(deps.acquisitionCosts));
   api.use(costClassificationRoutes(deps.costClassifications));
   api.use(purchasePartConfirmationRoutes(deps.purchasePartConfirmations));
+  api.use(useStatementRoutes(deps.useStatements));
   api.use(loanRoutes(deps.loans));
   api.use(securityDepositRoutes(deps.securityDeposits));
   api.use(wegRoutes(deps.wegs));

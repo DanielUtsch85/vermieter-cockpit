@@ -2102,6 +2102,27 @@ Record, traceably, that a person has seen and dealt with an open review flag of 
 
 ---
 
+# 36B. UseStatement (VC-X-134, migration 0098, api/taxation.md §58ZA)
+
+**Domain:** Taxation  
+**Stability:** Evolving  
+**Aggregate Role:** Aggregate Root
+
+A **use statement** (Nutzungsangabe) is the user's statement of how a PropertyReference was used in one tax year: 1–12 periods, each an inclusive date range inside the year with one use (`FULL_RENT`, `REDUCED_RENT`, `OWN_USE_OR_FREE`, `VACANT`). DE never derives it from rents, contracts or MRE data. The tax-year view reads the `VALID` statement of its year (block `use`, the flags `USE_*`); no figure changes before the release of `DE_REDUCED_RENT` (§58ZA rule 9).
+
+- **UseStatement** (`use_statement`): `id`, `mreRealmId`, `propertyReferenceId` (composite foreign key with the Realm), `taxYear` (2000–2100), `status` (`VALID` → `VOID`), `notes` (1–2000, optional), `voidedAt`, `voidReason` (1–500, exactly on `VOID`), `createdAt`, `createdBy`, `updatedAt`, `version`, `createdTxid`.
+- **UsePeriod** (`use_statement_period`): `statementId`, `position` (0–11), `from`, `until`, `use`; on `REDUCED_RENT` exactly: `agreedRent` and `localRent` (warm, per month; `NUMERIC` scale ≤ 2, `> 0`, EUR), `localRentBasis` (`MIETSPIEGEL`, `MIETDATENBANK`, `GUTACHTEN`, `VERGLEICHSWOHNUNGEN`), `agreedRentEvidence` and `localRentEvidence` (`text[]`, 1–10 texts of 1–500 characters), optionally `forecast` (`POSITIVE`, `NEGATIVE`) with `forecastEvidence`. Rows of their own, never a blob.
+
+## Invariants
+
+- At most one `VALID` statement per PropertyReference and year (partial unique index); both tables carry the Realm (composite foreign keys).
+- Frozen once created: no period is added after the statement's transaction, none is changed or deleted; the statement's only change is `VALID` → `VOID` with `version + 1`; never deleted.
+- Periods inside the year, ordered, without overlap, positions contiguous (a deferred constraint trigger, serialised on the statement); the reduced-rent inputs exactly on `REDUCED_RENT`, the forecast only with its evidence.
+- Audited on the statement as `CREATED` and `VOIDED`. A statement created or voided after 31 December of its year raises `ATTRIBUTION_INPUT_CHANGED` there (a TaxYearAcknowledgement of kind `USE_STATEMENT_CREATED` or `USE_STATEMENT_VOIDED`, entity `UseStatement`, without items, §36A).
+- Creates no cash and changes no figure (ADR-006); the ratio, the tier and the share are derived on read.
+
+---
+
 # 37. TaxRuleVersion
 
 **Domain:** Taxation  

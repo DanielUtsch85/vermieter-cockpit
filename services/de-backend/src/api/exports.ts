@@ -15,6 +15,7 @@ import { toDto as propertyReferenceDto } from './property-references.js';
 import { logUnhandled } from './request-log.js';
 import { readRouteInput } from './route-input.js';
 import { toDto as depositDto } from './security-deposits.js';
+import { useStatementDto } from './use-statements.js';
 import { CSV_DIALECTS, CSV_ROWS, csvHead, csvRecords, type CsvDialect, type CsvRows } from './transaction-csv.js';
 import { checkDateRange, filterFields, listFilter } from './transaction-dto.js';
 import { membershipDto, wegDto } from './wegs.js';
@@ -103,6 +104,8 @@ export function propertyExportDto(doc: PropertyExport) {
       reason: d.reason,
       candidates: [...d.candidates],
     })),
+    // §58ZA (VC-X-134, Entscheidung des Projektinhabers, 2027-01-01): additively, the statement route's DTO.
+    useStatements: doc.useStatements.map(useStatementDto),
     parties: doc.parties.map(partyDto),
   };
 }

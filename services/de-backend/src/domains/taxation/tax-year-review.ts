@@ -8,6 +8,7 @@ import { OWNERSHIP_EXTENDED_FLAG } from './ownership-alignment-changes.js';
 import { OWNERSHIP_START_FLAG, ownershipStartIsOpen } from './ownership-start-changes.js';
 import { PARTIAL_SALE_FLAG, partialSaleIsOpen } from './share-reduction-changes.js';
 import { PROPOSED_BY_10_DAY_RULE, proposalIsOpen, yearProposalIsOpen } from './ten-day-proposal.js';
+import { OPEN_USE_FLAGS } from './tax-year-use.js';
 
 /**
  * The review of the tax-year view (api-design.md §58C "Review"): which flags are open, whether the year is final, and
@@ -56,6 +57,9 @@ const OPEN_YEAR_FLAGS = new Set([
   'LOAN_LETTING_ENDED_REVIEW',
   // VC-8-05: the AfA's year flags (the status's and §60's recording flags, one per asset); GWG_THRESHOLD_MAY_APPLY is informative.
   ...OPEN_AFA_YEAR_FLAGS,
+  // VC-X-134 (§58ZA rule 8): USE_STATUS_MISSING and USE_REDUCTION_NOT_APPLIED; USE_OWN_OR_FREE, USE_REDUCED_RENT and
+  // USE_VACANT are informative.
+  ...OPEN_USE_FLAGS,
 ]);
 
 /**

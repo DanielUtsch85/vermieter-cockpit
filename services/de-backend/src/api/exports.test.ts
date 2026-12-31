@@ -11,6 +11,8 @@ import {
   type TransactionFilter,
   type TransactionWithSplits,
 } from '../application/index.js';
+import type { UsePeriod, UseStatement } from '../application/index.js';
+import { Money, type BusinessDate } from '../shared/index.js';
 import { createApp } from './app.js';
 import { commandsWith } from './app.test-support.js';
 import { REALM, ACCOUNT, PROPERTY, transaction, admin } from './transactions.test-support.js';
@@ -267,6 +269,58 @@ describe('GET /api/v1/exports/transactions.csv', () => {
   });
 });
 
+/** §58ZA (VC-X-134, Entscheidung des Projektinhabers, 2027-01-01): a voided statement and the VALID one of 2027 (synthetic). */
+const period = (from: string, until: string, use: UsePeriod['use']): UsePeriod => ({
+  from: from as BusinessDate,
+  until: until as BusinessDate,
+  use,
+  agreedRent: null,
+  agreedRentEvidence: null,
+  localRent: null,
+  localRentBasis: null,
+  localRentEvidence: null,
+  forecast: null,
+  forecastEvidence: null,
+});
+const USE_STATEMENTS: UseStatement[] = [
+  {
+    id: '0000e5e5-0000-4000-8000-000000000011',
+    propertyReferenceId: PROPERTY,
+    year: 2027,
+    status: 'VOID',
+    periods: [period('2027-01-01', '2027-12-31', 'FULL_RENT')],
+    notes: null,
+    voidedAt: new Date('2028-01-10T09:00:00.000Z'),
+    voidReason: 'falsch erfasst (synthetisch)',
+    createdAt: new Date('2027-12-01T09:00:00.000Z'),
+    version: 2,
+  },
+  {
+    id: '0000e5e5-0000-4000-8000-000000000012',
+    propertyReferenceId: PROPERTY,
+    year: 2027,
+    status: 'VALID',
+    periods: [
+      period('2027-01-01', '2027-06-30', 'OWN_USE_OR_FREE'),
+      {
+        ...period('2027-07-01', '2027-12-31', 'REDUCED_RENT'),
+        agreedRent: Money.of('700.00', 'EUR'),
+        agreedRentEvidence: ['Mietvertrag (synthetisch)'],
+        localRent: Money.of('1200.00', 'EUR'),
+        localRentBasis: 'MIETSPIEGEL',
+        localRentEvidence: ['Mietspiegel 2027 (synthetisch)'],
+        forecast: 'POSITIVE',
+        forecastEvidence: ['Prognose (synthetisch)'],
+      },
+    ],
+    notes: 'Tochter (synthetisch)',
+    voidedAt: null,
+    voidReason: null,
+    createdAt: new Date('2028-01-10T09:01:00.000Z'),
+    version: 1,
+  },
+];
+
 describe('GET /api/v1/property-references/{id}/export.json', () => {
   const doc = {
     generatedAt: new Date('2026-11-06T12:00:00.000Z'),
@@ -290,6 +344,7 @@ describe('GET /api/v1/property-references/{id}/export.json', () => {
     wegMemberships: [],
     securityDeposits: [],
     securityDepositsNotAttributed: [{ securityDepositId: 'd-1', reason: 'SEVERAL_PROPERTY_REFERENCES' as const, candidates: [PROPERTY, 'q'] }],
+    useStatements: USE_STATEMENTS,
     parties: [],
   };
 
@@ -317,9 +372,75 @@ describe('GET /api/v1/property-references/{id}/export.json', () => {
       'wegMemberships',
       'securityDeposits',
       'securityDepositsNotAttributed',
+      'useStatements',
       'parties',
     ]);
     expect(body).toMatchObject({ exportFormat: 'vermieter-cockpit.property-export', exportFormatVersion: 1, generatedAt: '2026-11-06T12:00:00.000Z' });
+    // §58ZA (VC-X-134, decided 2027-01-01): the statements as the statement route answers them, `VOID` included; additive.
+    expect(body['useStatements']).toEqual([
+      {
+        statementId: '0000e5e5-0000-4000-8000-000000000011',
+        propertyReferenceId: PROPERTY,
+        year: 2027,
+        status: 'VOID',
+        periods: [
+          {
+            from: '2027-01-01',
+            until: '2027-12-31',
+            use: 'FULL_RENT',
+            agreedRent: null,
+            agreedRentEvidence: null,
+            localRent: null,
+            localRentBasis: null,
+            localRentEvidence: null,
+            forecast: null,
+            forecastEvidence: null,
+          },
+        ],
+        notes: null,
+        voidedAt: '2028-01-10T09:00:00.000Z',
+        voidReason: 'falsch erfasst (synthetisch)',
+        createdAt: '2027-12-01T09:00:00.000Z',
+        version: 2,
+      },
+      {
+        statementId: '0000e5e5-0000-4000-8000-000000000012',
+        propertyReferenceId: PROPERTY,
+        year: 2027,
+        status: 'VALID',
+        periods: [
+          {
+            from: '2027-01-01',
+            until: '2027-06-30',
+            use: 'OWN_USE_OR_FREE',
+            agreedRent: null,
+            agreedRentEvidence: null,
+            localRent: null,
+            localRentBasis: null,
+            localRentEvidence: null,
+            forecast: null,
+            forecastEvidence: null,
+          },
+          {
+            from: '2027-07-01',
+            until: '2027-12-31',
+            use: 'REDUCED_RENT',
+            agreedRent: { amount: '700.00', currency: 'EUR' },
+            agreedRentEvidence: ['Mietvertrag (synthetisch)'],
+            localRent: { amount: '1200.00', currency: 'EUR' },
+            localRentBasis: 'MIETSPIEGEL',
+            localRentEvidence: ['Mietspiegel 2027 (synthetisch)'],
+            forecast: 'POSITIVE',
+            forecastEvidence: ['Prognose (synthetisch)'],
+          },
+        ],
+        notes: 'Tochter (synthetisch)',
+        voidedAt: null,
+        voidReason: null,
+        createdAt: '2028-01-10T09:01:00.000Z',
+        version: 1,
+      },
+    ]);
     expect(seen).toEqual([PROPERTY]);
   });
 

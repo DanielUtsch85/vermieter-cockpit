@@ -8,7 +8,7 @@ import {
   DE_LAND_BUILDING_PLAUSIBILITY_V1,
   ruleVersionHash,
 } from '../../domains/depreciation/index.js';
-import { DE_82B_DISTRIBUTION_V1, DE_CASH_TIMING_V1, SHARE_REDUCTION_NOTE } from '../../domains/taxation/index.js';
+import { DE_82B_DISTRIBUTION_V1, DE_CASH_TIMING_V1, DE_REDUCED_RENT_V1, SHARE_REDUCTION_NOTE } from '../../domains/taxation/index.js';
 import { TAX_RULES } from '../../domains/tax-rules/index.js';
 import type { BusinessDate } from '../../shared/index.js';
 import { sha256Fingerprinter } from './sha256-fingerprinter.js';
@@ -209,6 +209,10 @@ const PINNED: readonly (readonly [string, number, string])[] = [
   // recomputes it). Its freeze point is the Phase-7 start-day entry (Entscheidung des Projektinhabers, 2026-12-28,
   // abends, point 2): until then a change updates this literal explicitly, in the same commit; after it, a change is `@2`.
   ['DE_82B_DISTRIBUTION', 1, '192268de82010e4742aebf5b5ecee5c7cd4aa6369cfbbbf5a49719b9b34dfe2f'],
+  // §58ZA rule 7 (VC-X-134 code PR 1; Entscheidung des Projektinhabers, 2026-12-31: „DE_REDUCED_RENT@1 mit
+  // released:false und Pin“): pinned from its first commit, `released: false`. The release (code PR 3) is the only
+  // change in place this literal takes, explicitly, in the same commit; any other change is `@2`.
+  ['DE_REDUCED_RENT', 1, 'bc7be2a9e7e8ea65804b7564d1aa396b1986beb7f70e8b3e000e35c0d13feed5'],
 ];
 
 const ADDITION_NOTE =
@@ -753,5 +757,34 @@ describe('the frozen rule versions (§60)', () => {
     for (const p of [{ costs: 'ALL_BY_QUOTA' }, { toVerify: 'ADVISOR_ANSWER' }]) {
       expect(hash(changed(p))).not.toBe(hash(v));
     }
+  });
+
+  it('counter-checks on a copy of the reduced-rent rule (§58ZA rule 7, VC-X-134): each parameter, the title, legal basis, start and source move the hash; effectiveTo does not', () => {
+    const v = DE_REDUCED_RENT_V1;
+    const hash = (rule: typeof v) => ruleVersionHash(rule, sha256Fingerprinter);
+    expect(v.parameters).toEqual({
+      partialBelow: { numerator: 1, denominator: 2 },
+      fullFrom: { numerator: 66, denominator: 100 },
+      comparedRent: 'WARM',
+      forecast: 'USER_STATEMENT',
+      released: false,
+    });
+    expect(v.effectiveFrom).toBe('2021-01-01');
+    expect(v.effectiveTo).toBeNull();
+    const changed = (patch: Record<string, unknown>) => ({ ...v, parameters: { ...v.parameters, ...patch } }) as unknown as typeof v;
+    for (const patch of [
+      { partialBelow: { numerator: 49, denominator: 100 } },
+      { fullFrom: { numerator: 2, denominator: 3 } },
+      { comparedRent: 'COLD' },
+      { forecast: 'ALWAYS' },
+      { released: true },
+    ]) {
+      expect(hash(changed(patch))).not.toBe(hash(v));
+    }
+    expect(hash({ ...v, title: `${v.title} ` })).not.toBe(hash(v));
+    expect(hash({ ...v, legalBasis: '§ 21 Abs. 2 EStG' })).not.toBe(hash(v));
+    expect(hash({ ...v, effectiveFrom: '2022-01-01' as BusinessDate })).not.toBe(hash(v));
+    expect(hash({ ...v, source: `${v.source} ` })).not.toBe(hash(v));
+    expect(hash({ ...v, effectiveTo: '2040-01-01' as BusinessDate })).toBe(hash(v));
   });
 });

@@ -4,8 +4,9 @@ import { closingChanges, reconciliationChanges, termsChanges, type LoanTermsHist
 import { depositClosingChanges, type DepositClosingHistory } from './attribution-reopen.js';
 import { movedItems, recordedAfter, type ChangeItem, type ChangeKind, type InconsistentHistory, type RawChange } from './attribution-rule.js';
 import { attributeTaxYear, rentTiming } from './cash-timing.js';
+import { useStatementChanges, type UseStatementRecord } from './use-statement-changes.js';
 
-export { CHANGE_KINDS, movedItems, recordedAfter } from './attribution-rule.js';
+export { CHANGE_KINDS, USE_STATEMENT_CHANGE_KINDS, movedItems, recordedAfter } from './attribution-rule.js';
 export type { ChangeEntityType, ChangeItem, ChangeKind, InconsistentHistory, RawChange } from './attribution-rule.js';
 
 /**
@@ -63,6 +64,8 @@ export interface AttributionInput {
   readonly loans?: readonly LoanTermsHistory[];
   /** §58I Part 1: the deposits attributed to P now with a `CLOSED` record, with their records; absent: none. */
   readonly deposits?: readonly DepositClosingHistory[];
+  /** §58ZA (decided question 11): the AuditRecords of the PropertyReference's use statements of the year; absent: none. */
+  readonly useStatements?: readonly UseStatementRecord[];
 }
 
 export interface AttributionChange extends RawChange {
@@ -211,7 +214,9 @@ export function attributionChanges(
   const closings = closingChanges(input.loans ?? [], year, registry, context.propertyReferenceId);
   // §58I Part 1: a deposit reopened or closed after the year's end.
   const deposits = depositClosingChanges(input.deposits ?? [], year);
-  const raw = [...rent.changes, ...reconciliations.changes, ...terms.changes, ...closings.changes, ...deposits.changes].sort((a, b) =>
+  // §58ZA: a use statement created or voided after the year's end.
+  const uses = useStatementChanges(input.useStatements ?? [], year);
+  const raw = [...rent.changes, ...reconciliations.changes, ...terms.changes, ...closings.changes, ...deposits.changes, ...uses].sort((a, b) =>
     a.amendedAt.getTime() !== b.amendedAt.getTime() ? a.amendedAt.getTime() - b.amendedAt.getTime() : a.auditRecordId < b.auditRecordId ? -1 : 1,
   );
   return {

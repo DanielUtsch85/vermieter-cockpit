@@ -1368,6 +1368,12 @@ If a future multi-asset hierarchy is required, it should be designed explicitly 
 
 ---
 
+# 93A. Use Statement (Nutzungsangabe)
+
+The user's statement of how a PropertyReference was used in one tax year (§ 21 Abs. 2 EStG; api/taxation.md §58ZA, VC-X-134): 1–12 periods inside the year, each `FULL_RENT` („voll vermietet“), `REDUCED_RENT` („verbilligt“, with the agreed and the local warm rent and their evidence), `OWN_USE_OR_FREE` („selbstgenutzt / unentgeltlich überlassen“) or `VACANT` („leer stehend“). It is per PropertyReference, not per unit (§93). DE never derives it; without one for every owned day the tax year is not final. Its **ratio** (Entgeltverhältnis) is agreed rent / local rent as an exact fraction.
+
+---
+
 # 94. Utility Settlement
 
 A periodic operating-cost settlement between landlord and Tenant.

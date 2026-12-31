@@ -97,7 +97,8 @@ const TENANT = '6512f0c2a1b2c3d4e5f60a61';
  * §58V amendment of 2026-12-22, rule 7 (VC-X-115), tested in `api/loans.test.ts` and `loan-letting-ended-review.e2e.test.ts`;
  * §59J amendment of 2026-12-27 (VC-X-147), the purchase-part confirmations, tested in
  * `api/purchase-part-confirmations.test.ts`; the §59I amendment of 2026-12-29 (VC-X-155), the entry sheet, tested in
- * `api/depreciation-entry-sheet.test.ts`. In inventory order.
+ * `api/depreciation-entry-sheet.test.ts`; §58ZA (VC-X-134), the use statements, tested in `api/use-statements.test.ts`. In
+ * inventory order.
  */
 const ADDED_SINCE_RECORD = [
   '/api/v1/acquisitions/:acquisitionId/purchase-part-confirmations',
@@ -108,6 +109,7 @@ const ADDED_SINCE_RECORD = [
   '/api/v1/mre-properties/:mrePropertyId',
   '/api/v1/mre-rent-notices/sending',
   '/api/v1/mre-tenants/:mreTenantId/lease',
+  '/api/v1/property-references/:propertyReferenceId/use-statements',
   '/api/v1/rent-reconciliations/months/:month',
   '/api/v1/rent-reconciliations/tenants',
   '/api/v1/rent-reconciliations/tenants/:mreTenantId/history',
@@ -119,7 +121,9 @@ const EXEMPT_BODY = ['/api/v1/imports/bank-transactions'];
  * (VC-X-100), tested in `mre-rent-notice-send.e2e.test.ts`; §37.13's lease amend (VC-X-103) and drift check, tested
  * in `api/mre-tenant-lease.test.ts`; §37.15's acknowledgement of a returned rent (VC-X-137), tested in
  * `api/body-fields.test.ts` and `rent-chargeback.e2e.test.ts`; the §59J amendment's confirm and withdraw (VC-X-147),
- * tested in `api/purchase-part-confirmations.test.ts` and `infrastructure/postgres/purchase-part-confirmation.test.ts`.
+ * tested in `api/purchase-part-confirmations.test.ts` and `infrastructure/postgres/purchase-part-confirmation.test.ts`;
+ * §58ZA's create and void of a use statement (VC-X-134), tested in `api/use-statements.test.ts` and
+ * `use-statement-repository.test.ts`.
  */
 const ADDED_COMMANDS_SINCE_RECORD = [
   '/api/v1/acquisitions/:acquisitionId/purchase-part-confirmations',
@@ -128,7 +132,9 @@ const ADDED_COMMANDS_SINCE_RECORD = [
   '/api/v1/mre-rent-notices/send',
   '/api/v1/mre-tenants/:mreTenantId/lease/amend',
   '/api/v1/mre-tenants/:mreTenantId/lease/drift-checked',
+  '/api/v1/property-references/:propertyReferenceId/use-statements',
   '/api/v1/rent-reconciliations/:reconciliationId/acknowledge-return',
+  '/api/v1/use-statements/:statementId/void',
 ];
 const EXEMPT_QUERY = ['/health/live', '/health/ready'];
 
