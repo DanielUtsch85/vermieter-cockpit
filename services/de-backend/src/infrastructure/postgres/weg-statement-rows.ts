@@ -1,4 +1,4 @@
-import { sql, type Transaction } from 'kysely';
+import { sql, type Transaction, type Selection } from 'kysely';
 import {
   normalizeQuantity,
   type AnnualStatement,
@@ -69,51 +69,11 @@ export const LINE_COLUMNS = [
   'classification_source',
 ] as const;
 
-export interface StatementRow {
-  id: string;
-  mre_realm_id: string;
-  membership_id: string;
-  financial_year: number;
-  period_from: string;
-  period_until: string;
-  document_date: string | null;
-  resolution_date: string | null;
-  due_date: string | null;
-  supersedes_id: string | null;
-  superseded_by_id: string | null;
-  recoverable_subtotal: string;
-  non_recoverable_subtotal: string;
-  total_costs: string;
-  hausgeld_requested: string;
-  hausgeld_paid: string;
-  reserve_requested: string | null;
-  reserve_paid: string | null;
-  settlement_peak: string;
-  settlement_result: string | null;
-  reserve: unknown;
-  status: string;
-  confirmed_at: Date | null;
-  voided_at: Date | null;
-  void_reason: string | null;
-  source_references: string[];
-  notes: string | null;
-  created_at: Date;
-  version: number;
-}
+/** The row as `COLUMNS` reads it; derived from the list, so the two cannot drift apart (#629, VC-X-145). */
+export type StatementRow = Selection<Database, 'weg_annual_statement', (typeof COLUMNS)[number]>;
 
-export interface LineRow {
-  statement_id: string;
-  position: number;
-  account: string;
-  cost_group: string;
-  allocation_key: string;
-  allocation_total: string | null;
-  allocation_share: string | null;
-  total_amount: string;
-  unit_share: string;
-  classification: string;
-  classification_source: string;
-}
+/** The row as `LINE_COLUMNS` reads it; derived from the list, so the two cannot drift apart (#629, VC-X-145). */
+export type LineRow = Selection<Database, 'weg_statement_cost_line', (typeof LINE_COLUMNS)[number]>;
 
 type MoneyJson = { amount: string; currency: string } | null;
 
