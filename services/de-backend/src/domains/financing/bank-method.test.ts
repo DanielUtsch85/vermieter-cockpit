@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Money, type BusinessDate } from '../../shared/index.js';
-import { scheduleOf, type LoanTermsId, type SchedulePeriod } from './terms.js';
+import { periodInterest, scheduleOf, type LoanTermsId, type SchedulePeriod } from './terms.js';
 
 /**
  * The interest method of the Loan schedule (§41.4, §58O rule 4) against the way a bank's repayment plan computes
@@ -64,8 +64,17 @@ describe('the bank method: 30/360, rounded to the cent every month (#93)', () =>
     expect(feb?.interest).toBe(86_308n); // 248,368.75 × 4.170 % ÷ 12 = 863.0814…
   });
 
-  it('half a cent rounds up, every month on its own (month 4: 851.685 → 851.69, not 851.68)', () => {
+  it('rounded to the cent every month on its own (month 4: 851.6850395 → 851.69)', () => {
     expect(plan()[3]?.interest).toBe(85_169n);
+  });
+
+  it('exactly half a cent rounds up (kaufmännisch), never down or to even', () => {
+    // 600.00 × 4.170 % ÷ 12 = 2.085 exactly; half down and half to even would give 2.08.
+    expect(periodInterest(60_000n, 4170n, 1)).toBe(209n);
+    // 1,400.00 × 4.170 % ÷ 12 = 4.865 exactly; half down would give 4.86, half to even 4.86.
+    expect(periodInterest(140_000n, 4170n, 1)).toBe(487n);
+    // 100.00 × 4.170 % ÷ 12 = 0.3475: the next cent, 0.35, whatever the method for halves.
+    expect(periodInterest(10_000n, 4170n, 1)).toBe(35n);
   });
 
   it("a year's interest and principal are the sums of its months", () => {
