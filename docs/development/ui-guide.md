@@ -108,13 +108,13 @@ Grundlage:
 | WEG anlegen | WEG | „WEG anlegen“ (`…/weg/neu`) |
 | Wirtschaftsplan anlegen (über WEG) | WEG | die Liste der WEGs (`…/weg`): ein Wirtschaftsplan gehört zu einer Mitgliedschaft einer WEG und entsteht dort mit „Wirtschaftsplan erfassen“ |
 | Erwerb anlegen | Erwerbe | „Erwerb anlegen“ (`…/erwerbe/neu`) |
-| Einstufung anlegen (über Steuerjahr) | Steuern | die Auswahl von Objekt und Jahr (`…/steuern`): ein Posten wird in seiner Steuerjahressicht eingeordnet („Neu einordnen“, §6.13) |
+| Ausgabe einordnen (über Steuerjahr) | Steuern | die Auswahl von Objekt und Jahr (`…/steuern`): ein Posten wird in seiner Steuerjahressicht eingeordnet („Neu einordnen“, §6.13) |
 
 Darunter der Hinweis: „Mieter, Objekte und Wohnungen pflegen Sie in MRE.“
 
 Ein Eintrag erscheint nur, wenn sein Bereich in der Navigation steht (§3.1, dieselbe Prüfung wie das Menü); sonst fehlt er, er wird nie ausgegraut. Heute stehen alle fünf Bereiche der Einträge in der Navigation, also erscheinen alle sieben Einträge.
 
-**Texte zur Entscheidung des Projektinhabers (Vorschlag, offen):** Die Linktexte „Darlehen anlegen“, „Kaution anlegen“, „WEG anlegen“ und „Erwerb anlegen“ sind die vorhandenen Aktionen der Bereiche, „Person anlegen (über Darlehen)“ ist der entschiedene Ankertext. Nicht wörtlich aus der Entscheidung und daher vorgeschlagen: „Wirtschaftsplan anlegen (über WEG)“ und „Einstufung anlegen (über Steuerjahr)“ (nach dem Muster des Ankertexts für „Person“; im Bereich heißen die Aktionen „Wirtschaftsplan erfassen“ und „Neu einordnen“), der Zusatz „Bank, Verwalter, Darlehensnehmer“ unter „Person“ (aus der Klammer der Entscheidung) und die Angabe des Bereichs unter jedem Link („Finanzierung“, „Kautionen“, „WEG“, „Erwerbe“, „Steuern“, die Namen der Navigation).
+**Texte entschieden (Entscheidung des Projektinhabers, 2027-01-01):** Die Linktexte „Darlehen anlegen“, „Kaution anlegen“, „WEG anlegen“ und „Erwerb anlegen“ sind die vorhandenen Aktionen der Bereiche, „Person anlegen (über Darlehen)“ ist der entschiedene Ankertext. „Wirtschaftsplan anlegen (über WEG)“: Go. Für die Einstufung: „Ausgabe einordnen (über Steuerjahr)“, passend zum Verb der Fläche („Neu einordnen“); „Einstufung anlegen“ entfällt. Der Zusatz „Bank, Verwalter, Darlehensnehmer“ unter „Person“ und die Angabe des Bereichs unter jedem Link („Finanzierung“, „Kautionen“, „WEG“, „Erwerbe“, „Steuern“, die Namen der Navigation): Go.
 
 #### Decided under standing authorization (nach Vollmacht des Projektinhabers, AGENTS.md §33A, 2027-01-01)
 
@@ -724,7 +724,7 @@ Regel: Eine Liste, die ohne Filter leer ist, sagt „Noch kein(e) ‹Ding›.“
 | Mieter (aus MRE) | „Noch kein Mieter. Mieter pflegen Sie in MRE.“ | — |
 | Objekte (aus MRE) | „Noch kein Objekt. Objekte pflegen Sie in MRE.“ | — |
 
-**Texte zur Entscheidung des Projektinhabers (Vorschlag, offen):** Wörtlich aus der Entscheidung sind „Noch keine WEG.“ mit „WEG anlegen“ und „Noch kein Darlehen.“ mit „Darlehen anlegen“; „Noch keine Kaution.“ und „Noch kein Erwerb.“ folgen dem Muster („entsprechend“). Abweichend und daher vorgeschlagen: „Noch kein Wirtschaftsplan für diese Mitgliedschaft.“ (der Zusatz, weil der Reiter die Pläne einer gewählten Mitgliedschaft zeigt, andere können Pläne haben) mit dem vorhandenen Knopf „Wirtschaftsplan erfassen“ statt „Wirtschaftsplan anlegen“; „Noch kein Mieter. Mieter pflegen Sie in MRE.“ und „Noch kein Objekt. Objekte pflegen Sie in MRE.“ (die Entscheidung sagt nur, dass sie MRE nennen).
+**Texte entschieden (Entscheidung des Projektinhabers, 2027-01-01):** Wörtlich aus der Entscheidung sind „Noch keine WEG.“ mit „WEG anlegen“ und „Noch kein Darlehen.“ mit „Darlehen anlegen“; „Noch keine Kaution.“ und „Noch kein Erwerb.“ folgen dem Muster („entsprechend“), „Noch keine Kaution.“: Go. „Noch kein Wirtschaftsplan für diese Mitgliedschaft.“ mit dem vorhandenen Knopf „Wirtschaftsplan erfassen“: Go. „Noch kein Mieter. Mieter pflegen Sie in MRE.“ und „Noch kein Objekt. Objekte pflegen Sie in MRE.“: Go. Die unten genannten unveränderten Listen: einverstanden.
 
 Nicht geändert, weil der Text schon nennt, was fehlt, und das Anlegen in derselben Ansicht direkt darunter steht: die Mitgliedschaften, Jahresabrechnungen und Sonderumlagen einer WEG, Konditionen und Bankbestätigungen eines Darlehens, die Importe (Formular darüber), der Abgleich („Vorschläge ermitteln“ auf der Seite) und „Objekte verknüpfen“ (nennt MicroRealEstate). Die Buchungen haben im Cockpit kein Anlegen; ihr Leertext nennt Bankimport und manuelle Erfassung.
 

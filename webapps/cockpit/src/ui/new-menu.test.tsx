@@ -35,7 +35,7 @@ describe('the menu „Neu“', () => {
       ['WEG anlegen', `${base}/weg/neu`, 'WEG'],
       ['Wirtschaftsplan anlegen (über WEG)', `${base}/weg`, 'WEG'],
       ['Erwerb anlegen', `${base}/erwerbe/neu`, 'Erwerbe'],
-      ['Einstufung anlegen (über Steuerjahr)', `${base}/steuern`, 'Steuern'],
+      ['Ausgabe einordnen (über Steuerjahr)', `${base}/steuern`, 'Steuern'],
     ]);
   });
 
@@ -60,7 +60,7 @@ describe('the menu „Neu“', () => {
     const texts = within(list)
       .getAllByRole('link')
       .map((link) => link.textContent);
-    expect(texts).toEqual(['Darlehen anlegen', 'Person anlegen (über Darlehen)', 'Kaution anlegen', 'Erwerb anlegen', 'Einstufung anlegen (über Steuerjahr)']);
+    expect(texts).toEqual(['Darlehen anlegen', 'Person anlegen (über Darlehen)', 'Kaution anlegen', 'Erwerb anlegen', 'Ausgabe einordnen (über Steuerjahr)']);
     expect(list.querySelector('[aria-disabled], [disabled]')).toBeNull();
     expect(newMenuEntries(REALM, []).length).toBe(0);
     // Today every area is in the navigation, so every entry is shown.

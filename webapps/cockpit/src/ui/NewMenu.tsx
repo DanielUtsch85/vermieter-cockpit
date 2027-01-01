@@ -25,7 +25,7 @@ const areaOf = (id: AreaId): Area => {
  * The entries of „Neu“ (ui-guide.md §3.4; Entscheidung des Projektinhabers, 2027-01-01, point 1, VC-X-166), in the
  * decision's order, each linked to the create page that exists. Where a create needs a context, the entry links to
  * the place where it starts: „Person“ to „Darlehen anlegen“ (its „Person anlegen“) until the person page (VC-X-167),
- * „Wirtschaftsplan“ to the WEGs (a plan belongs to a membership of a WEG), „Einstufung“ to „Steuern“ (an item is
+ * „Wirtschaftsplan“ to the WEGs (a plan belongs to a membership of a WEG), „Ausgabe einordnen“ to „Steuern“ (an item is
  * classified in its tax-year view). An entry of an area that is not in the navigation is left out, never greyed out:
  * the same test as the menu (`MENU_AREAS`, ui-guide.md §3.1).
  */
@@ -37,7 +37,7 @@ export function newMenuEntries(realmId: string, menuAreas: readonly Area[] = MEN
     { text: 'WEG anlegen', area: areaOf('weg'), href: newWegPath(realmId) },
     { text: 'Wirtschaftsplan anlegen (über WEG)', area: areaOf('weg'), href: areaPath(realmId, areaOf('weg')) },
     { text: 'Erwerb anlegen', area: areaOf('erwerbe'), href: newAcquisitionPath(realmId) },
-    { text: 'Einstufung anlegen (über Steuerjahr)', area: areaOf('steuern'), href: areaPath(realmId, areaOf('steuern')) },
+    { text: 'Ausgabe einordnen (über Steuerjahr)', area: areaOf('steuern'), href: areaPath(realmId, areaOf('steuern')) },
   ];
   const shown = new Set(menuAreas.map((area) => area.id));
   return entries.filter((entry) => shown.has(entry.area.id));
