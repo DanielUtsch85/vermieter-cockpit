@@ -2883,6 +2883,162 @@ A rule over existing data is not a field error: a share that would raise a day's
 
 ---
 
+# 90A. One Field Code for a Value Outside a Fixed List (VC-X-117, decided: no migration)
+
+**Status:** decided (Entscheidung des Projektinhabers, 2027-01-01, below: questions 1–7 as proposed). Written on the owner's order of 2027-01-01 („VC-X-117: Spec-PR mit Fragen (Änderung von Antworten), danach bereichsweise Code nach der Spec.“). The code PR follows: one backend PR for every area (question 2).
+
+**What it amends.**
+- §90 (Validation Error Detail): it names the field code of a value outside a field's fixed list of values.
+- `api/financing.md` §58V amendment, rule 3 and "As implemented (VC-X-115)" 2: `lettingEnd` stops being the only field with `INVALID_ENUM`.
+- The statements that an enum value answers `INVALID_FORMAT`: §58S ("Error codes and the api inventory"), §58W (the empty value and `?reviewable=TRUE`), `api/depreciation.md` (`depreciationMethod`, `role`), `api/ledger.md` (`rentAllocation`, the imports' `status`), `api/rent-reconciliation.md` (the MRE property's `type`), `api/taxation.md` (`kind`). The code PR changes each of these lines where the rule reaches it.
+
+**Unchanged guarantees.**
+- Status `400 VALIDATION_ERROR` and the envelope of §90. Only `details.fields[].code` changes, and only for a value outside a fixed list.
+- `REQUIRED` for a missing field, and `INVALID_FORMAT` for a value of another type (a number where a text is expected). An unknown key and a repeated query key also stay `INVALID_FORMAT` (§58W, §58X: „kein neuer Code“).
+- A route's own codes stay: `NOT_ALLOWED` for a known but refused value, `NOT_ALLOWED_FOR_SET`, `NOT_ALLOWED_FOR_CHANGE`, `INVALID_TERM`, `UNKNOWN_CATEGORY`, `OUT_OF_RANGE` for `paymentIntervalMonths`, and the order in which fields are reported.
+- No status, no 2xx answer, no route, no stored data and no rule version change. There is no migration.
+
+### The decided basis (verbatim)
+
+> „VC-X-117: Spec-PR mit Fragen (Änderung von Antworten), danach bereichsweise Code nach der Spec.“ (Entscheidung des Projektinhabers, 2027-01-01; his header said 2027-01-02)
+
+Earlier: the item is „planned, no hurry“ (Entscheidung des Projektinhabers, 2026-12-22). The way is #623 step 2 (Anweisung des Projektinhabers, 2026-12-26, C1: „#623 Schritt 2 wird der Weg für VC-X-117: Codelisten je Bereich als Typ über client-contract.ts, bereichsweise bei ohnehin anstehender Arbeit.“).
+
+### As the code stands (main `91f6470a`)
+
+1. **One place decides the code.** `services/de-backend/src/api/validation.ts`:
+   - `ISSUE_CODES` (the error map of `parse`) makes any present but wrong value `INVALID_FORMAT`, an unknown `z.enum` value included. A missing value is `REQUIRED`.
+   - `codeOf` passes a `custom` issue's own `params.code` through; that is the only way another code gets out.
+   - `bodyErrors`, `fieldErrors` and `readQuery` all use it.
+2. **The one exception:** `api/loan-allocations.ts` (`lettingEnd` on `POST /loans/:loanId/allocations`). A hand-written check answers `INVALID_ENUM` for another text and `INVALID_FORMAT` for another type (§58V amendment, rule 3).
+3. **Fields with a fixed list.**
+   - In bodies, about 50 fields in 24 route files are checked through `z.enum` and answer `INVALID_FORMAT` centrally. Examples: `accountType`, `direction`, `taxCategory`, `reviewState`, `reason`, `purpose`, the WEG groups, the use statements' `use`.
+   - Eight hand-written checks set `INVALID_FORMAT` themselves, so a change of the central map does not reach them:
+     - `acquisition-cost-classifications.ts` `reviewState`;
+     - `depreciation-asset-dto.ts`: `reviewStateOf`, `assetType`, `items.<i>.sourceType`, `items.<i>.role`;
+     - the comma lists of `transaction-dto.ts` (`anyOf`, also used by `GET /imports`), `tax-statements.ts` and `depreciation-schedule-versions.ts`.
+   - String literals answer `INVALID_FORMAT` even when missing: `provenance` `MANUAL`, `system` `MRE`, `entityType` `tenant`, `externalSystem` `MRE`.
+4. **Query parameters with a fixed list.**
+   - Single values, for example `status` on `GET /loans`, and `rows` and `dialect` of the CSV export.
+   - Comma lists: 26 pairs of route and parameter, pinned in `query-parameters-rules.test.ts` for `param=NOPE` and `param=`.
+   - The flags `true`/`false`: `counting`, `perProperty`, `checkMre`, `reviewable`, `current`.
+   - All of them answer `INVALID_FORMAT` today.
+5. **Numeric set:** `paymentIntervalMonths` (1, 3, 6, 12) is `OUT_OF_RANGE` for another integer. It stays out of this rule.
+6. **Known but refused states** answer differently by area:
+   - `NOT_ALLOWED`: the cost classifications' and the depreciation asset's `SUGGESTED`;
+   - `INVALID_FORMAT`: `SUGGESTED` in `land-building-allocations.ts`, `UNREVIEWED` in `construction-period-interest.ts`, and `SUGGESTED` and `ADVISOR_CONFIRMED` in `tax-classifications.ts`.
+7. **Cockpit.**
+   - `webapps/cockpit/src/ui/error-text.ts` `FIELD_CODE_TEXTS` already has both texts: `INVALID_FORMAT` „ungültig oder nicht vorgesehen“ and `INVALID_ENUM` „kein vorgesehener Wert“. The table is a plain `Record<string, string>`, not bound to a backend list.
+   - `api/client-contract.ts` exports the reason codes of the area „Erwerbe“ (#691) but no union of field codes.
+   - The cockpit sends only values from its own lists, so a user sees either code only through a defect.
+8. **Pinned answers.** The goldens pin these answers byte for byte:
+   - `error-answers-unchanged.test.ts` (`before-vc-x-65.json`: 164 × `INVALID_FORMAT` among its first and last answers, and the hashes of 91 bodies and 80 GETs; its walk sends upper-case candidates to every enum field);
+   - `express-behaviour-unchanged.test.ts`;
+   - `query-parameters-unchanged.e2e.test.ts`;
+   - `body-fields-unchanged.e2e.test.ts`.
+
+   About 60 unit and e2e cases assert `INVALID_FORMAT` for an unknown value.
+
+### The rule (proposal)
+
+1. **A text outside a field's fixed list of texts is `INVALID_ENUM`.** This holds in a body, in a query parameter and in the metadata of a multipart body, for every `z.enum` and every hand-written check of a fixed list of texts (item 3 above). It is decided centrally in `ISSUE_CODES`: an `invalid_value` issue of a `z.enum` whose input is a string is `INVALID_ENUM`. The eight hand-written checks set `INVALID_ENUM` in place of `INVALID_FORMAT` for the same case.
+2. **Comma lists** (question 3): one text of the list outside the fixed list makes the parameter `INVALID_ENUM`, named by the parameter as today.
+3. **What stays `INVALID_FORMAT`:**
+   - a value of another type (the `lettingEnd` precedent);
+   - a missing string literal (question 4);
+   - an unknown key, a repeated key, and `?status[]=`;
+   - the flags `true`/`false` (question 4).
+4. **What stays as it is:** `REQUIRED`, `NOT_ALLOWED` and every other route code of "Unchanged guarantees". A known but refused state keeps today's code per area (question 5).
+5. **Client contract** (question 6): `api/client-contract.ts` exports `FieldErrorCode`, the union of the §90 field codes the backend sends. The cockpit types `FIELD_CODE_TEXTS` with it, so a code without a text, or a text without a code, fails the typecheck (#623 step 2).
+
+### Edge cases (proposal)
+
+1. **Empty text** (`"reason": ""` in a body, `status=` in a query) is a text outside the list, so it is `INVALID_ENUM` (question 3).
+2. **Case:** `"inflow"` for `INFLOW` is outside the list, so it is `INVALID_ENUM`. No value is folded to upper case.
+3. **Several wrong fields** are each reported with their own code, in today's order.
+4. **A nullable enum** (`treatment`): `null` stays allowed where it is today; another text is `INVALID_ENUM`.
+5. **An array of enums** (`specialDepreciation`): the wrong element is named by its path, as today, with `INVALID_ENUM`.
+6. **A default** (`basis` `MANUAL`, `reviewState` of the tax classifications): a missing value still takes the default; a wrong text is `INVALID_ENUM`.
+7. **`paymentIntervalMonths`** stays `OUT_OF_RANGE` for another integer and `INVALID_FORMAT` for a non-integer.
+
+### Effect on existing clients and tests
+
+- **Clients:** the cockpit shows „kein vorgesehener Wert“ in place of „ungültig oder nicht vorgesehen“ for such a value. Both texts exist; the cockpit itself never sends such a value. No other client is known.
+- **Tests:**
+  - about 60 unit and e2e assertions change `INVALID_FORMAT` to `INVALID_ENUM` for the case of rule 1;
+  - `validation-codes.test.ts` pins the new map (a text outside the list, another type, a missing literal);
+  - `query-parameters-rules.test.ts` asserts `INVALID_ENUM` for `param=NOPE` and `param=`.
+- **Goldens:** the four goldens of "As the code stands" 8 are re-recorded only for the entries whose code changes. The header of each gets a line naming VC-X-117 and the count of changed entries, as VC-X-147 did. A test checks that every changed entry differs only in `INVALID_FORMAT` → `INVALID_ENUM` (question 7).
+
+### Tests the implementation needs
+
+1. `validation-codes.test.ts`:
+   - `kind: 'C'` is `INVALID_ENUM`;
+   - `kind: 5` is `INVALID_FORMAT`;
+   - a missing `kind` is `REQUIRED`;
+   - a missing literal is `INVALID_FORMAT`;
+   - a wrong string literal is `INVALID_ENUM` (question 4).
+2. Each of the eight hand-written checks: a text outside the list is `INVALID_ENUM`; a known but refused value keeps its code.
+3. One query parameter per form (single value, comma list, hand-written comma list): `NOPE` and the empty value are `INVALID_ENUM`, a repeated key is `INVALID_FORMAT`.
+4. `lettingEnd` unchanged: `INVALID_ENUM` and `INVALID_FORMAT` as in `loan-letting-end.e2e.test.ts`.
+5. The golden check of question 7: apart from the changed code, every answer is byte for byte unchanged.
+6. Cockpit: `FIELD_CODE_TEXTS` typed with `FieldErrorCode` (question 6); a missing text fails the typecheck.
+7. The whole `yarn test` with the database; `api:inventory:check` unchanged.
+
+### Mutations (each alone must turn a test red)
+
+1. The central map without the `typeof input === 'string'` condition (another type becomes `INVALID_ENUM`).
+2. One of the eight hand-written checks left on `INVALID_FORMAT`.
+3. The comma lists of `readQuery` left on `INVALID_FORMAT`.
+4. `INVALID_ENUM` removed from `FieldErrorCode` (the cockpit's text stays without a code).
+5. A golden entry re-recorded with a second difference besides the code.
+
+### Migration
+
+None.
+
+### Release note
+
+`CHANGELOG.md` under „Changed“: „Ein Wert außerhalb der festen Werteliste eines Feldes wird jetzt einheitlich mit `INVALID_ENUM` abgelehnt (bisher `INVALID_FORMAT`, außer bei `lettingEnd`).“
+
+### Open questions
+
+1. **Direction.**
+   - **Proposal:** every field answers `INVALID_ENUM` (rule 1). The code says more than „ungültig“, the cockpit already has its text, and §58V named it on purpose.
+   - **Alternative:** `lettingEnd` goes back to `INVALID_FORMAT`, and nothing else changes. This is one answer instead of about 60, but the client learns less.
+2. **Rollout.**
+   - **Proposal:** one code PR changes the backend's answers for every area at once. The map is central, and a per-area switch in `ISSUE_CODES` would be a transition state of its own. The typed code lists of #623 step 2 then follow area by area, as work is due there anyway (question 6).
+   - **Alternative:** area by area, as the order „bereichsweise“ reads literally. Each area's `z.enum` is replaced by a helper `enumOf(…)` that sets `INVALID_ENUM`, and an area not yet switched answers `INVALID_FORMAT` until its PR. This gives more PRs and different answers between areas for a while.
+3. **Empty value and comma lists.**
+   - **Proposal:** an empty text (`status=`, `""`) and a wrong element of a comma list are `INVALID_ENUM` (rule 2, edge case 1).
+   - **Alternative:** the empty value stays `INVALID_FORMAT` as a malformed parameter. This needs one more branch in `readQuery` and in the body check.
+4. **Literals and flags.**
+   - **Proposal:** a wrong string literal (`provenance: "BANK_CSV"`, `system: "X"`) counts as a one-value list and is `INVALID_ENUM`, while a missing one stays `INVALID_FORMAT` as today. The flags `true`/`false` stay `INVALID_FORMAT`: they are yes/no values, not a list of meanings.
+   - **Alternative:** literals stay `INVALID_FORMAT` too (fewer changed answers), or the flags also become `INVALID_ENUM`.
+5. **Known but refused states** (`SUGGESTED` and others, "As the code stands" 6).
+   - **Proposal:** out of this item. They keep today's code per area, and the difference is recorded here as a known inconsistency. A separate item needs a new backlog number (the owner's call).
+   - **Alternative:** in this PR, every known but refused state becomes `NOT_ALLOWED`, which changes further answers in three areas.
+6. **A union of field codes.**
+   - **Proposal:** `FieldErrorCode` in `client-contract.ts`, with `FIELD_CODE_TEXTS` typed by it, in the same code PR. It is one list across the areas, since §90's field codes are not per area.
+   - **Alternative:** per-area lists as #623 step 2 names them. A field code belongs to no area, so the list would repeat in each.
+7. **Goldens.**
+   - **Proposal:** re-record only the changed entries, with a test that they differ in nothing but the code.
+   - **Alternative:** re-record the four goldens whole. This is simpler, but a second difference would go unseen.
+
+### Decided (Entscheidung des Projektinhabers, 2027-01-01)
+
+> „Fragen 1–7 wie in meiner Entscheidung vom 01.01. (alle wie vorgeschlagen; zu 5 Backlog-Zeile P3 für NOT_ALLOWED). Mergen.“
+
+1. As proposed: every field answers `INVALID_ENUM` for a text outside its fixed list (rule 1).
+2. As proposed: one code PR changes the backend's answers for every area at once.
+3. As proposed: an empty text and a wrong element of a comma list are `INVALID_ENUM`.
+4. As proposed: a wrong string literal is `INVALID_ENUM`; the flags `true`/`false` stay `INVALID_FORMAT`.
+5. As proposed: known but refused states are out of this item and keep today's code per area. The separate item is backlog VC-X-169, P3: those states answer `NOT_ALLOWED`.
+6. As proposed: `FieldErrorCode` in `client-contract.ts`, with `FIELD_CODE_TEXTS` typed by it, in the same code PR.
+7. As proposed: only the changed golden entries are re-recorded, with a test that they differ in nothing but the code.
+
+---
+
 # 91. Derived Data Traceability
 
 Derived endpoints should expose enough metadata to explain results.
