@@ -3070,6 +3070,17 @@ The owner released VC-X-170 on #773 („Erledigung bereichsweise nach Vollmacht,
 
    The split editor's own sentences (`transactions/references.ts`, `weg/proposal-texts.ts`) are unchanged. Test: `shell.test.tsx` („the split codes of the area „Buchungen“…“); mutation: `UNKNOWN_CATEGORY` back to `null` turns it red.
 
+   Confirmed by the owner afterwards (Entscheidung des Projektinhabers, 2027-01-01): „Die vier Texte für den Bereich Buchungen: Go.“
+2. **Darlehen** (`POST /loans/{id}/close`, `GET /loans/{id}/schedule`, and every amendment that names a fixed field):
+   - `NOT_ALLOWED_FOR_REASON` (`refinancedByLoanId` with a reason other than `REFINANCED`, §41): „nur beim Grund „Umgeschuldet“ vorgesehen“, the reason's label in the cockpit;
+   - `SELF_REFERENCE` (`refinancedByLoanId` is the Loan itself): „das Darlehen kann nicht sein eigenes Nachfolgedarlehen sein“;
+   - `BEFORE_FROM` (the schedule's `to` before `from`): „liegt vor dem Beginn des Zeitraums“;
+   - `NOT_AMENDABLE` (a fixed field named in the amendment of a Loan, a membership, a deposit, a rental contract reference or an AfA asset): „nach dem Anlegen nicht mehr änderbar“, fitting every place it is sent. The cockpit's forms never send a fixed field; their sentences („Nicht änderbar: Darlehen ungültig setzen und neu erfassen.“, the membership's) stay.
+
+   Test: `shell.test.tsx` („the codes of the area „Darlehen“…“); mutation: `SELF_REFERENCE` back to `null` turns it red.
+
+`ADDITION_IN_ACQUISITION_YEAR` departs from the pattern (the wording of a tax classification) and stays `null`. The owner decided (Entscheidung des Projektinhabers, 2027-01-01): „einverstanden, der Text kommt mit VC-X-158; bis dahin „Code …“. Vorgabe für dann: „Zugang im Erwerbsjahr oder davor: gehört zur Gebäudebasis des Erwerbs, nicht zu den nachträglichen Kosten; Einordnung prüfen.“ Änderungen daran kommen mit dem VC-X-158-PR zu mir.“
+
 ---
 
 # 91. Derived Data Traceability
