@@ -5,6 +5,7 @@ Part of the API design, split out of [`api-design.md`](../api-design.md) (Etappe
 | Section | Title |
 |---|---|
 | [§19](#19-party-api) | Party API |
+| [§19.2](#192-the-person-page-which-party-is-used-where-vc-x-167-specified-open-questions-pending-no-migration) | The person page: which Party is used where (VC-X-167) |
 | [§20](#20-party-external-references-vc-2-02) | Party External References (VC-2-02) |
 
 ---
@@ -77,6 +78,128 @@ Avoid generic deletion where historical relationships exist.
   - `name`: substring of `displayName`, `legalName`, `firstName` or `lastName` (1–100 characters), matched **literally**: `%`, `_` and `\` in the input are escaped (`LIKE … ESCAPE '\'`), so `name=%` finds "100% Haus GmbH" and not every Party. Case-insensitive by `lower()` on both sides; no accent or `ß`/`ss` folding.
   - `externalSystem` / `externalId`: the Party holding an active external reference (§20.1, VC-2-02).
 - `page` from 1, `pageSize` 1–200 (default 50); unknown parameters are `400`.
+
+## 19.2 The person page: which Party is used where (VC-X-167, specified: open questions pending, no migration)
+
+**Status:** specified, open questions pending (below). Written on the owner's decision of 2027-01-01, point 2. The cockpit's menu „Neu“ links „Person anlegen (über Darlehen)“ until this page exists (VC-X-166, `ui-guide.md` §3.4). No code before the decision.
+
+**What it amends.**
+- §19.1: the Party's list and single read get one more field, `uses` (rule 1).
+- The cockpit: a menu entry „Personen“ with a list, „Person anlegen“ and „Umbenennen“ (rule 3).
+
+**Unchanged guarantees.**
+- No new command and no new route. Create, amend and deactivate stay exactly as §19.1 specifies them, including their idempotency, `If-Match` and audit records.
+- Nothing is deleted („Avoid generic deletion where historical relationships exist“, §19). An inactive Party keeps every relationship (data-model §7.7).
+- „Person anlegen“ in the dialog „Darlehen anlegen“ stays.
+- No data from MRE appears on this page: **Mieter aus MRE erscheinen auf dieser Seite nicht (§20.1); sie werden in MRE gepflegt.** A Party's external reference to an MRE Tenant (§20) is shown as a reference, not as a second list of tenants.
+- No migration, no stored data changes, no rule version or switch.
+
+### The decided basis (verbatim)
+
+> „2. Personenseite (kleine Spec, dann Code): Liste der Personen mit Name, Art, Verwendung (Darlehensgeber, Darlehensnehmer, Verwalter, Eigentümer), Anlegen und Umbenennen; Löschen nicht, Ungültigsetzen nur, wenn die Person nirgends verwendet wird. Backend: bestehende Party-Routen prüfen; fehlt eine Liste oder das Umbenennen, in der Spec vorschlagen, Fragen an mich. Ort: eigener Menüpunkt „Personen“ unter Stammdaten oder neben Finanzierung, Vorschlag in der Spec. „Person anlegen“ im Darlehensdialog bleibt. Keine Mieter aus MRE auf dieser Seite (§20.1), das steht als Satz in der Spec.“ (Entscheidung des Projektinhabers, 2027-01-01, Wiederholung der Entscheidung vom 29.12.2026)
+
+### As the code stands (main `91f6470a`)
+
+1. **List: present.** `GET /api/v1/parties` (§19.1): `items`, `page`, `pageSize`, `total`, ordered by `displayName`. It filters by `partyType`, `status`, `name` and the external reference.
+2. **Rename: present.** `POST /api/v1/parties/{partyId}/amend` changes `displayName` and the name fields of the type (`firstName`, `lastName` or `legalName`), with `If-Match`, and also for an inactive Party.
+3. **Deactivate: present, without a use check.** `POST /api/v1/parties/{partyId}/deactivate` (reason required) sets `INACTIVE` whatever the Party is used for. Later commands refuse **new** roles for it, and existing ones stay.
+4. **Use: missing.** No read says where a Party is used. The references to `party`:
+   - lender `loan.lender_party_id` and borrowers `loan.borrower_party_ids` (migration 0024);
+   - WEG administrator `weg.administrator_party_id` (0040);
+   - owner `ownership.owner_party_id` (0019);
+   - buyer and seller of an Acquisition (`acquisition_party`, 0020), counterparty of an acquisition cost (0021);
+   - advisor on eight review records (0023, 0045, 0049, 0053, 0054, 0055, 0060);
+   - owner on two AfA tables (0052, 0084);
+   - external reference (0017) and audit retention hold (0091).
+5. **Cockpit:** no Party list and no menu entry „Personen“ (ui-guide §3.1 names „Personen“ as a P1 area). A Party is created today inside „Darlehen anlegen“ and inside „Erwerb anlegen“ (`PartyCreatePanel`).
+
+### The rule (proposal)
+
+1. **`uses` on the Party's reads.** `GET /parties` items and `GET /parties/{partyId}` carry:
+   ```json
+   "uses": { "roles": ["LENDER", "BORROWER", "WEG_ADMINISTRATOR", "OWNER"], "inUse": true }
+   ```
+   - `roles` holds the four uses the decision names, each at most once, in this order:
+     - `LENDER`: lender of a Loan of any status;
+     - `BORROWER`: borrower of a Loan of any status;
+     - `WEG_ADMINISTRATOR` („Verwalter“): administrator of a WEG of any status;
+     - `OWNER`: owner in a `VALID` Ownership, past or current (only `VALID` Ownerships count anywhere, §26).
+   - `inUse` is `true` when **any** row in the Realm refers to the Party: the four roles and every other reference of "As the code stands" 4, in any status (question 3).
+   - Both are derived in the same snapshot as the list (`EXISTS` per reference); nothing is stored.
+2. **Deactivate** (question 2): the backend stays as §19.1. The cockpit offers „Ungültig setzen“ only for an active Party whose `uses.inUse` is `false`.
+3. **The cockpit page „Personen“:**
+   - **Menu entry** „Personen“ directly after „Finanzierung“ (question 5).
+   - **List:** `displayName`, „Art“ (Person or Organisation), „Verwendung“ (the labels „Darlehensgeber“, „Darlehensnehmer“, „Verwalter“, „Eigentümer“, or „—“), and „ungültig“ for an inactive Party.
+   - **Filters** in the URL: name, Art, status (default active).
+   - **„Person anlegen“** as in the loan dialog, with the same form and fields.
+   - **„Umbenennen“:** `displayName` and the name fields of its type, with `If-Match` (question 4).
+   - **„Ungültig setzen“** as rule 2, with the reason.
+   - The page's sentence: „Mieter aus MRE erscheinen hier nicht; sie werden in MRE gepflegt.“
+4. **Menu „Neu“:** once this page is live, the entry „Person anlegen (über Darlehen)“ becomes „Person anlegen“, linked to the page's create (VC-X-166). „Person anlegen“ in the loan dialog stays.
+
+### Edge cases (proposal)
+
+1. **A Party used only as advisor or buyer:** `roles` is empty and `inUse` is `true`. The list shows „—“ under „Verwendung“, and „Ungültig setzen“ is not offered. The detail names „an anderer Stelle verwendet“ (question 3).
+2. **A Party whose only use is a `VOID` Ownership:** `OWNER` is not in `roles`, but `inUse` is `true`, since the row still refers to it.
+3. **An inactive Party:** it is shown with „ungültig“ and keeps its `uses`, and „Umbenennen“ stays possible (§19.1). It is not reactivated.
+4. **Another Realm's references** never count; the reads are Realm-bound, as §19.1.
+5. **A race:** a role added between the read and „Ungültig setzen“ is not refused by the backend (rule 2). The Party becomes inactive and keeps the new role, exactly as §19.1 allows today.
+
+### Effect on existing clients and tests
+
+- **Clients:** one new field `uses` on two reads. The cockpit's Party types gain it, and `client-contract.ts` exports it.
+- **Tests:** the Party read tests assert `uses`. `api:inventory` is unchanged (no new route). The goldens that pin Party answers (`express-behaviour-unchanged`, `error-answers-unchanged` for the 2xx bodies, if they hold any) are re-recorded for the one new field only.
+
+### Tests the implementation needs
+
+1. `uses.roles` for each of the four roles alone, and for all four together in the fixed order.
+2. `inUse` `true` for each other reference of "As the code stands" 4: one test per table, with a Party that has no role.
+3. The two goldens of "Effect", if they hold such answers: nothing else changes.
+4. A `VOID` Ownership: no `OWNER`, but `inUse` (edge case 2).
+5. Realm isolation: a reference in another Realm never counts.
+6. A query plan test on the list with `uses` at 200 Parties: every `EXISTS` uses an index.
+7. Cockpit:
+   - the list with its texts;
+   - the filters in the URL;
+   - create;
+   - rename with `412`;
+   - „Ungültig setzen“ shown only when `inUse` is `false`;
+   - the MRE sentence.
+
+### Mutations (each alone must turn a test red)
+
+1. One reference left out of `inUse`.
+2. `OWNER` counted for a `VOID` Ownership.
+3. The roles in another order.
+4. „Ungültig setzen“ offered for a Party in use.
+5. The MRE sentence removed from the page.
+
+### Migration
+
+None. Indexes on the referencing columns are added only where the plan test of item 6 shows a sequential scan. That is a migration with the next free number at implementation.
+
+### Release note
+
+„Neu im Cockpit: die Seite „Personen“ mit allen Personen und Organisationen, ihrer Verwendung, Anlegen und Umbenennen.“
+
+### Open questions
+
+1. **Where the use comes from.**
+   - **Proposal:** a field `uses` on the two existing reads (rule 1). It needs no new route and gives one snapshot with the list.
+   - **Alternative:** a new route `GET /parties/{partyId}/uses` per Party, which would be one request per row of the list.
+2. **„Ungültigsetzen nur, wenn die Person nirgends verwendet wird“: where it is enforced.**
+   - **Proposal:** only in the cockpit (rule 2). The backend keeps §19.1, which lets a Party in use be deactivated, with its roles kept (data-model §7.7). §19.1 also fixes a wrong `partyType` by creating a new Party and deactivating the old one.
+   - **Alternative:** the backend refuses with `409 CONFLICT`, `reason = "PARTY_IN_USE"`. That changes §19.1's answer, and that way of fixing a wrong type then only works for an unused Party.
+3. **What counts as „verwendet“.**
+   - **Proposal:** every reference of any status, advisor, buyer, seller and audit hold included (rule 1, `inUse`). The page names only the four roles; any other use reads „an anderer Stelle verwendet“ in the detail.
+   - **Alternative:** only the four named roles count, so a Party used only as advisor or buyer could be deactivated.
+4. **What „Umbenennen“ changes.**
+   - **Proposal:** `displayName` and the name fields of its type (`firstName` and `lastName`, or `legalName`), through `amend`.
+   - **Alternative:** the whole `amend` with e-mail and phone too. That is more than „Umbenennen“ says, and the owner decides the fields.
+5. **Menu place.**
+   - **Proposal:** „Personen“ directly after „Finanzierung“. The cockpit has no group „Stammdaten“, and a group for one entry would be a new navigation level; a Party is most often a lender or borrower.
+   - **Alternative:** a new group „Stammdaten“ with „Personen“ as its first entry.
+6. **The texts** of rule 3 and edge case 1: „Art“, „Verwendung“, „Darlehensgeber“, „Darlehensnehmer“, „Verwalter“, „Eigentümer“, „ungültig“, „an anderer Stelle verwendet“, „Ungültig setzen“, „Umbenennen“ and the MRE sentence. They are proposals; the owner decides them and their lines in ui-guide.
 
 ---
 
