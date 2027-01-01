@@ -2,6 +2,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { TaxClassificationDto, TaxYearAcknowledgementDto } from '../api/tax-classifications';
 import type { TaxYearDto } from '../api/tax-years';
+import type { UseStatementDto } from '../api/use-statements';
 import { KAI, NORA } from '../financing/fixtures.test-support';
 import { PROPERTY, TX } from '../transactions/fixtures.test-support';
 
@@ -28,6 +29,8 @@ export interface TaxFixtures {
   readonly classificationDto: (classification: Record<string, unknown>) => TaxClassificationDto;
   /** The backend's `acknowledgementDto` over a domain acknowledgement (code PR 2). */
   readonly acknowledgementDto: (acknowledgement: Record<string, unknown>) => TaxYearAcknowledgementDto;
+  /** The backend's `useStatementDto` over a domain use statement (VC-X-134 code PR 2). */
+  readonly useStatementDto: (statement: Record<string, unknown>) => UseStatementDto;
 }
 
 export async function loadTaxFixtures(): Promise<TaxFixtures> {
@@ -35,11 +38,13 @@ export async function loadTaxFixtures(): Promise<TaxFixtures> {
   const api = await load<{ taxYearDto: (view: unknown) => TaxYearDto }>('api/tax-years.ts');
   const classifications = await load<{ classificationDto: (c: unknown) => TaxClassificationDto }>('api/tax-classifications.ts');
   const statements = await load<{ acknowledgementDto: (a: unknown) => TaxYearAcknowledgementDto }>('api/tax-statements.ts');
+  const uses = await load<{ useStatementDto: (s: unknown) => UseStatementDto }>('api/use-statements.ts');
   return {
     money: (amount) => shared.Money.of(amount, 'EUR'),
     dto: (view) => api.taxYearDto(view),
     classificationDto: (c) => classifications.classificationDto(c),
     acknowledgementDto: (a) => statements.acknowledgementDto(a),
+    useStatementDto: (u) => uses.useStatementDto(u),
   };
 }
 
@@ -276,31 +281,9 @@ export function view(f: TaxFixtures, options: ViewOptions = {}): TaxYearDto {
       { ruleCode: 'DE_TAX_MAINTENANCE', version: 1, title: 'Erhaltungsaufwand', legalBasis: '§ 9 EStG', status: 'SUPERSEDED', itemCount: 0 },
       { ruleCode: 'DE_TAX_MAINTENANCE', version: 2, title: 'Erhaltungsaufwand', legalBasis: '§ 9 EStG', status: 'ACTIVE', itemCount: 1 },
     ],
-    // §58ZA (VC-X-134, backend code PR 1): the domain view's block `use`, which the backend's `taxYearDto` maps; a
-    // FULL_RENT statement over the year, so no use flag belongs to this view. The cockpit does not read it (code PR 2).
-    use: {
-      statementId: '8c3d7f6a-9e0b-4f12-a345-6e7f8091a2b3',
-      periods: [
-        {
-          from: `${YEAR}-01-01`,
-          until: `${YEAR}-12-31`,
-          days: 365,
-          use: 'FULL_RENT',
-          agreedRent: null,
-          localRent: null,
-          localRentBasis: null,
-          ratio: null,
-          ratioPercent: null,
-          forecast: null,
-          band: null,
-          tier: null,
-          share: { numerator: '1', denominator: '1' },
-          applied: false,
-        },
-      ],
-      uncovered: [],
-      ruleVersion: 'DE_REDUCED_RENT@1',
-    },
+    // §58ZA (VC-X-134): the domain view's block `use`, which the backend's `taxYearDto` maps; a FULL_RENT statement over
+    // the year, so no use flag belongs to this view (the use views of code PR 2 are `useView` below).
+    use: { statementId: STATEMENT, periods: [usePeriod()], uncovered: [], ruleVersion: 'DE_REDUCED_RENT@1' },
     ...options.overrides,
   };
   return f.dto(view);
@@ -443,4 +426,82 @@ export function ownershipStartFlag(): { code: string; details: unknown } {
       },
     ],
   };
+}
+
+/** §58ZA (VC-X-134 code PR 2): the VALID use statement of the default view. */
+export const STATEMENT = '8c3d7f6a-9e0b-4f12-a345-6e7f8091a2b3';
+export const STATEMENT_OLD = '9d4e8a7b-0f1c-4a23-b456-7f8091a2b3c4';
+
+/** A period of the view's block `use` in the domain's shape: FULL_RENT over the year, share 1, unless overridden. */
+export function usePeriod(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    from: `${YEAR}-01-01`,
+    until: `${YEAR}-12-31`,
+    days: 365,
+    use: 'FULL_RENT',
+    agreedRent: null,
+    localRent: null,
+    localRentBasis: null,
+    ratio: null,
+    ratioPercent: null,
+    forecast: null,
+    band: null,
+    tier: null,
+    share: { numerator: '1', denominator: '1' },
+    applied: false,
+    ...overrides,
+  };
+}
+
+/**
+ * A REDUCED_RENT period whose ratio, percent and share deliberately do not fit its rents (test 4: 600,00 € of 1.000,00 €
+ * is 3/5, the answer says 5/12 and 41.67 %): the cockpit shows what is sent, never what the rents would give.
+ */
+export function reducedPeriod(f: TaxFixtures, overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return usePeriod({
+    from: `${YEAR}-07-01`,
+    until: `${YEAR}-12-31`,
+    days: 184,
+    use: 'REDUCED_RENT',
+    agreedRent: f.money('600.00'),
+    localRent: f.money('1000.00'),
+    localRentBasis: 'MIETSPIEGEL',
+    ratio: { numerator: '5', denominator: '12' },
+    ratioPercent: '41.67',
+    forecast: null,
+    band: 'BELOW_HALF',
+    tier: 'PARTIAL',
+    share: { numerator: '5', denominator: '12' },
+    ...overrides,
+  });
+}
+
+/** A domain use statement (`UseStatement`) of the view's property and year: VALID, FULL_RENT over the year, version 1. */
+export function useStatement(f: TaxFixtures, overrides: Record<string, unknown> = {}): UseStatementDto {
+  return f.useStatementDto({
+    id: STATEMENT,
+    propertyReferenceId: PROPERTY,
+    year: YEAR,
+    status: 'VALID',
+    periods: [
+      {
+        from: `${YEAR}-01-01`,
+        until: `${YEAR}-12-31`,
+        use: 'FULL_RENT',
+        agreedRent: null,
+        agreedRentEvidence: null,
+        localRent: null,
+        localRentBasis: null,
+        localRentEvidence: null,
+        forecast: null,
+        forecastEvidence: null,
+      },
+    ],
+    notes: null,
+    voidedAt: null,
+    voidReason: null,
+    createdAt: new Date('2026-02-01T09:00:00.000Z'),
+    version: 1,
+    ...overrides,
+  });
 }

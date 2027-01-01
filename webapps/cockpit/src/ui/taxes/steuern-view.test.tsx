@@ -71,6 +71,7 @@ describe('the view as sent (rules 2, 3 and 6; tests 1 and 2)', () => {
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(headings).toEqual([
       'Stand des Jahres',
+      'Nutzung im Jahr',
       'Ergebnis',
       'Einnahmen',
       'Werbungskosten',
@@ -214,11 +215,14 @@ describe('the year’s state (rule 4, test 3)', () => {
     const state = section('Stand des Jahres');
     expect(within(state).getByText('Keine offenen Punkte nach den Regeln von DE')).toBeTruthy();
     expect(within(state).getByText('Das ist keine steuerliche Prüfung.')).toBeTruthy();
-    // #618 (A2 of 2026-12-26): what DE does not check, next to „Keine offenen Punkte …“.
-    expect(within(state).getByText('Nicht von DE geprüft: verbilligte oder unentgeltliche Überlassung (§ 21 Abs. 2 EStG).')).toBeTruthy();
+    // §58ZA decided question 12 (VC-X-134 code PR 2, T30): the year's use as sent replaces the sentence of #618.
+    expect(
+      within(state).getByText(`Nutzung im Jahr laut Ihrer Angabe: voll vermietet vom 01.01.${YEAR} bis 31.12.${YEAR}. DE prüft diese Angabe nicht.`),
+    ).toBeTruthy();
+    expect(pageText()).not.toContain('Nicht von DE geprüft');
     expect(within(state).queryByText('Vorläufig')).toBeNull();
-    // The owner's sentence says what DE does not check; no other „geprüft“ for the year.
-    const text = pageText().replace('Nicht von DE geprüft:', '');
+    // No „geprüft“ for the year.
+    const text = pageText();
     for (const word of ['Vollständig', 'vollständig', 'endgültig', 'Endgültig', 'geprüft', 'schriftlich', 'Schriftlich']) expect(text).not.toContain(word);
     expect(text).toContain('Fragen zum Einzelfall gehen an die Kanzlei.');
   });
