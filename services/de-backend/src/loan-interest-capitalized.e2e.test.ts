@@ -5,6 +5,7 @@ import { createDatabase } from './infrastructure/postgres/database.js';
 import { PostgresConstructionPeriodInterestRepository } from './infrastructure/postgres/construction-period-interest-repository.js';
 import { day } from './infrastructure/postgres/construction-period.test-support.js';
 import { PROPERTIES, REALM_A, REALM_B, codes, databaseUrl, eur, useAcc8, type Json } from './phase-8-acceptance.test-support.js';
+import { stageAudit } from './infrastructure/postgres/audit-stage.test-support.js';
 
 /**
  * VC-X-36 end to end (api-design.md §59E "Tests the implementation must have", the example), through the HTTP API against
@@ -103,6 +104,11 @@ describe.skipIf(databaseUrl === undefined)('capitalised Loan interest in the AfA
           { propertyReferenceId: p2, share: '2/5' },
         ],
       });
+      // The set's CREATED record is staged in 2026: written at the real clock, it would be a part change made after 2026's
+      // end once the test runs after 31 December 2026 (Europe/Berlin), and 2026 would carry PROPERTY_PART_CHANGED.
+      await stageAudit(api.ctx.pool, `UPDATE audit_record SET occurred_at = '2026-07-01T10:00:00Z' WHERE entity_id = $1 AND action = 'CREATED'`, [
+        set.allocationSetId,
+      ]);
       const facts = {
         loanId,
         propertyReferenceIds: [p1, p2],
