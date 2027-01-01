@@ -85,6 +85,32 @@ export function planAmend(current: Party, changes: PartyChanges): AmendPlan {
   return changed.length === 0 ? { kind: 'UNCHANGED' } : { kind: 'AMEND', values, changed };
 }
 
+/**
+ * The four uses the person page names (api-design §19.2 rule 1, VC-X-167; Entscheidung des Projektinhabers,
+ * 2027-01-01), in this fixed order: lender and borrower of a Loan and administrator of a WEG of any status, owner in a
+ * `VALID` Ownership (past or current).
+ */
+export const PARTY_ROLES = ['LENDER', 'BORROWER', 'WEG_ADMINISTRATOR', 'OWNER'] as const;
+export type PartyRole = (typeof PARTY_ROLES)[number];
+
+/**
+ * Where a Party is used (§19.2 rule 1), derived on every read, never stored. `roles`: the four named uses, each at most
+ * once, in the order of `PARTY_ROLES`. `inUse`: any row of the Realm refers to the Party (any reference, any status).
+ */
+export interface PartyUses {
+  readonly roles: readonly PartyRole[];
+  readonly inUse: boolean;
+}
+
+export interface PartyWithUses extends Party {
+  readonly uses: PartyUses;
+}
+
+/** `roles` in the fixed order of `PARTY_ROLES` from which of them hold; `inUse` as read. */
+export function partyUses(holds: Readonly<Record<PartyRole, boolean>>, inUse: boolean): PartyUses {
+  return { roles: PARTY_ROLES.filter((role) => holds[role]), inUse };
+}
+
 export type DeactivatePlan =
   | { readonly kind: 'DEACTIVATE'; readonly next: Party }
   /** Already inactive: a 200 no-op whatever the reason or version; the first reason and time stay (§19.1). */
@@ -111,7 +137,11 @@ export type AmendPartyOutcome =
   | Exclude<AmendPlan, { kind: 'AMEND' | 'UNCHANGED' }>;
 
 export type DeactivatePartyOutcome =
-  { readonly kind: 'DEACTIVATED'; readonly party: Party; readonly changed: boolean } | { readonly kind: 'NOT_FOUND' } | VersionConflict;
+  | { readonly kind: 'DEACTIVATED'; readonly party: Party; readonly changed: boolean }
+  | { readonly kind: 'NOT_FOUND' }
+  | VersionConflict
+  /** An `ACTIVE` Party that a row of its Realm refers to (§19.2 rule 2): nothing changes. */
+  | { readonly kind: 'PARTY_IN_USE' };
 
 export interface PartyFilter {
   readonly partyType?: PartyType;
@@ -123,7 +153,7 @@ export interface PartyFilter {
 }
 
 export interface PartyPage {
-  readonly items: readonly Party[];
+  readonly items: readonly PartyWithUses[];
   readonly page: number;
   readonly pageSize: number;
   readonly total: number;
@@ -134,11 +164,16 @@ export interface PartyRepository {
   /** Creates the Party and its AuditRecord in one transaction, claiming the idempotency key there too. */
   create(party: NewParty, actor: AuditActor, idempotency?: { readonly key: string; readonly fingerprint: string }): Promise<CreatePartyOutcome>;
   findById(id: string, mreRealmId: string): Promise<Party | undefined>;
-  /** Ordered by displayName (case-insensitive), then id; count and page in one snapshot. */
+  /** The Party with its `uses` (§19.2 rule 1), read in one statement. */
+  findWithUses(id: string, mreRealmId: string): Promise<PartyWithUses | undefined>;
+  /** Ordered by displayName (case-insensitive), then id; count and page, with each item's `uses`, in one snapshot. */
   list(mreRealmId: string, filter: PartyFilter, page: { readonly page: number; readonly pageSize: number }): Promise<PartyPage>;
   /** Applies `planAmend` under a row lock; the version is checked only when something changes. */
   amend(id: string, mreRealmId: string, changes: PartyChanges, actor: AuditActor, expectedVersions?: readonly number[]): Promise<AmendPartyOutcome>;
-  /** Applies `planDeactivate` under a row lock; a no-op answers whatever the version. */
+  /**
+   * Applies `planDeactivate` under a row lock; a no-op answers whatever the version. After the version check, still
+   * under the lock, an `ACTIVE` Party in use is refused (§19.2 rule 2).
+   */
   deactivate(
     id: string,
     mreRealmId: string,

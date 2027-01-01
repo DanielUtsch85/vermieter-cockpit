@@ -4,10 +4,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   IdempotencyKeyConflictError,
   PartyFieldNotAllowedError,
+  PartyInUseError,
   PartyNotFoundError,
   VersionConflictError,
   type CreatePartyInput,
   type Party,
+  type PartyWithUses,
   type PrincipalVerifier,
 } from '../application/index.js';
 import { createApp } from './app.js';
@@ -33,6 +35,8 @@ const party = {
   createdAt: new Date('2026-10-22T08:00:00Z'),
   version: 3,
 } as Party;
+/** Used as a lender and an owner, and elsewhere (§19.2 rule 1). */
+const withUses = { ...party, uses: { roles: ['LENDER', 'OWNER'], inUse: true } } as PartyWithUses;
 
 const admin: PrincipalVerifier = async (_auth, mreRealmId) => ({ email: 'anna@example.com', mreRealmId: mreRealmId ?? '', mreRole: 'administrator' });
 
@@ -128,18 +132,19 @@ describe('POST /api/v1/parties', () => {
 });
 
 describe('GET /api/v1/parties(/{id})', () => {
-  it('one Party with its ETag; 404 when unknown or foreign, 400 for a malformed id', async () => {
+  it('one Party with its ETag and its uses (§19.2 rule 1); 404 when unknown or foreign, 400 for a malformed id', async () => {
     const base = await start({
       parties: {
         get: async ({ partyId }) => {
           if (partyId !== ID) throw new PartyNotFoundError(partyId);
-          return party;
+          return withUses;
         },
       },
     });
     const res = await call(base, 'GET', `/parties/${ID.toUpperCase()}`);
     expect(res.status).toBe(200);
     expect(res.headers.get('etag')).toBe('"3"');
+    expect(await res.json()).toMatchObject({ partyId: ID, uses: { roles: ['LENDER', 'OWNER'], inUse: true } });
     const other = '1b6f1f9e-2f2c-4a8e-9d55-1f0d8c1e2a3b';
     const missing = await call(base, 'GET', `/parties/${other}`);
     expect(missing.status).toBe(404);
@@ -153,12 +158,12 @@ describe('GET /api/v1/parties(/{id})', () => {
       parties: {
         list: async (input) => {
           seen.push(input);
-          return { items: [party], page: input.page.page, pageSize: input.page.pageSize, total: 1 };
+          return { items: [withUses], page: input.page.page, pageSize: input.page.pageSize, total: 1 };
         },
       },
     });
     const res = await call(base, 'GET', '/parties?partyType=PERSON&status=ACTIVE&name=100%25&page=2&pageSize=5');
-    expect(await res.json()).toMatchObject({ items: [{ partyId: ID }], page: 2, pageSize: 5, total: 1 });
+    expect(await res.json()).toMatchObject({ items: [{ partyId: ID, uses: { roles: ['LENDER', 'OWNER'], inUse: true } }], page: 2, pageSize: 5, total: 1 });
     expect(seen[0]).toMatchObject({ filter: { partyType: 'PERSON', status: 'ACTIVE', name: '100%' }, page: { page: 2, pageSize: 5 } });
     await call(base, 'GET', '/parties');
     expect(seen[1]).toMatchObject({ filter: {}, page: { page: 1, pageSize: 50 } });
@@ -198,12 +203,14 @@ describe('POST /api/v1/parties/{id}/amend and /deactivate', () => {
     expect((await call(base, 'POST', `/parties/${ID}/amend`, { phone: '1' }, { 'if-match': '3' })).status).toBe(400);
   });
 
-  it('deactivate needs a reason (1–500) and passes If-Match; refusals map to 404/412', async () => {
+  it('deactivate needs a reason (1–500) and passes If-Match; refusals map to 404/409/412', async () => {
     const seen: unknown[] = [];
+    const IN_USE = '2b6f1f9e-2f2c-4a8e-9d55-1f0d8c1e2a3b';
     const base = await start({
       parties: {
         deactivate: async (input) => {
           seen.push(input);
+          if (input.partyId === IN_USE) throw new PartyInUseError(IN_USE);
           if (input.expectedVersions?.includes(1)) throw new VersionConflictError([1], 3);
           if (input.partyId !== ID) throw new PartyNotFoundError(input.partyId);
           return { party: { ...party, status: 'INACTIVE', deactivationReason: 'verstorben' }, changed: true };
@@ -212,12 +219,23 @@ describe('POST /api/v1/parties/{id}/amend and /deactivate', () => {
     });
     const res = await call(base, 'POST', `/parties/${ID}/deactivate`, { reason: ' verstorben ' }, { 'if-match': '"3"' });
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ status: 'INACTIVE', deactivationReason: 'verstorben' });
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({ status: 'INACTIVE', deactivationReason: 'verstorben' });
+    // The commands' answers carry no `uses` (§19.2: only the two reads do).
+    expect(body).not.toHaveProperty('uses');
     expect(seen[0]).toEqual(expect.objectContaining({ partyId: ID, reason: 'verstorben', expectedVersions: [3] }));
     for (const body of [{}, { reason: ' ' }, { reason: 'x'.repeat(501) }, { reason: 'x', extra: 1 }]) {
       expect((await call(base, 'POST', `/parties/${ID}/deactivate`, body)).status, JSON.stringify(body)).toBe(400);
     }
     expect((await call(base, 'POST', `/parties/${ID}/deactivate`, { reason: 'x' }, { 'if-match': '"1"' })).status).toBe(412);
     expect((await call(base, 'POST', '/parties/1b6f1f9e-2f2c-4a8e-9d55-1f0d8c1e2a3b/deactivate', { reason: 'x' })).status).toBe(404);
+    // §19.2 rule 2: a Party in use.
+    const inUse = await call(base, 'POST', `/parties/${IN_USE}/deactivate`, { reason: 'x' });
+    expect(inUse.status).toBe(409);
+    expect(await errorOf(inUse)).toEqual({
+      code: 'CONFLICT',
+      message: 'The Party is in use and is not deactivated.',
+      details: { reason: 'PARTY_IN_USE', partyId: IN_USE },
+    });
   });
 });

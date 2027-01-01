@@ -31,7 +31,13 @@ import type { toProposalDto as toLettingEndedProposalDto, toReviewDto as toLetti
 import type { createBody as createBalanceStatementBody, toDebtDto, toPaymentsDto, toStatementDto } from './loan-debt.js';
 import type { createBody as createLoanTermsBody, toDto as toLoanTermsDto, toProposalDto, toScheduleDto } from './loan-terms.js';
 import type { amendBody as amendLoanBody, closeBody as closeLoanBody, createBody as createLoanBody, toDto as toLoanDto, voidBody } from './loans.js';
-import type { createBody as createPartyBody, toDto as toPartyDto } from './parties.js';
+import type {
+  amendBody as amendPartyBody,
+  createBody as createPartyBody,
+  deactivateBody as deactivatePartyBody,
+  toDto as toPartyDto,
+  toDtoWithUses as toPartyWithUsesDto,
+} from './parties.js';
 import type {
   amendBody as amendDepositBody,
   closeBody as closeDepositBody,
@@ -383,14 +389,28 @@ export type LoanPaymentsDto = Wire<ReturnType<typeof toPaymentsDto>>;
  * with the Loan, `unallocated`, `source`, the plan's split as the counter-check and the flags); never written by itself.
  */
 export type LoanPaymentProposalDto = Wire<ReturnType<typeof toProposalDto>>;
-/** `GET /parties` items (api-design.md §19.1): a PERSON or an ORGANIZATION with its display name. */
+/** A Party as the commands answer it (api-design.md §19.1): a PERSON or an ORGANIZATION with its display name. */
 export type PartyDto = Wire<ReturnType<typeof toPartyDto>>;
+/**
+ * `GET /parties` items and `GET /parties/{id}` (api-design.md §19.1, §19.2 rule 1, VC-X-167): the Party with `uses`,
+ * its roles `LENDER`, `BORROWER`, `WEG_ADMINISTRATOR`, `OWNER` in that order and `inUse` (any row refers to it).
+ */
+export type PartyWithUsesDto = Wire<ReturnType<typeof toPartyWithUsesDto>>;
+/** The roles of `PartyWithUsesDto.uses`, in the fixed order of §19.2 rule 1. */
+export type PartyRoleDto = PartyWithUsesDto['uses']['roles'][number];
 /**
  * The request of `POST /parties` (api-design.md §19.1; „Person anlegen“, Issue #409). The route's schema is typed by its
  * output (`z.ZodType<…>`, whose input is `unknown`); the fields are strings in and out (trimmed, empty → `null`), so the
  * output type is the request's shape.
  */
 export type CreatePartyInputDto = z.output<typeof createPartyBody>;
+/**
+ * The request of `POST /parties/{id}/amend` (§19.1), as „Umbenennen“ sends it (§19.2 rule 3): `displayName` and the
+ * name fields of the type. Typed by its output for the reason `CreatePartyInputDto` is.
+ */
+export type AmendPartyInputDto = z.output<typeof amendPartyBody>;
+/** The request of `POST /parties/{id}/deactivate` (§19.1, §19.2 rule 2): the reason, 1–500 characters. */
+export type DeactivatePartyInputDto = z.input<typeof deactivatePartyBody>;
 /** `GET /acquisitions` items (api-design.md §27.1). */
 export type AcquisitionDto = Wire<ReturnType<typeof toAcquisitionDto>>;
 /**

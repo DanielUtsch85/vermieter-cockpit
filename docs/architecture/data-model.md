@@ -424,6 +424,7 @@ The mapping strategy is decided (ADR-002A, ADR-009; P2-D2): explicit `PartyExter
 - One real person or organization should not intentionally exist as multiple active Parties. This is kept by review; DE never matches or merges Parties automatically (P2-D1).
 - External system identifiers must be mapped, not used as canonical identity.
 - Deactivating a Party must not destroy historical relationships.
+- A Party that any row of its Realm refers to (any of the 18 references to `party`, any status) is not deactivated (VC-X-167, api/party.md §19.2 rule 2; `409 PARTY_IN_USE`). Its use is derived on each read (`uses`), never stored. **Implemented: migration 0099** (`0099_party_reference_indexes`): indexes on the referencing columns that had none, so each reference is checked by an index: partial indexes `WHERE … IS NOT NULL` on `acquisition_cost.counterparty_party_id`, the eight `advisor_party_id` columns (`land_building_allocation`, `tax_classification`, `depreciation_asset`, `depreciation_asset_useful_life`, `depreciation_asset_purchase_method`, `acquisition_cost_classification`, `construction_period_interest`, `loan_allocation_tax_confirmation`) and the two AfA `owner_party_id` columns (`depreciation_schedule_version_part`, `depreciation_asset_useful_life_release_value`), and `audit_retention_hold_party_idx` on `audit_retention_hold.party_id`. No rows or rules change.
 
 ---
 

@@ -36,6 +36,10 @@ async function waitUntil(condition: () => Promise<boolean>, timeoutMs = 5_000): 
 describe.skipIf(databaseUrl === undefined)('PostgresOwnershipRepository', () => {
   const schema = testSchemaName('ownership_test');
   let pool: pg.Pool;
+  // A Party that turned inactive while in use, as `deactivate` allowed before VC-X-167 (api-design §19.2 rule 2 now
+  // refuses it; edge case 3: such a Party keeps its uses): set past the repository.
+  const retire = (id: string) =>
+    pool.query(`UPDATE party SET status = 'INACTIVE', deactivated_at = now(), deactivation_reason = 'verstorben', version = version + 1 WHERE id = $1`, [id]);
   let parties: PostgresPartyRepository;
   let ownerships: PostgresOwnershipRepository;
 
@@ -212,7 +216,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresOwnershipRepository', () => 
     // An inactive owner's Ownership can still be closed (inheritance).
     const ben = await owner('Ben');
     const inherited = await created(draft({ propertyReferenceId: pr, ownerPartyId: ben, validFrom: day('2027-01-01') }));
-    await parties.deactivate(ben, REALM, 'verstorben', new Date(), actor);
+    await retire(ben);
     expect(await ownerships.close(inherited.id, REALM, day('2030-06-30'), actor)).toMatchObject({ kind: 'CLOSED', changed: true });
     expect(await ownerships.close(o.id, OTHER_REALM, day('2026-08-01'), actor)).toEqual({ kind: 'NOT_FOUND' });
     expect(await ownerships.close('nope', REALM, day('2026-08-01'), actor)).toEqual({ kind: 'NOT_FOUND' });

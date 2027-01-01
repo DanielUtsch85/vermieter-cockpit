@@ -69,6 +69,10 @@ describe.skipIf(databaseUrl === undefined)('PostgresLoanRepository', () => {
     return outcome.party.id;
   }
   const deactivate = (id: string, realm = REALM) => parties.deactivate(id, realm, 'verstorben', new Date(), actor);
+  // A Party that turned inactive while in use, as `deactivate` allowed before VC-X-167 (api-design §19.2 rule 2 now
+  // refuses it; edge case 3: such a Party keeps its uses): set past the repository.
+  const retire = (id: string) =>
+    pool.query(`UPDATE party SET status = 'INACTIVE', deactivated_at = now(), deactivation_reason = 'verstorben', version = version + 1 WHERE id = $1`, [id]);
   const newLoan = (lender: string, borrowers: string[], overrides: Partial<NewLoan> = {}): NewLoan => ({
     mreRealmId: REALM,
     lenderPartyId: lender,
@@ -246,7 +250,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresLoanRepository', () => {
     it('a borrower who stays may have turned inactive; a swap of lender and borrower passes', async () => {
       const [bank, anna, ben] = [await party('Bank'), await party('Anna'), await party('Ben')];
       const loan = await created(newLoan(bank, [anna, ben]));
-      await deactivate(anna);
+      await retire(anna);
       expect(await loans.amend(loan.id, REALM, { borrowerPartyIds: [ben, anna], notes: 'Anna verstorben' }, actor)).toMatchObject({
         kind: 'AMENDED',
         changed: true,
@@ -450,7 +454,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresLoanRepository', () => {
       expect(await refused(`UPDATE loan SET borrower_party_ids = ARRAY[$2, $3]::uuid[], version = version + 1 WHERE id = $1`, [loan.id, anna, gone])).toBe(
         '23000',
       );
-      await deactivate(anna);
+      await retire(anna);
       expect(await refused(`UPDATE loan SET borrower_party_ids = ARRAY[$2, $3]::uuid[], version = version + 1 WHERE id = $1`, [loan.id, anna, ben])).toBe(
         'accepted',
       );

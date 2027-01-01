@@ -46,7 +46,10 @@ import { databaseUrl, REALM_A, REALM_B, usePhase2App } from './phase-2-acceptanc
  * and the decision of 2026-12-29 in `shorterUsefulLife.source` (the only change of the record; the payments answer kept
  * as recorded). VC-X-160 (§59K, decided 2026-12-29) changed `DE_AFA_BUILDING_LINEAR@1`/`@2` in place: the record's
  * `/tax-rules` answer carries `shorterUsefulLife.fromStartClosedYears` `LATE_EVIDENCE_RELEASE` and the decision of
- * 2026-12-29 (§59K) in its `source` (the only change of the record; the payments answer kept as recorded).
+ * 2026-12-29 (§59K) in its `source` (the only change of the record; the payments answer kept as recorded). VC-X-167
+ * (api/party.md §19.2 rule 1) added `uses` to the Party reads: the record was written again and only its two `/parties`
+ * answers were taken over; they differ only by `,"uses":{…}` after each item's `version` (2 items; every other answer
+ * kept as recorded).
  */
 const golden = join(dirname(fileURLToPath(import.meta.url)), 'query-parameters-golden', 'before-vc-x-61.json');
 const RECORD = process.env['VC_X61_RECORD_BEFORE'] === '1';

@@ -109,7 +109,17 @@ describe.skipIf(databaseUrl === undefined)('the property export end to end (VC-X
     id['voidLoan'] = await loan(id['oldBank'] as string);
     await set(id['voidLoan'], [{ propertyReferenceId: p, share: '1/1' }]);
     await json(await A('POST', `/loans/${id['voidLoan']}/void`, { reason: 'doppelt erfasst' }), 200);
-    await json(await A('POST', `/parties/${id['oldBank']}/deactivate`, { reason: 'Bank aufgelöst' }), 200);
+    // api-design §19.2 rule 2 (VC-X-167): the lender of a Loan, even a voided one, is not deactivated; the Party is set
+    // INACTIVE past the API, as a Party deactivated while in use before VC-X-167 (edge case 3).
+    const refused = await json<{ error: { code: string; details?: Record<string, unknown> } }>(
+      await A('POST', `/parties/${id['oldBank']}/deactivate`, { reason: 'Bank aufgelöst' }),
+      409,
+    );
+    expect(refused.error).toMatchObject({ code: 'CONFLICT', details: { reason: 'PARTY_IN_USE', partyId: id['oldBank'] } });
+    await pool.query(
+      `UPDATE party SET status = 'INACTIVE', deactivated_at = now(), deactivation_reason = 'Bank aufgelöst', version = version + 1 WHERE id = $1`,
+      [id['oldBank']],
+    );
     // A Loan naming only Q is not in P's file.
     id['qLoan'] = await loan(id['unrelated'] as string);
     await set(id['qLoan'], [{ propertyReferenceId: q, share: '1/1' }]);
@@ -294,7 +304,9 @@ describe.skipIf(databaseUrl === undefined)('the property export end to end (VC-X
     const parties = doc['parties'] as { partyId: string; status: string }[];
     const named = ['seller', 'buyer', 'notary', 'bank', 'oldBank', 'hv'].map((k) => id[k] as string).sort();
     expect(parties.map((x) => x.partyId)).toEqual(named);
-    for (const x of parties) expect(x).toEqual(await read(`/parties/${x.partyId}`));
+    // The export carries the Party without the derived `uses` of the reads (api-design §19.2 rule 1).
+    for (const x of parties) expect({ ...x, uses: expect.anything() }).toEqual(await read(`/parties/${x.partyId}`));
+    for (const x of parties) expect(x).not.toHaveProperty('uses');
     expect(parties.find((x) => x.partyId === id['oldBank'])?.status).toBe('INACTIVE');
     expect(parties.map((x) => x.partyId)).not.toContain(id['unrelated']);
   });

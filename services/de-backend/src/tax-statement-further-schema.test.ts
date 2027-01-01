@@ -176,7 +176,9 @@ describe.skipIf(databaseUrl === undefined)('the schema of 0064 past the reposito
         // 0076 (VC-X-24, audit_record only) sorts after 0075: its own down first, not applied again.
         // 0078 (VC-X-74, an index on import_batch only) sorts after 0077: its own down first, not applied again.
         // 0079 (VC-X-77, a column on import_batch only) sorts after 0078: its own down first, not applied again.
-        // 0098 (VC-X-134, the use statements and the two kinds of their changes on 0094's CHECKs and shape guard) sorts last: its own down first (no use statement here), not applied again.
+        // 0099 (VC-X-167, indexes on the references to party only) sorts last: its own down first, not applied again.
+        await withMigrationLock(() => (migrations['0099_party_reference_indexes'] as typeof migration).down(db()));
+        // 0098 (VC-X-134, the use statements and the two kinds of their changes on 0094's CHECKs and shape guard) sorts after 0097: its own down first (no use statement here), not applied again.
         await withMigrationLock(() => (migrations['0098_use_statement'] as typeof migration).down(db()));
         // 0094 (VC-X-157) widens 0072's CHECKs and patches its passage of the shape guard: rolled back before 0072 (no
         // acknowledgement of its kind here), not applied again.

@@ -15,11 +15,13 @@ import {
   type PartyRepository,
   type PartyStatus,
   type PartyType,
+  type PartyWithUses,
 } from '../../domains/party/index.js';
 import { checkVersion, type AuditActor } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
 import { type EveryColumn } from './every-column.js';
+import { inUseExpression, usesColumns, usesOf } from './party-uses.js';
 import type { Database, PartyTable } from './schema.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -98,6 +100,18 @@ export class PostgresPartyRepository implements PartyRepository {
     return row === undefined ? undefined : toParty(row);
   }
 
+  async findWithUses(id: string, mreRealmId: string): Promise<PartyWithUses | undefined> {
+    if (!UUID.test(id)) return undefined;
+    const row = await this.db
+      .selectFrom('party')
+      .selectAll()
+      .select(usesColumns())
+      .where('id', '=', id)
+      .where('mre_realm_id', '=', mreRealmId)
+      .executeTakeFirst();
+    return row === undefined ? undefined : { ...toParty(row), uses: usesOf(row) };
+  }
+
   async list(mreRealmId: string, filter: PartyFilter, page: { readonly page: number; readonly pageSize: number }): Promise<PartyPage> {
     const filtered = (db: Kysely<Database>) => {
       let query = db.selectFrom('party').where('mre_realm_id', '=', mreRealmId);
@@ -144,12 +158,13 @@ export class PostgresPartyRepository implements PartyRepository {
           .executeTakeFirstOrThrow();
         const rows = await filtered(trx)
           .selectAll()
+          .select(usesColumns())
           .orderBy(sql`lower(display_name)`)
           .orderBy('id')
           .limit(page.pageSize)
           .offset((page.page - 1) * page.pageSize)
           .execute();
-        return { items: rows.map(toParty), page: page.page, pageSize: page.pageSize, total: Number(n) };
+        return { items: rows.map((row) => ({ ...toParty(row), uses: usesOf(row) })), page: page.page, pageSize: page.pageSize, total: Number(n) };
       });
   }
 
@@ -205,6 +220,10 @@ export class PostgresPartyRepository implements PartyRepository {
         if (plan.kind === 'UNCHANGED') return { kind: 'DEACTIVATED', party: current, changed: false };
         const conflict = checkVersion(current.version, expectedVersions);
         if (conflict !== undefined) return conflict;
+        // §19.2 rule 2: after the row lock, on committed rows. A writer adding a reference reads the Party FOR SHARE
+        // (or its foreign key check takes FOR KEY SHARE), so it either committed before the lock was granted and is
+        // seen here, or waits for this transaction and then sees the Party INACTIVE.
+        if (await inUse(trx, id)) return { kind: 'PARTY_IN_USE' };
         const updated = await trx
           .updateTable('party')
           .set({
@@ -231,6 +250,12 @@ export class PostgresPartyRepository implements PartyRepository {
 async function lockAndRead(trx: Transaction<Database>, id: string, mreRealmId: string): Promise<Party | undefined> {
   const row = await trx.selectFrom('party').selectAll().where('id', '=', id).where('mre_realm_id', '=', mreRealmId).forUpdate().executeTakeFirst();
   return row === undefined ? undefined : toParty(row);
+}
+
+/** Whether any row of the Party's Realm refers to it (§19.2 rule 1, `inUse`). */
+async function inUse(trx: Transaction<Database>, id: string): Promise<boolean> {
+  const row = await trx.selectFrom('party').select(inUseExpression().as('in_use')).where('id', '=', id).executeTakeFirstOrThrow();
+  return row.in_use;
 }
 
 export function toParty(row: Selectable<PartyTable>): Party {

@@ -80,11 +80,13 @@ export class PostgresAcquisitionCostClassificationRepository implements Acquisit
           if (cost === undefined) throw new Rejected({ kind: 'COST_NOT_FOUND' });
           const advisor = classification.advisorPartyId;
           if (advisor !== null) {
+            // FOR SHARE: a concurrent deactivate waits for this write or is waited for (api-design §19.2 rule 2); any status is allowed here.
             const party = await trx
               .selectFrom('party')
               .select('id')
               .where('id', '=', advisor)
               .where('mre_realm_id', '=', classification.mreRealmId)
+              .forShare()
               .executeTakeFirst();
             if (party === undefined) throw new Rejected({ kind: 'PARTY_NOT_FOUND', partyId: advisor });
           }

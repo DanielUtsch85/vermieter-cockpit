@@ -330,8 +330,9 @@ export class PostgresTaxStatementRepository implements TaxStatementRepository {
           const set = (await setsOfLoans(trx, mreRealmId, [loanId])).get(loanId)?.find((s) => s.id === allocationSetId);
           if (set === undefined) throw new Rejected<ConfirmOutcome>({ kind: 'SET_NOT_FOUND' });
           if (advisorPartyId !== null) {
+            // FOR SHARE: a concurrent deactivate waits for this write or is waited for (api-design §19.2 rule 2); any status is allowed here.
             const party = UUID.test(advisorPartyId)
-              ? await trx.selectFrom('party').select('id').where('id', '=', advisorPartyId).where('mre_realm_id', '=', mreRealmId).executeTakeFirst()
+              ? await trx.selectFrom('party').select('id').where('id', '=', advisorPartyId).where('mre_realm_id', '=', mreRealmId).forShare().executeTakeFirst()
               : undefined;
             if (party === undefined) throw new Rejected<ConfirmOutcome>({ kind: 'ADVISOR_NOT_FOUND' });
           }

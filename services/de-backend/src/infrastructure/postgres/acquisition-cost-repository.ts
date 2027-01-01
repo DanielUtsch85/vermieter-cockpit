@@ -85,11 +85,13 @@ export class PostgresAcquisitionCostRepository implements AcquisitionCostReposit
           const acquisition = await touchAcquisition(trx, cost.acquisitionId, cost.mreRealmId);
           if (acquisition === undefined) throw new Rejected<CreateCostOutcome>({ kind: 'ACQUISITION_NOT_FOUND' });
           if (cost.counterpartyPartyId !== null) {
+            // FOR SHARE: a concurrent deactivate waits for this write or is waited for (api-design §19.2 rule 2); any status is allowed here.
             const party = await trx
               .selectFrom('party')
               .select('id')
               .where('id', '=', cost.counterpartyPartyId)
               .where('mre_realm_id', '=', cost.mreRealmId)
+              .forShare()
               .executeTakeFirst();
             if (party === undefined) throw new Rejected<CreateCostOutcome>({ kind: 'PARTY_NOT_FOUND', partyId: cost.counterpartyPartyId });
           }

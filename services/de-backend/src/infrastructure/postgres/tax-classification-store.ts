@@ -28,6 +28,7 @@ import {
 import { checkVersion, type AuditActor, type BusinessDate, type Money } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
 import { claimIdempotencyKey, recordIdempotentResult } from './idempotency.js';
+import { sharedPartyExists } from './party-share.js';
 import { toNumericAmount } from './money-column.js';
 import { type EveryColumn } from './every-column.js';
 import type { Database, TaxClassificationPerformanceProgressTable, TaxClassificationTable, TaxClassificationTreatmentPartTable } from './schema.js';
@@ -497,14 +498,8 @@ export async function reviewClassification(
       const current = toDomain(row);
       const plan = planReview(current, step, await sourceStateOf(trx, registry, current, now), registry);
       if ('kind' in plan) return plan;
-      if (step.kind === 'ADVISOR_CONFIRM' && step.advisorPartyId !== null) {
-        const party = await trx
-          .selectFrom('party')
-          .select('id')
-          .where('id', '=', step.advisorPartyId)
-          .where('mre_realm_id', '=', mreRealmId)
-          .executeTakeFirst();
-        if (party === undefined) return { kind: 'PARTY_NOT_FOUND', partyId: step.advisorPartyId };
+      if (step.kind === 'ADVISOR_CONFIRM' && step.advisorPartyId !== null && !(await sharedPartyExists(trx, step.advisorPartyId, mreRealmId))) {
+        return { kind: 'PARTY_NOT_FOUND', partyId: step.advisorPartyId };
       }
       if (!plan.changed) return { kind: 'REVIEWED', classification: current, changed: false };
       const conflict = checkVersion(current.version, expectedVersions);

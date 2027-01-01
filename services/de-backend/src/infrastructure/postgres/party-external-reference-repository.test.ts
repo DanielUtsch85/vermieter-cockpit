@@ -32,6 +32,10 @@ async function waitUntil(condition: () => Promise<boolean>, timeoutMs = 5_000): 
 describe.skipIf(databaseUrl === undefined)('PostgresPartyExternalReferenceRepository', () => {
   const schema = testSchemaName('party_ref_test');
   let pool: pg.Pool;
+  // A Party that turned inactive while in use, as `deactivate` allowed before VC-X-167 (api-design §19.2 rule 2 now
+  // refuses it; edge case 3: such a Party keeps its uses): set past the repository.
+  const retire = (id: string) =>
+    pool.query(`UPDATE party SET status = 'INACTIVE', deactivated_at = now(), deactivation_reason = 'verstorben', version = version + 1 WHERE id = $1`, [id]);
   let parties: PostgresPartyRepository;
   let references: PostgresPartyExternalReferenceRepository;
 
@@ -110,7 +114,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresPartyExternalReferenceReposi
     const anna = await party();
     const held = keyOf(tenantId());
     const reference = await claimed(anna, held);
-    await parties.deactivate(anna.id, REALM, 'verstorben', new Date(), actor);
+    await retire(anna.id);
     expect(await references.claim(anna.id, keyOf(tenantId()), actor)).toEqual({ kind: 'PARTY_INACTIVE' });
     expect(await references.claim(anna.id, held, actor)).toEqual({ kind: 'EXISTING', reference });
     expect(await references.claim(anna.id, keyOf(tenantId(), OTHER_REALM), actor)).toEqual({ kind: 'NOT_FOUND' });
@@ -205,7 +209,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresPartyExternalReferenceReposi
     expect((await claimed(ben, key)).id).not.toBe(reference.id);
     // Ending stays allowed for an inactive Party (P2-D1).
     const kept = await claimed(anna, keyOf(tenantId()));
-    await parties.deactivate(anna.id, REALM, 'verstorben', new Date(), actor);
+    await retire(anna.id);
     expect(await references.end(anna.id, kept.id, REALM, at, actor)).toMatchObject({ kind: 'ENDED', changed: true });
   });
 

@@ -447,7 +447,10 @@ async function touchPropertyReferenceOf(trx: Transaction<Database>, assetId: str
     .execute();
 }
 
-/** The first named Party that is unknown or foreign; any status is allowed (§27.3). Read without a lock. */
+/**
+ * The first named Party that is unknown or foreign; any status is allowed (§27.3). Read `FOR SHARE` in id order, so a
+ * concurrent deactivate waits for this write or is waited for (api-design §19.2 rule 2).
+ */
 async function missingParty(trx: Transaction<Database>, partyIds: readonly string[], mreRealmId: string): Promise<string | undefined> {
   if (partyIds.length === 0) return undefined;
   const found = await trx
@@ -455,6 +458,8 @@ async function missingParty(trx: Transaction<Database>, partyIds: readonly strin
     .select('id')
     .where('id', 'in', [...partyIds])
     .where('mre_realm_id', '=', mreRealmId)
+    .orderBy('id')
+    .forShare()
     .execute();
   const known = new Set(found.map((p) => p.id));
   return partyIds.find((id) => !known.has(id));

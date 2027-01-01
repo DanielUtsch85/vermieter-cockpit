@@ -37,6 +37,10 @@ async function waitUntil(condition: () => Promise<boolean>, timeoutMs = 5_000): 
 describe.skipIf(databaseUrl === undefined)('PostgresOwnershipRepository.change', () => {
   const schema = testSchemaName('ownership_change_test');
   let pool: pg.Pool;
+  // A Party that turned inactive while in use, as `deactivate` allowed before VC-X-167 (api-design §19.2 rule 2 now
+  // refuses it; edge case 3: such a Party keeps its uses): set past the repository.
+  const retire = (id: string) =>
+    pool.query(`UPDATE party SET status = 'INACTIVE', deactivated_at = now(), deactivation_reason = 'verstorben', version = version + 1 WHERE id = $1`, [id]);
   let parties: PostgresPartyRepository;
   let ownerships: PostgresOwnershipRepository;
 
@@ -169,7 +173,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresOwnershipRepository.change',
 
   it('an inheritance: the deceased (inactive) owner is closed, the heirs take over', async () => {
     const { pr, anna, b, a } = await halves();
-    await parties.deactivate(anna, REALM, 'verstorben', new Date(), actor);
+    await retire(anna);
     const [carl, dora] = [await party('Carl'), await party('Dora')];
     expect(await ownerships.change(change(pr, [a.id], [owner(carl, '1/4'), owner(dora, '1/4')], { reason: 'Erbfall' }), actor)).toMatchObject({
       kind: 'CHANGED',
