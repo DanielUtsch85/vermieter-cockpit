@@ -1,4 +1,4 @@
-import { centsOf, moneyOfCents, type BusinessDate, type Money } from '../../shared/index.js';
+import { addDays, centsOf, moneyOfCents, type BusinessDate, type Money } from '../../shared/index.js';
 import type { LoanAllocationSetView } from '../financing/index.js';
 import type { TaxMeaning } from './classification.js';
 import { STRICT_INTEREST_POLICY, interestReasonOf, type InterestFacts, type InterestReason } from './construction-period-interest.js';
@@ -217,8 +217,9 @@ export function capitalizedSourcesOf(
  * end `W`: the period `from … W`, the points up to `W`, and the amount used `amount(W)`, so `cₖ = amount(Dₖ) / amount(W)`
  * and only the year ends before `W` are required. `W` is the evidenced point the capitalised part was derived from (the
  * only point whose gross part is that part, `grossPartOf`; the points ascend strictly and the amount used is at most the
- * gross amount). Without it the source keeps `partial` (not computable, item 13). A source within one calendar year, or
- * without a partial treatment, keeps its whole period and points.
+ * gross amount). Without it the source keeps `partial` (not computable, item 13). A split at the transfer date (a part
+ * 0, VC-X-156) is normalised to its stretch from `S` instead (VC-X-163, `stretchFromTransferOf`). A source within one
+ * calendar year, or without a partial treatment, keeps its whole period and points.
  */
 export function capitalizedPerformanceOf(meaning: CapitalizedSourceInput['meaning']): Pick<CapitalizedSource, 'performance' | 'performanceProgress'> {
   const p = meaning.performance;
@@ -226,11 +227,12 @@ export function capitalizedPerformanceOf(meaning: CapitalizedSourceInput['meanin
   const whole = { performance: { from: p.from, until: p.until }, performanceProgress: performanceProgressOf(meaning) };
   const capitalized = partAmountOf(meaning.treatmentParts, 'CAPITALIZED');
   if (capitalized === undefined || p.from.slice(0, 4) === p.until.slice(0, 4) || p.progressEstimated === true) return whole;
-  // VC-X-156: a split at the transfer date is not normalised (its capitalised part starts at `S`, not at `from`); it keeps
-  // `partial` and is not computable across a year end until a decision says how (no point may be read as `W` by chance).
-  if (beforeTransferPartOf(meaning.treatmentParts) !== undefined) return whole;
   const gross = centsOf(meaning.amount);
   const used = centsOf(meaning.netAmount ?? meaning.amount);
+  // VC-X-163: a split at the transfer date (a part 0) is normalised to the stretch from `S` (its capitalised part starts
+  // at `S`, not at `from`); `W` is then read on the difference to `amount(S − 1)`, so no point is read as `W` by chance.
+  const before = beforeTransferPartOf(meaning.treatmentParts);
+  if (before !== undefined) return stretchFromTransferOf(meaning, p, gross, used, before.amount, capitalized) ?? whole;
   const atW = p.progress.filter((x) => grossPartOf(gross, used, centsOf(x.amount)) === centsOf(capitalized));
   const w = atW.length === 1 ? atW[0] : undefined;
   if (w === undefined) return whole;
@@ -238,6 +240,50 @@ export function capitalizedPerformanceOf(meaning: CapitalizedSourceInput['meanin
   return {
     performance: { from: p.from, until: w.through },
     performanceProgress: { points, estimated: false, amountUsed: w.amount, partial: false },
+  };
+}
+
+/**
+ * §59F "Amendment: a work across a year end with a part before the transfer" (VC-X-163; Entscheidung des
+ * Projektinhabers, 2027-01-01, questions 1–10 as proposed): a split at the transfer date `S` (VC-X-156, parts 0 and 1, and
+ * 2 across both edges) reaches Depreciation normalised to its capitalised stretch `S … E` (rule items 1–3, 7): `S − 1` is
+ * the one evidenced point whose gross part is part 0; `E` is `W` (across both edges: the one later point whose gross part
+ * of `amount(W) − amount(S − 1)` is part 1), else `performance.until`. The period `S … E`, the points after `S − 1` up
+ * to `E` with `amount(S − 1)` subtracted, and `amount(E) − amount(S − 1)` as the amount used, so `yearPlanOf` gives
+ * `cₖ = (amount(Dₖ) − amount(S − 1)) / (amount(E) − amount(S − 1))` and requires exactly the year ends `S ≤ Dₖ < E`
+ * (item 4); with `S` and `E` in one calendar year an item of that year completed at `E` (item 5). Without a match
+ * (question 3) `undefined`: the caller keeps the whole performance and `partial` (not computable, as before).
+ */
+function stretchFromTransferOf(
+  meaning: CapitalizedSourceInput['meaning'],
+  p: NonNullable<CapitalizedSourceInput['meaning']['performance']>,
+  gross: bigint,
+  used: bigint,
+  part0: Money,
+  part1: Money,
+): Pick<CapitalizedSource, 'performance' | 'performanceProgress'> | undefined {
+  const atS1 = p.progress.filter((x) => grossPartOf(gross, used, centsOf(x.amount)) === centsOf(part0));
+  const s1 = atS1.length === 1 ? atS1[0] : undefined;
+  if (s1 === undefined) return undefined;
+  const s1Cents = centsOf(s1.amount);
+  const later = p.progress.filter((x) => x.through > s1.through);
+  let end: { readonly through: BusinessDate; readonly cents: bigint };
+  if (meaning.treatmentParts?.some((x) => x.position === 2) === true) {
+    const atW = later.filter((x) => grossPartOf(gross, used, centsOf(x.amount) - s1Cents) === centsOf(part1));
+    const w = atW.length === 1 ? atW[0] : undefined;
+    if (w === undefined) return undefined;
+    end = { through: w.through, cents: centsOf(w.amount) };
+  } else {
+    end = { through: p.until, cents: used };
+  }
+  if (end.cents - s1Cents <= 0n) return undefined;
+  const currency = meaning.amount.currency;
+  const points = later
+    .filter((x) => x.through <= end.through)
+    .map((x) => ({ through: x.through, amount: moneyOfCents(centsOf(x.amount) - s1Cents, currency) }));
+  return {
+    performance: { from: addDays(s1.through, 1), until: end.through },
+    performanceProgress: { points, estimated: false, amountUsed: moneyOfCents(end.cents - s1Cents, currency), partial: false },
   };
 }
 

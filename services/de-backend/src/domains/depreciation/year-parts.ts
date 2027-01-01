@@ -24,7 +24,8 @@ export type YearPlan =
   | { readonly kind: 'MISSING'; readonly missingYearEnds: readonly BusinessDate[]; readonly estimatedYearEnds: readonly BusinessDate[] }
   /**
    * Item 13: a partially treated item whose window's end `W` Taxation could not identify (it normalises every other one to
-   * its capitalised part, `capitalizedPerformanceOf`; open question 8, decided 2026-12-20): not computed.
+   * its capitalised part, `capitalizedPerformanceOf`; open question 8, decided 2026-12-20), or a split at the transfer
+   * date whose `S − 1` or `W` it could not identify (VC-X-163, rule item 2): not computed.
    */
   | { readonly kind: 'PARTIAL' };
 
