@@ -338,7 +338,7 @@ describe('GET /api/v1/rent-reconciliations', () => {
       const res = await call(base, 'GET', `/rent-reconciliations?mreWriteBackState=${encodeURIComponent(bad)}`);
       expect(res.status, bad).toBe(400);
       expect(await errorOf(res), bad).toEqual(
-        expect.objectContaining({ code: 'VALIDATION_ERROR', details: { fields: [{ field: 'mreWriteBackState', code: 'INVALID_FORMAT' }] } }),
+        expect.objectContaining({ code: 'VALIDATION_ERROR', details: { fields: [{ field: 'mreWriteBackState', code: 'INVALID_ENUM' }] } }),
       );
     }
     const repeated = await call(base, 'GET', '/rent-reconciliations?mreWriteBackState=FAILED&mreWriteBackState=NOT_WRITTEN');

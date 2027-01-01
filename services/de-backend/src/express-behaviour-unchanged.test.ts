@@ -24,6 +24,8 @@ import { REALM } from './api/transactions.test-support.js';
  * matched its `ETag` answer `200` with the body instead of `304`; nothing else changed, `/health/live` keeps its `304`.
  * Re-recorded for VC-X-147 (§59J amendment of 2026-12-27, question 1) the same way, label kept: only the hash of
  * `…/costs/{costId}/classifications` moved (its `{}` body now also names the required `movablePartShare`); nothing else.
+ * VC-X-117 (api-design.md §90A: `INVALID_ENUM` for a text outside a fixed list) changed no entry of this record: no probe
+ * sends such a value (0 entries written again).
  * Every answer is kept as a line (request, status, every response header but `Date`, the raw body and the commands
  * reached), grouped by section, so a difference names the request. Synthetic values only.
  */

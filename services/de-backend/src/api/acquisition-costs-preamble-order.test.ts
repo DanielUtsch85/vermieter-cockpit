@@ -67,8 +67,8 @@ describe('Acquisition cost, payment and purchase-part confirmation routes: the f
 
   it('GET /acquisitions/:acquisitionId/costs: the id with the query beside it, then the query', async () => {
     const base = await start();
-    expect(await fields(base, 'GET', '/acquisitions/not-an-id/costs?status=NOPE&x=1')).toEqual([idError, 'status INVALID_FORMAT', queryError]);
-    expect(await fields(base, 'GET', `/acquisitions/${ID}/costs?status=NOPE&x=1`)).toEqual(['status INVALID_FORMAT', queryError]);
+    expect(await fields(base, 'GET', '/acquisitions/not-an-id/costs?status=NOPE&x=1')).toEqual([idError, 'status INVALID_ENUM', queryError]);
+    expect(await fields(base, 'GET', `/acquisitions/${ID}/costs?status=NOPE&x=1`)).toEqual(['status INVALID_ENUM', queryError]);
   });
 
   it('GET /acquisitions/:acquisitionId/payments: the id with the query beside it, then the query', async () => {

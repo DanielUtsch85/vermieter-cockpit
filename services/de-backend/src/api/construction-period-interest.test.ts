@@ -158,7 +158,17 @@ describe('the construction-period record’s routes (§59E)', () => {
     expect(await fieldsOf(await call(base, 'POST', `/construction-period-interest/${R}/confirm`, { reviewState: 'CONFIRMED', advisorPartyId: PARTY }))).toEqual(
       [{ field: 'advisorPartyId', code: 'NOT_ALLOWED' }],
     );
-    expect((await call(base, 'POST', `/construction-period-interest/${R}/confirm`, { reviewState: 'UNREVIEWED' })).status).toBe(400);
+    // VC-X-117 (§90A decided question 5): the known but refused states keep INVALID_FORMAT (VC-X-169); another text INVALID_ENUM.
+    for (const [reviewState, code] of [
+      ['UNREVIEWED', 'INVALID_FORMAT'],
+      ['NEEDS_REVIEW', 'INVALID_FORMAT'],
+      ['MAYBE', 'INVALID_ENUM'],
+      ['confirmed', 'INVALID_ENUM'],
+    ]) {
+      expect(await fieldsOf(await call(base, 'POST', `/construction-period-interest/${R}/confirm`, { reviewState })), reviewState).toEqual([
+        { field: 'reviewState', code },
+      ]);
+    }
     expect((await call(base, 'POST', `/construction-period-interest/${R}/void`, {})).status).toBe(400);
     expect((await call(base, 'GET', '/construction-period-interest?year=2028')).status).toBe(400);
   });

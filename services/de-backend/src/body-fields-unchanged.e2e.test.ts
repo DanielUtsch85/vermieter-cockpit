@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type pg from 'pg';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrl, PROPERTY, REALM_A, REALM_B, TENANT, usePhase2App } from './phase-2-acceptance.test-support.js';
+import { rerecordVcX117, RERECORD_VC_X117, withoutMark } from './vc-x-117-goldens.test-support.js';
 
 /**
  * VC-X-69 (api-design.md §58X "Unchanged guarantees", "Tests the implementation needs" (8)): a command that sends only
@@ -18,7 +19,10 @@ import { databaseUrl, PROPERTY, REALM_A, REALM_B, TENANT, usePhase2App } from '.
  * instants by a marker. No sample reads a list ordered by name (the collation differs between CI and local databases).
  * Synthetic data only. VC-X-115 (§58V amendment of 2026-12-22, 0085) added `lettingEnd` to a set's answer: the record was
  * written again (`VC_X69_RECORD_BEFORE=1`) and differs only by `,"lettingEnd":null` after `useEvidence` in the one
- * allocation create of the sample.
+ * allocation create of the sample. VC-X-117 (api-design.md §90A, decided question 7) wrote again only the 2 entries whose
+ * field code moved from `INVALID_FORMAT` to `INVALID_ENUM` (`POST /parties (unknown type)` and the resolve's unknown
+ * value; `VC_X117_RERECORD=1`, then Prettier): each carries `vcX117Before`, the hash of its earlier record, and differs
+ * from it in nothing but the code and the length in its weak ETag (`vc-x-117-goldens.test.ts`).
  */
 const golden = join(dirname(fileURLToPath(import.meta.url)), 'body-fields-golden', 'before-vc-x-69.json');
 const RECORD = process.env['VC_X69_RECORD_BEFORE'] === '1';
@@ -263,9 +267,15 @@ describe.skipIf(databaseUrl === undefined)('known bodies answer as before VC-X-6
       writeFileSync(golden, `${JSON.stringify(answers, null, 2)}\n`);
       return;
     }
-    const before = JSON.parse(readFileSync(golden, 'utf8')) as typeof answers;
+    let before = JSON.parse(readFileSync(golden, 'utf8')) as typeof answers;
+    // VC-X-117 (§90A, decided question 7): only the entries whose codes moved are written again, each marked and each
+    // differing from its earlier record in nothing but the code (`vc-x-117-goldens.test-support.ts`).
+    if (RERECORD_VC_X117) {
+      before = rerecordVcX117(answers, before);
+      writeFileSync(golden, `${JSON.stringify(before, null, 2)}\n`);
+    }
     expect(Object.keys(answers)).toEqual(Object.keys(before));
-    for (const [label, answer] of Object.entries(answers)) expect(answer, label).toEqual(before[label]);
+    for (const [label, answer] of Object.entries(answers)) expect(answer, label).toEqual(withoutMark(before[label]));
     // Counter-checks: the record holds written money and the bodyless commands' successes (not a comparison of refusals).
     expect(before['PUT /transactions/{id}/splits']?.text).toContain('"amount":"400.01"');
     expect(before['POST /transactions/{id}/confirm (no body)']?.status).toBe(200);

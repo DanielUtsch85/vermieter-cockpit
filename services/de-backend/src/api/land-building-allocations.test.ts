@@ -134,7 +134,9 @@ describe('POST /api/v1/acquisitions/{id}/land-building-allocation', () => {
     expect(await fields({ ...body, totalAllocableAmount: zero, landAmount: zero, buildingAmount: zero })).toEqual({
       fields: [{ field: 'totalAllocableAmount.amount', code: 'NOT_POSITIVE' }],
     });
-    expect(await fields({ ...body, reviewState: 'SUGGESTED' })).toMatchObject({ fields: [{ field: 'reviewState' }] });
+    // VC-X-117 (§90A decided question 5): the known but refused SUGGESTED keeps INVALID_FORMAT (VC-X-169); another text INVALID_ENUM.
+    expect(await fields({ ...body, reviewState: 'SUGGESTED' })).toEqual({ fields: [{ field: 'reviewState', code: 'INVALID_FORMAT' }] });
+    expect(await fields({ ...body, reviewState: 'MAYBE' })).toEqual({ fields: [{ field: 'reviewState', code: 'INVALID_ENUM' }] });
     const { supersedes: _omitted, ...withoutSupersedes } = body;
     expect(await fields(withoutSupersedes)).toMatchObject({ fields: [{ field: 'supersedes' }] });
     expect(await fields({ ...body, documentIds: [OLD] })).toEqual({ fields: [{ field: 'documentIds', code: 'NOT_SUPPORTED' }] });

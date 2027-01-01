@@ -132,10 +132,10 @@ describe('GET /imports (§32.6)', () => {
   it.each([
     ['?financialAccountId=nope', 'financialAccountId', 'INVALID_FORMAT'],
     ['?financialAccountId=', 'financialAccountId', 'INVALID_FORMAT'],
-    ['?status=PENDING', 'status', 'INVALID_FORMAT'],
-    ['?status=completed', 'status', 'INVALID_FORMAT'],
-    ['?status=COMPLETED,', 'status', 'INVALID_FORMAT'],
-    ['?status=', 'status', 'INVALID_FORMAT'],
+    ['?status=PENDING', 'status', 'INVALID_ENUM'],
+    ['?status=completed', 'status', 'INVALID_ENUM'],
+    ['?status=COMPLETED,', 'status', 'INVALID_ENUM'],
+    ['?status=', 'status', 'INVALID_ENUM'],
     // §58W's shared paging: refused by name, its code that of every paged route.
     ['?page=0', 'page', undefined],
     ['?pageSize=201', 'pageSize', undefined],

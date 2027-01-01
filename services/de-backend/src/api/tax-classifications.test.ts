@@ -135,11 +135,13 @@ describe('POST /tax-classifications (§56)', () => {
       ]),
     );
     expect(await fields(await send({ ...body, sourceId: 'x' }))).toEqual([{ field: 'sourceId', code: 'INVALID_FORMAT' }]);
-    expect(await fields(await send({ ...body, taxCategory: 'RENTS' }))).toEqual([{ field: 'taxCategory', code: 'INVALID_FORMAT' }]);
-    expect(await fields(await send({ ...body, treatment: 'DEDUCT' }))).toEqual([{ field: 'treatment', code: 'INVALID_FORMAT' }]);
+    expect(await fields(await send({ ...body, taxCategory: 'RENTS' }))).toEqual([{ field: 'taxCategory', code: 'INVALID_ENUM' }]);
+    expect(await fields(await send({ ...body, treatment: 'DEDUCT' }))).toEqual([{ field: 'treatment', code: 'INVALID_ENUM' }]);
+    // VC-X-117 (§90A decided question 5): the known but refused states keep INVALID_FORMAT (VC-X-169); another text is INVALID_ENUM.
     for (const reviewState of ['SUGGESTED', 'ADVISOR_CONFIRMED']) {
       expect(await fields(await send({ ...body, reviewState }))).toEqual([{ field: 'reviewState', code: 'INVALID_FORMAT' }]);
     }
+    expect(await fields(await send({ ...body, reviewState: 'MAYBE' }))).toEqual([{ field: 'reviewState', code: 'INVALID_ENUM' }]);
     expect(await fields(await send({ ...body, supersedes: 'x' }))).toEqual([{ field: 'supersedes', code: 'INVALID_FORMAT' }]);
     expect(await fields(await send({ ...body, notes: 'x'.repeat(2001) }))).toEqual([{ field: 'notes', code: 'INVALID_FORMAT' }]);
     expect(await fields(await send({ ...body, sourceReferences: [''] }))).toEqual([{ field: 'sourceReferences.0', code: 'INVALID_FORMAT' }]);
@@ -557,7 +559,7 @@ describe('VC-7-03 (§58B)', () => {
     expect(listed.items).toEqual([{ ...wegDto, yearAmount: { amount: '250.00', currency: 'EUR' } }]);
     expect(seen.at(-1)).toEqual({ sourceTypes: ['WEG_RESERVE_WITHDRAWAL', 'WEG_ASSESSMENT_USE'] });
     expect(await fields(await get(base, `/property-references/${PR}/tax-meanings?year=2027&sourceType=DEPOSIT`))).toEqual([
-      { field: 'sourceType', code: 'INVALID_FORMAT' },
+      { field: 'sourceType', code: 'INVALID_ENUM' },
     ]);
   });
 

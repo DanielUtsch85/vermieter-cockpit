@@ -43,7 +43,7 @@ const reviewStateOf = <T extends string>(allowed: readonly T[]) =>
   zod3.transform(z.string(), (value, ctx) => {
     if ((allowed as readonly string[]).includes(value)) return value as T;
     const known = value === 'SUGGESTED' || (ASSET_REVIEW_STATES as readonly string[]).includes(value);
-    ctx.addIssue({ code: 'custom', params: { code: known ? 'NOT_ALLOWED' : 'INVALID_FORMAT' } });
+    ctx.addIssue({ code: 'custom', params: { code: known ? 'NOT_ALLOWED' : 'INVALID_ENUM' } });
     return z.NEVER;
   });
 
@@ -176,7 +176,7 @@ const entries = zod3.array(entry).superRefine((list, ctx) => {
 });
 
 /**
- * §59C: a purchase's method entry. Every fact is required (a missing one `REQUIRED`, an unknown value `INVALID_FORMAT`);
+ * §59C: a purchase's method entry. Every fact is required (a missing one `REQUIRED`, an unknown value `INVALID_ENUM`, §90A);
  * the special depreciations each once (`DUPLICATE`); the note exactly with `otherSpecialCase` (`REQUIRED`, else
  * `NOT_ALLOWED`); the review state and advisor as a shorter life's entry.
  */
@@ -219,7 +219,7 @@ const purchaseMethods = zod3.array(purchaseMethod).superRefine((list, ctx) => {
 
 const assetType = zod3.transform(z.string(), (value, ctx) => {
   if (value === 'BUILDING' || value === 'SEPARATE_ASSET') return value;
-  ctx.addIssue({ code: 'custom', params: { code: 'INVALID_FORMAT' } });
+  ctx.addIssue({ code: 'custom', params: { code: 'INVALID_ENUM' } });
   return z.NEVER;
 });
 
@@ -235,13 +235,13 @@ const usefulLifeYears = integerIn(USEFUL_LIFE_MIN_YEARS, USEFUL_LIFE_MAX_YEARS);
 const itemSourceType = zod3.transform(z.string(), (value, ctx) => {
   if ((LINKABLE_SOURCE_TYPES as readonly string[]).includes(value)) return value as ItemRef['sourceType'];
   const never = value === 'DEPOSIT_CLOSING' || value === 'WEG_STATEMENT_COST_LINE';
-  ctx.addIssue({ code: 'custom', params: { code: never ? 'NOT_ALLOWED' : 'INVALID_FORMAT' } });
+  ctx.addIssue({ code: 'custom', params: { code: never ? 'NOT_ALLOWED' : 'INVALID_ENUM' } });
   return z.NEVER;
 });
 /** §59H (VC-X-101): the link's role; on create `ACQUISITION_COST` when left out, on amend the stored role. */
 const itemRole = zod3.transform(z.string(), (value, ctx) => {
   if ((ITEM_ROLES as readonly string[]).includes(value)) return value as ItemLink['role'];
-  ctx.addIssue({ code: 'custom', params: { code: 'INVALID_FORMAT' } });
+  ctx.addIssue({ code: 'custom', params: { code: 'INVALID_ENUM' } });
   return z.NEVER;
 });
 const item = z

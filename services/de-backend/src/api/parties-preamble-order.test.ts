@@ -59,7 +59,7 @@ describe('Party and party external reference routes: the first error of several 
 
   it('GET /parties: the query alone; GET /parties/:partyId: the id with the query beside it, then the query', async () => {
     const base = await start();
-    expect(await fields(base, 'GET', '/parties?status=NOPE&x=1')).toEqual(['status INVALID_FORMAT', queryError]);
+    expect(await fields(base, 'GET', '/parties?status=NOPE&x=1')).toEqual(['status INVALID_ENUM', queryError]);
     expect(await fields(base, 'GET', '/parties/not-an-id?x=1')).toEqual([idError, queryError]);
     expect(await fields(base, 'GET', `/parties/${ID}?x=1`)).toEqual([queryError]);
   });
@@ -81,7 +81,7 @@ describe('Party and party external reference routes: the first error of several 
 
   it('GET /parties/:partyId/external-references: the id with the query beside it, then the query', async () => {
     const base = await start();
-    expect(await fields(base, 'GET', '/parties/not-an-id/external-references?status=NOPE&x=1')).toEqual([idError, 'status INVALID_FORMAT', queryError]);
-    expect(await fields(base, 'GET', `/parties/${ID}/external-references?status=NOPE&x=1`)).toEqual(['status INVALID_FORMAT', queryError]);
+    expect(await fields(base, 'GET', '/parties/not-an-id/external-references?status=NOPE&x=1')).toEqual([idError, 'status INVALID_ENUM', queryError]);
+    expect(await fields(base, 'GET', `/parties/${ID}/external-references?status=NOPE&x=1`)).toEqual(['status INVALID_ENUM', queryError]);
   });
 });

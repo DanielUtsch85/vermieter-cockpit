@@ -16,7 +16,7 @@ import {
 import { principalOf } from './access-middleware.js';
 import { businessDate, optionalText } from './acquisitions.js';
 import { readRouteInput } from './route-input.js';
-import { jsonBody, RESOURCE_ID } from './validation.js';
+import { jsonBody, refusedAsFormat, RESOURCE_ID } from './validation.js';
 
 const uuid = zod3.transform(z.string().regex(RESOURCE_ID), (id) => id.toLowerCase());
 
@@ -71,7 +71,8 @@ const amendBody = z
   .strict()
   .superRefine(periodOrdered);
 const confirmBody = z
-  .object({ reviewState: z.enum(['CONFIRMED', 'ADVISOR_CONFIRMED']), advisorPartyId: uuid.nullish() })
+  // §90A decided question 5: the known states `UNREVIEWED` and `NEEDS_REVIEW` keep their INVALID_FORMAT (VC-X-169).
+  .object({ reviewState: refusedAsFormat(z.enum(['CONFIRMED', 'ADVISOR_CONFIRMED']), ['UNREVIEWED', 'NEEDS_REVIEW']), advisorPartyId: uuid.nullish() })
   .strict()
   .superRefine((b, ctx) => {
     const advisor = b.advisorPartyId !== undefined && b.advisorPartyId !== null;

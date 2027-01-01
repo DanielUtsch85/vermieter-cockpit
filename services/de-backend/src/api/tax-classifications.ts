@@ -37,7 +37,7 @@ import { ref, uuid } from './tax-classification-dto.js';
 import { taxMeaningRoutes } from './tax-meanings.js';
 import { taxYearRoutes } from './tax-years.js';
 import { readRouteInput } from './route-input.js';
-import { integerIn, jsonBody } from './validation.js';
+import { integerIn, jsonBody, refusedAsFormat } from './validation.js';
 
 const issue = (ctx: z.RefinementCtx, path: string, code: string) => ctx.addIssue({ code: 'custom', path: [path], params: { code } });
 const has = (list: readonly string[], value: unknown) => typeof value === 'string' && list.includes(value);
@@ -71,7 +71,8 @@ export const createBody = z
     sourceId: uuid,
     taxCategory: z.enum(TAX_CATEGORIES),
     treatment: z.enum(TREATMENTS).nullable(),
-    reviewState: z.enum(CREATE_REVIEW_STATES).default('USER_CONFIRMED'),
+    // §90A decided question 5: `SUGGESTED` and `ADVISOR_CONFIRMED` keep their INVALID_FORMAT (VC-X-169); another text is INVALID_ENUM.
+    reviewState: refusedAsFormat(z.enum(CREATE_REVIEW_STATES), ['SUGGESTED', 'ADVISOR_CONFIRMED']).default('USER_CONFIRMED'),
     supersedes: uuid.nullish(),
     notes: optionalText(2000).nullish(),
     sourceReferences: zod3.array(z.string().trim().min(1).max(500)).max(20).optional(),

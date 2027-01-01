@@ -113,7 +113,7 @@ describe('POST /api/v1/financial-accounts', () => {
 
   it.each([
     ['missing accountType', { displayName: 'x', currency: 'EUR' }, [{ field: 'accountType', code: 'REQUIRED' }]],
-    ['unknown accountType', { accountType: 'LOAN', displayName: 'x', currency: 'EUR' }, [{ field: 'accountType', code: 'INVALID_FORMAT' }]],
+    ['unknown accountType', { accountType: 'LOAN', displayName: 'x', currency: 'EUR' }, [{ field: 'accountType', code: 'INVALID_ENUM' }]],
     ['missing displayName', { accountType: 'BANK', currency: 'EUR' }, [{ field: 'displayName', code: 'REQUIRED' }]],
     ['blank displayName', { accountType: 'BANK', displayName: '   ', currency: 'EUR' }, [{ field: 'displayName', code: 'INVALID_FORMAT' }]],
     ['unsupported currency', { accountType: 'BANK', displayName: 'x', currency: 'USD' }, [{ field: 'currency', code: 'INVALID_FORMAT' }]],

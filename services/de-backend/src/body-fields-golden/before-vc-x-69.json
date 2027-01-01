@@ -17,8 +17,9 @@
     "status": 400,
     "contentType": "application/json; charset=utf-8",
     "location": null,
-    "etag": "W/\"89-<hash>\"",
-    "text": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"partyType\",\"code\":\"INVALID_FORMAT\"}]}}}"
+    "etag": "W/\"87-<hash>\"",
+    "text": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"partyType\",\"code\":\"INVALID_ENUM\"}]}}}",
+    "vcX117Before": "0c459e72574baf8c1e0b06e57e6e6df0b644c323dcec7175af721882de3ef725"
   },
   "POST /property-references/link": {
     "status": 201,
@@ -283,8 +284,9 @@
     "status": 422,
     "contentType": "application/json; charset=utf-8",
     "location": null,
-    "etag": "W/\"8a-<hash>\"",
-    "text": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"resolution\",\"code\":\"INVALID_FORMAT\"}]}}}"
+    "etag": "W/\"88-<hash>\"",
+    "text": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"resolution\",\"code\":\"INVALID_ENUM\"}]}}}",
+    "vcX117Before": "c3369307535cd3062802543f7bb6d23c11257be8bb6a9ee0bbc4e4f13bbd006a"
   },
   "POST …/review-items/{id}/resolve (no fields)": {
     "status": 422,

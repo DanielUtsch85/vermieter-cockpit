@@ -129,7 +129,7 @@ describe('POST, GET and withdraw of acknowledgements (§58E Part 2)', () => {
     ]);
     expect((await fields(await send(base, 'POST', ACKS, { ...body, extra: 1 }))).length).toBe(1);
     expect(await fields(await send(base, 'POST', ACKS, { ...body, reason: 'x'.repeat(501) }))).toEqual([{ field: 'reason', code: 'INVALID_FORMAT' }]);
-    expect(await fields(await send(base, 'GET', `${ACKS}?status=OPEN`))).toEqual([{ field: 'status', code: 'INVALID_FORMAT' }]);
+    expect(await fields(await send(base, 'GET', `${ACKS}?status=OPEN`))).toEqual([{ field: 'status', code: 'INVALID_ENUM' }]);
     expect((await fields(await send(base, 'GET', `${ACKS}?other=1`))).length).toBe(1);
     expect(await fields(await send(base, 'POST', `${ACKS}/x/withdraw`, { reason: 'x' }))).toEqual([{ field: 'acknowledgementId', code: 'INVALID_FORMAT' }]);
     expect(await fields(await send(base, 'POST', `${ACKS}/${ACK}/withdraw`, {}))).toEqual([{ field: 'reason', code: 'REQUIRED' }]);
@@ -257,13 +257,13 @@ describe('the part shape and the optional kind (§58G, VC-X-48)', () => {
     },
   };
 
-  it('kind: an unknown value 400 INVALID_FORMAT with the other field errors; each kind of both flags passed on; absent when not sent', async () => {
+  it('kind: an unknown value 400 INVALID_ENUM (VC-X-117), null INVALID_FORMAT, with the other field errors; each kind of both flags passed on; absent when not sent', async () => {
     const base = await start();
     expect(await fields(await send(base, 'POST', ACKS, { ...body, kind: 'LOAN_ALLOCATION_CHANGED', reason: '' }))).toEqual([
-      { field: 'kind', code: 'INVALID_FORMAT' },
+      { field: 'kind', code: 'INVALID_ENUM' },
       { field: 'reason', code: 'INVALID_FORMAT' },
     ]);
-    expect(await fields(await send(base, 'POST', ACKS, { ...body, kind: 'loan_allocation_set_added' }))).toEqual([{ field: 'kind', code: 'INVALID_FORMAT' }]);
+    expect(await fields(await send(base, 'POST', ACKS, { ...body, kind: 'loan_allocation_set_added' }))).toEqual([{ field: 'kind', code: 'INVALID_ENUM' }]);
     expect(await fields(await send(base, 'POST', ACKS, { ...body, kind: null }))).toEqual([{ field: 'kind', code: 'INVALID_FORMAT' }]);
     expect(seen).toEqual([]);
     for (const kind of ['LOAN_ALLOCATION_SET_ADDED', 'LOAN_ALLOCATION_SET_VOIDED', 'RECONCILIATION_CONFIRMED', 'LOAN_TERMS_VOIDED']) {
@@ -367,7 +367,7 @@ describe('the kinds of §58H (VC-X-49): LOAN_CLOSED in the year shape, the depos
       expect((await send(base, 'POST', ACKS, { ...body, kind })).status).toBe(201);
       expect(seen.at(-1)).toMatchObject({ kind });
     }
-    expect(await fields(await send(base, 'POST', ACKS, { ...body, kind: 'WEG_ECONOMIC_PLAN_ADDED' }))).toEqual([{ field: 'kind', code: 'INVALID_FORMAT' }]);
+    expect(await fields(await send(base, 'POST', ACKS, { ...body, kind: 'WEG_ECONOMIC_PLAN_ADDED' }))).toEqual([{ field: 'kind', code: 'INVALID_ENUM' }]);
   });
 
   it('the DTO: LOAN_CLOSED with year items, a deposit kind with DEPOSIT_CLOSING part items', async () => {
@@ -440,7 +440,7 @@ describe('the kinds of §58I (VC-X-50): the deposit kinds in the year shape with
       expect(seen.at(-1)).toMatchObject({ kind });
     }
     expect(await fields(await send(base, 'POST', ACKS, { ...body, kind: 'LEDGER_CORRECTED_AFTER_YEAR_END' }))).toEqual([
-      { field: 'kind', code: 'INVALID_FORMAT' },
+      { field: 'kind', code: 'INVALID_ENUM' },
     ]);
   });
 
@@ -495,7 +495,7 @@ describe('the kinds of §58P (VC-X-54): a terms record or the closing in the par
       expect(seen.at(-1)).toMatchObject({ kind });
     }
     for (const kind of ['LOAN_TERMS_PART_CHANGED', 'LOAN_SCHEDULE_PART_CHANGED']) {
-      expect(await fields(await send(base, 'POST', ACKS, { ...body, kind }))).toEqual([{ field: 'kind', code: 'INVALID_FORMAT' }]);
+      expect(await fields(await send(base, 'POST', ACKS, { ...body, kind }))).toEqual([{ field: 'kind', code: 'INVALID_ENUM' }]);
     }
   });
 

@@ -247,7 +247,7 @@ describe.skipIf(databaseUrl === undefined)('backdated allocation sets in the tax
     // The order of checks over HTTP: kind 400, CHANGE_NOT_FLAGGED in 2028 and with another kind, 412, 201 in P1.
     const entry = changes(v1)[0] as Entry;
     const invalid = await json<{ error: { details: { fields: unknown[] } } }>(await acknowledge(P1, 2027, entry, 'x', 'LOAN_ALLOCATION_CHANGED'), 400);
-    expect(invalid.error.details.fields).toEqual([{ field: 'kind', code: 'INVALID_FORMAT' }]);
+    expect(invalid.error.details.fields).toEqual([{ field: 'kind', code: 'INVALID_ENUM' }]);
     expect((await json<{ error: { details: unknown } }>(await acknowledge(P1, 2028, entry), 409)).error.details).toEqual({
       reason: 'CHANGE_NOT_FLAGGED',
       auditRecordId: S2.auditRecordId,

@@ -192,16 +192,24 @@ describe('a comma list names the parameter alone, without an index (§58W rule 7
     [`/depreciation-assets/${P}/schedule-versions`, 'status'],
     [`/property-references/${P}/tax-years/2027/acknowledgements`, 'status'],
   ];
+  // VC-X-117 (api-design.md §90A rule 2, decided question 3): a text outside the list, the empty one too, is INVALID_ENUM;
+  // a wrong element beside a right one as well; a repeated key stays INVALID_FORMAT.
   it.each(LISTS)('%s: a bad value of %s is named by the parameter', async (path, param) => {
     const join = path.includes('?') ? '&' : '?';
-    expect(await send('GET', `${path}${join}${param}=NOPE`)).toEqual({ status: 400, fields: named(param), calls: 0 });
-    expect(await send('GET', `${path}${join}${param}=`)).toEqual({ status: 400, fields: named(param), calls: 0 });
+    const enumOf = [{ field: param, code: 'INVALID_ENUM' }];
+    expect(await send('GET', `${path}${join}${param}=NOPE`)).toEqual({ status: 400, fields: enumOf, calls: 0 });
+    expect(await send('GET', `${path}${join}${param}=`)).toEqual({ status: 400, fields: enumOf, calls: 0 });
+    expect(await send('GET', `${path}${join}${param}=NOPE&${param}=NOPE`)).toEqual({ status: 400, fields: named(param), calls: 0 });
   });
 
   it('the two status lists of §58E and §60 name an unknown parameter by itself, a bad status still status', async () => {
     for (const path of [`/depreciation-assets/${P}/schedule-versions`, `/property-references/${P}/tax-years/2027/acknowledgements`]) {
       expect(await send('GET', `${path}?zzz=1`)).toEqual({ status: 400, fields: named('zzz'), calls: 0 });
-      expect(await send('GET', `${path}?status=NOPE&zzz=1`)).toEqual({ status: 400, fields: named('status', 'zzz'), calls: 0 });
+      expect(await send('GET', `${path}?status=NOPE&zzz=1`)).toEqual({
+        status: 400,
+        fields: [{ field: 'status', code: 'INVALID_ENUM' }, ...named('zzz')],
+        calls: 0,
+      });
     }
   });
 });

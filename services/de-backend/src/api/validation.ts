@@ -26,10 +26,14 @@ export function sendValidationError(res: Response, fields: readonly FieldError[]
  * The §90 code of an issue zod raised itself, as Zod 3 read it (VC-X-65): a missing value is `REQUIRED` where Zod 3
  * reported `invalid_type` with `received: "undefined"` (every type, and an enumeration: Zod 4 reports an enumeration's
  * missing value as `invalid_value`), anything else `INVALID_FORMAT` (a missing literal too, Zod 3's `invalid_literal`).
+ * VC-X-117 (api-design.md §90A rule 1): a text outside a field's fixed list of texts (a `z.enum`, or a `z.literal` of a
+ * text) is `INVALID_ENUM`, the empty text and another case included; a value of another type stays `INVALID_FORMAT`, and
+ * so do the flags `true`/`false` (§90A question 4) and a known but refused state (`refusedAsFormat`, §90A question 5).
  * Zod 4 drops the input from a finished issue, so the code is decided while the issue is raised, in the error map of the
  * parse (`parse`), and carried as the issue's message.
  */
 const ISSUE_CODES: z.core.$ZodErrorMap = (issue) => {
+  if (isTextOutsideList(issue)) return INVALID_ENUM_MARK;
   if (issue.input !== undefined) return INVALID_FORMAT_MARK;
   if (issue.code === 'invalid_type') return REQUIRED_MARK;
   if (issue.code === 'invalid_value' && issue.inst instanceof z.ZodEnum) return REQUIRED_MARK;
@@ -37,17 +41,45 @@ const ISSUE_CODES: z.core.$ZodErrorMap = (issue) => {
 };
 const REQUIRED_MARK = 'vc:REQUIRED';
 const INVALID_FORMAT_MARK = 'vc:INVALID_FORMAT';
+const INVALID_ENUM_MARK = 'vc:INVALID_ENUM';
+
+/**
+ * §90A rule 1: a text given for a fixed list of texts that is not on it. Not a flag (every value `true` or `false`, §90A
+ * question 4), and not a known but refused state of the field (`refusedAsFormat`).
+ */
+function isTextOutsideList(issue: z.core.$ZodRawIssue): boolean {
+  if (issue.code !== 'invalid_value' || typeof issue.input !== 'string') return false;
+  if (!(issue.inst instanceof z.ZodEnum || issue.inst instanceof z.ZodLiteral)) return false;
+  const values: readonly unknown[] = issue.values;
+  if (!values.every((value) => typeof value === 'string')) return false;
+  if (values.every((value) => value === 'true' || value === 'false')) return false;
+  return refusedStates.get(issue.inst)?.has(issue.input) !== true;
+}
+
+/** The known but refused states of an enumeration that answer `INVALID_FORMAT` as before VC-X-117 (`refusedAsFormat`). */
+const refusedStates = new WeakMap<object, ReadonlySet<string>>();
+
+/**
+ * An enumeration whose field refuses some known states with `INVALID_FORMAT`, as it did before VC-X-117: §90A decided
+ * question 5 keeps today's code of a known but refused state per area (backlog VC-X-169 makes them `NOT_ALLOWED`). Any
+ * other text outside the list is `INVALID_ENUM`. Returns the same schema.
+ */
+export function refusedAsFormat<E extends z.ZodEnum>(schema: E, refused: readonly string[]): E {
+  refusedStates.set(schema, new Set(refused));
+  return schema;
+}
 
 /** Parses `value` with the error map that gives every issue its §90 code (`fieldErrors` reads it). */
 export function parse<S extends z.ZodType>(schema: S, value: unknown): z.ZodSafeParseResult<z.output<S>> {
   return schema.safeParse(value, { error: ISSUE_CODES });
 }
 
-/** The §90 code of a zod issue: a route's own code, REQUIRED for a missing field, anything else INVALID_FORMAT. */
+/** The §90 code of a zod issue: a route's own code, REQUIRED for a missing field, INVALID_ENUM outside a fixed list, anything else INVALID_FORMAT. */
 function codeOf(issue: z.core.$ZodIssue): string {
   if (issue.code === 'custom' && typeof issue.params?.['code'] === 'string') return issue.params['code'];
   if (issue.message === REQUIRED_MARK) return 'REQUIRED';
   if (issue.message === INVALID_FORMAT_MARK) return 'INVALID_FORMAT';
+  if (issue.message === INVALID_ENUM_MARK) return 'INVALID_ENUM';
   // A refinement's own message without a code of its own (none today) reads as Zod 3 read it.
   if (issue.code === 'custom') return 'INVALID_FORMAT';
   throw new Error('validation: a zod error not parsed with `parse` (its codes are unknown)');

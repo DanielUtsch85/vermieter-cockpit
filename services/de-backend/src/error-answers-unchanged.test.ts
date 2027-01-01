@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +7,7 @@ import { appForInventory, listRoutes, type InventoryRoute } from './api/route-in
 import { countedApp, fill, key, UUID, valueOf } from './api/route-walk.test-support.js';
 import { querySchemaKeys, schemaFieldPaths } from './api/schema-fields.test-support.js';
 import type * as Validation from './api/validation.js';
+import { asBeforeVcX117, rerecordVcX117, RERECORD_VC_X117, sha256, VC_X117_MARK, withoutMark } from './vc-x-117-goldens.test-support.js';
 
 /** The schemas `readBody` and `readQuery` were called with, by method and path as sent (VC-X-66, schema fields). */
 const seen = vi.hoisted(() => ({ body: new Map<string, Set<unknown>>(), query: new Map<string, Set<unknown>>() }));
@@ -82,6 +82,13 @@ const RECORD = process.env['VC_X65_RECORD_BEFORE'] === '1';
  * route's request count and hash). VC-X-154 (§59I amendment of 2026-12-29) wrote it again the same way: it differs only
  * in the create and the amend of a depreciation asset, which gained the field `confirmedRelease.switchYearForecast` (its
  * path among `paths`, and those routes' request count and hash).
+ *
+ * VC-X-117 (api-design.md §90A, decided question 7: a text outside a fixed list is `INVALID_ENUM`) wrote both records
+ * again only for the entries whose field codes moved (`VC_X117_RERECORD=1`, then Prettier): in `before-vc-x-65.json` 18
+ * bodies and 27 queries, in `schema-fields-before-vc-x-66.json` 14 bodies and 4 queries; every other entry is the
+ * earlier record. Each changed entry carries `vcX117Before`, its hash before, and on every run the route's answers read
+ * back as before (`asBeforeVcX117`: `INVALID_ENUM` as `INVALID_FORMAT`, `lettingEnd` excepted) must hash to it: the entry
+ * differs in nothing but the code.
  */
 const schemaGolden = join(dirname(fileURLToPath(import.meta.url)), 'error-answers-golden', 'schema-fields-before-vc-x-66.json');
 const RECORD_SCHEMA = process.env['VC_X66_RECORD_BEFORE'] === '1';
@@ -389,7 +396,25 @@ const normalize = (text: string) => {
   return SENT_DATES.has(today) ? instants : instants.replaceAll(today, '<today>');
 };
 
-type Recorded = { requests: number; sha256: string; first: string; last: string; known?: string[]; paths?: string[] };
+type Recorded = { requests: number; sha256: string; first: string; last: string; known?: string[]; paths?: string[]; vcX117Before?: string };
+
+/** VC-X-117: the hash of each route's answers read as before (`asBeforeVcX117`), by route, of the walk that ran last. */
+const beforeHashes = new Map<string, string>();
+/**
+ * VC-X-117: a route answers as recorded, and its answers read as before VC-X-117 hash to the record before it (the entry's
+ * `vcX117Before`, or its own hash where the entry was not written again): it differs in nothing but the code.
+ */
+function expectAsRecorded(now: Readonly<Record<string, Recorded>>, recorded: Readonly<Record<string, Recorded>> | undefined) {
+  expect(Object.keys(now)).toEqual(Object.keys(recorded ?? {}));
+  for (const [route, answered] of Object.entries(now)) {
+    const entry = recorded?.[route];
+    expect(answered, route).toEqual(withoutMark(entry));
+    expect(beforeHashes.get(route), `${route} before VC-X-117`).toBe(entry?.[VC_X117_MARK] ?? entry?.sha256);
+  }
+}
+/** VC-X-117 (`VC_X117_RERECORD=1`): writes again only the entries whose codes moved, marked (`rerecordVcX117`). */
+const rerecorded = (now: Readonly<Record<string, Recorded>>, recorded: Readonly<Record<string, Recorded>>) =>
+  rerecordVcX117(now, recorded, (route) => beforeHashes.get(route));
 type Golden = { zod: string; candidates: string[]; bodies: Record<string, Recorded>; queries: Record<string, Recorded> };
 
 /** The upper-case string literals of the sources (enumeration candidates), harvested at the record only. */
@@ -426,10 +451,11 @@ class Log {
   }
   done(first: string, last: string, known?: string[], paths?: string[]): Recorded {
     if (DUMP !== undefined) dump.push(...this.lines.map((l) => `${this.route} ${l}`));
-    const sha256 = createHash('sha256').update(this.lines.join('\n')).digest('hex');
+    const text = this.lines.join('\n');
+    beforeHashes.set(this.route, sha256(asBeforeVcX117(text)));
     return {
       requests: this.lines.length,
-      sha256,
+      sha256: sha256(text),
       first: normalize(first),
       last: normalize(last),
       ...(known === undefined ? {} : { known }),
@@ -651,8 +677,11 @@ describe('every answer of every route is unchanged by Zod 4 (VC-X-65)', () => {
       const record: Golden = { zod: process.env['VC_X65_ZOD'] ?? '', candidates, bodies: now, queries: {} };
       writeFileSync(golden, `${JSON.stringify(record, null, 2)}\n`);
     } else {
-      expect(Object.keys(now)).toEqual(Object.keys(before?.bodies ?? {}));
-      for (const [route, recorded] of Object.entries(now)) expect(recorded, route).toEqual(before?.bodies[route]);
+      if (RERECORD_VC_X117 && before !== undefined) {
+        before.bodies = rerecorded(now, before.bodies);
+        writeFileSync(golden, `${JSON.stringify(before, null, 2)}\n`);
+      }
+      expectAsRecorded(now, before?.bodies);
     }
   });
 
@@ -664,8 +693,11 @@ describe('every answer of every route is unchanged by Zod 4 (VC-X-65)', () => {
       const record = JSON.parse(readFileSync(golden, 'utf8')) as Golden;
       writeFileSync(golden, `${JSON.stringify({ ...record, queries: now }, null, 2)}\n`);
     } else {
-      expect(Object.keys(now)).toEqual(Object.keys(before?.queries ?? {}));
-      for (const [route, recorded] of Object.entries(now)) expect(recorded, route).toEqual(before?.queries[route]);
+      if (RERECORD_VC_X117 && before !== undefined) {
+        before.queries = rerecorded(now, before.queries);
+        writeFileSync(golden, `${JSON.stringify(before, null, 2)}\n`);
+      }
+      expectAsRecorded(now, before?.queries);
     }
   });
 
@@ -678,11 +710,15 @@ describe('every answer of every route is unchanged by Zod 4 (VC-X-65)', () => {
       writeFileSync(schemaGolden, `${JSON.stringify({ express: process.env['VC_X66_EXPRESS'] ?? '', bodies, queries }, null, 2)}\n`);
       return;
     }
-    const recorded = JSON.parse(readFileSync(schemaGolden, 'utf8')) as { bodies: Record<string, Recorded>; queries: Record<string, Recorded> };
-    expect(Object.keys(bodies)).toEqual(Object.keys(recorded.bodies));
-    for (const [route, now] of Object.entries(bodies)) expect(now, route).toEqual(recorded.bodies[route]);
-    expect(Object.keys(queries)).toEqual(Object.keys(recorded.queries));
-    for (const [route, now] of Object.entries(queries)) expect(now, route).toEqual(recorded.queries[route]);
+    const recorded = JSON.parse(readFileSync(schemaGolden, 'utf8')) as { express: string; bodies: Record<string, Recorded>; queries: Record<string, Recorded> };
+    if (RERECORD_VC_X117) {
+      // Each route's hash is of this walk: it ran after the walks above, and a body and a query route never share a key.
+      recorded.bodies = rerecorded(bodies, recorded.bodies);
+      recorded.queries = rerecorded(queries, recorded.queries);
+      writeFileSync(schemaGolden, `${JSON.stringify(recorded, null, 2)}\n`);
+    }
+    expectAsRecorded(bodies, recorded.bodies);
+    expectAsRecorded(queries, recorded.queries);
   });
 
   it('VC-X-66 counter-check: the schemas name fields no answer of the walk reached, and every route was read with a schema', () => {

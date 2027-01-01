@@ -48,10 +48,11 @@
     },
     "POST /api/v1/acquisitions/:acquisitionId/costs/:costId/classifications": {
       "requests": 492,
-      "sha256": "c5c69ceb6d9ec87b1faef28b59b96a1c028ff1921760cdbc13747987abb2e9f3",
+      "sha256": "f88ed156e461de53316a660d224c1b41103ba0add639c8bd858a4857695d7ae7",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"movablePartShare\",\"code\":\"REQUIRED\"}]}}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"movablePartShare\",\"code\":\"REQUIRED\"}]}}}",
-      "paths": ["parts", "parts.0.amount", "sourceReferences", "reviewState", "advisorPartyId", "notes", "movablePartShare"]
+      "paths": ["parts", "parts.0.amount", "sourceReferences", "reviewState", "advisorPartyId", "notes", "movablePartShare"],
+      "vcX117Before": "c5c69ceb6d9ec87b1faef28b59b96a1c028ff1921760cdbc13747987abb2e9f3"
     },
     "POST /api/v1/acquisitions/:acquisitionId/costs/:costId/void": {
       "requests": 2,
@@ -69,7 +70,7 @@
     },
     "POST /api/v1/acquisitions/:acquisitionId/land-building-allocation": {
       "requests": 1892,
-      "sha256": "4e37491c3adc5e79815b5ab15b5faecd977e04825bd89f6c70a0337817b4c67b",
+      "sha256": "7fb38928d7e185d136151b4ca0b7adff8b339fd333a987c282ec2e1a146804b6",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"totalAllocableAmount.currency\",\"code\":\"REQUIRED\"}]}}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"totalAllocableAmount.currency\",\"code\":\"REQUIRED\"}]}}}",
       "paths": [
@@ -100,7 +101,8 @@
         "movableParts.0.remainingUsefulLifeMonths",
         "movableParts.0.remainingUsefulLifeBasis",
         "documentIds"
-      ]
+      ],
+      "vcX117Before": "4e37491c3adc5e79815b5ab15b5faecd977e04825bd89f6c70a0337817b4c67b"
     },
     "POST /api/v1/acquisitions/:acquisitionId/payments": {
       "requests": 142,
@@ -157,7 +159,7 @@
     },
     "POST /api/v1/depreciation-assets": {
       "requests": 4412,
-      "sha256": "7cea779c778b196893208ce972e3d4d51caf72dedd826d66014f8e07fad863c1",
+      "sha256": "d5224046604ae5f7219f0a3d96c2a7d2fd8f3404f6dc0585f0ffe2452d21453e",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "paths": [
@@ -224,11 +226,12 @@
         "purchaseMethods.0.notes",
         "notes",
         "documentIds"
-      ]
+      ],
+      "vcX117Before": "7cea779c778b196893208ce972e3d4d51caf72dedd826d66014f8e07fad863c1"
     },
     "POST /api/v1/depreciation-assets/:assetId/amend": {
       "requests": 4272,
-      "sha256": "901cc9e2b0e5738f43d87e6135210093b9cc9e884ae3af078e3248cd6d07ed9f",
+      "sha256": "f2c06b748280b214b27d6f8d794e6886295d75227552566bd88100bce6f7ea53",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "paths": [
@@ -293,7 +296,8 @@
         "propertyReferenceId",
         "assetType",
         "depreciationMethod"
-      ]
+      ],
+      "vcX117Before": "901cc9e2b0e5738f43d87e6135210093b9cc9e884ae3af078e3248cd6d07ed9f"
     },
     "POST /api/v1/depreciation-assets/:assetId/confirm": {
       "requests": 142,
@@ -356,10 +360,11 @@
     },
     "POST /api/v1/loans/:loanId/allocations": {
       "requests": 562,
-      "sha256": "2aa3128bf5289acd7fb4a0185bb7dcd556946ae099bae7a620056c2348234032",
+      "sha256": "24f30e17e9520466a77afcc6a4156cd4d2fac7b3807f4f7e3e9aee1a0c709774",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
-      "paths": ["basis", "allocations", "allocations.0.acquisitionId", "notes", "outsideLetting", "outsideLetting.share", "useEvidence", "lettingEnd"]
+      "paths": ["basis", "allocations", "allocations.0.acquisitionId", "notes", "outsideLetting", "outsideLetting.share", "useEvidence", "lettingEnd"],
+      "vcX117Before": "2aa3128bf5289acd7fb4a0185bb7dcd556946ae099bae7a620056c2348234032"
     },
     "POST /api/v1/loans/:loanId/allocations/:allocationSetId/tax-confirmations": {
       "requests": 72,
@@ -497,10 +502,11 @@
     },
     "POST /api/v1/parties/:partyId/external-references": {
       "requests": 72,
-      "sha256": "36da08ee8b9ede10584f1a3b9ac03dec3bf76b7a4465d570e7661f6dff215587",
+      "sha256": "b7145729a71f16569d59c98a744d5efd5185d61f56f5210f4b6ed4c826ec13b0",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"entityType\",\"code\":\"INVALID_FORMAT\"}]}}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"entityType\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "paths": ["entityType"]
+      "paths": ["entityType"],
+      "vcX117Before": "36da08ee8b9ede10584f1a3b9ac03dec3bf76b7a4465d570e7661f6dff215587"
     },
     "POST /api/v1/parties/:partyId/external-references/:externalReferenceId/end": {
       "requests": 2,
@@ -525,10 +531,11 @@
     },
     "POST /api/v1/property-references/:propertyReferenceId/tax-years/:year/acknowledgements": {
       "requests": 72,
-      "sha256": "9250a7296cc664548f15c53f0bba92d9cfe27d24199a6c805c6902abcdfd34ea",
+      "sha256": "66050a4e90da55e8255d6dd4838a9dfffd9b550e5c5c884ca11c7e37dc0693eb",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
-      "paths": ["kind"]
+      "paths": ["kind"],
+      "vcX117Before": "9250a7296cc664548f15c53f0bba92d9cfe27d24199a6c805c6902abcdfd34ea"
     },
     "POST /api/v1/property-references/:propertyReferenceId/tax-years/:year/acknowledgements/:acknowledgementId/withdraw": {
       "requests": 2,
@@ -644,7 +651,7 @@
     },
     "POST /api/v1/tax-classifications": {
       "requests": 2242,
-      "sha256": "c8b786e398bbe9e6fc9b824c8b72f1a30e43bf39bcba734faf4cfbd72efd12a1",
+      "sha256": "276bfbae9c98b45aa7229ac18418b7ead55eeca0f12f80f291fc8f8d0cf5aaa1",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "paths": [
@@ -680,7 +687,8 @@
         "interestPeriod",
         "interestPeriod.from",
         "interestPeriod.until"
-      ]
+      ],
+      "vcX117Before": "c8b786e398bbe9e6fc9b824c8b72f1a30e43bf39bcba734faf4cfbd72efd12a1"
     },
     "POST /api/v1/tax-classifications/:classificationId/advisor-confirm": {
       "requests": 142,
@@ -705,17 +713,19 @@
     },
     "POST /api/v1/transactions": {
       "requests": 422,
-      "sha256": "8d02cdee5ff1e6dc9a6d2d9647581518a0a4a8bee242d84c8602eb14d5cd1d66",
+      "sha256": "3c7089f25ebedce6f2396b88270a6eca4863fbceed9fd00a97be2669a5c6c038",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
-      "paths": ["amount", "valueDate", "description", "propertyReferenceId", "rentalContractReferenceId", "provenance"]
+      "paths": ["amount", "valueDate", "description", "propertyReferenceId", "rentalContractReferenceId", "provenance"],
+      "vcX117Before": "8d02cdee5ff1e6dc9a6d2d9647581518a0a4a8bee242d84c8602eb14d5cd1d66"
     },
     "POST /api/v1/transactions/:transactionId/amend": {
       "requests": 562,
-      "sha256": "33ee217f7fd0d4b6e2b54333065c20ad31710d74d2c3ba78a62e190dae99d4d4",
+      "sha256": "65469067dcbd00793e6babd5c8dcf49ce1c2d7d9f5c5bd423927948dc6a58c74",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
-      "paths": ["financialAccountId", "amount", "amount.amount", "amount.currency", "direction", "bookingDate", "valueDate", "propertyReferenceId"]
+      "paths": ["financialAccountId", "amount", "amount.amount", "amount.currency", "direction", "bookingDate", "valueDate", "propertyReferenceId"],
+      "vcX117Before": "33ee217f7fd0d4b6e2b54333065c20ad31710d74d2c3ba78a62e190dae99d4d4"
     },
     "POST /api/v1/transactions/:transactionId/confirm": {
       "requests": 2,
@@ -726,7 +736,7 @@
     },
     "POST /api/v1/transactions/:transactionId/correct": {
       "requests": 1822,
-      "sha256": "df1831dfcc380ba5971501fae31c8e7436f6776db0e78070abce1984a0fadb64",
+      "sha256": "887677df70d07f73434fb219cdb354adc6e0bcd548c4a6d55c58623e5037800e",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "paths": [
@@ -756,7 +766,8 @@
         "replacement.splits.0.maintenanceProjectId",
         "replacement.splits.0.acquisitionId",
         "replacement.splits.0.taxClassificationId"
-      ]
+      ],
+      "vcX117Before": "df1831dfcc380ba5971501fae31c8e7436f6776db0e78070abce1984a0fadb64"
     },
     "POST /api/v1/transactions/:transactionId/ignore": {
       "requests": 2,
@@ -803,7 +814,7 @@
     },
     "PUT /api/v1/weg-annual-statements/:statementId": {
       "requests": 3712,
-      "sha256": "8598fc3516373641b8cb6c889fdfa6109549a685c2dbe4d82457ba2e0c6fedd7",
+      "sha256": "a0f478ddc8bf4eede6b852a65dea334c915d2be55b3816bb8393fca950d9c908",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "paths": [
@@ -860,7 +871,8 @@
         "sourceReferences",
         "notes",
         "documentId"
-      ]
+      ],
+      "vcX117Before": "8598fc3516373641b8cb6c889fdfa6109549a685c2dbe4d82457ba2e0c6fedd7"
     },
     "POST /api/v1/weg-annual-statements/:statementId/confirm": {
       "requests": 2,
@@ -892,7 +904,7 @@
     },
     "POST /api/v1/weg-memberships/:membershipId/annual-statements": {
       "requests": 3712,
-      "sha256": "7c6c84fadd487e2362e21c1621409f110f73ab5307dee4160028d9bae7e42dc1",
+      "sha256": "3d2c2a5a2e6a7d373d2ec5cf2758e355e3e412b535cafa03b3548dea3a317a95",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "paths": [
@@ -949,11 +961,12 @@
         "sourceReferences",
         "notes",
         "documentId"
-      ]
+      ],
+      "vcX117Before": "7c6c84fadd487e2362e21c1621409f110f73ab5307dee4160028d9bae7e42dc1"
     },
     "POST /api/v1/weg-memberships/:membershipId/economic-plans": {
       "requests": 1822,
-      "sha256": "431a68576d7694b7f0ef30c8626b2a00ef4e2bbd5053c4bea9b90ea3d9eb4050",
+      "sha256": "ebb0f6e1ceb7eaefd972925ac0df34c14f23b6d0c10650e84c9451d17a9491a1",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "paths": [
@@ -983,7 +996,8 @@
         "sourceReferences",
         "notes",
         "documentId"
-      ]
+      ],
+      "vcX117Before": "431a68576d7694b7f0ef30c8626b2a00ef4e2bbd5053c4bea9b90ea3d9eb4050"
     },
     "POST /api/v1/weg-memberships/:membershipId/end": {
       "requests": 2,
@@ -1181,7 +1195,7 @@
     },
     "GET /api/v1/exports/transactions.csv": {
       "requests": 71,
-      "sha256": "f811f1fb750bf6de6076c4110f3e7d62abf2c9b19983651a38dee95fbca9f57d",
+      "sha256": "6a9872486f9c9dd74be0f9d5cd1bef93f1bc685bce94e4c09aef1fcf834bca8f",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "known": [
@@ -1198,7 +1212,8 @@
         "rows",
         "dialect"
       ],
-      "paths": ["rentAllocation"]
+      "paths": ["rentAllocation"],
+      "vcX117Before": "f811f1fb750bf6de6076c4110f3e7d62abf2c9b19983651a38dee95fbca9f57d"
     },
     "GET /api/v1/financial-accounts": {
       "requests": 1,
@@ -1450,7 +1465,7 @@
     },
     "GET /api/v1/property-references/:propertyReferenceId/transactions": {
       "requests": 71,
-      "sha256": "4f67d5a59fc0955e67d0fc21595996bd193581bff5e6b43373f71bcbbcda6a30",
+      "sha256": "f601d9faa7d37202cb1d27db938d9461b7395b98c6eeea353b9a5d849044d425",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "known": [
@@ -1466,7 +1481,8 @@
         "page",
         "pageSize"
       ],
-      "paths": ["rentAllocation"]
+      "paths": ["rentAllocation"],
+      "vcX117Before": "4f67d5a59fc0955e67d0fc21595996bd193581bff5e6b43373f71bcbbcda6a30"
     },
     "GET /api/v1/property-references/:propertyReferenceId/weg-memberships": {
       "requests": 1,
@@ -1478,11 +1494,12 @@
     },
     "GET /api/v1/rent-reconciliations": {
       "requests": 71,
-      "sha256": "a797019616ab36c688fe6d790e15121d77e0020651c92e9b54ed31bae070ac8f",
+      "sha256": "4250ab12b425a2600bd94b7c3be144d8475a448852d8c420dc8861eb68593226",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "known": ["status", "mreWriteBackState", "transactionId", "mreTenantId", "mreRentTerm", "page", "pageSize"],
-      "paths": ["mreWriteBackState"]
+      "paths": ["mreWriteBackState"],
+      "vcX117Before": "a797019616ab36c688fe6d790e15121d77e0020651c92e9b54ed31bae070ac8f"
     },
     "GET /api/v1/rent-reconciliations/:reconciliationId": {
       "requests": 1,
@@ -1590,7 +1607,7 @@
     },
     "GET /api/v1/transactions": {
       "requests": 71,
-      "sha256": "778d9a01433ea8b141e03b42fd8b2c1c8193af83498328ade80654ddcae60c3d",
+      "sha256": "531c0d5319548992e6484ed8b2ddb80897a5fc6edf74a7ced4be74f76491a907",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "known": [
@@ -1607,7 +1624,8 @@
         "page",
         "pageSize"
       ],
-      "paths": ["rentAllocation"]
+      "paths": ["rentAllocation"],
+      "vcX117Before": "778d9a01433ea8b141e03b42fd8b2c1c8193af83498328ade80654ddcae60c3d"
     },
     "GET /api/v1/transactions/:transactionId": {
       "requests": 1,

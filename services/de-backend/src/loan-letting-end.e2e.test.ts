@@ -214,6 +214,9 @@ describe.skipIf(databaseUrl === undefined)('a set wholly outside letting from th
     const other = await outside(l, '2028-06-01', { lettingEnd: 'SALE' });
     expect(other.status).toBe(400);
     expect(error(other).details['fields']).toEqual([{ field: 'lettingEnd', code: 'INVALID_ENUM' }]);
+    // VC-X-117 (§90A test 4): unchanged, another type is INVALID_FORMAT, the empty text INVALID_ENUM.
+    expect(error(await outside(l, '2028-06-01', { lettingEnd: 5 })).details['fields']).toEqual([{ field: 'lettingEnd', code: 'INVALID_FORMAT' }]);
+    expect(error(await outside(l, '2028-06-01', { lettingEnd: '' })).details['fields']).toEqual([{ field: 'lettingEnd', code: 'INVALID_ENUM' }]);
     const empty = await post(`/loans/${l}/allocations`, { validFrom: '2028-06-01', allocations: [] });
     expect(error(empty).details['fields']).toEqual([{ field: 'allocations', code: 'INVALID_FORMAT' }]);
     const whole = await post(`/loans/${l}/allocations`, {

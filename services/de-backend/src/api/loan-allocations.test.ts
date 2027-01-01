@@ -207,7 +207,7 @@ describe('POST /api/v1/loans/{id}/allocations', () => {
       share: '1/51',
     }));
     expect(await fieldsOf({ ...manual, allocations: many })).toEqual([{ field: 'allocations', code: 'INVALID_FORMAT' }]);
-    expect(await fieldsOf({ ...manual, basis: 'AREA' })).toEqual([{ field: 'basis', code: 'INVALID_FORMAT' }]);
+    expect(await fieldsOf({ ...manual, basis: 'AREA' })).toEqual([{ field: 'basis', code: 'INVALID_ENUM' }]);
     expect(await fieldsOf({ ...manual, allocations: [{ propertyReferenceId: 'x', share: '1/1' }] })).toEqual([
       { field: 'allocations.0.propertyReferenceId', code: 'INVALID_FORMAT' },
     ]);

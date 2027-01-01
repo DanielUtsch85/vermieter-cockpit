@@ -55,7 +55,7 @@ const listQuery = z.object({
     .transform(z.string(), (value, ctx) => {
       const statuses = value.split(',');
       if (statuses.some((s) => !(SCHEDULE_VERSION_STATUSES as readonly string[]).includes(s))) {
-        issue(ctx, [], 'INVALID_FORMAT');
+        issue(ctx, [], 'INVALID_ENUM');
         return z.NEVER;
       }
       return [...new Set(statuses)] as ScheduleVersionStatus[];

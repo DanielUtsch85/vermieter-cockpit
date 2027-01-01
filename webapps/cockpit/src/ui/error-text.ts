@@ -1,3 +1,4 @@
+import type { FieldErrorCode } from '@vermieter-cockpit/de-backend/client-contract';
 import { ApiError, CLIENT_CODES, type FieldError } from '../api/errors';
 
 export interface ErrorText {
@@ -46,8 +47,12 @@ export function describeError(error: unknown): ErrorText {
   }
 }
 
-/** German texts for the field codes of §90 the backend sends today (validation.ts); any other code is shown as it is. */
-const FIELD_CODE_TEXTS: Readonly<Record<string, string>> = {
+/**
+ * German texts for the field codes of §90 the backend sends (`FieldErrorCode`, VC-X-117 §90A rule 5: a code without an
+ * entry here, or an entry without a code, fails the typecheck). `null`: no German text yet, the code is shown as it is,
+ * as any code the backend does not list.
+ */
+const FIELD_CODE_TEXTS: Readonly<Record<FieldErrorCode, string | null>> = {
   REQUIRED: 'fehlt',
   INVALID_FORMAT: 'ungültig oder nicht vorgesehen',
   OUT_OF_RANGE: 'außerhalb des zulässigen Bereichs',
@@ -82,6 +87,27 @@ const FIELD_CODE_TEXTS: Readonly<Record<string, string>> = {
   BEFORE_CONTRACT_DATE: 'liegt vor dem Vertrag',
   // Allocations (api-design.md §27.3, §59J; VC-X-128 rule 8: the sum is the backend's, shown at the field).
   ALLOCATION_SUM_MISMATCH: 'Boden, Gebäude und bewegliche Anteile ergeben zusammen nicht den Gesamtbetrag',
+  // Codes the backend sends without a German text yet (VC-X-117): shown as `Code …`, as before.
+  ADDITION_IN_ACQUISITION_YEAR: null,
+  BEFORE_FROM: null,
+  COMPLETION_YEAR_REQUIRED: null,
+  DUE_DATES_NOT_INCREASING: null,
+  INSTALMENTS_DO_NOT_SUM: null,
+  INVALID_TERM: null,
+  NOT_ALLOWED: null,
+  NOT_ALLOWED_FOR_CHANGE: null,
+  NOT_ALLOWED_FOR_REASON: null,
+  NOT_ALLOWED_WITH_SECURITY_DEPOSIT: null,
+  NOT_ALLOWED_WITH_TAX_CATEGORY: null,
+  NOT_ALLOWED_WITH_TREATMENT: null,
+  NOT_ALLOWED_WITH_WEG_ASSESSMENT: null,
+  NOT_ALLOWED_WITH_WEG_STATEMENT: null,
+  NOT_AMENDABLE: null,
+  NOT_ASCENDING: null,
+  RANGE_TOO_LONG: null,
+  SELF_REFERENCE: null,
+  TAX_CATEGORY_TREATMENT_MISMATCH: null,
+  UNKNOWN_CATEGORY: null,
 };
 
 /** The names that are no input of the request: the whole body, the whole query, the empty name of `?=1` or `{"":1}`. */
@@ -99,6 +125,6 @@ const SPECIAL_FIELD_NAMES: Readonly<Record<string, string>> = {
  */
 export function describeFieldError(entry: FieldError): { readonly name: string; readonly text: string } {
   const special = Object.hasOwn(SPECIAL_FIELD_NAMES, entry.field) ? SPECIAL_FIELD_NAMES[entry.field] : undefined;
-  const known = Object.hasOwn(FIELD_CODE_TEXTS, entry.code) ? FIELD_CODE_TEXTS[entry.code] : undefined;
+  const known = Object.hasOwn(FIELD_CODE_TEXTS, entry.code) ? FIELD_CODE_TEXTS[entry.code as FieldErrorCode] : undefined;
   return { name: special ?? entry.field, text: known ?? `Code ${entry.code}` };
 }

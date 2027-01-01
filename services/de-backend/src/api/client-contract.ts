@@ -103,6 +103,7 @@ import type { correctBody, reverseBody, split, toDto as toTransactionDto, toRent
 import type { toSplitsDto } from './transaction-splits.js';
 
 export type { FieldError } from './validation.js';
+export type { FieldErrorCode } from './field-error-codes.js';
 /** The two dialects of the Kassenbuch export, `rfc4180` (default) and `excel-de` (api-design.md §58S). */
 export type { CsvDialect } from './transaction-csv.js';
 
