@@ -246,7 +246,7 @@ None. Indexes on the referencing columns are added only where the plan test of i
    - `party-repository.test.ts` covers test 8, on two connections under READ COMMITTED, in both orders;
    - `api/parties.test.ts` covers the answers;
    - `personen.test.tsx` and `parties.test.ts` cover test 9.
-   Existing tests that deactivated a Party in use now set it `INACTIVE` past the API, as a Party deactivated before VC-X-167. No golden changed; see the pull request for their runs.
+   Existing tests that deactivated a Party in use now set it `INACTIVE` past the API, as a Party deactivated before VC-X-167. Goldens (test 3): `query-parameters-golden/before-vc-x-61.json` was written again and only its two `/parties` answers taken over, which differ only by `uses`; `express-behaviour-unchanged`, `error-answers-unchanged`, `body-fields-unchanged`, `audit-history-unchanged` and `export-golden` pass unchanged (the export carries no `uses`; its element check compares without it).
 
 ---
 
