@@ -378,8 +378,16 @@ function merge(into: { leaves: string[]; objects: string[] }, from: { leaves: st
 }
 
 const today = new Date().toISOString().slice(0, 10);
+/**
+ * The dates this walk sends itself (`2027-01-01`, `2027-01-15`, …). On a day equal to one of them, an answer that echoes
+ * the value is not today's date: marking it would change the record on that day alone (the walk was red on 2027-01-01).
+ */
+const SENT_DATES = new Set(readFileSync(fileURLToPath(import.meta.url), 'utf8').match(/\d{4}-\d{2}-\d{2}/g) ?? []);
 /** Instants and today's date marked, so a record stays valid on another day. */
-const normalize = (text: string) => text.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})/g, '<instant>').replaceAll(today, '<today>');
+const normalize = (text: string) => {
+  const instants = text.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})/g, '<instant>');
+  return SENT_DATES.has(today) ? instants : instants.replaceAll(today, '<today>');
+};
 
 type Recorded = { requests: number; sha256: string; first: string; last: string; known?: string[]; paths?: string[] };
 type Golden = { zod: string; candidates: string[]; bodies: Record<string, Recorded>; queries: Record<string, Recorded> };
