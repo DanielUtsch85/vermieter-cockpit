@@ -5,7 +5,7 @@ Part of the API design, split out of [`api-design.md`](../api-design.md) (Etappe
 | Section | Title |
 |---|---|
 | [§19](#19-party-api) | Party API |
-| [§19.2](#192-the-person-page-which-party-is-used-where-vc-x-167-specified-open-questions-pending-no-migration) | The person page: which Party is used where (VC-X-167) |
+| [§19.2](#192-the-person-page-which-party-is-used-where-vc-x-167-decided-no-migration-unless-the-plan-test-needs-an-index) | The person page: which Party is used where (VC-X-167) |
 | [§20](#20-party-external-references-vc-2-02) | Party External References (VC-2-02) |
 
 ---
@@ -40,7 +40,7 @@ Avoid generic deletion where historical relationships exist.
 - **Domain owner:** Shared Identity. **Authorization:** authenticated MRE identity; every Party belongs to the caller's Realm (`mreRealmId`); another Realm's Party is `404`, never visible.
 - **Minimal identity (P2-D1):** DE stores what the user enters. Nothing is synchronised from MRE, and DE never merges or deduplicates Parties automatically: two Parties with the same name are allowed (avoiding duplicates is a review task, data-model §7.7).
 - **Fields** (data-model §7.2–7.4, verbatim names), all strings trimmed; an empty optional string is stored as `null`:
-  - `partyType`: `PERSON` | `ORGANIZATION` (required, fixed after creation; a wrong type is fixed by creating a new Party and deactivating the old one, deliberately).
+  - `partyType`: `PERSON` | `ORGANIZATION` (required, fixed after creation; a wrong type is fixed by creating a new Party and deactivating the old one, deliberately; since VC-X-167 only while the old one is not in use, §19.2 rule 2).
   - `displayName`: required, 1–200 characters.
   - Person only: `firstName`, `lastName` (each ≤ 200).
   - Organization only: `legalName` (≤ 200), `registrationNumber` (≤ 100).
@@ -68,6 +68,7 @@ Avoid generic deletion where historical relationships exist.
 - Deactivating an inactive Party is a `200` no-op, whatever the `reason`: the first reason and time stay, no new version or AuditRecord.
 - `If-Match` as §16.1, with the same rule as `amend`: a no-op answers `200` regardless of the version (RFC 9110 §13.2.2, as §16.1 "Order").
 - An inactive Party keeps every relationship (data-model §7.7). Later items refuse **new** roles for it (Ownership, buyer, external reference: P2-D1); ending or correcting existing ones stays allowed. Reactivation is not part of VC-2-01.
+- **A Party in use is not deactivated** (VC-X-167, §19.2 rule 2; Entscheidung des Projektinhabers, 2027-01-01): an `ACTIVE` Party that any row of its Realm refers to answers `409 CONFLICT`, `reason = "PARTY_IN_USE"`, after the no-op and `If-Match` checks. Before VC-X-167 a Party in use could be deactivated; Parties deactivated then stay inactive with their relationships.
 
 ### `GET /api/v1/parties/{partyId}`, `GET /api/v1/parties`
 
@@ -79,16 +80,17 @@ Avoid generic deletion where historical relationships exist.
   - `externalSystem` / `externalId`: the Party holding an active external reference (§20.1, VC-2-02).
 - `page` from 1, `pageSize` 1–200 (default 50); unknown parameters are `400`.
 
-## 19.2 The person page: which Party is used where (VC-X-167, specified: open questions pending, no migration)
+## 19.2 The person page: which Party is used where (VC-X-167, decided: no migration unless the plan test needs an index)
 
-**Status:** specified, open questions pending (below). Written on the owner's decision of 2027-01-01, point 2. The cockpit's menu „Neu“ links „Person anlegen (über Darlehen)“ until this page exists (VC-X-166, `ui-guide.md` §3.4). No code before the decision.
+**Status:** decided (Entscheidung des Projektinhabers, 2027-01-01, below: questions 1 and 3–6 as proposed, question 2 as the alternative). Written on the owner's decision of 2027-01-01, point 2. The cockpit's menu „Neu“ links „Person anlegen (über Darlehen)“ until this page exists (VC-X-166, `ui-guide.md` §3.4). The code PR follows under standing authorization („Start-Go für den Code-PR nach Vollmacht (keine Beträge)“).
 
 **What it amends.**
 - §19.1: the Party's list and single read get one more field, `uses` (rule 1).
+- §19.1 `deactivate`: a Party in use is refused with `409 CONFLICT`, `reason = "PARTY_IN_USE"` (rule 2).
 - The cockpit: a menu entry „Personen“ with a list, „Person anlegen“ and „Umbenennen“ (rule 3).
 
 **Unchanged guarantees.**
-- No new command and no new route. Create, amend and deactivate stay exactly as §19.1 specifies them, including their idempotency, `If-Match` and audit records.
+- No new command and no new route. Create and amend stay exactly as §19.1 specifies them; deactivate keeps its body, idempotency, `If-Match` and audit record, and gains only the refusal of rule 2.
 - Nothing is deleted („Avoid generic deletion where historical relationships exist“, §19). An inactive Party keeps every relationship (data-model §7.7).
 - „Person anlegen“ in the dialog „Darlehen anlegen“ stays.
 - No data from MRE appears on this page: **Mieter aus MRE erscheinen auf dieser Seite nicht (§20.1); sie werden in MRE gepflegt.** A Party's external reference to an MRE Tenant (§20) is shown as a reference, not as a second list of tenants.
@@ -126,7 +128,11 @@ Avoid generic deletion where historical relationships exist.
      - `OWNER`: owner in a `VALID` Ownership, past or current (only `VALID` Ownerships count anywhere, §26).
    - `inUse` is `true` when **any** row in the Realm refers to the Party: the four roles and every other reference of "As the code stands" 4, in any status (question 3).
    - Both are derived in the same snapshot as the list (`EXISTS` per reference); nothing is stored.
-2. **Deactivate** (question 2): the backend stays as §19.1. The cockpit offers „Ungültig setzen“ only for an active Party whose `uses.inUse` is `false`.
+2. **Deactivate refuses a Party in use** (question 2, decided as the alternative). `POST /parties/{partyId}/deactivate` of an `ACTIVE` Party whose `uses.inUse` is `true` answers `409 CONFLICT`, `reason = "PARTY_IN_USE"`, and changes nothing (no version, no AuditRecord).
+   - **Order:** `404` and `400` first, then the no-op for an already `INACTIVE` Party (`200`, as §19.1, whatever it is used for), then `If-Match` (`412`), then the use check.
+   - **Under the lock:** the check runs in the write's transaction after the Party's row lock (`FOR UPDATE`), on committed rows. A writer that adds a reference reads the Party `FOR SHARE` and refuses an `INACTIVE` one (P2-D1; the Loan does so today, migration 0024). So a reference added concurrently is either seen by the check or refused by its own writer. The implementation checks every writer of "As the code stands" 4 and adds the `FOR SHARE` read where it is missing.
+   - **A wrong `partyType`** (§19.1: create a new Party, deactivate the old) now works only for an unused Party; a used one keeps its type and stays active.
+   - The cockpit offers „Ungültig setzen“ only for an active Party whose `uses.inUse` is `false`; a `409 PARTY_IN_USE` shows „Nicht ungültig gesetzt: die Person wird noch verwendet. Die Sicht wurde neu geladen.“ and reloads the view.
 3. **The cockpit page „Personen“:**
    - **Menu entry** „Personen“ directly after „Finanzierung“ (question 5).
    - **List:** `displayName`, „Art“ (Person or Organisation), „Verwendung“ (the labels „Darlehensgeber“, „Darlehensnehmer“, „Verwalter“, „Eigentümer“, or „—“), and „ungültig“ for an inactive Party.
@@ -143,11 +149,11 @@ Avoid generic deletion where historical relationships exist.
 2. **A Party whose only use is a `VOID` Ownership:** `OWNER` is not in `roles`, but `inUse` is `true`, since the row still refers to it.
 3. **An inactive Party:** it is shown with „ungültig“ and keeps its `uses`, and „Umbenennen“ stays possible (§19.1). It is not reactivated.
 4. **Another Realm's references** never count; the reads are Realm-bound, as §19.1.
-5. **A race:** a role added between the read and „Ungültig setzen“ is not refused by the backend (rule 2). The Party becomes inactive and keeps the new role, exactly as §19.1 allows today.
+5. **A Party that was in use and no longer is** (its only Loan's borrower changed, say): a row that still names it counts, whatever its status (question 3). Only a Party no row refers to can be deactivated.
 
 ### Effect on existing clients and tests
 
-- **Clients:** one new field `uses` on two reads. The cockpit's Party types gain it, and `client-contract.ts` exports it.
+- **Clients:** one new field `uses` on two reads, and one new refusal `409 PARTY_IN_USE` on `deactivate`. The cockpit's Party types gain `uses`, `client-contract.ts` exports it, and the cockpit's texts gain the reason.
 - **Tests:** the Party read tests assert `uses`. `api:inventory` is unchanged (no new route). The goldens that pin Party answers (`express-behaviour-unchanged`, `error-answers-unchanged` for the 2xx bodies, if they hold any) are re-recorded for the one new field only.
 
 ### Tests the implementation needs
@@ -158,12 +164,15 @@ Avoid generic deletion where historical relationships exist.
 4. A `VOID` Ownership: no `OWNER`, but `inUse` (edge case 2).
 5. Realm isolation: a reference in another Realm never counts.
 6. A query plan test on the list with `uses` at 200 Parties: every `EXISTS` uses an index.
-7. Cockpit:
+7. `deactivate`: `409 PARTY_IN_USE` for one Party per reference kind (the four roles and each other table); `200` for an unused Party; the `200` no-op for an `INACTIVE` Party in use; no version and no AuditRecord on the refusal.
+8. Concurrency: `deactivate` and a writer adding a Loan with the Party, on two connections in both orders: either the deactivate answers `409` or the writer refuses the `INACTIVE` Party; never an inactive Party with a new role.
+9. Cockpit:
    - the list with its texts;
    - the filters in the URL;
    - create;
    - rename with `412`;
    - „Ungültig setzen“ shown only when `inUse` is `false`;
+   - the `409 PARTY_IN_USE` text and the reload;
    - the MRE sentence.
 
 ### Mutations (each alone must turn a test red)
@@ -173,22 +182,24 @@ Avoid generic deletion where historical relationships exist.
 3. The roles in another order.
 4. „Ungültig setzen“ offered for a Party in use.
 5. The MRE sentence removed from the page.
+6. The use check in `deactivate` removed.
+7. The use check before the row lock instead of after it.
 
 ### Migration
 
-None. Indexes on the referencing columns are added only where the plan test of item 6 shows a sequential scan. That is a migration with the next free number at implementation.
+None. Indexes on the referencing columns are added only where the plan test of item 6 shows a sequential scan (the same `EXISTS` serve the check of rule 2). That is a migration with the next free number at implementation.
 
 ### Release note
 
-„Neu im Cockpit: die Seite „Personen“ mit allen Personen und Organisationen, ihrer Verwendung, Anlegen und Umbenennen.“
+„Neu im Cockpit: die Seite „Personen“ mit allen Personen und Organisationen, ihrer Verwendung, Anlegen und Umbenennen. Eine Person, die noch verwendet wird, kann nicht mehr ungültig gesetzt werden.“
 
-### Open questions
+### Open questions (decided below)
 
 1. **Where the use comes from.**
    - **Proposal:** a field `uses` on the two existing reads (rule 1). It needs no new route and gives one snapshot with the list.
    - **Alternative:** a new route `GET /parties/{partyId}/uses` per Party, which would be one request per row of the list.
 2. **„Ungültigsetzen nur, wenn die Person nirgends verwendet wird“: where it is enforced.**
-   - **Proposal:** only in the cockpit (rule 2). The backend keeps §19.1, which lets a Party in use be deactivated, with its roles kept (data-model §7.7). §19.1 also fixes a wrong `partyType` by creating a new Party and deactivating the old one.
+   - **Proposal:** only in the cockpit. The backend keeps §19.1, which lets a Party in use be deactivated, with its roles kept (data-model §7.7). §19.1 also fixes a wrong `partyType` by creating a new Party and deactivating the old one.
    - **Alternative:** the backend refuses with `409 CONFLICT`, `reason = "PARTY_IN_USE"`. That changes §19.1's answer, and that way of fixing a wrong type then only works for an unused Party.
 3. **What counts as „verwendet“.**
    - **Proposal:** every reference of any status, advisor, buyer, seller and audit hold included (rule 1, `inUse`). The page names only the four roles; any other use reads „an anderer Stelle verwendet“ in the detail.
@@ -200,6 +211,22 @@ None. Indexes on the referencing columns are added only where the plan test of i
    - **Proposal:** „Personen“ directly after „Finanzierung“. The cockpit has no group „Stammdaten“, and a group for one entry would be a new navigation level; a Party is most often a lender or borrower.
    - **Alternative:** a new group „Stammdaten“ with „Personen“ as its first entry.
 6. **The texts** of rule 3 and edge case 1: „Art“, „Verwendung“, „Darlehensgeber“, „Darlehensnehmer“, „Verwalter“, „Eigentümer“, „ungültig“, „an anderer Stelle verwendet“, „Ungültig setzen“, „Umbenennen“ and the MRE sentence. They are proposals; the owner decides them and their lines in ui-guide.
+
+### Decided (Entscheidung des Projektinhabers, 2027-01-01)
+
+> „1. wie vorgeschlagen: Feld uses auf den beiden Lesepfaden.
+> 2. Alternative: das Backend lehnt deactivate einer verwendeten Party mit 409 PARTY_IN_USE ab; §19.1 wird entsprechend geändert. Ein Schutz nur im Cockpit ist kein Schutz. Randfall 5 (Wettlauf) entfällt damit.
+> 3. wie vorgeschlagen: jede Referenz zählt, Seite nennt die vier Rollen, sonst „an anderer Stelle verwendet“.
+> 4. wie vorgeschlagen: displayName und die Namensfelder der Art.
+> 5. wie vorgeschlagen: „Personen“ direkt nach „Finanzierung“.
+> 6. Texte Go: „Art“, „Verwendung“, „Darlehensgeber“, „Darlehensnehmer“, „Verwalter“, „Eigentümer“, „ungültig“, „an anderer Stelle verwendet“, „Ungültig setzen“, „Umbenennen“, „Person anlegen“, „Mieter aus MRE erscheinen hier nicht; sie werden in MRE gepflegt.“ Dazu für 409 PARTY_IN_USE: „Nicht ungültig gesetzt: die Person wird noch verwendet. Die Sicht wurde neu geladen.“ Zeilen in ui-guide mit dem Code-PR. Mergen; Start-Go für den Code-PR nach Vollmacht (keine Beträge).“
+
+1. As proposed (rule 1).
+2. **As the alternative:** the backend refuses with `409 PARTY_IN_USE` (rule 2, written into it above). The race edge case is gone; edge case 5 now names a Party that was in use.
+3. As proposed (rule 1, `inUse`; edge case 1).
+4. As proposed (rule 3).
+5. As proposed: „Personen“ directly after „Finanzierung“.
+6. The texts of rule 3, edge case 1 and rule 2, with „Person anlegen“, as quoted. Their lines in `ui-guide.md` come with the code PR.
 
 ---
 
