@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type pg from 'pg';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrl, REALM_A, REALM_B, usePhase2App } from './phase-2-acceptance.test-support.js';
+import { rerecordVcX117, RERECORD_VC_X117, withoutMark } from './vc-x-117-goldens.test-support.js';
 
 /**
  * VC-X-61 (api-design.md §58W "Unchanged guarantees"): a request that sends only supported parameters answers as before,
@@ -46,10 +47,13 @@ import { databaseUrl, REALM_A, REALM_B, usePhase2App } from './phase-2-acceptanc
  * and the decision of 2026-12-29 in `shorterUsefulLife.source` (the only change of the record; the payments answer kept
  * as recorded). VC-X-160 (§59K, decided 2026-12-29) changed `DE_AFA_BUILDING_LINEAR@1`/`@2` in place: the record's
  * `/tax-rules` answer carries `shorterUsefulLife.fromStartClosedYears` `LATE_EVIDENCE_RELEASE` and the decision of
- * 2026-12-29 (§59K) in its `source` (the only change of the record; the payments answer kept as recorded). VC-X-167
- * (api/party.md §19.2 rule 1) added `uses` to the Party reads: the record was written again and only its two `/parties`
- * answers were taken over; they differ only by `,"uses":{…}` after each item's `version` (2 items; every other answer
- * kept as recorded).
+ * 2026-12-29 (§59K) in its `source` (the only change of the record; the payments answer kept as recorded). VC-X-117
+ * (api-design.md §90A, decided question 7) wrote again only the 1 entry whose field code moved from `INVALID_FORMAT` to
+ * `INVALID_ENUM` (`/transactions?status=NOPE`; `VC_X117_RERECORD=1`, then Prettier): it carries `vcX117Before`, the hash
+ * of its earlier record, and differs from it in nothing but the code (`vc-x-117-goldens.test.ts`).
+ * VC-X-167 (api/party.md §19.2 rule 1) added `uses` to the Party reads: the record was written again and only its two
+ * `/parties` answers were taken over; they differ only by `,"uses":{…}` after each item's `version` (2 items; every
+ * other answer kept as recorded).
  */
 const golden = join(dirname(fileURLToPath(import.meta.url)), 'query-parameters-golden', 'before-vc-x-61.json');
 const RECORD = process.env['VC_X61_RECORD_BEFORE'] === '1';
@@ -278,7 +282,7 @@ describe.skipIf(databaseUrl === undefined)('valid queries answer as before VC-X-
       writeFileSync(golden, `${JSON.stringify(answers, null, 2)}\n`);
       return;
     }
-    const before = JSON.parse(readFileSync(golden, 'utf8')) as typeof answers;
+    let before = JSON.parse(readFileSync(golden, 'utf8')) as typeof answers;
     // §58Y Part C (VC-X-99 P9, after this record): a Loan's payments read answers `instalments` after `payments`. With
     // that field removed (and checked to be there) the answer is the record, byte for byte.
     let instalments = 0;
@@ -350,8 +354,14 @@ describe.skipIf(databaseUrl === undefined)('valid queries answer as before VC-X-
       expect(useStatements).toEqual([]);
       answers[fileKey] = { ...file, text: JSON.stringify(rest) };
     }
+    // VC-X-117 (§90A, decided question 7): only the entries whose codes moved are written again, each marked and each
+    // differing from its earlier record in nothing but the code (`vc-x-117-goldens.test-support.ts`).
+    if (RERECORD_VC_X117) {
+      before = rerecordVcX117(answers, before);
+      writeFileSync(golden, `${JSON.stringify(before, null, 2)}\n`);
+    }
     expect(Object.keys(answers)).toEqual(Object.keys(before));
-    for (const [path, answer] of Object.entries(answers)) expect(answer, path).toEqual(before[path]);
+    for (const [path, answer] of Object.entries(answers)) expect(answer, path).toEqual(withoutMark(before[path]));
     // Counter-check: the record holds the money of the fixture (the comparison is not of empty answers).
     expect(before['/transactions']?.text).toContain('"amount":"523.46"');
     expect(Object.values(before).filter((a) => a.status === 200).length).toBeGreaterThan(30);

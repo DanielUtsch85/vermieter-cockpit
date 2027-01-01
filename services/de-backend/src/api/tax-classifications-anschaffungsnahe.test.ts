@@ -88,8 +88,8 @@ describe('the anschaffungsnahe treatment (§58B Amendment of 2026-12-27, VC-X-13
       expect(await fields(await send({ ...deductible, annuallyRecurring: true, [T]: 'EXCLUDED', [R]: reason }))).toHaveLength(1);
     }
     // Invalid values.
-    expect(await fields(await send({ ...capitalised, [T]: 'COUNTED' }))).toEqual(one(T, 'INVALID_FORMAT'));
-    expect(await fields(await send({ ...capitalised, [T]: 'EXCLUDED', [R]: 'OTHER' }))).toEqual(one(R, 'INVALID_FORMAT'));
+    expect(await fields(await send({ ...capitalised, [T]: 'COUNTED' }))).toEqual(one(T, 'INVALID_ENUM'));
+    expect(await fields(await send({ ...capitalised, [T]: 'EXCLUDED', [R]: 'OTHER' }))).toEqual(one(R, 'INVALID_ENUM'));
     expect(seen).toEqual([]);
     // The allowed combinations, passed through; without the field the request keeps its shape.
     const allowed: Record<string, unknown>[] = [

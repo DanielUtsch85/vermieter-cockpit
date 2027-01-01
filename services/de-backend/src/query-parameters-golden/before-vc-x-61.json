@@ -231,7 +231,8 @@
     "status": 400,
     "contentType": "application/json; charset=utf-8",
     "disposition": null,
-    "text": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"status\",\"code\":\"INVALID_FORMAT\"}]}}}"
+    "text": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"status\",\"code\":\"INVALID_ENUM\"}]}}}",
+    "vcX117Before": "3dc6f4f9e9085141a7d692589863779715a4b86952aed5a8d9638779ee79f3ed"
   },
   "/loans/L1/payments": {
     "status": 400,

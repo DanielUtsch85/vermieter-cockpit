@@ -130,13 +130,13 @@ describe('POST /api/v1/acquisitions/{id}/costs/{costId}/classifications (§59D)'
     const part = (amount: string, purpose = 'OWNERSHIP_TRANSFER') => ({ purpose, amount: { amount, currency: 'EUR' } });
     expect(await fields({ ...body, parts: [part('0.00'), part('1.00', 'PURCHASE_PRICE')], reviewState: 'SUGGESTED', advisorPartyId: PARTY })).toEqual([
       { field: 'parts.0.amount.amount', code: 'NOT_POSITIVE' },
-      { field: 'parts.1.purpose', code: 'INVALID_FORMAT' },
+      { field: 'parts.1.purpose', code: 'INVALID_ENUM' },
       { field: 'reviewState', code: 'NOT_ALLOWED' },
       { field: 'advisorPartyId', code: 'NOT_ALLOWED' },
     ]);
     expect(await fields({ ...body, parts: Array.from({ length: 6 }, () => part('1.00')) })).toEqual([{ field: 'parts', code: 'OUT_OF_RANGE' }]);
     expect(await fields({ ...body, parts: [] })).toEqual([{ field: 'parts', code: 'OUT_OF_RANGE' }]);
-    expect(await fields({ ...body, reviewState: 'MAYBE' })).toEqual([{ field: 'reviewState', code: 'INVALID_FORMAT' }]);
+    expect(await fields({ ...body, reviewState: 'MAYBE' })).toEqual([{ field: 'reviewState', code: 'INVALID_ENUM' }]);
     expect(await fields({ ...body, description: ' ' })).toEqual([{ field: 'description', code: 'INVALID_FORMAT' }]);
     const { supersedes: _s, ...withoutSupersedes } = body;
     expect(await fields(withoutSupersedes)).toEqual([{ field: 'supersedes', code: 'REQUIRED' }]);
@@ -144,7 +144,7 @@ describe('POST /api/v1/acquisitions/{id}/costs/{costId}/classifications (§59D)'
     // §59J amendment (VC-X-147, question 1): the kind is required on a new classification, and one of the two values.
     const { movablePartShare: _m, ...withoutShare } = body;
     expect(await fields(withoutShare)).toEqual([{ field: 'movablePartShare', code: 'REQUIRED' }]);
-    expect(await fields({ ...body, movablePartShare: 'SPLIT' })).toEqual([{ field: 'movablePartShare', code: 'INVALID_FORMAT' }]);
+    expect(await fields({ ...body, movablePartShare: 'SPLIT' })).toEqual([{ field: 'movablePartShare', code: 'INVALID_ENUM' }]);
     // Counter-check: an advisor with ADVISOR_CONFIRMED and five parts pass validation (the command is not wired: 500 is not a 400).
     expect(
       (

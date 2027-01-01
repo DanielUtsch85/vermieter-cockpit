@@ -57,7 +57,7 @@ describe('Loan routes: the first error of several (#627)', () => {
 
   it('GET /loans: the query alone; GET /loans/:loanId: the id with the query beside it, then the query', async () => {
     const base = await start();
-    expect(await fields(base, 'GET', '/loans?status=NOPE&x=1')).toEqual(['status INVALID_FORMAT', queryError]);
+    expect(await fields(base, 'GET', '/loans?status=NOPE&x=1')).toEqual(['status INVALID_ENUM', queryError]);
     expect(await fields(base, 'GET', '/loans/not-an-id?x=1')).toEqual([idError, queryError]);
     expect(await fields(base, 'GET', `/loans/${ID}?x=1`)).toEqual([queryError]);
   });

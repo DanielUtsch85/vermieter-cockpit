@@ -1040,15 +1040,17 @@
     },
     "POST /api/v1/acquisitions/:acquisitionId/costs": {
       "requests": 1370,
-      "sha256": "550b25a5ba6e3833093fc8d5038b038728d930d14ce58c3d52e256a25d267698",
+      "sha256": "db60c7cc2bdd9f27b0988d71e1d45e76f7d5ab31830472021dac53777e5acbb8",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"category\",\"code\":\"REQUIRED\"},{\"field\":\"amount\",\"code\":\"REQUIRED\"}]}}}",
-      "last": "{\"category\":\"BROKER\",\"amount\":{\"amount\":\"100.00\",\"currency\":\"EUR\"}} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}"
+      "last": "{\"category\":\"BROKER\",\"amount\":{\"amount\":\"100.00\",\"currency\":\"EUR\"}} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
+      "vcX117Before": "550b25a5ba6e3833093fc8d5038b038728d930d14ce58c3d52e256a25d267698"
     },
     "POST /api/v1/acquisitions/:acquisitionId/costs/:costId/classifications": {
       "requests": 2805,
-      "sha256": "8b567a862ae49931ee6afc55a2f7bf968608f8b7c597c7629c4cbebb948f4110",
+      "sha256": "35d1cae2014e5b1908a4d69ce9307f65cb3da46119dc691cc4ded01ed1a5391a",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"parts\",\"code\":\"REQUIRED\"},{\"field\":\"description\",\"code\":\"REQUIRED\"},{\"field\":\"movablePartShare\",\"code\":\"REQUIRED\"},{\"field\":\"supersedes\",\"code\":\"REQUIRED\"}]}}}",
-      "last": "{\"parts\":[{\"purpose\":\"FINANCING\",\"amount\":{\"amount\":\"100.00\",\"currency\":\"EUR\"}}],\"description\":\"x\",\"supersedes\":null} -> 400 {\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"movablePartShare\",\"code\":\"REQUIRED\"}]}}}"
+      "last": "{\"parts\":[{\"purpose\":\"FINANCING\",\"amount\":{\"amount\":\"100.00\",\"currency\":\"EUR\"}}],\"description\":\"x\",\"supersedes\":null} -> 400 {\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"movablePartShare\",\"code\":\"REQUIRED\"}]}}}",
+      "vcX117Before": "8b567a862ae49931ee6afc55a2f7bf968608f8b7c597c7629c4cbebb948f4110"
     },
     "POST /api/v1/acquisitions/:acquisitionId/costs/:costId/void": {
       "requests": 147,
@@ -1064,9 +1066,10 @@
     },
     "POST /api/v1/acquisitions/:acquisitionId/land-building-allocation": {
       "requests": 3088,
-      "sha256": "0d2b0384940f6bd48a4f76247c3adf9d9f89d6e266cd35e71a9d9f3f7bf7c648",
+      "sha256": "2485241127791c655a8f6529a158e3505ce01419b13eed6bb01867092b7fe6e0",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"totalAllocableAmount\",\"code\":\"REQUIRED\"},{\"field\":\"landAmount\",\"code\":\"REQUIRED\"},{\"field\":\"buildingAmount\",\"code\":\"REQUIRED\"},{\"field\":\"method\",\"code\":\"REQUIRED\"},{\"field\":\"supersedes\",\"code\":\"REQUIRED\"}]}}}",
-      "last": "{\"totalAllocableAmount\":{\"amount\":\"x\"},\"landAmount\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"buildingAmount\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"method\":\"ADVISOR\",\"supersedes\":null} -> 400 {\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"totalAllocableAmount.currency\",\"code\":\"REQUIRED\"}]}}}"
+      "last": "{\"totalAllocableAmount\":{\"amount\":\"x\"},\"landAmount\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"buildingAmount\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"method\":\"ADVISOR\",\"supersedes\":null} -> 400 {\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"totalAllocableAmount.currency\",\"code\":\"REQUIRED\"}]}}}",
+      "vcX117Before": "0d2b0384940f6bd48a4f76247c3adf9d9f89d6e266cd35e71a9d9f3f7bf7c648"
     },
     "POST /api/v1/acquisitions/:acquisitionId/payments": {
       "requests": 359,
@@ -1094,9 +1097,10 @@
     },
     "POST /api/v1/construction-period-interest/:recordId/confirm": {
       "requests": 1158,
-      "sha256": "db82cb78f5288b560f9ad65b643d46489ca97ba24e317b92fb1f586eafeb57f6",
+      "sha256": "6e356f2490d55797d4d8940f1e3e689e8235e14926ab2786f6cf75a185c5e14c",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"reviewState\",\"code\":\"REQUIRED\"}]}}}",
-      "last": "{\"reviewState\":\"CONFIRMED\"} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}"
+      "last": "{\"reviewState\":\"CONFIRMED\"} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
+      "vcX117Before": "db82cb78f5288b560f9ad65b643d46489ca97ba24e317b92fb1f586eafeb57f6"
     },
     "POST /api/v1/construction-period-interest/:recordId/void": {
       "requests": 147,
@@ -1118,9 +1122,10 @@
     },
     "POST /api/v1/depreciation-assets/:assetId/confirm": {
       "requests": 1158,
-      "sha256": "5f040c9c5638ccd70bc985bc5654b23a4ff0feb20dbc4bbfb3ac756b56c808cc",
+      "sha256": "faaab7048b1ae2de5ee28e40115e4a4f055b7a840e55d0f357011ad6f22777fa",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"reviewState\",\"code\":\"REQUIRED\"}]}}}",
-      "last": "{\"reviewState\":\"ADVISOR_CONFIRMED\"} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}"
+      "last": "{\"reviewState\":\"ADVISOR_CONFIRMED\"} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
+      "vcX117Before": "5f040c9c5638ccd70bc985bc5654b23a4ff0feb20dbc4bbfb3ac756b56c808cc"
     },
     "POST /api/v1/depreciation-assets/:assetId/schedule-versions": {
       "requests": 429,
@@ -1136,9 +1141,10 @@
     },
     "POST /api/v1/financial-accounts": {
       "requests": 2451,
-      "sha256": "6a15a916e6da561b5621de82dd61bc65d895791b1bd2bf43d0c4840ff81d29b7",
+      "sha256": "75a15962596e5f14b0d695d4ecb2555d66277eec9ec767aa9826408ebfe512d5",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"accountType\",\"code\":\"REQUIRED\"},{\"field\":\"displayName\",\"code\":\"REQUIRED\"},{\"field\":\"currency\",\"code\":\"REQUIRED\"}]}}}",
-      "last": "{\"accountType\":\"BANK\",\"displayName\":\"x\",\"currency\":\"EUR\"} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}"
+      "last": "{\"accountType\":\"BANK\",\"displayName\":\"x\",\"currency\":\"EUR\"} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
+      "vcX117Before": "6a15a916e6da561b5621de82dd61bc65d895791b1bd2bf43d0c4840ff81d29b7"
     },
     "POST /api/v1/financial-accounts/:financialAccountId/close": {
       "requests": 5,
@@ -1148,9 +1154,10 @@
     },
     "POST /api/v1/imports/:importBatchId/review-items/:reviewItemId/resolve": {
       "requests": 147,
-      "sha256": "cff06d0a491e884617604e6c675b1cc58faed9988d36293f34d16c2f897a995d",
+      "sha256": "7e0c4252e74c4b8549d37a842d504f8760b6fc5968475557d0a30163820e7532",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"resolution\",\"code\":\"REQUIRED\"}]}}}",
-      "last": "{\"resolution\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"} -> 413 {\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request body is too large.\"}}"
+      "last": "{\"resolution\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"} -> 413 {\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request body is too large.\"}}",
+      "vcX117Before": "cff06d0a491e884617604e6c675b1cc58faed9988d36293f34d16c2f897a995d"
     },
     "POST /api/v1/loans": {
       "requests": 1722,
@@ -1202,15 +1209,17 @@
     },
     "POST /api/v1/loans/:loanId/close": {
       "requests": 1299,
-      "sha256": "057979f663183ca9753cdb4dbccb1c218efc07be8bbfc6b1f3c4073b784e7875",
+      "sha256": "0b534179a1e430aec94de8ca84b6140a0b328258ca7fd94869f1dacbde7e39d9",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"closingDate\",\"code\":\"REQUIRED\"},{\"field\":\"reason\",\"code\":\"REQUIRED\"}]}}}",
-      "last": "{\"closingDate\":\"2027-01-15\",\"reason\":\"REPAID\"} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}"
+      "last": "{\"closingDate\":\"2027-01-15\",\"reason\":\"REPAID\"} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
+      "vcX117Before": "057979f663183ca9753cdb4dbccb1c218efc07be8bbfc6b1f3c4073b784e7875"
     },
     "POST /api/v1/loans/:loanId/terms": {
       "requests": 1793,
-      "sha256": "dc2db1a9f073485ab240f47dd4f4c7339cfa7d497312d8793b3abae037b6b8bc",
+      "sha256": "f5abecc70d0b1ecaaa705d708b23e1f12784f911c7637cbd9ab478d2fe3407db",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"validFrom\",\"code\":\"REQUIRED\"},{\"field\":\"interestRate\",\"code\":\"REQUIRED\"},{\"field\":\"repaymentModel\",\"code\":\"REQUIRED\"},{\"field\":\"firstPaymentDate\",\"code\":\"REQUIRED\"}]}}}",
-      "last": "{\"validFrom\":\"2027-01-15\",\"interestRate\":\"1\",\"repaymentModel\":\"ANNUITY\",\"firstPaymentDate\":\"2027-01-15\",\"scheduledPayment\":{\"amount\":\"100.00\",\"currency\":\"EUR\"}} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}"
+      "last": "{\"validFrom\":\"2027-01-15\",\"interestRate\":\"1\",\"repaymentModel\":\"ANNUITY\",\"firstPaymentDate\":\"2027-01-15\",\"scheduledPayment\":{\"amount\":\"100.00\",\"currency\":\"EUR\"}} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
+      "vcX117Before": "dc2db1a9f073485ab240f47dd4f4c7339cfa7d497312d8793b3abae037b6b8bc"
     },
     "POST /api/v1/loans/:loanId/terms/:termsId/void": {
       "requests": 147,
@@ -1244,9 +1253,10 @@
     },
     "POST /api/v1/parties": {
       "requests": 1299,
-      "sha256": "4df8c9c70f3839d43af6dcbd3c0257cd647227761257aca621f6d2e6d137dc1b",
+      "sha256": "466c5f2eb4a8d826a138243715d82d7e06c0aedd54c29abf7e1d145c8a7a9d58",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"partyType\",\"code\":\"REQUIRED\"},{\"field\":\"displayName\",\"code\":\"REQUIRED\"}]}}}",
-      "last": "{\"partyType\":\"ORGANIZATION\",\"displayName\":\"x\"} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}"
+      "last": "{\"partyType\":\"ORGANIZATION\",\"displayName\":\"x\"} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
+      "vcX117Before": "4df8c9c70f3839d43af6dcbd3c0257cd647227761257aca621f6d2e6d137dc1b"
     },
     "POST /api/v1/parties/:partyId/amend": {
       "requests": 82,
@@ -1262,9 +1272,10 @@
     },
     "POST /api/v1/parties/:partyId/external-references": {
       "requests": 2521,
-      "sha256": "1c477de4e813aa10f32303643fa698971aa31ac1eb07106e416cb0f9332dc3a4",
+      "sha256": "0babb87d41d973216204ffa93f86a4500abe0d2959eb50a03804e52f3c3de5db",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"system\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"entityType\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"mreRealmId\",\"code\":\"REQUIRED\"},{\"field\":\"externalId\",\"code\":\"REQUIRED\"}]}}}",
-      "last": "{\"system\":\"MRE\",\"mreRealmId\":\"x\",\"externalId\":\"6512f0c2a1b2c3d4e5f60a61\"} -> 400 {\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"entityType\",\"code\":\"INVALID_FORMAT\"}]}}}"
+      "last": "{\"system\":\"MRE\",\"mreRealmId\":\"x\",\"externalId\":\"6512f0c2a1b2c3d4e5f60a61\"} -> 400 {\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"entityType\",\"code\":\"INVALID_FORMAT\"}]}}}",
+      "vcX117Before": "1c477de4e813aa10f32303643fa698971aa31ac1eb07106e416cb0f9332dc3a4"
     },
     "POST /api/v1/parties/:partyId/external-references/:externalReferenceId/end": {
       "requests": 5,
@@ -1370,9 +1381,10 @@
     },
     "POST /api/v1/security-deposits/:securityDepositId/close": {
       "requests": 1299,
-      "sha256": "569bc1a740207c0c6070058ff56262b1d19af9db9a47a194378837047ab0ebc2",
+      "sha256": "b6cbeb419e39099b7c3136fd7f38476639f75953ad3a91aed9660fb43400c393",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"closingDate\",\"code\":\"REQUIRED\"},{\"field\":\"reason\",\"code\":\"REQUIRED\"}]}}}",
-      "last": "{\"closingDate\":\"2027-01-15\",\"reason\":\"RETURNED\"} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}"
+      "last": "{\"closingDate\":\"2027-01-15\",\"reason\":\"RETURNED\"} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
+      "vcX117Before": "569bc1a740207c0c6070058ff56262b1d19af9db9a47a194378837047ab0ebc2"
     },
     "POST /api/v1/security-deposits/:securityDepositId/reopen": {
       "requests": 5,
@@ -1388,9 +1400,10 @@
     },
     "POST /api/v1/tax-classifications": {
       "requests": 3603,
-      "sha256": "f66141948c00775b4a877eda5622a5f72f97529f75d9be4760e3d34589a64e5d",
+      "sha256": "4496f5063dcdef4abd5e1b118a970c31ee088aefdb1609e664decd802cc96c5a",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"sourceType\",\"code\":\"REQUIRED\"},{\"field\":\"sourceId\",\"code\":\"REQUIRED\"},{\"field\":\"taxCategory\",\"code\":\"REQUIRED\"},{\"field\":\"treatment\",\"code\":\"REQUIRED\"}]}}}",
-      "last": "{\"sourceType\":\"DEPOSIT_CLOSING\",\"sourceId\":\"0000f061-0000-4000-8000-000000000001\",\"taxCategory\":\"ADMINISTRATION\",\"treatment\":\"CAPITALIZED\"} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}"
+      "last": "{\"sourceType\":\"DEPOSIT_CLOSING\",\"sourceId\":\"0000f061-0000-4000-8000-000000000001\",\"taxCategory\":\"ADMINISTRATION\",\"treatment\":\"CAPITALIZED\"} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
+      "vcX117Before": "f66141948c00775b4a877eda5622a5f72f97529f75d9be4760e3d34589a64e5d"
     },
     "POST /api/v1/tax-classifications/:classificationId/advisor-confirm": {
       "requests": 5,
@@ -1412,9 +1425,10 @@
     },
     "POST /api/v1/transactions": {
       "requests": 1652,
-      "sha256": "3a70eaa3faa878c366f40fd3fb35a0d455230fc229abe745d67e1c2a109b6a89",
+      "sha256": "ac6ccc8352ef63efe036869b368d47ac2a975a71ad25daeae8b1ca310ff320ba",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"financialAccountId\",\"code\":\"REQUIRED\"},{\"field\":\"amount\",\"code\":\"REQUIRED\"},{\"field\":\"direction\",\"code\":\"REQUIRED\"},{\"field\":\"bookingDate\",\"code\":\"REQUIRED\"}]}}}",
-      "last": "{\"financialAccountId\":\"0000f061-0000-4000-8000-000000000001\",\"amount\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"direction\":\"INFLOW\",\"bookingDate\":\"2027-01-15\"} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}"
+      "last": "{\"financialAccountId\":\"0000f061-0000-4000-8000-000000000001\",\"amount\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"direction\":\"INFLOW\",\"bookingDate\":\"2027-01-15\"} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
+      "vcX117Before": "3a70eaa3faa878c366f40fd3fb35a0d455230fc229abe745d67e1c2a109b6a89"
     },
     "POST /api/v1/transactions/:transactionId/amend": {
       "requests": 82,
@@ -1460,9 +1474,10 @@
     },
     "PUT /api/v1/weg-annual-statements/:statementId": {
       "requests": 3772,
-      "sha256": "cda19159da7d6bae6608a3d072a2b7925ae5eb919921e3fe298889ae0d16365b",
+      "sha256": "0a5e182d41a8589914c7f003b879282b0a9e6385f3630fe2b009f352d38c1fd2",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"financialYear\",\"code\":\"REQUIRED\"},{\"field\":\"periodFrom\",\"code\":\"REQUIRED\"},{\"field\":\"periodUntil\",\"code\":\"REQUIRED\"},{\"field\":\"costLines\",\"code\":\"REQUIRED\"},{\"field\":\"recoverableSubtotal\",\"code\":\"REQUIRED\"},{\"field\":\"nonRecoverableSubtotal\",\"code\":\"REQUIRED\"},{\"field\":\"totalCosts\",\"code\":\"REQUIRED\"},{\"field\":\"hausgeldRequested\",\"code\":\"REQUIRED\"},{\"field\":\"hausgeldPaid\",\"code\":\"REQUIRED\"},{\"field\":\"settlementPeak\",\"code\":\"REQUIRED\"}]}}}",
-      "last": "{\"financialYear\":2027,\"periodFrom\":\"2027-01-15\",\"periodUntil\":\"2027-01-15\",\"costLines\":[{\"position\":1,\"account\":\"x\",\"group\":\"NON_RECOVERABLE\",\"allocationKey\":\"x\",\"totalAmount\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"unitShare\":{\"amount\":\"100.00\",\"currency\":\"EUR\"}}],\"recoverableSubtotal\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"nonRecoverableSubtotal\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"totalCosts\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"hausgeldRequested\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"hausgeldPaid\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"settlementPeak\":{\"amount\":\"100.00\",\"currency\":\"EUR\"}} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}"
+      "last": "{\"financialYear\":2027,\"periodFrom\":\"2027-01-15\",\"periodUntil\":\"2027-01-15\",\"costLines\":[{\"position\":1,\"account\":\"x\",\"group\":\"NON_RECOVERABLE\",\"allocationKey\":\"x\",\"totalAmount\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"unitShare\":{\"amount\":\"100.00\",\"currency\":\"EUR\"}}],\"recoverableSubtotal\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"nonRecoverableSubtotal\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"totalCosts\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"hausgeldRequested\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"hausgeldPaid\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"settlementPeak\":{\"amount\":\"100.00\",\"currency\":\"EUR\"}} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
+      "vcX117Before": "cda19159da7d6bae6608a3d072a2b7925ae5eb919921e3fe298889ae0d16365b"
     },
     "POST /api/v1/weg-annual-statements/:statementId/confirm": {
       "requests": 5,
@@ -1490,9 +1505,10 @@
     },
     "POST /api/v1/weg-memberships/:membershipId/annual-statements": {
       "requests": 3772,
-      "sha256": "ad6cab5194c993d4053cecad4646d937705711cb233805b98db5054f9490d8e3",
+      "sha256": "c122481e1e66337d062039bb5e1225f877fa487d865f3c2ce4004f7914bc38ac",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"financialYear\",\"code\":\"REQUIRED\"},{\"field\":\"periodFrom\",\"code\":\"REQUIRED\"},{\"field\":\"periodUntil\",\"code\":\"REQUIRED\"},{\"field\":\"costLines\",\"code\":\"REQUIRED\"},{\"field\":\"recoverableSubtotal\",\"code\":\"REQUIRED\"},{\"field\":\"nonRecoverableSubtotal\",\"code\":\"REQUIRED\"},{\"field\":\"totalCosts\",\"code\":\"REQUIRED\"},{\"field\":\"hausgeldRequested\",\"code\":\"REQUIRED\"},{\"field\":\"hausgeldPaid\",\"code\":\"REQUIRED\"},{\"field\":\"settlementPeak\",\"code\":\"REQUIRED\"}]}}}",
-      "last": "{\"financialYear\":2027,\"periodFrom\":\"2027-01-15\",\"periodUntil\":\"2027-01-15\",\"costLines\":[{\"position\":1,\"account\":\"x\",\"group\":\"NON_RECOVERABLE\",\"allocationKey\":\"x\",\"totalAmount\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"unitShare\":{\"amount\":\"100.00\",\"currency\":\"EUR\"}}],\"recoverableSubtotal\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"nonRecoverableSubtotal\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"totalCosts\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"hausgeldRequested\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"hausgeldPaid\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"settlementPeak\":{\"amount\":\"100.00\",\"currency\":\"EUR\"}} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}"
+      "last": "{\"financialYear\":2027,\"periodFrom\":\"2027-01-15\",\"periodUntil\":\"2027-01-15\",\"costLines\":[{\"position\":1,\"account\":\"x\",\"group\":\"NON_RECOVERABLE\",\"allocationKey\":\"x\",\"totalAmount\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"unitShare\":{\"amount\":\"100.00\",\"currency\":\"EUR\"}}],\"recoverableSubtotal\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"nonRecoverableSubtotal\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"totalCosts\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"hausgeldRequested\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"hausgeldPaid\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"settlementPeak\":{\"amount\":\"100.00\",\"currency\":\"EUR\"}} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
+      "vcX117Before": "ad6cab5194c993d4053cecad4646d937705711cb233805b98db5054f9490d8e3"
     },
     "POST /api/v1/weg-memberships/:membershipId/economic-plans": {
       "requests": 1136,
@@ -1508,9 +1524,10 @@
     },
     "POST /api/v1/weg-memberships/:membershipId/special-assessments": {
       "requests": 2218,
-      "sha256": "4162e2c3aff5924edb62997ba0dca7ca969f211e0afc4be37f2e58b5de255206",
+      "sha256": "a40e865328cc06da01d5f6f70a5b2e308a29242b64565745d4cb699900c39346",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"description\",\"code\":\"REQUIRED\"},{\"field\":\"purpose\",\"code\":\"REQUIRED\"},{\"field\":\"unitShare\",\"code\":\"REQUIRED\"},{\"field\":\"instalments\",\"code\":\"REQUIRED\"},{\"field\":\"resolutionDate\",\"code\":\"REQUIRED\"}]}}}",
-      "last": "{\"description\":\"x\",\"purpose\":\"LIQUIDITY\",\"unitShare\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"instalments\":[{\"position\":1,\"dueDate\":\"2027-01-15\",\"amount\":{\"amount\":\"100.00\",\"currency\":\"EUR\"}}],\"resolutionDate\":\"2027-01-15\"} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}"
+      "last": "{\"description\":\"x\",\"purpose\":\"LIQUIDITY\",\"unitShare\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"instalments\":[{\"position\":1,\"dueDate\":\"2027-01-15\",\"amount\":{\"amount\":\"100.00\",\"currency\":\"EUR\"}}],\"resolutionDate\":\"2027-01-15\"} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
+      "vcX117Before": "4162e2c3aff5924edb62997ba0dca7ca969f211e0afc4be37f2e58b5de255206"
     },
     "POST /api/v1/weg-memberships/:membershipId/void": {
       "requests": 147,
@@ -1520,9 +1537,10 @@
     },
     "POST /api/v1/weg-special-assessments/:assessmentId/amend": {
       "requests": 2077,
-      "sha256": "f784d9c8e4cb7411f5e9dbd114c540331ae025785b4c4318788dc652bc236bf5",
+      "sha256": "4cbb56c96d462eb8b003f29ed55abb12a1c3f9c29aee75bdc26833d11eca6e77",
       "first": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"description\",\"code\":\"REQUIRED\"},{\"field\":\"purpose\",\"code\":\"REQUIRED\"},{\"field\":\"unitShare\",\"code\":\"REQUIRED\"},{\"field\":\"instalments\",\"code\":\"REQUIRED\"}]}}}",
-      "last": "{\"description\":\"x\",\"purpose\":\"LIQUIDITY\",\"unitShare\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"instalments\":[{\"position\":1,\"dueDate\":\"2027-01-15\",\"amount\":{\"amount\":\"100.00\",\"currency\":\"EUR\"}}]} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}"
+      "last": "{\"description\":\"x\",\"purpose\":\"LIQUIDITY\",\"unitShare\":{\"amount\":\"100.00\",\"currency\":\"EUR\"},\"instalments\":[{\"position\":1,\"dueDate\":\"2027-01-15\",\"amount\":{\"amount\":\"100.00\",\"currency\":\"EUR\"}}]} -> 500 {\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
+      "vcX117Before": "f784d9c8e4cb7411f5e9dbd114c540331ae025785b4c4318788dc652bc236bf5"
     },
     "PUT /api/v1/weg-special-assessments/:assessmentId/uses": {
       "requests": 147,
@@ -1564,10 +1582,11 @@
   "queries": {
     "GET /api/v1/acquisitions": {
       "requests": 1035,
-      "sha256": "55211c59dcdcff59f4fb37dfc30b5cc66dd8ff76c20e72590471d0700eb460d1",
+      "sha256": "4da34658240e038aee94b21c88959626fa80f9303c5e37ebb1f601d7a58c2708",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["page", "pageSize", "partyId", "propertyReferenceId", "status"]
+      "known": ["page", "pageSize", "partyId", "propertyReferenceId", "status"],
+      "vcX117Before": "55211c59dcdcff59f4fb37dfc30b5cc66dd8ff76c20e72590471d0700eb460d1"
     },
     "GET /api/v1/acquisitions/:acquisitionId": {
       "requests": 680,
@@ -1585,10 +1604,11 @@
     },
     "GET /api/v1/acquisitions/:acquisitionId/costs": {
       "requests": 751,
-      "sha256": "1b5f199fd81b2085cc4c7f490f2fe088376ddd3ed9154cf2b804532719de710c",
+      "sha256": "1c64e2a662add7a57719630a63f28e0336d4e31d078bc1d034cefc7df5974123",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["status"]
+      "known": ["status"],
+      "vcX117Before": "1b5f199fd81b2085cc4c7f490f2fe088376ddd3ed9154cf2b804532719de710c"
     },
     "GET /api/v1/acquisitions/:acquisitionId/costs/:costId/classifications": {
       "requests": 680,
@@ -1648,10 +1668,11 @@
     },
     "GET /api/v1/depreciation-assets/:assetId/schedule-versions": {
       "requests": 751,
-      "sha256": "11282e9732f302da7502d975dc9fd5ba29e77612701e5a5d792cfa7e233b706e",
+      "sha256": "b474c56a3485e337bf3f0de06966d11b3273263453829df6351ee0514f8cb424",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["status"]
+      "known": ["status"],
+      "vcX117Before": "11282e9732f302da7502d975dc9fd5ba29e77612701e5a5d792cfa7e233b706e"
     },
     "GET /api/v1/depreciation-assets/:assetId/schedule-versions/:versionId": {
       "requests": 680,
@@ -1662,7 +1683,7 @@
     },
     "GET /api/v1/exports/transactions.csv": {
       "requests": 1461,
-      "sha256": "15a63e512e645c65bddbf585fd116856937f8b8e28ae49750076d76d3171ba83",
+      "sha256": "0b0a8fc02bc806f6499d6d1850d355243e3ddc4582820e45f2d4b20bab1f397b",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
       "known": [
@@ -1677,14 +1698,16 @@
         "reviewable",
         "rows",
         "status"
-      ]
+      ],
+      "vcX117Before": "15a63e512e645c65bddbf585fd116856937f8b8e28ae49750076d76d3171ba83"
     },
     "GET /api/v1/financial-accounts": {
       "requests": 964,
-      "sha256": "435ec1f5f389e7778df674ff80ade855a1182ea893641e2e828c8c63344fd601",
+      "sha256": "19aaa3cfd8866d131ee7e1fcc5831f7353cae7739fb152c65ebef03b292cba64",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["accountType", "page", "pageSize", "status"]
+      "known": ["accountType", "page", "pageSize", "status"],
+      "vcX117Before": "435ec1f5f389e7778df674ff80ade855a1182ea893641e2e828c8c63344fd601"
     },
     "GET /api/v1/financial-accounts/:financialAccountId": {
       "requests": 680,
@@ -1723,17 +1746,19 @@
     },
     "GET /api/v1/imports/:importBatchId/review-items": {
       "requests": 751,
-      "sha256": "8efb033bd895dcfa17bc8b6249c8a36845694f1d85f872f43c126e98c8a23c32",
+      "sha256": "aca5afa78e1f9dd59e8ee6f72b4bc5f60d4c68d8e01eef2e507608426f41f399",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["status"]
+      "known": ["status"],
+      "vcX117Before": "8efb033bd895dcfa17bc8b6249c8a36845694f1d85f872f43c126e98c8a23c32"
     },
     "GET /api/v1/loans": {
       "requests": 1035,
-      "sha256": "cd2abcd53183f8a17d2bc48a1109926b36230fae6bb90561d54a18b1d5235763",
+      "sha256": "a42ee9cc100a73784b2c714182d543421afa2a3de2654df9753c67c8ac028bf6",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["acquisitionId", "page", "pageSize", "partyId", "status"]
+      "known": ["acquisitionId", "page", "pageSize", "partyId", "status"],
+      "vcX117Before": "cd2abcd53183f8a17d2bc48a1109926b36230fae6bb90561d54a18b1d5235763"
     },
     "GET /api/v1/loans/:loanId": {
       "requests": 680,
@@ -1744,10 +1769,11 @@
     },
     "GET /api/v1/loans/:loanId/allocations": {
       "requests": 822,
-      "sha256": "824394fd98a79a587ba76818f855b995241a4a20d3a322182297c1938c1c7a05",
+      "sha256": "d83380eedc094d2e24cb310842bef1a46e06a9e540458e3ce17e66ae9b8a2b07",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["asOf", "status"]
+      "known": ["asOf", "status"],
+      "vcX117Before": "824394fd98a79a587ba76818f855b995241a4a20d3a322182297c1938c1c7a05"
     },
     "GET /api/v1/loans/:loanId/allocations/:allocationSetId/tax-confirmations": {
       "requests": 680,
@@ -1758,10 +1784,11 @@
     },
     "GET /api/v1/loans/:loanId/balance-statements": {
       "requests": 751,
-      "sha256": "0830dd1d4f699e9505bdf7ca8810915cdb16a9bd7f2ad3d7d3ee40781263ff97",
+      "sha256": "635ffd0c9746261e26ed6f98e05af7ba45cc1d676ed1d09cbd1ce8037eb8bd67",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["status"]
+      "known": ["status"],
+      "vcX117Before": "0830dd1d4f699e9505bdf7ca8810915cdb16a9bd7f2ad3d7d3ee40781263ff97"
     },
     "GET /api/v1/loans/:loanId/payment-proposal": {
       "requests": 737,
@@ -1793,10 +1820,11 @@
     },
     "GET /api/v1/loans/:loanId/terms": {
       "requests": 751,
-      "sha256": "ac9c334c2cee8df5a117445a19e2eba4e54f322b6ff3d3a08c0a43d8975764a9",
+      "sha256": "70f3e9e34bc1d801e62b45d91bec54cce559bf1af74813044fed07e19810a631",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["status"]
+      "known": ["status"],
+      "vcX117Before": "ac9c334c2cee8df5a117445a19e2eba4e54f322b6ff3d3a08c0a43d8975764a9"
     },
     "GET /api/v1/ownerships/:ownershipId": {
       "requests": 680,
@@ -1807,10 +1835,11 @@
     },
     "GET /api/v1/parties": {
       "requests": 1177,
-      "sha256": "111351b73669fa4d5c82985f2d6354457954b3f88fb533b2586b340491ba2cea",
+      "sha256": "9fb62a8748c69d8c35f874800cce66f2b65d96573be0db0fb19ac97ec3a050c0",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["externalId", "externalSystem", "name", "page", "pageSize", "partyType", "status"]
+      "known": ["externalId", "externalSystem", "name", "page", "pageSize", "partyType", "status"],
+      "vcX117Before": "111351b73669fa4d5c82985f2d6354457954b3f88fb533b2586b340491ba2cea"
     },
     "GET /api/v1/parties/:partyId": {
       "requests": 680,
@@ -1821,17 +1850,19 @@
     },
     "GET /api/v1/parties/:partyId/external-references": {
       "requests": 893,
-      "sha256": "728d03671e63926b8d6e65e42b819b6dad40984da50195957657363cd93699f3",
+      "sha256": "646245cffaa58ba666a06e460491887cfee015b0057334c2644affc82121421b",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["page", "pageSize", "status"]
+      "known": ["page", "pageSize", "status"],
+      "vcX117Before": "728d03671e63926b8d6e65e42b819b6dad40984da50195957657363cd93699f3"
     },
     "GET /api/v1/property-references": {
       "requests": 893,
-      "sha256": "68dee339d41c5a0e17f5e8ae5d23c9484feb6b27407f9423cc15d0a42f69a460",
+      "sha256": "ae515d2d89672a44fe0f40f98cc03b3afa50b07bd4ea9b2a125b873ead633c81",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["externalReferenceState", "page", "pageSize"]
+      "known": ["externalReferenceState", "page", "pageSize"],
+      "vcX117Before": "68dee339d41c5a0e17f5e8ae5d23c9484feb6b27407f9423cc15d0a42f69a460"
     },
     "GET /api/v1/property-references/:propertyReferenceId": {
       "requests": 680,
@@ -1842,17 +1873,19 @@
     },
     "GET /api/v1/property-references/:propertyReferenceId/acquisitions": {
       "requests": 893,
-      "sha256": "f1a81b187201a57958044c98bdb32a09547159f6ca9b1dc38e6d721314c61954",
+      "sha256": "e1a047f4e95624749d58cd48522627c07aacb6f4c0ef027f8fcc4ec02567aab1",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["page", "pageSize", "status"]
+      "known": ["page", "pageSize", "status"],
+      "vcX117Before": "f1a81b187201a57958044c98bdb32a09547159f6ca9b1dc38e6d721314c61954"
     },
     "GET /api/v1/property-references/:propertyReferenceId/depreciation-assets": {
       "requests": 822,
-      "sha256": "98074529c56d025e531b01440f945b6ee6549e13abb5733e48338eae6464a216",
+      "sha256": "b75cba296e745dadbb52ff8b4b0be746ed8b842cf8a7691726d2357434cbf9b6",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["status", "year"]
+      "known": ["status", "year"],
+      "vcX117Before": "98074529c56d025e531b01440f945b6ee6549e13abb5733e48338eae6464a216"
     },
     "GET /api/v1/property-references/:propertyReferenceId/export.json": {
       "requests": 680,
@@ -1877,10 +1910,11 @@
     },
     "GET /api/v1/property-references/:propertyReferenceId/tax-meanings": {
       "requests": 1163,
-      "sha256": "609fe9d9387a25f00b30a120ea036258c53a45b3c1f9aec3042967e43009712f",
+      "sha256": "d65043fc91b6f6a214cae8f0c103c2b844dfb3d19b2bbc9d839f4b9b29075ba8",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["origin", "page", "pageSize", "reviewState", "sourceType", "taxCategory", "year"]
+      "known": ["origin", "page", "pageSize", "reviewState", "sourceType", "taxCategory", "year"],
+      "vcX117Before": "609fe9d9387a25f00b30a120ea036258c53a45b3c1f9aec3042967e43009712f"
     },
     "GET /api/v1/property-references/:propertyReferenceId/tax-years/:year": {
       "requests": 751,
@@ -1891,14 +1925,15 @@
     },
     "GET /api/v1/property-references/:propertyReferenceId/tax-years/:year/acknowledgements": {
       "requests": 751,
-      "sha256": "dcdcb8acf5febcee1df4b9a1a8632162d922768b6c97a82b3878d9451d89ff10",
+      "sha256": "5b215794e70ba5c6eb7679f48b39af44ab9d10c040b318f7d00491dc496a8823",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["status"]
+      "known": ["status"],
+      "vcX117Before": "dcdcb8acf5febcee1df4b9a1a8632162d922768b6c97a82b3878d9451d89ff10"
     },
     "GET /api/v1/property-references/:propertyReferenceId/transactions": {
       "requests": 1390,
-      "sha256": "31d45267cce8e7a8964e5aa1904e9cc21def324a678dfbf62c27f309ae090dc6",
+      "sha256": "165c02ec01b9bff50c38c466955e5ffd956fcdfc6f67afe40ff5d78156aac46d",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
       "known": [
@@ -1912,7 +1947,8 @@
         "provenance",
         "reviewable",
         "status"
-      ]
+      ],
+      "vcX117Before": "31d45267cce8e7a8964e5aa1904e9cc21def324a678dfbf62c27f309ae090dc6"
     },
     "GET /api/v1/property-references/:propertyReferenceId/weg-memberships": {
       "requests": 893,
@@ -1923,10 +1959,11 @@
     },
     "GET /api/v1/rent-reconciliations": {
       "requests": 1106,
-      "sha256": "a5dec4a23db50be78330dbd684f3c329da8ed41f9f9313291f027caff0949a09",
+      "sha256": "b328f1d48d4a71c221004c66404005c7f9ce7a2acb43191d7888fb3dc499d927",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["mreRentTerm", "mreTenantId", "page", "pageSize", "status", "transactionId"]
+      "known": ["mreRentTerm", "mreTenantId", "page", "pageSize", "status", "transactionId"],
+      "vcX117Before": "a5dec4a23db50be78330dbd684f3c329da8ed41f9f9313291f027caff0949a09"
     },
     "GET /api/v1/rent-reconciliations/:reconciliationId": {
       "requests": 751,
@@ -1965,10 +2002,11 @@
     },
     "GET /api/v1/security-deposits": {
       "requests": 1106,
-      "sha256": "1b7065ae6661befa06405110eee907e0cd367942cde83160796c46a49b357f5b",
+      "sha256": "2323a65a6feecb495e34f570ae18fc66ce0a08ba99fc41f5d90fde0133c5f539",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["holdingFinancialAccountId", "mreTenantId", "page", "pageSize", "state", "status"]
+      "known": ["holdingFinancialAccountId", "mreTenantId", "page", "pageSize", "state", "status"],
+      "vcX117Before": "1b7065ae6661befa06405110eee907e0cd367942cde83160796c46a49b357f5b"
     },
     "GET /api/v1/security-deposits/:depositId/tax-meaning": {
       "requests": 680,
@@ -1986,10 +2024,11 @@
     },
     "GET /api/v1/tax-classifications": {
       "requests": 865,
-      "sha256": "03c62c766deb98a435e261766565bb75a5ccb4c3c001e0b1802aae91663ed443",
+      "sha256": "5a02ac0dcb6dfc2bde4113f0186e12343f404551fd09352756422b259a332b58",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["sourceId", "sourcePosition", "sourceType"]
+      "known": ["sourceId", "sourcePosition", "sourceType"],
+      "vcX117Before": "03c62c766deb98a435e261766565bb75a5ccb4c3c001e0b1802aae91663ed443"
     },
     "GET /api/v1/tax-classifications/:classificationId": {
       "requests": 680,
@@ -2021,7 +2060,7 @@
     },
     "GET /api/v1/transactions": {
       "requests": 1461,
-      "sha256": "7f8dc8a021208c661816d64df935d2fc2b9b80351cf00b7c4667c9766433ef2e",
+      "sha256": "1860c61822a6c4e27adbf430c53bc56792d2f744fb4e8b423881bd281a62e6ec",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
       "known": [
@@ -2036,7 +2075,8 @@
         "provenance",
         "reviewable",
         "status"
-      ]
+      ],
+      "vcX117Before": "7f8dc8a021208c661816d64df935d2fc2b9b80351cf00b7c4667c9766433ef2e"
     },
     "GET /api/v1/transactions/:transactionId": {
       "requests": 680,
@@ -2103,24 +2143,27 @@
     },
     "GET /api/v1/weg-memberships/:membershipId/annual-statements": {
       "requests": 964,
-      "sha256": "885a3219d260029eabceaaf4e7449431bf185a5be753ec2dfa2372c7fd1d52d7",
+      "sha256": "0a850bd74fc03765350b1afbc03f4447c2f779d3574ac74ebe39c45b46b7fdea",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["financialYear", "page", "pageSize", "status"]
+      "known": ["financialYear", "page", "pageSize", "status"],
+      "vcX117Before": "885a3219d260029eabceaaf4e7449431bf185a5be753ec2dfa2372c7fd1d52d7"
     },
     "GET /api/v1/weg-memberships/:membershipId/economic-plans": {
       "requests": 964,
-      "sha256": "1c64301b86d5f6e589efcb982b94cb260c01b22fdda02fcde63012c91d914659",
+      "sha256": "5ad49782d27b19168c95498f1352eb56c53dd9130862b294a303219540764796",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["financialYear", "page", "pageSize", "status"]
+      "known": ["financialYear", "page", "pageSize", "status"],
+      "vcX117Before": "1c64301b86d5f6e589efcb982b94cb260c01b22fdda02fcde63012c91d914659"
     },
     "GET /api/v1/weg-memberships/:membershipId/special-assessments": {
       "requests": 1035,
-      "sha256": "b7f5963f0de44d6cc23d9f66a037d1f45e7ba5daed4dc7bba4212d69627acca3",
+      "sha256": "8af36363b22719f8f8669d585f8229c6bd30cd85c65b81d5d6e3a577de607e84",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["asOf", "page", "pageSize", "purpose", "status"]
+      "known": ["asOf", "page", "pageSize", "purpose", "status"],
+      "vcX117Before": "b7f5963f0de44d6cc23d9f66a037d1f45e7ba5daed4dc7bba4212d69627acca3"
     },
     "GET /api/v1/weg-special-assessments/:assessmentId": {
       "requests": 751,
@@ -2138,10 +2181,11 @@
     },
     "GET /api/v1/wegs": {
       "requests": 1035,
-      "sha256": "35e2103dc34c86418cc8addbe63d5e09f97c20c06fa3e8629af70e46fd3fe8a5",
+      "sha256": "449623b38a137f8e12e488213d07e72b4e9ed461140407ded2e838b2a4463526",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["administratorPartyId", "page", "pageSize", "propertyReferenceId", "status"]
+      "known": ["administratorPartyId", "page", "pageSize", "propertyReferenceId", "status"],
+      "vcX117Before": "35e2103dc34c86418cc8addbe63d5e09f97c20c06fa3e8629af70e46fd3fe8a5"
     },
     "GET /api/v1/wegs/:wegId": {
       "requests": 680,
@@ -2152,10 +2196,11 @@
     },
     "GET /api/v1/wegs/:wegId/memberships": {
       "requests": 964,
-      "sha256": "0a9769145bf7790480c0baa68f7f307065b2d55eaa55abcb9d190789a8da7250",
+      "sha256": "8458b238c13e351beadccc54ccd901124850b72f5b85d61ae66f90fb24d9ee78",
       "first": "{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"Internal error.\"}}",
       "last": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Validation failed.\",\"details\":{\"fields\":[{\"field\":\"zzz\",\"code\":\"INVALID_FORMAT\"},{\"field\":\"yyy\",\"code\":\"INVALID_FORMAT\"}]}}}",
-      "known": ["page", "pageSize", "propertyReferenceId", "status"]
+      "known": ["page", "pageSize", "propertyReferenceId", "status"],
+      "vcX117Before": "0a9769145bf7790480c0baa68f7f307065b2d55eaa55abcb9d190789a8da7250"
     }
   }
 }

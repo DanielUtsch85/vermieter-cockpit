@@ -1,0 +1,57 @@
+/**
+ * The field codes of api-design.md §90 the backend sends in `details.fields[].code` (VC-X-117, §90A rule 5): the union
+ * `FieldErrorCode` is exported by `client-contract.ts`, and the cockpit's table of texts is typed by it, so a code
+ * without an entry there, or an entry without a code, fails the cockpit's typecheck. `FieldError.code` (`validation.ts`)
+ * stays a string: a client reads any code, a newer one included. `vc-x-117-goldens.test.ts` checks this list against
+ * the field codes of the goldens.
+ */
+export const FIELD_ERROR_CODES = [
+  'ADDITION_IN_ACQUISITION_YEAR',
+  'ALLOCATION_SUM_MISMATCH',
+  'AMOUNT_OUT_OF_RANGE',
+  'BEFORE_CONTRACT_DATE',
+  'BEFORE_FROM',
+  'BEFORE_LETTING_END',
+  'BEFORE_START_DATE',
+  'BEFORE_VALID_FROM',
+  'BUYER_IS_SELLER',
+  'COMPLETION_YEAR_REQUIRED',
+  'CURRENCY_MISMATCH',
+  'DUE_DATES_NOT_INCREASING',
+  'DUPLICATE',
+  'INSTALMENTS_DO_NOT_SUM',
+  'INVALID_ENUM',
+  'INVALID_FORMAT',
+  'INVALID_RANGE',
+  'INVALID_TERM',
+  'LENDER_IS_BORROWER',
+  'NEGATIVE_AMOUNT',
+  'NOT_AFTER_DISBURSEMENT',
+  'NOT_ALLOWED',
+  'NOT_ALLOWED_FOR_BASIS',
+  'NOT_ALLOWED_FOR_CHANGE',
+  'NOT_ALLOWED_FOR_MODEL',
+  'NOT_ALLOWED_FOR_REASON',
+  'NOT_ALLOWED_FOR_SET',
+  'NOT_ALLOWED_FOR_TYPE',
+  'NOT_ALLOWED_WITH_LOAN',
+  'NOT_ALLOWED_WITH_SECURITY_DEPOSIT',
+  'NOT_ALLOWED_WITH_TAX_CATEGORY',
+  'NOT_ALLOWED_WITH_TREATMENT',
+  'NOT_ALLOWED_WITH_WEG_ASSESSMENT',
+  'NOT_ALLOWED_WITH_WEG_STATEMENT',
+  'NOT_AMENDABLE',
+  'NOT_ASCENDING',
+  'NOT_POSITIVE',
+  'NOT_SUPPORTED',
+  'OUT_OF_RANGE',
+  'RANGE_TOO_LONG',
+  'REQUIRED',
+  'SCALE_EXCEEDED',
+  'SELF_REFERENCE',
+  'SHARE_SUM_NOT_ONE',
+  'TAX_CATEGORY_TREATMENT_MISMATCH',
+  'UNKNOWN_CATEGORY',
+  'UNSUPPORTED_CURRENCY',
+] as const;
+export type FieldErrorCode = (typeof FIELD_ERROR_CODES)[number];

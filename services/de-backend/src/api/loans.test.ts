@@ -322,7 +322,7 @@ describe('POST /api/v1/loans/{id}/close (§41.7)', () => {
     const base = await start({});
     const fields = async (b: unknown) => ((await errorOf(await call(base, 'POST', `/loans/${ID}/close`, b))).details as { fields: unknown[] }).fields;
     expect(await fields({ ...body, extra: 1 })).toHaveLength(1);
-    expect(await fields({ closingDate: '2027-06-30', reason: 'SOLD' })).toEqual([{ field: 'reason', code: 'INVALID_FORMAT' }]);
+    expect(await fields({ closingDate: '2027-06-30', reason: 'SOLD' })).toEqual([{ field: 'reason', code: 'INVALID_ENUM' }]);
     expect(await fields({ closingDate: '2027-06-30', reason: 'REFINANCED' })).toEqual([{ field: 'refinancedByLoanId', code: 'REQUIRED' }]);
     expect(await fields({ closingDate: '2027-06-30', reason: 'REPAID', refinancedByLoanId: BEN })).toEqual([
       { field: 'refinancedByLoanId', code: 'NOT_ALLOWED_FOR_REASON' },

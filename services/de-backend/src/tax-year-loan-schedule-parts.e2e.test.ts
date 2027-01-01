@@ -233,14 +233,14 @@ describe.skipIf(databaseUrl === undefined)('terms records and closings as part c
       [false, true],
       [true, false],
     ]);
-    // An unknown kind: 400 INVALID_FORMAT; the void r1 moved nothing: 409 CHANGE_NOT_FLAGGED.
+    // An unknown kind: 400 INVALID_ENUM (VC-X-117); the void r1 moved nothing: 409 CHANGE_NOT_FLAGGED.
     const bad = await w.R('POST', `/property-references/${w.P2}/tax-years/2027/acknowledgements`, {
       auditRecordId: entry.auditRecordId,
       expectedFingerprint: entry.changeFingerprint,
       reason: 'x',
       kind: 'LOAN_SCHEDULE_PART_CHANGED',
     });
-    expect((await json(bad, 400)).error.details).toEqual({ fields: [{ field: 'kind', code: 'INVALID_FORMAT' }] });
+    expect((await json(bad, 400)).error.details).toEqual({ fields: [{ field: 'kind', code: 'INVALID_ENUM' }] });
     const notFlagged = await w.R('POST', `/property-references/${w.P2}/tax-years/2027/acknowledgements`, {
       auditRecordId: await recordOf(tm.termsId, 'VOIDED'),
       expectedFingerprint: entry.changeFingerprint,

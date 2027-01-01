@@ -18,10 +18,10 @@ const uuid = zod3.transform(z.string().regex(RESOURCE_ID), (id) => id.toLowerCas
 
 const issue = (ctx: z.RefinementCtx, path: (string | number)[], code: string) => ctx.addIssue({ code: 'custom', path, params: { code } });
 
-/** A review state the command takes; `SUGGESTED` (reserved for machine suggestions) is `NOT_ALLOWED`, another `INVALID_FORMAT`. */
+/** A review state the command takes; `SUGGESTED` (reserved for machine suggestions) is `NOT_ALLOWED`, another text `INVALID_ENUM` (§90A). */
 const reviewState = zod3.transform(z.string(), (value, ctx) => {
   if ((CLASSIFICATION_REVIEW_STATES as readonly string[]).includes(value)) return value as (typeof CLASSIFICATION_REVIEW_STATES)[number];
-  issue(ctx, [], value === 'SUGGESTED' ? 'NOT_ALLOWED' : 'INVALID_FORMAT');
+  issue(ctx, [], value === 'SUGGESTED' ? 'NOT_ALLOWED' : 'INVALID_ENUM');
   return z.NEVER;
 });
 

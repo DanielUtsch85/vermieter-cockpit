@@ -144,10 +144,10 @@ describe('POST /api/v1/property-references/{id}/use-statements (§58ZA, VC-X-134
       }),
     ).toEqual([
       { field: 'periods.0.from', code: 'INVALID_FORMAT' },
-      { field: 'periods.0.use', code: 'INVALID_FORMAT' },
+      { field: 'periods.0.use', code: 'INVALID_ENUM' },
       { field: 'periods.0.agreedRentEvidence', code: expect.any(String) },
-      { field: 'periods.0.localRentBasis', code: 'INVALID_FORMAT' },
-      { field: 'periods.0.forecast', code: 'INVALID_FORMAT' },
+      { field: 'periods.0.localRentBasis', code: 'INVALID_ENUM' },
+      { field: 'periods.0.forecast', code: 'INVALID_ENUM' },
       { field: 'periods.0.yyy', code: 'INVALID_FORMAT' },
     ]);
     expect(await fields({ year: 2027, periods: Array.from({ length: 13 }, () => period) })).toEqual([{ field: 'periods', code: expect.any(String) }]);
