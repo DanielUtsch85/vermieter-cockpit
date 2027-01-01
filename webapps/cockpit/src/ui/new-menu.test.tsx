@@ -97,4 +97,26 @@ describe('the menu „Neu“', () => {
     fireEvent.pointerDown(screen.getByText('Außerhalb'));
     expect(screen.getByRole('button', { name: 'Neu' }).getAttribute('aria-expanded')).toBe('false');
   });
+
+  it('closes when the focus leaves the list (Tab past the last link), and stays open while the focus moves inside it', () => {
+    render(
+      <>
+        <NewMenu realmId={REALM} />
+        <button type="button">Danach</button>
+      </>,
+    );
+    const list = open();
+    const links = within(list).getAllByRole('link');
+    const last = links[links.length - 1];
+    const before = links[links.length - 2];
+    if (last === undefined || before === undefined) throw new Error('links missing');
+    const toggle = screen.getByRole('button', { name: 'Neu' });
+    // Counter-check: the focus moving from one link to the next keeps the list open.
+    fireEvent.focusOut(before, { relatedTarget: last });
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    // Tab past the last link: the focus goes to the control after the menu, the list closes.
+    fireEvent.focusOut(last, { relatedTarget: screen.getByRole('button', { name: 'Danach' }) });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('list')).toBeNull();
+  });
 });
