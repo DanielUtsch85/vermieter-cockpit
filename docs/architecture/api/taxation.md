@@ -2743,9 +2743,9 @@ Paths relative to `services/de-backend/src/`. No migration, no route, no rule ve
 12. **Mutations,** each applied alone from a backup copy, each turned a test red: (1) a non-borrower owner receives a part (`borrowerReceivers` returns the participants); (2) the weights not renormalised; (3) rule 5's days from `E` to all owners on `E − 1`; (4) no flag for a borrower without ownership; (5) the flag informative (removed from `OPEN_ITEM_FLAGS`); (6) the property part changed by the rule; (7) the receivers left out of the part fingerprint; (8) rule 6 back to its first wording (an Ownership of another PropertyReference of the Loan ignored).
 13. **Not in this PR:** the AfA side of capitalised interest (VC-X-148); a dated borrower history (VC-X-149, after the go-live).
 
-#### Note of 2027-01-01: the borrowers valid on the day (VC-X-149, specified)
+#### Note of 2027-01-01: the borrowers valid on the day (VC-X-149, decided 2027-01-02)
 
-Once VC-X-149 is implemented, rules 1, 5 and 6 of this amendment read the borrowers of the period valid on the share date (the booking date, or `E − 1` for the days from the end of letting), and decided question 6 (today's borrowers for every date) is replaced; the share date stays the booking date („am Buchungstag“). Until then, today's borrowers apply to every date. See `financing.md`, [Amendment of 2027-01-01](financing.md#amendment-of-2027-01-01-a-dated-history-of-a-loans-borrowers-vc-x-149-specified-migration-at-implementation), rules 6 and 10.
+Once VC-X-149 is implemented, rules 1, 5 and 6 of this amendment read the borrowers of the period valid on the share date (the booking date, or `E − 1` for the days from the end of letting), and decided question 6 (today's borrowers for every date) is replaced; the share date stays the booking date („am Buchungstag“). Until then, today's borrowers apply to every date. See `financing.md`, [Amendment of 2027-01-01](financing.md#amendment-of-2027-01-01-a-dated-history-of-a-loans-borrowers-vc-x-149-decided-migration-at-implementation), rules 6 and 10.
 
 # 58E. Acknowledgements in the Tax-Year View (VC-X-28, implemented: migration 0060)
 

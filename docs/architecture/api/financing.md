@@ -1191,9 +1191,9 @@ Paths relative to `webapps/cockpit/src/`. Nothing is computed in the browser (ui
 
 ---
 
-## Amendment of 2027-01-01: a dated history of a Loan's borrowers (VC-X-149, specified: migration at implementation)
+## Amendment of 2027-01-01: a dated history of a Loan's borrowers (VC-X-149, decided: migration at implementation)
 
-**Status:** **specified, open questions pending** (VC-X-149; below, "Open questions (for the owner)"). The start go for the spec and for the code PR is the owner's decision of 2027-01-01, point 2 (below, "The decided basis"): spec and code follow the existing decisions, questions go to the owner only where amounts or texts are affected. The four questions below are those; every other point is written as a rule, with the decision it follows. The code PR comes after the owner has decided them; it carries the migration (the next free number at implementation) and the ui-guide lines of question 3 once the owner has given the go.
+**Status:** **decided** (VC-X-149; the owner decided the four questions on 2027-01-02, below, "Decided"; code PR next, with its start go after the merge). Originally: **specified, open questions pending** (below, "Open questions (for the owner)"). The start go for the spec and for the code PR is the owner's decision of 2027-01-01, point 2 (below, "The decided basis"): spec and code follow the existing decisions, questions go to the owner only where amounts or texts are affected. The four questions below are those; every other point is written as a rule, with the decision it follows. The code PR comes after the owner has decided them; it carries the migration (the next free number at implementation) and the ui-guide lines of question 3 once the owner has given the go.
 
 **What it amends:**
 - §41.1: the borrowers get a dated history (rules 1–4). `POST /loans` writes its first period; the amend's `borrowerPartyIds` stays a correction (rule 5, open question 1). The Loan's response keeps `borrowerPartyIds`; it is the list of the latest period.
@@ -1342,6 +1342,26 @@ The next free number at implementation. A table `loan_borrower_period` (composit
 4. **An end of letting by a change of borrowers, not by a sale (amounts).** Under rule 7, a change to borrowers who own nothing of P (edge case 3) makes `validFrom` an end of letting `E`; VC-X-146 rule 5 then gives P's part of the days from `E` to the borrowers among P's owners on `E − 1`, the former borrowers.
    - **Proposal:** so, as rule 5 reads: the review `LOAN_LETTING_ENDED_REVIEW` opens and holds the years from `E` open until a set from `E` is recorded (for example wholly outside letting), the research's „Schuldnerwechsel … prüfen“.
    - **Alternative:** a change of borrowers yields no `E` (only an Ownership change does); the items from `validFrom` have no borrower among the owners and go to `NOT_OWNED` with `LOAN_BORROWER_NOT_OWNER` (VC-X-146 rule 7), the year not final either. No review, and the owners receive nothing.
+
+
+#### Decided (Entscheidung des Projektinhabers, 2027-01-02)
+
+The owner's words (verbatim):
+
+„== #782 (VC-X-149, Darlehensnehmer mit Datum) ==
+1. wie vorgeschlagen: das Bearbeiten korrigiert nur die letzte Periode.
+2. wie vorgeschlagen: neue Zahlen plus Freigabevermerk wie VC-X-146 Frage 2; eine wieder geöffnete Kenntnisnahme zeigt es. Backlog-Zeile P3 „Unterschiede je Person bei alten Jahren ausweisen“ für die Alternative, ohne Termin.
+3. Texte Go, wörtlich wie im Abschnitt.
+4. wie vorgeschlagen: der Wechseltag ist ein Ende der Vermietung E nach §58V Regel 5, mit Prüfung.
+Mergen nach „Gut zum Merge“; Start-Go für den Code-PR nach dem Merge (Beträge je Eigentümer ändern sich), Migration legt nur an.“
+
+Per question:
+1. **As proposed:** the amend's `borrowerPartyIds` corrects the latest `VALID` period only (rule 5).
+2. **As proposed:** the new figures and the release note, as VC-X-146 question 2; a reopened acknowledgement shows the change (rule 10). The alternative, showing the differences per person in earlier years, is backlog row VC-X-171 (P3, no date).
+3. **As proposed:** the texts of question 3 are given the go word for word; the code PR adds them to ui-guide §6.8 and the cockpit unchanged.
+4. **As proposed:** a change of borrowers to borrowers who own nothing of P makes its `validFrom` an end of letting `E` under §58V rule 5, with the review `LOAN_LETTING_ENDED_REVIEW`.
+
+The code PR has its start go once this section is merged. Its migration only adds (the period table and its backfill of one period per Loan from today's list); it changes and deletes nothing.
 
 ---
 
@@ -2421,7 +2441,7 @@ Per question: 1, 2, 3, 5 and 8 **as proposed**. 4 **as proposed with the additio
 9. **Tests:** `letting-end.test.ts`, `letting-ended-review.test.ts`, `tax-year-loan-letting-end.test.ts` (domain); `loan-allocation-letting-end-schema.test.ts`, `loan-allocation-letting-end-locks.test.ts` (database); `loan-letting-end.e2e.test.ts`, `loan-letting-ended-review.e2e.test.ts` (the three cases of the example, the 3/17 trap), `tax-year-loan-letting-end.e2e.test.ts` (year flag, rule 10, fingerprint). The 0077 fixture answers identically; no golden response changed except by the new field `lettingEnd` (`schema-fields-before-vc-x-66.json`, `before-vc-x-69.json`, `before-vc-x-61.json`, checked line by line). ACC7 and ACC8 unchanged; no rule version, pin or switch moved. The cockpit's backend pin moved to the slice's backend commit (188 routes); the cockpit does not show `reviews` yet.
 10. **Mutations:** all 11 of the list, each applied alone and restored from a copy; each turned at least one test red (1: the domain and two e2e tests; 2: domain and two e2e; 3: 2 tests; 4, 5, 6: domain and e2e; 7: the schema test; 8: 5 tests; 9: 7 tests; 10: 6 of 8 lock tests, the raw-SQL pair is independent of the repository; 11: the `SELF_USE` e2e test, stored and returned separately).
 
-**Note of 2027-01-01 (VC-X-149, specified):** rule 5's end of letting, rule 3's check, rule 6's review and rule 7's `salePrice` read, once VC-X-149 is implemented, the borrowers of the period valid on each day scanned (`E − 1` for `salePrice`); until then, today's borrowers for every date (Entscheidung des Projektinhabers, 2026-12-27, Abend, Punkt 6). See [the Amendment of 2027-01-01](#amendment-of-2027-01-01-a-dated-history-of-a-loans-borrowers-vc-x-149-specified-migration-at-implementation), rule 7.
+**Note of 2027-01-01 (VC-X-149, decided 2027-01-02):** rule 5's end of letting, rule 3's check, rule 6's review and rule 7's `salePrice` read, once VC-X-149 is implemented, the borrowers of the period valid on each day scanned (`E − 1` for `salePrice`); until then, today's borrowers for every date (Entscheidung des Projektinhabers, 2026-12-27, Abend, Punkt 6). See [the Amendment of 2027-01-01](#amendment-of-2027-01-01-a-dated-history-of-a-loans-borrowers-vc-x-149-decided-migration-at-implementation), rule 7.
 
 ## Amendment of 2026-12-23: the cockpit for a Loan after the end of letting (VC-X-121, implemented: no migration)
 
