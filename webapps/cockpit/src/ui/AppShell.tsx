@@ -3,6 +3,7 @@ import { onLinkClick } from '../navigation';
 import { MENU_AREAS, areaPath, leaveRealm, signOutAndReload, type Area } from '../routing';
 import { useSession } from '../session/use-session';
 import { Breadcrumbs } from './Breadcrumbs';
+import { NewMenu } from './NewMenu';
 import { PageTitleContext } from './PageTitle';
 import { pageTitle, secondaryButtonClass, useDocumentTitle } from './states';
 
@@ -17,6 +18,7 @@ const NAV_ID = 'hauptnavigation';
  * The `h1` names the page: on a sub-page the title its `PageTitle` gives („Buchung vom 03.11.2026“), with the area in
  * the breadcrumbs and in the browser tab; on an area's own page the area (Issue #353 des Projektinhabers, 2026-11-12,
  * point 5). The `h1` stays one element while the title changes, so the focus stays on it when the page has loaded.
+ * The head carries „Neu“, the list of things to create with their area (ui-guide.md §3.4, VC-X-166).
  */
 export function AppShell(props: {
   readonly realmId: string;
@@ -103,7 +105,7 @@ export function AppShell(props: {
           </ul>
         </nav>
         <div className="min-w-0 flex-1">
-          <header className="flex flex-wrap items-center gap-4 border-b border-border bg-surface px-6 py-3">
+          <header className="relative flex flex-wrap items-center gap-4 border-b border-border bg-surface px-6 py-3">
             <div className="mr-auto">
               <p className="text-label text-muted">Bestand</p>
               <p className="font-semibold">{realmLabel}</p>
@@ -112,6 +114,7 @@ export function AppShell(props: {
               <p className="text-label text-muted">Sitzung</p>
               <p>{props.email === undefined ? 'Angemeldet' : `Angemeldet als ${props.email}`}</p>
             </div>
+            <NewMenu realmId={props.realmId} />
             <button type="button" className={secondaryButtonClass} onClick={leaveRealm}>
               Bestand wechseln
             </button>

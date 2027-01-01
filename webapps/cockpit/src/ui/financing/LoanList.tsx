@@ -155,6 +155,7 @@ function LoanFilterBar(props: {
 }
 
 function ListContent(props: {
+  readonly newHref: string;
   readonly params: LoanListParams;
   readonly list: Loadable<PageDto<LoanDto>>;
   readonly names: FinancingNames;
@@ -187,8 +188,10 @@ function ListContent(props: {
         </Link>
       </Notice>
     ) : (
+      // ui-guide.md §7.5: the empty list names what is missing and offers the create (VC-X-168).
       <Notice tone="info">
-        <p>In diesem Bestand gibt es noch kein Darlehen.</p>
+        <p>Noch kein Darlehen.</p>
+        <Link href={props.newHref}>Darlehen anlegen</Link>
       </Notice>
     );
   }

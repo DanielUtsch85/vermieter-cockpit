@@ -207,6 +207,17 @@ describe('the Tenant list „Mieter“ (§37.10 rule 2)', () => {
     expect(window.location.href).not.toContain('example');
   });
 
+  it('an empty list from MRE names MRE; a filter that hides every Tenant keeps its own text (ui-guide.md §7.5, VC-X-168)', async () => {
+    area({ [TENANTS]: [() => json(200, [])] }, BASE);
+    expect(await screen.findByText('Noch kein Mieter. Mieter pflegen Sie in MRE.')).toBeTruthy();
+    expect(screen.queryByText('Keine Mieter für diesen Filter.')).toBeNull();
+    cleanup();
+    const endedOnly = mreList().filter((t) => t.name === 'Bernd Beendet');
+    area({ [TENANTS]: [() => json(200, endedOnly)] }, BASE);
+    expect(await screen.findByText('Keine Mieter für diesen Filter.')).toBeTruthy();
+    expect(screen.queryByText('Noch kein Mieter. Mieter pflegen Sie in MRE.')).toBeNull();
+  });
+
   it('MRE not readable: the problem and no partial list (edge case 8)', async () => {
     area({ [TENANTS]: [() => json(200, { tenants: mreList() })] }, BASE);
     expect(await screen.findByText('Die Mieterliste kommt aus MRE; MRE ist gerade nicht lesbar. Es wird keine Teilliste gezeigt.')).toBeTruthy();

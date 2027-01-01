@@ -22,7 +22,7 @@ const posts = (path: string | RegExp) => requests(backend(), 'POST', path);
 const bodies = (path: string | RegExp) => posts(path).map((s) => JSON.parse(s.body ?? 'null') as unknown);
 
 async function createLoan(disbursement = '2026-02-01') {
-  fireEvent.click(await screen.findByRole('link', { name: 'Darlehen anlegen' }));
+  fireEvent.click((await screen.findAllByRole('link', { name: 'Darlehen anlegen' }))[0] as HTMLElement);
   await screen.findByRole('form', { name: 'Darlehen anlegen' });
   await waitFor(() => expect(screen.getByRole('option', { name: BANK_NAME })).toBeTruthy());
   type(label('Kreditgeber'), backend().financing.bankId);
@@ -41,7 +41,7 @@ describe('a new Realm comes to a Loan with terms and an allocation in the cockpi
     const areas = await screen.findByRole('region', { name: 'Arbeitsbereiche' });
     expect(within(areas).getByRole('link', { name: 'Finanzierung' }).getAttribute('href')).toBe(FINANZIERUNG);
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Hauptnavigation' })).getByRole('link', { name: 'Finanzierung' }));
-    expect(await screen.findByText('In diesem Bestand gibt es noch kein Darlehen.')).toBeTruthy();
+    expect(await screen.findByText('Noch kein Darlehen.')).toBeTruthy();
 
     await createLoan();
     const created = await screen.findByText(new RegExp(`Darlehen bei ${BANK_NAME} über 250\\.000,00\\s€ angelegt`));
@@ -124,7 +124,7 @@ describe('a Realm without Parties: „Person anlegen“ in „Darlehen anlegen�
     const fake = backend().financing.parties;
     for (let i = fake.length - 1; i >= 0; i -= 1) if (fake[i]?.mreRealmId === REALM_A) fake.splice(i, 1);
     await openApp(backend(), FINANZIERUNG);
-    fireEvent.click(await screen.findByRole('link', { name: 'Darlehen anlegen' }));
+    fireEvent.click((await screen.findAllByRole('link', { name: 'Darlehen anlegen' }))[0] as HTMLElement);
     expect(await screen.findByText(/Dieser Bestand hat noch keine aktive Person/)).toBeTruthy();
     expect(screen.queryByRole('option', { name: FOREIGN_BANK_NAME })).toBeNull();
     // The notice's second button: the borrower first, ticked once the form appears.
@@ -251,7 +251,7 @@ describe('Realm isolation (ui-guide.md §7.3)', () => {
     expect(await screen.findByText('Nicht gefunden')).toBeTruthy();
     expect(screen.queryByText('FREMD-1')).toBeNull();
     await go(FINANZIERUNG);
-    await screen.findByText('In diesem Bestand gibt es noch kein Darlehen.');
+    await screen.findByText('Noch kein Darlehen.');
     await settle();
     expect(screen.queryByRole('option', { name: FOREIGN_BANK_NAME })).toBeNull();
     expect(

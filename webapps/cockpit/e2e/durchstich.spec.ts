@@ -466,10 +466,11 @@ test('Finanzierung F1: a Loan with terms and an allocation set, made in the brow
   await signIn(page, s.admin);
   await expectAccess(page, W);
   await nav(page, 'Finanzierung');
-  await expect(page.getByText('In diesem Bestand gibt es noch kein Darlehen.')).toBeVisible();
+  await expect(page.getByText('Noch kein Darlehen.')).toBeVisible();
   await expectNoSideScroll(page, 'loan list, empty');
 
-  await page.getByRole('link', { name: 'Darlehen anlegen' }).click();
+  // The link above the list; the empty list offers the same (ui-guide.md §7.5).
+  await page.getByRole('link', { name: 'Darlehen anlegen' }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Darlehen anlegen' })).toBeFocused();
   // No Party yet: the notice offers „Person anlegen“ for the lender and for a borrower; the bank becomes the lender.
   await expect(page.getByText(/Dieser Bestand hat noch keine aktive Person/)).toBeVisible();

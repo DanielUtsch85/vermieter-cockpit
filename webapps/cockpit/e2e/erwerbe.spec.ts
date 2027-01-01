@@ -44,7 +44,7 @@ test('Erwerbe: create, ownership change, confirm; cost and price payment; alloca
   await expect(menu.getByRole('link', { name: 'Erwerbe', exact: true })).toBeVisible();
 
   // „Erwerb anlegen“: 200.000,00 for 1/1, contract 01.03.2026, transfer 01.04.2026, the buyer and the seller.
-  await page.getByRole('link', { name: 'Erwerb anlegen', exact: true }).click();
+  await page.getByRole('link', { name: 'Erwerb anlegen', exact: true }).first().click();
   const create = page.getByRole('form', { name: 'Erwerb anlegen', exact: true });
   await create.getByLabel('Objekt', { exact: true }).selectOption({ label: ACQUISITION_PROPERTY_NAME });
   await create.getByLabel('Kaufpreis (EUR)', { exact: true }).fill('200000,00');

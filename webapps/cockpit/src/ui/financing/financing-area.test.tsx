@@ -85,7 +85,10 @@ describe('the Loan list (api-design.md §41.1)', () => {
 
   it('a value of the URL the bar cannot name stays selected as it is; an unknown parameter is never sent', async () => {
     const { calls } = financingArea({ [LOANS]: [() => json(200, page([]))] }, `${LIST}?partyId=${LOAN_OTHER}&q=Bank`);
-    await screen.findByText('Kein Darlehen passt zu diesen Filtern.');
+    const filtered = (await screen.findByText('Kein Darlehen passt zu diesen Filtern.')).parentElement as HTMLElement;
+    // An empty filter result is no create prompt (ui-guide.md §7.4, §7.5).
+    expect(within(filtered).queryByRole('link', { name: 'Darlehen anlegen' })).toBeNull();
+    expect(screen.queryByText('Noch kein Darlehen.')).toBeNull();
     expect(urlOf(calls, LOANS)).toEqual([`/api/v1/loans?partyId=${LOAN_OTHER}&page=1&pageSize=50`]);
     expect(screen.getByLabelText<HTMLSelectElement>('Kreditgeber oder Darlehensnehmer').value).toBe(LOAN_OTHER);
     expect(screen.getByRole('option', { name: `Unbekannt (${LOAN_OTHER})` })).toBeTruthy();
@@ -93,7 +96,9 @@ describe('the Loan list (api-design.md §41.1)', () => {
 
   it('every state has its own text: empty Realm, a page beyond the last, a refused filter with its field error', async () => {
     financingArea({ [LOANS]: [() => json(200, page([]))] }, LIST);
-    expect(await screen.findByText('In diesem Bestand gibt es noch kein Darlehen.')).toBeTruthy();
+    // ui-guide.md §7.5 (VC-X-168): the empty list names what is missing and offers the create.
+    const empty = (await screen.findByText('Noch kein Darlehen.')).parentElement as HTMLElement;
+    expect(within(empty).getByRole('link', { name: 'Darlehen anlegen' }).getAttribute('href')).toBe(newLoanPath(REALM_A));
     cleanup();
     financingArea({ [LOANS]: [() => json(200, page([], { page: 3, total: 2 }))] }, `${LIST}?page=3`);
     expect(await screen.findByText('Seite 3 gibt es nicht; die Liste hat 1 Seite.')).toBeTruthy();

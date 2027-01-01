@@ -51,7 +51,8 @@ export function PlansTab(props: {
       ) : plans.status === 'error' ? (
         <ReadProblem error={plans.error} onRetry={() => void plans.refetch()} />
       ) : plans.data.items.length === 0 ? (
-        <Notice tone="info">Für diese Mitgliedschaft ist noch kein Wirtschaftsplan erfasst.</Notice>
+        // ui-guide.md §7.5 (VC-X-168): the empty list names what is missing; its create is the button below.
+        <Notice tone="info">Noch kein Wirtschaftsplan für diese Mitgliedschaft.</Notice>
       ) : (
         <ol aria-label="Wirtschaftspläne" className="flex flex-col gap-6">
           {[...plans.data.items]
