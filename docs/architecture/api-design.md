@@ -2883,9 +2883,9 @@ A rule over existing data is not a field error: a share that would raise a day's
 
 ---
 
-# 90A. One Field Code for a Value Outside a Fixed List (VC-X-117, specified: open questions pending, no migration)
+# 90A. One Field Code for a Value Outside a Fixed List (VC-X-117, decided: no migration)
 
-**Status:** specified, open questions pending (below). Written on the owner's order of 2027-01-01 („VC-X-117: Spec-PR mit Fragen (Änderung von Antworten), danach bereichsweise Code nach der Spec.“). No code before the decision.
+**Status:** decided (Entscheidung des Projektinhabers, 2027-01-01, below: questions 1–7 as proposed). Written on the owner's order of 2027-01-01 („VC-X-117: Spec-PR mit Fragen (Änderung von Antworten), danach bereichsweise Code nach der Spec.“). The code PR follows: one backend PR for every area (question 2).
 
 **What it amends.**
 - §90 (Validation Error Detail): it names the field code of a value outside a field's fixed list of values.
@@ -3024,6 +3024,18 @@ None.
 7. **Goldens.**
    - **Proposal:** re-record only the changed entries, with a test that they differ in nothing but the code.
    - **Alternative:** re-record the four goldens whole. This is simpler, but a second difference would go unseen.
+
+### Decided (Entscheidung des Projektinhabers, 2027-01-01)
+
+> „Fragen 1–7 wie in meiner Entscheidung vom 01.01. (alle wie vorgeschlagen; zu 5 Backlog-Zeile P3 für NOT_ALLOWED). Mergen.“
+
+1. As proposed: every field answers `INVALID_ENUM` for a text outside its fixed list (rule 1).
+2. As proposed: one code PR changes the backend's answers for every area at once.
+3. As proposed: an empty text and a wrong element of a comma list are `INVALID_ENUM`.
+4. As proposed: a wrong string literal is `INVALID_ENUM`; the flags `true`/`false` stay `INVALID_FORMAT`.
+5. As proposed: known but refused states are out of this item and keep today's code per area. The separate item is backlog VC-X-169, P3: those states answer `NOT_ALLOWED`.
+6. As proposed: `FieldErrorCode` in `client-contract.ts`, with `FIELD_CODE_TEXTS` typed by it, in the same code PR.
+7. As proposed: only the changed golden entries are re-recorded, with a test that they differ in nothing but the code.
 
 ---
 
