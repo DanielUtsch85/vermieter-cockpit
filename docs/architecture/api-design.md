@@ -3078,6 +3078,28 @@ The owner released VC-X-170 on #773 („Erledigung bereichsweise nach Vollmacht,
    - `NOT_AMENDABLE` (a fixed field named in the amendment of a Loan, a membership, a deposit, a rental contract reference or an AfA asset): „nach dem Anlegen nicht mehr änderbar“, fitting every place it is sent. The cockpit's forms never send a fixed field; their sentences („Nicht änderbar: Darlehen ungültig setzen und neu erfassen.“, the membership's) stay.
 
    Test: `shell.test.tsx` („the codes of the area „Darlehen“…“); mutation: `SELF_REFERENCE` back to `null` turns it red.
+3. **Steuern und AfA** (`POST /tax-classifications`, the AfA assets, the cost classifications, the construction-period interest, the annual statement's reserve lines and a split's `direction`):
+   - `NOT_ALLOWED` (about 30 places: a field this record, state or type does not take, e.g. `advisorPartyId` without an advisor's confirmation, `sourcePosition` on a split, a currency other than EUR): „in diesem Zusammenhang nicht vorgesehen“, neutral, so it reads right after each field;
+   - `NOT_ALLOWED_WITH_TREATMENT` (a field the chosen treatment does not take, e.g. `distributionYears` without §82b): „bei dieser steuerlichen Behandlung nicht vorgesehen“;
+   - `NOT_ALLOWED_WITH_TAX_CATEGORY` (`itemized`, `netAmount`, `annuallyRecurring` on a line that is no maintenance): „bei dieser Steuerkategorie nicht vorgesehen“;
+   - `TAX_CATEGORY_TREATMENT_MISMATCH` (`treatment` that does not fit the tax category, §56): „passt nicht zur Steuerkategorie“;
+   - `COMPLETION_YEAR_REQUIRED` (a building confirmed without `buildingCompletionYear`): „ohne Jahr der Fertigstellung nicht zu bestätigen“.
+
+   The texts name the refused field and its context only; none states a tax classification (that is why `ADDITION_IN_ACQUISITION_YEAR` stays with VC-X-158). Test: `shell.test.tsx` („the codes of the area „Steuern und AfA“…“); mutation: `NOT_ALLOWED` back to `null` turns it red.
+4. **WEG** (`POST /weg-memberships/{id}/special-assessments`, `POST /weg-special-assessments/{id}/amend`, field `instalments`):
+   - `INSTALMENTS_DO_NOT_SUM` (the instalments do not add up to the unit's share): „die Raten ergeben zusammen nicht den Anteil der Wohnung“;
+   - `DUE_DATES_NOT_INCREASING` (the due dates do not rise strictly with the position): „die Fälligkeiten steigen nicht in der Reihenfolge der Positionen“.
+
+   The form's own sentences (`weg-statement-labels.ts`: „Die Raten ergeben nicht den Anteil der Wohnung.“, „Die Fälligkeiten müssen in der Reihenfolge der Positionen aufsteigen.“) stay. Test: `shell.test.tsx` („the codes of the area „WEG“…“); mutation: `INSTALMENTS_DO_NOT_SUM` back to `null` turns it red.
+5. **Miete und MRE** (rent notices and reconciliation, `POST /mre-tenants/{id}/lease/amend`, the rental contract references):
+   - `INVALID_TERM` (`term`, `mreRentTerm`: not MRE's `YYYYMMDDHH` with a real date and hour): „kein gültiger Terminschlüssel aus MRE (JJJJMMTTHH)“;
+   - `RANGE_TOO_LONG` (`to`: a window of 13 months or more, §37.3): „Zeitraum länger als 12 Monate“, the fixed limit, no value of the request;
+   - `NOT_ALLOWED_FOR_CHANGE` (a field the chosen kind of lease change does not take): „bei dieser Art der Änderung nicht vorgesehen“;
+   - `NOT_ASCENDING` (`rentDueDays.i.validFrom` not after the entry before it): „liegt nicht nach dem vorigen Eintrag“.
+
+   The forms' own sentences (`ManualMatch.tsx`, `SuggestForm.tsx`, the lease editor's) stay; MRE's behaviour is not touched. Test: `shell.test.tsx` („the codes of the area „Miete und MRE“…“, which also checks that `ADDITION_IN_ACQUISITION_YEAR` still shows its code); mutation: `INVALID_TERM` back to `null` turns it red.
+
+With item 5, every field code the backend sends has a German text except `ADDITION_IN_ACQUISITION_YEAR`, which comes with VC-X-158 as the owner decided.
 
 `ADDITION_IN_ACQUISITION_YEAR` departs from the pattern (the wording of a tax classification) and stays `null`. The owner decided (Entscheidung des Projektinhabers, 2027-01-01): „einverstanden, der Text kommt mit VC-X-158; bis dahin „Code …“. Vorgabe für dann: „Zugang im Erwerbsjahr oder davor: gehört zur Gebäudebasis des Erwerbs, nicht zu den nachträglichen Kosten; Einordnung prüfen.“ Änderungen daran kommen mit dem VC-X-158-PR zu mir.“
 
