@@ -16,6 +16,7 @@ import { OverviewPage } from './OverviewPage';
 import { useRealms } from './RealmChoice';
 import { ErrorState, LoadingState, secondaryButtonClass } from './states';
 import { DepositsArea } from './deposits/DepositsArea';
+import { PartiesArea } from './parties/PartiesArea';
 import { WegArea } from './weg/WegArea';
 import { AcquisitionsArea } from './acquisitions/AcquisitionsArea';
 import { TaxesArea } from './taxes/TaxesArea';
@@ -60,6 +61,9 @@ export function RealmPage(props: {
   readonly loanTab?: LoanTab | undefined;
   /** „Darlehen anlegen“ (`…/finanzierung/neu`). */
   readonly newLoan?: boolean | undefined;
+  /** A Party (`…/personen/<partyId>`) and „Person anlegen“ (`…/personen/neu`; api-design §19.2, VC-X-167). */
+  readonly partyId?: string | undefined;
+  readonly newParty?: boolean | undefined;
   /** A security deposit (`…/kautionen/<depositId>`) and „Kaution anlegen“ (`…/kautionen/neu`; VC-X-125). */
   readonly depositId?: string | undefined;
   readonly newDeposit?: boolean | undefined;
@@ -149,6 +153,8 @@ function AreaContent(props: {
   readonly loanId?: string | undefined;
   readonly loanTab?: LoanTab | undefined;
   readonly newLoan?: boolean | undefined;
+  readonly partyId?: string | undefined;
+  readonly newParty?: boolean | undefined;
   readonly depositId?: string | undefined;
   readonly newDeposit?: boolean | undefined;
   readonly wegId?: string | undefined;
@@ -251,6 +257,17 @@ function AreaContent(props: {
           loanId={props.loanId}
           loanTab={props.loanTab}
           newLoan={props.newLoan === true}
+          search={props.search ?? ''}
+        />
+      );
+    case 'personen':
+      return (
+        <PartiesArea
+          client={props.client}
+          realmId={props.realmId}
+          epoch={props.epoch}
+          partyId={props.partyId}
+          newParty={props.newParty === true}
           search={props.search ?? ''}
         />
       );

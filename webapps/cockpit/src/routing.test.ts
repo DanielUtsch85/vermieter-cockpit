@@ -7,7 +7,9 @@ import {
   newAcquisitionPath,
   ownershipPath,
   newDepositPath,
+  newPartyPath,
   newWegPath,
+  partyPath,
   wegEntryPath,
   wegPath,
   areaPath,
@@ -49,7 +51,7 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
     }
   });
 
-  it('the navigation is the overview, the three P0 areas, „Mieter“ and „Objekte“ after „Mieten“ (§37.10), Finanzierung, the first P1 area, done with F1 (ui-guide.md §3.1, #409), „Kautionen“ (VC-X-125 rule 1), „WEG“ (VC-X-127 rule 1, code PR 3) and „Erwerbe“ (VC-X-128 rule 1, code PR 3) and „Steuern“ (VC-X-131 rule 1, code PR 3); „Mietabgleich“ is „Mieten“ (§37.10)', () => {
+  it('the navigation is the overview, the three P0 areas, „Mieter“ and „Objekte“ after „Mieten“ (§37.10), Finanzierung, the first P1 area, done with F1 (ui-guide.md §3.1, #409), „Personen“ directly after it (api-design §19.2, VC-X-167, question 5), „Kautionen“ (VC-X-125 rule 1), „WEG“ (VC-X-127 rule 1, code PR 3) and „Erwerbe“ (VC-X-128 rule 1, code PR 3) and „Steuern“ (VC-X-131 rule 1, code PR 3); „Mietabgleich“ is „Mieten“ (§37.10)', () => {
     expect(MENU_AREAS.map((area) => area.label)).toEqual([
       'Übersicht',
       'Buchungen',
@@ -58,6 +60,7 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
       'Mieter',
       'Objekte',
       'Finanzierung',
+      'Personen',
       'Kautionen',
       'WEG',
       'Erwerbe',
@@ -71,6 +74,7 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
       'mieter',
       'objekte',
       'finanzierung',
+      'personen',
       'kautionen',
       'weg',
       'erwerbe',
@@ -89,6 +93,7 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
       'mieter',
       'objekte',
       'finanzierung',
+      'personen',
       'kautionen',
       'weg',
       'erwerbe',
@@ -105,6 +110,22 @@ describe('routes: the Realm in the URL (§47.2 point 3)', () => {
     expect(parseRoute(depositPath(REALM, TX.toUpperCase()))).toEqual({ kind: 'area', realmId: REALM, area: deposits, depositId: TX });
     expect(newDepositPath(REALM, 't 1')).toBe(`/cockpit/r/${REALM}/kautionen/neu?mieter=t%201`);
     for (const path of [`/cockpit/r/${REALM}/kautionen/${TX}/x`, `/cockpit/r/${REALM}/kautionen/abc`, `/cockpit/r/${REALM}/kautionen/neu/x`]) {
+      expect(parseRoute(path), path).toEqual({ kind: 'notFound' });
+    }
+  });
+
+  it('„Personen“ comes directly after „Finanzierung“, answers its paths and names what it offers (api-design §19.2 rule 3, VC-X-167)', () => {
+    const parties = AREAS.find((area) => area.id === 'personen');
+    const index = AREAS.findIndex((area) => area.id === 'personen');
+    expect(AREAS[index - 1]?.id).toBe('finanzierung');
+    expect(parties?.label).toBe('Personen');
+    expect(parties?.menu).toBeUndefined();
+    expect(parties?.available).toBe('Personen und Organisationen mit Verwendung: anlegen, umbenennen, ungültig setzen');
+    if (parties === undefined) throw new Error('personen missing');
+    expect(parseRoute(`/cockpit/r/${REALM}/personen`)).toEqual({ kind: 'area', realmId: REALM, area: parties });
+    expect(parseRoute(newPartyPath(REALM))).toEqual({ kind: 'area', realmId: REALM, area: parties, newParty: true });
+    expect(parseRoute(partyPath(REALM, TX.toUpperCase()))).toEqual({ kind: 'area', realmId: REALM, area: parties, partyId: TX });
+    for (const path of [`/cockpit/r/${REALM}/personen/${TX}/x`, `/cockpit/r/${REALM}/personen/abc`, `/cockpit/r/${REALM}/personen/neu/x`]) {
       expect(parseRoute(path), path).toEqual({ kind: 'notFound' });
     }
   });
