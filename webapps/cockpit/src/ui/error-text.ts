@@ -87,6 +87,12 @@ const FIELD_CODE_TEXTS: Readonly<Record<FieldErrorCode, string | null>> = {
   BEFORE_CONTRACT_DATE: 'liegt vor dem Vertrag',
   // Allocations (api-design.md §27.3, §59J; VC-X-128 rule 8: the sum is the backend's, shown at the field).
   ALLOCATION_SUM_MISMATCH: 'Boden, Gebäude und bewegliche Anteile ergeben zusammen nicht den Gesamtbetrag',
+  // VC-X-170, area „Buchungen“ (split editor and correction; api-design.md §90A "VC-X-170"): the generic text under the
+  // area's own sentences (`references.ts`, `proposal-texts.ts`), shown where a refusal reaches the summary.
+  UNKNOWN_CATEGORY: 'unbekannte oder nicht mehr aktive Kategorie',
+  NOT_ALLOWED_WITH_SECURITY_DEPOSIT: 'neben einer Kaution nicht vorgesehen (eine Kaution gehört zu keinem Objekt und keinem Darlehen)',
+  NOT_ALLOWED_WITH_WEG_STATEMENT: 'neben einer Jahresabrechnung nicht vorgesehen',
+  NOT_ALLOWED_WITH_WEG_ASSESSMENT: 'neben einer Sonderumlage nicht vorgesehen',
   // Codes the backend sends without a German text yet (VC-X-117): shown as `Code …`, as before.
   ADDITION_IN_ACQUISITION_YEAR: null,
   BEFORE_FROM: null,
@@ -97,17 +103,13 @@ const FIELD_CODE_TEXTS: Readonly<Record<FieldErrorCode, string | null>> = {
   NOT_ALLOWED: null,
   NOT_ALLOWED_FOR_CHANGE: null,
   NOT_ALLOWED_FOR_REASON: null,
-  NOT_ALLOWED_WITH_SECURITY_DEPOSIT: null,
   NOT_ALLOWED_WITH_TAX_CATEGORY: null,
   NOT_ALLOWED_WITH_TREATMENT: null,
-  NOT_ALLOWED_WITH_WEG_ASSESSMENT: null,
-  NOT_ALLOWED_WITH_WEG_STATEMENT: null,
   NOT_AMENDABLE: null,
   NOT_ASCENDING: null,
   RANGE_TOO_LONG: null,
   SELF_REFERENCE: null,
   TAX_CATEGORY_TREATMENT_MISMATCH: null,
-  UNKNOWN_CATEGORY: null,
 };
 
 /** The names that are no input of the request: the whole body, the whole query, the empty name of `?=1` or `{"":1}`. */
