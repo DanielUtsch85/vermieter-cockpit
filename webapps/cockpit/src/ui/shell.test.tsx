@@ -182,6 +182,15 @@ describe('field errors in an error state (ui-guide.md §7.4, §90, §58W, §58X)
     expect(text('instalments', 'INSTALMENTS_DO_NOT_SUM')).toBe('die Raten ergeben zusammen nicht den Anteil der Wohnung');
     expect(text('instalments', 'DUE_DATES_NOT_INCREASING')).toBe('die Fälligkeiten steigen nicht in der Reihenfolge der Positionen');
   });
+
+  it('the codes of the area „Miete und MRE“ have German texts; only ADDITION_IN_ACQUISITION_YEAR waits for VC-X-158 (VC-X-170, §90A item 5)', () => {
+    const text = (field: string, code: string) => describeFieldError({ field, code }).text;
+    expect(text('mreRentTerm', 'INVALID_TERM')).toBe('kein gültiger Terminschlüssel aus MRE (JJJJMMTTHH)');
+    expect(text('to', 'RANGE_TOO_LONG')).toBe('Zeitraum länger als 12 Monate');
+    expect(text('rent', 'NOT_ALLOWED_FOR_CHANGE')).toBe('bei dieser Art der Änderung nicht vorgesehen');
+    expect(text('rentDueDays.1.validFrom', 'NOT_ASCENDING')).toBe('liegt nicht nach dem vorigen Eintrag');
+    expect(text('items', 'ADDITION_IN_ACQUISITION_YEAR')).toBe('Code ADDITION_IN_ACQUISITION_YEAR');
+  });
 });
 
 describe('error texts (ui-guide.md §7.4)', () => {

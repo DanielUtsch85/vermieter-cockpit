@@ -3091,6 +3091,15 @@ The owner released VC-X-170 on #773 („Erledigung bereichsweise nach Vollmacht,
    - `DUE_DATES_NOT_INCREASING` (the due dates do not rise strictly with the position): „die Fälligkeiten steigen nicht in der Reihenfolge der Positionen“.
 
    The form's own sentences (`weg-statement-labels.ts`: „Die Raten ergeben nicht den Anteil der Wohnung.“, „Die Fälligkeiten müssen in der Reihenfolge der Positionen aufsteigen.“) stay. Test: `shell.test.tsx` („the codes of the area „WEG“…“); mutation: `INSTALMENTS_DO_NOT_SUM` back to `null` turns it red.
+5. **Miete und MRE** (rent notices and reconciliation, `POST /mre-tenants/{id}/lease/amend`, the rental contract references):
+   - `INVALID_TERM` (`term`, `mreRentTerm`: not MRE's `YYYYMMDDHH` with a real date and hour): „kein gültiger Terminschlüssel aus MRE (JJJJMMTTHH)“;
+   - `RANGE_TOO_LONG` (`to`: a window of 13 months or more, §37.3): „Zeitraum länger als 12 Monate“, the fixed limit, no value of the request;
+   - `NOT_ALLOWED_FOR_CHANGE` (a field the chosen kind of lease change does not take): „bei dieser Art der Änderung nicht vorgesehen“;
+   - `NOT_ASCENDING` (`rentDueDays.i.validFrom` not after the entry before it): „liegt nicht nach dem vorigen Eintrag“.
+
+   The forms' own sentences (`ManualMatch.tsx`, `SuggestForm.tsx`, the lease editor's) stay; MRE's behaviour is not touched. Test: `shell.test.tsx` („the codes of the area „Miete und MRE“…“, which also checks that `ADDITION_IN_ACQUISITION_YEAR` still shows its code); mutation: `INVALID_TERM` back to `null` turns it red.
+
+With item 5, every field code the backend sends has a German text except `ADDITION_IN_ACQUISITION_YEAR`, which comes with VC-X-158 as the owner decided.
 
 `ADDITION_IN_ACQUISITION_YEAR` departs from the pattern (the wording of a tax classification) and stays `null`. The owner decided (Entscheidung des Projektinhabers, 2027-01-01): „einverstanden, der Text kommt mit VC-X-158; bis dahin „Code …“. Vorgabe für dann: „Zugang im Erwerbsjahr oder davor: gehört zur Gebäudebasis des Erwerbs, nicht zu den nachträglichen Kosten; Einordnung prüfen.“ Änderungen daran kommen mit dem VC-X-158-PR zu mir.“
 
