@@ -3162,6 +3162,142 @@ Code PR #707 (paths relative to `services/de-backend/src/`). **Migration 0096** 
 9. **Tests:** `domains/taxation/partial-treatment-before-transfer.test.ts` (H4, rounding, the bounds, C1, C2, the check with the counter-check at the threshold, the view and its owners), `infrastructure/postgres/partial-treatment-before-transfer-schema.test.ts` (the repository, each guard with its counter-check, down/up).
 10. **Not in this PR:** the cockpit's category input and labels (the labels are in `ui-guide.md` §6.11; the cockpit shows the parts as the backend sends them); the computation per category (VC-X-159).
 
+### Amendment: a work across a year end with a part before the transfer (VC-X-163, decided: no migration)
+
+**Status:** **decided** (Entscheidung des Projektinhabers, 2027-01-01, below: questions 1–10 as proposed). Nothing is implemented yet. The code PR starts after this PR's merge, in the backlog's order P2 after the backend of VC-X-117 and VC-X-167 („Start-Go für den Code-PR nach dem Merge“). Until it is merged, the case stays as "As implemented (VC-X-156)" 5: marked open, never computed.
+
+**What it amends:** this section's VC-X-110 rule item 13 ("A partially treated item", normalised to its capitalised part) and "As implemented (VC-X-110)" 10, which cover a split across the window's **end** only; and "As implemented (VC-X-156)" 5, which keeps a split with a part before the transfer (position 0, `BEFORE_TRANSFER`) out of that normalisation. The proposal extends item 13 to such a split: the capitalised part (position 1) is the work **from the transfer date `S`** to its end, and its year parts are read from the evidenced points of that stretch only.
+
+**Unchanged guarantees:**
+- Productive recording stays disabled (`DEPRECIATION_RECORDING_ENABLED`); `DEPRECIATION_RECORDING_STAGE` and every other switch stay as they are. No stage is released.
+- **Nothing is computed until the owner decides** (the owner's words of 2026-12-30: „der Fall bleibt bis dahin offen gekennzeichnet, nie gerechnet“). Until then such an item keeps `PERFORMANCE_SPANS_YEAR_END` with `details: { from, until, classificationId }`, amounts `null`, never 0.00.
+- Existing stored schedule versions are not changed, not backfilled and not re-derived differently: no recorded version can hold such an item today, since the record command refuses a run with a not-computable item (`409 SCHEDULE_NOT_COMPLETE`).
+- VC-X-156 as implemented: the parts 0, 1 and 2, their rounding, the 15 % check (only part 1 counts), the view (`BEFORE_TRANSFER_PART_OPEN`, `BEFORE_TRANSFER_PART_CLASSIFIED`), the category of part 0 and `DE_ANSCHAFFUNGSNAHE@1` are not changed and not re-hashed.
+- **Part 0 never enters the AfA:** not a capitalised item, not a basis, not a year part, with or without a category (VC-X-156 question 1, decided 2026-12-29; the computation per category is VC-X-159).
+- VC-X-110 rule items 1–12 and item 13 for a split across the window's end only: computed exactly as today. A split with a part 0 whose work lies in one calendar year: computed exactly as today (one part, completed at `performance.until`).
+- A `DEDUCTIBLE` split (VC-X-156 code question C1) makes no capitalised item and is not affected.
+- No new request field, no new route, no new status, no new refusal.
+
+#### The decided basis (verbatim)
+
+Entscheidung des Projektinhabers, 2026-12-30 (on #707, question (b)):
+
+> 3. #707 Frage (b): ja, VC-X-163 mit P2 für die AfA über ein Jahresende; der Fall bleibt bis dahin offen gekennzeichnet, nie gerechnet.
+
+Entscheidung des Projektinhabers, 2027-01-01 (the order of the next pull requests):
+
+> VC-X-163: Spec-PR mit Fragen, zuletzt; der Fall ist offen gekennzeichnet und hat keinen echten Anlass.
+
+The rule VC-X-110 rests on (E1, Entscheidung des Projektinhabers, 2026-12-18, quoted verbatim in "The decided basis" of the VC-X-110 amendment above): „Mehrjährige nachträgliche HK am bestehenden Gebäude je Entstehungsjahr ab Jahresbeginn, belegt durch Leistungsstand zum 31.12.“ … „Keine Schätzung durch DE.“ This amendment applies no new tax reading of its own; whether E1 carries the case is question 9.
+
+#### As the code stands (main `91f6470a`; paths relative to `services/de-backend/src/`)
+
+1. `domains/taxation/capitalized-items.ts` line 161: a partially treated source enters as a capitalised item with its `CAPITALIZED` part only (`partAmountOf(meaning.treatmentParts, 'CAPITALIZED')`), which for a split at the transfer is part 1, the work from `S` on.
+2. `domains/taxation/capitalized-items.ts` lines 223–242 (`capitalizedPerformanceOf`): a partially treated source across a year end is normalised (item 13) by finding `W` as the one point whose gross part (`grossPartOf`) equals the capitalised part (line 234), then cutting the period to `from … W`, the points to those up to `W`, and the amount used to `amount(W)` (lines 237–240). Lines 229–231 skip this for a split with a part 0 (`beforeTransferPartOf(meaning.treatmentParts) !== undefined`) and return the whole period and points; the comment gives the reason: „its capitalised part starts at `S`, not at `from`“ … „no point may be read as `W` by chance“.
+3. `domains/taxation/capitalized-items.ts` lines 248–256 (`performanceProgressOf`): the whole points on the amount used, with `partial: true` whenever the source has a `CAPITALIZED` part (line 255). So a skipped split reaches Depreciation with `partial: true`.
+4. `domains/depreciation/year-parts.ts` line 44 (`yearPlanOf`): `partial: true` gives `{ kind: 'PARTIAL' }`, before any year end is looked at. Otherwise the year ends are those from `performance.from`'s year to the one before `performance.until`'s (`yearEndsOf`, lines 32–36, called at line 45), `cₖ = amount(Dₖ) / amountUsed` (line 59), the last share the remainder to 1 (line 63).
+5. `domains/depreciation/schedule-items.ts` lines 113–124: only an item whose `performance.from` and `performance.until` lie in different years reaches `yearPlanOf`; `PARTIAL` (like `MISSING`) gives the reason `PERFORMANCE_SPANS_YEAR_END` with `details: { from, until, classificationId }` (line 120; `missingYearEnds` and `estimatedYearEnds` only for `MISSING`, line 121) and `startDate` `null`. Within one calendar year the item starts at `performance.until` (`PERFORMANCE_UNTIL`, lines 125–127), whether it has a part 0 or not.
+6. `domains/depreciation/year-parts.ts` lines 72–83 (`splitBasis`): each owner part's basis split by the cumulative shares, half-up on the absolute value with the sign restored, the last part the remainder (VC-X-110 item 3). `domains/depreciation/item-part.ts` line 269: with `notBeforeOwnerStart` a part's first month is the later of its start month and the owner's tenure start.
+7. `domains/taxation/treatment-parts.ts` lines 96–126 (`partialTreatmentParts`): part 0 is `grossPartOf(gross, used, amount(S − 1))` (line 110), from the evidenced point on the day before the transfer (line 98); without `W` in the work (or for `DEDUCTIBLE`) part 1 is the remainder `gross − part 0` (lines 114–117); across both edges part 1 is `grossPartOf(gross, used, amount(W) − amount(S − 1))` and part 2 the remainder (lines 120–125). `grossPartOf` (lines 133–134) is exact when the amount used is the gross amount, else `gross × x / used` half-up. `beforeTransferPartOf` (line 152) finds position 0.
+8. `domains/taxation/partial-treatment-before-transfer.test.ts` lines 480–495 pins today's behaviour: a split with parts 0, 1 and 2 across year ends keeps its whole performance (`from` `2026-02-01`, `until` `2029-04-15`) and `partial: true`; its point at 2027-12-31 equals part 1 by chance and must not be read as `W`.
+9. Migration 0082 (`infrastructure/postgres/migrations/0082_schedule_version_year_parts.ts`, lines 45–54): a stored component of `PERFORMANCE_YEAR_END_PROGRESS` needs `item_performed_from` and `item_performed_until` in different years and `start_date` 31 December of `item_performed_from`'s year; `PERFORMANCE_UNTIL` needs `start_date = item_performed_until`. Item 13's normalisation already stores `item_performed_until` `W` and `item_amount_used` `amount(W)` ("As implemented (VC-X-110)" 10).
+
+#### The rule (proposal)
+
+1. **Which item.** A capitalised item of a building whose classification has a part 0 (`BEFORE_TRANSFER`) and a part 1 `CAPITALIZED`, and whose capitalised stretch spans a year end. Its capitalised stretch runs from `S` to its end `E`: `E` is `W` when the split has a part 2 (across both edges), else `performance.until`.
+2. **The two points it rests on.** `S − 1` is the one evidenced point whose gross part (`grossPartOf(gross, used, amount(x))`) equals part 0, and `S` is the day after it. Across both edges, `W` is the one later evidenced point whose gross part of the difference (`grossPartOf(gross, used, amount(x) − amount(S − 1))`) equals part 1. These are exactly the figures VC-X-156 derived the parts from (code fact 7). The points ascend strictly and the amount used is at most the gross amount, so at most one point matches each (the argument of "As implemented (VC-X-110)" 10). Without a match the item keeps `partial` and stays not computable, as today (question 3).
+3. **The normalised shares.** With `amount(E)` the amount used at `E` (`amount(W)`, or the whole amount used when the split has no part 2), the cumulative share of a year end `Dₖ` in the stretch is
+
+   `cₖ = (amount(Dₖ) − amount(S − 1)) / (amount(E) − amount(S − 1))`, an exact fraction; `c₋₁ = 0`, `cₙ = 1` (question 1).
+
+   Taxation hands Depreciation the stretch as item 13 does: the period `S … E`, the evidenced points after `S − 1` up to `E` with `amount(S − 1)` subtracted, and `amount(E) − amount(S − 1)` as the amount used, `partial: false`. `yearPlanOf` and `splitBasis` stay as they are.
+4. **The required year ends.** Exactly the 31 December days `Dₖ` with `S ≤ Dₖ < E` (question 2). A year end before `S` lies in part 0 and is neither required nor read; a point on it is ignored for the AfA. Every required year end needs an evidenced point, as VC-X-110 item 1; without one the item stays not computable with `PERFORMANCE_SPANS_YEAR_END` and `missingYearEnds` / `estimatedYearEnds` of the stretch (VC-X-110 item 5; text „Leistungsstand zum 31.12. fehlt“). Its `details.from` and `details.until` are then `S` and `E` (as item 13 shows `W`).
+5. **No year end in the stretch.** When `S` and `E` lie in one calendar year (for example `S` on 1 January, or `S` in the year of `performance.until`), the capitalised part is an item of that year, completed at `E`: one part, `PERFORMANCE_UNTIL`, `start` `E`, from January of that year (as item 13's "`W` in the first year").
+6. **The parts and the rounding.** As VC-X-110 items 3 and 4: each owner part of part 1's gross basis (§58C, on the share date) split cumulatively half-up (`splitBasis`), each part from January of its year and never before the owner's start (`notBeforeOwnerStart`, E2). The share is applied to the gross basis also when the points are on `netAmount` (VC-X-110 question 2, decided). Question 5.
+7. **The component and the stored inputs.** As VC-X-110 items 6 and 11: one component per item, `PERFORMANCE_YEAR_END_PROGRESS`, `date` `D₀` (the first year end in the stretch), `yearParts` with `through` `Dₖ` and, for the last, `E`. The version stores `item_performed_from` `S`, `item_performed_until` `E` and `item_amount_used` `amount(E) − amount(S − 1)`, and the normalised shares; 0082's CHECKs hold as they are, so **no migration** (question 4). The input fingerprint covers them as it covers item 13's.
+8. **Part 0's category does not hold the AfA back.** Part 1 is computed whether part 0 is open or classified, as it is today within one calendar year (question 6). The view's `BEFORE_TRANSFER_PART_OPEN` keeps the tax year not final as before; the AfA read does not add a flag for it.
+9. **Stage and rules.** Such an item raises `CAPITALIZED_ITEM` (stage 2) as any building item; no new criterion (question 7). No rule changes and no pinned hash moves: `DE_AFA_BUILDING_LINEAR@1`/`@2` (`spansYearEnd`), `DE_ANSCHAFFUNGSNAHE@1` and `DE_RECORDING_STAGES@1` stay (question 8).
+
+**Example (synthetic, round numbers; question 1's proposal).** Performance 2027-11-01 to 2028-03-31; transfer `S` 2027-12-01, so `S − 1` is 2027-11-30; the window's end `W` lies after the work, so the split has parts 0 and 1. Gross 20,000.00, no `netAmount`. Evidenced points: 4,000.00 at 2027-11-30 and 10,000.00 at 2027-12-31. Classification `CAPITALIZED` with the anschaffungsnahe link.
+
+- VC-X-156 parts: part 0 `BEFORE_TRANSFER` 4,000.00; part 1 `CAPITALIZED` 16,000.00 (the remainder).
+- The stretch: 2027-12-01 to 2028-03-31; one required year end, 2027-12-31.
+- `c₀ = (10,000.00 − 4,000.00) / (20,000.00 − 4,000.00) = 6,000 / 16,000 = 3/8`.
+- Two owners of 1/2 each on the share date, both from 2027-12-01: each owner part 8,000.00; `B₀ = 8,000.00 × 3/8 = 3,000.00`. Per owner 3,000.00 for 2027 and 5,000.00 for 2028; the item 6,000.00 for 2027 and 10,000.00 for 2028, the evidenced work of each year from the transfer on (10,000.00 − 4,000.00, and 20,000.00 − 10,000.00).
+- Starts: the 2027 part from January 2027, but never before the owners' start, so from December 2027 (1/12 of that part's yearly AfA, E2); the 2028 part from January 2028.
+- The other readings, for comparison: the share on the whole amount used (VC-X-110 item 2, `10,000 / 20,000 = 1/2`) gives 8,000.00 and 8,000.00, putting 2,000.00 of the 2028 work into 2027; today the item is not computable.
+
+**The same with a net amount.** Gross 23,800.00, `netAmount` 20,000.00, the same points on the net amount. Part 0 = `23,800.00 × 4,000 / 20,000` = 4,760.00; part 1 = 19,040.00. `c₀ = 3/8` as above. One owner: 2027 part `19,040.00 × 3/8` = 7,140.00; 2028 part 11,900.00; sum 19,040.00.
+
+#### Edge cases (proposal)
+
+- **Across both edges.** Performance 2027-06-01 to 2030-08-31; `S` 2027-07-01; `W` 2030-06-30 (synthetic). Gross 50,000.00, no `netAmount`. Evidenced points: 5,000.00 at 2027-06-30, 15,000.00 at 2027-12-31, 25,000.00 at 2028-12-31, 35,000.00 at 2029-12-31, 45,000.00 at 2030-06-30. Parts: 0 = 5,000.00; 1 = 40,000.00; 2 = 5,000.00. The stretch 2027-07-01 to 2030-06-30 requires 2027-12-31, 2028-12-31 and 2029-12-31: `c = 1/4, 1/2, 3/4, 1`, so 10,000.00 for each of 2027, 2028, 2029 and 2030. Item 13's formula without part 0 (`min(amount(Dₖ), amount(W)) / amount(W)`) would give `40,000.00 × 15/45` = 13,333.33 for 2027.
+- **The point limit.** The 0–5 points include `S − 1` and, across both edges, `W`. So a split across both edges can carry at most three year ends in its stretch (the example above uses all five points), a split with parts 0 and 1 at most four. Beyond that: not computable and listed, as VC-X-110 question 6 (decided).
+- **`S` on 1 January.** Performance 2027-11-01 to 2028-03-31, `S` 2028-01-01: `S − 1` is 2027-12-31, a year end that lies in part 0. The stretch lies in 2028 only: one part, completed 2028-03-31 (rule item 5).
+- **`S` in the year of the end.** Performance 2027-11-01 to 2028-03-31, `S` 2028-02-01: 2027-12-31 is not required (before `S`); one part in 2028 (rule item 5). Today this item is not computable.
+- **A point before the transfer other than `S − 1`** (say 2,000.00 at 2027-11-15): belongs to part 0, ignored for the AfA.
+- **A required year end without a point, or only an estimated one:** not computable, `missingYearEnds` (and `estimatedYearEnds`) of the stretch. Code fact 8's test: `S − 1` is its 1,000.00 point (gross part 1,000.00 = part 0); `W` is its 7,000.00 point (7,000.00 − 1,000.00 = 6,000.00 = part 1); the 6,000.00 point at 2027-12-31 gives 5,000.00 and is not read as `W`. Its stretch requires three year ends and has one, so it stays not computable, now with `missingYearEnds`.
+- **No point matches part 0 or part 1** (for example a part written under an earlier rule version or edited data): `partial` as today, not computable, `details: { from, until, classificationId }` (question 3).
+- **The share date before `S`:** the owners of part 1 are the source's owners on its share date (§58C, P8-D8), as today; this amendment does not change who owns a part. `notBeforeOwnerStart` still applies per owner.
+- **A refund** (a negative line of a split source): rounded on the absolute value with the sign restored, as VC-X-110 item 3.
+- **A split within one calendar year, a split across the window's end only, a `DEDUCTIBLE` split:** unchanged.
+
+#### Effect on existing clients and tests
+
+- No stored row changes; no backfill. After the implementation, an item of this kind whose stretch has an evidenced point on each required 31 December becomes computable on read; its figures appear in years that showed `null`. Without those points it stays not computable, with `missingYearEnds` in its details where it had none.
+- ACC7 is not affected (the check and the parts are unchanged). ACC8: the implementation states whether one of its items is such a split; none begins before a transfer (VC-X-156 "Effect on existing data, clients and tests"), so no figure is expected to change.
+- `domains/taxation/partial-treatment-before-transfer.test.ts` lines 480–495 changes explicitly: the item is normalised (period from `S`, `partial: false`); its intent, that no point is read as `W` by chance, is kept as an assertion.
+- The cockpit shows no AfA schedule today; no client change. The response shape is VC-X-110's; nothing new for clients.
+
+#### Tests the implementation needs
+
+- Taxation (`domains/taxation/capitalized-items-before-transfer.test.ts` or the existing `partial-treatment-before-transfer.test.ts`): the example and its net variant (period, points, amount used as rule item 3); across both edges; `S` on 1 January and `S` in the year of the end (no year end in the stretch); a point before `S − 1` ignored; no match for part 0 or part 1 keeps `partial`; code fact 8's case with its new expectation; a split within one calendar year and a split across the end only unchanged.
+- Depreciation (`domains/depreciation/schedule-year-parts.test.ts`): the example with two owners, exactly 3,000.00 and 5,000.00 per owner; the owners' start moving the 2027 part to December (1/12); the net variant 7,140.00 and 11,900.00; across both edges 10,000.00 per year; a missing year end in the stretch with `missingYearEnds`; a missing year end before `S` not required; the point limit.
+- Recorded versions (DB, the switch on in test-only wiring): a version of such an item stores `S`, `E` and the normalised amount used, passes 0082's CHECKs and re-derives the same parts from its stored inputs; a superseding classification with another point in the stretch changes the fingerprint from the right year (`INPUTS_CHANGED`).
+- Over HTTP (`*.e2e.test.ts`): the example read, recorded and re-derived; without the point at 2027-12-31 the record command refuses (`409 SCHEDULE_NOT_COMPLETE`).
+- The rule pins in `frozen-rules.test.ts` and `frozen-rules-anschaffungsnahe.test.ts` stay green unchanged (no hash moves, question 8's proposal).
+
+#### Mutations (each applied alone, each must turn a test red)
+
+1. Part 0 not subtracted: the share taken on the whole amount used (the example gives 8,000.00 and 8,000.00).
+2. Part 0 subtracted in the numerator only, or in the denominator only.
+3. A year end before `S` required (the "`S` in the year of the end" case not computable).
+4. A required year end in the stretch without a point ignored (the item computed from the points it has).
+5. The first part started in the year of `performance.from` instead of the year of `S` (visible when they differ).
+6. `S − 1` taken as the first point instead of the point that gives part 0 (a point before `S − 1` present).
+7. `W` read as the first point whose gross part equals part 1 without subtracting `amount(S − 1)` (code fact 8's case computed).
+8. `notBeforeOwnerStart` ignored for the part of `S`'s year (the 2027 part from January for owners from December).
+9. The normalisation applied to a split within one calendar year (its start or period changes).
+10. The stored period left the whole performance (the re-derivation differs, or 0082's CHECK refuses).
+11. Part 1 computed when no point matches part 0 (`PARTIAL` ignored).
+
+#### Migration
+
+None (proposal; question 4): 0082's columns and CHECKs hold the normalised stretch, as they hold item 13's. If the owner chooses question 4's alternative, the next free number at implementation.
+
+#### Release note
+
+With the code pull request (CHANGELOG, Changed): a building item split at the transfer date whose capitalised part spans a year end is computed from the evidenced state at each 31 December from the transfer on; without those points it stays not computable. Recording stays disabled. (Proposal; final with the code PR.)
+
+#### Open questions (for the owner; all reserved by §33A.2: amounts, tax reading, stage)
+
+1. **The year share relative to part 0.** **Proposal:** normalise on the capitalised stretch from the transfer: `cₖ = (amount(Dₖ) − amount(S − 1)) / (amount(E) − amount(S − 1))` (rule item 3); each year gets the evidenced work of that year from the transfer on (the example: 6,000.00 and 10,000.00). **Alternative A:** the share on the whole amount used (VC-X-110 item 2), applied to part 1: simple, but it moves part 0's work into the years of part 1 (the example: 8,000.00 and 8,000.00). **Alternative B:** item 13's formula as written, `min(amount(Dₖ), amount(W)) / amount(W)`, ignoring part 0: the same error for the first year (the both-edges case: 13,333.33 instead of 10,000.00). **Alternative C:** keep the case not computable for good and list it; the person then splits the classification by hand (for example one classification per year), which VC-X-156's parts do not offer today.
+2. **Which year ends are required.** **Proposal:** exactly those with `S ≤ Dₖ < E` (rule item 4). **Alternative:** every year end of the whole performance, including those before `S`: a point the AfA never reads would then block it, and a person would have to evidence the seller's work state at a year end for nothing.
+3. **How `S − 1` and `W` are identified.** **Proposal:** from the stored parts, as item 13 finds `W` (rule item 2): no new input reaches the items, and the match is unique. Without a match the item stays not computable. **Alternative:** from the dates: `S` as the transfer date of the linked Acquisition (or, for a split without the link, of the one confirmed Acquisition, C1), so `S − 1` and `W` are days, not amounts. More robust against a chance equality, but Taxation's capitalised items would need the Acquisition's transfer date as a new input, and a mismatch between the date and the parts would need its own reason.
+4. **What the stored version keeps.** **Proposal:** the normalised stretch (`item_performed_from` `S`, `item_performed_until` `E`, `item_amount_used` `amount(E) − amount(S − 1)`), as item 13 stores `W`; no migration. **Alternative:** keep the whole performance and add `amount(S − 1)` (or `S`) as a column of its own, so the version shows the seller's part too; a migration on the next free number at implementation, with `down` refusing while such a row exists.
+5. **The rounding.** **Proposal:** VC-X-110's, unchanged: the share applied to part 1's gross basis per owner part, cumulative half-up (`splitBasis`); each owner's parts sum to their part of part 1 exactly. **Alternative:** the item's year amounts as gross parts of the evidenced differences (`grossPartOf(amount(Dₖ)) − part 0`, cumulative), then each year shared out to the owners by largest remainder: the item's yearly amounts then follow the gross rounding of the parts exactly, but an owner's sum may differ from their part by a cent (VC-X-110 question 3's alternative, which the owner did not choose).
+6. **Part 0's category and the AfA.** **Proposal:** part 1's AfA is computed whether part 0 is open or classified (rule item 8), as it is today within one calendar year; the open part 0 keeps the tax year not final through the view, not through the AfA. **Alternative:** part 1's AfA is not computed while part 0 has no category (a new reason); this also changes today's behaviour within one calendar year.
+7. **The stage.** **Proposal:** no new criterion; such an item raises `CAPITALIZED_ITEM` (stage 2), as VC-X-110 question 5 decided for E1. **Alternative:** a new criterion (for example `CAPITALIZED_ITEM_SPLIT_AT_TRANSFER`) at stage 3 until a real case has been walked through, since the owner records that the case „hat keinen echten Anlass“; a change of `DE_RECORDING_STAGES@1` with a pin change.
+8. **The rule parameter.** **Proposal:** no rule change, as item 13 had none: the normalisation is a reading of the stored parts, not a new parameter; no hash moves. **Alternative:** record it in `DE_AFA_BUILDING_LINEAR@1`/`@2` (`spansYearEnd`, for example `partialTreatment: "NORMALISED_TO_CAPITALIZED_STRETCH"`), in place before the freeze point with an explicit pin change and counter-checks, so the reading is visible in `/tax-rules`.
+9. **A question for the tax advisor.** **Proposal:** none; the case applies E1 („je Entstehungsjahr ab Jahresbeginn, belegt durch Leistungsstand zum 31.12.“) and E2 to the buyer's part from the transfer on, as item 13 applied them to the part up to `W` without a question of its own. This is a proposal, not a confirmation of the reading. **Alternative:** a new section of `docs/germany/beratungsfragen.md` (the next free number), for example „Anschaffungsnahe HK über den Übergang und einen Jahreswechsel: Entstehungsjahr des Teils ab Übergang nach dem Leistungsstand ab dem Übergangstag?“; such items then carry an open flag and keep their years `NOT_FINAL` until it is answered.
+10. **When to implement.** **Proposal:** the code PR only after the decision and in the backlog's order (P2); until then the case stays marked open and is never computed (the owner's words of 2026-12-30). **Alternative:** implement only once a real case exists (the owner's note „hat keinen echten Anlass“), leaving the decided spec on the shelf; the backlog row then states the condition.
+
+#### Decided (Entscheidung des Projektinhabers, 2027-01-01)
+
+> „1–10 wie vorgeschlagen. Zu 9: keine neue Beratungsfrage, weil die Zuordnung der Jahresanteile keine steuerliche Lesart ändert; das Ergebnis je Jahr bleibt durch H4 gedeckt. Mergen; Start-Go für den Code-PR nach dem Merge (Beträge ändern sich von null auf berechnet), Reihenfolge P2 nach VC-X-117 Backend und VC-X-167.“
+
+Questions 1–10 as proposed. On question 9, the owner's reason: the year parts' assignment changes no tax reading, and each year's result stays covered by H4; no new question goes to `beratungsfragen.md`. The code PR changes amounts from not computable (`null`) to computed; it follows in the backlog's order.
+
 
 ---
 
