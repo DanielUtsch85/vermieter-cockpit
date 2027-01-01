@@ -330,7 +330,9 @@ describe('the chooser „Wohnung“ (rule 5, test 4)', () => {
     cleanup();
     await tab({ [plans(MEMBERSHIP)]: [() => json(200, page([]))] }, wegPath(REALM_A, WEG, 'wirtschaftsplan'), [membership()]);
     expect(screen.queryByLabelText('Wohnung')).toBeNull();
-    expect(screen.getByText('Für diese Mitgliedschaft ist noch kein Wirtschaftsplan erfasst.')).toBeTruthy();
+    // ui-guide.md §7.5 (VC-X-168): the empty list names what is missing; its create follows in the same section.
+    const emptyPlans = screen.getByText('Noch kein Wirtschaftsplan für diese Mitgliedschaft.').closest('section') as HTMLElement;
+    expect(within(emptyPlans).getByRole('button', { name: 'Wirtschaftsplan erfassen' })).toBeTruthy();
     cleanup();
     await tab({}, wegPath(REALM_A, WEG, 'wirtschaftsplan'), []);
     expect(screen.getByText('Zuerst eine Mitgliedschaft hinzufügen.')).toBeTruthy();

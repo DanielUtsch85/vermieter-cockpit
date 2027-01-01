@@ -62,6 +62,9 @@ describe('app shell (ui-guide.md §3.2)', () => {
     expect(html.indexOf('>Personen</a>')).toBeLessThan(html.indexOf('>Kautionen</a>'));
     // Investment is not built (ui-guide.md §3.1).
     expect(html).not.toContain('Investment');
+    // VC-X-166: „Neu“ in the head, closed; its list is in the page but hidden (ui-guide.md §3.4).
+    expect(html).toMatch(/aria-expanded="false" aria-controls="[^"]+">Neu<\/button>/);
+    expect(html).toContain('Mieter, Objekte und Wohnungen pflegen Sie in MRE.');
   });
 
   it('a Realm page waits for the access check of DE before it shows content', () => {

@@ -162,6 +162,17 @@ describe('the property list „Objekte“ (§37.10 rule 5)', () => {
     expect(calls).toHaveLength(2);
   });
 
+  it('an empty list from MRE names MRE; an empty search result keeps its own text (ui-guide.md §7.5, VC-X-168)', async () => {
+    area({ [PROPERTIES]: [() => json(200, [])], [REFERENCES]: [references] }, BASE);
+    expect(await screen.findByText('Noch kein Objekt. Objekte pflegen Sie in MRE.')).toBeTruthy();
+    cleanup();
+    area({ [PROPERTIES]: [() => json(200, mreList())], [REFERENCES]: [references] }, BASE);
+    await screen.findByRole('table');
+    fireEvent.change(screen.getByLabelText('Suche nach Name oder Adresse'), { target: { value: 'Erika' } });
+    expect(screen.getByText('Kein Objekt mit diesem Namen oder dieser Adresse.')).toBeTruthy();
+    expect(screen.queryByText('Noch kein Objekt. Objekte pflegen Sie in MRE.')).toBeNull();
+  });
+
   it('MRE not readable: the problem and no partial list (edge case 8)', async () => {
     area({ [PROPERTIES]: [() => json(200, { properties: mreList() })], [REFERENCES]: [references] }, BASE);
     expect(await screen.findByText(/Es wird keine Teilliste gezeigt/)).toBeTruthy();

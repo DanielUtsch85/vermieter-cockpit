@@ -24,7 +24,7 @@ const TX = '0a1b2c3d-4e5f-4061-8273-8495a6b7c8d9';
 /** A Loan of 250 000,00 from 01.02.2026, one annuity period at 3,45 % with 1 135,42 monthly, all of it on one object. */
 async function loanWithTermsAndSet(): Promise<string> {
   await openApp(backend(), FINANZIERUNG);
-  fireEvent.click(await screen.findByRole('link', { name: 'Darlehen anlegen' }));
+  fireEvent.click((await screen.findAllByRole('link', { name: 'Darlehen anlegen' }))[0] as HTMLElement);
   await screen.findByRole('form', { name: 'Darlehen anlegen' });
   await waitFor(() => expect(screen.getByRole('option', { name: BANK_NAME })).toBeTruthy());
   type(label('Kreditgeber'), backend().financing.bankId);
@@ -144,7 +144,7 @@ describe('Realm isolation (ui-guide.md §7.3)', () => {
   it('the plan, the payments and the statements of the Loan of Realm B are never asked for in Realm A', async () => {
     const foreign = backend().financing.foreignLoanId;
     await openApp(backend(), FINANZIERUNG);
-    await screen.findByText('In diesem Bestand gibt es noch kein Darlehen.');
+    await screen.findByText('Noch kein Darlehen.');
     for (const tab of ['plan', 'zahlungen', 'bankbestaetigungen'] as const) {
       await go(loanPath(REALM_A, foreign, tab));
       expect(await screen.findByText('Nicht gefunden')).toBeTruthy();

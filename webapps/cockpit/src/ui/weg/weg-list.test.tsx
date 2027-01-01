@@ -78,12 +78,16 @@ describe('the list (rule 2, test 1)', () => {
     await settle();
     expect(window.location.search).toBe(`?administratorPartyId=${KAI}`);
     expect(queryOf(callsOf(calls, LIST)[1])).toEqual({ status: 'ACTIVE', administratorPartyId: KAI, page: '1', pageSize: '50' });
-    expect(await screen.findByText('Keine WEG passt zu diesen Filtern.')).toBeTruthy();
+    const filtered = (await screen.findByText('Keine WEG passt zu diesen Filtern.')).parentElement as HTMLElement;
+    // An empty filter result is no create prompt (ui-guide.md §7.4, §7.5).
+    expect(within(filtered).queryByRole('link', { name: 'WEG anlegen' })).toBeNull();
+    expect(screen.queryByText('Noch keine WEG.')).toBeNull();
   });
 
-  it('an empty Realm says so; a failed read offers a retry', async () => {
+  it('an empty Realm says so and offers „WEG anlegen“ (ui-guide.md §7.5, VC-X-168); a failed read offers a retry', async () => {
     wegArea({ [LIST]: [() => json(200, page([], { total: 0 }))] }, listPath());
-    expect(await screen.findByText('In diesem Bestand gibt es noch keine WEG.')).toBeTruthy();
+    const empty = (await screen.findByText('Noch keine WEG.')).parentElement as HTMLElement;
+    expect(within(empty).getByRole('link', { name: 'WEG anlegen' }).getAttribute('href')).toBe(newWegPath(REALM_A));
     cleanup();
     wegArea({ [LIST]: [() => envelope(503, 'SERVICE_UNAVAILABLE'), () => json(200, page([weg()]))] }, listPath());
     await screen.findByRole('button', { name: 'Erneut laden' });
