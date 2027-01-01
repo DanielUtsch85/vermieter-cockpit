@@ -1191,6 +1191,160 @@ Paths relative to `webapps/cockpit/src/`. Nothing is computed in the browser (ui
 
 ---
 
+## Amendment of 2027-01-01: a dated history of a Loan's borrowers (VC-X-149, specified: migration at implementation)
+
+**Status:** **specified, open questions pending** (VC-X-149; below, "Open questions (for the owner)"). The start go for the spec and for the code PR is the owner's decision of 2027-01-01, point 2 (below, "The decided basis"): spec and code follow the existing decisions, questions go to the owner only where amounts or texts are affected. The four questions below are those; every other point is written as a rule, with the decision it follows. The code PR comes after the owner has decided them; it carries the migration (the next free number at implementation) and the ui-guide lines of question 3 once the owner has given the go.
+
+**What it amends:**
+- §41.1: the borrowers get a dated history (rules 1–4). `POST /loans` writes its first period; the amend's `borrowerPartyIds` stays a correction (rule 5, open question 1). The Loan's response keeps `borrowerPartyIds`; it is the list of the latest period.
+- `taxation.md` §58D, "Amendment of 2026-12-27" (VC-X-146): rules 1, 5 and 6 read the borrowers valid on the share date; edge case 5 and decided question 6 ("today's borrowers for every date") are **replaced** (rule 6 below).
+- §58V, "Amendment of 2026-12-22" (VC-X-115): the end of letting `E` (rule 5) and the check of a set wholly outside letting (rule 3) scan each day with the borrowers of that day; `salePrice` (rule 7) names the sellers among the borrowers on `E − 1` (rule 7 below).
+- `depreciation.md` §59E, "Amendment of 2026-12-28" (VC-X-148): the owner parts of a capitalised Loan item read the borrowers valid on the booking date (rule 8).
+- The export of a PropertyReference (§58S), §19.2's uses of a Party and `GET /loans?partyId=` also name the borrowers of earlier periods (rule 9).
+
+**Unchanged guarantees:**
+- **Property level:** every figure of a PropertyReference stays to the cent. The borrowers decide only who among P's owners receives P's part (§58D, VC-X-146), never P's part.
+- **Realm isolation:** a period, its Parties and its Loan belong to one Realm; the history is read in the same snapshot and Realm as the Loan's sets.
+- **Per period, the rules of §41.1:** 1–20 borrowers, no duplicates, no `NULL`, the lender never a borrower.
+- **No dated change, no change:** a Loan with no dated change (every Loan after the migration, rule 11) has exactly one period with today's list from its `startDate`; every figure, flag, review and fingerprint of it is byte for byte today's.
+- **No rule version, no pinned hash:** the attribution to owners is code (§58C, P7-D7), not a rule of `domains/taxation/rules/` or `domains/depreciation/rules/`; `frozen-rules.test.ts` does not change.
+- **The §59B boundary:** Depreciation imports nothing of Taxation; the history is a Financing fact, read by each side itself.
+- **AfA:** the AfA stages and `DEPRECIATION_RECORDING_ENABLED` are untouched. AfA component owner parts are not recorded productively, so rule 8 changes no recorded figure.
+
+### The decided basis (verbatim)
+
+Entscheidung des Projektinhabers, 2026-12-27, Abend (#648; `taxation.md` §58D, "Amendment of 2026-12-27", "Decided"), point 6:
+
+> „6. Darlehensnehmer: die heutigen für alle Daten, wie vorgeschlagen; Verlauf mit Datum ins Backlog.“
+
+Recorded there as: "As proposed: today's borrowers for every date; a dated borrower history is backlog row VC-X-149, after the go-live."
+
+Entscheidung des Projektinhabers, 2027-01-01, point 2:
+
+> „2. Danach die beiden „nach dem Go-live“-Punkte, die ohne Termin sonst liegen bleiben: VC-X-149 (#648, Punkt 1.6) und VC-X-158 (§59H-Einordnungshilfe), je Spec-Satz und Code nach den bestehenden Entscheidungen; Fragen an mich nur, wo Beträge oder Texte betroffen sind.“
+
+The rule the history serves, G1 (Entscheidung des Projektinhabers, 2026-12-27, Ergänzung, point 5; `taxation.md` §58D, "Amendment of 2026-12-27"):
+
+> „…Zinsen eines Darlehens gehen an seine Darlehensnehmer, soweit sie Eigentümer des Objekts sind, untereinander nach ihren Eigentumsanteilen am Buchungstag; …“
+
+### The legal basis (confirmed)
+
+Tax research of 2026-12-27, G1d (`docs/germany/steuerrecherche-2026-12-27.md`), which the tax advisor confirmed orally to the document with checksum `e2fa3171…a32e95`, according to the project owner on 2026-12-27 (`steuerrecherche-2026-12-27-abgleich.md`):
+
+> „**Folge für § 58D und § 58V Frage 6.** Zuerst den abzugsfähigen Zinsanteil nach Mittelverwendung bestimmen, danach dessen persönliche Zurechnung. Nach Vermietungsende den bisherigen Finanzierungszusammenhang, einen Schuldnerwechsel und die Erlösverwendung prüfen.“
+
+So a change of debtor is a fact of a date: before it the interest is the former borrowers', after it the new ones'. Today DE can only say "these are the borrowers" for every date.
+
+### As the code stands (main `2910674e`)
+
+Paths relative to `services/de-backend/src/`.
+
+- **The column.** `loan.borrower_party_ids uuid[]` (`infrastructure/postgres/migrations/0024_loan.ts`): CHECK `loan_borrowers` (one-dimensional, 1–20, no `NULL`), CHECK `loan_lender_not_borrower`, trigger `loan_parties` (no duplicate; a newly named Party of the Realm and `ACTIVE`), `party_named_by_loan` (a Party a Loan names is never deleted), `loan_frozen` (only an `ACTIVE` Loan changes; `start_date` never). No validity date.
+- **The amend.** `POST /loans/:loanId/amend` (`api/loans.ts`, `amendBody`) → `infrastructure/postgres/loan-repository.ts`, `amend`: `UPDATE loan` in place, `version` + 1, AuditRecord `AMENDED` with `changes.borrowerPartyIds: { from, to }`. No effective date: the new list applies to every date.
+- **The read.** `infrastructure/postgres/loan-review-reads.ts`, `loanBorrowersOf`: `Map<loanId, borrowerPartyIds>`, no dates. It feeds:
+  - the tax-year view: `infrastructure/postgres/tax-year-reads.ts` → `domains/taxation/tax-year-view.ts` (`loanBorrowers`) → `domains/taxation/tax-year-letting-end.ts` (`withReceivers`, the review of a pair) → `domains/taxation/loan-letting-end.ts` (`receiversOf`, `borrowerReceivers`): one list for both share dates (the booking date and `E − 1`); the open flag `LOAN_BORROWER_NOT_OWNER`; `loanBorrowerHoldingsOf` reads the Ownerships of that one list;
+  - the part change's fingerprints: `infrastructure/postgres/part-reads.ts` → `domains/taxation/attribution-parts.ts` (`lettingEndContextOf`);
+  - capitalised interest (VC-X-148): `infrastructure/postgres/capitalized-loan-interest.ts` → `domains/taxation/capitalized-items.ts` (`borrowerReceivers` on the booking date).
+- **The end of letting.** `domains/financing/letting-end.ts` (`borrowerTenures`, `lettingEndsOf`: `E` is the first day no borrower holds P), `domains/financing/letting-ended-review.ts` (the review, `salePrice` by sellers among the borrowers), `infrastructure/postgres/loan-allocation-letting-end.ts` (`checkLettingEnded` on the append of a set): each takes one list, `loan.borrowerPartyIds`, for every day.
+- **Not date-dependent:** `application/exports.ts` (§58S: the Parties a Loan names), `infrastructure/postgres/party-uses.ts` (the borrower array as a use), `GET /loans?partyId=` (`borrower_party_ids @> ARRAY[…]`).
+
+### The rule (proposal)
+
+1. **The history.** Each Loan has an append-only list of **borrower periods** `{ borrowerPeriodId, loanId, status (VALID | VOID), validFrom, borrowerPartyIds, reason, createdAt, voidedAt, voidReason, version }`. The `VALID` periods are gap-free: the first has `validFrom = startDate`; each later one starts after the one before; a period's `validUntil` is derived (the day before the next `VALID` period's `validFrom`, or `null`). Rows are never deleted; their data are never edited except by rule 5.
+2. **The mirror.** `loan.borrower_party_ids` is always the list of the latest `VALID` period, checked at commit (a deferred constraint trigger). `POST /loans` writes the first period in its transaction. So every reader of today's column keeps working, and a Loan with one period is today's Loan.
+3. **Adding a change.** `POST /api/v1/loans/{loanId}/borrower-changes`, body (strict) `{ validFrom, borrowerPartyIds, reason }` (`borrowerPartyIds` as §41.1's create; `reason` 1–500, trimmed, required: the debtor change's document). Order of checks, as §41.3:
+   1. `400` (field codes as §41.1; `LENDER_IS_BORROWER` at the borrower's position);
+   2. Loan unknown or foreign → `404`;
+   3. Loan not `ACTIVE` → `409 LOAN_NOT_ACTIVE` with `details.status` (as the amend: a `CLOSED` Loan is final);
+   4. `validFrom` not after the latest `VALID` period's `validFrom` → `422 BORROWER_CHANGE_NOT_APPENDED` with `details.lastValidFrom`;
+   5. the list equal (as a set) to the latest period's → `422 BORROWERS_UNCHANGED`;
+   6. a newly named Party (not in the latest period): unknown or foreign `404` (`details.partyId`), then `INACTIVE` `422 PARTY_INACTIVE`;
+   7. `If-Match` (the Loan's ETag) → `412`.
+   Success `201` with the period; the Loan row `version` + 1 (the mirror). AuditRecord `CREATED` on `LoanBorrowerPeriod` with `validFrom`, the list and the reason. **Idempotency (§15):** scope `loan.borrower-change.create`, fingerprint of the Loan id and the normalised body.
+4. **Voiding the latest change.** `POST /api/v1/loans/{loanId}/borrower-changes/{borrowerPeriodId}/void`, body `{ reason }`. As §41.3's void: `404` → already `VOID` `200` no-op → `409 LOAN_NOT_ACTIVE` → a later `VALID` period `409 CONFLICT`, `reason = "BORROWER_CHANGE_NOT_LAST"`, `details.laterBorrowerPeriodId` → the first period (from `startDate`) `409 CONFLICT`, `reason = "FIRST_BORROWER_PERIOD"` → `412`. The mirror returns to the period before; AuditRecord `VOIDED`. Reads: `GET /api/v1/loans/{loanId}/borrower-changes` (every period, `VOID` included, in `validFrom`, then `createdAt` order, with `validUntil`), and `?asOf=d` (`{ asOf, period }`); one `REPEATABLE READ READ ONLY` snapshot.
+5. **The amend stays a correction.** `POST /loans/{id}/amend` with `borrowerPartyIds` corrects a wrongly recorded list; it records no change of debtor. Which periods it corrects is open question 1; the proposal corrects the latest `VALID` period (and so the mirror), with the AuditRecord `AMENDED` on the Loan as today. On a Loan with one period this is today's behaviour for every date.
+6. **The attribution (§58D, VC-X-146) reads the period valid on the share date.** The share date is unchanged: the booking date, or `E − 1` for the days from the end of letting (rule 5 there). Each side takes the borrowers of the period valid on its own day; the receivers, weights, cents and `NOT_OWNED` are VC-X-146's. There is no day accrual across a change of borrowers: an item booked on a day goes to that day's borrowers among the owners, as G1 decided („am Buchungstag“). `LOAN_BORROWER_NOT_OWNER` names the borrowers of that day's period who are no owner; the holdings of rule 6 as decided on the code PR are read for every borrower of any `VALID` period.
+7. **The end of letting (§58V, VC-X-115).** A day `d` counts as held when a borrower **of the period valid on `d`** holds a `VALID` Ownership of P on `d`. `E` is the first day not held, following a held day, as before. The review, its year flag, `checkLettingEnded` and the proposal read use this scan; `salePrice` counts the Acquisitions whose sellers include a borrower of the period valid on `E − 1`.
+8. **Capitalised interest (§59E, VC-X-148).** The component's owner parts follow the borrowers of the period valid on the booking date, as the tax-year view's `capitalized` item does (VC-X-148's rule: view and component agree to the cent). This is a rule, not a question: AfA component owner parts are not recorded productively, so no recorded figure changes.
+9. **Not date-dependent.** The export of a PropertyReference (§58S) gains per Loan `borrowerPeriods` beside `terms` and `allocationSets` and names every Party of every period; §19.2's uses and `party_named_by_loan` count a Party of any period (a former borrower stays in use); `GET /loans?partyId=` finds a Loan when the Party is its lender or a borrower of any `VALID` period.
+10. **The fingerprints** (§58G, §58P) hash the receivers as VC-X-146 rule 11 says. A dated change that moves receivers of an acknowledged year shows the change as unacknowledged again (VC-X-146 question 3, decided). Whether a change dated in a year already past 31 December is more than that is open question 2.
+
+### Edge cases (proposal)
+
+1. **A change on the booking date:** the item goes to the new period's borrowers (a period is valid from its first day).
+2. **A change between the booking date and `E − 1`:** each side of the item takes its own day's period (rule 6).
+3. **A change to a borrower who owns nothing** (only a spouse, C): from `validFrom` no borrower holds P, so `validFrom` becomes an end of letting `E` by rule 7, with the open review and year flag; which owners receive the days from such an `E` is open question 4.
+4. **A change back** (A, then A and B, then A): three periods; a change back to the list before is allowed (only the latest list counts for `BORROWERS_UNCHANGED`).
+5. **A change dated in the future:** accepted; the Loan's `borrowerPartyIds` (the mirror) shows the new list at once, the reads of earlier days keep the earlier period (question 3 names the text).
+6. **The lender amended** to a Party that is a borrower of any `VALID` period: `400 LENDER_IS_BORROWER`, as today for the current list.
+7. **A `VOID` or `CLOSED` Loan:** no change, no void (`409 LOAN_NOT_ACTIVE`); its periods stay readable.
+8. **A Loan's `startDate`** never changes (`loan_frozen`), so the first period's `validFrom` never moves.
+
+### Example (synthetic)
+
+P is owned by A and B at 1/2 each throughout. Loan L (`startDate` 2024-03-01) has borrowers A and B; B is released by the bank from 2025-07-01 (change: A alone). 900.00 interest of L for P is booked on 2025-06-30 and again on 2025-07-31.
+
+| Booking date | Period | Today (list A, for every date) | With this amendment |
+|---|---|---|---|
+| 2025-06-30 | A and B | A 900.00, B – | A 450.00, B 450.00 |
+| 2025-07-31 | A | A 900.00, B – | A 900.00, B – |
+
+P's figure is 1 800.00 in every column. Without the dated change (the Loan as migrated, A and B for every date) both items go half and half, as today.
+
+### Effect on existing clients and tests
+
+- **No figure moves** without a dated change (rule 2, the migration); every existing test and golden stays, except additive ones: the new routes in the route inventory, `borrowerPeriods` in the export golden, the Loan's `version` after a change.
+- **The amend's tests** stay: a Loan with one period corrects every date, as today (`tax-year-loan-interest-borrowers.e2e.test.ts`, the amend back to A and B).
+- **The cockpit:** the Loan page gains the history and the action of question 3; the backend pin moves.
+
+### Tests the implementation needs
+
+- **Schema**, each with a counter-check: a period before `startDate`, not after the latest, with 0 or 21 borrowers, a `NULL`, a duplicate, the lender as a borrower; an edited or deleted row; a void of a period that is not the latest or of the first; the mirror differing from the latest period at commit; another Realm's Party; a Party of an earlier period deleted.
+- **API and repository:** every refusal of rules 3 and 4 in order, idempotency (replay and other payload `409`), `If-Match`, the reads with `asOf` before, on and after a change, Realm B `404`.
+- **Concurrency:** two changes at once (RC sees the first, RR `40001`); a change against the amend of the same Loan; a change against a void.
+- **Domain:** rule 6 with the example to the cent at both levels, both sides of edge case 2, the property level equal with and without the history; rule 7's scan with edge case 3; rule 8 (view and component agree); rule 10 (an acknowledged year reopened by a dated change).
+- **Migration:** up on a database with Loans of 1 and 20 borrowers, `VOID` and `CLOSED` ones: one period each, equal to the column; the tax-year views and fingerprints of a fixture byte for byte before and after; `down` refuses while a dated change exists.
+
+### Mutations (each applied alone, each must turn a test red)
+
+1. The attribution reads the latest period for every date (today's rule).
+2. The side from `E` reads the booking date's period.
+3. The end-of-letting scan reads one list for every day.
+4. The component's owner parts read the latest period (view and component differ).
+5. The mirror not updated by a void.
+6. The backfill starting at `debtFrom` instead of `startDate` (a gap before a disbursement).
+7. `GET /loans?partyId=` reads the mirror only.
+
+### Migration
+
+The next free number at implementation. A table `loan_borrower_period` (composite foreign key `(loan_id, mre_realm_id)` to `loan`; `borrower_party_ids uuid[]` with 0024's CHECKs; a unique index on `(loan_id, valid_from) WHERE status = 'VALID'`; append, void and frozen triggers as §41.3's sets; the deferred mirror check; `party_named_by_loan` widened to the new column). **Backfill:** one `VALID` period per Loan, `VOID` and `CLOSED` ones included, from its `startDate` with its current `borrower_party_ids`, so nothing moves. `down` refuses while any Loan has more than one period, else drops the table and restores 0024's `party_named_by_loan`.
+
+### Release note
+
+„Darlehen: Ein Wechsel der Darlehensnehmer lässt sich jetzt mit Datum erfassen. Zinsen gehen an die Darlehensnehmer, die am Buchungstag gelten. Ohne erfassten Wechsel ändert sich nichts.“ (wording open question 3)
+
+### Open questions (for the owner)
+
+1. **What the amend corrects on a Loan with dated changes (amounts).**
+   - **Proposal:** the latest `VALID` period only (rule 5). Figures move only from its `validFrom`; earlier periods are corrected by voiding the later changes and adding them anew. On a Loan with one period this is today's amend.
+   - **Alternative (a):** every period: the amend replaces the list of every `VALID` period, which makes the dated changes meaningless (in effect today's behaviour); the figures of every year move.
+   - **Alternative (b):** the amend of `borrowerPartyIds` is refused on a Loan with more than one `VALID` period (`409 CONFLICT`, `reason = "BORROWER_HISTORY_EXISTS"`); corrections only by void and re-add. Clear, but a typo in the latest list needs two steps.
+2. **A change dated in a year already past 31 December (amounts, visible in a filed year).**
+   - **Proposal:** as VC-X-146 question 2 decided for the switch to G1: the new figures and the release note, nothing of its own. An acknowledged year whose receivers move shows the change as unacknowledged again (rule 10).
+   - **Alternative:** the change is an attribution input change: a new §58E kind (e.g. `LOAN_BORROWERS_CHANGED` on `LoanBorrowerPeriod`, added and voided), recorded for each year after its 31 December that the change moves, so a filed year names it. This widens the kind CHECK of `tax_year_acknowledgement` (0071's, last replaced by 0098) and its entity clause in the migration, and adds a review row and a cockpit text.
+   - **Weighing:** the research's sentence „Bei alten Jahren die Unterschiede je Person ausweisen und Änderungen festgestellter Werte der Kanzlei vorlegen.“ speaks for the alternative; the proposal follows VC-X-146 question 2, which the owner decided for a change of the same effect (new figures per person in earlier years), and leaves showing the differences to the reopened acknowledgement.
+3. **The cockpit texts (texts; ui-guide, the owner's go).** **Proposal** for `ui-guide.md` §6.8, a block „Darlehensnehmer mit Datum“, added by the code PR after the owner's go:
+   - the action on the Loan's overview „Darlehensnehmer wechseln“, the fields „Gültig ab“ (as the terms and the allocation), „Darlehensnehmer“ and „Grund“, the Rückfrage „Ab {Datum} sind die Darlehensnehmer {Namen}; Zinsen ab diesem Tag gehen an sie.“;
+   - the list „Darlehensnehmer im Zeitverlauf“ with one line per period, „ab {Datum}: {Namen}“ (a `VOID` one greyed, „ungültig“), the action „Wechsel aufheben“ on the latest change; the overview shows „Darlehensnehmer (ab {Datum})“ when the latest period starts after the first;
+   - `BORROWER_CHANGE_NOT_APPENDED`: „Wechsel werden nur angehängt: „Gültig ab“ muss nach dem Beginn des letzten Wechsels ({lastValidFrom}) liegen.“ (the sentence of `ALLOCATION_NOT_APPENDED`); `BORROWERS_UNCHANGED`: „Die Darlehensnehmer sind dieselben wie bisher; es gibt nichts zu wechseln.“; `409` `BORROWER_CHANGE_NOT_LAST`: „Es gibt einen späteren Wechsel; nur der letzte lässt sich aufheben.“; `FIRST_BORROWER_PERIOD`: „Die Darlehensnehmer ab Vertragsbeginn lassen sich nicht aufheben; falsch erfasste Namen über „Bearbeiten“ korrigieren.“ No new field code: `validFrom` before `startDate` is `422 BORROWER_CHANGE_NOT_APPENDED` (the first period starts on `startDate`); the field codes of the list are §41.1's, with their texts in `FIELD_CODE_TEXTS` (the pattern of ui-guide §4.4, §7.4: a short phrase after the field name, lower case, no full stop);
+   - the release note above.
+   - **Alternative:** the history only as a read (no action in the cockpit, changes by the API only), the texts of the refusals then only in the summary; or other wording, the owner's.
+4. **An end of letting by a change of borrowers, not by a sale (amounts).** Under rule 7, a change to borrowers who own nothing of P (edge case 3) makes `validFrom` an end of letting `E`; VC-X-146 rule 5 then gives P's part of the days from `E` to the borrowers among P's owners on `E − 1`, the former borrowers.
+   - **Proposal:** so, as rule 5 reads: the review `LOAN_LETTING_ENDED_REVIEW` opens and holds the years from `E` open until a set from `E` is recorded (for example wholly outside letting), the research's „Schuldnerwechsel … prüfen“.
+   - **Alternative:** a change of borrowers yields no `E` (only an Ownership change does); the items from `validFrom` have no borrower among the owners and go to `NOT_OWNED` with `LOAN_BORROWER_NOT_OWNER` (VC-X-146 rule 7), the year not final either. No review, and the owners receive nothing.
+
+---
+
 # 42. Create Loan
 
 Superseded by §41.1 (`POST /api/v1/loans`).
@@ -2266,6 +2420,8 @@ Per question: 1, 2, 3, 5 and 8 **as proposed**. 4 **as proposed with the additio
 8. **Fingerprints (deviation in the means, not the result):** §58G's parts hash P's part, which rule 10 does not move, so the decided effect ("those years show as changed") needed an addition: a part item carries `receivers: { before, after }` (each owner's cents) only where rule 10 applies on a side, and it is hashed; never shown, never stored. Every other fingerprint stays byte for byte. The acknowledgement command reads the same input (P's Ownerships and each Loan's borrowers). A part whose total stays the same but whose receivers differ counts as moved (`partMoved`), both for a set change (§58G) and for a later terms record (§58P), so a shift between owners alone shows the year as changed (review of #572). The e2e test acknowledges a year, records the sale, and the year shows as changed.
 9. **Tests:** `letting-end.test.ts`, `letting-ended-review.test.ts`, `tax-year-loan-letting-end.test.ts` (domain); `loan-allocation-letting-end-schema.test.ts`, `loan-allocation-letting-end-locks.test.ts` (database); `loan-letting-end.e2e.test.ts`, `loan-letting-ended-review.e2e.test.ts` (the three cases of the example, the 3/17 trap), `tax-year-loan-letting-end.e2e.test.ts` (year flag, rule 10, fingerprint). The 0077 fixture answers identically; no golden response changed except by the new field `lettingEnd` (`schema-fields-before-vc-x-66.json`, `before-vc-x-69.json`, `before-vc-x-61.json`, checked line by line). ACC7 and ACC8 unchanged; no rule version, pin or switch moved. The cockpit's backend pin moved to the slice's backend commit (188 routes); the cockpit does not show `reviews` yet.
 10. **Mutations:** all 11 of the list, each applied alone and restored from a copy; each turned at least one test red (1: the domain and two e2e tests; 2: domain and two e2e; 3: 2 tests; 4, 5, 6: domain and e2e; 7: the schema test; 8: 5 tests; 9: 7 tests; 10: 6 of 8 lock tests, the raw-SQL pair is independent of the repository; 11: the `SELF_USE` e2e test, stored and returned separately).
+
+**Note of 2027-01-01 (VC-X-149, specified):** rule 5's end of letting, rule 3's check, rule 6's review and rule 7's `salePrice` read, once VC-X-149 is implemented, the borrowers of the period valid on each day scanned (`E − 1` for `salePrice`); until then, today's borrowers for every date (Entscheidung des Projektinhabers, 2026-12-27, Abend, Punkt 6). See [the Amendment of 2027-01-01](#amendment-of-2027-01-01-a-dated-history-of-a-loans-borrowers-vc-x-149-specified-migration-at-implementation), rule 7.
 
 ## Amendment of 2026-12-23: the cockpit for a Loan after the end of letting (VC-X-121, implemented: no migration)
 
