@@ -108,10 +108,12 @@ const FIELD_CODE_TEXTS: Readonly<Record<FieldErrorCode, string | null>> = {
   NOT_ALLOWED_WITH_TAX_CATEGORY: 'bei dieser Steuerkategorie nicht vorgesehen',
   TAX_CATEGORY_TREATMENT_MISMATCH: 'passt nicht zur Steuerkategorie',
   COMPLETION_YEAR_REQUIRED: 'ohne Jahr der Fertigstellung nicht zu bestätigen',
+  // VC-X-170, area „WEG“ (§90A "VC-X-170" item 4): the instalments of a special assessment; the form's own sentences
+  // (`weg-statement-labels.ts`) stay.
+  INSTALMENTS_DO_NOT_SUM: 'die Raten ergeben zusammen nicht den Anteil der Wohnung',
+  DUE_DATES_NOT_INCREASING: 'die Fälligkeiten steigen nicht in der Reihenfolge der Positionen',
   // Codes the backend sends without a German text yet (VC-X-117): shown as `Code …`, as before.
   ADDITION_IN_ACQUISITION_YEAR: null,
-  DUE_DATES_NOT_INCREASING: null,
-  INSTALMENTS_DO_NOT_SUM: null,
   INVALID_TERM: null,
   NOT_ALLOWED_FOR_CHANGE: null,
   NOT_ASCENDING: null,
