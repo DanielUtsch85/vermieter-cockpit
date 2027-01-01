@@ -82,7 +82,7 @@ Avoid generic deletion where historical relationships exist.
 
 ## 19.2 The person page: which Party is used where (VC-X-167, implemented: migration 0099)
 
-**Status:** implemented (VC-X-167, under standing authorization: „Start-Go für den Code-PR nach Vollmacht (keine Beträge)“; "As implemented" at the end of this section). Decided by the Entscheidung des Projektinhabers, 2027-01-01 (below: questions 1 and 3–6 as proposed, question 2 as the alternative), written on the owner's decision of 2027-01-01, point 2. The cockpit's menu „Neu“ still links „Person anlegen (über Darlehen)“; its switch to this page (rule 4) comes with VC-X-166 (`ui-guide.md` §3.4).
+**Status:** implemented (VC-X-167, under standing authorization: „Start-Go für den Code-PR nach Vollmacht (keine Beträge)“; "As implemented" at the end of this section). Decided by the Entscheidung des Projektinhabers, 2027-01-01 (below: questions 1 and 3–6 as proposed, question 2 as the alternative), written on the owner's decision of 2027-01-01, point 2. The cockpit's menu „Neu“ links „Person anlegen“ to this page (rule 4, with VC-X-166, `ui-guide.md` §3.4). The further texts of the page and the PR's open points: decided on the code PR ("Decided on the code PR" at the end of this section).
 
 **What it amends.**
 - §19.1: the Party's list and single read get one more field, `uses` (rule 1).
@@ -237,7 +237,7 @@ None. Indexes on the referencing columns are added only where the plan test of i
    - already lock the Party `FOR UPDATE`: external reference claim (refuses `INACTIVE`), audit retention hold (no refusal: a hold is not a role);
    - read the Party without a lock, now `FOR SHARE`, no answer changed: acquisition cost counterparty, the advisor of the land/building allocation, the tax classification (`ADVISOR_CONFIRM`), the acquisition cost classification, the construction period interest and the tax statement confirmation, and the AfA records' advisors (`depreciation-asset-store.ts`);
    - do not read the Party at all: Acquisition sellers (`acquisition_party`, inserted with the buyers), `align-ownerships` (Ownerships for the Acquisition's buyers) and the derived AfA owner tables (`depreciation_schedule_version_part`, `depreciation_asset_useful_life_release_value`); their foreign-key check serialises them as above.
-   - **Not refused, left open (no decision taken here):** an `INACTIVE` Party can still be named as seller, counterparty, advisor or hold party, and `align-ownerships` creates Ownerships for an `INACTIVE` buyer. §27.3 and §58T allow any status there; a refusal would change those answers. Rule 2 holds regardless: an `ACTIVE` Party in use is never deactivated, and a reference added to an `INACTIVE` Party does not make an inactive Party active.
+   - **Not refused (decided on the code PR, item 2: stays so):** an `INACTIVE` Party can still be named as seller, counterparty, advisor or hold party, and `align-ownerships` creates Ownerships for an `INACTIVE` buyer. §27.3 and §58T allow any status there; a refusal would change those answers. Rule 2 holds regardless: an `ACTIVE` Party in use is never deactivated, and a reference added to an `INACTIVE` Party does not make an inactive Party active.
 4. **Migration 0099** (`0099_party_reference_indexes`): the plan test showed a sequential scan for each reference without an index. Partial indexes `WHERE <column> IS NOT NULL` on the eleven nullable columns (the counterparty, the eight advisors, the two AfA owner columns), and a plain index on `audit_retention_hold.party_id` (its earlier index covered open holds only). Indexes only; `down` drops them.
 5. **Cockpit** (rule 3; `ui-guide.md` §6.14): the area „Personen“ at `…/personen` directly after „Finanzierung“, one Party at `…/personen/<id>`, „Person anlegen“ at `…/personen/neu` with `PartyCreatePanel` of the loan dialog (without a role). The list reads `name`, `partyType` and `status` from the URL (`status` default `ACTIVE`; „Alle, auch ungültige“ asks without `status`). „Umbenennen“ sends only the changed fields of `displayName` and the type's name fields, with `If-Match`; a `412` keeps the draft. „Ungültig setzen“ is offered only for an `ACTIVE` Party with `inUse` `false`; a `409 PARTY_IN_USE` shows the decided text and reads the Party again. The menu „Neu“ is unchanged (rule 4 follows with VC-X-166).
 6. **Tests:**
@@ -249,6 +249,19 @@ None. Indexes on the referencing columns are added only where the plan test of i
    Existing tests that deactivated a Party in use now set it `INACTIVE` past the API, as a Party deactivated before VC-X-167. Goldens (test 3): `query-parameters-golden/before-vc-x-61.json` was written again and only its two `/parties` answers taken over, which differ only by `uses`; `express-behaviour-unchanged`, `error-answers-unchanged`, `body-fields-unchanged`, `audit-history-unchanged` and `export-golden` pass unchanged (the export carries no `uses`; its element check compares without it).
 
 ---
+
+### Decided on the code PR (Entscheidung des Projektinhabers, 2027-01-01)
+
+On #774's open points (the owner's message was headed „2027-01-02“; the date in Europe/Berlin was 2027-01-01):
+
+> „1. #774, Texte ui-guide §6.14: alle Zeilen Go wie aufgeführt; den Vermerk „nicht Teil der Entscheidung; zur Bestätigung“ durch „Go des Projektinhabers, 2027-01-02“ ersetzen.
+> 2. #774, drei Vorschläge: bestätigt. Eine ungültige Person bleibt als Verkäufer, Gegenpartei, Berater und bei Aufbewahrungssperre eintragbar; jede Verwendung zählt dauerhaft, auch eine beendete; der Satz „Weitere Angaben folgen mit dem Bereich „Personen““ entfällt im Folge-PR ersatzlos, ohne neuen Text.
+>    #774 mergen nach „Gut zum Merge“.“
+
+1. The further texts of `ui-guide.md` §6.14: Go as listed; the note there reads „Go des Projektinhabers, 2027-01-01“ (the actual date).
+2. An `INACTIVE` Party stays nameable as Acquisition seller, acquisition-cost counterparty, advisor and audit-hold party (§27.3, §58T unchanged); rule 2 holds regardless.
+3. Every reference of any status counts for good, an ended one too (question 3 as decided): a Party once used is never set inactive.
+4. The sentence „Weitere Angaben folgen mit dem Bereich „Personen““ of `PartyCreatePanel` is removed in a follow-up PR, with no new text.
 
 # 20. Party External References (VC-2-02)
 

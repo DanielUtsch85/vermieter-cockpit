@@ -658,7 +658,7 @@ Ablehnungen nach dem Muster dieses Abschnitts (§7.4 bleibt):
 - „Mieter aus MRE erscheinen hier nicht; sie werden in MRE gepflegt.“ (Liste und „Person anlegen“)
 - (`409 PARTY_IN_USE`) „Nicht ungültig gesetzt: die Person wird noch verwendet. Die Sicht wurde neu geladen.“
 
-**Weitere Zeilen (nicht Teil der Entscheidung; nach den Mustern dieser Anleitung, zur Bestätigung):**
+**Weitere Zeilen (Go des Projektinhabers, 2027-01-01; nach den Mustern dieser Anleitung):**
 
 - (Übersicht) „Personen und Organisationen mit Verwendung: anlegen, umbenennen, ungültig setzen“
 - (Filter) „Name“, „Art“ mit „Alle“, „Person“, „Organisation“; „Status“ mit „Aktiv“, „ungültig“, „Alle, auch ungültige“; „Filter anwenden“, „Filter zurücksetzen“
