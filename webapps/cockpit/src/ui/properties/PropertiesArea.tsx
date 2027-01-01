@@ -127,6 +127,9 @@ function PartialHint({ linked }: { readonly linked: Linked | undefined }) {
 
 const nameText = (p: MreRealmProperty) => (p.name === '' ? 'Ohne Namen' : p.name);
 
+/** The empty list of MRE's properties (ui-guide.md §7.5, VC-X-168): properties are kept in MRE, not here. */
+export const NO_PROPERTY_TEXT = 'Noch kein Objekt. Objekte pflegen Sie in MRE.';
+
 function PropertyListPage(props: AreaProps) {
   const properties = useProperties(props);
   const references = useLinked(props, true);
@@ -148,14 +151,11 @@ function PropertyListPage(props: AreaProps) {
   } else {
     const shown = visibleProperties(openOnly ? properties.data.filter((p) => needsPropertyType(p.type)) : properties.data, searchText);
     body =
-      shown.length === 0 ? (
-        <p className="text-muted">
-          {searchText.trim() !== ''
-            ? 'Kein Objekt mit diesem Namen oder dieser Adresse.'
-            : openOnly
-              ? 'Jedes Objekt hat eine Art.'
-              : 'In MRE gibt es in diesem Bestand noch kein Objekt.'}
-        </p>
+      properties.data.length === 0 ? (
+        // ui-guide.md §7.5 (VC-X-168): a list from MRE names MRE; an empty result of the search or of „offen“ stays as it was.
+        <p className="text-muted">{NO_PROPERTY_TEXT}</p>
+      ) : shown.length === 0 ? (
+        <p className="text-muted">{searchText.trim() !== '' ? 'Kein Objekt mit diesem Namen oder dieser Adresse.' : 'Jedes Objekt hat eine Art.'}</p>
       ) : (
         // Below `sm` each row is a card with the column name before each value (as the loan list): no side scroll at 390 px.
         <table className="w-full text-left max-sm:block">

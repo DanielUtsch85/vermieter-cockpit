@@ -84,6 +84,42 @@ Mehrere existierende Detailabfragen können eine Seite füllen. Daraus entsteht 
 
 Keine komplette Mandantenhistorie bei jedem Seitenaufruf herunterladen, um fehlende Portfolio-Abfragen zu ersetzen. Eine Liste zeigt serverseitig gefilterte Ergebnisse; lokale Suche ist nur dann zulässig, wenn sie ausdrücklich „auf dieser Seite“ heißt.
 
+### 3.4 Menü „Neu“ (VC-X-166)
+
+Grundlage:
+
+> **Entscheidung des Projektinhabers, 2027-01-01 (Wiederholung der Entscheidung vom 29.12.2026): Einstieg zum Anlegen von Entitäten (Cockpit)**
+>
+> Befund aus der Probenutzung: Die Anlege-Funktionen liegen je Bereich und sind ohne Vorwissen nicht findbar; eine Bank (Person, Art Organisation) entsteht heute nur innerhalb von „Darlehen anlegen“. Drei Arbeiten, drei Backlog-Zeilen (neue VC-X-Nummern), Priorität P2, vor VC-X-117.
+>
+> 1. Menü „Neu“ (Cockpit, kein Fachcode): Ein Eintrag „Neu“ im Kopf oder in der Seitenleiste listet alle anlegbaren Dinge mit ihrem Bereich und verlinkt auf die vorhandenen Anlegeseiten: Darlehen, Person (Bank, Verwalter, Darlehensnehmer), Kaution, WEG, Wirtschaftsplan, Erwerb, Einstufung. Darunter der Hinweis: „Mieter, Objekte und Wohnungen pflegen Sie in MRE.“ Nur Links; Einträge für Bereiche ohne Lesezugriff ausblenden, nicht ausgrauen. ui-guide: neuer Abschnitt mit dieser Liste und dem Hinweistext; Go hiermit. Der Eintrag „Person“ verlinkt bis zu Punkt 2 auf „Darlehen anlegen“ mit Ankertext „Person anlegen (über Darlehen)“.
+> 2. Personenseite (kleine Spec, dann Code): Liste der Personen mit Name, Art, Verwendung (Darlehensgeber, Darlehensnehmer, Verwalter, Eigentümer), Anlegen und Umbenennen; Löschen nicht, Ungültigsetzen nur, wenn die Person nirgends verwendet wird. Backend: bestehende Party-Routen prüfen; fehlt eine Liste oder das Umbenennen, in der Spec vorschlagen, Fragen an mich. Ort: eigener Menüpunkt „Personen“ unter Stammdaten oder neben Finanzierung, Vorschlag in der Spec. „Person anlegen“ im Darlehensdialog bleibt. Keine Mieter aus MRE auf dieser Seite (§20.1), das steht als Satz in der Spec.
+> 3. Leere Listen (Cockpit): Jede leere Liste nennt, was fehlt, und bietet das Anlegen direkt an, zum Beispiel „Noch keine WEG. WEG anlegen“, „Noch kein Darlehen. Darlehen anlegen“, entsprechend für Kautionen, Erwerbe, Wirtschaftspläne; Listen aus MRE (Mieter) nennen MRE. ui-guide §7: eine Regel „Leere Liste nennt den nächsten Schritt“ mit diesem Muster; Go hiermit.
+>
+> Nach Vollmacht §33A entscheidet die Programmier-Session Platzierung und Form des Menüs; Texte, die vom Muster oben abweichen, kommen zu mir. Reihenfolge: 1 und 3 als ein Cockpit-PR, dann die Spec zu 2, dann VC-X-117.
+
+„Neu“ listet, was sich im Cockpit anlegen lässt, mit seinem Bereich, und verlinkt auf die vorhandene Anlegeseite; es ist nur eine Liste von Links, kein Formular. Braucht das Anlegen einen Zusammenhang, führt der Link dorthin, wo es beginnt.
+
+| Eintrag (Linktext) | Bereich | Ziel |
+|---|---|---|
+| Darlehen anlegen | Finanzierung | „Darlehen anlegen“ (`…/finanzierung/neu`) |
+| Person anlegen (über Darlehen) — Bank, Verwalter, Darlehensnehmer | Finanzierung | „Darlehen anlegen“ (`…/finanzierung/neu`) mit „Person anlegen“ im Dialog, bis zur Personenseite (VC-X-167) |
+| Kaution anlegen | Kautionen | „Kaution anlegen“ (`…/kautionen/neu`) |
+| WEG anlegen | WEG | „WEG anlegen“ (`…/weg/neu`) |
+| Wirtschaftsplan anlegen (über WEG) | WEG | die Liste der WEGs (`…/weg`): ein Wirtschaftsplan gehört zu einer Mitgliedschaft einer WEG und entsteht dort mit „Wirtschaftsplan erfassen“ |
+| Erwerb anlegen | Erwerbe | „Erwerb anlegen“ (`…/erwerbe/neu`) |
+| Einstufung anlegen (über Steuerjahr) | Steuern | die Auswahl von Objekt und Jahr (`…/steuern`): ein Posten wird in seiner Steuerjahressicht eingeordnet („Neu einordnen“, §6.13) |
+
+Darunter der Hinweis: „Mieter, Objekte und Wohnungen pflegen Sie in MRE.“
+
+Ein Eintrag erscheint nur, wenn sein Bereich in der Navigation steht (§3.1, dieselbe Prüfung wie das Menü); sonst fehlt er, er wird nie ausgegraut. Heute stehen alle fünf Bereiche der Einträge in der Navigation, also erscheinen alle sieben Einträge.
+
+**Texte zur Entscheidung des Projektinhabers (Vorschlag, offen):** Die Linktexte „Darlehen anlegen“, „Kaution anlegen“, „WEG anlegen“ und „Erwerb anlegen“ sind die vorhandenen Aktionen der Bereiche, „Person anlegen (über Darlehen)“ ist der entschiedene Ankertext. Nicht wörtlich aus der Entscheidung und daher vorgeschlagen: „Wirtschaftsplan anlegen (über WEG)“ und „Einstufung anlegen (über Steuerjahr)“ (nach dem Muster des Ankertexts für „Person“; im Bereich heißen die Aktionen „Wirtschaftsplan erfassen“ und „Neu einordnen“), der Zusatz „Bank, Verwalter, Darlehensnehmer“ unter „Person“ (aus der Klammer der Entscheidung) und die Angabe des Bereichs unter jedem Link („Finanzierung“, „Kautionen“, „WEG“, „Erwerbe“, „Steuern“, die Namen der Navigation).
+
+#### Decided under standing authorization (nach Vollmacht des Projektinhabers, AGENTS.md §33A, 2027-01-01)
+
+- **Platzierung und Form:** „Neu“ ist ein Knopf im Kopf der App-Shell (§3.2), vor „Bestand wechseln“, der die Liste als Aufklappliste unter sich öffnet (`aria-expanded`, `aria-controls`); Escape schließt sie und gibt den Fokus an den Knopf zurück, die Wahl eines Eintrags, ein Klick daneben und ein Fokus, der die Liste verlässt, schließen sie ebenfalls. Vorschlag war das, Alternative ein eigener Eintrag „Neu“ in der Seitenleiste mit einer eigenen Seite. Grund: Der Kopf ist auf jeder Seite und auf kleinen Bildschirmen ohne das Menü sichtbar, und die Seitenleiste bleibt die Liste der Bereiche (§3.1); die Entscheidung überlässt Platzierung und Form ausdrücklich der Programmier-Session, und ein späterer PR kann sie ohne Datenfolgen ändern (§33A.1).
+
 ## 4. Style Guide
 
 ### 4.1 Visuelle Richtung
@@ -671,6 +707,26 @@ Nach Mutation gezielt invalidieren: Buchung und Listen, zugehörige Mietabdeckun
 Fehlerenvelope tatsächlich: { error: { code, message, details? } }. Ein traceId wird nicht allgemein garantiert. Auf details.reason achten: viele fachliche Fehler kommen unter code=CONFLICT mit genauerer Ursache.
 
 Backend-Flags vollständig darstellen; bekannte Codes übersetzen, unbekannte nicht verschlucken. Warnung, Referenz auf fehlende Daten und harter Fehler brauchen verschiedene Komponenten.
+
+### 7.5 Leere Liste nennt den nächsten Schritt (VC-X-168)
+
+Grundlage: Entscheidung des Projektinhabers, 2027-01-01, Punkt 3 (im Wortlaut in §3.4): „Jede leere Liste nennt, was fehlt, und bietet das Anlegen direkt an, zum Beispiel „Noch keine WEG. WEG anlegen“, „Noch kein Darlehen. Darlehen anlegen“, entsprechend für Kautionen, Erwerbe, Wirtschaftspläne; Listen aus MRE (Mieter) nennen MRE.“
+
+Regel: Eine Liste, die ohne Filter leer ist, sagt „Noch kein(e) ‹Ding›.“ und bietet darunter die Anlegeaktion ihres Bereichs an („‹Ding› anlegen“ als Link oder, wo das Anlegen auf der Seite geschieht, der vorhandene Knopf). Eine Liste aus MRE sagt „Noch kein ‹Ding›. ‹Dinge› pflegen Sie in MRE.“ und bietet kein Anlegen an. Die Unterscheidung aus §7.4 bleibt: Ein leeres Ergebnis wegen eines Filters oder einer Suche behält seinen Text („… passt zu diesen Filtern.“) und wird nicht zur Aufforderung zum Anlegen. Ist das Anlegen gerade nicht möglich (Kautionen, solange MRE nicht lesbar ist), steht nur der Satz da.
+
+| Liste | leer ohne Filter | Anlegen |
+|---|---|---|
+| Finanzierung, Darlehen | „Noch kein Darlehen.“ | Link „Darlehen anlegen“ |
+| Kautionen | „Noch keine Kaution.“ | Link „Kaution anlegen“ |
+| WEG | „Noch keine WEG.“ | Link „WEG anlegen“ |
+| Erwerbe | „Noch kein Erwerb.“ | Link „Erwerb anlegen“ |
+| WEG, Reiter „Wirtschaftsplan“ | „Noch kein Wirtschaftsplan für diese Mitgliedschaft.“ | der vorhandene Knopf „Wirtschaftsplan erfassen“ darunter |
+| Mieter (aus MRE) | „Noch kein Mieter. Mieter pflegen Sie in MRE.“ | — |
+| Objekte (aus MRE) | „Noch kein Objekt. Objekte pflegen Sie in MRE.“ | — |
+
+**Texte zur Entscheidung des Projektinhabers (Vorschlag, offen):** Wörtlich aus der Entscheidung sind „Noch keine WEG.“ mit „WEG anlegen“ und „Noch kein Darlehen.“ mit „Darlehen anlegen“; „Noch keine Kaution.“ und „Noch kein Erwerb.“ folgen dem Muster („entsprechend“). Abweichend und daher vorgeschlagen: „Noch kein Wirtschaftsplan für diese Mitgliedschaft.“ (der Zusatz, weil der Reiter die Pläne einer gewählten Mitgliedschaft zeigt, andere können Pläne haben) mit dem vorhandenen Knopf „Wirtschaftsplan erfassen“ statt „Wirtschaftsplan anlegen“; „Noch kein Mieter. Mieter pflegen Sie in MRE.“ und „Noch kein Objekt. Objekte pflegen Sie in MRE.“ (die Entscheidung sagt nur, dass sie MRE nennen).
+
+Nicht geändert, weil der Text schon nennt, was fehlt, und das Anlegen in derselben Ansicht direkt darunter steht: die Mitgliedschaften, Jahresabrechnungen und Sonderumlagen einer WEG, Konditionen und Bankbestätigungen eines Darlehens, die Importe (Formular darüber), der Abgleich („Vorschläge ermitteln“ auf der Seite) und „Objekte verknüpfen“ (nennt MicroRealEstate). Die Buchungen haben im Cockpit kein Anlegen; ihr Leertext nennt Bankimport und manuelle Erfassung.
 
 ## 8. Beispielintegration eines vorhandenen Ablaufs
 

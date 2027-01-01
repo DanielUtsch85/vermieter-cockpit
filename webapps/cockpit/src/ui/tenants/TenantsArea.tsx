@@ -115,6 +115,9 @@ export function Cell({ label, children }: { readonly label: string; readonly chi
   );
 }
 
+/** The empty list of MRE's Tenants (ui-guide.md §7.5, VC-X-168): Tenants are kept in MRE, not here. */
+export const NO_TENANT_TEXT = 'Noch kein Mieter. Mieter pflegen Sie in MRE.';
+
 function TenantListPage(props: AreaProps & { readonly stand: TenantStand }) {
   const tenants = useTenants(props);
   // The search text lives in this component only: never in the URL, storage or a request (rule 2, decision 5).
@@ -133,7 +136,10 @@ function TenantListPage(props: AreaProps & { readonly stand: TenantStand }) {
     const shown = visibleTenants(tenants.data, props.stand, searchText);
     const shared = sharedNames(tenants.data);
     body =
-      shown.length === 0 ? (
+      tenants.data.length === 0 ? (
+        // ui-guide.md §7.5 (VC-X-168): a list from MRE names MRE; an empty result of the filter or the search stays as it was.
+        <p className="text-muted">{NO_TENANT_TEXT}</p>
+      ) : shown.length === 0 ? (
         <p className="text-muted">{searchText.trim() === '' ? 'Keine Mieter für diesen Filter.' : 'Kein Mieter mit diesem Namen für diesen Filter.'}</p>
       ) : (
         // Below `sm` each row is a card with the column name before each value (as the loan list): no side scroll at 390 px.
