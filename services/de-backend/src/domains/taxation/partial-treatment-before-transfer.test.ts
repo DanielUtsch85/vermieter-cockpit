@@ -477,8 +477,12 @@ describe('the tax-year view: the part before the transfer outside the figures, o
     expect(items.map((i) => [i.lineAmount.amount, i.parts.map((p) => p.amount.amount)])).toEqual([['12000.00', ['8000.00', '4000.00']]]);
   });
 
-  it('the capitalised item of a split at S across a year end is not normalised (partial, not computable): no point is read as W by chance', () => {
-    // 6,000.00 at 2027-12-31 equals the window part by chance; the end normalisation (VC-X-110) would take it as W.
+  it('the capitalised item of a split at S across a year end is normalised to its stretch from S (VC-X-163): no point is read as W by chance', () => {
+    // 6,000.00 at 2027-12-31 equals the window part by chance; VC-X-110's end normalisation would take it as W. VC-X-163
+    // (§59F, decided 2027-01-01; this test pinned `partial: true` and the whole performance before): `S − 1` is the
+    // 1,000.00 point (its gross part is part 0), `W` the 7,000.00 point (7,000.00 − 1,000.00 = part 1); the 6,000.00 point
+    // gives 5,000.00 and is not `W`. The stretch requires 2026-12-31, 2027-12-31 and 2028-12-31 and has one of them, so
+    // Depreciation keeps it not computable with `missingYearEnds` (`schedule-year-parts.test.ts`).
     const both = performed('2026-02-01', '2029-04-15', [
       ['2026-03-14', '1000.00'],
       ['2027-12-31', '6000.00'],
@@ -491,7 +495,12 @@ describe('the tax-year view: the part before the transfer outside the figures, o
     ];
     const m = meaning(parts, { amount: eur('8400.00'), treatment: 'CAPITALIZED', performance: both, bookingDate: day('2029-04-30'), taxYear: 2029 });
     const [item] = capitalizedItemsOf([{ meaning: m, anschaffungsnaheAcquisitionId: 'acq-1' }], OWNERS);
-    expect(item?.performance).toEqual({ from: '2026-02-01', until: '2029-04-15' });
-    expect(item?.performanceProgress?.partial).toBe(true);
+    expect(item?.performance).toEqual({ from: '2026-03-15', until: '2029-03-15' });
+    expect(item?.performanceProgress?.partial).toBe(false);
+    expect(item?.performanceProgress?.points.map((x) => [x.through, x.amount.amount])).toEqual([
+      ['2027-12-31', '5000.00'],
+      ['2029-03-15', '6000.00'],
+    ]);
+    expect(item?.performanceProgress?.amountUsed.amount).toBe('6000.00');
   });
 });
