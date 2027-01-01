@@ -112,12 +112,15 @@ const FIELD_CODE_TEXTS: Readonly<Record<FieldErrorCode, string | null>> = {
   // (`weg-statement-labels.ts`) stay.
   INSTALMENTS_DO_NOT_SUM: 'die Raten ergeben zusammen nicht den Anteil der Wohnung',
   DUE_DATES_NOT_INCREASING: 'die Fälligkeiten steigen nicht in der Reihenfolge der Positionen',
-  // Codes the backend sends without a German text yet (VC-X-117): shown as `Code …`, as before.
+  // VC-X-170, area „Miete und MRE“ (§90A "VC-X-170" item 5): rent terms and reconciliation, the lease amendment, the
+  // rental contract reference's due days. The forms' own sentences (`ManualMatch.tsx`, `SuggestForm.tsx`) stay.
+  INVALID_TERM: 'kein gültiger Terminschlüssel aus MRE (JJJJMMTTHH)',
+  RANGE_TOO_LONG: 'Zeitraum länger als 12 Monate',
+  NOT_ALLOWED_FOR_CHANGE: 'bei dieser Art der Änderung nicht vorgesehen',
+  NOT_ASCENDING: 'liegt nicht nach dem vorigen Eintrag',
+  // Codes the backend sends without a German text yet (VC-X-117): shown as `Code …`, as before. Only
+  // `ADDITION_IN_ACQUISITION_YEAR` is left: its text comes with VC-X-158 (Entscheidung des Projektinhabers, 2027-01-01).
   ADDITION_IN_ACQUISITION_YEAR: null,
-  INVALID_TERM: null,
-  NOT_ALLOWED_FOR_CHANGE: null,
-  NOT_ASCENDING: null,
-  RANGE_TOO_LONG: null,
 };
 
 /** The names that are no input of the request: the whole body, the whole query, the empty name of `?=1` or `{"":1}`. */
