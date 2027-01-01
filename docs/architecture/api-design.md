@@ -3086,6 +3086,11 @@ The owner released VC-X-170 on #773 („Erledigung bereichsweise nach Vollmacht,
    - `COMPLETION_YEAR_REQUIRED` (a building confirmed without `buildingCompletionYear`): „ohne Jahr der Fertigstellung nicht zu bestätigen“.
 
    The texts name the refused field and its context only; none states a tax classification (that is why `ADDITION_IN_ACQUISITION_YEAR` stays with VC-X-158). Test: `shell.test.tsx` („the codes of the area „Steuern und AfA“…“); mutation: `NOT_ALLOWED` back to `null` turns it red.
+4. **WEG** (`POST /weg-memberships/{id}/special-assessments`, `POST /weg-special-assessments/{id}/amend`, field `instalments`):
+   - `INSTALMENTS_DO_NOT_SUM` (the instalments do not add up to the unit's share): „die Raten ergeben zusammen nicht den Anteil der Wohnung“;
+   - `DUE_DATES_NOT_INCREASING` (the due dates do not rise strictly with the position): „die Fälligkeiten steigen nicht in der Reihenfolge der Positionen“.
+
+   The form's own sentences (`weg-statement-labels.ts`: „Die Raten ergeben nicht den Anteil der Wohnung.“, „Die Fälligkeiten müssen in der Reihenfolge der Positionen aufsteigen.“) stay. Test: `shell.test.tsx` („the codes of the area „WEG“…“); mutation: `INSTALMENTS_DO_NOT_SUM` back to `null` turns it red.
 
 `ADDITION_IN_ACQUISITION_YEAR` departs from the pattern (the wording of a tax classification) and stays `null`. The owner decided (Entscheidung des Projektinhabers, 2027-01-01): „einverstanden, der Text kommt mit VC-X-158; bis dahin „Code …“. Vorgabe für dann: „Zugang im Erwerbsjahr oder davor: gehört zur Gebäudebasis des Erwerbs, nicht zu den nachträglichen Kosten; Einordnung prüfen.“ Änderungen daran kommen mit dem VC-X-158-PR zu mir.“
 

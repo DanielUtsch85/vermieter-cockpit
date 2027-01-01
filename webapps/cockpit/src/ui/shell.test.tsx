@@ -176,6 +176,12 @@ describe('field errors in an error state (ui-guide.md §7.4, §90, §58W, §58X)
     expect(text('treatment', 'TAX_CATEGORY_TREATMENT_MISMATCH')).toBe('passt nicht zur Steuerkategorie');
     expect(text('reviewState', 'COMPLETION_YEAR_REQUIRED')).toBe('ohne Jahr der Fertigstellung nicht zu bestätigen');
   });
+
+  it('the codes of the area „WEG“ have German texts (VC-X-170, §90A item 4)', () => {
+    const text = (field: string, code: string) => describeFieldError({ field, code }).text;
+    expect(text('instalments', 'INSTALMENTS_DO_NOT_SUM')).toBe('die Raten ergeben zusammen nicht den Anteil der Wohnung');
+    expect(text('instalments', 'DUE_DATES_NOT_INCREASING')).toBe('die Fälligkeiten steigen nicht in der Reihenfolge der Positionen');
+  });
 });
 
 describe('error texts (ui-guide.md §7.4)', () => {
