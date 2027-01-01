@@ -165,7 +165,7 @@ export function UseStatementForm(props: { readonly year: number; readonly comman
         <CommandRefusal
           refusal={command.refusal}
           what={NOT_ENTERED}
-          retryText="Ob die Angabe angekommen ist, ist unklar. „Erneut senden“ schickt dieselben Angaben mit demselben Schlüssel; sie entsteht nie doppelt."
+          retryText="Ob die Angabe angekommen ist, ist unklar. „Erneut senden“ schickt dieselben Angaben mit demselben Schlüssel; die Angabe entsteht dadurch nicht doppelt."
           sending={command.sending}
           onRetry={command.retry}
           refusalText={statementRefusalText}

@@ -5843,3 +5843,12 @@ The cockpit only (`webapps/cockpit/src/ui/taxes/`, `webapps/cockpit/src/api/use-
    6. „Neu angeben“ (prefilled from the voided statement) is offered only after a void in the same view; otherwise „Nutzung angeben“ prefills from `uncovered`.
    7. `ReasonField` (`ui/forms/command-parts.tsx`) gains an optional `label`, so the void's field reads T80; every other use keeps „Grund“.
    8. A void counts as „changed“ only when the answer's version moved and its reason is the one sent; a statement voided concurrently by someone else reads as „Bereits so erfasst.“.
+10. **The four lines outside T1–T84** (Entscheidung des Projektinhabers, 2027-01-01, zu #767; his header said „2027-01-02“), verbatim:
+
+    > 1. Wortlaut geändert: „Ob die Angabe angekommen ist, ist unklar. „Erneut senden“ schickt dieselben Angaben mit demselben Schlüssel; die Angabe entsteht dadurch nicht doppelt.“ (Das „sie“ war zweideutig.)
+    > 2. „Angaben werden geladen …“ bleibt.
+    > 3. Die Zeile „Grund: „…““ in der Rückfrage bleibt.
+    > 4. Die Bildschirmleser-Beschriftung „Probleme der Angabe“ bleibt.
+    > Alle vier als Zeilen in ui-guide §6.13 mit diesem Go. #767 nach „Gut zum Merge“ mergen; #766 vorher.
+
+    Built so: the form's retry text reads the changed wording (the other areas' retry texts are unchanged); readings 9.2, 9.3 and the aria-label of the form's problem list stay; the four lines stand in `ui-guide.md` §6.13 under „Weitere Zeilen“.

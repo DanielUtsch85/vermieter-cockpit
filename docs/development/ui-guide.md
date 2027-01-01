@@ -595,6 +595,11 @@ Ablehnungen nach dem Muster dieses Abschnitts (§7.4 bleibt):
 - **T82** (Ungültig setzen, Satz der Rückfrage): „Das Jahr hat danach keine Angabe zur Nutzung und bleibt vorläufig, bis Sie eine neue angeben. Die ungültige Angabe bleibt mit Ihrem Grund sichtbar.“
 - **T83** (Ungültig setzen, Knöpfe): „Ungültig setzen“, „Ja, ungültig setzen“, beim Senden „Wird ungültig gesetzt …“
 - **T84** (Ungültig setzen, `412`): „Die Angabe zur Nutzung wurde inzwischen geändert.“, dann das bestehende „Es wurde nichts gesendet; die Sicht wurde neu geladen, Ihre Angaben sind erhalten. Bitte prüfen und erneut senden.“
+- **Weitere Zeilen** (ui-guide-Go des Projektinhabers, 2027-01-01, zu #767; Zeile 1 mit geändertem Wortlaut):
+  - (Formular, Ausgang unklar) „Ob die Angabe angekommen ist, ist unklar. „Erneut senden“ schickt dieselben Angaben mit demselben Schlüssel; die Angabe entsteht dadurch nicht doppelt.“
+  - (Laden der Angaben) „Angaben werden geladen …“
+  - (Ungültig setzen, Rückfrage, unter T82) die Zeile „Grund: „{Grund}““
+  - (Bildschirmleser, Problemliste des Formulars) „Probleme der Angabe“
 
 ## 7. Client-Architektur und Authentifizierung
 
