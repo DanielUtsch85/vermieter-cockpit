@@ -3673,7 +3673,7 @@ The tax research of 2026-12-28 (S-H2, confirmed orally by the Kanzlei for the or
 
 # 59H. A Later Addition to an Einbauküche: Residual Value plus Addition over the Remaining Life (VC-X-101, implemented: migration 0081)
 
-**Status:** **specified and decided (Entscheidung des Projektinhabers, 2026-12-15: open questions 1, 2 and 4–7 as proposed, 3 differs); amended on 2026-12-18 (Entscheidung des Projektinhabers, 2026-12-18: rule 1 (c) „Januar“ dropped, the code released; "Amended" at the end of this section); open question 8 decided (Entscheidung des Projektinhabers, 2026-12-19: as proposed, the flag open; "Decided … question 8" at the end of this section); implemented (VC-X-101, migration 0081; "As implemented" at the end of this section).** The tax advisor confirmed the calculation orally on 2026-12-18, to the research document with checksum `60add355…65fc5` (S-C1 „Trifft zu“; S-C2 „Trifft nicht zu“, corrected: an addition counts from the start of its year in whatever month it comes), as the owner reports (`docs/germany/steuerrecherche-2026-12-18.md`). The owner gave the code go on the same day: this spec pull request first, then the code pull request with the migration for `role`. The code changes `DE_AFA_MOVABLE_LINEAR@1` in place (its pinned hash moves, rule 6) and no switch and no release stage: recording stays disabled, and an asset with an addition stays at stage 3.
+**Amended by VC-X-158: specified 2027-01-01, open questions 1 and 2 pending** (the classification aid for kitchen items with the decided hint texts of H3, and the end of `LATER_ITEM_TO_VERIFY` by the user's documented classification, no figure changed; "Amendment of 2027-01-01" at the end of this section). **Status:** **specified and decided (Entscheidung des Projektinhabers, 2026-12-15: open questions 1, 2 and 4–7 as proposed, 3 differs); amended on 2026-12-18 (Entscheidung des Projektinhabers, 2026-12-18: rule 1 (c) „Januar“ dropped, the code released; "Amended" at the end of this section); open question 8 decided (Entscheidung des Projektinhabers, 2026-12-19: as proposed, the flag open; "Decided … question 8" at the end of this section); implemented (VC-X-101, migration 0081; "As implemented" at the end of this section).** The tax advisor confirmed the calculation orally on 2026-12-18, to the research document with checksum `60add355…65fc5` (S-C1 „Trifft zu“; S-C2 „Trifft nicht zu“, corrected: an addition counts from the start of its year in whatever month it comes), as the owner reports (`docs/germany/steuerrecherche-2026-12-18.md`). The owner gave the code go on the same day: this spec pull request first, then the code pull request with the migration for `role`. The code changes `DE_AFA_MOVABLE_LINEAR@1` in place (its pinned hash moves, rule 6) and no switch and no release stage: recording stays disabled, and an asset with an addition stays at stage 3.
 
 **What it amends:** §59B ("Its schedule", "An item dated in a later calendar year than `acquiredOn`", and open question 5 as decided on 2026-10-31), for one case only. **Unchanged guarantees:**
 - an item in `acquiredOn`'s year, and every later item outside the case of rule 1, is computed exactly as §59B computes it today;
@@ -3898,6 +3898,183 @@ The owner in chat on 2026-12-19:
    Point 1 differs from the proposal and is built (item 2; tests in `asset.test.ts`, `depreciation-separate-asset.test.ts` and `depreciation-asset-item-role.test.ts`; the mutation "the default on amend", in the domain and in the API, turns them red). Points 2–4 as proposed.
 9. **Tests:** `domains/depreciation/schedule-addition.test.ts` (the examples, the months, performance and year end, rule 1 on read, two additions, two years, `M ≤ 0` and exactly `M = 0`, `R` not computable, the owner cases of rule 2a including a tenure from exactly 1 January and a sale between invoice and performance, the property test), `asset.test.ts` (`ROLE_CHANGED`, `writtenAdditions`, the refusal, the fingerprint), `recording-stage.test.ts`, `infrastructure/postgres/depreciation-asset-item-role.test.ts` (refusal on create and amend, the audit, the guard of 0081 with counter-checks, `down`/`up`), `api/depreciation-separate-asset.test.ts` (the role in the body, `INVALID_FORMAT`, the 400 answer), `frozen-rules.test.ts`. Mutations 1–9, 12 and 13 were applied one at a time and each turned a test red; mutation 11 is the frozen rule's counter-check and the flag test. The review's three mutations (`>` → `>=` on the tenure start, `> 0` → `>= 0` on `M`, the parts back on the invoice date) each turned its test red. Mutation 10 has no line to break, since the read stores no judgement of rule 1: the rule-1-on-read test guards it.
 10. **Confirmed on 2026-12-22, and a gap** (S-F1 of the tax research of 2026-12-22, mündlich bestätigt durch den Steuerberater zum Dokument mit Prüfsumme `36ed073f…05f4`, laut Projektinhaber am 22.12.2026; [`steuerrecherche-2026-12-22-abgleich.md`](../../germany/steuerrecherche-2026-12-22-abgleich.md)). The joining owner's start month of rule 2a is confirmed (§ 7 Abs. 1 S. 4 EStG; R 7.4 Abs. 9 S. 3 EStR); the rule and `DE_AFA_MOVABLE_LINEAR@1` stay, no pin moves. `R` = 0 holds only in the addition's record: the joining owner has an acquisition cost of their own for the share of the existing kitchen, which belongs exactly once in an AfA of that kitchen of their own, over its remaining useful life, and not in the building basis. DE does not record such a share today (§28 splits land and building only; P8-D8 passes nothing over from the seller): a gap, not an error of the addition's calculation (backlog VC-X-114; specified and implemented in [§59J](#59j-a-purchase-price-share-for-a-movable-asset-at-acquisition-vc-x-114-implemented-migration-0086)). `ADDITION_OWNER_START_TO_VERIFY` therefore stays **open**, with the text of rule 2a as decided on 2026-12-22; it becomes informative once VC-X-114 is built. **Since VC-X-114** ([§59J](#59j-a-purchase-price-share-for-a-movable-asset-at-acquisition-vc-x-114-implemented-migration-0086) rule 5, "As implemented" 7) it is informative for an owner and an asset where that owner's purchase in the addition's year carries a purchase part of the asset (`details.purchasePartAcquisitionId`), open otherwise. The code carries the flag as a code with `details` and no German text (`domains/depreciation/schedule-items.ts`, `item-part.ts`; no client prints it), so the text change of 2026-12-22 is this spec text alone and the code is unchanged; a client that shows the flag takes the wording of rule 2a (order point 4 of the decision of 2026-12-22, „Textänderung in Code und §59H“: nothing to change in code).
+
+### Amendment of 2027-01-01: the classification aid for kitchen items, and the end of `LATER_ITEM_TO_VERIFY` by the user's documented classification (VC-X-158, specified: migration the next free number at implementation)
+
+**Status:** **specified** on 2027-01-01, **two open questions pending** (question 1, where the decided hint texts stand; question 2, the wording of `ADDITION_IN_ACQUISITION_YEAR`; below, "Open questions"). Backlog VC-X-158. The owner gave the go for this work on 2027-01-01 („je Spec-Satz und Code nach den bestehenden Entscheidungen; Fragen an mich nur, wo Beträge oder Texte betroffen sind“, "The decided basis" below), so this section asks only where a user-visible text is affected and no decision covers it. Everything else follows point 7 of the owner's decision of 2026-12-28 and the pattern of §59J's confirmation per Acquisition (VC-X-147), and is a proposal the owner reads with this pull request. No figure changes („Kein Rechenwechsel“). Productive AfA recording stays **disabled** (`DEPRECIATION_RECORDING_ENABLED` stays `false`), stage 3 stays locked, and no rule version and no pinned hash moves (rule 7). No cockpit AfA code: the cockpit has no AfA user interface (ui-guide §6.1, „AfA-Oberflächen“). The hint texts go into ui-guide's list of what that interface must show, and the one cockpit change is the text of the field code `ADDITION_IN_ACQUISITION_YEAR` (rule 9).
+
+**What it amends:**
+- **§59H rule 1's last paragraph and rule 3, and §59B "An item dated in a later calendar year than `acquiredOn`".** `LATER_ITEM_TO_VERIFY` on a later item that DE computes as acquisition cost from `acquiredOn` ends by a recorded classification of the user (rules 2 and 3). Today nothing ends it.
+- **§59B "Reasons and flags":** one informative flag `LATER_ITEM_CLASSIFIED` (rule 3).
+- **`docs/development/ui-guide.md` §6.1, the list „AfA-Oberflächen: was sie zeigen müssen“:** the classification aid with the hint texts of H3 (rule 8; the owner's ui-guide go of 2026-12-28 is quoted below).
+- **api-design.md §90A "VC-X-170":** the cockpit text of `ADDITION_IN_ACQUISITION_YEAR` (rule 9).
+
+**Unchanged guarantees:**
+- **Figures:** every figure of every schedule, byte for byte: every amount, start month, last month and rounding. The record changes the level of one flag and nothing that is computed. No year's amount in the tax-year view moves.
+- **§59H:** the addition in scope (rules 1, 2, 2a, 4 and 5, `LATER_ADDITION_RESIDUAL_METHOD`), `ADDITION_PERFORMANCE_DATE_MISSING`, `ADDITION_OWNER_START_TO_VERIFY`, and the refusal `ADDITION_IN_ACQUISITION_YEAR` with its `details`.
+- **`ADDITION_AFTER_EXHAUSTION` stays** (point 7). `LATER_ITEM_TO_VERIFY` beside it stays open, and so does the one beside `ADDITION_RESIDUAL_NOT_CALCULABLE` (rule 4).
+- **Rules and stages:** `DE_AFA_MOVABLE_LINEAR@1` (`basis.laterItems.verified: false`) and its pin in `frozen-rules.test.ts`; `DE_RECORDING_STAGES@1` and `@2` with their pins; `MOVABLE_ASSET_LATER_ADDITION` (stage 3) for every later item and every `ADDITION` link, classified or not. The inputs of a recorded schedule version (§60) do not change.
+- **Other guarantees:** Realm isolation; every money sum in integer cents; §58E's acknowledgements (per PropertyReference and tax year) are not used and not widened.
+
+#### The decided basis (verbatim)
+
+The owner's decision of 2026-12-28 on the tax research H1–H8, point 7 (`docs/development/owner-decisions.md` §12; `docs/germany/steuerrecherche-2026-12-28-abgleich.md`):
+
+> 7. H3: ADDITION_AFTER_EXHAUSTION bleibt; LATER_ITEM_TO_VERIFY entfällt nach dokumentierter Einordnung durch den Nutzer (kein Automatismus nach Wertanteil). ui-guide-Go für die Prüffragen aus H3d als Hinweistext der Einordnungshilfe bei Küchenposten: „Welche Funktion war defekt? Welche neue Nutzung ist jetzt möglich? Welche tragenden Teile der Küche bleiben erhalten? Ist ein Gerät unabhängig von der Küche nutzbar? Bei bereits abgelaufener AfA die weitere Nutzungsdauer prüfen lassen.“ Dazu der Satz: „Der gleichwertige Ersatz eines fest eingebauten defekten Geräts ist Erhaltungsaufwand, unabhängig von der 800-€-Grenze.“ Kein Rechenwechsel.
+
+From the same decision, its order („Reihenfolge nach dem Go-live“): „… 7/8-Texte mit dem jeweiligen PR …“.
+
+The owner on 2027-01-01, on the order of the work:
+
+> 2. Danach die beiden „nach dem Go-live“-Punkte, die ohne Termin sonst liegen bleiben: VC-X-149 (#648, Punkt 1.6) und VC-X-158 (§59H-Einordnungshilfe), je Spec-Satz und Code nach den bestehenden Entscheidungen; Fragen an mich nur, wo Beträge oder Texte betroffen sind.
+
+The owner on 2027-01-01, on the field code texts of the area „Steuern und AfA“ (VC-X-170; api-design.md §90A):
+
+> ADDITION_IN_ACQUISITION_YEAR: einverstanden, der Text kommt mit VC-X-158; bis dahin „Code …“. Vorgabe für dann: „Zugang im Erwerbsjahr oder davor: gehört zur Gebäudebasis des Erwerbs, nicht zu den nachträglichen Kosten; Einordnung prüfen.“ Änderungen daran kommen mit dem VC-X-158-PR zu mir.
+
+#### The legal basis (confirmed)
+
+Tax research of 2026-12-28, S-H3 (`docs/germany/steuerrecherche-2026-12-28.md` H3, filed with its confirmation note as `e3328542…1757`; comparison in `steuerrecherche-2026-12-28-abgleich.md`). Mündlich bestätigt durch den Steuerberater zur Ausgangsfassung mit Prüfsumme `946b0d5e…fb28`, laut Projektinhaber am 28.12.2026, including the reservations for individual cases. It is a research document confirmed orally, not in writing.
+- **H3a, Einzelfall:** a book value of zero decides neither an immediate deduction nor another ten years. `ADDITION_AFTER_EXHAUSTION` stays for an unresolved addition.
+- **H3b, trifft zu:** the like-for-like replacement of a dependent, built-in part of the kitchen is maintenance, whatever the 800-€ limit.
+- **H3c, Einzelfall:** with a renewal that keeps the old carcass, the economic identity of the kitchen decides. 75 % of the price is no tax threshold.
+- **H3d, trifft zu:** DE may ask factual check questions. The research's wording ends „Bei bereits abgelaufener AfA **bitte** die weitere Nutzungsdauer prüfen lassen.“; the owner's go quotes it without „bitte“, and the owner's wording is the one used (rule 8). „Auf eine automatische Einstufung nach Wertanteilen würde ich verzichten. `LATER_ITEM_TO_VERIFY` kann nach dokumentierter Einordnung entfallen.“
+
+#### As the code stands (main f400a757)
+
+Paths relative to `services/de-backend/src/` and `webapps/cockpit/src/`.
+
+- **No classification aid exists.** No route, record, flag or text of the backend or the cockpit carries a classification of a later item; „Einordnungshilfe“ occurs only in documents. The cockpit has no AfA client and no AfA route (ui-guide §6.1: „AfA-Oberflächen“ open; the owner on 2026-12-21: „Keine Oberfläche, nur die Anforderungsliste.“). Its „Neu einordnen“ (`ui/taxes/ClassifyItem.tsx`) sets a booking's tax category and treatment (§56). It knows no separate asset and no link.
+- **No kind „kitchen“ exists.** A separate asset carries `description` (free text), `usefulLifeYears`, `usefulLifeBasis` (free text, 1–500 characters, `api/depreciation-asset-dto.ts:228`), `acquiredOn` and its links (`domains/depreciation/asset.ts`, `DepreciationAssetFacts`). „Küche“ occurs only in comments, for instance in `ITEM_ROLES`: `ADDITION` „wird Teil der Küche“ (`domains/depreciation/capitalized-item.ts`). So DE cannot tell a kitchen item from any other item of a separate asset (question 1).
+- **Where `LATER_ITEM_TO_VERIFY` is raised** (`domains/depreciation/schedule-items.ts`, `deriveItemWorks`). Every time its `details` are `{ date, acquiredOn }`:
+  - (a) an item whose `date` lies in a later calendar year than `acquiredOn`, and that is no `ADDITION` in §59H's scope (lines 97–98). It is computed as acquisition cost from `acquiredOn`;
+  - (b) an `ADDITION` after exhaustion (`M ≤ 0`), beside the informative `ADDITION_AFTER_EXHAUSTION` (lines 92–96);
+  - (c) an `ADDITION` whose `R` is not computable for an owner, beside `ADDITION_RESIDUAL_NOT_CALCULABLE` (line 283).
+
+  `LATER_ADDITION_RESIDUAL_METHOD` is left out wherever `LATER_ITEM_TO_VERIFY` stands (line 292).
+- **Its level:** open by code (`domains/depreciation/schedule-review.ts`, `INFORMATIVE_CODES` lists `ADDITION_AFTER_EXHAUSTION` but not it; `LEVEL_BY_DETAILS` has no entry for it). An open flag makes the component's years `PROVISIONAL` (`domains/depreciation/item-component.ts`). In the tax-year view the year is not final (`domains/taxation/tax-year-depreciation.test.ts` lists it among the open codes).
+- **What ends it today:** only the link's `role` (`depreciation_asset_item.role`, migration 0081). An `ADDITION` in scope replaces it by `LATER_ADDITION_RESIDUAL_METHOD`. There is no acknowledgement or classification record for a link or an item:
+  - §58E Part 2's acknowledgements are per PropertyReference and tax year, and the schedule reads none (`acquisition.md` §58N "As implemented (VC-X-52)" 2: „an acknowledgement is per PropertyReference and tax year (§58E Part 2), the schedule (§59A) has none“);
+  - the nearest pattern is VC-X-147's confirmation per Acquisition: table `acquisition_purchase_part_confirmation` (migration 0092), read in `infrastructure/postgres/depreciation-schedule-source.ts` (lines 205–225), its level by `details.confirmation` in `LEVEL_BY_DETAILS`.
+- **The rule, the stage and the switch:**
+  - `DE_AFA_MOVABLE_LINEAR@1` has `basis.laterItems.verified: false` (`domains/depreciation/rules/de-afa-movable-linear.ts`), pinned `3ac0a376…b1f5` (`infrastructure/hashing/frozen-rules.test.ts:132`);
+  - `domains/depreciation/recording-stage.ts` (`isLater`, lines 175–177; `counted`, lines 203–208): a later item by date, or any `ADDITION` link, raises every component of the asset by `MOVABLE_ASSET_LATER_ADDITION` (stage 3);
+  - `config.ts:17`: `DEPRECIATION_RECORDING_ENABLED` defaults to `false`. The inputs of a recorded version do not carry `role` (§59H "As implemented (VC-X-101)" 7; the stage-3 line „Versionseingaben tragen `role`“ in `docs/development/freigabe-afa-erfassung.md`).
+- **`ADDITION_IN_ACQUISITION_YEAR` in the cockpit:**
+  - the backend sends it only on create and amend of a separate asset, for a link written as `ADDITION` whose decisive date lies in or before `acquiredOn`'s year (`domains/depreciation/asset-items.ts`, `additionYearRefusal`, lines 76–89), as `fields: [{ field: 'items', code: 'ADDITION_IN_ACQUISITION_YEAR' }]` (`api/error-answers/depreciation.ts:171-172`);
+  - the cockpit lists it with `null` in `FIELD_CODE_TEXTS` (`ui/error-text.ts:111-112`), so `describeFieldError` gives „Code ADDITION_IN_ACQUISITION_YEAR“, and `FieldErrorList` (`ui/states.tsx`) renders it as `items: Code ADDITION_IN_ACQUISITION_YEAR`;
+  - no cockpit form creates or amends an AfA asset today, so only a page that shows a refusal of such a call would show it.
+
+#### The rule (proposal)
+
+1. **Where the classification aid stands (the „Küchenposten“).** It stands at every item linked to an `ACTIVE` separate asset whose `LATER_ITEM_TO_VERIFY` is open (cases (a), (b) and (c) above). DE has no kind „kitchen“, so it stands at every separate asset's later item (question 1). DE never classifies by a value share or by an amount, and it proposes no classification (point 7: „kein Automatismus nach Wertanteil“).
+2. **The documented classification** (point 7: „nach dokumentierter Einordnung durch den Nutzer“). H3 leaves four classifications of a later item. Three already have their place in DE, and the record adds the fourth:
+   - **maintenance** (H3b): the booking is classified `DEDUCTIBLE` (§56). The item then leaves the asset's basis with `LINKED_ITEM_NOT_CAPITALIZED`, and the user unlinks it, as §59B says;
+   - **part of the kitchen** (an addition): the link's `role: ADDITION` (§59H);
+   - **a new asset:** a separate asset of its own, with its own `acquiredOn`;
+   - **acquisition cost of this asset, computed with it from `acquiredOn`** (§59B's common case: an invoice paid in January for a delivery in December): this has no record today, and the new record adds it.
+
+   The record:
+   - **Route:** `POST /api/v1/depreciation-assets/{assetId}/later-item-classifications`, body `{ item: { sourceType, sourceId, sourcePosition }, classification: 'ACQUISITION_COST', reason, sourceReferences? }`. `reason` is required, 1–500 characters: the user's documentation, for instance the answers to the check questions of rule 8. `sourceReferences` is optional evidence, as on §59B's links. `classification` has this one value; another value needs a specification of its own.
+   - **Stored:** a **fingerprint** over what was classified: the link (`sourceType`, `sourceId`, `sourcePosition`, `role`), the item's `date`, `dateSource`, `performance`, `lineAmount` and `classificationId`, and the asset's `acquiredOn`. It is SHA-256 over canonical JSON, as VC-X-147's.
+   - **Answers:** `201` with `ETag` and `Location`; `200` for the no-op when an `ACTIVE` record already has the current fingerprint; `404` for an asset of another Realm; `409 ITEM_NOT_LINKED` (no `ACTIVE` link of this asset); `409 NOT_A_LATER_ITEM` (the item's `date` is not in a later calendar year than `acquiredOn`); `409 ITEM_IS_ADDITION` (the link is an `ADDITION`: §59H decides, rule 4). `GET` of the same path lists the records (`{ items }`, newest first). `POST …/{classificationId}/withdraw` takes `If-Match` and `{ reason }`.
+   - **Audit and idempotency:** AuditRecords `LATER_ITEM_CLASSIFICATION_RECORDED` and `LATER_ITEM_CLASSIFICATION_WITHDRAWN`; `Idempotency-Key`, the Realm and the frozen record as VC-X-147's.
+   - **Who records it:** any user of the Realm (point 7 says „durch den Nutzer“). There is no advisor role and no review state of its own, as for VC-X-147 (rule 5).
+3. **The effect on read** (judged on every read, as §59H rule 1). For an item in case (a):
+   - **an `ACTIVE` record whose fingerprint equals the current one:** `LATER_ITEM_TO_VERIFY` is **not raised** (point 7: „entfällt“). In its place the item carries the informative **`LATER_ITEM_CLASSIFIED`**, with `details: { date, acquiredOn, classificationId }`, so the classification stays visible and traceable, as §59H's `LATER_ADDITION_RESIDUAL_METHOD` does for an addition;
+   - **`ACTIVE` records but none matches** (the item, its classification, the role or `acquiredOn` changed): `LATER_ITEM_TO_VERIFY` stays open, with `details: { date, acquiredOn, classification: 'CHANGED', classificationId }` naming the newest record;
+   - **no `ACTIVE` record:** unchanged. The `details` are exactly `{ date, acquiredOn }`.
+4. **What a record does not end:** `LATER_ITEM_TO_VERIFY` in cases (b) and (c) stays open.
+   - After exhaustion, H3a is „Einzelfall“: neither an immediate deduction nor another ten years follows, and DE cannot compute a newly estimated useful life. The classification „part of the kitchen“ is the role already, and maintenance takes the item off the asset (rule 2).
+   - With `R` not computable, the figure itself is missing.
+
+   So a record is refused for an `ADDITION` link (`409 ITEM_IS_ADDITION`). A link that is changed to `ADDITION` after a record no longer matches (the role is in the fingerprint), and §59H decides as today.
+5. **No figure changes.** The item's series from `acquiredOn` (§59B) is computed as today. Only the level changes: where `LATER_ITEM_TO_VERIFY` was the item's only open flag, its years become `CALCULATED` instead of `PROVISIONAL`, and in the tax-year view the year can become final.
+6. **The flag's place:** `LATER_ITEM_CLASSIFIED` joins `INFORMATIVE_CODES` and §59B's table "Reasons and flags" (informative, item component `flags`). `LATER_ITEM_TO_VERIFY` stays open by code. It is open with `classification: 'CHANGED'` too, so `LEVEL_BY_DETAILS` needs no entry.
+7. **No rule version moves.** `DE_AFA_MOVABLE_LINEAR@1` stays as it is, pin included. `laterItems.verified: false` stays true: DE still verifies no later item's tax treatment, and the user's documentation closes the flag per item, like a review state, without any parameter of the calculation. The stage stays as it is: `MOVABLE_ASSET_LATER_ADDITION` still counts every later item and every `ADDITION`, and `DE_RECORDING_STAGES@1`/`@2` do not move. The inputs of a recorded version do not carry the record while recording is disabled and stage 3 is locked. The code PR adds the line „Versionseingaben tragen die dokumentierte Einordnung später Posten“ to stage 3's checklist in `freigabe-afa-erfassung.md`, as #527 did for `role`. *Stop point:* if the review wants VC-X-147's form instead (a parameter such as `basis.laterItems.toVerify: 'DOCUMENTED_CLASSIFICATION_PER_ITEM'`), `DE_AFA_MOVABLE_LINEAR@1`'s parameters and its pinned hash change (`tax-rule-change`). That is the owner's decision, and this specification does not make it.
+8. **The hint texts of the classification aid** (ui-guide go, point 7, verbatim). Wherever rule 1's aid stands, the AfA interface shows, when it comes, the five check questions and the sentence, in this order and in the owner's wording. It shows them until a record (rule 3), a role or a reclassification resolves the item, and, after exhaustion, as long as `ADDITION_AFTER_EXHAUSTION` stands:
+
+   > Welche Funktion war defekt? Welche neue Nutzung ist jetzt möglich? Welche tragenden Teile der Küche bleiben erhalten? Ist ein Gerät unabhängig von der Küche nutzbar? Bei bereits abgelaufener AfA die weitere Nutzungsdauer prüfen lassen.
+   >
+   > Der gleichwertige Ersatz eines fest eingebauten defekten Geräts ist Erhaltungsaufwand, unabhängig von der 800-€-Grenze.
+
+   No other text is added: no introduction, no proposed classification, no percentage. The API carries no German text (as `ADDITION_OWNER_START_TO_VERIFY`, §59H "As implemented (VC-X-101)" 10). The texts live in ui-guide. The code PR adds this bullet to the list „AfA-Oberflächen: was sie zeigen müssen“ in `docs/development/ui-guide.md` §6.1:
+
+   > - **Einordnungshilfe bei Küchenposten (api-design §59H, Ergänzung vom 2027-01-01, VC-X-158):** An jedem Posten einer Einzelanlage, an dem `LATER_ITEM_TO_VERIFY` offen ist, und solange `ADDITION_AFTER_EXHAUSTION` steht, zeigt die Oberfläche als Hinweistext (ui-guide-Go: Entscheidung des Projektinhabers, 2026-12-28, Punkt 7, H3): „Welche Funktion war defekt? Welche neue Nutzung ist jetzt möglich? Welche tragenden Teile der Küche bleiben erhalten? Ist ein Gerät unabhängig von der Küche nutzbar? Bei bereits abgelaufener AfA die weitere Nutzungsdauer prüfen lassen.“ Dazu: „Der gleichwertige Ersatz eines fest eingebauten defekten Geräts ist Erhaltungsaufwand, unabhängig von der 800-€-Grenze.“ DE stuft nicht nach Wertanteil ein und schlägt keine Einordnung vor. `LATER_ITEM_TO_VERIFY` endet mit der dokumentierten Einordnung des Nutzers (Begründung Pflicht) und ist wieder offen, wenn sich Posten, Rolle oder Erwerbsdatum danach ändern; `LATER_ITEM_CLASSIFIED` steht dann als Information. Nach vollständiger AfA (`ADDITION_AFTER_EXHAUSTION`) bleibt der Hinweis offen.
+
+   Only the two quoted texts are shown to the user. The rest of the bullet describes the behaviour. Where the bullet stands depends on question 1.
+9. **The cockpit text of `ADDITION_IN_ACQUISITION_YEAR`** (decided 2027-01-01; its wording is open question 2). In `FIELD_CODE_TEXTS` (`ui/error-text.ts`), `null` becomes, verbatim: „Zugang im Erwerbsjahr oder davor: gehört zur Gebäudebasis des Erwerbs, nicht zu den nachträglichen Kosten; Einordnung prüfen.“ The entry moves from the block „Codes the backend sends without a German text yet“ to the block of the area „Steuern und AfA“. The code PR also updates the paragraph on `ADDITION_IN_ACQUISITION_YEAR` in api-design.md §90A "VC-X-170". How it fits the pattern of its neighbours (short phrase after the field name, no full stop):
+   - **The start:** it starts with a noun, capitalised as German requires, like „Betrag außerhalb des zulässigen Bereichs“ and „Ende liegt vor dem Beginn“.
+   - **Where it departs:** it is longer than its neighbours. It carries a colon and a semicolon, where the neighbours explain in parentheses („neben einer Kaution nicht vorgesehen (…)“), and it ends with a full stop, which no neighbour has. After the field name it reads `items: Zugang im Erwerbsjahr oder davor: gehört …; Einordnung prüfen.` (`ui/states.tsx`), so there are two colons in one line.
+   - **The full stop:** no page of the cockpit appends its own full stop after this code. `ui/taxes/UseStatementForm.tsx:298` appends one (`… ${text}.`), but only for the use statement's fields, which never carry this code.
+
+   The owner prescribed the text, so it is used as it stands, full stop included. A change would go to the owner („Änderungen daran kommen mit dem VC-X-158-PR zu mir“). See the note after the open questions.
+
+#### Edge cases (proposal)
+
+1. **An invoice paid in January for a December delivery.** The asset has `acquiredOn` 2027-12-20, and an item dated 2028-01-10 is linked as `ACQUISITION_COST` (§59B's test „an item booked after acquiredOn“). It is computed from 2027-12 as today, with `LATER_ITEM_TO_VERIFY`. After a record with a reason, the item carries `LATER_ITEM_CLASSIFIED` and the same figures, and its years are `CALCULATED` if nothing else is open.
+2. **A record, then the item's amount is corrected** (a new split, another `lineAmount`) or its tax classification is superseded. The fingerprint differs, so `LATER_ITEM_TO_VERIFY` is open again with `classification: 'CHANGED'`, and a new record is needed.
+3. **A record, then `acquiredOn` moves into the item's year.** The item is no later item, so no flag stands and the record has no effect. If `acquiredOn` moves back, the fingerprint differs (`acquiredOn` is in it), so the flag is open with `CHANGED`.
+4. **A record, then the link is changed to `ADDITION`.** §59H decides: in scope, `LATER_ADDITION_RESIDUAL_METHOD`; after exhaustion, `LATER_ITEM_TO_VERIFY` and `ADDITION_AFTER_EXHAUSTION`. The record no longer matches, and a new one for the `ADDITION` is refused.
+5. **An `ADDITION` after exhaustion** (§59H's test „M ≤ 0“): a record is refused with `409 ITEM_IS_ADDITION`, `LATER_ITEM_TO_VERIFY` and `ADDITION_AFTER_EXHAUSTION` stay, and the hint texts stand.
+6. **The like-for-like replacement of a built-in dishwasher** (H3b, 900 € net, in a later year). The user classifies the booking `DEDUCTIBLE`. The item shows `LINKED_ITEM_NOT_CAPITALIZED` until it is unlinked, and it is in the Werbungskosten (§58C). No record is involved, and the 800-€ limit plays no part.
+7. **A withdrawn record:** the flag is open again, with `details` exactly `{ date, acquiredOn }` if no other `ACTIVE` record exists.
+8. **Two records for one item with different fingerprints** (the item changed in between): the flag is informative if either matches the current state, as VC-X-147's deviation d.
+9. **An item in `acquiredOn`'s year:** `409 NOT_A_LATER_ITEM`. An item of another asset, or an unlinked one: `409 ITEM_NOT_LINKED`. An asset of another Realm: `404`.
+
+#### Effect on existing clients and tests
+
+- **Routes:** new routes and three new error codes (`ITEM_NOT_LINKED`, `NOT_A_LATER_ITEM`, `ITEM_IS_ADDITION`), entered in the inventory (`yarn api:inventory`) and `architecture.test.ts`. No body of an existing route changes.
+- **Flags:** additive. `LATER_ITEM_TO_VERIFY`'s `details` gain keys only where a record exists, and none exists before the implementation, so every existing schedule and test answers as before.
+- **Cockpit:** one entry of `FIELD_CODE_TEXTS` and its test in `ui/shell.test.tsx`; no AfA screen.
+- **Tax-year view:** no amount moves. A year whose only open flag was a classified `LATER_ITEM_TO_VERIFY` becomes final.
+
+#### Tests the implementation needs
+
+- **Domain** (`domains/depreciation/schedule-later-item-classification.test.ts` or next to `schedule-addition.test.ts`): edge cases 1–5, 7 and 8 through the schedule:
+  - the figures equal byte for byte with and without a record;
+  - the flag swapped for `LATER_ITEM_CLASSIFIED` only in case (a);
+  - `CHANGED` for every input of the fingerprint;
+  - the fingerprint stable over the order of keys and moving for each of its inputs.
+- **Level:** `LATER_ITEM_CLASSIFIED` informative in `schedule-review.ts` and in the tax-year view (the lists of `domains/taxation/tax-year-depreciation.test.ts`). The years become `CALCULATED` where nothing else is open.
+- **Schema, past the repository:** the table, its CHECKs, the insert guard (only an `ACTIVE` link of an `ACTIVE` separate asset, in the same Realm) and the frozen guard, with counter-checks; `down` and `up`.
+- **API:** the answers of rule 2 (`201`, the `200` no-op, `404` in another Realm, the three `409`), the `GET`, the withdrawal with `If-Match`, idempotency, and the audit records.
+- **Unchanged:** `frozen-rules.test.ts` and `recording-stages.test.ts` pass without a change of a pin, and `recording-stage.test.ts` shows stage 3 with and without a record.
+- **Cockpit:** `ui/shell.test.tsx` checks `describeFieldError({ field: 'items', code: 'ADDITION_IN_ACQUISITION_YEAR' }).text` against the decided text, character for character.
+
+#### Mutations (each alone must turn a test red)
+
+1. The record ends `LATER_ITEM_TO_VERIFY` after exhaustion (case (b)) or with `R` not computable (case (c)).
+2. A record whose fingerprint no longer matches still ends the flag.
+3. The fingerprint without `lineAmount`, without `classificationId`, or without `role`.
+4. A withdrawn record still counted.
+5. A record of another item, or of another asset, ending the flag.
+6. `LATER_ITEM_CLASSIFIED` open instead of informative.
+7. The record changes a figure (for example, the item starts in the record's month instead of `acquiredOn`'s).
+8. A record accepted for an `ADDITION` link.
+9. `ADDITION_IN_ACQUISITION_YEAR` back to `null`, or the text without its full stop.
+
+#### Migration
+
+The next free number at implementation: the table `depreciation_later_item_classification`. It is Realm-scoped, with a composite key to the asset `(id, mre_realm_id)` and the link's source columns, and it holds `classification` (CHECK `ACQUISITION_COST`), `reason` (1–500), `source_references`, `fingerprint` (`^[0-9a-f]{64}$`) and `status` `ACTIVE`/`WITHDRAWN` with a partial unique index on `(asset, source, fingerprint)` for `ACTIVE`. An insert guard and the frozen guard work as in 0092: never edited, only `ACTIVE` → `WITHDRAWN`, never deleted. `down` refuses while a record exists. No existing row changes.
+
+#### Release note
+
+With the code PR, proposed: „Ein späterer Posten einer Einzelanlage, etwa einer Einbauküche, bleibt offen, bis Sie seine Einordnung mit Begründung dokumentieren; die Beträge ändern sich dadurch nicht. Fehlermeldung zu „Zugang im Erwerbsjahr“ jetzt auf Deutsch.“ Nothing before.
+
+#### Open questions (for the owner)
+
+Only where a user-visible text or an amount is affected and no decision covers it (the owner on 2027-01-01). No amount is affected (rule 5). The hint texts and the text of `ADDITION_IN_ACQUISITION_YEAR` are decided and are not asked again. One question remains:
+
+1. **Which items are „Küchenposten“, that is, where the decided texts stand.** The go says „bei Küchenposten“. DE has no kind „kitchen“ (see "As the code stands"), and two of the five check questions name the kitchen („tragenden Teile der Küche“, „unabhängig von der Küche“).
+   - **Proposal:** at every later item of every separate asset (rule 1), with the texts as decided. DE's separate asset is specified around the Einbauküche (B8; §59H, whose role `ADDITION` means „wird Teil der Küche“), and the asset's `description` tells the user what it is. No field, no migration beyond rule 2's, and no text of DE's own.
+   - **Alternative (a):** a new field on the separate asset, `kind` (`FITTED_KITCHEN` or `OTHER`), set by the user, with the hints only at a kitchen's items. This needs one more column and input, and a label for each value, which are new texts for the owner. Another separate asset's later items then have no aid until a text is decided for them.
+   - **Alternative (b):** at every separate asset, with an introduction such as „Bei einer Einbauküche:“ before the check questions. That is a new text for the owner.
+   - **Not proposed:** recognising a kitchen from the words of `description`. That would be an automatism, with no value share but just as unreliable.
+
+2. **The wording of `ADDITION_IN_ACQUISITION_YEAR` (text; the owner's own sentence: „Änderungen daran kommen mit dem VC-X-158-PR zu mir.“).** The refusal is sent only for an item linked to a separate asset (`asset-items.ts`). Such an item, in or before the asset's `acquiredOn` year, is the acquisition cost of that asset, of the kitchen (§59H edge case „`role: ADDITION` on an item in `acquiredOn`'s year“: „That item is acquisition cost“). It does not go into the building basis of an Acquisition: §59J keeps a kitchen's purchase-price share out of it explicitly. The prescribed words „gehört zur Gebäudebasis des Erwerbs“ may therefore read as the wrong basis to a user.
+   - **Proposal:** „Zugang im Erwerbsjahr oder davor: gehört zu den Anschaffungskosten des Wirtschaftsguts, nicht zu den nachträglichen Kosten; Einordnung prüfen.“ (only the middle part changes).
+   - **Alternative:** the prescribed text verbatim, as rule 9 writes it today. The code PR uses whichever the owner decides; rule 9 follows.
 
 ---
 
