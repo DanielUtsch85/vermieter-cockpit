@@ -261,7 +261,7 @@ On #774's open points (the owner's message was headed „2027-01-02“; the date
 1. The further texts of `ui-guide.md` §6.14: Go as listed; the note there reads „Go des Projektinhabers, 2027-01-01“ (the actual date).
 2. An `INACTIVE` Party stays nameable as Acquisition seller, acquisition-cost counterparty, advisor and audit-hold party (§27.3, §58T unchanged); rule 2 holds regardless.
 3. Every reference of any status counts for good, an ended one too (question 3 as decided): a Party once used is never set inactive.
-4. The sentence „Weitere Angaben folgen mit dem Bereich „Personen““ of `PartyCreatePanel` is removed in a follow-up PR, with no new text.
+4. The sentence „Weitere Angaben folgen mit dem Bereich „Personen““ of `PartyCreatePanel` is removed in a follow-up PR, with no new text (done: `webapps/cockpit/src/ui/financing/PartyCreate.tsx`, tested in `party-create.test.tsx`).
 
 # 20. Party External References (VC-2-02)
 

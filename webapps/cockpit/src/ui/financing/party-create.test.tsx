@@ -50,6 +50,10 @@ describe('a Realm without an active Party: „Person anlegen“ in the notice', 
     click('Person anlegen (Kreditgeber)');
     expect(document.activeElement?.textContent).toBe('Person anlegen (Kreditgeber)');
     expect(screen.queryByRole('button', { name: 'Person anlegen (Darlehensnehmer)' })).toBeNull();
+    // Entscheidung des Projektinhabers, 2027-01-01 (#774): the sentence „Weitere Angaben folgen mit dem Bereich
+    // „Personen““ is gone without a replacement; the hint keeps its first two sentences.
+    expect(within(panel('Kreditgeber')).getByText('Nur Art und Name. Die neue Person wird danach als Kreditgeber gewählt.')).toBeTruthy();
+    expect(screen.queryByText(/Weitere Angaben folgen/)).toBeNull();
     click('Person prüfen');
     expect(screen.getByText('Bitte wählen: Person oder Organisation.')).toBeTruthy();
     expect(screen.getByText('Bitte den Namen angeben.')).toBeTruthy();
