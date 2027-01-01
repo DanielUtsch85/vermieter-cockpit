@@ -3162,9 +3162,9 @@ Code PR #707 (paths relative to `services/de-backend/src/`). **Migration 0096** 
 9. **Tests:** `domains/taxation/partial-treatment-before-transfer.test.ts` (H4, rounding, the bounds, C1, C2, the check with the counter-check at the threshold, the view and its owners), `infrastructure/postgres/partial-treatment-before-transfer-schema.test.ts` (the repository, each guard with its counter-check, down/up).
 10. **Not in this PR:** the cockpit's category input and labels (the labels are in `ui-guide.md` §6.11; the cockpit shows the parts as the backend sends them); the computation per category (VC-X-159).
 
-### Amendment: a work across a year end with a part before the transfer (VC-X-163, specified: open questions pending, no migration)
+### Amendment: a work across a year end with a part before the transfer (VC-X-163, decided: no migration)
 
-**Status:** **specified, open questions pending** (questions 1–10 below, all for the owner; none decided under standing authorization, since each touches an amount, a tax reading or a stage, `AGENTS.md` §33A.2). This is the spec PR the owner ordered on 2027-01-01 („Spec-PR mit Fragen, zuletzt“). Nothing is implemented. Until the owner decides, the case stays as "As implemented (VC-X-156)" 5 describes it: marked open (`PERFORMANCE_SPANS_YEAR_END`), amounts `null`, never computed. Productive AfA recording stays disabled and no stage is released; nothing here enables either. Backlog VC-X-163 (P2).
+**Status:** **decided** (Entscheidung des Projektinhabers, 2027-01-01, below: questions 1–10 as proposed). Nothing is implemented yet. The code PR starts after this PR's merge, in the backlog's order P2 after the backend of VC-X-117 and VC-X-167 („Start-Go für den Code-PR nach dem Merge“). Until it is merged, the case stays as "As implemented (VC-X-156)" 5: marked open, never computed.
 
 **What it amends:** this section's VC-X-110 rule item 13 ("A partially treated item", normalised to its capitalised part) and "As implemented (VC-X-110)" 10, which cover a split across the window's **end** only; and "As implemented (VC-X-156)" 5, which keeps a split with a part before the transfer (position 0, `BEFORE_TRANSFER`) out of that normalisation. The proposal extends item 13 to such a split: the capitalised part (position 1) is the work **from the transfer date `S`** to its end, and its year parts are read from the evidenced points of that stretch only.
 
@@ -3291,6 +3291,12 @@ With the code pull request (CHANGELOG, Changed): a building item split at the tr
 8. **The rule parameter.** **Proposal:** no rule change, as item 13 had none: the normalisation is a reading of the stored parts, not a new parameter; no hash moves. **Alternative:** record it in `DE_AFA_BUILDING_LINEAR@1`/`@2` (`spansYearEnd`, for example `partialTreatment: "NORMALISED_TO_CAPITALIZED_STRETCH"`), in place before the freeze point with an explicit pin change and counter-checks, so the reading is visible in `/tax-rules`.
 9. **A question for the tax advisor.** **Proposal:** none; the case applies E1 („je Entstehungsjahr ab Jahresbeginn, belegt durch Leistungsstand zum 31.12.“) and E2 to the buyer's part from the transfer on, as item 13 applied them to the part up to `W` without a question of its own. This is a proposal, not a confirmation of the reading. **Alternative:** a new section of `docs/germany/beratungsfragen.md` (the next free number), for example „Anschaffungsnahe HK über den Übergang und einen Jahreswechsel: Entstehungsjahr des Teils ab Übergang nach dem Leistungsstand ab dem Übergangstag?“; such items then carry an open flag and keep their years `NOT_FINAL` until it is answered.
 10. **When to implement.** **Proposal:** the code PR only after the decision and in the backlog's order (P2); until then the case stays marked open and is never computed (the owner's words of 2026-12-30). **Alternative:** implement only once a real case exists (the owner's note „hat keinen echten Anlass“), leaving the decided spec on the shelf; the backlog row then states the condition.
+
+#### Decided (Entscheidung des Projektinhabers, 2027-01-01)
+
+> „1–10 wie vorgeschlagen. Zu 9: keine neue Beratungsfrage, weil die Zuordnung der Jahresanteile keine steuerliche Lesart ändert; das Ergebnis je Jahr bleibt durch H4 gedeckt. Mergen; Start-Go für den Code-PR nach dem Merge (Beträge ändern sich von null auf berechnet), Reihenfolge P2 nach VC-X-117 Backend und VC-X-167.“
+
+Questions 1–10 as proposed. On question 9, the owner's reason: the year parts' assignment changes no tax reading, and each year's result stays covered by H4; no new question goes to `beratungsfragen.md`. The code PR changes amounts from not computable (`null`) to computed; it follows in the backlog's order.
 
 
 ---
