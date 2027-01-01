@@ -135,6 +135,7 @@ function FilterBar(props: {
 }
 
 function ListContent(props: {
+  readonly newHref: string;
   readonly params: WegListParams;
   readonly list: Loadable<PageDto<WegDto>>;
   readonly names: WegNames;
@@ -159,9 +160,15 @@ function ListContent(props: {
   const page = list.data;
   const pages = pageCount(page.total, page.pageSize);
   if (page.total === 0) {
-    return (
+    // ui-guide.md §7.5: without filters the empty list names what is missing and offers the create (VC-X-168).
+    return hasWegFilters(params) ? (
       <Notice tone="info">
-        <p>{hasWegFilters(params) ? 'Keine WEG passt zu diesen Filtern.' : 'In diesem Bestand gibt es noch keine WEG.'}</p>
+        <p>Keine WEG passt zu diesen Filtern.</p>
+      </Notice>
+    ) : (
+      <Notice tone="info">
+        <p>Noch keine WEG.</p>
+        <Link href={props.newHref}>WEG anlegen</Link>
       </Notice>
     );
   }

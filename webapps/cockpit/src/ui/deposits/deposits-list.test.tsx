@@ -74,7 +74,7 @@ describe('the list (rule 2, test 1)', () => {
 
   it('the filter form puts its choice into the URL; the account filter offers only Kautionskonten', async () => {
     depositsArea({ [LIST]: [() => json(200, page([])), () => json(200, page([]))] }, LIST_PATH);
-    await screen.findByText('In diesem Bestand gibt es noch keine laufende oder abgeschlossene Kaution.');
+    await screen.findByText('Noch keine Kaution.');
     await settle();
     const account = screen.getByLabelText('Kautionskonto');
     expect(
@@ -91,6 +91,25 @@ describe('the list (rule 2, test 1)', () => {
     fireEvent.change(screen.getByLabelText('Mieter'), { target: { value: TENANT_B } });
     fireEvent.click(screen.getByRole('button', { name: 'Filter anwenden' }));
     expect(window.location.search).toBe(`?state=RECEIVED&mreTenantId=${TENANT_B}`);
+  });
+
+  it('an empty list names what is missing and offers „Kaution anlegen“; an empty filter result does not (ui-guide.md §7.5, VC-X-168)', async () => {
+    depositsArea({ [LIST]: [() => json(200, page([]))] }, LIST_PATH);
+    const empty = (await screen.findByText('Noch keine Kaution.')).parentElement as HTMLElement;
+    await settle();
+    expect(within(empty).getByRole('link', { name: 'Kaution anlegen' }).getAttribute('href')).toBe(newDepositPath(REALM_A));
+    cleanup();
+    depositsArea({ [LIST]: [() => json(200, page([]))] }, `${LIST_PATH}?state=RECEIVED`);
+    const filtered = (await screen.findByText('Keine Kaution passt zu diesen Filtern.')).parentElement as HTMLElement;
+    await settle();
+    expect(within(filtered).queryByRole('link', { name: 'Kaution anlegen' })).toBeNull();
+    expect(screen.queryByText('Noch keine Kaution.')).toBeNull();
+    cleanup();
+    // Edge case 1: while MRE cannot be read there is no create, in the empty list neither.
+    depositsArea({ [LIST]: [() => json(200, page([]))] }, LIST_PATH, { tenants: () => Promise.reject(new Error('MRE down')) });
+    await screen.findByText('Noch keine Kaution.');
+    await settle();
+    expect(screen.queryByRole('link', { name: 'Kaution anlegen' })).toBeNull();
   });
 
   it('MRE cannot be read: the list shows DE’s values with „Mieter {id}“; no create is offered (edge case 1)', async () => {

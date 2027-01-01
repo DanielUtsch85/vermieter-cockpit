@@ -338,3 +338,260 @@ describe('the stored inputs and the fingerprint (rule item 11, mutation 11)', ()
     expect(fp(first, 2027)).not.toBe(fp(earlier, 2027));
   });
 });
+
+/**
+ * §59F "Amendment: a work across a year end with a part before the transfer" (VC-X-163; Entscheidung des
+ * Projektinhabers, 2027-01-01, questions 1–10 as proposed). Taxation hands Depreciation the capitalised stretch `S … E`
+ * of a split at the transfer date (`capitalizedPerformanceOf`, `capitalized-items-before-transfer.test.ts`): the points
+ * after `S − 1` with `amount(S − 1)` subtracted and `amount(E) − amount(S − 1)` as the amount used; `yearPlanOf` and
+ * `splitBasis` are unchanged. The inputs below are exactly what Taxation hands for the spec's synthetic cases.
+ */
+describe('a split at the transfer date across a year end, on its stretch from S (VC-X-163)', () => {
+  /** The transfer 2027-12-01; A and B 1/2 each from then (the share date 2028-04-10). */
+  const transferDec = (
+    owners: readonly (readonly [string, string])[] = [
+      [A, '1/2'],
+      [B, '1/2'],
+    ],
+  ) => ({
+    from: 2027,
+    to: 2029,
+    acquisitions: [acquisition({ acquiredShare: { numerator: 1, denominator: 1 }, contractDate: day('2027-10-15'), economicTransferDate: day('2027-12-01') })],
+    ownerships: owners.map(([party, share]) => ownership(party, share, '2027-12-01', null, W)),
+  });
+  /** The example: part 1 16,000.00 (gross 20,000.00, part 0 4,000.00); the stretch 2027-12-01 to 2028-03-31, 6,000 of 16,000. */
+  const example = (o: { amount?: string; net?: string | null; owners?: readonly (readonly [string, string])[] } = {}) =>
+    capitalized(
+      REPAIR,
+      '2028-04-10',
+      o.amount ?? '16000.00',
+      o.owners ?? [
+        [A, '1/2'],
+        [B, '1/2'],
+      ],
+      {
+        netAmount: o.net === undefined || o.net === null ? null : eur(o.net),
+        anschaffungsnaheAcquisitionId: W,
+        taxYear: 2028,
+        performance: period('2027-12-01', '2028-03-31'),
+        performanceProgress: progress([['2027-12-31', '6000.00']], { amountUsed: eur('16000.00') }),
+      },
+    );
+
+  it('the example: c₀ = 3/8; per owner exactly 3,000.00 (2027) and 5,000.00 (2028), the item 6,000.00 and 10,000.00 (mutations 1 and 2)', () => {
+    const c = item(derive(acc8({ ...transferDec(), capitalizedItems: [example()] }), registry));
+    expect([c.status, c.reasons]).toEqual(['COMPUTABLE', []]);
+    expect(c.start).toMatchObject({ date: '2027-12-31', dateSource: 'PERFORMANCE_YEAR_END_PROGRESS', method: 'START_OF_YEAR' });
+    expect(c.yearParts).toEqual([
+      { year: 2027, through: '2027-12-31', share: '3/8', amount: eur('6000.00') },
+      { year: 2028, through: '2028-03-31', share: '5/8', amount: eur('10000.00') },
+    ]);
+    const input = acc8({ ...transferDec(), capitalizedItems: [example()] });
+    const derived = live(input, registry, 2029);
+    const stored = derived.inputs.components.find((x) => x.kind === 'CAPITALIZED_ITEM');
+    // Per owner: 8,000.00 each, 3,000.00 of it in 2027 and 5,000.00 in 2028 (the year parts of the 2 % below).
+    expect(stored?.parts.map((p) => [p.partKey, p.basis])).toEqual([
+      [`OWNER:${A}`, 800000n],
+      [`OWNER:${B}`, 800000n],
+    ]);
+    // 2027: 3,000.00 × 2 % × 1/12 = 5.00 per owner; 2028: 8,000.00 × 2 % = 160.00 per owner.
+    expect([amount(yearOf(c, 2027).amount), ...ownerAmounts(yearOf(c, 2027))]).toEqual(['10.00', '5.00', '5.00']);
+    expect([amount(yearOf(c, 2028).amount), ...ownerAmounts(yearOf(c, 2028))]).toEqual(['320.00', '160.00', '160.00']);
+  });
+
+  it('the owners’ start (E2): the 2027 part from December 2027, 1/12, never from January (mutation 8)', () => {
+    const c = item(derive(acc8({ ...transferDec(), capitalizedItems: [example()] }), registry));
+    expect(c.owners.map((o) => [o.ownerPartyId, o.basis.amount, o.firstMonth])).toEqual([
+      [A, '8000.00', '2027-12'],
+      [B, '8000.00', '2027-12'],
+    ]);
+    expect(yearOf(c, 2027).owners.map((o) => o.months)).toEqual([1, 1]);
+    expect(codes(c.flags)).not.toContain('SUBSEQUENT_COST_OWNER_START_TO_VERIFY');
+  });
+
+  it('the per-owner split with splitBasis: 8,000.00 × 3/8 = 3,000.00 and 5,000.00 exactly', () => {
+    expect(splitBasis(800000n, [{ cumulative: { n: 3n, d: 8n } }, { cumulative: { n: 1n, d: 1n } }])).toEqual([300000n, 500000n]);
+  });
+
+  it('the net variant: 19,040.00 (gross 23,800.00 on 20,000.00 net), one owner: 7,140.00 (2027) and 11,900.00 (2028)', () => {
+    const c = item(
+      derive(acc8({ ...transferDec([[A, '1/1']]), capitalizedItems: [example({ amount: '19040.00', net: '20000.00', owners: [[A, '1/1']] })] }), registry),
+    );
+    expect(c.yearParts).toEqual([
+      { year: 2027, through: '2027-12-31', share: '3/8', amount: eur('7140.00') },
+      { year: 2028, through: '2028-03-31', share: '5/8', amount: eur('11900.00') },
+    ]);
+    expect(c.owners.map((o) => o.basis.amount)).toEqual(['19040.00']);
+  });
+
+  it('across both edges: 10,000.00 for each of 2027, 2028, 2029 and 2030 (c = 1/4, 1/2, 3/4, 1)', () => {
+    const both = capitalized(REPAIR, '2030-07-10', '40000.00', [[A, '1/1']], {
+      anschaffungsnaheAcquisitionId: W,
+      taxYear: 2030,
+      performance: period('2027-07-01', '2030-06-30'),
+      performanceProgress: progress(
+        [
+          ['2027-12-31', '10000.00'],
+          ['2028-12-31', '20000.00'],
+          ['2029-12-31', '30000.00'],
+          ['2030-06-30', '40000.00'],
+        ],
+        { amountUsed: eur('40000.00') },
+      ),
+    });
+    const input = acc8({
+      from: 2027,
+      to: 2031,
+      acquisitions: [
+        acquisition({ acquiredShare: { numerator: 1, denominator: 1 }, contractDate: day('2027-05-15'), economicTransferDate: day('2027-07-01') }),
+      ],
+      ownerships: [ownership(A, '1/1', '2027-07-01', null, W)],
+      capitalizedItems: [both],
+    });
+    const c = item(derive(input, registry));
+    expect(c.yearParts).toEqual([
+      { year: 2027, through: '2027-12-31', share: '1/4', amount: eur('10000.00') },
+      { year: 2028, through: '2028-12-31', share: '1/4', amount: eur('10000.00') },
+      { year: 2029, through: '2029-12-31', share: '1/4', amount: eur('10000.00') },
+      { year: 2030, through: '2030-06-30', share: '1/4', amount: eur('10000.00') },
+    ]);
+    const derived = live(input, registry, 2031);
+    expect(computeVersionEntries(truncateInputs(derived.inputs, 2031), registry, 2027, 2031)).toEqual(
+      derived.entries.filter((e) => e.year >= 2027 && e.year <= 2031),
+    );
+  });
+
+  it('a required year end in the stretch without a point: not computable, missingYearEnds of the stretch, details S and E (code fact 8; mutation 4)', () => {
+    // The stretch 2026-03-15 to 2029-03-15 (1,000.00 at S − 1 subtracted): 5,000.00 at 2027-12-31, 6,000.00 at W.
+    const stretch = capitalized(REPAIR, '2029-04-30', '6000.00', [[A, '1/1']], {
+      anschaffungsnaheAcquisitionId: W,
+      taxYear: 2029,
+      performance: period('2026-03-15', '2029-03-15'),
+      performanceProgress: progress(
+        [
+          ['2027-12-31', '5000.00'],
+          ['2029-03-15', '6000.00'],
+        ],
+        { amountUsed: eur('6000.00') },
+      ),
+    });
+    const c = item(derive(acc8({ from: 2026, to: 2030, capitalizedItems: [stretch] }), registry));
+    expect(c.status).toBe('NOT_COMPUTABLE');
+    expect(c.years.every((y) => y.amount === null)).toBe(true);
+    expect(c.reasons.find((r) => r.code === 'PERFORMANCE_SPANS_YEAR_END')?.details).toEqual({
+      from: '2026-03-15',
+      until: '2029-03-15',
+      classificationId: stretch.classificationId,
+      missingYearEnds: ['2026-12-31', '2028-12-31'],
+      estimatedYearEnds: [],
+    });
+  });
+
+  it('a year end before S is not required: work from 2026-11-01, S 2027-03-01, no point at 2026-12-31; computed from 2027 (mutations 3 and 5)', () => {
+    // Gross 12,000.00, 3,000.00 at S − 1 (2027-02-28), 9,000.00 at 2027-12-31: the stretch 2027-03-01 to 2028-06-30, 6,000 of 9,000.
+    const c = item(
+      derive(
+        acc8({
+          from: 2026,
+          to: 2029,
+          acquisitions: [
+            acquisition({ acquiredShare: { numerator: 1, denominator: 1 }, contractDate: day('2027-01-15'), economicTransferDate: day('2027-03-01') }),
+          ],
+          ownerships: [ownership(A, '1/1', '2027-03-01', null, W)],
+          capitalizedItems: [
+            capitalized(REPAIR, '2028-07-10', '9000.00', [[A, '1/1']], {
+              anschaffungsnaheAcquisitionId: W,
+              taxYear: 2028,
+              performance: period('2027-03-01', '2028-06-30'),
+              performanceProgress: progress([['2027-12-31', '6000.00']], { amountUsed: eur('9000.00') }),
+            }),
+          ],
+        }),
+        registry,
+      ),
+    );
+    expect([c.status, c.start.month]).toEqual(['COMPUTABLE', '2027-01']);
+    expect(c.yearParts).toEqual([
+      { year: 2027, through: '2027-12-31', share: '2/3', amount: eur('6000.00') },
+      { year: 2028, through: '2028-06-30', share: '1/3', amount: eur('3000.00') },
+    ]);
+    // Never a part in 2026 (the year of performance.from): nothing in 2026; the 2027 part from the owner's start (March).
+    expect(c.years.map((y) => y.year)).not.toContain(2026);
+    expect(c.owners.map((o) => o.firstMonth)).toEqual(['2027-03']);
+  });
+
+  it('no year end in the stretch (S on 1 January, or S in the year of the end): one part of that year, completed at E, from January', () => {
+    const c = item(
+      derive(
+        acc8({
+          ...transferDec([[A, '1/1']]),
+          capitalizedItems: [
+            capitalized(REPAIR, '2028-04-10', '16000.00', [[A, '1/1']], {
+              anschaffungsnaheAcquisitionId: W,
+              taxYear: 2028,
+              performance: period('2028-02-01', '2028-03-31'),
+              performanceProgress: progress([], { amountUsed: eur('16000.00') }),
+            }),
+          ],
+        }),
+        registry,
+      ),
+    );
+    expect([c.status, c.yearParts, c.start]).toEqual([
+      'COMPUTABLE',
+      undefined,
+      { date: '2028-03-31', dateSource: 'PERFORMANCE_UNTIL', method: 'START_OF_YEAR', month: '2028-01', firstYearMonths: 12 },
+    ]);
+  });
+
+  it('the point limit: parts 0 and 1 leave four points for the stretch; a fifth year end in it is listed as missing', () => {
+    const over = (years: number) =>
+      capitalized(REPAIR, `${2027 + years}-04-10`, '16000.00', [[A, '1/1']], {
+        anschaffungsnaheAcquisitionId: W,
+        taxYear: 2027 + years,
+        performance: period('2027-12-01', `${2027 + years}-03-31`),
+        performanceProgress: progress(
+          [
+            ['2027-12-31', '2000.00'],
+            ['2028-12-31', '5000.00'],
+            ['2029-12-31', '8000.00'],
+            ['2030-12-31', '11000.00'],
+          ],
+          { amountUsed: eur('16000.00') },
+        ),
+      });
+    const reasonOf = (years: number) =>
+      item(derive(acc8({ ...transferDec([[A, '1/1']]), to: 2033, capitalizedItems: [over(years)] }), registry)).reasons.find(
+        (r) => r.code === 'PERFORMANCE_SPANS_YEAR_END',
+      )?.details;
+    expect(reasonOf(4)).toBeUndefined();
+    expect(reasonOf(5)).toMatchObject({ missingYearEnds: ['2031-12-31'] });
+  });
+
+  it('recorded: the version stores S, E and the normalised amount used and re-derives the same entries; another point in the stretch changes the fingerprint from 2027', () => {
+    const input = acc8({ ...transferDec(), capitalizedItems: [example()] });
+    const derived = live(input, registry, 2029);
+    const stored = derived.inputs.components.find((x) => x.kind === 'CAPITALIZED_ITEM');
+    expect([stored?.start.dateSource, stored?.start.date, stored?.item?.performedFrom, stored?.item?.performedUntil, stored?.item?.amountUsed]).toEqual([
+      'PERFORMANCE_YEAR_END_PROGRESS',
+      '2027-12-31',
+      '2027-12-01',
+      '2028-03-31',
+      1600000n,
+    ]);
+    expect(stored?.item?.yearParts).toEqual([
+      { year: 2027, through: '2027-12-31', share: '3/8' },
+      { year: 2028, through: '2028-03-31', share: '5/8' },
+    ]);
+    expect(computeVersionEntries(truncateInputs(derived.inputs, 2029), registry, 2027, 2029)).toEqual(
+      derived.entries.filter((e) => e.year >= 2027 && e.year <= 2029),
+    );
+    const fp = (i: ScheduleInput, year: number) => inputFingerprint(live(i, registry, 2029).inputs, year, identity);
+    const other = acc8({
+      ...transferDec(),
+      capitalizedItems: [{ ...example(), performanceProgress: progress([['2027-12-31', '12000.00']], { amountUsed: eur('16000.00') }) }],
+    });
+    expect(fp(input, 2026)).toBe(fp(other, 2026));
+    expect(fp(input, 2027)).not.toBe(fp(other, 2027));
+  });
+});

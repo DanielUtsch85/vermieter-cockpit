@@ -87,8 +87,16 @@ describe('the list (rule 2, test 1)', () => {
 
   it('an empty Realm says so and offers „Erwerb anlegen“; a row links its Acquisition', async () => {
     await list(base, [() => json(200, page([]))]);
-    expect(screen.getByText('In diesem Bestand gibt es noch keinen Erwerb.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Erwerb anlegen' }).getAttribute('href')).toBe(`${base}/neu`);
+    // ui-guide.md §7.5 (VC-X-168): the link above the list and the one of the empty list.
+    const empty = screen.getByText('Noch kein Erwerb.').parentElement as HTMLElement;
+    expect(within(empty).getByRole('link', { name: 'Erwerb anlegen' }).getAttribute('href')).toBe(`${base}/neu`);
+    expect(screen.getAllByRole('link', { name: 'Erwerb anlegen' }).map((link) => link.getAttribute('href'))).toEqual([`${base}/neu`, `${base}/neu`]);
+    cleanup();
+    // An empty filter result is no create prompt (ui-guide.md §7.4, §7.5).
+    await list(`${base}?status=CANCELLED`, [() => json(200, page([]))]);
+    const filtered = screen.getByText('Kein Erwerb passt zu diesen Filtern.').parentElement as HTMLElement;
+    expect(within(filtered).queryByRole('link', { name: 'Erwerb anlegen' })).toBeNull();
+    expect(screen.queryByText('Noch kein Erwerb.')).toBeNull();
     cleanup();
     await list(base, [() => json(200, page([draft({ buyerPartyIds: [NORA, KAI] })]))]);
     expect(screen.getByRole('link', { name: 'Erwerb Testhaus Wohnung 1 vom 01.03.2026 öffnen' }).getAttribute('href')).toBe(`${base}/${draft().acquisitionId}`);
