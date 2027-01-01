@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { AREAS, MENU_AREAS, areaPath, newAcquisitionPath, newDepositPath, newLoanPath, newWegPath, type Area, type AreaId } from '../routing';
+import { AREAS, MENU_AREAS, areaPath, newAcquisitionPath, newDepositPath, newLoanPath, newPartyPath, newWegPath, type Area, type AreaId } from '../routing';
 import { Link } from './Link';
 import { secondaryButtonClass } from './states';
 
@@ -23,16 +23,16 @@ const areaOf = (id: AreaId): Area => {
 
 /**
  * The entries of „Neu“ (ui-guide.md §3.4; Entscheidung des Projektinhabers, 2027-01-01, point 1, VC-X-166), in the
- * decision's order, each linked to the create page that exists. Where a create needs a context, the entry links to
- * the place where it starts: „Person“ to „Darlehen anlegen“ (its „Person anlegen“) until the person page (VC-X-167),
- * „Wirtschaftsplan“ to the WEGs (a plan belongs to a membership of a WEG), „Ausgabe einordnen“ to „Steuern“ (an item is
+ * decision's order, each linked to the create page that exists; „Person anlegen“ links the person page's create
+ * (api/party.md §19.2 rule 4, VC-X-167). Where a create needs a context, the entry links to
+ * the place where it starts: „Wirtschaftsplan“ to the WEGs (a plan belongs to a membership of a WEG), „Ausgabe einordnen“ to „Steuern“ (an item is
  * classified in its tax-year view). An entry of an area that is not in the navigation is left out, never greyed out:
  * the same test as the menu (`MENU_AREAS`, ui-guide.md §3.1).
  */
 export function newMenuEntries(realmId: string, menuAreas: readonly Area[] = MENU_AREAS): readonly NewMenuEntry[] {
   const entries: readonly NewMenuEntry[] = [
     { text: 'Darlehen anlegen', area: areaOf('finanzierung'), href: newLoanPath(realmId) },
-    { text: 'Person anlegen (über Darlehen)', note: 'Bank, Verwalter, Darlehensnehmer', area: areaOf('finanzierung'), href: newLoanPath(realmId) },
+    { text: 'Person anlegen', note: 'Bank, Verwalter, Darlehensnehmer', area: areaOf('personen'), href: newPartyPath(realmId) },
     { text: 'Kaution anlegen', area: areaOf('kautionen'), href: newDepositPath(realmId) },
     { text: 'WEG anlegen', area: areaOf('weg'), href: newWegPath(realmId) },
     { text: 'Wirtschaftsplan anlegen (über WEG)', area: areaOf('weg'), href: areaPath(realmId, areaOf('weg')) },

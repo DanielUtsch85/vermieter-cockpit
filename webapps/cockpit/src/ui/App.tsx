@@ -88,6 +88,8 @@ export function App({
         loanId={route.loanId}
         loanTab={route.loanTab}
         newLoan={route.newLoan}
+        partyId={route.partyId}
+        newParty={route.newParty}
         depositId={route.depositId}
         newDeposit={route.newDeposit}
         wegId={route.wegId}

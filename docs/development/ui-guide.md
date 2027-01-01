@@ -57,14 +57,14 @@ Bei einem Widerspruch nicht stillschweigend ein UI-Verhalten erfinden: Fundstell
 | Mieter | Liste (`…/mieter`, Filter „Laufend · Beendet · Alle“ in der URL, Suche nur nach Name) und Detail (`…/mieter/<MRE-ID>`) mit Mietvertrag, Kontakt und Mietgeschichte, je Termin „Dokumente (PDF)“ anzeigen und herunterladen (api-design §37.12); aus MRE (api-design §37.10); „Vertrag ändern“ (Kündigung, Verlängerung, Miete oder Nebenkosten ab einem Monat) über das DE-Backend und die Aufgabe „Mietplan in MRE prüfen“ (api-design §37.13, §6.6b); Kontakt und Name ändern in MRE | P1 |
 | Objekte | Liste (`…/objekte`, Suche nach Name und Adresse, nicht in der URL) und Detail (`…/objekte/<MRE-ID>`) mit Art, Fläche, Miete laut MRE, Adresse, Belegung mit Links zu den Mietern und „im Cockpit verknüpft“; aus MRE, ohne Türcode und Telefon; bearbeiten (Art, Name, Beschreibung, Fläche, Adresse) über das DE-Backend; Verknüpfen unter Einrichtung → Objekte (api-design §37.10, §37.11) | P1 |
 | Finanzierung | Darlehen, Konditionen, Plan, Ist-Restschuld, Objektzuordnung | P1 |
+| Personen | Liste (`…/personen`, Filter Name, Art und Status in der URL, voreingestellt aktive) mit Art und Verwendung, Detail (`…/personen/<id>`), „Person anlegen“, „Umbenennen“ und „Ungültig setzen“ nur für eine nicht verwendete Person (api-design §19.2, VC-X-167; §6.14); direkt nach „Finanzierung“ (Entscheidung des Projektinhabers, 2027-01-01, Frage 5); Kontaktangaben und MRE-Referenzen nicht auf dieser Seite | P1 |
 | Kautionen | Erwartet/erhalten/gehalten/zurückgezahlt, Abschluss | P1 |
 | WEG | WEG, Mitgliedschaften, Wirtschaftsplan, Jahresabrechnung, Sonderumlagen | P1 |
-| Personen | Personen/Organisationen, Kontaktangaben, MRE-Referenzen | P1 |
 | Erwerbe | Erwerb, Nebenkosten, Zahlungslinks, Eigentümerverteilung | P1 |
 | Export | CSV des Kassenbuchs, JSON je Objekt | P1 (Entscheidung des Projektinhabers, 2026-11-06) |
 | Steuern | Steuerjahressicht pro Objekt und Eigentümer, Klassifikationen, 15 %-Prüfung (Phase 7) | P2, nach den P1-Bereichen; AfA (Phase 8, Routen vorhanden): Einordnung offen, Entscheidung des Projektinhabers |
 
-**Entscheidung (30.10.2026):** Version 1 umfasst genau die P0-Zeilen, Buchungen, Import und Mietabgleich, als durchgehender Ablauf gegen die echte API, dazu die Übersicht als Arbeitsnavigation. Die P1-Zeilen folgen danach in der Reihenfolge Finanzierung, Kautionen, WEG, Erwerbe, Personen, Objekte. Menüpunkte für P1 erscheinen erst, wenn ihr Bereich fertig ist.
+**Entscheidung (30.10.2026):** Version 1 umfasst genau die P0-Zeilen, Buchungen, Import und Mietabgleich, als durchgehender Ablauf gegen die echte API, dazu die Übersicht als Arbeitsnavigation. Die P1-Zeilen folgen danach in der Reihenfolge Finanzierung, Kautionen, WEG, Erwerbe, Personen, Objekte. Menüpunkte für P1 erscheinen erst, wenn ihr Bereich fertig ist. (Die Tabelle steht in der Reihenfolge des Menüs; „Personen“ steht dort direkt nach „Finanzierung“, Entscheidung des Projektinhabers, 2027-01-01.)
 
 Keine aktiven Menüpunkte für Investment (keine Routen). Die Steuerrouten von Phase 7 und die AfA-Routen von Phase 8 existieren, sind aber nicht Teil von Version 1; ob und wann AfA in die Oberfläche kommt, entscheidet der Projektinhaber (offen). Späteres Modul höchstens in der Produktplanung nennen, nicht mit einem scheinbar funktionierenden Leerformular veröffentlichen.
 
@@ -103,7 +103,7 @@ Grundlage:
 | Eintrag (Linktext) | Bereich | Ziel |
 |---|---|---|
 | Darlehen anlegen | Finanzierung | „Darlehen anlegen“ (`…/finanzierung/neu`) |
-| Person anlegen (über Darlehen) — Bank, Verwalter, Darlehensnehmer | Finanzierung | „Darlehen anlegen“ (`…/finanzierung/neu`) mit „Person anlegen“ im Dialog, bis zur Personenseite (VC-X-167) |
+| Person anlegen — Bank, Verwalter, Darlehensnehmer | Personen | „Person anlegen“ der Personenseite (`…/personen/neu`, §6.14; `api/party.md` §19.2 Regel 4, VC-X-167); bis dahin „Person anlegen (über Darlehen)“ |
 | Kaution anlegen | Kautionen | „Kaution anlegen“ (`…/kautionen/neu`) |
 | WEG anlegen | WEG | „WEG anlegen“ (`…/weg/neu`) |
 | Wirtschaftsplan anlegen (über WEG) | WEG | die Liste der WEGs (`…/weg`): ein Wirtschaftsplan gehört zu einer Mitgliedschaft einer WEG und entsteht dort mit „Wirtschaftsplan erfassen“ |
@@ -114,7 +114,7 @@ Darunter der Hinweis: „Mieter, Objekte und Wohnungen pflegen Sie in MRE.“
 
 Ein Eintrag erscheint nur, wenn sein Bereich in der Navigation steht (§3.1, dieselbe Prüfung wie das Menü); sonst fehlt er, er wird nie ausgegraut. Heute stehen alle fünf Bereiche der Einträge in der Navigation, also erscheinen alle sieben Einträge.
 
-**Texte entschieden (Entscheidung des Projektinhabers, 2027-01-01):** Die Linktexte „Darlehen anlegen“, „Kaution anlegen“, „WEG anlegen“ und „Erwerb anlegen“ sind die vorhandenen Aktionen der Bereiche, „Person anlegen (über Darlehen)“ ist der entschiedene Ankertext. „Wirtschaftsplan anlegen (über WEG)“: Go. Für die Einstufung: „Ausgabe einordnen (über Steuerjahr)“, passend zum Verb der Fläche („Neu einordnen“); „Einstufung anlegen“ entfällt. Der Zusatz „Bank, Verwalter, Darlehensnehmer“ unter „Person“ und die Angabe des Bereichs unter jedem Link („Finanzierung“, „Kautionen“, „WEG“, „Erwerbe“, „Steuern“, die Namen der Navigation): Go.
+**Texte entschieden (Entscheidung des Projektinhabers, 2027-01-01):** Die Linktexte „Darlehen anlegen“, „Kaution anlegen“, „WEG anlegen“ und „Erwerb anlegen“ sind die vorhandenen Aktionen der Bereiche, „Person anlegen (über Darlehen)“ war der entschiedene Ankertext bis zur Personenseite; seit VC-X-167 heißt der Eintrag „Person anlegen“ (Entscheidung des Projektinhabers, 2027-01-01, zu #770: „Person anlegen“; `api/party.md` §19.2 Regel 4). „Wirtschaftsplan anlegen (über WEG)“: Go. Für die Einstufung: „Ausgabe einordnen (über Steuerjahr)“, passend zum Verb der Fläche („Neu einordnen“); „Einstufung anlegen“ entfällt. Der Zusatz „Bank, Verwalter, Darlehensnehmer“ unter „Person“ und die Angabe des Bereichs unter jedem Link („Finanzierung“, „Kautionen“, „WEG“, „Erwerbe“, „Steuern“, die Namen der Navigation): Go.
 
 #### Decided under standing authorization (nach Vollmacht des Projektinhabers, AGENTS.md §33A, 2027-01-01)
 
@@ -419,7 +419,7 @@ Da ein passives DE-Objekt-GET fehlt, vollständige Objektliste und Rehydration a
 
 **Zu MRE:** Objekte, Mieter und Mietverhältnisse entstehen in MRE. Der Link „MicroRealEstate öffnen“ führt auf `/landlord` derselben Origin, die Vermieteroberfläche von MRE (VC-X-80), und öffnet in einem neuen Tab (`target="_blank"`, `rel="noopener noreferrer"`); das Cockpit bleibt im bisherigen Tab. Der Link gibt weder Token noch Bestand (Realm) weiter (#388, #390; Entscheidung des Projektinhabers, 2026-11-17).
 
-**Personen:** Listen/Detail vorhanden. PERSON und ORGANIZATION mit typabhängigen Formularen; partyType bleibt nach Erstellung fix. Deaktivieren ist kein Löschen; keine automatische Reaktivierung oder Namens-Deduplizierung.
+**Personen:** Listen/Detail vorhanden. PERSON und ORGANIZATION mit typabhängigen Formularen; partyType bleibt nach Erstellung fix. Deaktivieren ist kein Löschen; keine automatische Reaktivierung oder Namens-Deduplizierung. Die Seite „Personen“ ist in §6.14 beschrieben; eine verwendete Person wird nicht ungültig gesetzt (api-design §19.2).
 
 **Eigentum:** Stichtag und Gültigkeitszeitraum immer sichtbar. Historie und asOf-Abfrage nicht vermischen. close beendet, void korrigiert fehlerhafte Erfassung. Ein Eigentümerwechsel wird mit /property-references/{id}/ownership-changes atomar ausgeführt, nicht als lose Folge von Einzelaufrufen.
 
@@ -636,6 +636,37 @@ Ablehnungen nach dem Muster dieses Abschnitts (§7.4 bleibt):
   - (Laden der Angaben) „Angaben werden geladen …“
   - (Ungültig setzen, Rückfrage, unter T82) die Zeile „Grund: „{Grund}““
   - (Bildschirmleser, Problemliste des Formulars) „Probleme der Angabe“
+
+### 6.14 Personen (VC-X-167, api-design §19.2)
+
+**Wie gebaut (entschieden, Entscheidung des Projektinhabers, 2027-01-01, zu #770; Code unter Vollmacht):**
+
+- Menüpunkt „Personen“ direkt nach „Finanzierung“. Liste unter `…/personen` mit Name, „Art“ und „Verwendung“; Filter Name, Art und Status in der Adresse, voreingestellt aktive Personen. Eine inaktive Person trägt „ungültig“. Ein Lesen je Ansicht; die Verwendung kommt vom Backend (`uses`), das Cockpit zählt nichts.
+- „Verwendung“ nennt die vier Rollen in fester Reihenfolge, sonst „—“. Im Detail steht für eine Person, die nur an anderer Stelle verwendet wird (z. B. als Berater oder Käufer), „an anderer Stelle verwendet“.
+- „Person anlegen“ unter `…/personen/neu` mit dem Formular aus „Darlehen anlegen“ (Art und Name, Rückfrage), danach das Detail der neuen Person. „Person anlegen“ im Darlehensdialog bleibt; der Eintrag im Menü „Neu“ wechselt mit VC-X-166.
+- „Umbenennen“ im Detail: Name und die Namensfelder der Art (Vorname und Nachname oder Firmenname), auch für eine inaktive Person; gesendet werden nur geänderte Felder, mit Rückfrage „vorher → nachher“ und `If-Match`; ein `412` behält den Entwurf.
+- „Ungültig setzen“ nur für eine aktive Person, die nirgends verwendet wird, mit Pflichtgrund und Rückfrage. Nie „Löschen“.
+- Keine Mieter aus MRE auf dieser Seite; Kontaktangaben und MRE-Referenzen zeigt die Seite nicht.
+
+**Texte (Go des Projektinhabers, 2027-01-01, zu #770, Frage 6):**
+
+- „Art“, „Verwendung“
+- „Darlehensgeber“, „Darlehensnehmer“, „Verwalter“, „Eigentümer“ (die Rollen `LENDER`, `BORROWER`, `WEG_ADMINISTRATOR`, `OWNER`, in dieser Reihenfolge)
+- „ungültig“ (Kennzeichen einer inaktiven Person)
+- „an anderer Stelle verwendet“ (Detail, keine der vier Rollen, aber verwendet)
+- „Ungültig setzen“, „Umbenennen“, „Person anlegen“
+- „Mieter aus MRE erscheinen hier nicht; sie werden in MRE gepflegt.“ (Liste und „Person anlegen“)
+- (`409 PARTY_IN_USE`) „Nicht ungültig gesetzt: die Person wird noch verwendet. Die Sicht wurde neu geladen.“
+
+**Weitere Zeilen (Go des Projektinhabers, 2027-01-01; nach den Mustern dieser Anleitung):**
+
+- (Übersicht) „Personen und Organisationen mit Verwendung: anlegen, umbenennen, ungültig setzen“
+- (Filter) „Name“, „Art“ mit „Alle“, „Person“, „Organisation“; „Status“ mit „Aktiv“, „ungültig“, „Alle, auch ungültige“; „Filter anwenden“, „Filter zurücksetzen“
+- (Liste) „Personen werden geladen …“, „In diesem Bestand gibt es noch keine Person.“, „Keine Person passt zu diesen Filtern.“, der Link „Person {Name} öffnen“
+- (Anlegen ohne Rolle) Überschrift „Person anlegen“, Hinweis „Nur Art und Name.“, Rückfrage „Die Person wird als „Aktiv“ angelegt. Die Art lässt sich danach nicht ändern.“
+- (Detail) „Person wird geladen …“, „Zu den Personen“, „Diese Person gibt es in diesem Bestand nicht.“
+- (Umbenennen) „Name“, „Vorname“, „Nachname“, „Firmenname“; „Weiter“, „Abbrechen“; Rückfrage „Person jetzt umbenennen?“ mit je Feld „{Feld}: {vorher} → {nachher}“ („keine Angabe“ für ein leeres Feld), „Ja, umbenennen“, beim Senden „Wird umbenannt …“; „Nichts geändert.“; Ablehnung „Nicht umbenannt“; Prüfungen „Bitte den Namen angeben.“ und „Höchstens 200 Zeichen.“
+- (Ungültig setzen) Rückfrage „Person ungültig setzen?“ mit „Die Person wird nicht gelöscht; sie bleibt als „ungültig“ erhalten.“, „Grund“, „Ja, ungültig setzen“, beim Senden „Wird ungültig gesetzt …“; Ablehnung „Nicht ungültig gesetzt“
 
 ## 7. Client-Architektur und Authentifizierung
 

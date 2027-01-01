@@ -287,8 +287,15 @@ export class PostgresConstructionPeriodInterestRepository implements Constructio
     return this.change(id, mreRealmId, actor, expectedVersions, async (trx, current) => {
       if (current.status === 'VOID') throw new Rejected({ kind: 'RECORD_VOID' });
       if (step.advisorPartyId !== null) {
+        // FOR SHARE: a concurrent deactivate waits for this write or is waited for (api-design §19.2 rule 2); any status is allowed here.
         const party = UUID.test(step.advisorPartyId)
-          ? await trx.selectFrom('party').select('id').where('id', '=', step.advisorPartyId).where('mre_realm_id', '=', mreRealmId).executeTakeFirst()
+          ? await trx
+              .selectFrom('party')
+              .select('id')
+              .where('id', '=', step.advisorPartyId)
+              .where('mre_realm_id', '=', mreRealmId)
+              .forShare()
+              .executeTakeFirst()
           : undefined;
         if (party === undefined) throw new Rejected({ kind: 'PARTY_NOT_FOUND', partyId: step.advisorPartyId });
       }

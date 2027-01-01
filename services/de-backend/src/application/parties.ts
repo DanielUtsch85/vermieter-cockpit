@@ -8,6 +8,7 @@ import {
   type PartyPage,
   type PartyRepository,
   type PartyType,
+  type PartyWithUses,
   type TypeSpecificField,
 } from '../domains/party/index.js';
 import type { RealmPrincipal } from './access.js';
@@ -23,6 +24,15 @@ export class PartyNotFoundError extends Error {
 
   constructor(readonly partyId: string) {
     super(`Party ${partyId} not found`);
+  }
+}
+
+/** `deactivate` of an `ACTIVE` Party that a row of its Realm refers to (→ 409 `PARTY_IN_USE`, api-design §19.2 rule 2). */
+export class PartyInUseError extends Error {
+  override readonly name = 'PartyInUseError';
+
+  constructor(readonly partyId: string) {
+    super(`Party ${partyId} is in use`);
   }
 }
 
@@ -63,11 +73,12 @@ export function createParty(deps: { readonly repository: PartyRepository }): Cre
   };
 }
 
-export type GetParty = (input: { readonly principal: RealmPrincipal; readonly partyId: string }) => Promise<Party>;
+export type GetParty = (input: { readonly principal: RealmPrincipal; readonly partyId: string }) => Promise<PartyWithUses>;
 
+/** One Party with its `uses` (§19.2 rule 1). */
 export function getParty(deps: { readonly repository: PartyRepository }): GetParty {
   return async ({ principal, partyId }) => {
-    const party = await deps.repository.findById(partyId, principal.mreRealmId);
+    const party = await deps.repository.findWithUses(partyId, principal.mreRealmId);
     // Unknown and other-Realm Parties look the same, so existence does not leak.
     if (party === undefined) throw new PartyNotFoundError(partyId);
     return party;
@@ -125,6 +136,8 @@ export function deactivateParty(deps: { readonly repository: PartyRepository; re
         throw new PartyNotFoundError(partyId);
       case 'VERSION_CONFLICT':
         throw new VersionConflictError(outcome.expectedVersions, outcome.currentVersion);
+      case 'PARTY_IN_USE':
+        throw new PartyInUseError(partyId);
     }
   };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createFingerprint, type PartyRepository } from '../domains/party/index.js';
 import type { RealmPrincipal } from './access.js';
-import { PartyFieldNotAllowedError, PartyNotFoundError, amendParty, createParty, deactivateParty, getParty } from './parties.js';
+import { PartyFieldNotAllowedError, PartyInUseError, PartyNotFoundError, amendParty, createParty, deactivateParty, getParty } from './parties.js';
 import { IdempotencyKeyConflictError, VersionConflictError } from './errors.js';
 
 /** VC-2-01 use cases (api-design.md §19.1): Realm, actor, fingerprint, and each refusal as its error. */
@@ -12,6 +12,7 @@ const data = { displayName: 'X GmbH', firstName: null, lastName: null, legalName
 const repository = (overrides: Partial<PartyRepository>): PartyRepository => ({
   create: () => Promise.reject(new Error('unused')),
   findById: async () => undefined,
+  findWithUses: async () => undefined,
   list: () => Promise.reject(new Error('unused')),
   amend: () => Promise.reject(new Error('unused')),
   deactivate: () => Promise.reject(new Error('unused')),
@@ -47,5 +48,6 @@ describe('Party use cases', () => {
       deactivateParty({ repository: repository({ deactivate: async () => outcome }) })({ principal, partyId: 'p', reason: 'x' });
     await expect(deactivate({ kind: 'NOT_FOUND' })).rejects.toBeInstanceOf(PartyNotFoundError);
     await expect(deactivate({ kind: 'VERSION_CONFLICT', expectedVersions: [1], currentVersion: 2 })).rejects.toBeInstanceOf(VersionConflictError);
+    await expect(deactivate({ kind: 'PARTY_IN_USE' })).rejects.toMatchObject(new PartyInUseError('p'));
   });
 });

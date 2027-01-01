@@ -44,6 +44,7 @@
  *   /cockpit/r/<realmId>/finanzierung/<loanId>/plan          its tab „Plan“ (step F2)
  *   /cockpit/r/<realmId>/finanzierung/<loanId>/zahlungen     its tab „Zahlungen“ (`?jahr=`, step F2)
  *   /cockpit/r/<realmId>/finanzierung/<loanId>/bankbestaetigungen  its tab „Bankbestätigungen“ (step F2)
+ *   /cockpit/r/<realmId>/personen[/neu|/<partyId>]  „Personen“ (`?name=&partyType=&status=`), „Person anlegen“, one Party (§19.2)
  *
  * The list's filters and page are the search part of the area's URL (transactions/list-params.ts).
  * The paths under `…/mietabgleich`, the area's name until §37.10, are forwarded to `…/mieten` (`forwardedPath`).
@@ -54,7 +55,8 @@ import { guardedPageLoad } from './ui/forms/draft-guard';
 
 export const BASE_PATH = '/cockpit/';
 
-export type AreaId = 'uebersicht' | 'buchungen' | 'import' | 'mieten' | 'mieter' | 'objekte' | 'finanzierung' | 'kautionen' | 'weg' | 'erwerbe' | 'steuern';
+export type AreaId =
+  'uebersicht' | 'buchungen' | 'import' | 'mieten' | 'mieter' | 'objekte' | 'finanzierung' | 'personen' | 'kautionen' | 'weg' | 'erwerbe' | 'steuern';
 
 export interface Area {
   readonly id: AreaId;
@@ -104,6 +106,8 @@ export const AREAS: readonly Area[] = [
     segment: 'finanzierung',
     available: 'Darlehen anlegen und lesen, Konditionen erfassen, Zuordnung zu Objekten',
   },
+  // api-design §19.2 rule 3 (VC-X-167; Entscheidung des Projektinhabers, 2027-01-01, question 5): directly after „Finanzierung“.
+  { id: 'personen', label: 'Personen', segment: 'personen', available: 'Personen und Organisationen mit Verwendung: anlegen, umbenennen, ungültig setzen' },
   // VC-X-125 rule 1: after „Finanzierung“; in the menu since its second code PR, with the split editor (decided question 1).
   {
     id: 'kautionen',
@@ -188,8 +192,8 @@ const OLD_RENT_SEGMENT = 'mietabgleich';
 
 /** „Darlehen anlegen“: a literal segment, never a Loan id (ids are UUIDs). */
 const NEW_LOAN_SEGMENT = 'neu';
-/** „Kaution anlegen“: the same literal segment under „Kautionen“. */
-const NEW_DEPOSIT_SEGMENT = 'neu';
+/** „Kaution anlegen“ and „Person anlegen“: the same literal segment under „Kautionen“ and „Personen“. */
+const NEW_ENTRY_SEGMENT = 'neu';
 
 /**
  * The tabs of a WEG (VC-X-127 rule 1): „Mitgliedschaften“ (the WEG's own URL), „Wirtschaftsplan“ (code PR 1),
@@ -204,7 +208,7 @@ const hasEntries = (tab: WegTab): tab is WegEntryTab => tab === 'jahresabrechnun
 function wegRoute(realmId: string, area: Area, rest: readonly string[]): Route {
   const [id, tab, entry, ...extra] = rest;
   if (id === undefined || extra.length > 0) return { kind: 'notFound' };
-  if (id === NEW_DEPOSIT_SEGMENT) return tab === undefined ? { kind: 'area', realmId, area, newWeg: true } : { kind: 'notFound' };
+  if (id === NEW_ENTRY_SEGMENT) return tab === undefined ? { kind: 'area', realmId, area, newWeg: true } : { kind: 'notFound' };
   if (!RESOURCE_ID.test(id)) return { kind: 'notFound' };
   // `/weg/{wegId}` shows the default tab „Mitgliedschaften“ (rule 1).
   if (tab === undefined) return { kind: 'area', realmId, area, wegId: id.toLowerCase(), wegTab: 'mitgliedschaften' };
@@ -280,6 +284,10 @@ export type Route =
       readonly loanTab?: LoanTab;
       /** „Darlehen anlegen“ of the Finanzierung area. */
       readonly newLoan?: true;
+      /** One Party of the area „Personen“ (`…/personen/<partyId>`, §19.2 rule 3). */
+      readonly partyId?: string;
+      /** „Person anlegen“ of the area „Personen“. */
+      readonly newParty?: true;
       /** A security deposit of the area „Kautionen“. */
       readonly depositId?: string;
       /** „Kaution anlegen“ of the area „Kautionen“. */
@@ -336,11 +344,13 @@ export function parseRoute(pathname: string): Route {
     return { kind: 'area', realmId, area, rentMonth };
   }
   if (area.id === 'finanzierung') return loanRoute(realmId, area, rest);
-  if (area.id === 'kautionen') {
+  if (area.id === 'personen' || area.id === 'kautionen') {
+    // `…/neu` or one entry (a UUID), nothing deeper: „Person anlegen“ or a Party (§19.2), „Kaution anlegen“ or a deposit.
     const [id, ...extra] = rest;
-    if (id === undefined || extra.length > 0) return { kind: 'notFound' };
-    if (id === NEW_DEPOSIT_SEGMENT) return { kind: 'area', realmId, area, newDeposit: true };
-    return RESOURCE_ID.test(id) ? { kind: 'area', realmId, area, depositId: id.toLowerCase() } : { kind: 'notFound' };
+    if (id === undefined || extra.length > 0 || (id !== NEW_ENTRY_SEGMENT && !RESOURCE_ID.test(id))) return { kind: 'notFound' };
+    const personen = area.id === 'personen';
+    if (id === NEW_ENTRY_SEGMENT) return { kind: 'area', realmId, area, ...(personen ? { newParty: true } : { newDeposit: true }) };
+    return { kind: 'area', realmId, area, ...(personen ? { partyId: id.toLowerCase() } : { depositId: id.toLowerCase() }) };
   }
   if (area.id === 'weg') return wegRoute(realmId, area, rest);
   if (area.id === 'erwerbe') return acquisitionRoute(realmId, area, rest);
@@ -422,6 +432,10 @@ export function newLoanPath(realmId: string): string {
   return `${BASE_PATH}r/${encodeURIComponent(realmId)}/finanzierung/${NEW_LOAN_SEGMENT}`;
 }
 
+/** One Party of the area „Personen“ (api-design §19.2 rule 3, VC-X-167), and its „Person anlegen“. */
+export const partyPath = (realmId: string, partyId: string): string => `${BASE_PATH}r/${encodeURIComponent(realmId)}/personen/${encodeURIComponent(partyId)}`;
+export const newPartyPath = (realmId: string): string => `${BASE_PATH}r/${encodeURIComponent(realmId)}/personen/${NEW_ENTRY_SEGMENT}`;
+
 /** One security deposit of the Realm (VC-X-125). */
 export function depositPath(realmId: string, depositId: string): string {
   return `${BASE_PATH}r/${encodeURIComponent(realmId)}/kautionen/${encodeURIComponent(depositId)}`;
@@ -429,7 +443,7 @@ export function depositPath(realmId: string, depositId: string): string {
 
 /** „Kaution anlegen“ (VC-X-125 rule 4), with the Tenant preselected where given (edge case 5). */
 export function newDepositPath(realmId: string, mreTenantId?: string): string {
-  const base = `${BASE_PATH}r/${encodeURIComponent(realmId)}/kautionen/${NEW_DEPOSIT_SEGMENT}`;
+  const base = `${BASE_PATH}r/${encodeURIComponent(realmId)}/kautionen/${NEW_ENTRY_SEGMENT}`;
   return mreTenantId === undefined ? base : `${base}?mieter=${encodeURIComponent(mreTenantId)}`;
 }
 
@@ -446,7 +460,7 @@ export function wegEntryPath(realmId: string, wegId: string, tab: WegEntryTab, e
 
 /** „WEG anlegen“ (VC-X-127 rule 2). */
 export function newWegPath(realmId: string): string {
-  return `${BASE_PATH}r/${encodeURIComponent(realmId)}/weg/${NEW_DEPOSIT_SEGMENT}`;
+  return `${BASE_PATH}r/${encodeURIComponent(realmId)}/weg/${NEW_ENTRY_SEGMENT}`;
 }
 
 /** One Acquisition of the Realm (VC-X-128 rule 1); „Überblick“ is its own path. */

@@ -5,12 +5,14 @@
 export {
   ORGANIZATION_FIELDS,
   PARTY_FIELDS,
+  PARTY_ROLES,
   PARTY_STATUSES,
   PARTY_TYPES,
   PERSON_FIELDS,
   createFingerprint,
   fieldsNotAllowed,
   planAmend,
+  partyUses,
   planDeactivate,
 } from './party.js';
 export type {
@@ -28,8 +30,11 @@ export type {
   PartyId,
   PartyPage,
   PartyRepository,
+  PartyRole,
   PartyStatus,
   PartyType,
+  PartyUses,
+  PartyWithUses,
   TypeSpecificField,
 } from './party.js';
 export { EXTERNAL_ENTITY_TYPES, EXTERNAL_REFERENCE_STATUSES, EXTERNAL_SYSTEMS, MRE_EXTERNAL_ID, planClaim, planEnd } from './external-reference.js';

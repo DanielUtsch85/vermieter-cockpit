@@ -236,7 +236,9 @@ describe.skipIf(databaseUrl === undefined)('the data export of the spec example 
     // Every element deep-equal to the single-read route's body.
     expect(doc['propertyReference']).toEqual(await (await get(`/property-references/${P}`)).json());
     expect(doc['ownerships']).toEqual(((await (await get(`/property-references/${P}/ownerships`)).json()) as { items: unknown }).items);
-    expect(doc['parties']).toEqual([await (await get(`/parties/${OWNER}`)).json()]);
+    // The single read carries the derived `uses` (api-design §19.2 rule 1); the export does not.
+    expect(doc['parties']).toEqual([{ ...((await (await get(`/parties/${OWNER}`)).json()) as Record<string, unknown>), uses: undefined }]);
+    expect((doc['parties'] as Record<string, unknown>[])[0]).not.toHaveProperty('uses');
     const q = (await (await get(`/property-references/${Q}/export.json`)).json()) as Record<string, unknown>;
     expect(q['securityDepositsNotAttributed']).toEqual([{ securityDepositId: DEPOSIT, reason: 'SEVERAL_PROPERTY_REFERENCES', candidates: [P, Q] }]);
     expect(q['securityDeposits']).toEqual([]);

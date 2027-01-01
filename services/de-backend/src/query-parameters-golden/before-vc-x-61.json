@@ -45,13 +45,13 @@
     "status": 200,
     "contentType": "application/json; charset=utf-8",
     "disposition": null,
-    "text": "{\"items\":[{\"partyId\":\"O2\",\"mreRealmId\":\"64b0c0ffee0000000000000a\",\"partyType\":\"PERSON\",\"displayName\":\"Eigentümer Zwei\",\"firstName\":null,\"lastName\":null,\"email\":null,\"phone\":null,\"status\":\"ACTIVE\",\"deactivatedAt\":null,\"deactivationReason\":null,\"createdAt\":\"<instant>\",\"version\":1}],\"page\":1,\"pageSize\":1,\"total\":1}"
+    "text": "{\"items\":[{\"partyId\":\"O2\",\"mreRealmId\":\"64b0c0ffee0000000000000a\",\"partyType\":\"PERSON\",\"displayName\":\"Eigentümer Zwei\",\"firstName\":null,\"lastName\":null,\"email\":null,\"phone\":null,\"status\":\"ACTIVE\",\"deactivatedAt\":null,\"deactivationReason\":null,\"createdAt\":\"<instant>\",\"version\":1,\"uses\":{\"roles\":[\"BORROWER\",\"OWNER\"],\"inUse\":true}}],\"page\":1,\"pageSize\":1,\"total\":1}"
   },
   "/parties?name=Bank": {
     "status": 200,
     "contentType": "application/json; charset=utf-8",
     "disposition": null,
-    "text": "{\"items\":[{\"partyId\":\"BANK\",\"mreRealmId\":\"64b0c0ffee0000000000000a\",\"partyType\":\"ORGANIZATION\",\"displayName\":\"Bank Beispiel\",\"legalName\":null,\"registrationNumber\":null,\"email\":null,\"phone\":null,\"status\":\"ACTIVE\",\"deactivatedAt\":null,\"deactivationReason\":null,\"createdAt\":\"<instant>\",\"version\":1}],\"page\":1,\"pageSize\":50,\"total\":1}"
+    "text": "{\"items\":[{\"partyId\":\"BANK\",\"mreRealmId\":\"64b0c0ffee0000000000000a\",\"partyType\":\"ORGANIZATION\",\"displayName\":\"Bank Beispiel\",\"legalName\":null,\"registrationNumber\":null,\"email\":null,\"phone\":null,\"status\":\"ACTIVE\",\"deactivatedAt\":null,\"deactivationReason\":null,\"createdAt\":\"<instant>\",\"version\":1,\"uses\":{\"roles\":[\"LENDER\",\"WEG_ADMINISTRATOR\"],\"inUse\":true}}],\"page\":1,\"pageSize\":50,\"total\":1}"
   },
   "/property-references?externalReferenceState=ACTIVE&pageSize=1": {
     "status": 200,

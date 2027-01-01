@@ -24,9 +24,9 @@ export { depreciationSnapshot, readAsset } from './depreciation-asset-reads.js';
 /**
  * PostgreSQL implementation of the DepreciationAsset port (api-design.md §59, §59B, migrations 0049, 0051). Every command
  * is one READ COMMITTED transaction in the lock order of every writer of a PropertyReference (§26.1, §28.1): the key, the
- * PropertyReference (no-op write), the advisors (no lock), the entries' Acquisitions `FOR SHARE` in id order, a
- * separate asset's new items (read and derived through Taxation's derivation, no lock), the asset (`FOR UPDATE`, or the
- * `ACTIVE` building on create). An amend writes its entries and its items as a difference. The reads run in one
+ * PropertyReference (no-op write), the advisors (`FOR SHARE` in id order, api-design §19.2), the entries' Acquisitions
+ * `FOR SHARE` in id order, a separate asset's new items (read and derived through Taxation's derivation, no lock), the
+ * asset (`FOR UPDATE`, or the `ACTIVE` building on create). An amend writes its entries and its items as a difference. The reads run in one
  * `REPEATABLE READ READ ONLY` snapshot. Nothing outside the three tables and the AuditRecords is written (P8-D14).
  *
  * One class for the one port, delegating along its cuts: the commands in `depreciation-asset-store.ts`; a separate

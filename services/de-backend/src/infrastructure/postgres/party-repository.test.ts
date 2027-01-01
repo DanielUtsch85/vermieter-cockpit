@@ -1,14 +1,18 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { NewLoan } from '../../domains/financing/index.js';
 import { createFingerprint, type NewParty } from '../../domains/party/index.js';
+import { Money, type BusinessDate } from '../../shared/index.js';
 import { createDatabase } from './database.js';
+import { PostgresLoanRepository } from './loan-repository.js';
 import { migrateToLatest } from './migrate.js';
 import { PostgresPartyRepository } from './party-repository.js';
 import { testSchemaName } from './test-schema.test-support.js';
 
 /**
  * VC-2-01 persistence (api-design.md §19.1): Parties with AuditRecords, Idempotency-Key replay and conflict, Realm
- * scope, amend and deactivate with If-Match and no-ops, the literal name filter, and the schema's own type rules.
+ * scope, amend and deactivate with If-Match and no-ops, the literal name filter, and the schema's own type rules. VC-X-167
+ * (§19.2 rule 2, test 8): deactivate against a writer adding a Loan with the Party, on two connections in both orders.
  */
 const databaseUrl = process.env['DE_TEST_DATABASE_URL'];
 
@@ -50,6 +54,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresPartyRepository', () => {
   const schema = testSchemaName('party_test');
   let pool: pg.Pool;
   let repository: PostgresPartyRepository;
+  let loans: PostgresLoanRepository;
 
   beforeAll(async () => {
     const admin = new pg.Client({ connectionString: databaseUrl });
@@ -59,6 +64,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresPartyRepository', () => {
     pool = new pg.Pool({ connectionString: databaseUrl, options: `-c search_path=${schema} -c application_name=${schema}`, max: 10 });
     await migrateToLatest(pool, { migrationTableSchema: schema });
     repository = new PostgresPartyRepository(createDatabase(pool));
+    loans = new PostgresLoanRepository(createDatabase(pool));
   });
 
   afterAll(async () => {
@@ -229,5 +235,83 @@ describe.skipIf(databaseUrl === undefined)('PostgresPartyRepository', () => {
     await expect(
       pool.query(`INSERT INTO party (mre_realm_id, party_type, display_name, status, created_by) VALUES ($1, 'COMPANY', 'X', 'ACTIVE', 'x')`, [REALM]),
     ).rejects.toThrow(/party_party_type_check/);
+  });
+
+  describe('§19.2 rule 2 under concurrency (test 8): deactivate and a writer adding a Loan with the Party, READ COMMITTED', () => {
+    const newLoan = (lender: string, borrower: string): NewLoan => ({
+      mreRealmId: REALM,
+      lenderPartyId: lender,
+      borrowerPartyIds: [borrower],
+      principalOriginal: Money.of('100000.00', 'EUR'),
+      startDate: '2026-03-01' as BusinessDate,
+      disbursementDate: null,
+      maturityDate: null,
+      contractNumber: null,
+      acquisitionId: null,
+      sourceReferences: [],
+      notes: null,
+    });
+    /** Sessions of this file waiting for a lock in a statement matching `like`. */
+    const waiting = async (like: string) =>
+      Number(
+        (
+          await pool.query(
+            `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
+               AND application_name = current_setting('application_name') AND query LIKE $1`,
+            [like],
+          )
+        ).rows[0].count,
+      );
+    /**
+     * A third connection holds the Party `FOR UPDATE`, so both start and queue on its row in the order given; then it
+     * lets go. Each answer is then what its place in the queue decides.
+     */
+    async function race(first: 'deactivate' | 'loan') {
+      const bank = await created(organization({ displayName: `Bank ${first}` }));
+      const borrower = await created(person({ displayName: `Borrower ${first}` }));
+      const holder = await pool.connect();
+      try {
+        await holder.query('BEGIN');
+        await holder.query(`SELECT 1 FROM party WHERE id = $1 FOR UPDATE`, [bank.id]);
+        const deactivate = () => repository.deactivate(bank.id, REALM, 'Dublette', new Date('2026-06-01T00:00:00Z'), actor);
+        const loan = () => loans.create(newLoan(bank.id, borrower.id), actor);
+        let deactivated: ReturnType<typeof deactivate>;
+        let lent: ReturnType<typeof loan>;
+        if (first === 'deactivate') {
+          deactivated = deactivate();
+          await waitUntil(async () => (await waiting('%from "party"%for update%')) === 1);
+          lent = loan();
+          await waitUntil(async () => (await waiting('%from "party"%for share%')) === 1);
+        } else {
+          lent = loan();
+          await waitUntil(async () => (await waiting('%from "party"%for share%')) === 1);
+          deactivated = deactivate();
+          await waitUntil(async () => (await waiting('%from "party"%for update%')) === 1);
+        }
+        await holder.query('COMMIT');
+        const outcomes = { deactivate: await deactivated, loan: await lent };
+        const party = await repository.findWithUses(bank.id, REALM);
+        const loansOfBank = Number((await pool.query(`SELECT count(*) FROM loan WHERE lender_party_id = $1`, [bank.id])).rows[0].count);
+        return { outcomes, party, loansOfBank };
+      } finally {
+        holder.release();
+      }
+    }
+
+    it('deactivate first: it commits, then the writer sees the Party INACTIVE and refuses it', async () => {
+      const { outcomes, party, loansOfBank } = await race('deactivate');
+      expect(outcomes.deactivate).toMatchObject({ kind: 'DEACTIVATED', changed: true });
+      expect(outcomes.loan).toEqual({ kind: 'PARTY_INACTIVE', partyId: party?.id });
+      expect(party).toMatchObject({ status: 'INACTIVE', uses: { roles: [], inUse: false } });
+      expect(loansOfBank).toBe(0);
+    });
+
+    it('the writer first: its Loan commits, then deactivate sees it under the lock and answers PARTY_IN_USE', async () => {
+      const { outcomes, party, loansOfBank } = await race('loan');
+      expect(outcomes.loan).toMatchObject({ kind: 'CREATED' });
+      expect(outcomes.deactivate).toEqual({ kind: 'PARTY_IN_USE' });
+      expect(party).toMatchObject({ status: 'ACTIVE', version: 1, uses: { roles: ['LENDER'], inUse: true } });
+      expect(loansOfBank).toBe(1);
+    });
   });
 });

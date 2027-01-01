@@ -5,7 +5,7 @@ Part of the API design, split out of [`api-design.md`](../api-design.md) (Etappe
 | Section | Title |
 |---|---|
 | [§19](#19-party-api) | Party API |
-| [§19.2](#192-the-person-page-which-party-is-used-where-vc-x-167-decided-no-migration-unless-the-plan-test-needs-an-index) | The person page: which Party is used where (VC-X-167) |
+| [§19.2](#192-the-person-page-which-party-is-used-where-vc-x-167-implemented-migration-0099) | The person page: which Party is used where (VC-X-167) |
 | [§20](#20-party-external-references-vc-2-02) | Party External References (VC-2-02) |
 
 ---
@@ -80,9 +80,9 @@ Avoid generic deletion where historical relationships exist.
   - `externalSystem` / `externalId`: the Party holding an active external reference (§20.1, VC-2-02).
 - `page` from 1, `pageSize` 1–200 (default 50); unknown parameters are `400`.
 
-## 19.2 The person page: which Party is used where (VC-X-167, decided: no migration unless the plan test needs an index)
+## 19.2 The person page: which Party is used where (VC-X-167, implemented: migration 0099)
 
-**Status:** decided (Entscheidung des Projektinhabers, 2027-01-01, below: questions 1 and 3–6 as proposed, question 2 as the alternative). Written on the owner's decision of 2027-01-01, point 2. The cockpit's menu „Neu“ links „Person anlegen (über Darlehen)“ until this page exists (VC-X-166, `ui-guide.md` §3.4). The code PR follows under standing authorization („Start-Go für den Code-PR nach Vollmacht (keine Beträge)“).
+**Status:** implemented (VC-X-167, under standing authorization: „Start-Go für den Code-PR nach Vollmacht (keine Beträge)“; "As implemented" at the end of this section). Decided by the Entscheidung des Projektinhabers, 2027-01-01 (below: questions 1 and 3–6 as proposed, question 2 as the alternative), written on the owner's decision of 2027-01-01, point 2. The cockpit's menu „Neu“ links „Person anlegen“ to this page (rule 4, with VC-X-166, `ui-guide.md` §3.4). The further texts of the page and the PR's open points: decided on the code PR ("Decided on the code PR" at the end of this section).
 
 **What it amends.**
 - §19.1: the Party's list and single read get one more field, `uses` (rule 1).
@@ -228,7 +228,40 @@ None. Indexes on the referencing columns are added only where the plan test of i
 5. As proposed: „Personen“ directly after „Finanzierung“.
 6. The texts of rule 3, edge case 1 and rule 2, with „Person anlegen“, as quoted. Their lines in `ui-guide.md` come with the code PR.
 
+### As implemented (VC-X-167)
+
+1. **`uses`** (rule 1): `GET /parties` items and `GET /parties/{partyId}` carry `uses: { roles, inUse }`, computed in the read's statement by one `EXISTS` per reference (`infrastructure/postgres/party-uses.ts`, `PARTY_REFERENCES`: 18 references, the 17 foreign keys to `party` and the borrower array `loan.borrower_party_ids`, which has no foreign key). Each `EXISTS` is bound to the Party's Realm as well as its id. `OWNER` counts only `VALID` Ownerships; `inUse` counts every row of any status. A test compares `PARTY_REFERENCES` with the catalog's foreign keys to `party`, so a new reference without an entry turns it red. The `deactivate`, `create` and `amend` answers and the JSON export (§58S) carry the Party without `uses`, as before.
+2. **`409 PARTY_IN_USE`** (rule 2): `deactivate` runs the same `inUse` expression after the Party's row lock (`FOR UPDATE`), the no-op and `If-Match`; a refusal writes nothing (no version, no AuditRecord). Body `{ "error": { "code": "CONFLICT", "message": "The Party is in use and is not deactivated.", "details": { "reason": "PARTY_IN_USE", "partyId": "…" } } }`.
+3. **Writers** (rule 2, "Under the lock"). The check is sound for every reference with a foreign key without any further read: the foreign-key check of an insert takes `FOR KEY SHARE` on the Party's row, which conflicts with `deactivate`'s `FOR UPDATE`, so either the insert commits first and the check sees it, or it waits and finds the Party already changed. The borrower array has no foreign key; trigger `loan_parties` (0024) reads the Party `FOR SHARE`. The writers, one by one:
+   - already read the Party `FOR SHARE` and refuse an `INACTIVE` one: Loan (lender and borrowers, repository and trigger), WEG administrator, Ownership create, Ownership change, Acquisition buyers;
+   - already lock the Party `FOR UPDATE`: external reference claim (refuses `INACTIVE`), audit retention hold (no refusal: a hold is not a role);
+   - read the Party without a lock, now `FOR SHARE`, no answer changed: acquisition cost counterparty, the advisor of the land/building allocation, the tax classification (`ADVISOR_CONFIRM`), the acquisition cost classification, the construction period interest and the tax statement confirmation, and the AfA records' advisors (`depreciation-asset-store.ts`);
+   - do not read the Party at all: Acquisition sellers (`acquisition_party`, inserted with the buyers), `align-ownerships` (Ownerships for the Acquisition's buyers) and the derived AfA owner tables (`depreciation_schedule_version_part`, `depreciation_asset_useful_life_release_value`); their foreign-key check serialises them as above.
+   - **Not refused (decided on the code PR, item 2: stays so):** an `INACTIVE` Party can still be named as seller, counterparty, advisor or hold party, and `align-ownerships` creates Ownerships for an `INACTIVE` buyer. §27.3 and §58T allow any status there; a refusal would change those answers. Rule 2 holds regardless: an `ACTIVE` Party in use is never deactivated, and a reference added to an `INACTIVE` Party does not make an inactive Party active.
+4. **Migration 0099** (`0099_party_reference_indexes`): the plan test showed a sequential scan for each reference without an index. Partial indexes `WHERE <column> IS NOT NULL` on the eleven nullable columns (the counterparty, the eight advisors, the two AfA owner columns), and a plain index on `audit_retention_hold.party_id` (its earlier index covered open holds only). Indexes only; `down` drops them.
+5. **Cockpit** (rule 3; `ui-guide.md` §6.14): the area „Personen“ at `…/personen` directly after „Finanzierung“, one Party at `…/personen/<id>`, „Person anlegen“ at `…/personen/neu` with `PartyCreatePanel` of the loan dialog (without a role). The list reads `name`, `partyType` and `status` from the URL (`status` default `ACTIVE`; „Alle, auch ungültige“ asks without `status`). „Umbenennen“ sends only the changed fields of `displayName` and the type's name fields, with `If-Match`; a `412` keeps the draft. „Ungültig setzen“ is offered only for an `ACTIVE` Party with `inUse` `false`; a `409 PARTY_IN_USE` shows the decided text and reads the Party again. The menu „Neu“ is unchanged (rule 4 follows with VC-X-166).
+6. **Tests:**
+   - `party-uses.test.ts` covers tests 1, 2, 4, 5 and 7 and edge case 3;
+   - `party-uses-plan.test.ts` covers test 6, with every `EXISTS` of the list and the check as index scans at 200 Parties and sequential scans off, a counter-check without one index, and 0099's down and up;
+   - `party-repository.test.ts` covers test 8, on two connections under READ COMMITTED, in both orders;
+   - `api/parties.test.ts` covers the answers;
+   - `personen.test.tsx` and `parties.test.ts` cover test 9.
+   Existing tests that deactivated a Party in use now set it `INACTIVE` past the API, as a Party deactivated before VC-X-167. Goldens (test 3): `query-parameters-golden/before-vc-x-61.json` was written again and only its two `/parties` answers taken over, which differ only by `uses`; `express-behaviour-unchanged`, `error-answers-unchanged`, `body-fields-unchanged`, `audit-history-unchanged` and `export-golden` pass unchanged (the export carries no `uses`; its element check compares without it).
+
 ---
+
+### Decided on the code PR (Entscheidung des Projektinhabers, 2027-01-01)
+
+On #774's open points (the owner's message was headed „2027-01-02“; the date in Europe/Berlin was 2027-01-01):
+
+> „1. #774, Texte ui-guide §6.14: alle Zeilen Go wie aufgeführt; den Vermerk „nicht Teil der Entscheidung; zur Bestätigung“ durch „Go des Projektinhabers, 2027-01-02“ ersetzen.
+> 2. #774, drei Vorschläge: bestätigt. Eine ungültige Person bleibt als Verkäufer, Gegenpartei, Berater und bei Aufbewahrungssperre eintragbar; jede Verwendung zählt dauerhaft, auch eine beendete; der Satz „Weitere Angaben folgen mit dem Bereich „Personen““ entfällt im Folge-PR ersatzlos, ohne neuen Text.
+>    #774 mergen nach „Gut zum Merge“.“
+
+1. The further texts of `ui-guide.md` §6.14: Go as listed; the note there reads „Go des Projektinhabers, 2027-01-01“ (the actual date).
+2. An `INACTIVE` Party stays nameable as Acquisition seller, acquisition-cost counterparty, advisor and audit-hold party (§27.3, §58T unchanged); rule 2 holds regardless.
+3. Every reference of any status counts for good, an ended one too (question 3 as decided): a Party once used is never set inactive.
+4. The sentence „Weitere Angaben folgen mit dem Bereich „Personen““ of `PartyCreatePanel` is removed in a follow-up PR, with no new text.
 
 # 20. Party External References (VC-2-02)
 

@@ -15,7 +15,8 @@ import { useDraftOf } from '../forms/draft-guard';
  * field „Name“ (zu #413: „1 einzelnes Feld Name“; api-design.md §19.1; party-draft.ts), checks what it can know, asks before it sends (ConfirmStep) and sends with the
  * `Idempotency-Key` of the intent (`useIntentCommand`, as the forms of F1). The server's field errors are bound to the
  * inputs. It is no `<form>`: it sits inside the Loan's form, so Enter in one of its inputs checks this part and never
- * submits the Loan.
+ * submits the Loan. The page „Personen“ uses the same part without a role (api-design §19.2 rule 3, VC-X-167: „Person
+ * anlegen“ with the same form and fields); the new Party is then not chosen anywhere.
  */
 
 export type PartyRole = 'Kreditgeber' | 'Darlehensnehmer' | 'Käufer';
@@ -44,8 +45,8 @@ const SERVER_FIELDS: Readonly<Record<string, Control>> = {
 export function PartyCreatePanel(props: {
   /** Unique on the page: the ids of the inputs start with it. */
   readonly id: string;
-  /** The picker that opened the part; the new Party is chosen there. */
-  readonly role: PartyRole;
+  /** The picker that opened the part; the new Party is chosen there. None on the page „Personen“. */
+  readonly role?: PartyRole;
   readonly create: (body: CreatePartyInputDto, key: string) => Promise<PartyDto>;
   readonly newKey: () => string;
   readonly onCreated: (party: PartyDto) => void;
@@ -84,10 +85,12 @@ export function PartyCreatePanel(props: {
   return (
     <section aria-labelledby={`${props.id}-titel`} className="flex min-w-0 flex-col gap-3 rounded-card border border-border p-4" onKeyDown={onKeyDown}>
       <h3 id={`${props.id}-titel`} ref={heading} tabIndex={-1} className="font-semibold">
-        {`Person anlegen (${props.role})`}
+        {props.role === undefined ? 'Person anlegen' : `Person anlegen (${props.role})`}
       </h3>
       <p className="text-label text-muted">
-        {`Nur Art und Name. Die neue Person wird danach als ${props.role} gewählt. Weitere Angaben folgen mit dem Bereich „Personen“.`}
+        {props.role === undefined
+          ? 'Nur Art und Name.'
+          : `Nur Art und Name. Die neue Person wird danach als ${props.role} gewählt. Weitere Angaben folgen mit dem Bereich „Personen“.`}
       </p>
       {command.refusal !== undefined && (
         <CommandRefusal
@@ -152,7 +155,11 @@ export function PartyCreatePanel(props: {
             <li>{`Art: ${PARTY_TYPE_TEXT[body.partyType]}`}</li>
             <li>{`Name: ${body.displayName}`}</li>
           </ul>
-          <p className="mt-2">{`Die Person wird als „Aktiv“ angelegt und als ${props.role} gewählt. Die Art lässt sich danach nicht ändern.`}</p>
+          <p className="mt-2">
+            {props.role === undefined
+              ? 'Die Person wird als „Aktiv“ angelegt. Die Art lässt sich danach nicht ändern.'
+              : `Die Person wird als „Aktiv“ angelegt und als ${props.role} gewählt. Die Art lässt sich danach nicht ändern.`}
+          </p>
         </ConfirmStep>
       ) : (
         <div className="flex flex-wrap gap-4">

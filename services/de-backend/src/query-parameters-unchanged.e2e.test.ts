@@ -51,6 +51,9 @@ import { rerecordVcX117, RERECORD_VC_X117, withoutMark } from './vc-x-117-golden
  * (api-design.md §90A, decided question 7) wrote again only the 1 entry whose field code moved from `INVALID_FORMAT` to
  * `INVALID_ENUM` (`/transactions?status=NOPE`; `VC_X117_RERECORD=1`, then Prettier): it carries `vcX117Before`, the hash
  * of its earlier record, and differs from it in nothing but the code (`vc-x-117-goldens.test.ts`).
+ * VC-X-167 (api/party.md §19.2 rule 1) added `uses` to the Party reads: the record was written again and only its two
+ * `/parties` answers were taken over; they differ only by `,"uses":{…}` after each item's `version` (2 items; every
+ * other answer kept as recorded).
  */
 const golden = join(dirname(fileURLToPath(import.meta.url)), 'query-parameters-golden', 'before-vc-x-61.json');
 const RECORD = process.env['VC_X61_RECORD_BEFORE'] === '1';

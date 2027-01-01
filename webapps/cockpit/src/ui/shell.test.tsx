@@ -30,7 +30,7 @@ describe('app shell (ui-guide.md §3.2)', () => {
   const transactions = AREAS[1];
   if (overview === undefined || transactions === undefined) throw new Error('areas missing');
 
-  it('shows the navigation (version 1, Finanzierung, #409, Kautionen, VC-X-125, WEG, VC-X-127, and Erwerbe, VC-X-128) with Realm links, the Realm and the session', () => {
+  it('shows the navigation (version 1, Finanzierung, #409, Personen, VC-X-167, Kautionen, VC-X-125, WEG, VC-X-127, and Erwerbe, VC-X-128) with Realm links, the Realm and the session', () => {
     const html = render(
       <AppShell realmId={REALM} realmName="Bestand Nord" area={transactions} email="admin1@example.com" access={null}>
         <p>Inhalt</p>
@@ -56,8 +56,12 @@ describe('app shell (ui-guide.md §3.2)', () => {
     // VC-X-131 rule 1: „Steuern“ has its menu entry since code PR 3, after „Erwerbe“.
     expect(html).toContain(`href="/cockpit/r/${REALM}/steuern"`);
     expect(html.indexOf('>Erwerbe</a>')).toBeLessThan(html.indexOf('>Steuern</a>'));
-    // The areas after Steuern appear when they are done (ui-guide.md §3.1); Personen and Investment are not built.
-    for (const later of ['Personen', 'Investment']) expect(html).not.toContain(later);
+    // api-design §19.2 rule 3 (VC-X-167, question 5): „Personen“ directly after „Finanzierung“, before „Kautionen“.
+    expect(html).toContain(`href="/cockpit/r/${REALM}/personen"`);
+    expect(html.indexOf('>Finanzierung</a>')).toBeLessThan(html.indexOf('>Personen</a>'));
+    expect(html.indexOf('>Personen</a>')).toBeLessThan(html.indexOf('>Kautionen</a>'));
+    // Investment is not built (ui-guide.md §3.1).
+    expect(html).not.toContain('Investment');
     // VC-X-166: „Neu“ in the head, closed; its list is in the page but hidden (ui-guide.md §3.4).
     expect(html).toMatch(/aria-expanded="false" aria-controls="[^"]+">Neu<\/button>/);
     expect(html).toContain('Mieter, Objekte und Wohnungen pflegen Sie in MRE.');

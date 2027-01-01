@@ -4,6 +4,7 @@ import {
   MreTenantNotFoundError,
   PartyFieldNotAllowedError,
   PartyInactiveError,
+  PartyInUseError,
   PartyNotFoundError,
 } from '../../application/index.js';
 import { answer, on, validation } from './answer.js';
@@ -19,5 +20,6 @@ export const PARTY_ANSWERS = [
   on(PartyInactiveError, (error) =>
     answer(409, 'CONFLICT', 'An inactive Party gets no new external reference.', { reason: 'PARTY_INACTIVE', partyId: error.partyId }),
   ),
+  on(PartyInUseError, (error) => answer(409, 'CONFLICT', 'The Party is in use and is not deactivated.', { reason: 'PARTY_IN_USE', partyId: error.partyId })),
   on(PartyNotFoundError, (error) => answer(404, 'NOT_FOUND', 'Party not found.', { partyId: error.partyId })),
 ];

@@ -108,11 +108,13 @@ export class PostgresLandBuildingAllocationRepository implements LandBuildingAll
           if (acquisition === undefined) throw new Rejected({ kind: 'ACQUISITION_NOT_FOUND' });
           const advisor = allocation.advisorPartyId;
           if (advisor !== null) {
+            // FOR SHARE: a concurrent deactivate waits for this write or is waited for (api-design §19.2 rule 2); any status is allowed here.
             const party = await trx
               .selectFrom('party')
               .select('id')
               .where('id', '=', advisor)
               .where('mre_realm_id', '=', allocation.mreRealmId)
+              .forShare()
               .executeTakeFirst();
             if (party === undefined) throw new Rejected({ kind: 'PARTY_NOT_FOUND', partyId: advisor });
           }

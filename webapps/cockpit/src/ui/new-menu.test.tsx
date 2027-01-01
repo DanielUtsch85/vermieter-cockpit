@@ -30,7 +30,7 @@ describe('the menu „Neu“', () => {
       items.map((item) => [within(item).getByRole('link').textContent, within(item).getByRole('link').getAttribute('href'), item.lastChild?.textContent]),
     ).toEqual([
       ['Darlehen anlegen', `${base}/finanzierung/neu`, 'Finanzierung'],
-      ['Person anlegen (über Darlehen)', `${base}/finanzierung/neu`, 'Finanzierung · Bank, Verwalter, Darlehensnehmer'],
+      ['Person anlegen', `${base}/personen/neu`, 'Personen · Bank, Verwalter, Darlehensnehmer'],
       ['Kaution anlegen', `${base}/kautionen/neu`, 'Kautionen'],
       ['WEG anlegen', `${base}/weg/neu`, 'WEG'],
       ['Wirtschaftsplan anlegen (über WEG)', `${base}/weg`, 'WEG'],
@@ -39,10 +39,11 @@ describe('the menu „Neu“', () => {
     ]);
   });
 
-  it('the person entry links „Darlehen anlegen“ with the decided anchor text', () => {
+  it("the person entry links the person page's create (api/party.md §19.2 rule 4, VC-X-167)", () => {
     render(<NewMenu realmId={REALM} />);
     open();
-    expect(screen.getByRole('link', { name: 'Person anlegen (über Darlehen)' }).getAttribute('href')).toBe(`${base}/finanzierung/neu`);
+    expect(screen.getByRole('link', { name: 'Person anlegen' }).getAttribute('href')).toBe(`${base}/personen/neu`);
+    expect(screen.queryByRole('link', { name: 'Person anlegen (über Darlehen)' })).toBeNull();
   });
 
   it('names MRE below the entries, verbatim', () => {
@@ -60,7 +61,7 @@ describe('the menu „Neu“', () => {
     const texts = within(list)
       .getAllByRole('link')
       .map((link) => link.textContent);
-    expect(texts).toEqual(['Darlehen anlegen', 'Person anlegen (über Darlehen)', 'Kaution anlegen', 'Erwerb anlegen', 'Ausgabe einordnen (über Steuerjahr)']);
+    expect(texts).toEqual(['Darlehen anlegen', 'Person anlegen', 'Kaution anlegen', 'Erwerb anlegen', 'Ausgabe einordnen (über Steuerjahr)']);
     expect(list.querySelector('[aria-disabled], [disabled]')).toBeNull();
     expect(newMenuEntries(REALM, []).length).toBe(0);
     // Today every area is in the navigation, so every entry is shown.

@@ -11,6 +11,7 @@ import {
   type GetParty,
   type ListParties,
   type Party,
+  type PartyWithUses,
 } from '../application/index.js';
 import { principalOf } from './access-middleware.js';
 import { readRouteInput } from './route-input.js';
@@ -42,14 +43,14 @@ export const createBody = z
   })
   .strict() as z.ZodType<{ partyType: (typeof PARTY_TYPES)[number]; displayName: string } & Partial<Record<keyof typeof dataFields, string | null>>>;
 
-const amendBody = z
+export const amendBody = z
   .object({ displayName: displayName.optional(), ...Object.fromEntries(Object.entries(dataFields).map(([key, schema]) => [key, schema.optional()])) })
   .strict()
   .refine((body) => Object.keys(body).length > 0, { params: { code: 'REQUIRED' } }) as z.ZodType<
   { displayName?: string } & Partial<Record<keyof typeof dataFields, string | null>>
 >;
 
-const deactivateBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
+export const deactivateBody = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
 
 const listQuery = z
   .object({
@@ -120,7 +121,7 @@ export function partyRoutes(commands: PartyCommands): Router {
         page: { page, pageSize },
       })
       .then((result) => {
-        res.json({ items: result.items.map(toDto), page: result.page, pageSize: result.pageSize, total: result.total });
+        res.json({ items: result.items.map(toDtoWithUses), page: result.page, pageSize: result.pageSize, total: result.total });
       })
       .catch(next);
   });
@@ -131,7 +132,10 @@ export function partyRoutes(commands: PartyCommands): Router {
     const partyId = input.id;
     commands
       .get({ principal: principalOf(res), partyId })
-      .then((party) => sendParty(res, party))
+      .then((party) => {
+        res.setHeader('ETag', `"${party.version}"`);
+        res.json(toDtoWithUses(party));
+      })
       .catch(next);
   });
 
@@ -193,4 +197,12 @@ export function toDto(party: Party) {
     createdAt: party.createdAt.toISOString(),
     version: party.version,
   };
+}
+
+/**
+ * The Party with its `uses` (api-design §19.2 rule 1), on the two reads only (`GET /parties` items and
+ * `GET /parties/{id}`); the commands' answers stay as §19.1 has them.
+ */
+export function toDtoWithUses(party: PartyWithUses) {
+  return { ...toDto(party), uses: { roles: [...party.uses.roles], inUse: party.uses.inUse } };
 }
