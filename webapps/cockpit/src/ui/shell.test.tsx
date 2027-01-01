@@ -159,6 +159,14 @@ describe('field errors in an error state (ui-guide.md §7.4, §90, §58W, §58X)
     expect(html).toContain('unbekannte oder nicht mehr aktive Kategorie');
     expect(html).not.toContain('Code UNKNOWN_CATEGORY');
   });
+
+  it('the codes of the area „Darlehen“ have German texts (VC-X-170, §90A item 2)', () => {
+    const text = (field: string, code: string) => describeFieldError({ field, code }).text;
+    expect(text('refinancedByLoanId', 'NOT_ALLOWED_FOR_REASON')).toBe('nur beim Grund „Umgeschuldet“ vorgesehen');
+    expect(text('refinancedByLoanId', 'SELF_REFERENCE')).toBe('das Darlehen kann nicht sein eigenes Nachfolgedarlehen sein');
+    expect(text('to', 'BEFORE_FROM')).toBe('liegt vor dem Beginn des Zeitraums');
+    expect(text('principalOriginal', 'NOT_AMENDABLE')).toBe('nach dem Anlegen nicht mehr änderbar');
+  });
 });
 
 describe('error texts (ui-guide.md §7.4)', () => {

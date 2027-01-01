@@ -93,22 +93,25 @@ const FIELD_CODE_TEXTS: Readonly<Record<FieldErrorCode, string | null>> = {
   NOT_ALLOWED_WITH_SECURITY_DEPOSIT: 'neben einer Kaution nicht vorgesehen (eine Kaution gehört zu keinem Objekt und keinem Darlehen)',
   NOT_ALLOWED_WITH_WEG_STATEMENT: 'neben einer Jahresabrechnung nicht vorgesehen',
   NOT_ALLOWED_WITH_WEG_ASSESSMENT: 'neben einer Sonderumlage nicht vorgesehen',
+  // VC-X-170, area „Darlehen“ (§90A "VC-X-170" item 2): closing (`POST /loans/{id}/close`), the schedule's window, and
+  // a fixed field named in an amendment (Loans, memberships, deposits, rental contracts, AfA assets; the cockpit's
+  // own forms never send one, their sentence „Nicht änderbar: …“ stays).
+  NOT_ALLOWED_FOR_REASON: 'nur beim Grund „Umgeschuldet“ vorgesehen',
+  SELF_REFERENCE: 'das Darlehen kann nicht sein eigenes Nachfolgedarlehen sein',
+  BEFORE_FROM: 'liegt vor dem Beginn des Zeitraums',
+  NOT_AMENDABLE: 'nach dem Anlegen nicht mehr änderbar',
   // Codes the backend sends without a German text yet (VC-X-117): shown as `Code …`, as before.
   ADDITION_IN_ACQUISITION_YEAR: null,
-  BEFORE_FROM: null,
   COMPLETION_YEAR_REQUIRED: null,
   DUE_DATES_NOT_INCREASING: null,
   INSTALMENTS_DO_NOT_SUM: null,
   INVALID_TERM: null,
   NOT_ALLOWED: null,
   NOT_ALLOWED_FOR_CHANGE: null,
-  NOT_ALLOWED_FOR_REASON: null,
   NOT_ALLOWED_WITH_TAX_CATEGORY: null,
   NOT_ALLOWED_WITH_TREATMENT: null,
-  NOT_AMENDABLE: null,
   NOT_ASCENDING: null,
   RANGE_TOO_LONG: null,
-  SELF_REFERENCE: null,
   TAX_CATEGORY_TREATMENT_MISMATCH: null,
 };
 
