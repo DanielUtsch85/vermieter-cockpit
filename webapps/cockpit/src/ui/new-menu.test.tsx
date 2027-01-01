@@ -39,7 +39,7 @@ describe('the menu „Neu“', () => {
     ]);
   });
 
-  it('the person entry links the person page\'s create (api/party.md §19.2 rule 4, VC-X-167)', () => {
+  it("the person entry links the person page's create (api/party.md §19.2 rule 4, VC-X-167)", () => {
     render(<NewMenu realmId={REALM} />);
     open();
     expect(screen.getByRole('link', { name: 'Person anlegen' }).getAttribute('href')).toBe(`${base}/personen/neu`);
