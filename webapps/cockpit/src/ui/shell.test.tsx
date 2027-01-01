@@ -167,6 +167,15 @@ describe('field errors in an error state (ui-guide.md §7.4, §90, §58W, §58X)
     expect(text('to', 'BEFORE_FROM')).toBe('liegt vor dem Beginn des Zeitraums');
     expect(text('principalOriginal', 'NOT_AMENDABLE')).toBe('nach dem Anlegen nicht mehr änderbar');
   });
+
+  it('the codes of the area „Steuern und AfA“ have German texts (VC-X-170, §90A item 3)', () => {
+    const text = (field: string, code: string) => describeFieldError({ field, code }).text;
+    expect(text('amount.currency', 'NOT_ALLOWED')).toBe('in diesem Zusammenhang nicht vorgesehen');
+    expect(text('distributionYears', 'NOT_ALLOWED_WITH_TREATMENT')).toBe('bei dieser steuerlichen Behandlung nicht vorgesehen');
+    expect(text('itemized', 'NOT_ALLOWED_WITH_TAX_CATEGORY')).toBe('bei dieser Steuerkategorie nicht vorgesehen');
+    expect(text('treatment', 'TAX_CATEGORY_TREATMENT_MISMATCH')).toBe('passt nicht zur Steuerkategorie');
+    expect(text('reviewState', 'COMPLETION_YEAR_REQUIRED')).toBe('ohne Jahr der Fertigstellung nicht zu bestätigen');
+  });
 });
 
 describe('error texts (ui-guide.md §7.4)', () => {
