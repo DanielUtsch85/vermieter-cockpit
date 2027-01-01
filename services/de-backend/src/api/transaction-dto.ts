@@ -131,12 +131,12 @@ export const correctBody = z
   })
   .strict();
 
-/** A comma-separated list of known values, any of them (`status`, `provenance`). */
+/** A comma-separated list of known values, any of them (`status`, `provenance`); another text is `INVALID_ENUM` (§90A rule 2). */
 export const anyOf = <T extends string>(values: readonly T[]) =>
   zod3.transform(z.string(), (value, ctx) => {
     const items = value.split(',').map((s) => s.trim());
     if (items.some((s) => !(values as readonly string[]).includes(s))) {
-      ctx.addIssue({ code: 'custom', params: { code: 'INVALID_FORMAT' } });
+      ctx.addIssue({ code: 'custom', params: { code: 'INVALID_ENUM' } });
       return z.NEVER;
     }
     return items as T[];

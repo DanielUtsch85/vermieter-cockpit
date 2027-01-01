@@ -57,7 +57,7 @@ describe('Security deposit routes: the first error of several (#627)', () => {
 
   it('GET /security-deposits: the query alone; GET /security-deposits/:securityDepositId: the id with the query beside it, then the query', async () => {
     const base = await start();
-    expect(await fields(base, 'GET', '/security-deposits?status=NOPE&x=1')).toEqual(['status INVALID_FORMAT', queryError]);
+    expect(await fields(base, 'GET', '/security-deposits?status=NOPE&x=1')).toEqual(['status INVALID_ENUM', queryError]);
     expect(await fields(base, 'GET', '/security-deposits/not-an-id?checkMre=maybe&x=1')).toEqual([idError, 'checkMre INVALID_FORMAT', queryError]);
     expect(await fields(base, 'GET', `/security-deposits/${ID}?checkMre=maybe&x=1`)).toEqual(['checkMre INVALID_FORMAT', queryError]);
   });

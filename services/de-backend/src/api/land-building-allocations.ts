@@ -25,7 +25,7 @@ import { Money, zod3 } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
 import { businessDate, optionalText } from './acquisitions.js';
 import { readRouteInput } from './route-input.js';
-import { integerIn, jsonBody, money, RESOURCE_ID } from './validation.js';
+import { integerIn, jsonBody, money, refusedAsFormat, RESOURCE_ID } from './validation.js';
 
 const uuid = zod3.transform(z.string().regex(RESOURCE_ID), (id) => id.toLowerCase());
 
@@ -76,7 +76,8 @@ export const body = z
     landAmount: money,
     buildingAmount: money,
     method: z.enum(ALLOCATION_METHODS),
-    reviewState: z.enum(ALLOCATION_REVIEW_STATES).optional(),
+    // §90A decided question 5: `SUGGESTED` keeps its INVALID_FORMAT (VC-X-169); another text is INVALID_ENUM.
+    reviewState: refusedAsFormat(z.enum(ALLOCATION_REVIEW_STATES), ['SUGGESTED']).optional(),
     effectiveDate: businessDate.nullish(),
     advisorPartyId: uuid.nullish(),
     sourceReferences: zod3.array(optionalText(500)).max(10).optional(),

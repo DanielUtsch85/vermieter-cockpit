@@ -328,7 +328,7 @@ describe('GET /api/v1/imports/{importBatchId}/review-items', () => {
     expect(invalid.status).toBe(400);
     expect((await errorOf(invalid)).details.fields).toEqual([
       { field: 'importBatchId', code: 'INVALID_FORMAT' },
-      { field: 'status', code: 'INVALID_FORMAT' },
+      { field: 'status', code: 'INVALID_ENUM' },
     ]);
     expect((await fetch(`${base}/api/v1/imports/${BATCH}/review-items`, { headers: auth })).status).toBe(404);
   });

@@ -119,7 +119,7 @@ describe('POST /mre-properties/{id}/amend (rule 5)', () => {
     ['an empty object', {}, [{ field: '(body)', code: 'REQUIRED' }]],
     ['price (question 4)', { name: 'X', price: '700' }, [{ field: 'price', code: 'INVALID_FORMAT' }]],
     ['an unknown field', { name: 'X', phone: '1' }, [{ field: 'phone', code: 'INVALID_FORMAT' }]],
-    ['a type the editor does not offer', { type: 'villa' }, [{ field: 'type', code: 'INVALID_FORMAT' }]],
+    ['a type the editor does not offer', { type: 'villa' }, [{ field: 'type', code: 'INVALID_ENUM' }]],
     ['an empty name', { name: '   ' }, [{ field: 'name', code: 'INVALID_FORMAT' }]],
     ['a name over 200 characters', { name: 'x'.repeat(201) }, [{ field: 'name', code: 'INVALID_FORMAT' }]],
     ['a description over 2000 characters', { description: 'x'.repeat(2001) }, [{ field: 'description', code: 'INVALID_FORMAT' }]],

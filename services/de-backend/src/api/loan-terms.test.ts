@@ -140,7 +140,7 @@ describe('POST /api/v1/loans/{id}/terms', () => {
     expect(await fieldsOf({ ...body, interestRate: '3.4567' })).toEqual([{ field: 'interestRate', code: 'INVALID_FORMAT' }]);
     expect(await fieldsOf({ ...body, interestRate: '-1' })).toEqual([{ field: 'interestRate', code: 'INVALID_FORMAT' }]);
     expect(await fieldsOf({ ...body, interestRate: 3.45 })).toEqual([{ field: 'interestRate', code: 'INVALID_FORMAT' }]);
-    expect(await fieldsOf({ ...body, repaymentModel: 'LINEAR' })).toEqual([{ field: 'repaymentModel', code: 'INVALID_FORMAT' }]);
+    expect(await fieldsOf({ ...body, repaymentModel: 'LINEAR' })).toEqual([{ field: 'repaymentModel', code: 'INVALID_ENUM' }]);
     const { scheduledPayment: _payment, ...withoutPayment } = body;
     expect(await fieldsOf(withoutPayment)).toEqual([{ field: 'scheduledPayment', code: 'REQUIRED' }]);
     expect(await fieldsOf({ ...body, repaymentModel: 'INTEREST_ONLY' })).toEqual([{ field: 'scheduledPayment', code: 'NOT_ALLOWED_FOR_MODEL' }]);

@@ -49,7 +49,7 @@ const queryError = 'x INVALID_FORMAT';
 describe('Import batch list and MRE list routes: the first error of several (#627)', () => {
   it('GET /imports: the query with its own errors', async () => {
     const url = await start();
-    expect(await fields(url, 'GET', '/imports?status=NOPE&x=1')).toEqual(['status INVALID_FORMAT', queryError]);
+    expect(await fields(url, 'GET', '/imports?status=NOPE&x=1')).toEqual(['status INVALID_ENUM', queryError]);
     expect(await fields(url, 'GET', '/imports?status=COMPLETED&x=1')).toEqual([queryError]);
   });
 

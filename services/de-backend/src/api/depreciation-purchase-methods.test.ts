@@ -166,10 +166,10 @@ describe('purchaseMethods in the create body (§59C)', () => {
     ]) {
       expect(await fields(await send([without(key)])), key).toEqual([{ field: `purchaseMethods.0.${key}`, code: 'REQUIRED' }]);
     }
-    expect(await fields(await send([entry({ consideration: 'GIFT' })]))).toEqual([{ field: 'purchaseMethods.0.consideration', code: 'INVALID_FORMAT' }]);
-    expect(await fields(await send([entry({ method: 'UNKNOWN' })]))).toEqual([{ field: 'purchaseMethods.0.method', code: 'INVALID_FORMAT' }]);
+    expect(await fields(await send([entry({ consideration: 'GIFT' })]))).toEqual([{ field: 'purchaseMethods.0.consideration', code: 'INVALID_ENUM' }]);
+    expect(await fields(await send([entry({ method: 'UNKNOWN' })]))).toEqual([{ field: 'purchaseMethods.0.method', code: 'INVALID_ENUM' }]);
     expect(await fields(await send([entry({ specialDepreciation: ['SPECIAL_7X'] })]))).toEqual([
-      { field: 'purchaseMethods.0.specialDepreciation.0', code: 'INVALID_FORMAT' },
+      { field: 'purchaseMethods.0.specialDepreciation.0', code: 'INVALID_ENUM' },
     ]);
     expect(await fields(await send([entry({ specialDepreciation: ['SPECIAL_7B', 'SPECIAL_7B'] })]))).toEqual([
       { field: 'purchaseMethods.0.specialDepreciation.1', code: 'DUPLICATE' },
@@ -244,7 +244,7 @@ describe('purchaseMethods in the amend body (§59C)', () => {
     await post(base, `/depreciation-assets/${ASSET}/amend`, { notes: 'x' });
     expect(seen[2]).not.toHaveProperty('purchaseMethods');
     expect(await fields(await post(base, `/depreciation-assets/${ASSET}/amend`, { purchaseMethods: [entry({ method: 'DEGRESSIVE' })] }))).toEqual([
-      { field: 'purchaseMethods.0.method', code: 'INVALID_FORMAT' },
+      { field: 'purchaseMethods.0.method', code: 'INVALID_ENUM' },
     ]);
     expect(await fields(await post(base, `/depreciation-assets/${ASSET}/amend`, { purchaseMethods: [entry(), entry()] }))).toEqual([
       { field: 'purchaseMethods.1.acquisitionId', code: 'DUPLICATE' },

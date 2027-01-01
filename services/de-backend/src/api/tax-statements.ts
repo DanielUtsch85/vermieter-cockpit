@@ -69,7 +69,7 @@ const listQuery = z.object({
     .transform(z.string(), (value, ctx) => {
       const statuses = value.split(',');
       if (statuses.some((s) => !(TAX_STATEMENT_STATUSES as readonly string[]).includes(s))) {
-        ctx.addIssue({ code: 'custom', path: [], params: { code: 'INVALID_FORMAT' } });
+        ctx.addIssue({ code: 'custom', path: [], params: { code: 'INVALID_ENUM' } });
         return z.NEVER;
       }
       return [...new Set(statuses)] as TaxStatementStatus[];

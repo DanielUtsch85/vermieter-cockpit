@@ -217,12 +217,12 @@ describe('POST /depreciation-assets with a separate asset (§59B)', () => {
     expect(await send({ items: [item({ sourceType: 'WEG_STATEMENT_COST_LINE', sourcePosition: 3 })] })).toEqual([
       { field: 'items.0.sourceType', code: 'NOT_ALLOWED' },
     ]);
-    expect(await send({ items: [item({ sourceType: 'CASH' })] })).toEqual([{ field: 'items.0.sourceType', code: 'INVALID_FORMAT' }]);
+    expect(await send({ items: [item({ sourceType: 'CASH' })] })).toEqual([{ field: 'items.0.sourceType', code: 'INVALID_ENUM' }]);
     expect(await send({ items: [item({ sourceId: 'x' })] })).toEqual([{ field: 'items.0.sourceId', code: 'INVALID_FORMAT' }]);
     expect(await send({ items: [item({ cost: '100.00' })] })).toMatchObject([{ field: 'items.0.cost' }]);
   });
 
-  it('§59H: each item’s role passed, ACQUISITION_COST when left out; another value is INVALID_FORMAT', async () => {
+  it('§59H: each item’s role passed, ACQUISITION_COST when left out; another text INVALID_ENUM, another type INVALID_FORMAT', async () => {
     const seen: CreateDepreciationAssetInput[] = [];
     const amended: Parameters<AmendDepreciationAsset>[0][] = [];
     const base = await start({
@@ -252,9 +252,15 @@ describe('POST /depreciation-assets with a separate asset (§59B)', () => {
       { sourceType: 'TRANSACTION_SPLIT', sourceId: SPLIT, sourcePosition: null },
       { sourceType: 'WEG_ASSESSMENT_USE', sourceId: USE, sourcePosition: 1, role: 'ADDITION' },
     ]);
-    for (const role of ['addition', 'REPAIR', null, 1]) {
-      expect(await fields(await post(base, '/depreciation-assets', { ...body, items: [{ ...items[0], role }] }))).toEqual([
-        { field: 'items.0.role', code: 'INVALID_FORMAT' },
+    // VC-X-117 (§90A): a text outside the roles is INVALID_ENUM, a value of another type INVALID_FORMAT.
+    for (const [role, code] of [
+      ['addition', 'INVALID_ENUM'],
+      ['REPAIR', 'INVALID_ENUM'],
+      [null, 'INVALID_FORMAT'],
+      [1, 'INVALID_FORMAT'],
+    ] as const) {
+      expect(await fields(await post(base, '/depreciation-assets', { ...body, items: [{ ...items[0], role }] })), String(role)).toEqual([
+        { field: 'items.0.role', code },
       ]);
     }
   });

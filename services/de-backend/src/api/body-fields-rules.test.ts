@@ -70,7 +70,7 @@ describe('the code and the status (decision 2)', () => {
     expect(await send('POST', RESOLVE, '{"resolution":"MAYBE","zzz":1}')).toEqual({
       status: 422,
       code: 'VALIDATION_ERROR',
-      fields: [{ field: 'resolution', code: 'INVALID_FORMAT' }, ...F('zzz')],
+      fields: [{ field: 'resolution', code: 'INVALID_ENUM' }, ...F('zzz')],
     });
   });
 });
@@ -78,7 +78,7 @@ describe('the code and the status (decision 2)', () => {
 describe('the order: the schema own errors first, then the unknown fields in document order, depth first (decision 7)', () => {
   it('top level: partyType and displayName before zzz and yyy, whatever the order sent', async () => {
     expect(await fieldsOf('POST', '/api/v1/parties', '{"zzz":1,"partyType":"X","yyy":2}')).toEqual([
-      { field: 'partyType', code: 'INVALID_FORMAT' },
+      { field: 'partyType', code: 'INVALID_ENUM' },
       { field: 'displayName', code: 'REQUIRED' },
       ...F('zzz', 'yyy'),
     ]);

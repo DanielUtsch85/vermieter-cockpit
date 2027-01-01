@@ -117,14 +117,14 @@ describe('POST /api/v1/transactions', () => {
     ['unsupported currency', { amount: { amount: '1.00', currency: 'USD' } }, [{ field: 'amount.currency', code: 'UNSUPPORTED_CURRENCY' }]],
     ['too large', { amount: { amount: '1000000000000000000.00', currency: 'EUR' } }, [{ field: 'amount.amount', code: 'AMOUNT_OUT_OF_RANGE' }]],
     ['missing direction', { direction: undefined }, [{ field: 'direction', code: 'REQUIRED' }]],
-    ['unknown direction', { direction: 'IN' }, [{ field: 'direction', code: 'INVALID_FORMAT' }]],
+    ['unknown direction', { direction: 'IN' }, [{ field: 'direction', code: 'INVALID_ENUM' }]],
     ['missing bookingDate', { bookingDate: undefined }, [{ field: 'bookingDate', code: 'REQUIRED' }]],
     ['impossible bookingDate', { bookingDate: '2026-02-30' }, [{ field: 'bookingDate', code: 'INVALID_FORMAT' }]],
     ['typo year in bookingDate', { bookingDate: '0202-03-01' }, [{ field: 'bookingDate', code: 'OUT_OF_RANGE' }]],
     ['timestamp as valueDate', { valueDate: '2026-09-01T10:00:00Z' }, [{ field: 'valueDate', code: 'INVALID_FORMAT' }]],
     ['account id not a UUID', { financialAccountId: 'acc-1' }, [{ field: 'financialAccountId', code: 'INVALID_FORMAT' }]],
     ['rentalContractReferenceId (not supported yet)', { rentalContractReferenceId: PROPERTY }, [{ field: 'rentalContractReferenceId', code: 'NOT_SUPPORTED' }]],
-    ['provenance other than MANUAL', { provenance: 'BANK_CSV' }, [{ field: 'provenance', code: 'INVALID_FORMAT' }]],
+    ['provenance other than MANUAL', { provenance: 'BANK_CSV' }, [{ field: 'provenance', code: 'INVALID_ENUM' }]],
   ])('400 VALIDATION_ERROR: %s — the use case is not called', async (_label, change, fields) => {
     let called = false;
     const base = await start(async () => ((called = true), { transaction, replayed: false }));
@@ -328,7 +328,7 @@ describe('GET /api/v1/transactions(/{id}) (§30.1, VC-X-21)', () => {
     for (const query of ['rentAllocation=', 'rentAllocation=OPEN', 'rentAllocation=none']) {
       const refused = await get(base, `/transactions?${query}`);
       expect(((await refused.json()) as { error: { details: unknown } }).error.details, query).toEqual({
-        fields: [{ field: 'rentAllocation', code: 'INVALID_FORMAT' }],
+        fields: [{ field: 'rentAllocation', code: 'INVALID_ENUM' }],
       });
     }
     const inverted = await get(base, '/transactions?bookingDateFrom=2026-09-02&bookingDateTo=2026-09-01');

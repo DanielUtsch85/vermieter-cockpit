@@ -262,14 +262,14 @@ describe('POST /depreciation-assets (§59)', () => {
       { field: 'usefulLifeBasis', code: 'REQUIRED' },
       { field: 'acquiredOn', code: 'REQUIRED' },
     ]);
-    expect(await fields(await body({ assetType: 'LAND' }))).toEqual([{ field: 'assetType', code: 'INVALID_FORMAT' }]);
+    expect(await fields(await body({ assetType: 'LAND' }))).toEqual([{ field: 'assetType', code: 'INVALID_ENUM' }]);
     expect(await fields(await body({ buildingCompletionYear: 999 }))).toEqual([{ field: 'buildingCompletionYear', code: 'OUT_OF_RANGE' }]);
     expect(await fields(await body({ buildingCompletionYear: 2101 }))).toEqual([{ field: 'buildingCompletionYear', code: 'OUT_OF_RANGE' }]);
     expect(await fields(await body({ buildingCompletionYear: 1995.5 }))).toEqual([{ field: 'buildingCompletionYear', code: 'INVALID_FORMAT' }]);
     expect(await fields(await body({ buildingCompletionYear: '1995' }))).toEqual([{ field: 'buildingCompletionYear', code: 'INVALID_FORMAT' }]);
-    expect(await fields(await body({ depreciationMethod: 'DEGRESSIVE_7_5A' }))).toEqual([{ field: 'depreciationMethod', code: 'INVALID_FORMAT' }]);
+    expect(await fields(await body({ depreciationMethod: 'DEGRESSIVE_7_5A' }))).toEqual([{ field: 'depreciationMethod', code: 'INVALID_ENUM' }]);
     expect(await fields(await body({ reviewState: 'SUGGESTED' }))).toEqual([{ field: 'reviewState', code: 'NOT_ALLOWED' }]);
-    expect(await fields(await body({ reviewState: 'MAYBE' }))).toEqual([{ field: 'reviewState', code: 'INVALID_FORMAT' }]);
+    expect(await fields(await body({ reviewState: 'MAYBE' }))).toEqual([{ field: 'reviewState', code: 'INVALID_ENUM' }]);
     expect(await fields(await body({ reviewState: 'CONFIRMED' }))).toEqual([{ field: 'reviewState', code: 'COMPLETION_YEAR_REQUIRED' }]);
     expect(await fields(await body({ reviewState: 'ADVISOR_CONFIRMED', buildingCompletionYear: null }))).toEqual([
       { field: 'reviewState', code: 'COMPLETION_YEAR_REQUIRED' },
@@ -507,7 +507,7 @@ describe('reads (§59)', () => {
     expect(seen[0]).toEqual({ principal: expect.anything(), propertyReferenceId: PR, statuses: ['ACTIVE', 'VOID'], year: 2023 });
     await get(base, `/property-references/${PR}/depreciation-assets`);
     expect(seen[1]).toEqual({ principal: expect.anything(), propertyReferenceId: PR, statuses: null });
-    expect(await fields(await get(base, `/property-references/${PR}/depreciation-assets?status=OPEN`))).toEqual([{ field: 'status', code: 'INVALID_FORMAT' }]);
+    expect(await fields(await get(base, `/property-references/${PR}/depreciation-assets?status=OPEN`))).toEqual([{ field: 'status', code: 'INVALID_ENUM' }]);
     expect(await fields(await get(base, `/property-references/${PR}/depreciation-assets?assetType=BUILDING`))).toEqual([
       { field: 'assetType', code: 'INVALID_FORMAT' },
     ]);

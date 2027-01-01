@@ -62,10 +62,10 @@ describe('Schedule version list route: the first error of several (#627)', () =>
     const url = await start();
     expect(await fields(url, 'GET', '/depreciation-assets/not-an-id/schedule-versions?status=NOPE&x=1')).toEqual([
       'assetId INVALID_FORMAT',
-      'status INVALID_FORMAT',
+      'status INVALID_ENUM',
       queryError,
     ]);
-    expect(await fields(url, 'GET', `/depreciation-assets/${ID}/schedule-versions?status=NOPE&x=1`)).toEqual(['status INVALID_FORMAT', queryError]);
+    expect(await fields(url, 'GET', `/depreciation-assets/${ID}/schedule-versions?status=NOPE&x=1`)).toEqual(['status INVALID_ENUM', queryError]);
     expect(await fields(url, 'GET', `/depreciation-assets/${ID}/schedule-versions?x=1`)).toEqual([queryError]);
   });
 });
