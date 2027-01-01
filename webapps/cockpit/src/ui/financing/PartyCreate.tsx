@@ -88,9 +88,7 @@ export function PartyCreatePanel(props: {
         {props.role === undefined ? 'Person anlegen' : `Person anlegen (${props.role})`}
       </h3>
       <p className="text-label text-muted">
-        {props.role === undefined
-          ? 'Nur Art und Name.'
-          : `Nur Art und Name. Die neue Person wird danach als ${props.role} gewählt.`}
+        {props.role === undefined ? 'Nur Art und Name.' : `Nur Art und Name. Die neue Person wird danach als ${props.role} gewählt.`}
       </p>
       {command.refusal !== undefined && (
         <CommandRefusal
