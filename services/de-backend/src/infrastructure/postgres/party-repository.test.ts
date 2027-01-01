@@ -301,7 +301,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresPartyRepository', () => {
     it('deactivate first: it commits, then the writer sees the Party INACTIVE and refuses it', async () => {
       const { outcomes, party, loansOfBank } = await race('deactivate');
       expect(outcomes.deactivate).toMatchObject({ kind: 'DEACTIVATED', changed: true });
-      expect(outcomes.loan).toEqual({ kind: 'PARTY_INACTIVE', partyId: party?.id });
+      expect(outcomes.loan).toEqual({ kind: 'REFUSED', refusal: { reason: 'PARTY_INACTIVE', details: { partyId: party?.id } } });
       expect(party).toMatchObject({ status: 'INACTIVE', uses: { roles: [], inUse: false } });
       expect(loansOfBank).toBe(0);
     });
