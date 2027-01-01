@@ -153,6 +153,7 @@ function FilterBar(props: {
 }
 
 function ListContent(props: {
+  readonly newHref: string | undefined;
   readonly params: DepositListParams;
   readonly list: Loadable<PageDto<SecurityDepositDto>>;
   readonly names: DepositNames;
@@ -177,11 +178,16 @@ function ListContent(props: {
   const page = list.data;
   const pages = pageCount(page.total, page.pageSize);
   if (page.total === 0) {
-    return (
+    // ui-guide.md §7.5: without filters the empty list names what is missing and offers the create (VC-X-168); while
+    // MRE cannot be read there is no create (edge case 1), and the notice above the list says so.
+    return hasDepositFilters(params) ? (
       <Notice tone="info">
-        <p>
-          {hasDepositFilters(params) ? 'Keine Kaution passt zu diesen Filtern.' : 'In diesem Bestand gibt es noch keine laufende oder abgeschlossene Kaution.'}
-        </p>
+        <p>Keine Kaution passt zu diesen Filtern.</p>
+      </Notice>
+    ) : (
+      <Notice tone="info">
+        <p>Noch keine Kaution.</p>
+        {props.newHref !== undefined && <Link href={props.newHref}>Kaution anlegen</Link>}
       </Notice>
     );
   }

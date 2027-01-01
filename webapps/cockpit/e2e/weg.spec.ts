@@ -43,7 +43,7 @@ test('WEG: create, membership, plan; Hausgeld by proposal; statement with compar
   await expect(page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: 'WEG', exact: true })).toBeVisible();
 
   // The WEG.
-  await page.getByRole('link', { name: 'WEG anlegen', exact: true }).click();
+  await page.getByRole('link', { name: 'WEG anlegen', exact: true }).first().click();
   await page.getByLabel('Name', { exact: true }).fill(WEG_NAME);
   await askAndSend(page, 'WEG jetzt anlegen?', 'WEG jetzt anlegen', /\/api\/v1\/wegs$/);
   await expect(page.getByRole('heading', { name: WEG_NAME, exact: true })).toBeVisible();
