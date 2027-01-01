@@ -142,6 +142,23 @@ describe('field errors in an error state (ui-guide.md §7.4, §90, §58W, §58X)
     expect(describeFieldError({ field: 'toString', code: 'constructor' })).toEqual({ name: 'toString', text: 'Code constructor' });
     expect(describeFieldError({ field: '(query)', code: 'INVALID_FORMAT' }).name).toBe('Abfrage');
   });
+
+  it('the split codes of the area „Buchungen“ have German texts (VC-X-170, §90A); the name stays as sent', () => {
+    const text = (field: string, code: string) => describeFieldError({ field, code });
+    expect(text('splits.0.financialCategoryCode', 'UNKNOWN_CATEGORY')).toEqual({
+      name: 'splits.0.financialCategoryCode',
+      text: 'unbekannte oder nicht mehr aktive Kategorie',
+    });
+    expect(text('replacement.splits.1.loanId', 'NOT_ALLOWED_WITH_SECURITY_DEPOSIT').text).toBe(
+      'neben einer Kaution nicht vorgesehen (eine Kaution gehört zu keinem Objekt und keinem Darlehen)',
+    );
+    expect(text('splits.0.loanId', 'NOT_ALLOWED_WITH_WEG_STATEMENT').text).toBe('neben einer Jahresabrechnung nicht vorgesehen');
+    expect(text('splits.0.wegAnnualStatementId', 'NOT_ALLOWED_WITH_WEG_ASSESSMENT').text).toBe('neben einer Sonderumlage nicht vorgesehen');
+    const unknown = [{ field: 'splits.0.financialCategoryCode', code: 'UNKNOWN_CATEGORY' }];
+    const html = render(<ErrorState error={new ApiError(400, 'VALIDATION_ERROR', 'x', { fields: unknown }, unknown)} />);
+    expect(html).toContain('unbekannte oder nicht mehr aktive Kategorie');
+    expect(html).not.toContain('Code UNKNOWN_CATEGORY');
+  });
 });
 
 describe('error texts (ui-guide.md §7.4)', () => {
