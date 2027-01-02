@@ -79,8 +79,8 @@ describe('every route refuses an unknown query parameter by its name (§58W rule
   // VC-X-134 (§58ZA): the three routes of the use statements make 196.
   // VC-X-158 (§59H amendment of 2027-01-01): the three routes of the later items' classifications make 199.
   // VC-X-149: the three routes of a Loan's borrowers make 202.
-  it('the inventory has 199 routes and exactly the two probes outside /api/v1, exempted by a literal', () => {
-    expect(routes).toHaveLength(199);
+  it('the inventory has 202 routes and exactly the two probes outside /api/v1, exempted by a literal', () => {
+    expect(routes).toHaveLength(202);
     expect(routes.filter((r) => !r.path.startsWith('/api/v1/')).map((r) => r.path)).toEqual(EXEMPT);
     // Counter-check: every path parameter of the inventory has a value, so the walk below reaches every handler.
     for (const r of routes) for (const name of paramsOf(r.path)) expect(PATH_VALUES, `${key(r)}: ${name}`).toHaveProperty(name);
@@ -95,7 +95,7 @@ describe('every route refuses an unknown query parameter by its name (§58W rule
       if (!ok) wrong.push(`${key(r)}: ${answer.status} ${JSON.stringify(answer.fields)} calls=${calls.length}`);
     }
     expect(wrong).toEqual([]);
-    expect(apiRoutes).toHaveLength(197);
+    expect(apiRoutes).toHaveLength(200);
   });
 
   it('without a query the same requests reach their command (the refusal above is the query, not the path or the body)', async () => {

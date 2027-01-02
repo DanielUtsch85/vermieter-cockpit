@@ -441,7 +441,7 @@ export interface WegStatementCostLineTable {
   classification_source: string;
 }
 
-/** VC-X-149 (0100): a Loan's borrower period; `loan.borrower_party_ids` mirrors the latest `VALID` one. */
+/** VC-X-149 (0101): a Loan's borrower period; `loan.borrower_party_ids` mirrors the latest `VALID` one. */
 export interface LoanBorrowerPeriodTable {
   id: Generated<string>;
   mre_realm_id: string;

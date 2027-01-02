@@ -7,7 +7,7 @@ import { migrations } from './migrations/index.js';
 import { testSchemaName } from './test-schema.test-support.js';
 
 /**
- * Migration 0100 (VC-X-149, `financing.md` "Amendment of 2027-01-01: a dated history of a Loan's borrowers", rules 1–5,
+ * Migration 0101 (VC-X-149, `financing.md` "Amendment of 2027-01-01: a dated history of a Loan's borrowers", rules 1–5,
  * 9 and "Migration"; Entscheidung des Projektinhabers, 2027-01-02: „Migration legt nur an“) past the repository, each
  * guard with its counter-check in a rolled-back transaction whose deferred checks run first (`SET CONSTRAINTS ALL
  * IMMEDIATE`): the first period from `start_date` exactly; a change only after the latest start, with a reason, 1–20
@@ -15,12 +15,12 @@ import { testSchemaName } from './test-schema.test-support.js';
  * never edited or deleted; a void only of the latest `VALID` period and never of the first; the mirror at commit; a Party
  * of an earlier period never deleted. Then the migration itself: the backfill of one period per Loan (1 and 20
  * borrowers, `VOID` and `CLOSED`) equal to the column, from `start_date` with a later disbursement; `down` refused with a
- * dated change, else the schema before 0100 verbatim; `up` again. Synthetic rows only.
+ * dated change, else the schema before 0101 verbatim; `up` again. Synthetic rows only.
  */
 const databaseUrl = process.env['DE_TEST_DATABASE_URL'];
 const REALM = '64b0c0ffee0000000000000a';
 const OTHER_REALM = '64b0c0ffee0000000000000b';
-const migration = migrations['0100_loan_borrower_period'] as { up: (db: never) => Promise<void>; down: (db: never) => Promise<void> };
+const migration = migrations['0101_loan_borrower_period'] as { up: (db: never) => Promise<void>; down: (db: never) => Promise<void> };
 const uuids = (ids: readonly string[]) => `ARRAY[${ids.map((i) => `'${i}'`).join(', ')}]::uuid[]`;
 
 async function createSchema(name: string): Promise<void> {
@@ -91,7 +91,7 @@ function helpers(pool: () => pg.Pool) {
   return { party, loan, attempt, insertPeriod, mirror, change, voidOf, periods };
 }
 
-describe.skipIf(databaseUrl === undefined)('loan_borrower_period (0100, VC-X-149)', () => {
+describe.skipIf(databaseUrl === undefined)('loan_borrower_period (0101, VC-X-149)', () => {
   const schema = testSchemaName('loan_borrower_period_schema_test');
   let pool: pg.Pool;
   const h = helpers(() => pool);
@@ -205,22 +205,22 @@ describe.skipIf(databaseUrl === undefined)('loan_borrower_period (0100, VC-X-149
   });
 });
 
-describe.skipIf(databaseUrl === undefined)('the up and down of 0100', () => {
+describe.skipIf(databaseUrl === undefined)('the up and down of 0101', () => {
   it(
-    'backfill: one VALID period per Loan equal to its column from start_date; down refused with a dated change, else the schema before 0100; up again',
+    'backfill: one VALID period per Loan equal to its column from start_date; down refused with a dated change, else the schema before 0101; up again',
     { timeout: 120_000 },
     async () => {
       const downSchema = testSchemaName('loan_borrower_period_down_test');
       const beforeSchema = testSchemaName('loan_borrower_period_before_test');
       await createSchema(downSchema);
       await createSchema(beforeSchema);
-      const before0100 = Object.fromEntries(Object.entries(migrations).filter(([n]) => n !== '0100_loan_borrower_period'));
+      const before0101 = Object.fromEntries(Object.entries(migrations).filter(([n]) => n !== '0101_loan_borrower_period'));
       const down = new pg.Pool({ connectionString: databaseUrl, options: `-c search_path=${downSchema}`, max: 3 });
       const before = new pg.Pool({ connectionString: databaseUrl, options: `-c search_path=${beforeSchema}`, max: 2 });
       const h = helpers(() => down);
       try {
-        await migrateToLatest(down, { migrationTableSchema: downSchema, migrations: before0100 });
-        await migrateToLatest(before, { migrationTableSchema: beforeSchema, migrations: before0100 });
+        await migrateToLatest(down, { migrationTableSchema: downSchema, migrations: before0101 });
+        await migrateToLatest(before, { migrationTableSchema: beforeSchema, migrations: before0101 });
         const db = () => createDatabase(down) as never;
         const defs = async (pool: pg.Pool, schema: string) => ({
           tables: (
@@ -241,7 +241,7 @@ describe.skipIf(databaseUrl === undefined)('the up and down of 0100', () => {
         });
         const original = await defs(before, beforeSchema);
 
-        // Loans as before 0100: 1 and 20 borrowers, a later disbursement, VOID and CLOSED.
+        // Loans as before 0101: 1 and 20 borrowers, a later disbursement, VOID and CLOSED.
         const bank = await h.party('Bank');
         const a = await h.party('A');
         const twenty = await Promise.all(Array.from({ length: 20 }, (_, i) => h.party(`P${i}`)));
@@ -303,7 +303,7 @@ describe.skipIf(databaseUrl === undefined)('the up and down of 0100', () => {
         const dated = (await h.periods(one))[1]?.id as string;
         expect(await h.attempt([h.voidOf(dated), h.mirror(one, [a])], true)).toBe('accepted');
         expect(await refused()).toMatchObject({ code: '23000' });
-        // Counter-check: the change removed (triggers off), down runs and leaves the schema as before 0100.
+        // Counter-check: the change removed (triggers off), down runs and leaves the schema as before 0101.
         await down.query(`ALTER TABLE loan_borrower_period DISABLE TRIGGER USER`);
         await down.query(`DELETE FROM loan_borrower_period WHERE id = $1`, [dated]);
         await down.query(`ALTER TABLE loan_borrower_period ENABLE TRIGGER USER`);

@@ -308,7 +308,7 @@ dropped from the Acquisition read, and a missing `VOIDED` record each turn ACC2 
 
 Counter-checked: each trigger branch and CHECK above, the repository's Party lock and the amend order were neutralised in turn, and a test went red each time.
 
-### 16a. A Loan's borrowers with a date (VC-X-149, migration 0100)
+### 16a. A Loan's borrowers with a date (VC-X-149, migration 0101)
 
 `BP` = `domains/financing/borrower-periods.test.ts`, `BS` = `infrastructure/postgres/loan-borrower-period-schema.test.ts`, `BR` = `infrastructure/postgres/loan-borrower-period-repository.test.ts`, `BE` = `loan-borrower-history.e2e.test.ts`, `BT` = `domains/taxation/tax-year-loan-borrower-history.test.ts`.
 

@@ -503,6 +503,6 @@ describe('only validation.ts reads a request query (§58W test 8) or body (§58X
     // the purchase parts (VC-X-147) the 92nd and 93rd; §58ZA's create and void of a use statement (VC-X-134) the 94th and 95th;
     // the §59H amendment's record and withdraw of a later item's classification (VC-X-158) the 96th and 97th;
     // the change and the void of a Loan's borrowers (VC-X-149) the 98th and 99th.
-    expect(routes).toBe(97);
+    expect(routes).toBe(99);
   });
 });

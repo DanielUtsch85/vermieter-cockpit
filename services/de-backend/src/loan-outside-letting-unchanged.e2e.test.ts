@@ -415,7 +415,7 @@ describe.skipIf(databaseUrl === undefined)('existing allocation sets unchanged b
     // of the record (`created_txid` is the inserting transaction's, no figure).
     expect([sums['use_statement.count'], sums['use_statement_period.count'], sums['use_statement.tax_year']]).toEqual(['6', '6', String(3 * (2027 + 2028))]);
     for (const key of Object.keys(sums)) if (key.startsWith('use_statement.') || key.startsWith('use_statement_period.')) delete sums[key];
-    // 0100 (VC-X-149, a new table): one backfilled or first period per Loan, version 1, not part of the record.
+    // 0101 (VC-X-149, a new table): one backfilled or first period per Loan, version 1, not part of the record.
     expect([sums['loan_borrower_period.count'], sums['loan_borrower_period.version']]).toEqual([sums['loan.count'], sums['loan.count']]);
     for (const key of Object.keys(sums)) if (key.startsWith('loan_borrower_period.')) delete sums[key];
     reads['sums'] = sums;

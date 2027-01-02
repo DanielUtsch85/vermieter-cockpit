@@ -277,7 +277,7 @@ export async function down(db: Kysely<unknown>): Promise<void> {
     BEGIN
       SELECT loan_id INTO dated FROM loan_borrower_period GROUP BY loan_id HAVING count(*) > 1 ORDER BY loan_id LIMIT 1;
       IF dated IS NOT NULL THEN
-        RAISE EXCEPTION 'Loan %: it has a dated change of borrowers; 0100 cannot be rolled back without dropping it (VC-X-149)', dated
+        RAISE EXCEPTION 'Loan %: it has a dated change of borrowers; 0101 cannot be rolled back without dropping it (VC-X-149)', dated
           USING ERRCODE = 'integrity_constraint_violation';
       END IF;
     END $$

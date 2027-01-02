@@ -19,7 +19,7 @@ export interface PartyReference {
   readonly history?: string;
 }
 
-/** The borrower array of a Loan, with its dated history (VC-X-149, 0100). */
+/** The borrower array of a Loan, with its dated history (VC-X-149, 0101). */
 const BORROWER_ARRAY: PartyReference = { table: 'loan', column: 'borrower_party_ids', array: true, history: 'loan_borrower_period' };
 
 /**
@@ -66,7 +66,7 @@ function exists(reference: PartyReference, validOnly = false): RawBuilder<boolea
   const status = validOnly ? sql` AND r.status = 'VALID'` : sql``;
   const own = sql<boolean>`EXISTS (SELECT 1 FROM ${sql.table(reference.table)} AS r WHERE ${match} AND r.mre_realm_id = party.mre_realm_id${status})`;
   if (reference.history === undefined) return own;
-  // A period of any status (VALID or VOID), as `party_named_by_loan` (0100).
+  // A period of any status (VALID or VOID), as `party_named_by_loan` (0101).
   const h = (column: string) => sql.ref(`h.${column}`);
   return sql<boolean>`(${own} OR EXISTS (SELECT 1 FROM ${sql.table(reference.history)} AS h WHERE ${h(reference.column)} @> ARRAY[party.id] AND h.mre_realm_id = party.mre_realm_id))`;
 }

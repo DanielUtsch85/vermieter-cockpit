@@ -5,7 +5,7 @@
  * route the cockpit calls is missing, so a new backend state is checked (routes and DTOs, ui-guide.md §2) before the pin
  * moves. Moving the pin is a change of this file with that check, never a side effect.
  *
- * The pin is MERGE_PENDING, this branch after the merge of #787 (VC-X-158) into it, with the check of ui-guide.md §2: the
+ * The pin is 8a31b00, this branch after the merge of `main` 3f56924 (#787, VC-X-158) into it, with the check of ui-guide.md §2: the
  * inventory is the union of 7a2dd9a's (main) and 8889c7e's (this branch), 202 routes, and each check below holds; no
  * route or DTO the cockpit reads changed beyond them. Before it, on this branch, the pin was 8889c7e, the backend commit of „Darlehensnehmer mit Datum“ (VC-X-149; api/financing.md, Amendment of
  * 2027-01-01, decided 2027-01-02), with the check of ui-guide.md §2: three routes more (196 → 199), `GET` and `POST
@@ -120,11 +120,11 @@
  * route more, `GET /rent-reconciliations/tenants/{mreTenantId}/history`, with its DTO `TenantHistoryDto`, 179 routes).
  */
 export const BACKEND_PIN = {
-  commit: '7a2dd9a390cbaccba15b785f72f656163c770149',
-  /** `Routes: 199.` in the inventory. */
-  routes: 199,
+  commit: '8a31b003d68a6b38112f56b916cd44ee54c8a3fb',
+  /** `Routes: 202.` in the inventory. */
+  routes: 202,
   /** SHA-256 of `docs/development/api-inventory.md` at the pinned commit. */
-  inventorySha256: '034e063c0c6d56c892868e6d888b826476951c23dbda04cb03a0333ce25a1e2f',
+  inventorySha256: '5e1311c145a551c423cee793a45d13a21c19c6c718c482e1ecdf68d387329f40',
 } as const;
 
 /** Every DE route the cockpit calls, as the inventory names it (method, path with `:parameter`). */

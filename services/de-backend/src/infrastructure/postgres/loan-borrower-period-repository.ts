@@ -36,7 +36,7 @@ class Rejected extends Error {
 
 /**
  * PostgreSQL implementation of the borrower history (`financing.md` "Amendment of 2027-01-01", rules 1–4; VC-X-149;
- * migration 0100). Writers take the Parties they name `FOR SHARE` in id order, then the Loan row `FOR UPDATE` (the amend's
+ * migration 0101). Writers take the Parties they name `FOR SHARE` in id order, then the Loan row `FOR UPDATE` (the amend's
  * order, §41.1), so a change, a void, the amend and a set append of one Loan serialise on its row.
  */
 export class PostgresLoanBorrowerPeriodRepository implements LoanBorrowerPeriodRepository {
@@ -94,7 +94,7 @@ export class PostgresLoanBorrowerPeriodRepository implements LoanBorrowerPeriodR
             } satisfies EveryColumn<LoanBorrowerPeriodTable, LeftToTheDatabase>)
             .returning('id')
             .executeTakeFirstOrThrow();
-          // Rule 2: the mirror, version + 1 (the Loan's ETag moves; 0100's deferred check holds it at commit).
+          // Rule 2: the mirror, version + 1 (the Loan's ETag moves; 0101's deferred check holds it at commit).
           await writeMirror(trx, loanId, request.borrowerPartyIds);
           const created = await viewOf(trx, loanId, id);
           if (idempotency !== undefined) await recordIdempotentResult(trx, ref, id, toSnapshot(created));
