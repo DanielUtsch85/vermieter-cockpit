@@ -107,6 +107,32 @@ export type {
   VoidAllocationOutcome,
   VoidAllocationPlan,
 } from './allocation.js';
+export {
+  BORROWER_PERIOD_STATUSES,
+  borrowerChangeFingerprint,
+  borrowerSpans,
+  borrowersOn,
+  everyBorrowerOf,
+  historyOf,
+  periodOn,
+  planBorrowerChange,
+  planVoidBorrowerChange,
+  withPeriodEnds,
+} from './borrower-periods.js';
+export type {
+  BorrowerChangePlan,
+  BorrowerChangeRefusal,
+  BorrowerChangeRequest,
+  BorrowerHistory,
+  BorrowerPeriodStatus,
+  Borrowers,
+  CreateBorrowerChangeOutcome,
+  LoanBorrowerPeriod,
+  LoanBorrowerPeriodRepository,
+  LoanBorrowerPeriodView,
+  VoidBorrowerChangeOutcome,
+  VoidBorrowerChangePlan,
+} from './borrower-periods.js';
 export { borrowerHoldsOn, checkLettingEnded, lettingEndedOn, lettingEndsOf } from './letting-end.js';
 export type { Tenure } from './letting-end.js';
 export { LOAN_LETTING_ENDED_REVIEW, lettingEndedProposal, lettingEndedReviews, propertiesNamedBy, proposeRatio } from './letting-ended-review.js';

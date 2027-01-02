@@ -2745,7 +2745,7 @@ Paths relative to `services/de-backend/src/`. No migration, no route, no rule ve
 
 #### Note of 2027-01-01: the borrowers valid on the day (VC-X-149, decided 2027-01-02)
 
-Once VC-X-149 is implemented, rules 1, 5 and 6 of this amendment read the borrowers of the period valid on the share date (the booking date, or `E − 1` for the days from the end of letting), and decided question 6 (today's borrowers for every date) is replaced; the share date stays the booking date („am Buchungstag“). Until then, today's borrowers apply to every date. See `financing.md`, [Amendment of 2027-01-01](financing.md#amendment-of-2027-01-01-a-dated-history-of-a-loans-borrowers-vc-x-149-decided-migration-at-implementation), rules 6 and 10.
+Once VC-X-149 is implemented, rules 1, 5 and 6 of this amendment read the borrowers of the period valid on the share date (the booking date, or `E − 1` for the days from the end of letting), and decided question 6 (today's borrowers for every date) is replaced; the share date stays the booking date („am Buchungstag“). Until then, today's borrowers apply to every date. **Implemented** with VC-X-149 (migration 0101). See `financing.md`, [Amendment of 2027-01-01](financing.md#amendment-of-2027-01-01-a-dated-history-of-a-loans-borrowers-vc-x-149-implemented-migration-0101), rules 6 and 10.
 
 # 58E. Acknowledgements in the Tax-Year View (VC-X-28, implemented: migration 0060)
 

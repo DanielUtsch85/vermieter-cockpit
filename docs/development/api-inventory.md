@@ -8,7 +8,7 @@ Implemented routes only: a route in `docs/architecture/api-design.md` that is no
 Contracts, payloads and error codes are in `api-design.md`; the business routes need `Authorization: Bearer <MRE token>` and
 `organizationid: <mreRealmId>` (`mre-integration.md` §47.2).
 
-Routes: 199.
+Routes: 202.
 
 | Method | Path |
 |---|---|
@@ -79,6 +79,9 @@ Routes: 199.
 | GET | `/api/v1/loans/:loanId/balance-statements` |
 | POST | `/api/v1/loans/:loanId/balance-statements` |
 | POST | `/api/v1/loans/:loanId/balance-statements/:statementId/void` |
+| GET | `/api/v1/loans/:loanId/borrower-changes` |
+| POST | `/api/v1/loans/:loanId/borrower-changes` |
+| POST | `/api/v1/loans/:loanId/borrower-changes/:borrowerPeriodId/void` |
 | POST | `/api/v1/loans/:loanId/close` |
 | GET | `/api/v1/loans/:loanId/payment-proposal` |
 | GET | `/api/v1/loans/:loanId/payments` |
@@ -309,6 +312,9 @@ Routes: 199.
 - GET `/api/v1/loans/:loanId/balance-statements`
 - POST `/api/v1/loans/:loanId/balance-statements`
 - POST `/api/v1/loans/:loanId/balance-statements/:statementId/void`
+- GET `/api/v1/loans/:loanId/borrower-changes`
+- POST `/api/v1/loans/:loanId/borrower-changes`
+- POST `/api/v1/loans/:loanId/borrower-changes/:borrowerPeriodId/void`
 - POST `/api/v1/loans/:loanId/close`
 - GET `/api/v1/loans/:loanId/payment-proposal`
 - GET `/api/v1/loans/:loanId/payments`

@@ -1,10 +1,17 @@
-import type { AmendLoanInputDto, CloseLoanInputDto, LoanBalanceStatementDto, VoidInputDto } from '@vermieter-cockpit/de-backend/client-contract';
+import type {
+  AmendLoanInputDto,
+  CloseLoanInputDto,
+  CreateBorrowerChangeInputDto,
+  LoanBalanceStatementDto,
+  LoanBorrowerPeriodDto,
+  VoidInputDto,
+} from '@vermieter-cockpit/de-backend/client-contract';
 import { apiPath, ifMatchForVersion, type DeClient } from './client';
 import { ApiError, CLIENT_CODES } from './errors';
 import { checkLoan, type LoanAllocationSetDto, type LoanDto, type LoanTermsDto } from './loans';
 import { checkRealm } from './transactions';
 
-export type { AmendLoanInputDto, CloseLoanInputDto, VoidInputDto };
+export type { AmendLoanInputDto, CloseLoanInputDto, CreateBorrowerChangeInputDto, VoidInputDto };
 
 /**
  * The corrections and the closing of step F4 (Issue #409; api-design.md §41 amendment of 2026-12-23, rules 1–5 and 7):
@@ -72,4 +79,29 @@ export async function voidBalanceStatement(
     ifMatch: ifMatchForVersion(statement.version),
   });
   return checkRow(loanId, statement.statementId, data, (row) => row.statementId);
+}
+
+/**
+ * `POST /loans/{loanId}/borrower-changes` (VC-X-149 rule 3): the Loan's ETag as `If-Match` and the `Idempotency-Key` of
+ * the intent; the answer is the new period of the Loan asked for.
+ */
+export async function createBorrowerChange(
+  client: DeClient,
+  loanId: string,
+  body: CreateBorrowerChangeInputDto,
+  ifMatch: string,
+  idempotencyKey: string,
+): Promise<LoanBorrowerPeriodDto> {
+  const { data } = await client.post<LoanBorrowerPeriodDto>(apiPath`/loans/${loanId}/borrower-changes`, { body, ifMatch, idempotencyKey });
+  checkLoan(loanId, [data]);
+  return data;
+}
+
+/** `POST /loans/{loanId}/borrower-changes/{borrowerPeriodId}/void` (VC-X-149 rule 4) with the period's version as `If-Match`. */
+export async function voidBorrowerChange(client: DeClient, loanId: string, period: LoanBorrowerPeriodDto, body: VoidInputDto): Promise<LoanBorrowerPeriodDto> {
+  const { data } = await client.post<LoanBorrowerPeriodDto>(apiPath`/loans/${loanId}/borrower-changes/${period.borrowerPeriodId}/void`, {
+    body,
+    ifMatch: ifMatchForVersion(period.version),
+  });
+  return checkRow(loanId, period.borrowerPeriodId, data, (row) => row.borrowerPeriodId);
 }

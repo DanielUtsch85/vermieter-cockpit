@@ -4,6 +4,7 @@ import type { LoanDto, LoanRead } from '../../api/loans';
 import { onLinkClick } from '../../navigation';
 import type { LoanTab } from '../../routing';
 import { Badge } from '../Badge';
+import { formatBusinessDate } from '../../format/dates';
 import { DateText, MoneyText, TimestampText } from '../format';
 import { IdText } from '../IdText';
 import { Link } from '../Link';
@@ -97,6 +98,7 @@ export function LoanOverview({
   names,
   successor,
   acquisitionHref,
+  borrowersSince,
 }: {
   readonly read: LoanRead;
   readonly names: FinancingNames;
@@ -104,6 +106,8 @@ export function LoanOverview({
   readonly successor?: { readonly href: string; readonly name: string };
   /** The financed Acquisition's „Überblick“ in „Erwerbe“ (VC-X-128 rule 14). */
   readonly acquisitionHref?: (acquisitionId: string) => string;
+  /** VC-X-149: the start of the latest borrower period when it is not the first: „Darlehensnehmer (ab {Datum})“. */
+  readonly borrowersSince?: string;
 }) {
   const { loan, etag } = read;
   return (
@@ -118,7 +122,7 @@ export function LoanOverview({
         <DataRow label="Kreditgeber">
           <IdText name={partyName(names, loan.lenderPartyId)} id={loan.lenderPartyId} />
         </DataRow>
-        <DataRow label="Darlehensnehmer">
+        <DataRow label={borrowersSince === undefined ? 'Darlehensnehmer' : `Darlehensnehmer (ab ${formatBusinessDate(borrowersSince) ?? borrowersSince})`}>
           <ul aria-label="Darlehensnehmer" className="flex flex-col gap-1">
             {loan.borrowerPartyIds.map((id) => (
               <li key={id}>

@@ -30,6 +30,7 @@ import type { createBody as createLoanAllocationBody, toDto as toLoanAllocationS
 import type { toProposalDto as toLettingEndedProposalDto, toReviewDto as toLettingEndedReviewDto } from './loan-reviews.js';
 import type { createBody as createBalanceStatementBody, toDebtDto, toPaymentsDto, toStatementDto } from './loan-debt.js';
 import type { createBody as createLoanTermsBody, toDto as toLoanTermsDto, toProposalDto, toScheduleDto } from './loan-terms.js';
+import type { changeBody as borrowerChangeBody, toDto as toBorrowerPeriodDto } from './loan-borrower-changes.js';
 import type { amendBody as amendLoanBody, closeBody as closeLoanBody, createBody as createLoanBody, toDto as toLoanDto, voidBody } from './loans.js';
 import type {
   amendBody as amendPartyBody,
@@ -231,6 +232,13 @@ export type CreateLoanInputDto = z.input<typeof createLoanBody>;
 export type LoanTermsDto = Wire<ReturnType<typeof toLoanTermsDto>>;
 /** The request of `POST /loans/{id}/terms` (api-design.md §41.2), as the backend's schema reads it. */
 export type CreateLoanTermsInputDto = z.input<typeof createLoanTermsBody>;
+/**
+ * One period of a Loan's borrowers, as `GET /loans/{id}/borrower-changes` lists it and `POST …/borrower-changes` answers
+ * it (`financing.md` Amendment of 2027-01-01, VC-X-149). The void's body is `VoidInputDto`.
+ */
+export type LoanBorrowerPeriodDto = Wire<ReturnType<typeof toBorrowerPeriodDto>>;
+/** The request of `POST /loans/{id}/borrower-changes` (VC-X-149 rule 3), as the backend's schema reads it. */
+export type CreateBorrowerChangeInputDto = z.input<typeof borrowerChangeBody>;
 /** One allocation set of a Loan, as `GET /loans/{id}/allocations` lists it and `POST …/allocations` answers it (api-design.md §41.3). */
 export type LoanAllocationSetDto = Wire<ReturnType<typeof toLoanAllocationSetDto>>;
 /** The request of `POST /loans/{id}/allocations` (api-design.md §41.3), as the backend's schema reads it. */

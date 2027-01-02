@@ -7,12 +7,20 @@ import { PARTY_ROLES, partyUses, type PartyRole, type PartyUses } from '../../do
  * `deactivate`'s check runs under its row lock. Nothing is stored.
  */
 
-/** A table's column that refers to a Party; `array` for `loan.borrower_party_ids` (an array carries no foreign key). */
+/** A table's column that refers to a Party; `array` for the borrower arrays (an array carries no foreign key). */
 export interface PartyReference {
   readonly table: string;
   readonly column: string;
   readonly array?: true;
+  /**
+   * VC-X-149 (`financing.md` "Amendment of 2027-01-01", rule 9): the table of the borrower periods whose array of the
+   * same name also counts, so a former borrower stays in use (the Loan's own array is its latest `VALID` period).
+   */
+  readonly history?: string;
 }
+
+/** The borrower array of a Loan, with its dated history (VC-X-149, 0101). */
+const BORROWER_ARRAY: PartyReference = { table: 'loan', column: 'borrower_party_ids', array: true, history: 'loan_borrower_period' };
 
 /**
  * Every reference to `party` ("As the code stands" 4): each foreign key to it and the borrower array. `inUse` counts a
@@ -21,7 +29,7 @@ export interface PartyReference {
  */
 export const PARTY_REFERENCES: readonly PartyReference[] = [
   { table: 'loan', column: 'lender_party_id' },
-  { table: 'loan', column: 'borrower_party_ids', array: true },
+  BORROWER_ARRAY,
   { table: 'weg', column: 'administrator_party_id' },
   { table: 'ownership', column: 'owner_party_id' },
   { table: 'acquisition_party', column: 'party_id' },
@@ -43,20 +51,24 @@ export const PARTY_REFERENCES: readonly PartyReference[] = [
 /** The reference of each role; OWNER only in a `VALID` Ownership (§26: a `VOID` one counts nowhere as an owner). */
 const ROLE_REFERENCE: Readonly<Record<PartyRole, { readonly reference: PartyReference; readonly validOnly?: true }>> = {
   LENDER: { reference: { table: 'loan', column: 'lender_party_id' } },
-  BORROWER: { reference: { table: 'loan', column: 'borrower_party_ids', array: true } },
+  BORROWER: { reference: BORROWER_ARRAY },
   WEG_ADMINISTRATOR: { reference: { table: 'weg', column: 'administrator_party_id' } },
   OWNER: { reference: { table: 'ownership', column: 'owner_party_id' }, validOnly: true },
 };
 
 /**
  * `EXISTS` for one reference to the Party of the outer `party` row, in its Realm. The array is matched with `@>`, which
- * the GIN index `loan_borrowers_idx` serves (`= ANY` would not).
+ * the GIN indexes `loan_borrowers_idx` and `loan_borrower_period_borrowers_idx` serve (`= ANY` would not).
  */
 function exists(reference: PartyReference, validOnly = false): RawBuilder<boolean> {
   const r = (column: string) => sql.ref(`r.${column}`);
   const match = reference.array === true ? sql`${r(reference.column)} @> ARRAY[party.id]` : sql`${r(reference.column)} = party.id`;
   const status = validOnly ? sql` AND r.status = 'VALID'` : sql``;
-  return sql<boolean>`EXISTS (SELECT 1 FROM ${sql.table(reference.table)} AS r WHERE ${match} AND r.mre_realm_id = party.mre_realm_id${status})`;
+  const own = sql<boolean>`EXISTS (SELECT 1 FROM ${sql.table(reference.table)} AS r WHERE ${match} AND r.mre_realm_id = party.mre_realm_id${status})`;
+  if (reference.history === undefined) return own;
+  // A period of any status (VALID or VOID), as `party_named_by_loan` (0101).
+  const h = (column: string) => sql.ref(`h.${column}`);
+  return sql<boolean>`(${own} OR EXISTS (SELECT 1 FROM ${sql.table(reference.history)} AS h WHERE ${h(reference.column)} @> ARRAY[party.id] AND h.mre_realm_id = party.mre_realm_id))`;
 }
 
 const roleColumn = (role: PartyRole) => `uses_${role.toLowerCase()}`;

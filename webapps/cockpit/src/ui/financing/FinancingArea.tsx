@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { newIdempotencyKey, type DeClient } from '../../api/client';
+import { ifMatchForVersion, newIdempotencyKey, type DeClient } from '../../api/client';
 import {
   createLoan,
   createLoanAllocation,
@@ -9,13 +9,23 @@ import {
   listAcquisitions,
   listLoanAllocations,
   listLoans,
+  listBorrowerPeriods,
   listLoanTerms,
   listParties,
   type LoanAllocationSetDto,
   type LoanRead,
 } from '../../api/loans';
 import { createBalanceStatement, getLoanPayments, getLoanSchedule, getRemainingDebt, listBalanceStatements } from '../../api/loan-figures';
-import { amendLoan, closeLoan, voidBalanceStatement, voidLoan, voidLoanAllocation, voidLoanTerms } from '../../api/loan-commands';
+import {
+  amendLoan,
+  closeLoan,
+  createBorrowerChange,
+  voidBalanceStatement,
+  voidBorrowerChange,
+  voidLoan,
+  voidLoanAllocation,
+  voidLoanTerms,
+} from '../../api/loan-commands';
 import { getLettingEndedProposal } from '../../api/loan-reviews';
 import { confirmAllocationSet, listTaxConfirmations, withdrawTaxConfirmation } from '../../api/tax-confirmations';
 import { createParty } from '../../api/parties';
@@ -27,6 +37,7 @@ import { realmKey } from '../../query';
 import { acquisitionPath, AREAS, areaPath, loanPath, newLoanPath, transactionPath, type LoanTab } from '../../routing';
 import { transactionKeys } from '../transactions/TransactionsArea';
 import { AllocationTab, setAnchor, type AllocationIntent } from './AllocationTab';
+import { BorrowerHistory, borrowersSince } from './BorrowerHistory';
 import { LettingEndedReviews, type ReviewIntent } from './LettingEndedReviews';
 import { LoanCreatePage } from './LoanCreate';
 import { LoanActions } from './LoanActions';
@@ -58,6 +69,8 @@ export const financingKeys = {
   payments: (realmId: string, epoch: number, loanId: string, year: string, perProperty: boolean) =>
     realmKey(realmId, epoch, 'loans', 'payments', loanId, year, perProperty),
   statements: (realmId: string, epoch: number, loanId: string) => realmKey(realmId, epoch, 'loans', 'statements', loanId),
+  /** VC-X-149: one Loan's borrower periods. */
+  borrowerPeriods: (realmId: string, epoch: number, loanId: string) => realmKey(realmId, epoch, 'loans', 'borrower-periods', loanId),
   /** Step F4, rule 6: the tax confirmations of one allocation set. */
   taxConfirmations: (realmId: string, epoch: number, loanId: string, allocationSetId: string) =>
     realmKey(realmId, epoch, 'loans', 'tax-confirmations', loanId, allocationSetId),
@@ -194,6 +207,7 @@ function LoanPage(props: LoanPageProps) {
         ) : (
           <>
             <OverviewPart {...props} read={loaded} />
+            <BorrowersPart {...props} read={loaded} />
             <ActionsPart {...props} read={loaded} />
             <ReviewsPart {...props} read={loaded} onPrepare={prepare} />
             <DebtPart {...props} read={loaded} />
@@ -218,10 +232,16 @@ function OverviewPart(props: LoanPageProps & { readonly read: LoanRead }) {
     queryFn: ({ signal }) => getLoan(props.client, successorId ?? '', signal),
     enabled: successorId !== null,
   });
+  const periods = useQuery({
+    queryKey: financingKeys.borrowerPeriods(props.realmId, props.epoch, props.loanId),
+    queryFn: ({ signal }) => listBorrowerPeriods(props.client, props.loanId, signal),
+  });
+  const since = periods.status === 'success' ? borrowersSince(periods.data) : undefined;
   return (
     <LoanOverview
       read={props.read}
       names={props.names}
+      {...(since === undefined ? {} : { borrowersSince: since })}
       acquisitionHref={(acquisitionId) => acquisitionPath(props.realmId, acquisitionId)}
       {...(successorId === null
         ? {}
@@ -231,6 +251,28 @@ function OverviewPart(props: LoanPageProps & { readonly read: LoanRead }) {
               name: successor.status === 'success' ? loanTitle(successor.data.loan, props.names) : `Darlehen ${successorId.slice(0, 8)}`,
             },
           })}
+    />
+  );
+}
+
+/** VC-X-149 (ui-guide.md §6.8, „Darlehensnehmer mit Datum“): the history, „Darlehensnehmer wechseln“ and „Wechsel aufheben“. */
+function BorrowersPart(props: LoanPageProps & { readonly read: LoanRead }) {
+  const settle = useSettle(props);
+  const periods = useQuery({
+    queryKey: financingKeys.borrowerPeriods(props.realmId, props.epoch, props.loanId),
+    queryFn: ({ signal }) => listBorrowerPeriods(props.client, props.loanId, signal),
+  });
+  return (
+    <BorrowerHistory
+      loan={props.read.loan}
+      ifMatch={props.read.etag ?? ifMatchForVersion(props.read.loan.version)}
+      periods={periods}
+      names={props.names}
+      onRetry={() => void periods.refetch()}
+      create={(body, ifMatch, key) => createBorrowerChange(props.client, props.loanId, body, ifMatch, key)}
+      voidChange={(period, reason) => voidBorrowerChange(props.client, props.loanId, period, { reason })}
+      newKey={props.newKey ?? newIdempotencyKey}
+      onSettled={settle}
     />
   );
 }

@@ -1,5 +1,5 @@
 import { canonicalJson, type BusinessDate, type Fingerprinter, type Money, type MoneyJson, type RuleRegistry } from '../../shared/index.js';
-import type { LoanAllocationSet } from '../financing/index.js';
+import type { Borrowers, LoanAllocationSet } from '../financing/index.js';
 import { partMoved, partOn, receiversOfSides, type PartState } from './attribution-part-rule.js';
 import { correctionSteps, type CorrectionHistory } from './attribution-corrections.js';
 import type { InterestPeriod } from './loan-interest-periods.js';
@@ -95,8 +95,8 @@ export interface LoanSetsHistory {
   readonly sets: readonly AllocationSetHistory[];
   /** §58P: the Loan's terms and closing histories and `debtFrom`; absent: no terms record or closing is judged. */
   readonly schedule?: LoanScheduleHistory;
-  /** VC-X-115: the Loan's borrowers (§41.1), for rule 10's receivers; absent: rule 10 is not judged. */
-  readonly borrowerPartyIds?: readonly string[];
+  /** VC-X-115: the Loan's borrowers (§41.1), for rule 10's receivers; absent: rule 10 is not judged. VC-X-149: dated. */
+  readonly borrowerPartyIds?: Borrowers;
 }
 
 export interface PartChangeInput {

@@ -1358,6 +1358,7 @@ A Loan may relate to:
 - one or more Borrowers
 - one Lender
 - multiple Loan Terms periods
+- multiple borrower periods (§21.5)
 - multiple Loan Allocations
 - multiple actual Transactions
 - multiple Loan Metric Snapshots
@@ -1369,6 +1370,15 @@ A Loan may relate to:
 - A shared Loan remains one Loan.
 - Property-level reporting must use Loan Allocation rather than duplicate Loans.
 - Actual payment history remains in the Financial Ledger.
+
+## 21.5 LoanBorrowerPeriod (VC-X-149, migration 0101, api/financing.md Amendment of 2027-01-01)
+
+A Loan's borrowers with a date: an append-only list of periods (`loan_borrower_period`), each `{ id, mreRealmId, loanId, status (VALID → VOID), validFrom, borrowerPartyIds (1–20 Parties of the Realm), reason (1–500; `null` on the first period), createdAt, createdBy, voidedAt, voidReason, version }`; `validUntil` is derived (the day before the next `VALID` period).
+
+- The first period starts on the Loan's `startDate` (backfilled for every Loan from today's list by migration 0101), stands for the days before it too, and is never `VOID`; only the latest `VALID` change can be voided.
+- A change is appended only after the latest `VALID` period; a period is frozen except `VALID` → `VOID` (`version + 1`) and the amend's correction of the latest `VALID` period's list; never deleted.
+- `loan.borrower_party_ids` mirrors the latest `VALID` period (a deferred constraint trigger at commit).
+- Readers of a day (attribution, end of letting, capitalised interest) take the period valid on that day; §19.2's uses, `party_named_by_loan` and `GET /loans?partyId=` take every period.
 
 ---
 

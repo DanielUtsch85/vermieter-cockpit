@@ -1,5 +1,5 @@
 import { moneyOfCents, type BusinessDate, type Fingerprinter, type RuleRegistry } from '../../shared/index.js';
-import type { LoanAllocationSetView } from '../financing/index.js';
+import type { Borrowers, LoanAllocationSetView } from '../financing/index.js';
 import type { AnschaffungsnaheCheck, NotFinalReason } from './anschaffungsnahe.js';
 import { attributionChanges, changeEntry, type AttributionInput, type MarkedChange } from './attribution-changes.js';
 import { PROPERTY_PART_CHANGED, partChangeEntry, partChanges, partItemFlags, type MarkedPartChange, type PartChangeInput } from './attribution-parts.js';
@@ -129,7 +129,7 @@ export interface TaxYearRead {
    * VC-X-115 (§58V amendment of 2026-12-22, rules 6, 9, 10): the borrowers (§41.1) of each Loan of `loanAllocationSets`,
    * from the same snapshot; absent: no end of letting is derived.
    */
-  readonly loanBorrowers?: ReadonlyMap<string, readonly string[]>;
+  readonly loanBorrowers?: ReadonlyMap<string, Borrowers>;
   /**
    * VC-X-146 (§58D Amendment of 2026-12-27, rule 6 as decided on the code PR): the `VALID` Ownerships of each Loan's
    * borrowers on the other PropertyReferences its sets name, from the same snapshot; absent: none.

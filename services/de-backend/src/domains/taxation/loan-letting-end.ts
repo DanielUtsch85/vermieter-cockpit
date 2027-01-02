@@ -1,6 +1,14 @@
 import { addDays, type BusinessDate } from '../../shared/index.js';
 import { largestRemainder } from '../acquisition/index.js';
-import { LOAN_LETTING_ENDED_REVIEW, lettingEndedReviews, type LettingEndedReview, type LoanAllocationSetView, type Tenure } from '../financing/index.js';
+import {
+  LOAN_LETTING_ENDED_REVIEW,
+  borrowersOn,
+  lettingEndedReviews,
+  type Borrowers,
+  type LettingEndedReview,
+  type LoanAllocationSetView,
+  type Tenure,
+} from '../financing/index.js';
 import { daysIn, type PeriodSegment } from './loan-interest-periods.js';
 import { NOT_OWNED, participantsOn, shareOut, type Fraction, type Participant, type ViewOwnership } from './tax-year-shares.js';
 
@@ -66,9 +74,12 @@ export function borrowerReceivers(
   return { receivers, borrowersNotOwners };
 }
 
-/** What rule 10 reads of a pair (L, P): the Loan's borrowers (§41.1) and P's `VALID` Ownerships with their shares. */
+/**
+ * What rule 10 reads of a pair (L, P): the Loan's borrowers (§41.1) and P's `VALID` Ownerships with their shares.
+ * VC-X-149: the borrowers as their dated history (each share date reads its own period), or a plain list for every date.
+ */
 export interface LettingEndContext {
-  readonly borrowerPartyIds: readonly string[];
+  readonly borrowerPartyIds: Borrowers;
   readonly ownerships: readonly ViewOwnership[];
 }
 
@@ -131,7 +142,9 @@ export function splitAtLettingEnd(
  * largest remainder. A side without cents names no participant, so the buyer and `NOT_OWNED` take no part in the days
  * from `E`. With `borrowerPartyIds` (VC-X-146, §58D Amendment of 2026-12-27, rules 1 and 5, replacing §58V's decided
  * question 6 and §58D decision 3 for a Loan's interest) each side goes to the borrowers among those owners
- * (`borrowerReceivers`); `participants` stay the sides' owners with their Ownership shares (rule 8's `share`).
+ * (`borrowerReceivers`); `participants` stay the sides' owners with their Ownership shares (rule 8's `share`). VC-X-149
+ * (rule 6, Entscheidung des Projektinhabers, 2027-01-02): each side takes the borrowers of the period valid on its own
+ * share date (the booking date, `E − 1`); no day accrual across a change of borrowers.
  */
 export function receiversOf(
   cents: bigint,
@@ -139,7 +152,7 @@ export function receiversOf(
   ownerships: readonly ViewOwnership[],
   bookingDate: BusinessDate,
   end: BusinessDate,
-  borrowerPartyIds?: readonly string[],
+  borrowerPartyIds?: Borrowers,
   ownsAllocatedElsewhere: (partyId: string, day: BusinessDate) => boolean = () => false,
 ): { readonly participants: Participant[]; readonly parts: Map<string, bigint>; readonly borrowersNotOwners: string[] } {
   const sign = cents < 0n ? -1n : 1n;
@@ -154,7 +167,9 @@ export function receiversOf(
   for (const side of sides) {
     for (const p of side.participants) if (!participants.some((q) => q.key === p.key)) participants.push(p);
     const picked =
-      borrowerPartyIds === undefined ? { receivers: side.participants, borrowersNotOwners: [] } : borrowerReceivers(side.participants, borrowerPartyIds);
+      borrowerPartyIds === undefined
+        ? { receivers: side.participants, borrowersNotOwners: [] }
+        : borrowerReceivers(side.participants, borrowersOn(borrowerPartyIds, side.day));
     // Rule 6 as decided on the code PR (Entscheidung des Projektinhabers, 2026-12-27): only a borrower who owns none of
     // the Loan's allocated PropertyReferences on the share date raises the flag; one owning another of them receives
     // nothing here, without a flag.

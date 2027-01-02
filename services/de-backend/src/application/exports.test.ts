@@ -71,6 +71,8 @@ function reads(options: { readonly ownerships?: number } = {}) {
     loans: { findById: (id: string) => found({ id, status: 'VOID', lenderPartyId: 'lender', borrowerPartyIds: ['buyer'] } as never) },
     loanTerms: { list: () => found([] as never) },
     loanAllocations: { list: () => found([] as never) },
+    // VC-X-149: the Loan's borrower periods (none beyond the Loan's own list here).
+    loanBorrowerPeriods: { list: () => found([] as never) },
     loanDebt: { debtInputs: () => found({ statements: [] } as never) },
     wegs: {
       findMembership: (id: string) => found({ id, wegId: 'w' } as never),

@@ -245,6 +245,27 @@ describe.skipIf(databaseUrl === undefined)('the review LOAN_LETTING_ENDED_REVIEW
       expect(answer.proposal).toBeNull();
     });
 
+    it('VC-X-149 (§41 rule 7, question 4): the sale price by the borrowers on E − 1, not by a later period (A sells, the Loan passes to C after E)', async () => {
+      const l = await loan();
+      // A dated change to C from 2028-06-01, after E: the latest period names C alone, the period on E − 1 names A.
+      await json(
+        await call(REALM_A, 'POST', `/loans/${l}/borrower-changes`, {
+          validFrom: '2028-06-01',
+          borrowerPartyIds: [C],
+          reason: 'Schuldübernahme durch C (synthetisch)',
+        }),
+        201,
+      );
+      expect((await getLoan(l)).reviews).toEqual([review(E, true, null)]);
+      const answer = await proposal(l, `propertyReferenceId=${P1}&usableProceeds=150000.00`);
+      expect(answer).toMatchObject({
+        lettingEndedOn: E,
+        remainingDebtAtEnd: { amount: '180000.00', currency: 'EUR' },
+        salePrice: { amount: '250000.00', currency: 'EUR' },
+      });
+      expect(answer.proposal).toMatchObject({ asOf: E, ratio: '1/6' });
+    });
+
     it('refusals: asOf before E 400 BEFORE_LETTING_END; the inputs 400; no end of letting for P 404', async () => {
       const l = await loan();
       const fields = async (query: string) =>

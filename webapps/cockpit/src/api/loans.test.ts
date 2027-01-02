@@ -4,6 +4,8 @@ import {
   acquisition,
   allocationSet,
   BANK,
+  BORROWER_CHANGE,
+  borrowerPeriod,
   INACTIVE,
   KAI,
   lettingEndedProposal,
@@ -27,6 +29,7 @@ import {
   createLoanTerms,
   getLoan,
   listAcquisitions,
+  listBorrowerPeriods,
   listLoanAllocations,
   listLoans,
   listLoanTerms,
@@ -35,7 +38,16 @@ import {
   type CreateLoanInputDto,
   type CreateLoanTermsInputDto,
 } from './loans';
-import { amendLoan, closeLoan, voidBalanceStatement, voidLoan, voidLoanAllocation, voidLoanTerms } from './loan-commands';
+import {
+  amendLoan,
+  closeLoan,
+  createBorrowerChange,
+  voidBalanceStatement,
+  voidBorrowerChange,
+  voidLoan,
+  voidLoanAllocation,
+  voidLoanTerms,
+} from './loan-commands';
 import { getLettingEndedProposal } from './loan-reviews';
 import { confirmAllocationSet, listTaxConfirmations, withdrawTaxConfirmation } from './tax-confirmations';
 import { createParty } from './parties';
@@ -250,6 +262,9 @@ describe('integration gate: F1 calls only routes of the pinned inventory (gate/b
       json(200, { items: [] }),
       json(201, taxConfirmation()),
       json(200, taxConfirmation({ status: 'WITHDRAWN', version: 2 })),
+      json(200, { items: [borrowerPeriod()] }),
+      json(201, borrowerPeriod({ borrowerPeriodId: BORROWER_CHANGE, validFrom: '2026-07-01', borrowerPartyIds: [KAI], reason: 'Übertragung' })),
+      json(200, borrowerPeriod({ borrowerPeriodId: BORROWER_CHANGE, status: 'VOID', version: 2 })),
     );
     await listLoans(de, {});
     await getLoan(de, LOAN);
@@ -275,6 +290,10 @@ describe('integration gate: F1 calls only routes of the pinned inventory (gate/b
     await listTaxConfirmations(de, LOAN, SET);
     await confirmAllocationSet(de, LOAN, SET, { reason: 'Geprüft' }, 'k5');
     await withdrawTaxConfirmation(de, taxConfirmation(), { reason: 'Neu geprüft' });
+    // VC-X-149: the borrower periods, a change (Loan ETag, Idempotency-Key) and its void (the period's version).
+    await listBorrowerPeriods(de, LOAN);
+    await createBorrowerChange(de, LOAN, { validFrom: '2026-07-01', borrowerPartyIds: [KAI], reason: 'Übertragung' }, '"4"', 'k6');
+    await voidBorrowerChange(de, LOAN, borrowerPeriod({ borrowerPeriodId: BORROWER_CHANGE }), { reason: 'Falsch erfasst' });
     const reached = calls.map(routeOf);
     expect(reached).not.toContain(undefined);
     // The F2 and F3 routes are the figures' (loan-figures.test.ts checks them the same way).

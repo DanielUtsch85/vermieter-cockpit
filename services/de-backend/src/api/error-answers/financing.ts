@@ -1,5 +1,10 @@
 import {
   AllocationNotLastError,
+  BorrowerChangeNotLastError,
+  BorrowerChangeRefusedError,
+  BorrowerLoanRefusedError,
+  FirstBorrowerPeriodError,
+  LoanBorrowerPeriodNotFoundError,
   AllocationRefusedError,
   AsOfBeforeLettingEndError,
   LettingEndedReviewNotFoundError,
@@ -20,6 +25,7 @@ import {
 } from '../../application/index.js';
 import { eurCents } from '../cents.js';
 import { answer, on, validation } from './answer.js';
+import { loanRefusalAnswer } from './loans.js';
 
 /** The answers to the financing module's errors (part of the central table, `../error-answers.ts`). */
 export const FINANCING_ANSWERS = [
@@ -39,6 +45,28 @@ export const FINANCING_ANSWERS = [
             : { acquisitionId: r.acquisitionId };
     return answer(422, r.kind, 'The set cannot be appended.', details);
   }),
+  // VC-X-149 (Amendment of 2027-01-01, rules 3 and 4): the dated history of a Loan's borrowers.
+  on(BorrowerChangeRefusedError, (error) => {
+    const r = error.refusal;
+    return answer(
+      422,
+      r.kind,
+      'The change of borrowers cannot be appended.',
+      r.kind === 'BORROWER_CHANGE_NOT_APPENDED' ? { lastValidFrom: r.lastValidFrom } : undefined,
+    );
+  }),
+  // The Loan refusals of these routes answer from the Loan table (VC-X-142), so each is the Loan's answer.
+  on(BorrowerLoanRefusedError, (error) => loanRefusalAnswer(error.refusal)),
+  on(BorrowerChangeNotLastError, (error) =>
+    answer(409, 'CONFLICT', 'Only the latest change of borrowers is voided.', {
+      reason: 'BORROWER_CHANGE_NOT_LAST',
+      laterBorrowerPeriodId: error.laterBorrowerPeriodId,
+    }),
+  ),
+  on(FirstBorrowerPeriodError, () =>
+    answer(409, 'CONFLICT', 'The borrowers from the start of the Loan are never voided.', { reason: 'FIRST_BORROWER_PERIOD' }),
+  ),
+  on(LoanBorrowerPeriodNotFoundError, (error) => answer(404, 'NOT_FOUND', 'Borrower period not found.', { borrowerPeriodId: error.borrowerPeriodId })),
   on(LoanAllocationSetNotFoundError, (error) => answer(404, 'NOT_FOUND', 'Allocation set not found.', { allocationSetId: error.allocationSetId })),
   on(LoanBalanceStatementNotFoundError, (error) => answer(404, 'NOT_FOUND', 'Balance statement not found.', { statementId: error.statementId })),
   on(LoanClosedOnError, (error) =>

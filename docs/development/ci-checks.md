@@ -60,7 +60,7 @@ Workflow [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), on every 
 
 | State | Check | Command / script | Proves |
 |---|---|---|---|
-| [x] | Browser run | `compose-browser-e2e.sh` (Playwright, Chromium) | the cockpit's flows in a real browser through Caddy (VC-X-70) |
+| [x] | Browser run | `compose-browser-e2e.sh` (Playwright, Chromium) | the cockpit's flows in a real browser through Caddy (VC-X-70); the job sets `MRE_SIGNIN_RATE_LIMIT_EVENTS=1000` (VC-X-130) and `DE_RATE_LIMIT_REQUESTS_PER_MINUTE=3000` (VC-X-149, Entscheidung des Projektinhabers, 2027-01-02, #788: the suite is one client of the DE backend's request limit; the Mac mini and the Compose default stay at 600) |
 
 ## Security checks (VC-X-84)
 

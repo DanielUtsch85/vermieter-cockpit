@@ -106,13 +106,15 @@ const TENANT = '6512f0c2a1b2c3d4e5f60a61';
  * `api/purchase-part-confirmations.test.ts`; the §59I amendment of 2026-12-29 (VC-X-155), the entry sheet, tested in
  * `api/depreciation-entry-sheet.test.ts`; §58ZA (VC-X-134), the use statements, tested in `api/use-statements.test.ts`; the
  * §59H amendment of 2027-01-01 (VC-X-158), the documented classifications of later items, tested in
- * `api/later-item-classifications.test.ts`. In inventory order.
+ * `api/later-item-classifications.test.ts`; the history of a Loan's borrowers (VC-X-149),
+ * tested in `api/loan-borrower-changes.test.ts` and `loan-borrower-history.e2e.test.ts`. In inventory order.
  */
 const ADDED_SINCE_RECORD = [
   '/api/v1/acquisitions/:acquisitionId/purchase-part-confirmations',
   '/api/v1/depreciation-assets/:assetId/later-item-classifications',
   '/api/v1/depreciation-assets/:assetId/shorter-life-entries/:acquisitionId/entry-sheet.md',
   '/api/v1/imports',
+  '/api/v1/loans/:loanId/borrower-changes',
   '/api/v1/loans/:loanId/reviews/letting-ended',
   '/api/v1/mre-lease-drifts',
   '/api/v1/mre-properties/:mrePropertyId',
@@ -133,13 +135,16 @@ const EXEMPT_BODY = ['/api/v1/imports/bank-transactions'];
  * tested in `api/purchase-part-confirmations.test.ts` and `infrastructure/postgres/purchase-part-confirmation.test.ts`;
  * §58ZA's create and void of a use statement (VC-X-134), tested in `api/use-statements.test.ts` and
  * `use-statement-repository.test.ts`; the §59H amendment's record and withdraw (VC-X-158), tested in
- * `api/later-item-classifications.test.ts` and `infrastructure/postgres/later-item-classification.test.ts`.
+ * `api/later-item-classifications.test.ts` and `infrastructure/postgres/later-item-classification.test.ts`; the change and the void of a
+ * Loan's borrowers (VC-X-149), tested in `api/loan-borrower-changes.test.ts` and `loan-borrower-history.e2e.test.ts`.
  */
 const ADDED_COMMANDS_SINCE_RECORD = [
   '/api/v1/acquisitions/:acquisitionId/purchase-part-confirmations',
   '/api/v1/acquisitions/:acquisitionId/purchase-part-confirmations/:confirmationId/withdraw',
   '/api/v1/depreciation-assets/:assetId/later-item-classifications',
   '/api/v1/depreciation-assets/:assetId/later-item-classifications/:laterItemClassificationId/withdraw',
+  '/api/v1/loans/:loanId/borrower-changes',
+  '/api/v1/loans/:loanId/borrower-changes/:borrowerPeriodId/void',
   '/api/v1/mre-properties/:mrePropertyId/amend',
   '/api/v1/mre-rent-notices/send',
   '/api/v1/mre-tenants/:mreTenantId/lease/amend',

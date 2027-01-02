@@ -1,5 +1,6 @@
 import { addDays, type BusinessDate } from '../../shared/index.js';
 import { setOn, type LoanAllocationSet, type LoanAllocationSetView } from './allocation.js';
+import { borrowerSpans, type Borrowers } from './borrower-periods.js';
 
 /**
  * The end of letting of a Loan's PropertyReference (api-design.md §58V "Amendment of 2026-12-22", rule 5; VC-X-115;
@@ -16,12 +17,22 @@ export interface Tenure {
   readonly status: string;
 }
 
-/** The merged days on which at least one borrower holds a `VALID` Ownership of P (any share), in order. */
-function borrowerTenures(borrowerPartyIds: readonly string[], ownershipsOfP: readonly Tenure[]): { from: BusinessDate; until: BusinessDate | null }[] {
-  const borrowers = new Set(borrowerPartyIds);
-  const held = ownershipsOfP
-    .filter((o) => o.status === 'VALID' && borrowers.has(o.ownerPartyId))
-    .map((o) => ({ from: o.validFrom, until: o.validUntil }))
+/**
+ * The merged days on which at least one borrower holds a `VALID` Ownership of P (any share), in order. VC-X-149 (rule 7,
+ * Entscheidung des Projektinhabers, 2027-01-02): a day counts as held when a borrower **of the period valid on that
+ * day** holds P on it; with a plain list (one period for every date) as before.
+ */
+function borrowerTenures(borrowers: Borrowers, ownershipsOfP: readonly Tenure[]): { from: BusinessDate; until: BusinessDate | null }[] {
+  const held = borrowerSpans(borrowers)
+    .flatMap((span) =>
+      ownershipsOfP
+        .filter((o) => o.status === 'VALID' && span.ids.includes(o.ownerPartyId))
+        .map((o) => ({
+          from: span.from !== null && span.from > o.validFrom ? span.from : o.validFrom,
+          until: span.until === null ? o.validUntil : o.validUntil === null || o.validUntil > span.until ? span.until : o.validUntil,
+        })),
+    )
+    .filter((t) => t.until === null || t.from <= t.until)
     .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
   const merged: { from: BusinessDate; until: BusinessDate | null }[] = [];
   for (const t of held) {
@@ -41,12 +52,12 @@ function borrowerTenures(borrowerPartyIds: readonly string[], ownershipsOfP: rea
  * sets with `validUntil`), only the days whose `E − 1` is covered by a `VALID` set naming P count, as rule 5 requires.
  */
 export function lettingEndsOf(
-  borrowerPartyIds: readonly string[],
+  borrowers: Borrowers,
   ownershipsOfP: readonly Tenure[],
   propertyReferenceId: string,
   sets?: readonly LoanAllocationSetView[],
 ): BusinessDate[] {
-  return borrowerTenures(borrowerPartyIds, ownershipsOfP)
+  return borrowerTenures(borrowers, ownershipsOfP)
     .flatMap((t) => (t.until === null ? [] : [addDays(t.until, 1)]))
     .filter((end) => sets === undefined || namesOn(sets, addDays(end, -1), propertyReferenceId));
 }
@@ -57,17 +68,17 @@ export function lettingEndsOf(
  * receivers of rule 10 (slice C).
  */
 export function lettingEndedOn(
-  borrowerPartyIds: readonly string[],
+  borrowers: Borrowers,
   ownershipsOfP: readonly Tenure[],
   propertyReferenceId: string,
   sets?: readonly LoanAllocationSetView[],
 ): BusinessDate | null {
-  return lettingEndsOf(borrowerPartyIds, ownershipsOfP, propertyReferenceId, sets)[0] ?? null;
+  return lettingEndsOf(borrowers, ownershipsOfP, propertyReferenceId, sets)[0] ?? null;
 }
 
 /** Whether a borrower of L holds a `VALID` Ownership of P on `day` (any share). */
-export function borrowerHoldsOn(borrowerPartyIds: readonly string[], ownershipsOfP: readonly Tenure[], day: BusinessDate): boolean {
-  return borrowerTenures(borrowerPartyIds, ownershipsOfP).some((t) => t.from <= day && (t.until === null || day <= t.until));
+export function borrowerHoldsOn(borrowers: Borrowers, ownershipsOfP: readonly Tenure[], day: BusinessDate): boolean {
+  return borrowerTenures(borrowers, ownershipsOfP).some((t) => t.from <= day && (t.until === null || day <= t.until));
 }
 
 /**
@@ -77,15 +88,15 @@ export function borrowerHoldsOn(borrowerPartyIds: readonly string[], ownershipsO
  * such a set would be accepted, the borrowers' tenure as recorded today), or `null` where DE knows no such end.
  */
 export function checkLettingEnded(
-  borrowerPartyIds: readonly string[],
+  borrowers: Borrowers,
   ownershipsOfP: readonly Tenure[],
   propertyReferenceId: string,
   sets: readonly LoanAllocationSetView[],
   validFrom: BusinessDate,
 ): { readonly lettingEndedOn: BusinessDate | null } | undefined {
-  const ends = lettingEndsOf(borrowerPartyIds, ownershipsOfP, propertyReferenceId, sets);
+  const ends = lettingEndsOf(borrowers, ownershipsOfP, propertyReferenceId, sets);
   // A borrower who holds P again on validFrom (a tenure started after an earlier end) keeps P let on that day.
-  if (ends.some((end) => end <= validFrom) && !borrowerHoldsOn(borrowerPartyIds, ownershipsOfP, validFrom)) return undefined;
+  if (ends.some((end) => end <= validFrom) && !borrowerHoldsOn(borrowers, ownershipsOfP, validFrom)) return undefined;
   return { lettingEndedOn: ends.find((end) => end > validFrom) ?? null };
 }
 

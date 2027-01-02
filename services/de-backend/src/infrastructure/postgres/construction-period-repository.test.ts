@@ -241,6 +241,50 @@ describe.skipIf(databaseUrl === undefined)('construction-period records and capi
     expect(await partsOf(p1, OTHER_REALM)).toEqual([]);
   });
 
+  it('VC-X-149 (rule 8): the component’s owner parts read the borrowers of the period valid on the booking date, as the view’s item does', async () => {
+    const p1 = await ctx.propertyReference();
+    const [a, b] = [await ctx.party('A'), await ctx.party('B')];
+    await ctx.owner(p1, a, [1, 2]);
+    await ctx.owner(p1, b, [1, 2]);
+    const { loanId } = await ctx.loan([[p1, 1n, 1n]], '2028-01-01', REALM, [a, b]);
+    const loanRecord = await ctx.record(facts([p1], { loanId }));
+    const {
+      splitIds: [march],
+    } = await ctx.booked([ctx.split('400.00', 'LOAN_INTEREST', { loanId })], '2028-03-31');
+    const {
+      splitIds: [september],
+    } = await ctx.booked([ctx.split('200.00', 'LOAN_INTEREST', { loanId })], '2028-09-30');
+    await ctx.stored(march as string, loanRecord.id);
+    await ctx.stored(september as string, loanRecord.id);
+    // A dated change past the repository (the period, then the mirror): B released from 2028-07-01.
+    await ctx.inTransaction(async (c) => {
+      await c.query(
+        `INSERT INTO loan_borrower_period (mre_realm_id, loan_id, status, valid_from, borrower_party_ids, reason, created_by)
+         VALUES ($1, $2, 'VALID', '2028-07-01', ARRAY[$3]::uuid[], 'Entlassung aus der Mithaft (synthetisch)', 'x')`,
+        [REALM, loanId, a],
+      );
+      await c.query(`UPDATE loan SET borrower_party_ids = ARRAY[$2]::uuid[], version = version + 1 WHERE id = $1`, [loanId, a]);
+    });
+    const byId = (pairs: string[][]) => pairs.sort((x, y) => (x[0] as string).localeCompare(y[0] as string));
+    const component = Object.fromEntries((await sourcesOf(p1)).map((i) => [i.sourceId, byId(i.parts.map((p) => [p.participant, p.amount.amount]))]));
+    expect(component).toEqual({
+      [march as string]: byId([
+        [a, '200.00'],
+        [b, '200.00'],
+      ]),
+      [september as string]: [[a, '200.00']],
+    });
+    // The view's capitalised items agree: B's part is the March half only.
+    const v = await viewOf(p1, 2028);
+    expect([v.capitalized.total.amount, (v.owners ?? []).map((o) => [o.ownerPartyId, o.capitalized.total.amount])]).toEqual([
+      '600.00',
+      byId([
+        [a, '400.00'],
+        [b, '200.00'],
+      ]),
+    ]);
+  });
+
   it('a classification stored before 0055 (no record) stays readable and flagged CONSTRUCTION_PERIOD_INTEREST_MISSING; a confirmed record without a building: NO_COMPONENT', async () => {
     const pr = await ctx.propertyReference();
     await ctx.owner(pr, await ctx.party('Eigentümerin'), [1, 1]);
