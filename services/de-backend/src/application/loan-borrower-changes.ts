@@ -126,6 +126,9 @@ export function voidBorrowerChange(deps: { readonly repository: LoanBorrowerPeri
         throw new BorrowerChangeNotLastError(borrowerPeriodId, outcome.laterBorrowerPeriodId);
       case 'FIRST_BORROWER_PERIOD':
         throw new FirstBorrowerPeriodError(borrowerPeriodId);
+      // As rule 3's change naming an inactive Party: the same answer (nach Vollmacht des Projektinhabers, 2027-01-02).
+      case 'PARTY_INACTIVE':
+        throw new OwnerInactiveError(outcome.partyId);
       case 'VERSION_CONFLICT':
         throw new VersionConflictError(outcome.expectedVersions, outcome.currentVersion);
     }

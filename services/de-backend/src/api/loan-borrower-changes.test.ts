@@ -160,7 +160,10 @@ describe('POST /api/v1/loans/{loanId}/borrower-changes/{borrowerPeriodId}/void (
       loanBorrowerChanges: {
         void: async (input) => {
           seen.push(input);
-          return { period: { ...period, status: 'VOID', voidedAt: new Date('2027-01-02T11:00:00.000Z'), voidReason: 'falsch erfasst', version: 2 } };
+          return {
+            period: { ...period, status: 'VOID', voidedAt: new Date('2027-01-02T11:00:00.000Z'), voidReason: 'falsch erfasst', version: 2 },
+            changed: true,
+          };
         },
       },
     });

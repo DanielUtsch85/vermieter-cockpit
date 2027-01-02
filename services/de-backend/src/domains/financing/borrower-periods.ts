@@ -181,7 +181,12 @@ export type VoidBorrowerChangeOutcome =
   | { readonly kind: 'VOIDED'; readonly period: LoanBorrowerPeriodView; readonly changed: boolean }
   | { readonly kind: 'NOT_FOUND' }
   | Exclude<VoidBorrowerChangePlan, { kind: 'VOID' | 'UNCHANGED' }>
-  | VersionConflict;
+  | VersionConflict
+  /**
+   * The list the void restores names a Party that is no longer `ACTIVE` and is not in today's list (nach Vollmacht des
+   * Projektinhabers, AGENTS.md §33A, 2027-01-02): refused as rule 3's change naming an inactive Party, before any write.
+   */
+  | { readonly kind: 'PARTY_INACTIVE'; readonly partyId: string };
 
 /** Persistence port of the history, implemented in infrastructure/postgres. Everything is scoped to the given Realm. */
 export interface LoanBorrowerPeriodRepository {

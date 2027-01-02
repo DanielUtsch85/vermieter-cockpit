@@ -172,7 +172,8 @@ const partsOf = (read: TaxYearRead) =>
     item.sourceId,
     [...new Set(read.ownerships.map((o) => o.partyId))].sort().flatMap((owner) => {
       const mine = line(viewOf(read, 2025, owner)).items.find((i) => i.sourceId === item.sourceId);
-      return mine?.share?.amount === undefined ? [] : [[owner, mine.share.amount.amount]];
+      const amount = mine?.share?.amount;
+      return amount === undefined || amount === null ? [] : [[owner, amount.amount]];
     }),
   ]);
 const flagsOf = (v: TaxYearView, code: string) => v.flags.filter((f) => f.code === code).map((f) => f.details);

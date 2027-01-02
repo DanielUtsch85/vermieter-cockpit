@@ -135,6 +135,15 @@ export class PostgresLoanBorrowerPeriodRepository implements LoanBorrowerPeriodR
         if (plan.kind !== 'VOID') return plan;
         const conflict = checkVersion(current.version, expectedVersions);
         if (conflict !== undefined) return conflict;
+        // After rule 4's refusals, before any write (nach Vollmacht des Projektinhabers, AGENTS.md §33A, 2027-01-02): a
+        // borrower the restored list names again must be ACTIVE, as rule 3's change and 0024's `loan_parties` demand. A
+        // plain read, no lock: the lock order stays the Loan row alone, and 0024's trigger still guards the write.
+        const inactive = await inactiveAmong(
+          trx,
+          mreRealmId,
+          plan.restored.filter((id) => !loan.borrowerPartyIds.includes(id)),
+        );
+        if (inactive !== undefined) return { kind: 'PARTY_INACTIVE', partyId: inactive };
         await trx
           .updateTable('loan_borrower_period')
           .set({ status: 'VOID' satisfies BorrowerPeriodStatus, voided_at: at, void_reason: reason, version: current.version + 1, updated_at: at })
@@ -163,6 +172,19 @@ export class PostgresLoanBorrowerPeriodRepository implements LoanBorrowerPeriodR
         return loan === undefined ? undefined : withPeriodEnds(await periodsOf(trx, loanId));
       });
   }
+}
+
+/** The first of the given Parties (in the given order) that is not `ACTIVE` in the Realm, if any. */
+async function inactiveAmong(trx: Transaction<Database>, mreRealmId: string, partyIds: readonly string[]): Promise<string | undefined> {
+  if (partyIds.length === 0) return undefined;
+  const rows = await trx
+    .selectFrom('party')
+    .select(['id', 'status'])
+    .where('id', 'in', [...partyIds])
+    .where('mre_realm_id', '=', mreRealmId)
+    .execute();
+  const status = new Map(rows.map((r) => [r.id, r.status]));
+  return partyIds.find((id) => status.get(id) !== 'ACTIVE');
 }
 
 /** The Loan's `borrower_party_ids` set to the latest `VALID` period's list, `version` + 1. */

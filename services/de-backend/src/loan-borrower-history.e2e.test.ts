@@ -116,11 +116,11 @@ describe.skipIf(databaseUrl === undefined)('a dated history of a Loan’s borrow
       [B, '900.00'],
     ]);
     const version = (await json<View>(await call(REALM_A, 'GET', `/loans/${ids['L']}`), 200)).version as number;
-    const res = await changeOf(ids['L'], { validFrom: '2025-07-01', borrowerPartyIds: [A], reason: REASON }, { 'if-match': `"${version}"` });
+    const res = await changeOf(ids['L'] as string, { validFrom: '2025-07-01', borrowerPartyIds: [A], reason: REASON }, { 'if-match': `"${version}"` });
     const period = await json<View>(res, 201);
     expect(period.version).toBe(1);
     expect(res.headers.get('etag')).toBe('"1"');
-    await json(await voidOf(ids['L'], period.borrowerPeriodId, { 'if-match': '"1"' }), 200);
+    await json(await voidOf(ids['L'] as string, period.borrowerPeriodId, { 'if-match': '"1"' }), 200);
     expect(await (await call(REALM_A, 'GET', `/property-references/${P}/tax-years/2025`)).text()).toBe(before);
     expect((await json<View>(await call(REALM_A, 'GET', `/loans/${ids['L']}`), 200)).borrowerPartyIds).toEqual([A, B]);
   });
@@ -283,6 +283,34 @@ describe.skipIf(databaseUrl === undefined)('a dated history of a Loan’s borrow
     });
     const resolving = (await json<View>(await outside('2025-07-01'), 201)).allocationSetId;
     expect((await json<View>(await call(REALM_A, 'GET', `/loans/${l3}`), 200)).reviews).toMatchObject([{ open: false, resolvedBySetId: resolving }]);
+  });
+
+  it('a void that would restore a borrower no longer ACTIVE: 422 PARTY_INACTIVE as rule 3’s change, nothing written; with the borrower ACTIVE, it voids', async () => {
+    // Nach Vollmacht des Projektinhabers (AGENTS.md §33A, 2027-01-02): the spec left the case open. A Party deactivated
+    // while a Loan named it (before VC-X-167's guard) is set up in SQL; the API refuses to deactivate a Party in use.
+    const x = '0000b149-0000-4000-8000-0000000000cf';
+    await pool.query(
+      `INSERT INTO party (id, mre_realm_id, party_type, display_name, status, created_by) VALUES ($1, $2, 'PERSON', 'Mitschuldner X', 'ACTIVE', 'x')`,
+      [x, REALM_A],
+    );
+    const l5 = await loan([A, x], [{ propertyReferenceId: P3, share: '1/1' }]);
+    const later = await json<View>(await changeOf(l5, { validFrom: '2025-07-01', borrowerPartyIds: [A], reason: REASON }), 201);
+    await pool.query(`UPDATE party SET status = 'INACTIVE', deactivated_at = now(), deactivation_reason = 'x' WHERE id = $1`, [x]);
+    const before = await json<View>(await call(REALM_A, 'GET', `/loans/${l5}`), 200);
+    const refused = await errorOf(await voidOf(l5, later.borrowerPeriodId), 422);
+    const byChange = await errorOf(await changeOf(l5, { validFrom: '2026-01-01', borrowerPartyIds: [A, x], reason: REASON }), 422);
+    expect(refused).toEqual(byChange);
+    expect(refused).toMatchObject({ code: 'PARTY_INACTIVE', details: { partyId: x } });
+    expect(await json<View>(await call(REALM_A, 'GET', `/loans/${l5}`), 200)).toEqual(before);
+    expect((await json<{ items: View[] }>(await call(REALM_A, 'GET', `/loans/${l5}/borrower-changes`), 200)).items.map((p) => [p.status, p.version])).toEqual([
+      ['VALID', 1],
+      ['VALID', 1],
+    ]);
+    // The counter-check: the same void on a twin Loan whose earlier borrower is ACTIVE (INACTIVE is final, §19.1).
+    const l6 = await loan([A, D], [{ propertyReferenceId: P3, share: '1/1' }]);
+    const twin = await json<View>(await changeOf(l6, { validFrom: '2025-07-01', borrowerPartyIds: [A], reason: REASON }), 201);
+    expect(await json<View>(await voidOf(l6, twin.borrowerPeriodId), 200)).toMatchObject({ status: 'VOID', version: 2 });
+    expect((await json<View>(await call(REALM_A, 'GET', `/loans/${l6}`), 200)).borrowerPartyIds).toEqual([A, D]);
   });
 
   it('GET /loans?partyId= finds B, a former borrower of L (the mirror names A alone)', async () => {

@@ -171,6 +171,38 @@ describe.skipIf(databaseUrl === undefined)('PostgresLoanBorrowerPeriodRepository
     ]);
   });
 
+  it('a void that would restore a borrower no longer ACTIVE is refused as PARTY_INACTIVE before any write; with the borrower ACTIVE, it voids', async () => {
+    // Nach Vollmacht des Projektinhabers (AGENTS.md §33A, 2027-01-02). The Party is deactivated in SQL, as before
+    // VC-X-167's guard (a Party in use is not deactivated through the repository).
+    const [bank, a, b] = [await party('Bank'), await party('A'), await party('B')];
+    const l = await loan(bank, [a, b]);
+    const second = await periods.create(l.id, REALM, change('2025-07-01', [a]), actor);
+    if (second.kind !== 'CREATED') throw new Error(second.kind);
+    await pool.query(`UPDATE party SET status = 'INACTIVE', deactivated_at = now(), deactivation_reason = 'vor VC-X-167 (synthetisch)' WHERE id = $1`, [b]);
+    const voidIt = (versions?: number[]) => periods.void(l.id, second.period.id, REALM, 'falsch erfasst', new Date(), actor, versions);
+    // The refusals of rule 4 come first: a stale If-Match is still 412.
+    expect(await voidIt([7])).toMatchObject({ kind: 'VERSION_CONFLICT', currentVersion: 1 });
+    expect(await voidIt([1])).toEqual({ kind: 'PARTY_INACTIVE', partyId: b });
+    expect([await mirrorOf(l.id), await versionOf(l.id)]).toEqual([[a], 2]);
+    expect(await history(l.id)).toEqual([
+      ['VALID', '2024-03-01', '2025-06-30', [a, b], 1],
+      ['VALID', '2025-07-01', null, [a], 1],
+    ]);
+    const audits = await pool.query(`SELECT action FROM audit_record WHERE entity_type = 'LoanBorrowerPeriod' AND entity_id = $1`, [second.period.id]);
+    expect(audits.rows).toEqual([{ action: 'CREATED' }]);
+    // The counter-check: the same void on a twin Loan whose earlier borrower is still ACTIVE (INACTIVE is final, §19.1).
+    const c = await party('C');
+    const twin = await loan(bank, [a, c]);
+    const twinChange = await periods.create(twin.id, REALM, change('2025-07-01', [a]), actor);
+    if (twinChange.kind !== 'CREATED') throw new Error(twinChange.kind);
+    expect(await periods.void(twin.id, twinChange.period.id, REALM, 'falsch erfasst', new Date(), actor, [1])).toMatchObject({
+      kind: 'VOIDED',
+      changed: true,
+      period: { status: 'VOID', version: 2 },
+    });
+    expect(await mirrorOf(twin.id)).toEqual([a, c]);
+  });
+
   it('rule 5 (question 1): the amend of the borrowers corrects the latest VALID period only; the lender of an earlier period refused', async () => {
     const [bank, a, b, c] = [await party('Bank'), await party('A'), await party('B'), await party('C')];
     const l = await loan(bank, [a, b]);
