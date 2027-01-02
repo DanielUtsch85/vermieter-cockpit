@@ -7,7 +7,8 @@ import { capitalizedItemsIn } from './capitalized-items.js';
 import { REALM, OTHER_REALM, actor, databaseUrl, day, facts, useConstructionDatabase } from './construction-period.test-support.js';
 import type { Database } from './schema.js';
 import { PostgresTaxClassificationRepository } from './tax-classification-repository.js';
-import { capitalizedSources, readTaxYear, taxYearSnapshot } from './tax-year-reads.js';
+import { capitalizedSources, taxYearSnapshot } from './tax-year-reads.js';
+import { readTaxYearHeld } from './tax-year-reads.test-support.js';
 
 /**
  * VC-X-36 persistence (api-design.md §59E): the record's commands with their AuditRecords, idempotency, `If-Match` and
@@ -409,9 +410,18 @@ describe.skipIf(databaseUrl === undefined)('construction-period records and capi
     } = await ctx.booked([ctx.split('100.00', 'LOAN_INTEREST', { loanId })], '2028-03-31');
     const record = await ctx.record(facts([pr], { loanId }), false);
     await ctx.stored(split as string, record.id);
-    const read = await readTaxYear(ctx.db, TAX_RULES, pr, REALM, 2028, null, today, undefined, async () => {
-      expect((await ctx.records.confirm(record.id, REALM, { reviewState: 'CONFIRMED', advisorPartyId: null }, actor)).kind).toBe('CHANGED');
-    });
+    const read = await readTaxYearHeld(
+      ctx.pool,
+      async () => {
+        expect((await ctx.records.confirm(record.id, REALM, { reviewState: 'CONFIRMED', advisorPartyId: null }, actor)).kind).toBe('CHANGED');
+      },
+      TAX_RULES,
+      pr,
+      REALM,
+      2028,
+      null,
+      today,
+    );
     if (read === undefined) throw new Error('no read');
     expect(read.interest?.get(split as string)?.record?.reviewState).toBe('UNREVIEWED');
     const outcome = buildTaxYearView(read, { year: 2028, ownerPartyId: null, today, registry: TAX_RULES, fingerprinter });

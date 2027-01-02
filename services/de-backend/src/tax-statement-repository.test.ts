@@ -18,6 +18,7 @@ import { migrations } from './infrastructure/postgres/migrations/index.js';
 import { testSchemaName } from './infrastructure/postgres/test-schema.test-support.js';
 import { PostgresLoanAllocationRepository } from './infrastructure/postgres/loan-allocation-repository.js';
 import { readTaxYear } from './infrastructure/postgres/tax-year-reads.js';
+import { readTaxYearHeld } from './infrastructure/postgres/tax-year-reads.test-support.js';
 import { PostgresTaxStatementRepository } from './infrastructure/postgres/tax-statement-repository.js';
 import { waitForLocks } from './infrastructure/postgres/rent-reconciliation.test-support.js';
 import { rowsSnapshot } from './infrastructure/postgres/tax-year-view.test-support.js';
@@ -187,9 +188,18 @@ describe.skipIf(databaseUrl === undefined)('the statements of the tax-year view 
 
   it('the view reads the statements in its one snapshot: one committed between its own reads and the AfA adapter reads is not seen', async () => {
     const { pr, auditRecordId, fingerprint } = await matchedLate();
-    const read = await readTaxYear(createDatabase(ctx.pool), TAX_RULES, pr, REALM, 2027, null, today, undefined, async () => {
-      await acknowledge()(request(pr, 2027, auditRecordId, fingerprint));
-    });
+    const read = await readTaxYearHeld(
+      ctx.pool,
+      async () => {
+        await acknowledge()(request(pr, 2027, auditRecordId, fingerprint));
+      },
+      TAX_RULES,
+      pr,
+      REALM,
+      2027,
+      null,
+      today,
+    );
     expect(read?.acknowledgements).toEqual([]);
     const later = await readTaxYear(createDatabase(ctx.pool), TAX_RULES, pr, REALM, 2027, null, today);
     expect(later?.acknowledgements?.map((a) => a.change.auditRecordId)).toEqual([auditRecordId]);

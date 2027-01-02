@@ -14,7 +14,7 @@ import { OTHER_REALM, REALM, TODAY, actor, databaseUrl, useScheduleVersionDataba
 import { PostgresFinancialAccountRepository } from './financial-account-repository.js';
 import type { Database } from './schema.js';
 import { PostgresTaxClassificationRepository, taxYearSnapshot } from './tax-classification-repository.js';
-import { readTaxYear } from './tax-year-reads.js';
+import { readTaxYearHeld } from './tax-year-reads.test-support.js';
 import { carried, levelOf, taxYearDepreciationIn } from './tax-year-depreciation.js';
 import { rowsSnapshot } from './tax-year-view.test-support.js';
 import { PostgresTransactionRepository } from './transaction-repository.js';
@@ -279,12 +279,22 @@ describe.skipIf(databaseUrl === undefined)('the AfA in the tax-year view: the ad
   it('one snapshot: a capitalisation, an allocation superseded and a version recorded meanwhile are not seen; capitalized and the AfA agree', async () => {
     const { pr, w, allocation, assetId } = await acc8();
     const repair = await repairSplit(pr, '35700.00', '2027-03-10');
-    const read = await readTaxYear(createDatabase(ctx.pool), TAX_RULES, pr, REALM, 2027, null, TODAY, tax().capitalizedSources, async () => {
-      // Committed by other connections between the view's own reads and the adapter's.
-      await capitalize(repair);
-      await allocate(REALM, w, allocation);
-      expect((await record(assetId, { throughYear: 2027 })).kind).toBe('RECORDED');
-    });
+    const read = await readTaxYearHeld(
+      ctx.pool,
+      async () => {
+        // Committed by other connections between the view's own reads and the adapter's.
+        await capitalize(repair);
+        await allocate(REALM, w, allocation);
+        expect((await record(assetId, { throughYear: 2027 })).kind).toBe('RECORDED');
+      },
+      TAX_RULES,
+      pr,
+      REALM,
+      2027,
+      null,
+      TODAY,
+      tax().capitalizedSources,
+    );
     if (read === undefined) throw new Error('no read');
     const outcome = buildTaxYearView(read, { year: 2027, ownerPartyId: null, today: TODAY, registry: TAX_RULES, fingerprinter });
     if (outcome.kind !== 'VIEW') throw new Error(outcome.kind);
