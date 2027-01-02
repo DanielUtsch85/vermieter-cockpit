@@ -205,7 +205,7 @@ const CONFLICT_REASONS: Readonly<Record<string, (details: Readonly<Record<string
   ALLOCATION_NOT_LAST: () => 'Inzwischen gibt es eine spätere Zuordnung; nur die letzte gültige lässt sich ungültig setzen. Die Liste ist neu geladen.',
   // VC-X-149 (question 3, wörtlich).
   BORROWER_CHANGE_NOT_LAST: () => 'Es gibt einen späteren Wechsel; nur der letzte lässt sich aufheben.',
-  FIRST_BORROWER_PERIOD: () => 'Die Darlehensnehmer ab Vertragsbeginn lassen sich nicht aufheben; falsch erfasste Namen über „Bearbeiten“ korrigieren.',
+  FIRST_BORROWER_PERIOD: () => 'Die Darlehensnehmer ab Vertragsbeginn lassen sich nicht aufheben; falsch erfasste Namen über „Korrigieren“ berichtigen.',
   SPLITS_AFTER_CLOSING: (d) =>
     `Nach dem Abschlusstag ist das Darlehen noch in ${bookings(countIn(d, 'transactionIds'))} zugeordnet. Ein späterer Abschlusstag oder zuerst diese Buchungen ändern.`,
   REMAINING_DEBT_NOT_ZERO: (d) => `Restschuld am Abschlusstag laut Buchungen: ${moneyIn(d, 'actual')}. Zurückgezahlt geht erst bei 0,00 €.`,

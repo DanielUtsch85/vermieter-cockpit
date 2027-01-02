@@ -47,6 +47,14 @@ async function overview(routes: Record<string, (() => Response)[]>) {
 }
 
 describe('the history and the overview (question 3)', () => {
+  it('one view, one read: the overview and the history share one GET of the borrower periods, none per period (#788)', async () => {
+    const voided = borrowerPeriod({ borrowerPeriodId: '5ad87b63-89ef-4a01-923c-c4d5e6f70819', validFrom: '2026-09-01', status: 'VOID' });
+    const { calls } = await overview({ [PERIODS]: [() => json(200, { items: [FIRST, LATER, voided] })] });
+    expect(within(history()).getAllByRole('listitem')).toHaveLength(3);
+    expect(callsOf(calls, PERIODS)).toHaveLength(1);
+    expect(calls.filter((call) => call.url.includes('/borrower-changes'))).toHaveLength(1);
+  });
+
   it('one line per period „ab {Datum}: {Namen}“, a VOID one „ungültig“; the overview names „Darlehensnehmer (ab {Datum})“', async () => {
     const voided = borrowerPeriod({
       borrowerPeriodId: '5ad87b63-89ef-4a01-923c-c4d5e6f70819',
@@ -143,7 +151,7 @@ describe('„Wechsel aufheben“ (rule 4)', () => {
     await settle();
     expect(
       screen.getByText(
-        'Nicht aufgehoben. Die Darlehensnehmer ab Vertragsbeginn lassen sich nicht aufheben; falsch erfasste Namen über „Bearbeiten“ korrigieren.',
+        'Nicht aufgehoben. Die Darlehensnehmer ab Vertragsbeginn lassen sich nicht aufheben; falsch erfasste Namen über „Korrigieren“ berichtigen.',
       ),
     ).toBeTruthy();
   });

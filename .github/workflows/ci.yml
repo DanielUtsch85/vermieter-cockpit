@@ -199,8 +199,12 @@ jobs:
   browser-e2e:
     runs-on: ubuntu-latest
     # VC-X-130: the browser run signs in through Caddy more often than the default limit allows (see compose-smoke).
+    # VC-X-149: the whole suite is one client of the DE backend's request limit (VC-X-10) and runs at about its default
+    # of 600 a minute, so the job has its own limit of 3000 (Entscheidung des Projektinhabers, 2027-01-02, #788); the
+    # Mac mini and the Compose default stay at 600.
     env:
       MRE_SIGNIN_RATE_LIMIT_EVENTS: '1000'
+      DE_RATE_LIMIT_REQUESTS_PER_MINUTE: '3000'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
