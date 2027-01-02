@@ -1,4 +1,5 @@
 import type { AuditActor, CurrencyCode } from '../../shared/index.js';
+import type { FinancialAccountRefused } from './financial-account-refusals.js';
 
 /**
  * FinancialAccount (data-model.md §16, domain-model.md §26): a bank, cash or
@@ -46,12 +47,15 @@ export function createFingerprint(account: NewFinancialAccount): string {
   return JSON.stringify([account.accountType, account.displayName, account.currency, account.iban]);
 }
 
+/** Refusal: `IDEMPOTENCY_CONFLICT` (same key, different payload, api-design.md §29.1). */
 export type CreateOutcome =
   | { readonly kind: 'CREATED'; readonly account: FinancialAccount }
   /** Same key, same payload: the account the first request created. */
   | { readonly kind: 'REPLAYED'; readonly account: FinancialAccount }
-  /** Same key, different payload (api-design.md §29.1 → 409). */
-  | { readonly kind: 'IDEMPOTENCY_CONFLICT' };
+  | FinancialAccountRefused;
+
+/** Refusal: `FINANCIAL_ACCOUNT_NOT_FOUND` (unknown or of another Realm alike). */
+export type CloseOutcome = { readonly kind: 'CLOSED'; readonly account: FinancialAccount } | FinancialAccountRefused;
 
 export interface ClosePlan {
   readonly next: FinancialAccount;
@@ -96,7 +100,8 @@ export interface FinancialAccountRepository {
   list(mreRealmId: string, filter: FinancialAccountFilter, page: { readonly page: number; readonly pageSize: number }): Promise<FinancialAccountPage>;
   /**
    * Applies `planClose` under a row lock and audits a change in the same
-   * transaction. Resolves undefined if the account does not exist in the Realm.
+   * transaction. Refused with `FINANCIAL_ACCOUNT_NOT_FOUND` if the account does
+   * not exist in the Realm (the transaction then commits without writing).
    */
-  close(id: FinancialAccountId, mreRealmId: string, at: Date, actor: AuditActor): Promise<FinancialAccount | undefined>;
+  close(id: FinancialAccountId, mreRealmId: string, at: Date, actor: AuditActor): Promise<CloseOutcome>;
 }

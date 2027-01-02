@@ -33,7 +33,11 @@ import {
 } from '../../application/index.js';
 import { answer, on, validation } from './answer.js';
 
-/** The answers to the ledger module's errors (part of the central table, `../error-answers.ts`). */
+/**
+ * The answers to the ledger module's errors (part of the central table, `../error-answers.ts`). The refusals of
+ * `application/financial-accounts.ts` are values answered by `financial-accounts.ts` (VC-X-142);
+ * `FinancialAccountNotFoundError` stays for the other modules (bank import, transactions).
+ */
 export const LEDGER_ANSWERS = [
   on(AssessmentNotActiveError, (error) =>
     answer(409, 'CONFLICT', `The Sonderumlage is ${error.status}.`, {
