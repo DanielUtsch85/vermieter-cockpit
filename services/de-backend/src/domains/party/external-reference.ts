@@ -1,4 +1,5 @@
-import type { AuditActor, VersionConflict } from '../../shared/index.js';
+import type { AuditActor } from '../../shared/index.js';
+import { referenceRefused, type ExternalReferenceRefused } from './external-reference-refusals.js';
 import type { Party, PartyId } from './party.js';
 
 /**
@@ -41,19 +42,19 @@ export interface PartyExternalReference extends ExternalReferenceKey {
 export type ClaimPlan =
   /** The Party already holds the key actively: a 200 success repeat, also for an INACTIVE Party (§20.1 step 2). */
   | { readonly kind: 'EXISTING'; readonly reference: PartyExternalReference }
-  /** Another Party holds it actively (→ 409 REFERENCE_IN_USE). */
-  | { readonly kind: 'IN_USE'; readonly partyId: PartyId }
-  /** No new reference for an inactive Party (P2-D1 → 409 PARTY_INACTIVE). */
-  | { readonly kind: 'PARTY_INACTIVE' }
+  /** Another Party holds it actively (`REFERENCE_IN_USE`), or the Party is inactive (P2-D1, `PARTY_INACTIVE`). */
+  | ExternalReferenceRefused
   /** Free to claim: MRE is asked (before the write) and the reference is created. */
   | { readonly kind: 'CLAIM' };
 
 /** Steps 2–4 of §20.1, in that order: a success repeat before any refusal, `IN_USE` before `PARTY_INACTIVE`. */
 export function planClaim(party: Party, active: PartyExternalReference | undefined): ClaimPlan {
   if (active !== undefined) {
-    return active.partyId === party.id ? { kind: 'EXISTING', reference: active } : { kind: 'IN_USE', partyId: active.partyId };
+    return active.partyId === party.id
+      ? { kind: 'EXISTING', reference: active }
+      : referenceRefused({ reason: 'REFERENCE_IN_USE', details: { partyId: active.partyId } });
   }
-  return party.status === 'INACTIVE' ? { kind: 'PARTY_INACTIVE' } : { kind: 'CLAIM' };
+  return party.status === 'INACTIVE' ? referenceRefused({ reason: 'PARTY_INACTIVE', details: { partyId: party.id } }) : { kind: 'CLAIM' };
 }
 
 export type EndPlan =
@@ -66,18 +67,18 @@ export function planEnd(current: PartyExternalReference, at: Date): EndPlan {
   return { kind: 'END', next: { ...current, status: 'ENDED', endedAt: at, version: current.version + 1 } };
 }
 
+/** A refusal (`PARTY_NOT_FOUND` included) is a returned value: the transaction commits without writing. */
 export type ClaimOutcome =
   | { readonly kind: 'CREATED'; readonly reference: PartyExternalReference }
-  | { readonly kind: 'NOT_FOUND' }
   /** Every attempt lost to a claim that was ended again before it could be read: nothing written, retry (→ 503). */
   | { readonly kind: 'CONTENDED' }
   | Exclude<ClaimPlan, { kind: 'CLAIM' }>;
 
-/** Before MRE is asked: the plan, or `NOT_FOUND` for an unknown or foreign Party. */
-export type ClaimCheck = { readonly kind: 'NOT_FOUND' } | ClaimPlan;
+/** Before MRE is asked: the plan, or `PARTY_NOT_FOUND` (a refusal of the plan's kind) for an unknown or foreign Party. */
+export type ClaimCheck = ClaimPlan;
 
-export type EndOutcome =
-  { readonly kind: 'ENDED'; readonly reference: PartyExternalReference; readonly changed: boolean } | { readonly kind: 'NOT_FOUND' } | VersionConflict;
+/** `EXTERNAL_REFERENCE_NOT_FOUND` and `VERSION_CONFLICT` are returned refusals: the transaction commits without writing. */
+export type EndOutcome = { readonly kind: 'ENDED'; readonly reference: PartyExternalReference; readonly changed: boolean } | ExternalReferenceRefused;
 
 export interface ExternalReferencePage {
   readonly items: readonly PartyExternalReference[];

@@ -18,16 +18,17 @@ const reference: PartyExternalReference = {
 };
 
 describe('PartyExternalReference', () => {
-  it('claim, in the order of §20.1: a repeat succeeds before any refusal; IN_USE before PARTY_INACTIVE', () => {
+  it('claim, in the order of §20.1: a repeat succeeds before any refusal; REFERENCE_IN_USE before PARTY_INACTIVE', () => {
     const inactive = { ...party, status: 'INACTIVE' } as Party;
     expect(planClaim(party, undefined)).toEqual({ kind: 'CLAIM' });
     expect(planClaim(party, reference)).toEqual({ kind: 'EXISTING', reference });
     // An inactive Party keeps its references: the repeat is still a success.
     expect(planClaim(inactive, reference)).toEqual({ kind: 'EXISTING', reference });
     const other = { ...reference, partyId: 'p2' as PartyId };
-    expect(planClaim(party, other)).toEqual({ kind: 'IN_USE', partyId: 'p2' });
-    expect(planClaim(inactive, other)).toEqual({ kind: 'IN_USE', partyId: 'p2' });
-    expect(planClaim(inactive, undefined)).toEqual({ kind: 'PARTY_INACTIVE' });
+    const inUse = { kind: 'REFUSED', refusal: { reason: 'REFERENCE_IN_USE', details: { partyId: 'p2' } } };
+    expect(planClaim(party, other)).toEqual(inUse);
+    expect(planClaim(inactive, other)).toEqual(inUse);
+    expect(planClaim(inactive, undefined)).toEqual({ kind: 'REFUSED', refusal: { reason: 'PARTY_INACTIVE', details: { partyId: 'p1' } } });
   });
 
   it('end once; a repeat is UNCHANGED, keeping the first endedAt', () => {
