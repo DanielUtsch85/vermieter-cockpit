@@ -90,7 +90,10 @@ describe.skipIf(databaseUrl === undefined)('PostgresFinancialAccountRepository',
     const account = { ...girokonto, displayName: 'Conflict' };
     await repository.create(account, actor, keyed('conflict-1', account));
     const changed = { ...account, accountType: 'CASH' as const };
-    expect(await repository.create(changed, actor, keyed('conflict-1', changed))).toEqual({ kind: 'IDEMPOTENCY_CONFLICT' });
+    expect(await repository.create(changed, actor, keyed('conflict-1', changed))).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'IDEMPOTENCY_CONFLICT', details: {} },
+    });
     expect(await accountsNamed('Conflict')).toBe(1);
   });
 
@@ -99,7 +102,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresFinancialAccountRepository',
     const outcomes = await Promise.all(Array.from({ length: 8 }, () => repository.create(account, actor, keyed('race-1', account))));
     expect(outcomes.filter((o) => o.kind === 'CREATED')).toHaveLength(1);
     expect(outcomes.filter((o) => o.kind === 'REPLAYED')).toHaveLength(7);
-    expect(new Set(outcomes.map((o) => (o.kind === 'IDEMPOTENCY_CONFLICT' ? '' : o.account.id))).size).toBe(1);
+    expect(new Set(outcomes.map((o) => (o.kind === 'REFUSED' ? o.refusal.reason : o.account.id))).size).toBe(1);
     expect(await accountsNamed('Concurrent')).toBe(1);
   });
 
@@ -118,7 +121,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresFinancialAccountRepository',
     if (created.kind !== 'CREATED') throw new Error(created.kind);
     const at = new Date('2026-12-31T12:00:00Z');
     const closed = await repository.close(created.account.id, REALM, at, actor);
-    expect(closed).toMatchObject({ status: 'CLOSED', closedAt: at, version: 2 });
+    expect(closed).toMatchObject({ kind: 'CLOSED', account: { status: 'CLOSED', closedAt: at, version: 2 } });
     expect(await repository.close(created.account.id, REALM, new Date('2027-01-01T00:00:00Z'), actor)).toEqual(closed);
     expect(await audits(created.account.id)).toEqual([
       { action: 'CREATED', previous_version: null, new_version: 1 },
@@ -129,8 +132,14 @@ describe.skipIf(databaseUrl === undefined)('PostgresFinancialAccountRepository',
   it('close is scoped to the Realm and ignores ids that are not UUIDs', async () => {
     const created = await repository.create({ ...girokonto, displayName: 'Scope close' }, actor);
     if (created.kind !== 'CREATED') throw new Error(created.kind);
-    expect(await repository.close(created.account.id, OTHER_REALM, new Date(), actor)).toBeUndefined();
-    expect(await repository.close('not-a-uuid' as FinancialAccountId, REALM, new Date(), actor)).toBeUndefined();
+    expect(await repository.close(created.account.id, OTHER_REALM, new Date(), actor)).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'FINANCIAL_ACCOUNT_NOT_FOUND', details: { financialAccountId: created.account.id } },
+    });
+    expect(await repository.close('not-a-uuid' as FinancialAccountId, REALM, new Date(), actor)).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'FINANCIAL_ACCOUNT_NOT_FOUND', details: { financialAccountId: 'not-a-uuid' } },
+    });
     expect((await repository.findById(created.account.id, REALM))?.status).toBe('OPEN');
   });
 

@@ -331,7 +331,7 @@ describe.skipIf(databaseUrl === undefined)('VC-X-145 round trip, slice 1: master
       ),
       'CREATED',
     ).account;
-    defined(await accounts.close(account.id, REALM, AT, actor), 'closed account');
+    expectOk(await accounts.close(account.id, REALM, AT, actor), 'CLOSED');
     const map: ColumnMap<FinancialAccount> = {
       id: (a) => a.id,
       mre_realm_id: (a) => a.mreRealmId,

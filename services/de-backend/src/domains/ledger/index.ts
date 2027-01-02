@@ -3,9 +3,12 @@
  * See docs/development/coding-guidelines.md §3.
  */
 export { ACCOUNT_STATUSES, ACCOUNT_TYPES, createFingerprint, planClose } from './financial-account.js';
+export { accountRefused } from './financial-account-refusals.js';
+export type { FinancialAccountRefusal, FinancialAccountRefused, FinancialAccountResult } from './financial-account-refusals.js';
 export type {
   AccountStatus,
   AccountType,
+  CloseOutcome,
   ClosePlan,
   CreateOutcome,
   FinancialAccount,

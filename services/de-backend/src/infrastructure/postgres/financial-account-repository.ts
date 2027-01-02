@@ -1,8 +1,10 @@
 import { sql, type Kysely, type Selectable } from 'kysely';
 import {
+  accountRefused,
   planClose,
   type AccountStatus,
   type AccountType,
+  type CloseOutcome,
   type CreateOutcome,
   type FinancialAccount,
   type FinancialAccountFilter,
@@ -20,6 +22,7 @@ import type { Database, FinancialAccountTable } from './schema.js';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENTITY_TYPE = 'FinancialAccount';
 const CREATE_SCOPE = 'financial-account.create';
+const notFound = (financialAccountId: string) => accountRefused({ reason: 'FINANCIAL_ACCOUNT_NOT_FOUND', details: { financialAccountId } });
 
 /**
  * Columns the INSERT of `create` leaves to the database: the generated ones, and `closed_at`, which the close writes.
@@ -46,7 +49,7 @@ export class PostgresFinancialAccountRepository implements FinancialAccountRepos
               };
         if (keyed !== undefined) {
           const claim = await claimIdempotencyKey(trx, keyed.ref, keyed.fingerprint);
-          if (claim.kind === 'CONFLICT') return { kind: 'IDEMPOTENCY_CONFLICT' };
+          if (claim.kind === 'CONFLICT') return accountRefused({ reason: 'IDEMPOTENCY_CONFLICT', details: {} });
           // The account as the first request created it, not as it is now (idempotency.ts).
           if (claim.kind === 'REPLAY') return { kind: 'REPLAYED', account: fromSnapshot(claim.result) };
         }
@@ -108,12 +111,12 @@ export class PostgresFinancialAccountRepository implements FinancialAccountRepos
       });
   }
 
-  async close(id: FinancialAccountId, mreRealmId: string, at: Date, actor: AuditActor): Promise<FinancialAccount | undefined> {
-    if (!UUID.test(id)) return undefined;
+  async close(id: FinancialAccountId, mreRealmId: string, at: Date, actor: AuditActor): Promise<CloseOutcome> {
+    if (!UUID.test(id)) return notFound(id);
     return this.db
       .transaction()
       .setIsolationLevel('read committed')
-      .execute(async (trx) => {
+      .execute(async (trx): Promise<CloseOutcome> => {
         const row = await trx
           .selectFrom('financial_account')
           .selectAll()
@@ -121,11 +124,12 @@ export class PostgresFinancialAccountRepository implements FinancialAccountRepos
           .where('mre_realm_id', '=', mreRealmId)
           .forUpdate()
           .executeTakeFirst();
-        if (row === undefined) return undefined;
+        // Returned, not thrown: the transaction commits without writing, as before (VC-X-142).
+        if (row === undefined) return notFound(id);
 
         const current = toFinancialAccount(row);
         const { next, changed } = planClose(current, at);
-        if (!changed) return current;
+        if (!changed) return { kind: 'CLOSED', account: current };
         const updated = await trx
           .updateTable('financial_account')
           .set({ status: next.status, closed_at: next.closedAt, version: next.version, updated_at: at })
@@ -137,7 +141,7 @@ export class PostgresFinancialAccountRepository implements FinancialAccountRepos
           newVersion: next.version,
           metadata: {},
         });
-        return toFinancialAccount(updated);
+        return { kind: 'CLOSED', account: toFinancialAccount(updated) };
       });
   }
 }

@@ -159,7 +159,7 @@ describe.skipIf(databaseUrl === undefined)('Idempotency-Key retention (VC-X-12)'
       expect((await keyRow('expired-2'))?.request_fingerprint).toBe(createFingerprint(b));
       // Counter-check: the same while the key is not expired is a conflict.
       await created(a, 'expired-2b');
-      expect(await accounts.create(b, actor, keyed('expired-2b', b))).toEqual({ kind: 'IDEMPOTENCY_CONFLICT' });
+      expect(await accounts.create(b, actor, keyed('expired-2b', b))).toEqual({ kind: 'REFUSED', refusal: { reason: 'IDEMPOTENCY_CONFLICT', details: {} } });
     });
 
     it('a key not yet expired replays its snapshot, also after the resource changed, and the replay writes nothing', async () => {
@@ -303,7 +303,7 @@ describe.skipIf(databaseUrl === undefined)('Idempotency-Key retention (VC-X-12)'
       expect(winners).toHaveLength(1);
       expect(outcomes.filter((o) => o.kind === 'REPLAYED')).toHaveLength(7);
       const id = winners[0]?.kind === 'CREATED' ? winners[0].account.id : '';
-      for (const o of outcomes) expect(o.kind === 'IDEMPOTENCY_CONFLICT' ? '' : o.account.id).toBe(id);
+      for (const o of outcomes) expect(o.kind === 'REFUSED' ? o.refusal.reason : o.account.id).toBe(id);
       expect(await named('Expired burst')).toEqual([old.id, id]);
       expect(await auditsOf(id)).toEqual(['CREATED']);
     });

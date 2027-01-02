@@ -6,11 +6,14 @@ import {
   type CloseFinancialAccount,
   type CreateFinancialAccount,
   type FinancialAccount,
+  type FinancialAccountRefusal,
   type GetFinancialAccount,
   type ListFinancialAccounts,
 } from '../application/index.js';
 import { isSupportedCurrency, normalizeIban, zod3 } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
+import { financialAccountRefusalAnswer } from './error-answers/financial-accounts.js';
+import { sendAnswer } from './errors.js';
 import { readRouteInput } from './route-input.js';
 import { EMPTY_BODY, jsonBody, NO_QUERY, PAGING, readBody, readQuery, refuseQuery, RESOURCE_ID, sendValidationError } from './validation.js';
 
@@ -59,10 +62,11 @@ export function financialAccountRoutes(commands: FinancialAccountCommands): Rout
         iban: input.bodyData.iban ?? null,
         ...input.idempotency,
       })
-      .then(({ account, replayed }) => {
+      .then((result) => {
+        if (!result.ok) return sendRefusal(res, result.refusal);
         // A replay answers like the original request; the header tells them apart.
-        if (replayed) res.setHeader('Idempotent-Replayed', 'true');
-        res.status(201).json(toDto(account));
+        if (result.value.replayed) res.setHeader('Idempotent-Replayed', 'true');
+        res.status(201).json(toDto(result.value.account));
       })
       .catch(next);
   });
@@ -93,7 +97,10 @@ export function financialAccountRoutes(commands: FinancialAccountCommands): Rout
     if (refuseQuery(res, query)) return;
     commands
       .get({ principal: principalOf(res), financialAccountId: financialAccountId.toLowerCase() })
-      .then((account) => sendAccount(res, account))
+      .then((result) => {
+        if (!result.ok) return sendRefusal(res, result.refusal);
+        sendAccount(res, result.value);
+      })
       .catch(next);
   });
 
@@ -113,13 +120,19 @@ export function financialAccountRoutes(commands: FinancialAccountCommands): Rout
     }
     commands
       .close({ principal: principalOf(res), financialAccountId })
-      .then((account) => {
-        res.status(200).json(toDto(account));
+      .then((result) => {
+        if (!result.ok) return sendRefusal(res, result.refusal);
+        res.status(200).json(toDto(result.value));
       })
       .catch(next);
   });
 
   return router;
+}
+
+/** A refusal of a FinancialAccount command or read, answered from its table (VC-X-142). */
+function sendRefusal(res: Response, refusal: FinancialAccountRefusal): void {
+  sendAnswer(res, financialAccountRefusalAnswer(refusal));
 }
 
 /** A single account with its version as `ETag` (api-design.md §16.1). */

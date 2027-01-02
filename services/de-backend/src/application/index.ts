@@ -36,7 +36,7 @@ export type {
   ListFinancialAccounts,
 } from './financial-accounts.js';
 export { ACCOUNT_STATUSES, ACCOUNT_TYPES } from '../domains/ledger/index.js';
-export type { AccountType, FinancialAccount } from '../domains/ledger/index.js';
+export type { AccountType, FinancialAccount, FinancialAccountRefusal, FinancialAccountResult } from '../domains/ledger/index.js';
 export {
   CurrencyMismatchError,
   FinancialAccountClosedError,
