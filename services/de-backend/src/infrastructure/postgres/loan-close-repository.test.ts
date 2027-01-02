@@ -193,12 +193,27 @@ describe.skipIf(databaseUrl === undefined)('Closing a Loan (§41.7)', () => {
     it('unknown or foreign → NOT_FOUND; VOID or CLOSED with other values → LOAN_NOT_ACTIVE; before the debt', async () => {
       const [foreign, voided, l] = [await loan(OTHER_REALM), await loan(), await loan()];
       await loans.void(voided.id, REALM, 'x', new Date(), actor);
-      expect(await loans.close(foreign.id, REALM, closing('2027-06-30'), actor)).toEqual({ kind: 'NOT_FOUND' });
-      expect(await loans.close('nope', REALM, closing('2027-06-30'), actor)).toEqual({ kind: 'NOT_FOUND' });
-      expect(await loans.close(voided.id, REALM, closing('2026-01-01'), actor)).toEqual({ kind: 'LOAN_NOT_ACTIVE', status: 'VOID' });
-      expect(await loans.close(l.id, REALM, closing('2026-12-31'), actor)).toEqual({ kind: 'CLOSING_BEFORE_DEBT', debtFrom: '2027-01-01' });
+      expect(await loans.close(foreign.id, REALM, closing('2027-06-30'), actor)).toEqual({
+        kind: 'REFUSED',
+        refusal: { reason: 'LOAN_NOT_FOUND', details: { loanId: foreign.id } },
+      });
+      expect(await loans.close('nope', REALM, closing('2027-06-30'), actor)).toEqual({
+        kind: 'REFUSED',
+        refusal: { reason: 'LOAN_NOT_FOUND', details: { loanId: 'nope' } },
+      });
+      expect(await loans.close(voided.id, REALM, closing('2026-01-01'), actor)).toEqual({
+        kind: 'REFUSED',
+        refusal: { reason: 'LOAN_NOT_ACTIVE', details: { loanId: voided.id, status: 'VOID' } },
+      });
+      expect(await loans.close(l.id, REALM, closing('2026-12-31'), actor)).toEqual({
+        kind: 'REFUSED',
+        refusal: { reason: 'CLOSING_BEFORE_DEBT', details: { debtFrom: '2027-01-01' } },
+      });
       await closed(l.id, closing('2027-06-30'));
-      expect(await loans.close(l.id, REALM, closing('2027-07-31'), actor)).toEqual({ kind: 'LOAN_NOT_ACTIVE', status: 'CLOSED' });
+      expect(await loans.close(l.id, REALM, closing('2027-07-31'), actor)).toEqual({
+        kind: 'REFUSED',
+        refusal: { reason: 'LOAN_NOT_ACTIVE', details: { loanId: l.id, status: 'CLOSED' } },
+      });
     });
 
     it('REFINANCED: the named Loan unknown, foreign, VOID or CLOSED is refused', async () => {
@@ -207,20 +222,20 @@ describe.skipIf(databaseUrl === undefined)('Closing a Loan (§41.7)', () => {
       await closed(done.id, closing('2027-06-30'));
       const unknown = '00000000-0000-4000-8000-000000000000';
       expect(await loans.close(l.id, REALM, closing('2027-06-30', 'REFINANCED', unknown), actor)).toEqual({
-        kind: 'REFINANCING_LOAN_NOT_FOUND',
-        refinancedByLoanId: unknown,
+        kind: 'REFUSED',
+        refusal: { reason: 'REFINANCING_LOAN_NOT_FOUND', details: { refinancedByLoanId: unknown } },
       });
       expect(await loans.close(l.id, REALM, closing('2027-06-30', 'REFINANCED', foreign.id), actor)).toEqual({
-        kind: 'REFINANCING_LOAN_NOT_FOUND',
-        refinancedByLoanId: foreign.id,
+        kind: 'REFUSED',
+        refusal: { reason: 'REFINANCING_LOAN_NOT_FOUND', details: { refinancedByLoanId: foreign.id } },
       });
       expect(await loans.close(l.id, REALM, closing('2027-06-30', 'REFINANCED', voided.id), actor)).toEqual({
-        kind: 'REFINANCING_LOAN_NOT_ACTIVE',
-        status: 'VOID',
+        kind: 'REFUSED',
+        refusal: { reason: 'REFINANCING_LOAN_NOT_ACTIVE', details: { status: 'VOID' } },
       });
       expect(await loans.close(l.id, REALM, closing('2027-06-30', 'REFINANCED', done.id), actor)).toEqual({
-        kind: 'REFINANCING_LOAN_NOT_ACTIVE',
-        status: 'CLOSED',
+        kind: 'REFUSED',
+        refusal: { reason: 'REFINANCING_LOAN_NOT_ACTIVE', details: { status: 'CLOSED' } },
       });
     });
 
@@ -231,7 +246,10 @@ describe.skipIf(databaseUrl === undefined)('Closing a Loan (§41.7)', () => {
       const ignored = await pay(l.id, '2027-09-30', '1.00', false);
       expect((await unconfirmed.ignore(ignored, REALM, 'doppelt', actor)).kind).toBe('IGNORED');
       await pay(l.id, '2027-06-30', '1.00'); // on the date: allowed
-      expect(await loans.close(l.id, REALM, closing('2027-06-30'), actor)).toEqual({ kind: 'SPLITS_AFTER_CLOSING', transactionIds: [open, current, ignored] });
+      expect(await loans.close(l.id, REALM, closing('2027-06-30'), actor)).toEqual({
+        kind: 'REFUSED',
+        refusal: { reason: 'SPLITS_AFTER_CLOSING', details: { transactionIds: [open, current, ignored] } },
+      });
     });
 
     it('the refinancing scenario (review on #71): a payment booked on the old Loan after the date, corrected to the new one; then the close passes', async () => {
@@ -239,8 +257,8 @@ describe.skipIf(databaseUrl === undefined)('Closing a Loan (§41.7)', () => {
       await pay(old.id, '2027-01-31', '400.00');
       const july = await pay(old.id, '2027-07-31', '25.00');
       expect(await loans.close(old.id, REALM, closing('2027-06-30', 'REFINANCED', successor.id), actor)).toEqual({
-        kind: 'SPLITS_AFTER_CLOSING',
-        transactionIds: [july],
+        kind: 'REFUSED',
+        refusal: { reason: 'SPLITS_AFTER_CLOSING', details: { transactionIds: [july] } },
       });
       const moved = await corrections.correct(
         july,
@@ -278,14 +296,23 @@ describe.skipIf(databaseUrl === undefined)('Closing a Loan (§41.7)', () => {
       await pay(paid.id, '2027-01-31', '600.00');
       await pay(paid.id, '2027-02-28', '400.00');
       await pay(paid.id, '2027-03-31', '1.00', false); // unconfirmed and on or before the date: does not count
-      expect(await loans.close(rest.id, REALM, closing('2027-06-30', 'REPAID'), actor)).toEqual({ kind: 'REMAINING_DEBT_NOT_ZERO', actual: 1n });
-      expect(await loans.close(over.id, REALM, closing('2027-06-30', 'REPAID'), actor)).toEqual({ kind: 'REMAINING_DEBT_NOT_ZERO', actual: -1n });
+      expect(await loans.close(rest.id, REALM, closing('2027-06-30', 'REPAID'), actor)).toEqual({
+        kind: 'REFUSED',
+        refusal: { reason: 'REMAINING_DEBT_NOT_ZERO', details: { actual: 1n } },
+      });
+      expect(await loans.close(over.id, REALM, closing('2027-06-30', 'REPAID'), actor)).toEqual({
+        kind: 'REFUSED',
+        refusal: { reason: 'REMAINING_DEBT_NOT_ZERO', details: { actual: -1n } },
+      });
       expect((await closed(paid.id, closing('2027-06-30', 'REPAID'))).closingReason).toBe('REPAID');
     });
 
     it('a repeat with the same values is a no-op whatever If-Match; If-Match otherwise', async () => {
       const l = await loan();
-      expect(await loans.close(l.id, REALM, closing('2027-06-30'), actor, [9])).toEqual({ kind: 'VERSION_CONFLICT', expectedVersions: [9], currentVersion: 1 });
+      expect(await loans.close(l.id, REALM, closing('2027-06-30'), actor, [9])).toEqual({
+        kind: 'REFUSED',
+        refusal: { reason: 'VERSION_CONFLICT', details: { expectedVersions: [9], currentVersion: 1 } },
+      });
       const first = await closed(l.id, closing('2027-06-30'));
       expect(await loans.close(l.id, REALM, closing('2027-06-30'), actor, [1])).toEqual({ kind: 'CLOSED', loan: first, changed: false });
       const audit = await pool.query(`SELECT count(*)::int AS n FROM audit_record WHERE entity_id = $1 AND action = 'CLOSED'`, [l.id]);
@@ -377,12 +404,15 @@ describe.skipIf(databaseUrl === undefined)('Closing a Loan (§41.7)', () => {
     it('void refused after the close with LOAN_REFINANCES, in the repository and past it; allowed before the close', async () => {
       const [old, successor, other, unused] = [await loan(), await loan(), await loan(), await loan()];
       await closed(old.id, closing('2027-06-30', 'REFINANCED', successor.id));
-      expect(await loans.void(successor.id, REALM, 'x', new Date(), actor)).toEqual({ kind: 'LOAN_REFINANCES', loanIds: [old.id] });
+      expect(await loans.void(successor.id, REALM, 'x', new Date(), actor)).toEqual({
+        kind: 'REFUSED',
+        refusal: { reason: 'LOAN_REFINANCES', details: { loanId: successor.id, loanIds: [old.id] } },
+      });
       expect(await pool.query(rawVoid(successor.id)).then(() => 'accepted', reasonOf)).toBe('(LOAN_REFINANCES)');
       expect((await loans.void(unused.id, REALM, 'falsch erfasst', new Date(), actor)).kind).toBe('VOIDED');
       expect(await loans.close(other.id, REALM, closing('2027-06-30', 'REFINANCED', unused.id), actor)).toEqual({
-        kind: 'REFINANCING_LOAN_NOT_ACTIVE',
-        status: 'VOID',
+        kind: 'REFUSED',
+        refusal: { reason: 'REFINANCING_LOAN_NOT_ACTIVE', details: { status: 'VOID' } },
       });
     });
   });
@@ -428,8 +458,8 @@ describe.skipIf(databaseUrl === undefined)('Closing a Loan (§41.7)', () => {
       const a = await loan();
       const afterA = await transaction('2027-07-15', '1.00');
       expect(await heldThen(rawSplit(afterA, a.id), () => loans.close(a.id, REALM, closing('2027-06-30'), actor))).toEqual({
-        kind: 'SPLITS_AFTER_CLOSING',
-        transactionIds: [afterA],
+        kind: 'REFUSED',
+        refusal: { reason: 'SPLITS_AFTER_CLOSING', details: { transactionIds: [afterA] } },
       });
       const b = await loan();
       const afterB = await transaction('2027-07-15', '1.00');
@@ -458,8 +488,8 @@ describe.skipIf(databaseUrl === undefined)('Closing a Loan (§41.7)', () => {
       const b = await loan();
       const openB = await pay(b.id, '2027-06-01', '1.00', false);
       expect(await heldThen(rawAmend(openB, '2027-07-01'), () => loans.close(b.id, REALM, closing('2027-06-30'), actor))).toEqual({
-        kind: 'SPLITS_AFTER_CLOSING',
-        transactionIds: [openB],
+        kind: 'REFUSED',
+        refusal: { reason: 'SPLITS_AFTER_CLOSING', details: { transactionIds: [openB] } },
       });
       const c = await loan();
       const openC = await pay(c.id, '2027-06-01', '1.00', false);
@@ -473,13 +503,13 @@ describe.skipIf(databaseUrl === undefined)('Closing a Loan (§41.7)', () => {
           loans.void(successorA.id, REALM, 'x', new Date(), actor),
         ),
       ).toEqual({
-        kind: 'LOAN_REFINANCES',
-        loanIds: [a.id],
+        kind: 'REFUSED',
+        refusal: { reason: 'LOAN_REFINANCES', details: { loanId: successorA.id, loanIds: [a.id] } },
       });
       const [b, successorB] = [await loan(), await loan()];
       expect(await heldThen(rawVoid(successorB.id), () => loans.close(b.id, REALM, closing('2027-06-30', 'REFINANCED', successorB.id), actor))).toEqual({
-        kind: 'REFINANCING_LOAN_NOT_ACTIVE',
-        status: 'VOID',
+        kind: 'REFUSED',
+        refusal: { reason: 'REFINANCING_LOAN_NOT_ACTIVE', details: { status: 'VOID' } },
       });
       const [c, successorC] = [await loan(), await loan()];
       // Without the close guard's write on the named Loan's row, the stale void would commit.

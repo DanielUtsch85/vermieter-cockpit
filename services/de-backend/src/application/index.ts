@@ -336,27 +336,9 @@ export type { LandBuildingAllocation, MovablePart } from '../domains/acquisition
 export { OwnershipBasisIncompleteError, getOwnerAllocation } from './owner-allocation.js';
 export type { GetOwnerAllocation } from './owner-allocation.js';
 export type { OwnerAllocationPlan, OwnerPart } from '../domains/acquisition/index.js';
-export {
-  ClosingBeforeDebtError,
-  LoanClosedError,
-  LoanClosedOnError,
-  LoanFieldsInvalidError,
-  LoanHasSplitsError,
-  LoanNotActiveError,
-  LoanNotFoundError,
-  LoanRefinancesError,
-  RefinancingLoanNotActiveError,
-  RefinancingLoanNotFoundError,
-  RemainingDebtNotZeroError,
-  SplitsAfterClosingError,
-  amendLoan,
-  closeLoan,
-  createLoan,
-  getLoan,
-  listLoans,
-  voidLoan,
-} from './loans.js';
-export type { AmendLoan, CloseLoan, CreateLoan, CreateLoanInput, GetLoan, ListLoans, VoidLoan } from './loans.js';
+export { LoanClosedOnError, LoanNotActiveError, LoanNotFoundError, amendLoan, closeLoan, createLoan, getLoan, listLoans, voidLoan } from './loans.js';
+export type { AmendLoan, CloseLoan, CreateLoan, CreateLoanInput, GetLoan, ListLoans, LoanChange, VoidLoan } from './loans.js';
+export type { LoanRefusal, LoanResult } from '../domains/financing/index.js';
 export {
   DepositCashAfterClosingDateError,
   DepositClosedError,
@@ -477,6 +459,7 @@ export type {
 export {
   BorrowerChangeNotLastError,
   BorrowerChangeRefusedError,
+  BorrowerLoanRefusedError,
   FirstBorrowerPeriodError,
   LoanBorrowerPeriodNotFoundError,
   createBorrowerChange,

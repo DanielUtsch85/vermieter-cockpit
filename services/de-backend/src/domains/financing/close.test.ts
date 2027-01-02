@@ -69,32 +69,44 @@ describe('planClose (§41.7)', () => {
       { transactionId: 'b', bookingDate: day('2027-08-01') },
     ];
     expect(planClose(loanOf({ status: 'VOID' }), request({ closingDate: day('2026-01-01') }), undefined, after, [])).toEqual({
-      kind: 'LOAN_NOT_ACTIVE',
-      status: 'VOID',
+      kind: 'REFUSED',
+      refusal: { reason: 'LOAN_NOT_ACTIVE', details: { loanId: loan.id, status: 'VOID' } },
     });
     expect(planClose(loan, request({ closingDate: day('2026-12-31'), reason: 'REFINANCED' }), undefined, after, [])).toEqual({
-      kind: 'CLOSING_BEFORE_DEBT',
-      debtFrom: '2027-01-01',
+      kind: 'REFUSED',
+      refusal: { reason: 'CLOSING_BEFORE_DEBT', details: { debtFrom: '2027-01-01' } },
     });
-    expect(planClose(loan, refinanced, undefined, after, [])).toEqual({ kind: 'REFINANCING_LOAN_NOT_FOUND', refinancedByLoanId: successor.id });
-    expect(planClose(loan, refinanced, loanOf({ status: 'CLOSED' }), after, [])).toEqual({ kind: 'REFINANCING_LOAN_NOT_ACTIVE', status: 'CLOSED' });
-    expect(planClose(loan, refinanced, successor, after, [])).toEqual({ kind: 'SPLITS_AFTER_CLOSING', transactionIds: ['a', 'b'] });
+    expect(planClose(loan, refinanced, undefined, after, [])).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'REFINANCING_LOAN_NOT_FOUND', details: { refinancedByLoanId: successor.id } },
+    });
+    expect(planClose(loan, refinanced, loanOf({ status: 'CLOSED' }), after, [])).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'REFINANCING_LOAN_NOT_ACTIVE', details: { status: 'CLOSED' } },
+    });
+    expect(planClose(loan, refinanced, successor, after, [])).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'SPLITS_AFTER_CLOSING', details: { transactionIds: ['a', 'b'] } },
+    });
     expect(planClose(loan, request({ reason: 'REPAID', closingNote: null }), undefined, after, [principal('2027-01-31', 1n)])).toEqual({
-      kind: 'SPLITS_AFTER_CLOSING',
-      transactionIds: ['a', 'b'],
+      kind: 'REFUSED',
+      refusal: { reason: 'SPLITS_AFTER_CLOSING', details: { transactionIds: ['a', 'b'] } },
     });
     expect(planClose(loan, request({ reason: 'REPAID', closingNote: null }), undefined, [], [principal('2027-01-31', 99_999n)])).toEqual({
-      kind: 'REMAINING_DEBT_NOT_ZERO',
-      actual: 1n,
+      kind: 'REFUSED',
+      refusal: { reason: 'REMAINING_DEBT_NOT_ZERO', details: { actual: 1n } },
     });
   });
 
   it('REPAID: a rest, an overpayment, payments after the date not counted; at 0 it closes with settledAmount 0', () => {
     const repaid = request({ reason: 'REPAID', closingNote: null });
-    expect(planClose(loan, repaid, undefined, [], [principal('2027-01-31', 100_001n)])).toEqual({ kind: 'REMAINING_DEBT_NOT_ZERO', actual: -1n });
+    expect(planClose(loan, repaid, undefined, [], [principal('2027-01-31', 100_001n)])).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'REMAINING_DEBT_NOT_ZERO', details: { actual: -1n } },
+    });
     expect(planClose(loan, repaid, undefined, [], [principal('2027-01-31', 60_000n), principal('2027-07-31', 40_000n)])).toEqual({
-      kind: 'REMAINING_DEBT_NOT_ZERO',
-      actual: 40_000n,
+      kind: 'REFUSED',
+      refusal: { reason: 'REMAINING_DEBT_NOT_ZERO', details: { actual: 40_000n } },
     });
     expect(planClose(loan, repaid, undefined, [], [principal('2027-01-31', 60_000n), principal('2027-06-30', 40_000n)])).toMatchObject({
       kind: 'CLOSE',
@@ -119,17 +131,32 @@ describe('planClose (§41.7)', () => {
   it('a repeat with the same values is a no-op; other values are LOAN_NOT_ACTIVE', () => {
     const done = loanOf({ status: 'CLOSED', closingDate: day('2027-06-30'), closingReason: 'OTHER', closingNote: 'Vergleich' });
     expect(planClose(done, request(), undefined, [], [])).toEqual({ kind: 'UNCHANGED' });
-    expect(planClose(done, request({ closingNote: 'anders' }), undefined, [], [])).toEqual({ kind: 'LOAN_NOT_ACTIVE', status: 'CLOSED' });
-    expect(planClose(done, request({ closingDate: day('2027-07-01') }), undefined, [], [])).toEqual({ kind: 'LOAN_NOT_ACTIVE', status: 'CLOSED' });
+    expect(planClose(done, request({ closingNote: 'anders' }), undefined, [], [])).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'LOAN_NOT_ACTIVE', details: { loanId: done.id, status: 'CLOSED' } },
+    });
+    expect(planClose(done, request({ closingDate: day('2027-07-01') }), undefined, [], [])).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'LOAN_NOT_ACTIVE', details: { loanId: done.id, status: 'CLOSED' } },
+    });
   });
 });
 
 describe('void of a successor (§41.7, review on #71)', () => {
   it('LOAN_REFINANCES after LOAN_HAS_SPLITS; a CLOSED Loan stays LOAN_CLOSED first', () => {
     const at = new Date();
-    expect(planVoid(loan, 'x', at, [], ['z', 'a', 'z'])).toEqual({ kind: 'LOAN_REFINANCES', loanIds: ['a', 'z'] });
-    expect(planVoid(loan, 'x', at, ['tx'], ['a'])).toEqual({ kind: 'LOAN_HAS_SPLITS', transactionIds: ['tx'] });
-    expect(planVoid(loanOf({ status: 'CLOSED' }), 'x', at, [], ['a'])).toEqual({ kind: 'LOAN_CLOSED' });
+    expect(planVoid(loan, 'x', at, [], ['z', 'a', 'z'])).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'LOAN_REFINANCES', details: { loanId: loan.id, loanIds: ['a', 'z'] } },
+    });
+    expect(planVoid(loan, 'x', at, ['tx'], ['a'])).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'LOAN_HAS_SPLITS', details: { loanId: loan.id, transactionIds: ['tx'] } },
+    });
+    expect(planVoid(loanOf({ status: 'CLOSED' }), 'x', at, [], ['a'])).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'LOAN_CLOSED', details: { loanId: loan.id } },
+    });
     expect(planVoid(loan, 'x', at, [], []).kind).toBe('VOID');
   });
 });

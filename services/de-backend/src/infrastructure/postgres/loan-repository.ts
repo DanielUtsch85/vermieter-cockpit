@@ -3,6 +3,8 @@ import {
   planAmend,
   planClose,
   planVoid,
+  refused,
+  versionRefused,
   type CloseLoanOutcome,
   type CloseRequest,
   type CountedSplit,
@@ -15,6 +17,7 @@ import {
   type LoanFilter,
   type LoanId,
   type LoanPage,
+  type LoanRefusal,
   type LoanRepository,
   type LoanStatus,
   type NewLoan,
@@ -79,10 +82,13 @@ const COLUMN = {
 
 /** Thrown inside the transaction to roll back the key claim and every write together. */
 class Rejected extends Error {
-  constructor(readonly outcome: CreateLoanOutcome) {
-    super(outcome.kind);
+  constructor(readonly refusal: LoanRefusal) {
+    super(refusal.reason);
   }
 }
+
+/** Unknown, of another Realm or malformed alike, so existence does not leak. */
+const notFound = (loanId: string) => refused({ reason: 'LOAN_NOT_FOUND', details: { loanId } });
 
 /** PostgreSQL implementation of the Loan port (api-design.md §41.1). */
 export class PostgresLoanRepository implements LoanRepository {
@@ -100,14 +106,14 @@ export class PostgresLoanRepository implements LoanRepository {
               : { ref: { mreRealmId: loan.mreRealmId, scope: CREATE_SCOPE, key: idempotency.key }, fingerprint: idempotency.fingerprint };
           if (keyed !== undefined) {
             const claim = await claimIdempotencyKey(trx, keyed.ref, keyed.fingerprint);
-            if (claim.kind === 'CONFLICT') return { kind: 'IDEMPOTENCY_CONFLICT' };
+            if (claim.kind === 'CONFLICT') return refused({ reason: 'IDEMPOTENCY_CONFLICT', details: {} });
             if (claim.kind === 'REPLAY') return { kind: 'REPLAYED', loan: fromSnapshot(claim.result) };
           }
           // Lender, then each borrower, in the order given (§41.1); all locked FOR SHARE in id order first.
           const named = [loan.lenderPartyId, ...loan.borrowerPartyIds];
           const status = await lockParties(trx, named, loan.mreRealmId);
           for (const partyId of named) {
-            if (!status.has(partyId)) throw new Rejected({ kind: 'PARTY_NOT_FOUND', partyId });
+            if (!status.has(partyId)) throw new Rejected({ reason: 'PARTY_NOT_FOUND', details: { partyId } });
           }
           if (loan.acquisitionId !== null) {
             const acquisition = await trx
@@ -116,10 +122,10 @@ export class PostgresLoanRepository implements LoanRepository {
               .where('id', '=', loan.acquisitionId)
               .where('mre_realm_id', '=', loan.mreRealmId)
               .executeTakeFirst();
-            if (acquisition === undefined) throw new Rejected({ kind: 'ACQUISITION_NOT_FOUND', acquisitionId: loan.acquisitionId });
+            if (acquisition === undefined) throw new Rejected({ reason: 'ACQUISITION_NOT_FOUND', details: { acquisitionId: loan.acquisitionId } });
           }
           for (const partyId of named) {
-            if (status.get(partyId) !== 'ACTIVE') throw new Rejected({ kind: 'PARTY_INACTIVE', partyId });
+            if (status.get(partyId) !== 'ACTIVE') throw new Rejected({ reason: 'PARTY_INACTIVE', details: { partyId } });
           }
 
           const { id } = await trx
@@ -159,7 +165,7 @@ export class PostgresLoanRepository implements LoanRepository {
           return { kind: 'CREATED', loan: created };
         });
     } catch (error) {
-      if (error instanceof Rejected) return error.outcome;
+      if (error instanceof Rejected) return refused(error.refusal);
       throw error;
     }
   }
@@ -216,7 +222,7 @@ export class PostgresLoanRepository implements LoanRepository {
   }
 
   async amend(id: string, mreRealmId: string, changes: LoanChanges, actor: AuditActor, expectedVersions?: readonly number[]): Promise<AmendLoanOutcome> {
-    if (!UUID.test(id)) return { kind: 'NOT_FOUND' };
+    if (!UUID.test(id)) return notFound(id);
     return this.db
       .transaction()
       .setIsolationLevel('read committed')
@@ -225,7 +231,7 @@ export class PostgresLoanRepository implements LoanRepository {
         const named = [...(changes.lenderPartyId === undefined ? [] : [changes.lenderPartyId]), ...(changes.borrowerPartyIds ?? [])];
         const status = await lockParties(trx, named, mreRealmId);
         const row = await trx.selectFrom('loan').select(COLUMNS).where('id', '=', id).where('mre_realm_id', '=', mreRealmId).forUpdate().executeTakeFirst();
-        if (row === undefined) return { kind: 'NOT_FOUND' };
+        if (row === undefined) return notFound(id);
         const current = toLoan(row);
         const plan = planAmend(current, changes);
         if (plan.kind === 'UNCHANGED') return { kind: 'AMENDED', loan: current, changed: false };
@@ -241,16 +247,17 @@ export class PostgresLoanRepository implements LoanRepository {
             .where(sql<boolean>`borrower_party_ids @> ARRAY[${plan.values.lenderPartyId}]::uuid[]`)
             .where(sql<boolean>`valid_from < (SELECT max(valid_from) FROM loan_borrower_period WHERE loan_id = ${id} AND status = 'VALID')`)
             .executeTakeFirst();
-          if (earlier !== undefined) return { kind: 'INVALID', errors: [{ field: 'lenderPartyId', code: 'LENDER_IS_BORROWER' }] };
+          if (earlier !== undefined)
+            return refused({ reason: 'LOAN_FIELDS_INVALID', details: { fields: [{ field: 'lenderPartyId', code: 'LENDER_IS_BORROWER' }] } });
         }
         for (const partyId of plan.newPartyIds) {
-          if (!status.has(partyId)) return { kind: 'PARTY_NOT_FOUND', partyId };
+          if (!status.has(partyId)) return refused({ reason: 'PARTY_NOT_FOUND', details: { partyId } });
         }
         for (const partyId of plan.newPartyIds) {
-          if (status.get(partyId) !== 'ACTIVE') return { kind: 'PARTY_INACTIVE', partyId };
+          if (status.get(partyId) !== 'ACTIVE') return refused({ reason: 'PARTY_INACTIVE', details: { partyId } });
         }
         const conflict = checkVersion(current.version, expectedVersions);
-        if (conflict !== undefined) return conflict;
+        if (conflict !== undefined) return versionRefused(conflict);
         await trx
           .updateTable('loan')
           .set((eb) => ({
@@ -271,14 +278,14 @@ export class PostgresLoanRepository implements LoanRepository {
   }
 
   async close(id: string, mreRealmId: string, request: CloseRequest, actor: AuditActor, expectedVersions?: readonly number[]): Promise<CloseLoanOutcome> {
-    if (!UUID.test(id)) return { kind: 'NOT_FOUND' };
+    if (!UUID.test(id)) return notFound(id);
     return this.db
       .transaction()
       .setIsolationLevel('read committed')
       .execute(async (trx): Promise<CloseLoanOutcome> => {
         // P3-D8: the Loan and the named one in id order, so two closes naming each other cannot deadlock.
         const locked = await lockLoansOf(trx, mreRealmId, [id, ...(request.refinancedByLoanId === null ? [] : [request.refinancedByLoanId])]);
-        if (!locked.has(id)) return { kind: 'NOT_FOUND' };
+        if (!locked.has(id)) return notFound(id);
         const current = (await readLoanIn(trx, id, mreRealmId)) as Loan;
         const refinancing =
           request.reason === 'REFINANCED' && request.refinancedByLoanId !== null && locked.has(request.refinancedByLoanId)
@@ -304,7 +311,7 @@ export class PostgresLoanRepository implements LoanRepository {
         if (plan.kind === 'UNCHANGED') return { kind: 'CLOSED', loan: current, changed: false };
         if (plan.kind !== 'CLOSE') return plan;
         const conflict = checkVersion(current.version, expectedVersions);
-        if (conflict !== undefined) return conflict;
+        if (conflict !== undefined) return versionRefused(conflict);
         const at = new Date();
         await trx
           .updateTable('loan')
@@ -336,13 +343,13 @@ export class PostgresLoanRepository implements LoanRepository {
   }
 
   async void(id: string, mreRealmId: string, reason: string, at: Date, actor: AuditActor, expectedVersions?: readonly number[]): Promise<VoidLoanOutcome> {
-    if (!UUID.test(id)) return { kind: 'NOT_FOUND' };
+    if (!UUID.test(id)) return notFound(id);
     return this.db
       .transaction()
       .setIsolationLevel('read committed')
       .execute(async (trx): Promise<VoidLoanOutcome> => {
         const row = await trx.selectFrom('loan').select(COLUMNS).where('id', '=', id).where('mre_realm_id', '=', mreRealmId).forUpdate().executeTakeFirst();
-        if (row === undefined) return { kind: 'NOT_FOUND' };
+        if (row === undefined) return notFound(id);
         const current = toLoan(row);
         // The splits naming the Loan, reversals included, read after the Loan lock and unlocked (P3-D8): a split write
         // takes the Loan row after its Transaction, so it either committed before this lock (and is seen) or waits.
@@ -359,7 +366,7 @@ export class PostgresLoanRepository implements LoanRepository {
         if (plan.kind === 'UNCHANGED') return { kind: 'VOIDED', loan: current, changed: false };
         if (plan.kind !== 'VOID') return plan;
         const conflict = checkVersion(current.version, expectedVersions);
-        if (conflict !== undefined) return conflict;
+        if (conflict !== undefined) return versionRefused(conflict);
         await trx
           .updateTable('loan')
           .set({ status: plan.next.status, voided_at: at, void_reason: reason, version: plan.next.version, updated_at: at })

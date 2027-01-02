@@ -215,8 +215,8 @@ describe.skipIf(databaseUrl === undefined)('PostgresLoanBorrowerPeriodRepository
     ]);
     // B borrowed until 2025-06-30: B cannot become the lender (edge case 6).
     expect(await loans.amend(l.id, REALM, { lenderPartyId: b }, actor)).toEqual({
-      kind: 'INVALID',
-      errors: [{ field: 'lenderPartyId', code: 'LENDER_IS_BORROWER' }],
+      kind: 'REFUSED',
+      refusal: { reason: 'LOAN_FIELDS_INVALID', details: { fields: [{ field: 'lenderPartyId', code: 'LENDER_IS_BORROWER' }] } },
     });
   });
 
@@ -256,7 +256,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresLoanBorrowerPeriodRepository
       await waiting();
       await holder.query('COMMIT');
       expect(await second).toEqual({ kind: 'BORROWER_CHANGE_NOT_APPENDED', lastValidFrom: '2025-07-01' });
-      expect(await amend).toMatchObject({ kind: 'VERSION_CONFLICT', currentVersion: 2 });
+      expect(await amend).toMatchObject({ kind: 'REFUSED', refusal: { reason: 'VERSION_CONFLICT', details: { currentVersion: 2 } } });
 
       // A void waits on a change in progress and then sees it: not the last.
       const latest = ((await periods.list(l.id, REALM)) ?? [])[1]?.id as string;

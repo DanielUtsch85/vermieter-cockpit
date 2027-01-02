@@ -3,13 +3,13 @@ import {
   periodOn,
   type BorrowerChangeRefusal,
   type BorrowerChangeRequest,
+  type LoanRefusal,
   type LoanBorrowerPeriodRepository,
   type LoanBorrowerPeriodView,
 } from '../domains/financing/index.js';
 import type { BusinessDate } from '../shared/index.js';
 import type { RealmPrincipal } from './access.js';
 import { IdempotencyKeyConflictError, VersionConflictError } from './errors.js';
-import { LoanFieldsInvalidError, LoanNotActiveError, LoanNotFoundError } from './loans.js';
 import { OwnerInactiveError } from './ownerships.js';
 import { PartyNotFoundError } from './parties.js';
 
@@ -18,6 +18,18 @@ import { PartyNotFoundError } from './parties.js';
  * caller's verified Realm. Input arrives validated and normalised from the API boundary (1–20 Parties without
  * duplicates, the reason trimmed).
  */
+
+/**
+ * A refusal the Loan area already answers (VC-X-142): `LOAN_NOT_FOUND`, `LOAN_NOT_ACTIVE`, `LOAN_FIELDS_INVALID`. The
+ * borrower-change routes answer it from the Loan table (`api/error-answers/loans.ts`), so the answer is the Loan's.
+ */
+export class BorrowerLoanRefusedError extends Error {
+  override readonly name = 'BorrowerLoanRefusedError';
+
+  constructor(readonly refusal: LoanRefusal) {
+    super(refusal.reason);
+  }
+}
 
 /** Rule 3, checks 4 and 5 (→ 422 with the refusal's code and details). */
 export class BorrowerChangeRefusedError extends Error {
@@ -86,11 +98,11 @@ export function createBorrowerChange(deps: { readonly repository: LoanBorrowerPe
       case 'IDEMPOTENCY_CONFLICT':
         throw new IdempotencyKeyConflictError('Idempotency-Key was already used with a different payload');
       case 'LOAN_NOT_FOUND':
-        throw new LoanNotFoundError(loanId);
+        throw new BorrowerLoanRefusedError({ reason: 'LOAN_NOT_FOUND', details: { loanId } });
       case 'INVALID':
-        throw new LoanFieldsInvalidError(outcome.errors);
+        throw new BorrowerLoanRefusedError({ reason: 'LOAN_FIELDS_INVALID', details: { fields: outcome.errors } });
       case 'LOAN_NOT_ACTIVE':
-        throw new LoanNotActiveError(loanId, outcome.status);
+        throw new BorrowerLoanRefusedError({ reason: 'LOAN_NOT_ACTIVE', details: { loanId, status: outcome.status } });
       case 'PARTY_NOT_FOUND':
         throw new PartyNotFoundError(outcome.partyId);
       case 'PARTY_INACTIVE':
@@ -121,7 +133,7 @@ export function voidBorrowerChange(deps: { readonly repository: LoanBorrowerPeri
       case 'NOT_FOUND':
         throw new LoanBorrowerPeriodNotFoundError(borrowerPeriodId);
       case 'LOAN_NOT_ACTIVE':
-        throw new LoanNotActiveError(loanId, outcome.status);
+        throw new BorrowerLoanRefusedError({ reason: 'LOAN_NOT_ACTIVE', details: { loanId, status: outcome.status } });
       case 'BORROWER_CHANGE_NOT_LAST':
         throw new BorrowerChangeNotLastError(borrowerPeriodId, outcome.laterBorrowerPeriodId);
       case 'FIRST_BORROWER_PERIOD':
@@ -141,7 +153,7 @@ export type ListBorrowerChanges = (input: { readonly principal: RealmPrincipal; 
 export function listBorrowerChanges(deps: { readonly repository: LoanBorrowerPeriodRepository }): ListBorrowerChanges {
   return async ({ principal, loanId }) => {
     const periods = await deps.repository.list(loanId, principal.mreRealmId);
-    if (periods === undefined) throw new LoanNotFoundError(loanId);
+    if (periods === undefined) throw new BorrowerLoanRefusedError({ reason: 'LOAN_NOT_FOUND', details: { loanId } });
     return periods;
   };
 }
@@ -156,7 +168,7 @@ export type GetBorrowerPeriodOn = (input: {
 export function getBorrowerPeriodOn(deps: { readonly repository: LoanBorrowerPeriodRepository }): GetBorrowerPeriodOn {
   return async ({ principal, loanId, asOf }) => {
     const periods = await deps.repository.list(loanId, principal.mreRealmId);
-    if (periods === undefined) throw new LoanNotFoundError(loanId);
+    if (periods === undefined) throw new BorrowerLoanRefusedError({ reason: 'LOAN_NOT_FOUND', details: { loanId } });
     return periodOn(periods, asOf);
   };
 }

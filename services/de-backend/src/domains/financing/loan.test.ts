@@ -54,8 +54,14 @@ describe('fieldErrors', () => {
 
 describe('planAmend', () => {
   it('answers a VOID or CLOSED Loan with LOAN_NOT_ACTIVE, a no-op included (review on #59)', () => {
-    expect(planAmend({ ...loan, status: 'VOID' }, { notes: null })).toEqual({ kind: 'LOAN_NOT_ACTIVE', status: 'VOID' });
-    expect(planAmend({ ...loan, status: 'CLOSED' }, { contractNumber: 'D-123' })).toEqual({ kind: 'LOAN_NOT_ACTIVE', status: 'CLOSED' });
+    expect(planAmend({ ...loan, status: 'VOID' }, { notes: null })).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'LOAN_NOT_ACTIVE', details: { loanId: loan.id, status: 'VOID' } },
+    });
+    expect(planAmend({ ...loan, status: 'CLOSED' }, { contractNumber: 'D-123' })).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'LOAN_NOT_ACTIVE', details: { loanId: loan.id, status: 'CLOSED' } },
+    });
   });
 
   it('is a no-op when every value equals the current one', () => {
@@ -77,10 +83,13 @@ describe('planAmend', () => {
   });
 
   it('checks the merged values: the lender amended to a current borrower, or a maturity too early', () => {
-    expect(planAmend(loan, { lenderPartyId: B })).toEqual({ kind: 'INVALID', errors: [{ field: 'borrowerPartyIds.0', code: 'LENDER_IS_BORROWER' }] });
+    expect(planAmend(loan, { lenderPartyId: B })).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'LOAN_FIELDS_INVALID', details: { fields: [{ field: 'borrowerPartyIds.0', code: 'LENDER_IS_BORROWER' }] } },
+    });
     expect(planAmend(loan, { maturityDate: day('2026-08-31') })).toEqual({
-      kind: 'INVALID',
-      errors: [{ field: 'maturityDate', code: 'NOT_AFTER_DISBURSEMENT' }],
+      kind: 'REFUSED',
+      refusal: { reason: 'LOAN_FIELDS_INVALID', details: { fields: [{ field: 'maturityDate', code: 'NOT_AFTER_DISBURSEMENT' }] } },
     });
   });
 });
@@ -97,11 +106,14 @@ describe('planVoid', () => {
 
   it('is a no-op on a VOID Loan and refuses a CLOSED one', () => {
     expect(planVoid({ ...loan, status: 'VOID' }, 'x', at, [])).toEqual({ kind: 'UNCHANGED' });
-    expect(planVoid({ ...loan, status: 'CLOSED' }, 'x', at, [])).toEqual({ kind: 'LOAN_CLOSED' });
+    expect(planVoid({ ...loan, status: 'CLOSED' }, 'x', at, [])).toEqual({ kind: 'REFUSED', refusal: { reason: 'LOAN_CLOSED', details: { loanId: loan.id } } });
   });
 
   it('refuses while splits reference it, naming each Transaction once', () => {
-    expect(planVoid(loan, 'x', at, [C, B, C])).toEqual({ kind: 'LOAN_HAS_SPLITS', transactionIds: [B, C] });
+    expect(planVoid(loan, 'x', at, [C, B, C])).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'LOAN_HAS_SPLITS', details: { loanId: loan.id, transactionIds: [B, C] } },
+    });
   });
 });
 
