@@ -76,7 +76,9 @@ const UNKNOWN = [
 describe('every route refuses an unknown query parameter by its name (§58W rules 1–3)', () => {
   // VC-X-147 (§59J amendment of 2026-12-27): the three routes of the purchase-part confirmations make 192; VC-X-155's
   // entry sheet (§59I amendment) makes 193.
-  // VC-X-134 (§58ZA): the three routes of the use statements make 196; VC-X-149's three routes of a Loan's borrowers 199.
+  // VC-X-134 (§58ZA): the three routes of the use statements make 196.
+  // VC-X-158 (§59H amendment of 2027-01-01): the three routes of the later items' classifications make 199.
+  // VC-X-149: the three routes of a Loan's borrowers make 202.
   it('the inventory has 199 routes and exactly the two probes outside /api/v1, exempted by a literal', () => {
     expect(routes).toHaveLength(199);
     expect(routes.filter((r) => !r.path.startsWith('/api/v1/')).map((r) => r.path)).toEqual(EXEMPT);

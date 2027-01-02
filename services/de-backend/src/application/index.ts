@@ -1013,6 +1013,19 @@ export {
 } from './purchase-part-confirmations.js';
 export type { ConfirmPurchaseParts, ListPurchasePartConfirmations, WithdrawPurchasePartConfirmation } from './purchase-part-confirmations.js';
 export type { PurchasePartConfirmation } from '../domains/acquisition/index.js';
+// VC-X-158 (api-design.md §59H amendment of 2027-01-01): the documented classification of a later item.
+export {
+  ItemIsAdditionError,
+  ItemNotLinkedError,
+  LaterItemClassificationNotFoundError,
+  NotALaterItemError,
+  listLaterItemClassifications,
+  recordLaterItemClassification,
+  withdrawLaterItemClassification,
+} from './later-item-classifications.js';
+export type { ListLaterItemClassifications, RecordLaterItemClassification, WithdrawLaterItemClassification } from './later-item-classifications.js';
+export { LATER_ITEM_CLASSIFICATIONS, MAX_LATER_ITEM_CLASSIFICATION_REFERENCES } from '../domains/depreciation/index.js';
+export type { LaterItemClassification } from '../domains/depreciation/index.js';
 // VC-X-28 (api-design.md §58E): acknowledgements and tax confirmations in the tax-year view.
 export {
   AttributionChangeAmbiguousError,

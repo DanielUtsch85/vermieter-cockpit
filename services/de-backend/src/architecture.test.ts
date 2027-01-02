@@ -501,7 +501,8 @@ describe('only validation.ts reads a request query (§58W test 8) or body (§58X
     // §37.11's amend (VC-X-98) is the 92nd, §37.12's send (VC-X-100) the 93rd, §37.13's lease amend (VC-X-103) the 94th;
     // §37.15's acknowledgement of a returned rent (VC-X-137) the 91st parser; the §59J amendment's confirm and withdraw of
     // the purchase parts (VC-X-147) the 92nd and 93rd; §58ZA's create and void of a use statement (VC-X-134) the 94th and 95th;
-    // the change and the void of a Loan's borrowers (VC-X-149) the 96th and 97th.
+    // the §59H amendment's record and withdraw of a later item's classification (VC-X-158) the 96th and 97th;
+    // the change and the void of a Loan's borrowers (VC-X-149) the 98th and 99th.
     expect(routes).toBe(97);
   });
 });

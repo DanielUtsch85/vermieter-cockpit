@@ -26,6 +26,8 @@ export const INFORMATIVE_CODES: readonly string[] = [
   // LATER_ITEM_TO_VERIFY beside it).
   'LATER_ADDITION_RESIDUAL_METHOD',
   'ADDITION_AFTER_EXHAUSTION',
+  // §59H amendment of 2027-01-01 (VC-X-158, rule 6): a later item the user classified as acquisition cost, documented.
+  'LATER_ITEM_CLASSIFIED',
   // §58N: the buyers' figures are right; the decided level (`details.level`) is held, and closed, in the tax-year view.
   'OWNERSHIP_START_BEFORE_ECONOMIC_TRANSFER',
   // §58T (Entscheidung des Projektinhabers, 2026-11-06, question 7): the contract split without a comparison, a hint.

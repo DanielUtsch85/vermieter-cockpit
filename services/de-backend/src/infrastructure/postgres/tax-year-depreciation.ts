@@ -161,6 +161,8 @@ export async function taxYearDepreciationIn(trx: Trx, request: TaxYearDepreciati
         ownerships: read.ownerships,
         capitalizedItems: read.capitalizedItems,
         links: read.links,
+        // §59H amendment of 2027-01-01 (VC-X-158, rule 5): a classified later item's year can become final; no amount moves.
+        ...(read.laterItemClassifications === undefined ? {} : { laterItemClassifications: read.laterItemClassifications }),
         today,
         from: year,
         to: year,

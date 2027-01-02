@@ -577,6 +577,8 @@ describe('VC-8-05: capitalized.component, the review, final, ruleVersions and th
       'ANSCHAFFUNGSNAHE_CAPITALIZED',
       'CAPITALIZED_REFUND',
       'WITHDRAWAL_DATE_ASSUMED',
+      // §59H amendment of 2027-01-01 (VC-X-158, rule 5): a later item classified by the user leaves the year final.
+      'LATER_ITEM_CLASSIFIED',
     ]) {
       expect(clean([flag(code, 'INFORMATIVE')]).review, code).toMatchObject({ final: true, open: [], info: [{ code, count: 1 }] });
     }

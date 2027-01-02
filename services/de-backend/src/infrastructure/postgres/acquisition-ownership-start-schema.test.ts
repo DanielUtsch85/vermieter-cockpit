@@ -227,9 +227,14 @@ describe.skipIf(databaseUrl === undefined)('the schema of 0073 past the reposito
         // applied again (defs lists the schema's functions and indexes).
         // 0085 (VC-X-115, a column on loan_allocation_set and 0077's two functions replaced) sorts after 0084: its own down
         // first (no set wholly outside letting here), not applied again.
-        // 0100 (VC-X-149, the borrower periods and a widened party_named_by_loan) sorts last: its own down first (no dated
+        // 0100 (VC-X-149, the borrower periods and a widened party_named_by_loan) sorts last: its own down first, then 0100 (VC-X-158) (no dated
         // change here), not applied again.
         await withMigrationLock(() => (migrations['0100_loan_borrower_period'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never));
+        // 0100 (VC-X-158, the documented classification of a later item) sorts last: its own down first (no record here),
+        // not applied again (defs lists the schema's functions and indexes).
+        await withMigrationLock(() =>
+          (migrations['0100_depreciation_later_item_classification'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never),
+        );
         // 0099 (VC-X-167, indexes on the references to party only) sorts after 0098: its own down first, not applied again.
         await withMigrationLock(() =>
           (migrations['0099_party_reference_indexes'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never),

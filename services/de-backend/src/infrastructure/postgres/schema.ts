@@ -1101,6 +1101,31 @@ export interface AcquisitionPurchasePartConfirmationTable {
   version: Generated<number>;
 }
 
+/**
+ * §59H amendment of 2027-01-01 (VC-X-158, migration 0100): the user's documented classification of a later item of a
+ * separate asset as acquisition cost of that asset, with the fingerprint over what was classified.
+ */
+export interface DepreciationLaterItemClassificationTable {
+  id: Generated<string>;
+  mre_realm_id: string;
+  asset_id: string;
+  property_reference_id: string;
+  source_type: string;
+  source_id: string;
+  source_position: number | null;
+  classification: string;
+  reason: string;
+  source_references: Generated<string[]>;
+  fingerprint: string;
+  classified_at: Generated<Date>;
+  classified_by: string;
+  status: string;
+  withdrawn_at: Date | null;
+  withdrawn_by: string | null;
+  withdraw_reason: string | null;
+  version: Generated<number>;
+}
+
 /** §58ZA (VC-X-134, migration 0098): a user's statement of a PropertyReference's use in one tax year. */
 export interface UseStatementTable {
   id: Generated<string>;
@@ -1192,6 +1217,7 @@ export interface Database {
   tax_year_acknowledgement_part_item: TaxYearAcknowledgementPartItemTable;
   loan_allocation_tax_confirmation: LoanAllocationTaxConfirmationTable;
   acquisition_purchase_part_confirmation: AcquisitionPurchasePartConfirmationTable;
+  depreciation_later_item_classification: DepreciationLaterItemClassificationTable;
   use_statement: UseStatementTable;
   use_statement_period: UseStatementPeriodTable;
 }

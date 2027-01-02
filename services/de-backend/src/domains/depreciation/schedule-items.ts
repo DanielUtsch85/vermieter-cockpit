@@ -8,6 +8,7 @@ import { AFA_MOVABLE_LINEAR, type MovableLinearParameters } from './rules/de-afa
 import type { Flag, ItemComponent } from './schedule-model.js';
 import { additionRate, partOf, roundCents, type AdditionScope, type ItemContext, type ItemPart, type ItemWork } from './item-part.js';
 import { walkPools } from './item-pools.js';
+import { laterItemClassificationStateOf, type LaterItemClassificationState } from './later-item-classification.js';
 import { itemPartsOn } from './item-shares.js';
 import { splitBasis, yearPlanOf, type YearShare } from './year-parts.js';
 
@@ -95,7 +96,10 @@ export function deriveItemWorks(
         flags.push({ code: 'LATER_ITEM_TO_VERIFY', details: { date, acquiredOn } });
         flags.push({ code: 'ADDITION_AFTER_EXHAUSTION', details: { year: scope.year, lastMonth: monthLabel(scope.lastMonth) } });
       } else if (yearOfDate(date) > yearOfDate(acquiredOn)) {
-        flags.push({ code: 'LATER_ITEM_TO_VERIFY', details: { date, acquiredOn } });
+        // §59H amendment of 2027-01-01 (VC-X-158, rule 3; Entscheidung des Projektinhabers, 2026-12-28, point 7): only
+        // here, an item computed as acquisition cost from acquiredOn, does the user's documented classification end the
+        // flag; after exhaustion and with `R` not computable it stays (rule 4). No figure moves (rule 5).
+        flags.push(laterItemFlag(laterItemClassificationStateOf(ctx.laterItemClassifications ?? [], ref), date, acquiredOn));
       }
     } else {
       // §59F (VC-X-38): the start is the completion of the work (`performance.until`), never the booking date; interest
@@ -365,6 +369,24 @@ function purchasePartOfOwner(ctx: ItemContext, partyId: string, year: number): s
       (a.allocation?.movableParts ?? []).some((m) => m.depreciationAssetId === ctx.asset.id) &&
       ctx.ownerships.some((o) => o.acquisitionId === a.id && o.partyId === partyId),
   )?.id;
+}
+
+/**
+ * §59H amendment of 2027-01-01 (VC-X-158, rule 3): a matching `ACTIVE` record gives the informative
+ * `LATER_ITEM_CLASSIFIED`; records of which none matches keep `LATER_ITEM_TO_VERIFY` open with `CHANGED` and the newest
+ * record; without one the flag is exactly as before.
+ */
+function laterItemFlag(state: LaterItemClassificationState, date: BusinessDate, acquiredOn: BusinessDate): Flag {
+  if (state.kind === 'CLASSIFIED') {
+    return { code: 'LATER_ITEM_CLASSIFIED', details: { date, acquiredOn, laterItemClassificationId: state.laterItemClassificationId } };
+  }
+  if (state.kind === 'CHANGED') {
+    return {
+      code: 'LATER_ITEM_TO_VERIFY',
+      details: { date, acquiredOn, classification: 'CHANGED', laterItemClassificationId: state.laterItemClassificationId },
+    };
+  }
+  return { code: 'LATER_ITEM_TO_VERIFY', details: { date, acquiredOn } };
 }
 
 /** The order of the item reasons in §59B's table. */

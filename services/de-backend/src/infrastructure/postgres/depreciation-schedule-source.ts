@@ -18,6 +18,7 @@ import { purchaseChecksIn } from './depreciation-purchase-checks.js';
 import { currentVersionOf } from './depreciation-schedule-version-reads.js';
 import { COMPARISON_COLUMNS, comparisonOf, movablePartsOf } from './land-building-allocation-repository.js';
 import { fromNumericAmount } from './money-column.js';
+import { laterItemClassificationsIn } from './later-item-classification-repository.js';
 import { purchasePartFingerprint } from './purchase-part-confirmation-repository.js';
 import type { Database } from './schema.js';
 
@@ -289,6 +290,9 @@ export async function readScheduleIn(
     sourcePosition: r.source_position,
   }));
   const capitalizedItems = await capitalizedItemsIn(trx, mreRealmId, asset.propertyReferenceId, today, capitalizedSources, asset.items);
+  // §59H amendment of 2027-01-01 (VC-X-158, rule 3): this separate asset's ACTIVE documented classifications of later
+  // items with each item's current fingerprint, in the same snapshot; never an input of a figure.
+  const laterItemClassifications = await laterItemClassificationsIn(trx, asset, mreRealmId, capitalizedItems);
   // §59I amendment (VC-X-111): the owners' display names for the release text, of the Realm only.
   const ownerIds = [...new Set(ownerships.map((o) => o.owner_party_id))];
   const names =
@@ -301,6 +305,7 @@ export async function readScheduleIn(
     acquisitions,
     capitalizedItems,
     links,
+    ...(laterItemClassifications.length === 0 ? {} : { laterItemClassifications }),
     ownerships: ownerships.map((o): ScheduleOwnership => ({
       id: o.id,
       partyId: o.owner_party_id,

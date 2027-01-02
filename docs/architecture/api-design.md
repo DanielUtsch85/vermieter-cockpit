@@ -3085,7 +3085,7 @@ The owner released VC-X-170 on #773 („Erledigung bereichsweise nach Vollmacht,
    - `TAX_CATEGORY_TREATMENT_MISMATCH` (`treatment` that does not fit the tax category, §56): „passt nicht zur Steuerkategorie“;
    - `COMPLETION_YEAR_REQUIRED` (a building confirmed without `buildingCompletionYear`): „ohne Jahr der Fertigstellung nicht zu bestätigen“.
 
-   The texts name the refused field and its context only; none states a tax classification (that is why `ADDITION_IN_ACQUISITION_YEAR` stays with VC-X-158). Test: `shell.test.tsx` („the codes of the area „Steuern und AfA“…“); mutation: `NOT_ALLOWED` back to `null` turns it red.
+   The texts name the refused field and its context only; none states a tax classification (that is why `ADDITION_IN_ACQUISITION_YEAR` stayed with VC-X-158; since VC-X-158 it stands in this block with its decided text, below). Test: `shell.test.tsx` („the codes of the area „Steuern und AfA“…“); mutation: `NOT_ALLOWED` back to `null` turns it red.
 4. **WEG** (`POST /weg-memberships/{id}/special-assessments`, `POST /weg-special-assessments/{id}/amend`, field `instalments`):
    - `INSTALMENTS_DO_NOT_SUM` (the instalments do not add up to the unit's share): „die Raten ergeben zusammen nicht den Anteil der Wohnung“;
    - `DUE_DATES_NOT_INCREASING` (the due dates do not rise strictly with the position): „die Fälligkeiten steigen nicht in der Reihenfolge der Positionen“.
@@ -3097,11 +3097,11 @@ The owner released VC-X-170 on #773 („Erledigung bereichsweise nach Vollmacht,
    - `NOT_ALLOWED_FOR_CHANGE` (a field the chosen kind of lease change does not take): „bei dieser Art der Änderung nicht vorgesehen“;
    - `NOT_ASCENDING` (`rentDueDays.i.validFrom` not after the entry before it): „liegt nicht nach dem vorigen Eintrag“.
 
-   The forms' own sentences (`ManualMatch.tsx`, `SuggestForm.tsx`, the lease editor's) stay; MRE's behaviour is not touched. Test: `shell.test.tsx` („the codes of the area „Miete und MRE“…“, which also checks that `ADDITION_IN_ACQUISITION_YEAR` still shows its code); mutation: `INVALID_TERM` back to `null` turns it red.
+   The forms' own sentences (`ManualMatch.tsx`, `SuggestForm.tsx`, the lease editor's) stay; MRE's behaviour is not touched. Test: `shell.test.tsx` („the codes of the area „Miete und MRE“…“; until VC-X-158 it also checked that `ADDITION_IN_ACQUISITION_YEAR` still showed its code); mutation: `INVALID_TERM` back to `null` turns it red.
 
-With item 5, every field code the backend sends has a German text except `ADDITION_IN_ACQUISITION_YEAR`, which comes with VC-X-158 as the owner decided.
+With item 5, every field code the backend sends had a German text except `ADDITION_IN_ACQUISITION_YEAR`, which came with VC-X-158 as the owner decided. Since VC-X-158 every field code the backend sends has one, and the block „Codes the backend sends without a German text yet“ of `FIELD_CODE_TEXTS` is gone.
 
-`ADDITION_IN_ACQUISITION_YEAR` departs from the pattern (the wording of a tax classification) and stays `null`. The owner decided (Entscheidung des Projektinhabers, 2027-01-01): „einverstanden, der Text kommt mit VC-X-158; bis dahin „Code …“. Vorgabe für dann: „Zugang im Erwerbsjahr oder davor: gehört zur Gebäudebasis des Erwerbs, nicht zu den nachträglichen Kosten; Einordnung prüfen.“ Änderungen daran kommen mit dem VC-X-158-PR zu mir.“
+`ADDITION_IN_ACQUISITION_YEAR` departs from the pattern (the wording of a tax classification), so it stayed `null` until VC-X-158. The owner decided (Entscheidung des Projektinhabers, 2027-01-01): „einverstanden, der Text kommt mit VC-X-158; bis dahin „Code …“. Vorgabe für dann: „Zugang im Erwerbsjahr oder davor: gehört zur Gebäudebasis des Erwerbs, nicht zu den nachträglichen Kosten; Einordnung prüfen.“ Änderungen daran kommen mit dem VC-X-158-PR zu mir.“ With the VC-X-158 spec he replaced the prescribed text by the proposal (Entscheidung des Projektinhabers, 2027-01-02, on #783, question 2: „der vorgeschlagene Text: „Zugang im Erwerbsjahr oder davor: gehört zu den Anschaffungskosten des Wirtschaftsguts, nicht zu den nachträglichen Kosten; Einordnung prüfen.“ Er ist richtiger als meine Vorgabe.“; `api/depreciation.md` §59H "Amendment of 2027-01-01", rule 9). **Implemented (VC-X-158):** `FIELD_CODE_TEXTS` (`webapps/cockpit/src/ui/error-text.ts`) carries that text verbatim, full stop included, in the block of the area „Steuern und AfA“ (item 3); after the field name it reads `items: Zugang im Erwerbsjahr oder davor: gehört …; Einordnung prüfen.` Test: `shell.test.tsx` („the codes of the area „Steuern und AfA“…“, character for character); mutations: the entry back to `null`, or the text without its full stop, each turns it red.
 
 ---
 
