@@ -11,9 +11,13 @@ import {
   type GetParty,
   type ListParties,
   type Party,
+  type PartyChange,
+  type PartyRefusal,
   type PartyWithUses,
 } from '../application/index.js';
 import { principalOf } from './access-middleware.js';
+import { partyRefusalAnswer } from './error-answers/parties.js';
+import { sendAnswer } from './errors.js';
 import { readRouteInput } from './route-input.js';
 import { jsonBody, PAGING } from './validation.js';
 
@@ -96,9 +100,10 @@ export function partyRoutes(commands: PartyCommands): Router {
         phone: body.phone ?? null,
         ...input.idempotency,
       })
-      .then(({ party, replayed }) => {
-        if (replayed) res.setHeader('Idempotent-Replayed', 'true');
-        sendParty(res.status(201), party);
+      .then((result) => {
+        if (!result.ok) return sendRefusal(res, result.refusal);
+        if (result.value.replayed) res.setHeader('Idempotent-Replayed', 'true');
+        sendParty(res.status(201), result.value.party);
       })
       .catch(next);
   });
@@ -132,9 +137,10 @@ export function partyRoutes(commands: PartyCommands): Router {
     const partyId = input.id;
     commands
       .get({ principal: principalOf(res), partyId })
-      .then((party) => {
-        res.setHeader('ETag', `"${party.version}"`);
-        res.json(toDtoWithUses(party));
+      .then((result) => {
+        if (!result.ok) return sendRefusal(res, result.refusal);
+        res.setHeader('ETag', `"${result.value.version}"`);
+        res.json(toDtoWithUses(result.value));
       })
       .catch(next);
   });
@@ -150,7 +156,7 @@ export function partyRoutes(commands: PartyCommands): Router {
         changes: input.bodyData,
         ...input.expected,
       })
-      .then(({ party }) => sendParty(res, party))
+      .then((result) => sendChange(res, result))
       .catch(next);
   });
 
@@ -165,11 +171,22 @@ export function partyRoutes(commands: PartyCommands): Router {
         reason: input.bodyData.reason,
         ...input.expected,
       })
-      .then(({ party }) => sendParty(res, party))
+      .then((result) => sendChange(res, result))
       .catch(next);
   });
 
   return router;
+}
+
+/** A refusal of a Party command or read, answered from its table (VC-X-142). */
+function sendRefusal(res: Response, refusal: PartyRefusal): void {
+  sendAnswer(res, partyRefusalAnswer(refusal));
+}
+
+/** The Party amend or deactivate wrote (or left unchanged), or the refusal. */
+function sendChange(res: Response, result: PartyChange): void {
+  if (!result.ok) return sendRefusal(res, result.refusal);
+  sendParty(res, result.value.party);
 }
 
 /** A single Party with its version as `ETag` for the next `If-Match` (api-design.md §16.1). */

@@ -201,7 +201,10 @@ describe.skipIf(databaseUrl === undefined)('where a Party is used (§19.2, VC-X-
     async (_name, reference) => {
       const p = await party(`Verwendet ${label(reference)}`);
       await refer(reference, p.id);
-      expect(await repository.deactivate(p.id, REALM, 'Dublette', new Date('2026-06-01T00:00:00Z'), actor, [1])).toEqual({ kind: 'PARTY_IN_USE' });
+      expect(await repository.deactivate(p.id, REALM, 'Dublette', new Date('2026-06-01T00:00:00Z'), actor, [1])).toEqual({
+        kind: 'REFUSED',
+        refusal: { reason: 'PARTY_IN_USE', details: { partyId: p.id } },
+      });
       expect(await repository.findById(p.id, REALM)).toMatchObject({ status: 'ACTIVE', version: 1, deactivatedAt: null });
       expect(await audits(p.id)).toEqual(['CREATED']);
     },
@@ -211,12 +214,17 @@ describe.skipIf(databaseUrl === undefined)('where a Party is used (§19.2, VC-X-
     const p = await party('VOID verwendet');
     await refer(OWNER, p.id, REALM, { status: `'VOID'` });
     const at = new Date('2026-06-01T00:00:00Z');
-    expect(await repository.deactivate(p.id, REALM, 'Dublette', at, actor)).toEqual({ kind: 'PARTY_IN_USE' });
-    expect(await repository.deactivate(p.id, OTHER_REALM, 'Dublette', at, actor)).toEqual({ kind: 'NOT_FOUND' });
+    expect(await repository.deactivate(p.id, REALM, 'Dublette', at, actor)).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'PARTY_IN_USE', details: { partyId: p.id } },
+    });
+    expect(await repository.deactivate(p.id, OTHER_REALM, 'Dublette', at, actor)).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'PARTY_NOT_FOUND', details: { partyId: p.id } },
+    });
     expect(await repository.deactivate(p.id, REALM, 'Dublette', at, actor, [7])).toEqual({
-      kind: 'VERSION_CONFLICT',
-      expectedVersions: [7],
-      currentVersion: 1,
+      kind: 'REFUSED',
+      refusal: { reason: 'VERSION_CONFLICT', details: { expectedVersions: [7], currentVersion: 1 } },
     });
 
     // Deactivated before it was used (or before VC-X-167): the repeat stays the 200 no-op, whatever it is used for.

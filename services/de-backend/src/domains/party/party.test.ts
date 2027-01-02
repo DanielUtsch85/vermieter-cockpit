@@ -31,7 +31,10 @@ describe('Party', () => {
     expect(planAmend(person, { email: 'anna@example.com', firstName: 'Anna' })).toEqual({ kind: 'UNCHANGED' });
     const plan = planAmend(person, { email: null, phone: '0171', firstName: 'Anna' });
     expect(plan).toMatchObject({ kind: 'AMEND', changed: ['email', 'phone'], values: { email: null, phone: '0171', firstName: 'Anna' } });
-    expect(planAmend(person, { registrationNumber: 'HRB 1' })).toEqual({ kind: 'NOT_ALLOWED_FOR_TYPE', partyType: 'PERSON', fields: ['registrationNumber'] });
+    expect(planAmend(person, { registrationNumber: 'HRB 1' })).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'NOT_ALLOWED_FOR_TYPE', details: { partyType: 'PERSON', fields: ['registrationNumber'] } },
+    });
     // An INACTIVE Party stays correctable (P2-D1: no new role, but data may be fixed).
     expect(planAmend({ ...person, status: 'INACTIVE' }, { lastName: 'Schmid' })).toMatchObject({ kind: 'AMEND', changed: ['lastName'] });
   });

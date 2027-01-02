@@ -1,17 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  IdempotencyKeyConflictError,
-  PartyFieldNotAllowedError,
-  PartyInUseError,
-  PartyNotFoundError,
-  VersionConflictError,
-  type CreatePartyInput,
-  type Party,
-  type PartyWithUses,
-  type PrincipalVerifier,
-} from '../application/index.js';
+import { type CreatePartyInput, type Party, type PartyRefusal, type PartyWithUses, type PrincipalVerifier } from '../application/index.js';
 import { createApp } from './app.js';
 import { commandsWith, type CommandOverrides } from './app.test-support.js';
 
@@ -57,6 +47,9 @@ const headers = { authorization: 'Bearer a.b.c', organizationid: REALM, 'content
 const call = (base: string, method: string, path: string, body?: unknown, extra: Record<string, string> = {}) =>
   fetch(`${base}/api/v1${path}`, { method, headers: { ...headers, ...extra }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 const errorOf = async (res: Response) => ((await res.json()) as { error: { code: string; details?: unknown } }).error;
+/** A refusal as the command answers it (VC-X-142: a value, not a thrown class). */
+const no = (refusal: PartyRefusal) => ({ ok: false, refusal }) as const;
+const ok = <T>(value: T) => ({ ok: true, value }) as const;
 
 describe('POST /api/v1/parties', () => {
   it('201 with the Party and its ETag; trimmed, empty optional strings become null; a replay is marked', async () => {
@@ -66,7 +59,7 @@ describe('POST /api/v1/parties', () => {
       parties: {
         create: async (input) => {
           seen.push(input);
-          const answer = { party, replayed };
+          const answer = ok({ party, replayed });
           replayed = true;
           return answer;
         },
@@ -108,8 +101,8 @@ describe('POST /api/v1/parties', () => {
     const base = await start({
       parties: {
         create: async (input) => {
-          if (input.legalName !== null) throw new PartyFieldNotAllowedError('PERSON', ['legalName']);
-          throw new IdempotencyKeyConflictError('x');
+          if (input.legalName !== null) return no({ reason: 'NOT_ALLOWED_FOR_TYPE', details: { partyType: 'PERSON', fields: ['legalName'] } });
+          return no({ reason: 'IDEMPOTENCY_CONFLICT', details: {} });
         },
       },
     });
@@ -136,8 +129,8 @@ describe('GET /api/v1/parties(/{id})', () => {
     const base = await start({
       parties: {
         get: async ({ partyId }) => {
-          if (partyId !== ID) throw new PartyNotFoundError(partyId);
-          return withUses;
+          if (partyId !== ID) return no({ reason: 'PARTY_NOT_FOUND', details: { partyId } });
+          return ok(withUses);
         },
       },
     });
@@ -180,10 +173,10 @@ describe('POST /api/v1/parties/{id}/amend and /deactivate', () => {
       parties: {
         amend: async (input) => {
           seen.push(input);
-          if (input.changes.legalName !== undefined) throw new PartyFieldNotAllowedError('PERSON', ['legalName']);
-          if (input.expectedVersions?.includes(1)) throw new VersionConflictError([1], 3);
-          if (input.partyId !== ID) throw new PartyNotFoundError(input.partyId);
-          return { party, changed: true };
+          if (input.changes.legalName !== undefined) return no({ reason: 'NOT_ALLOWED_FOR_TYPE', details: { partyType: 'PERSON', fields: ['legalName'] } });
+          if (input.expectedVersions?.includes(1)) return no({ reason: 'VERSION_CONFLICT', details: { expectedVersions: [1], currentVersion: 3 } });
+          if (input.partyId !== ID) return no({ reason: 'PARTY_NOT_FOUND', details: { partyId: input.partyId } });
+          return ok({ party, changed: true });
         },
       },
     });
@@ -210,10 +203,10 @@ describe('POST /api/v1/parties/{id}/amend and /deactivate', () => {
       parties: {
         deactivate: async (input) => {
           seen.push(input);
-          if (input.partyId === IN_USE) throw new PartyInUseError(IN_USE);
-          if (input.expectedVersions?.includes(1)) throw new VersionConflictError([1], 3);
-          if (input.partyId !== ID) throw new PartyNotFoundError(input.partyId);
-          return { party: { ...party, status: 'INACTIVE', deactivationReason: 'verstorben' }, changed: true };
+          if (input.partyId === IN_USE) return no({ reason: 'PARTY_IN_USE', details: { partyId: IN_USE } });
+          if (input.expectedVersions?.includes(1)) return no({ reason: 'VERSION_CONFLICT', details: { expectedVersions: [1], currentVersion: 3 } });
+          if (input.partyId !== ID) return no({ reason: 'PARTY_NOT_FOUND', details: { partyId: input.partyId } });
+          return ok({ party: { ...party, status: 'INACTIVE', deactivationReason: 'verstorben' }, changed: true });
         },
       },
     });

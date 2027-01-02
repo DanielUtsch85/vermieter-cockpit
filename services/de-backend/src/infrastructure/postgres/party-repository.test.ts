@@ -97,13 +97,16 @@ describe.skipIf(databaseUrl === undefined)('PostgresPartyRepository', () => {
     // The original answer, not the current state.
     expect(await repository.create(party, actor, key)).toEqual({ kind: 'REPLAYED', party: first.party });
     const other = person({ displayName: 'Carl Keller' });
-    expect(await repository.create(other, actor, { key: 'party-1', fingerprint: createFingerprint(other) })).toEqual({ kind: 'IDEMPOTENCY_CONFLICT' });
+    expect(await repository.create(other, actor, { key: 'party-1', fingerprint: createFingerprint(other) })).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'IDEMPOTENCY_CONFLICT', details: {} },
+    });
 
     const racing = person({ displayName: 'Dora Racing' });
     const raced = await Promise.all(
       Array.from({ length: 5 }, () => repository.create(racing, actor, { key: 'party-race', fingerprint: createFingerprint(racing) })),
     );
-    expect(new Set(raced.map((o) => (o.kind === 'IDEMPOTENCY_CONFLICT' ? o.kind : o.party.id))).size).toBe(1);
+    expect(new Set(raced.map((o) => (o.kind === 'REFUSED' ? o.refusal.reason : o.party.id))).size).toBe(1);
     expect((await pool.query(`SELECT count(*)::int AS n FROM party WHERE display_name = 'Dora Racing'`)).rows[0].n).toBe(1);
   });
 
@@ -128,16 +131,17 @@ describe.skipIf(databaseUrl === undefined)('PostgresPartyRepository', () => {
       party: { version: 2 },
     });
     expect(await repository.amend(party.id, REALM, { phone: '0171' }, actor, [1])).toEqual({
-      kind: 'VERSION_CONFLICT',
-      expectedVersions: [1],
-      currentVersion: 2,
+      kind: 'REFUSED',
+      refusal: { reason: 'VERSION_CONFLICT', details: { expectedVersions: [1], currentVersion: 2 } },
     });
     expect(await repository.amend(party.id, REALM, { legalName: 'X GmbH' }, actor)).toEqual({
-      kind: 'NOT_ALLOWED_FOR_TYPE',
-      partyType: 'PERSON',
-      fields: ['legalName'],
+      kind: 'REFUSED',
+      refusal: { reason: 'NOT_ALLOWED_FOR_TYPE', details: { partyType: 'PERSON', fields: ['legalName'] } },
     });
-    expect(await repository.amend(party.id, OTHER_REALM, { phone: '0171' }, actor)).toEqual({ kind: 'NOT_FOUND' });
+    expect(await repository.amend(party.id, OTHER_REALM, { phone: '0171' }, actor)).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'PARTY_NOT_FOUND', details: { partyId: party.id } },
+    });
   });
 
   it('two people amend the same version at once: one wins, the other gets VERSION_CONFLICT (lost update prevented)', async () => {
@@ -163,8 +167,11 @@ describe.skipIf(databaseUrl === undefined)('PostgresPartyRepository', () => {
       );
       await holder.query('COMMIT');
       const outcomes = await both;
-      expect(outcomes.map((o) => o.kind).sort()).toEqual(['AMENDED', 'VERSION_CONFLICT']);
-      expect(outcomes.find((o) => o.kind === 'VERSION_CONFLICT')).toEqual({ kind: 'VERSION_CONFLICT', expectedVersions: [1], currentVersion: 2 });
+      expect(outcomes.map((o) => o.kind).sort()).toEqual(['AMENDED', 'REFUSED']);
+      expect(outcomes.find((o) => o.kind === 'REFUSED')).toEqual({
+        kind: 'REFUSED',
+        refusal: { reason: 'VERSION_CONFLICT', details: { expectedVersions: [1], currentVersion: 2 } },
+      });
     } finally {
       holder.release();
     }
@@ -193,8 +200,14 @@ describe.skipIf(databaseUrl === undefined)('PostgresPartyRepository', () => {
     expect((await audits(party.id)).map((a) => a.action)).toEqual(['CREATED', 'DEACTIVATED', 'AMENDED']);
 
     const other = await created();
-    expect(await repository.deactivate(other.id, REALM, 'x', at, actor, [7])).toEqual({ kind: 'VERSION_CONFLICT', expectedVersions: [7], currentVersion: 1 });
-    expect(await repository.deactivate(other.id, OTHER_REALM, 'x', at, actor)).toEqual({ kind: 'NOT_FOUND' });
+    expect(await repository.deactivate(other.id, REALM, 'x', at, actor, [7])).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'VERSION_CONFLICT', details: { expectedVersions: [7], currentVersion: 1 } },
+    });
+    expect(await repository.deactivate(other.id, OTHER_REALM, 'x', at, actor)).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'PARTY_NOT_FOUND', details: { partyId: other.id } },
+    });
   });
 
   it('list: by displayName case-insensitively, then id; filters by type, status and a literal name substring', async () => {
@@ -309,7 +322,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresPartyRepository', () => {
     it('the writer first: its Loan commits, then deactivate sees it under the lock and answers PARTY_IN_USE', async () => {
       const { outcomes, party, loansOfBank } = await race('loan');
       expect(outcomes.loan).toMatchObject({ kind: 'CREATED' });
-      expect(outcomes.deactivate).toEqual({ kind: 'PARTY_IN_USE' });
+      expect(outcomes.deactivate).toEqual({ kind: 'REFUSED', refusal: { reason: 'PARTY_IN_USE', details: { partyId: party?.id } } });
       expect(party).toMatchObject({ status: 'ACTIVE', version: 1, uses: { roles: ['LENDER'], inUse: true } });
       expect(loansOfBank).toBe(1);
     });
