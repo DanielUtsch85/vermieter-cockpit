@@ -4,13 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   AccessError,
   ConcurrentUpdateError,
-  ExternalReferenceInUseError,
-  ExternalReferenceNotFoundError,
-  MreTenantNotFoundError,
   MreUnavailableError,
-  PartyInactiveError,
-  PartyNotFoundError,
-  VersionConflictError,
+  type ExternalReferenceRefusal,
   type PartyExternalReference,
   type PrincipalVerifier,
 } from '../application/index.js';
@@ -65,9 +60,9 @@ describe('POST /api/v1/parties/{id}/external-references', () => {
       externalReferences: {
         create: async (input) => {
           seen.push(input);
-          const answer = { reference, created };
+          const value = { reference, created };
           created = false;
-          return answer;
+          return { ok: true, value };
         },
       },
     });
@@ -106,11 +101,23 @@ describe('POST /api/v1/parties/{id}/external-references', () => {
     expect((await call(base, 'POST', '/parties/nope/external-references', body)).status).toBe(400);
   });
 
+  // VC-X-142: the refusals are values, answered from `error-answers/party-external-references.ts`.
   it.each([
-    [new PartyNotFoundError(PARTY), 404, 'NOT_FOUND', { partyId: PARTY }],
-    [new MreTenantNotFoundError(TENANT), 404, 'NOT_FOUND', { externalId: TENANT }],
-    [new ExternalReferenceInUseError(OTHER), 409, 'CONFLICT', { reason: 'REFERENCE_IN_USE', partyId: OTHER }],
-    [new PartyInactiveError(PARTY), 409, 'CONFLICT', { reason: 'PARTY_INACTIVE', partyId: PARTY }],
+    [{ reason: 'PARTY_NOT_FOUND', details: { partyId: PARTY } }, 404, 'NOT_FOUND', { partyId: PARTY }],
+    [{ reason: 'MRE_TENANT_NOT_FOUND', details: { externalId: TENANT } }, 404, 'NOT_FOUND', { externalId: TENANT }],
+    [{ reason: 'REFERENCE_IN_USE', details: { partyId: OTHER } }, 409, 'CONFLICT', { reason: 'REFERENCE_IN_USE', partyId: OTHER }],
+    [{ reason: 'PARTY_INACTIVE', details: { partyId: PARTY } }, 409, 'CONFLICT', { reason: 'PARTY_INACTIVE', partyId: PARTY }],
+  ] satisfies [ExternalReferenceRefusal, number, string, unknown][])('refusal %j → %i %s', async (refusal, status, code, details) => {
+    const base = await start({ externalReferences: { create: async () => ({ ok: false, refusal }) } });
+    const res = await call(base, 'POST', `/parties/${PARTY}/external-references`, body);
+    expect(res.status).toBe(status);
+    const answer = await errorOf(res);
+    expect(answer.code).toBe(code);
+    expect(answer.details).toEqual(details);
+    expect(res.headers.get('retry-after')).toBeNull();
+  });
+
+  it.each([
     [new AccessError('FORBIDDEN', 'x'), 403, 'FORBIDDEN', undefined],
     [new MreUnavailableError('x'), 503, 'EXTERNAL_SYSTEM_ERROR', undefined],
     [new ConcurrentUpdateError('x'), 503, 'CONCURRENT_UPDATE', undefined],
@@ -133,9 +140,12 @@ describe('POST /api/v1/parties/{id}/external-references/{refId}/end', () => {
       externalReferences: {
         end: async (input) => {
           seen.push(input);
-          if (input.expectedVersions?.includes(7)) throw new VersionConflictError([7], 1);
-          if (input.externalReferenceId !== REF) throw new ExternalReferenceNotFoundError(input.externalReferenceId);
-          return { reference: { ...reference, status: 'ENDED', endedAt: new Date('2026-10-22T09:00:00Z'), version: 2 }, changed: true };
+          if (input.expectedVersions?.includes(7))
+            return { ok: false, refusal: { reason: 'VERSION_CONFLICT', details: { expectedVersions: [7], currentVersion: 1 } } };
+          if (input.externalReferenceId !== REF) {
+            return { ok: false, refusal: { reason: 'EXTERNAL_REFERENCE_NOT_FOUND', details: { externalReferenceId: input.externalReferenceId } } };
+          }
+          return { ok: true, value: { reference: { ...reference, status: 'ENDED', endedAt: new Date('2026-10-22T09:00:00Z'), version: 2 }, changed: true } };
         },
       },
     });
@@ -162,8 +172,8 @@ describe('GET /api/v1/parties/{id}/external-references and the Party list filter
       externalReferences: {
         list: async (input) => {
           seen.push(input);
-          if (input.partyId !== PARTY) throw new PartyNotFoundError(input.partyId);
-          return { items: [reference], page: input.page.page, pageSize: input.page.pageSize, total: 1 };
+          if (input.partyId !== PARTY) return { ok: false, refusal: { reason: 'PARTY_NOT_FOUND', details: { partyId: input.partyId } } };
+          return { ok: true, value: { items: [reference], page: input.page.page, pageSize: input.page.pageSize, total: 1 } };
         },
       },
     });
@@ -175,7 +185,9 @@ describe('GET /api/v1/parties/{id}/external-references and the Party list filter
     for (const query of ['status=OPEN', 'pageSize=0', 'system=MRE']) {
       expect((await call(base, 'GET', `/parties/${PARTY}/external-references?${query}`)).status, query).toBe(400);
     }
-    expect((await call(base, 'GET', `/parties/${OTHER}/external-references`)).status).toBe(404);
+    const unknown = await call(base, 'GET', `/parties/${OTHER}/external-references`);
+    expect(unknown.status).toBe(404);
+    expect(await errorOf(unknown)).toMatchObject({ code: 'NOT_FOUND', details: { partyId: OTHER } });
   });
 
   it('GET /parties?externalSystem=MRE&externalId=… passes the reference filter; the two come together and are validated', async () => {

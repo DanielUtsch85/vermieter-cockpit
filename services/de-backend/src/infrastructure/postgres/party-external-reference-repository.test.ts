@@ -20,6 +20,14 @@ let counter = 0;
 /** A fresh MRE Tenant id per test, so tests do not share keys. */
 const tenantId = () => (0x6512f0c2a1b2c3d4e5f60000n + BigInt(++counter)).toString(16).padStart(24, '0');
 const keyOf = (externalId: string, mreRealmId = REALM): ExternalReferenceKey => ({ system: 'MRE', mreRealmId, entityType: 'tenant', externalId });
+/** The refusals as the repository returns them (VC-X-142): a value, the transaction committed without writing. */
+const inUse = (partyId: string) => ({ kind: 'REFUSED', refusal: { reason: 'REFERENCE_IN_USE', details: { partyId } } });
+const inactive = (partyId: string) => ({ kind: 'REFUSED', refusal: { reason: 'PARTY_INACTIVE', details: { partyId } } });
+const partyNotFound = (partyId: string) => ({ kind: 'REFUSED', refusal: { reason: 'PARTY_NOT_FOUND', details: { partyId } } });
+const referenceNotFound = (externalReferenceId: string) => ({
+  kind: 'REFUSED',
+  refusal: { reason: 'EXTERNAL_REFERENCE_NOT_FOUND', details: { externalReferenceId } },
+});
 
 async function waitUntil(condition: () => Promise<boolean>, timeoutMs = 5_000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
@@ -93,7 +101,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresPartyExternalReferenceReposi
         ) >= n,
     );
 
-  it('claim: creates an ACTIVE reference with an AuditRecord; a repeat is EXISTING; another Party is IN_USE', async () => {
+  it('claim: creates an ACTIVE reference with an AuditRecord; a repeat is EXISTING; another Party is REFERENCE_IN_USE', async () => {
     const anna = await party();
     const ben = await party({ displayName: 'Ben Keller', firstName: 'Ben', lastName: 'Keller' });
     const key = keyOf(tenantId());
@@ -105,24 +113,26 @@ describe.skipIf(databaseUrl === undefined)('PostgresPartyExternalReferenceReposi
     ).toEqual([{ action: 'CREATED', metadata: { partyId: anna.id, system: 'MRE', entityType: 'tenant', externalId: key.externalId } }]);
     expect(await references.checkClaim(anna.id, key)).toEqual({ kind: 'EXISTING', reference });
     expect(await references.claim(anna.id, key, actor)).toEqual({ kind: 'EXISTING', reference });
-    expect(await references.claim(ben.id, key, actor)).toEqual({ kind: 'IN_USE', partyId: anna.id });
+    expect(await references.claim(ben.id, key, actor)).toEqual(inUse(anna.id));
     // A Party may hold several references (one person, several MRE Tenant records).
     await claimed(anna, keyOf(tenantId()));
   });
 
-  it('claim: an inactive Party gets no new reference but keeps and repeats its own; unknown, foreign or malformed is NOT_FOUND', async () => {
+  it('claim: an inactive Party gets no new reference but keeps and repeats its own; unknown, foreign or malformed is PARTY_NOT_FOUND', async () => {
     const anna = await party();
     const held = keyOf(tenantId());
     const reference = await claimed(anna, held);
     await retire(anna.id);
-    expect(await references.claim(anna.id, keyOf(tenantId()), actor)).toEqual({ kind: 'PARTY_INACTIVE' });
+    expect(await references.claim(anna.id, keyOf(tenantId()), actor)).toEqual(inactive(anna.id));
     expect(await references.claim(anna.id, held, actor)).toEqual({ kind: 'EXISTING', reference });
-    expect(await references.claim(anna.id, keyOf(tenantId(), OTHER_REALM), actor)).toEqual({ kind: 'NOT_FOUND' });
-    expect(await references.checkClaim('nope', held)).toEqual({ kind: 'NOT_FOUND' });
-    expect(await references.claim('0b6f1f9e-2f2c-4a8e-9d55-1f0d8c1e2a3b', held, actor)).toEqual({ kind: 'NOT_FOUND' });
+    expect(await references.checkClaim(anna.id, keyOf(tenantId()))).toEqual(inactive(anna.id));
+    expect(await references.claim(anna.id, keyOf(tenantId(), OTHER_REALM), actor)).toEqual(partyNotFound(anna.id));
+    expect(await references.checkClaim(anna.id, keyOf(tenantId(), OTHER_REALM))).toEqual(partyNotFound(anna.id));
+    expect(await references.checkClaim('nope', held)).toEqual(partyNotFound('nope'));
+    expect(await references.claim('0b6f1f9e-2f2c-4a8e-9d55-1f0d8c1e2a3b', held, actor)).toEqual(partyNotFound('0b6f1f9e-2f2c-4a8e-9d55-1f0d8c1e2a3b'));
   });
 
-  it('two different Parties claim one key at once: one reference, the other IN_USE, no aborted transaction', async () => {
+  it('two different Parties claim one key at once: one reference, the other REFERENCE_IN_USE, no aborted transaction', async () => {
     const anna = await party();
     const ben = await party({ displayName: 'Ben Keller' });
     const key = keyOf(tenantId());
@@ -138,7 +148,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresPartyExternalReferenceReposi
       const bens = references.claim(ben.id, key, actor);
       await waitForLockWaiters('party_external_reference');
       await holder.query('COMMIT');
-      expect(await bens).toEqual({ kind: 'IN_USE', partyId: anna.id });
+      expect(await bens).toEqual(inUse(anna.id));
     } finally {
       holder.release();
     }
@@ -164,7 +174,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresPartyExternalReferenceReposi
     const raced = keyOf(tenantId());
     const outcomes = await Promise.all(racers.map((p) => references.claim(p.id, raced, actor)));
     expect(outcomes.filter((o) => o.kind === 'CREATED')).toHaveLength(1);
-    expect(outcomes.filter((o) => o.kind === 'IN_USE')).toHaveLength(4);
+    expect(outcomes.filter((o) => o.kind === 'REFUSED' && o.refusal.reason === 'REFERENCE_IN_USE')).toHaveLength(4);
     expect((await pool.query(`SELECT count(*)::int AS n FROM party_external_reference WHERE external_id = $1`, [raced.externalId])).rows[0].n).toBe(1);
   });
 
@@ -180,7 +190,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresPartyExternalReferenceReposi
         anna.id,
       ]);
       await holder.query('COMMIT');
-      expect(await claim).toEqual({ kind: 'PARTY_INACTIVE' });
+      expect(await claim).toEqual(inactive(anna.id));
     } finally {
       holder.release();
     }
@@ -192,7 +202,10 @@ describe.skipIf(databaseUrl === undefined)('PostgresPartyExternalReferenceReposi
     const key = keyOf(tenantId());
     const reference = await claimed(anna, key);
     const at = new Date('2026-10-22T10:00:00Z');
-    expect(await references.end(anna.id, reference.id, REALM, at, actor, [7])).toEqual({ kind: 'VERSION_CONFLICT', expectedVersions: [7], currentVersion: 1 });
+    expect(await references.end(anna.id, reference.id, REALM, at, actor, [7])).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'VERSION_CONFLICT', details: { expectedVersions: [7], currentVersion: 1 } },
+    });
     const ended = await references.end(anna.id, reference.id, REALM, at, actor, [1]);
     expect(ended).toMatchObject({ kind: 'ENDED', changed: true, reference: { status: 'ENDED', endedAt: at, version: 2 } });
     expect(await references.end(anna.id, reference.id, REALM, new Date(), actor, [1])).toMatchObject({
@@ -213,13 +226,13 @@ describe.skipIf(databaseUrl === undefined)('PostgresPartyExternalReferenceReposi
     expect(await references.end(anna.id, kept.id, REALM, at, actor)).toMatchObject({ kind: 'ENDED', changed: true });
   });
 
-  it('end: another Party, another Realm, or a malformed id is NOT_FOUND', async () => {
+  it('end: another Party, another Realm, or a malformed id is EXTERNAL_REFERENCE_NOT_FOUND', async () => {
     const anna = await party();
     const ben = await party({ displayName: 'Ben Keller' });
     const reference = await claimed(anna, keyOf(tenantId()));
-    expect(await references.end(ben.id, reference.id, REALM, new Date(), actor)).toEqual({ kind: 'NOT_FOUND' });
-    expect(await references.end(anna.id, reference.id, OTHER_REALM, new Date(), actor)).toEqual({ kind: 'NOT_FOUND' });
-    expect(await references.end(anna.id, 'nope', REALM, new Date(), actor)).toEqual({ kind: 'NOT_FOUND' });
+    expect(await references.end(ben.id, reference.id, REALM, new Date(), actor)).toEqual(referenceNotFound(reference.id));
+    expect(await references.end(anna.id, reference.id, OTHER_REALM, new Date(), actor)).toEqual(referenceNotFound(reference.id));
+    expect(await references.end(anna.id, 'nope', REALM, new Date(), actor)).toEqual(referenceNotFound('nope'));
   });
 
   it('list: oldest first, by status, paged; undefined for an unknown or foreign Party; the Party list finds active holders only', async () => {

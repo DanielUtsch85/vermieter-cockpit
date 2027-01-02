@@ -156,15 +156,7 @@ export type { AmendParty, CreateParty, CreatePartyInput, DeactivateParty, GetPar
 export type { PartyRefusal, PartyResult } from '../domains/party/index.js';
 export { ORGANIZATION_FIELDS, PARTY_ROLES, PARTY_STATUSES, PARTY_TYPES, PERSON_FIELDS } from '../domains/party/index.js';
 export type { Party, PartyChanges, PartyFilter, PartyPage, PartyRole, PartyStatus, PartyType, PartyUses, PartyWithUses } from '../domains/party/index.js';
-export {
-  ExternalReferenceInUseError,
-  ExternalReferenceNotFoundError,
-  MreTenantNotFoundError,
-  PartyInactiveError,
-  createExternalReference,
-  endExternalReference,
-  listExternalReferences,
-} from './party-external-references.js';
+export { MreTenantNotFoundError, createExternalReference, endExternalReference, listExternalReferences } from './party-external-references.js';
 export type {
   CreateExternalReference,
   CreateExternalReferenceInput,
@@ -173,7 +165,13 @@ export type {
   MreTenantLookup,
 } from './party-external-references.js';
 export { EXTERNAL_REFERENCE_STATUSES, MRE_EXTERNAL_ID } from '../domains/party/index.js';
-export type { ExternalReferencePage, ExternalReferenceStatus, PartyExternalReference } from '../domains/party/index.js';
+export type {
+  ExternalReferencePage,
+  ExternalReferenceRefusal,
+  ExternalReferenceResult,
+  ExternalReferenceStatus,
+  PartyExternalReference,
+} from '../domains/party/index.js';
 export {
   AcquisitionNotDraftError,
   AcquisitionNotFoundError,

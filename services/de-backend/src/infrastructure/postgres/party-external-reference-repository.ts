@@ -2,10 +2,13 @@ import type { Kysely, Selectable, Transaction } from 'kysely';
 import {
   planClaim,
   planEnd,
+  referenceRefused,
+  referenceVersionRefused,
   type ClaimCheck,
   type ClaimOutcome,
   type EndOutcome,
   type ExternalEntityType,
+  type ExternalReferenceRefused,
   type ExternalReferenceId,
   type ExternalReferenceKey,
   type ExternalReferencePage,
@@ -32,19 +35,23 @@ const CLAIM_ATTEMPTS = 3;
  */
 type LeftToTheDatabase = 'id' | 'created_at' | 'updated_at' | 'version' | 'ended_at';
 
+const partyNotFound = (partyId: string): ExternalReferenceRefused => referenceRefused({ reason: 'PARTY_NOT_FOUND', details: { partyId } });
+const referenceNotFound = (externalReferenceId: string): ExternalReferenceRefused =>
+  referenceRefused({ reason: 'EXTERNAL_REFERENCE_NOT_FOUND', details: { externalReferenceId } });
+
 /** PostgreSQL implementation of the external-reference port (api-design.md §20.1). */
 export class PostgresPartyExternalReferenceRepository implements PartyExternalReferenceRepository {
   constructor(private readonly db: Kysely<Database>) {}
 
   async checkClaim(partyId: string, key: ExternalReferenceKey): Promise<ClaimCheck> {
-    if (!UUID.test(partyId)) return { kind: 'NOT_FOUND' };
+    if (!UUID.test(partyId)) return partyNotFound(partyId);
     const row = await this.db.selectFrom('party').selectAll().where('id', '=', partyId).where('mre_realm_id', '=', key.mreRealmId).executeTakeFirst();
-    if (row === undefined) return { kind: 'NOT_FOUND' };
+    if (row === undefined) return partyNotFound(partyId);
     return planClaim(toParty(row), await activeFor(this.db, key));
   }
 
   async claim(partyId: string, key: ExternalReferenceKey, actor: AuditActor): Promise<ClaimOutcome> {
-    if (!UUID.test(partyId)) return { kind: 'NOT_FOUND' };
+    if (!UUID.test(partyId)) return partyNotFound(partyId);
     // READ COMMITTED explicitly: the re-read after a lost insert must see the winner's commit (a new snapshot).
     return this.db
       .transaction()
@@ -58,7 +65,7 @@ export class PostgresPartyExternalReferenceRepository implements PartyExternalRe
           .where('mre_realm_id', '=', key.mreRealmId)
           .forUpdate()
           .executeTakeFirst();
-        if (row === undefined) return { kind: 'NOT_FOUND' };
+        if (row === undefined) return partyNotFound(partyId);
         const party = toParty(row);
         for (let attempt = 1; attempt <= CLAIM_ATTEMPTS; attempt++) {
           const plan = planClaim(party, await activeFor(trx, key));
@@ -92,7 +99,7 @@ export class PostgresPartyExternalReferenceRepository implements PartyExternalRe
   }
 
   async end(partyId: string, referenceId: string, mreRealmId: string, at: Date, actor: AuditActor, expectedVersions?: readonly number[]): Promise<EndOutcome> {
-    if (!UUID.test(partyId) || !UUID.test(referenceId)) return { kind: 'NOT_FOUND' };
+    if (!UUID.test(partyId) || !UUID.test(referenceId)) return referenceNotFound(referenceId);
     return this.db
       .transaction()
       .setIsolationLevel('read committed')
@@ -105,12 +112,12 @@ export class PostgresPartyExternalReferenceRepository implements PartyExternalRe
           .where('mre_realm_id', '=', mreRealmId)
           .forUpdate()
           .executeTakeFirst();
-        if (row === undefined) return { kind: 'NOT_FOUND' };
+        if (row === undefined) return referenceNotFound(referenceId);
         const current = toReference(row);
         const plan = planEnd(current, at);
         if (plan.kind === 'UNCHANGED') return { kind: 'ENDED', reference: current, changed: false };
         const conflict = checkVersion(current.version, expectedVersions);
-        if (conflict !== undefined) return conflict;
+        if (conflict !== undefined) return referenceVersionRefused(conflict);
         const updated = await trx
           .updateTable('party_external_reference')
           .set({ status: plan.next.status, ended_at: plan.next.endedAt, version: plan.next.version, updated_at: at })
