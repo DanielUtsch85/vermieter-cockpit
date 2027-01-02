@@ -70,8 +70,8 @@ export function taxYearSnapshot<T>(db: Kysely<Database>, work: (trx: Transaction
  * acknowledgements and tax confirmations (§58E), and
  * (VC-8-05) the AfA: every `ACTIVE` asset's schedule and `CURRENT` recorded version through the adapter
  * `tax-year-depreciation.ts`, after the view's own reads and in the same transaction, so `capitalized` and the AfA
- * come from one state (P8-D14). No MRE call; nothing is written (the transaction is `READ ONLY`). `afterOwnReads` is a
- * test seam between the view's own reads and the adapter's (the one-snapshot tests); never set in production.
+ * come from one state (P8-D14). No MRE call; nothing is written (the transaction is `READ ONLY`). The one-snapshot tests
+ * hold the read between the view's own reads and the adapter's on the connection (`tax-year-reads.test-support.ts`).
  */
 export async function readTaxYear(
   db: Kysely<Database>,
@@ -82,7 +82,6 @@ export async function readTaxYear(
   ownerPartyId: string | null,
   today: BusinessDate,
   capitalizedSourcesOf: CapitalizedSourcesReader = (trx, realm, pr, day, also) => capitalizedSources(trx, registry, realm, pr, day, also),
-  afterOwnReads?: () => Promise<void>,
 ): Promise<TaxYearRead | undefined> {
   if (!UUID.test(propertyReferenceId)) return undefined;
   return taxYearSnapshot(db, async (trx): Promise<TaxYearRead | undefined> => {
@@ -145,7 +144,6 @@ export async function readTaxYear(
     const capitalizedCostLines = await capitalizedCostLinesOf(trx, mreRealmId, propertyReferenceId);
     // VC-X-134 (§58ZA rule 10): the year's VALID use statement, in this snapshot.
     const useStatement = await validUseStatementOf(trx, mreRealmId, propertyReferenceId, year);
-    if (afterOwnReads !== undefined) await afterOwnReads();
     const depreciation = await taxYearDepreciationIn(trx, {
       mreRealmId,
       propertyReferenceId,
