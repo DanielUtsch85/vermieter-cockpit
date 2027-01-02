@@ -227,7 +227,7 @@ describe.skipIf(databaseUrl === undefined)('the schema of 0073 past the reposito
         // applied again (defs lists the schema's functions and indexes).
         // 0085 (VC-X-115, a column on loan_allocation_set and 0077's two functions replaced) sorts after 0084: its own down
         // first (no set wholly outside letting here), not applied again.
-        // 0101 (VC-X-158, the documented classification of a later item) sorts last: its own down first (no record here),
+        // 0100 (VC-X-158, the documented classification of a later item) sorts last: its own down first (no record here),
         // not applied again (defs lists the schema's functions and indexes).
         await withMigrationLock(() =>
           (migrations['0100_depreciation_later_item_classification'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never),

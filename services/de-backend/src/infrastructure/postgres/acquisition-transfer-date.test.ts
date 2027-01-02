@@ -517,7 +517,7 @@ describe.skipIf(databaseUrl === undefined)('recording the economic transfer date
               // 0075 (VC-X-44, land_building_allocation only) sorts after 0074: its own down first, not applied again.
               // 0076 (VC-X-24, audit_record only) sorts after 0075: its own down first, not applied again.
               // 0078 (VC-X-74, an index on import_batch only) sorts after 0077: its own down first, not applied again.
-              // 0101 (VC-X-158, the documented classification of a later item) sorts last: its own down first (no record here).
+              // 0100 (VC-X-158, the documented classification of a later item) sorts last: its own down first (no record here).
               await (migrations['0100_depreciation_later_item_classification'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never);
               // 0099 (VC-X-167, indexes on the references to party only) sorts after 0098: its own down first, not applied again.
               await (migrations['0099_party_reference_indexes'] as { down: (db: never) => Promise<void> }).down(createDatabase(down) as never);

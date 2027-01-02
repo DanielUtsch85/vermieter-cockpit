@@ -601,7 +601,7 @@ describe.skipIf(databaseUrl === undefined)('the statements of the tax-year view 
           // 0076 (VC-X-24, audit_record only) sorts after 0075: its own down first, not applied again.
           // 0078 (VC-X-74, an index on import_batch only) sorts after 0077: its own down first, not applied again.
           // 0079 (VC-X-77, a column on import_batch only) sorts after 0078: its own down first, not applied again.
-          // 0101 (VC-X-158, the documented classification of a later item, whose frozen guard is 0060's tax_statement_frozen)
+          // 0100 (VC-X-158, the documented classification of a later item, whose frozen guard is 0060's tax_statement_frozen)
           // sorts last: its own down first (no record here), not applied again.
           await withMigrationLock(() =>
             (migrations['0100_depreciation_later_item_classification'] as typeof migration).down(createDatabase(downPool) as never),

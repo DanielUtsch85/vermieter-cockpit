@@ -268,7 +268,7 @@ describe.skipIf(databaseUrl === undefined)('the documented classification of a l
       }
     });
 
-    it('the plan of the schedule source’s read: the asset index of 0101', async () => {
+    it('the plan of the schedule source’s read: the asset index of 0100', async () => {
       const k = await kitchenWithLaterItem();
       if ((await record(k.assetId, ref(k.later))).kind !== 'CREATED') throw new Error('record');
       const sent: CompiledQuery[] = [];
