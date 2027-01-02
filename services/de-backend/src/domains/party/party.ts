@@ -1,4 +1,5 @@
-import type { AuditActor, VersionConflict } from '../../shared/index.js';
+import type { AuditActor } from '../../shared/index.js';
+import { refused, type PartyRefused } from './party-refusals.js';
 
 /**
  * Party (data-model.md §7, ADR-009; api-design.md §19.1, backlog VC-2-01): one canonical person or organization in
@@ -69,7 +70,8 @@ export type AmendPlan =
   | { readonly kind: 'AMEND'; readonly values: PartyData; readonly changed: readonly PartyField[] }
   /** Every given value equals the current one: a 200 no-op, answered whatever the version (§16.1). */
   | { readonly kind: 'UNCHANGED' }
-  | { readonly kind: 'NOT_ALLOWED_FOR_TYPE'; readonly partyType: PartyType; readonly fields: readonly TypeSpecificField[] };
+  /** `NOT_ALLOWED_FOR_TYPE`: fields of the other type. */
+  | PartyRefused;
 
 /**
  * `amend` changes the Party's data, for an INACTIVE Party too: correcting a name creates no role (P2-D1), and a
@@ -77,7 +79,7 @@ export type AmendPlan =
  */
 export function planAmend(current: Party, changes: PartyChanges): AmendPlan {
   const notAllowed = fieldsNotAllowed(current.partyType, changes);
-  if (notAllowed.length > 0) return { kind: 'NOT_ALLOWED_FOR_TYPE', partyType: current.partyType, fields: notAllowed };
+  if (notAllowed.length > 0) return refused({ reason: 'NOT_ALLOWED_FOR_TYPE', details: { partyType: current.partyType, fields: notAllowed } });
   const values = Object.fromEntries(
     PARTY_FIELDS.map((field) => [field, changes[field] === undefined ? current[field] : changes[field]]),
   ) as unknown as PartyData;
@@ -124,24 +126,21 @@ export function planDeactivate(current: Party, reason: string, at: Date): Deacti
   };
 }
 
+/** Refusal: `IDEMPOTENCY_CONFLICT`. */
 export type CreatePartyOutcome =
   | { readonly kind: 'CREATED'; readonly party: Party }
   /** Same key, same payload: the Party as the first request created it. */
   | { readonly kind: 'REPLAYED'; readonly party: Party }
-  | { readonly kind: 'IDEMPOTENCY_CONFLICT' };
+  | PartyRefused;
 
-export type AmendPartyOutcome =
-  | { readonly kind: 'AMENDED'; readonly party: Party; readonly changed: boolean }
-  | { readonly kind: 'NOT_FOUND' }
-  | VersionConflict
-  | Exclude<AmendPlan, { kind: 'AMEND' | 'UNCHANGED' }>;
+/** Refusals: `PARTY_NOT_FOUND`, the plan's `NOT_ALLOWED_FOR_TYPE`, `VERSION_CONFLICT`. */
+export type AmendPartyOutcome = { readonly kind: 'AMENDED'; readonly party: Party; readonly changed: boolean } | PartyRefused;
 
-export type DeactivatePartyOutcome =
-  | { readonly kind: 'DEACTIVATED'; readonly party: Party; readonly changed: boolean }
-  | { readonly kind: 'NOT_FOUND' }
-  | VersionConflict
-  /** An `ACTIVE` Party that a row of its Realm refers to (§19.2 rule 2): nothing changes. */
-  | { readonly kind: 'PARTY_IN_USE' };
+/**
+ * Refusals: `PARTY_NOT_FOUND`, `VERSION_CONFLICT`, `PARTY_IN_USE` (an `ACTIVE` Party that a row of its Realm refers to,
+ * §19.2 rule 2: nothing changes).
+ */
+export type DeactivatePartyOutcome = { readonly kind: 'DEACTIVATED'; readonly party: Party; readonly changed: boolean } | PartyRefused;
 
 export interface PartyFilter {
   readonly partyType?: PartyType;

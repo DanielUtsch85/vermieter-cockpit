@@ -3,6 +3,8 @@ import {
   type PARTY_FIELDS,
   planAmend,
   planDeactivate,
+  refused,
+  versionRefused,
   type AmendPartyOutcome,
   type CreatePartyOutcome,
   type DeactivatePartyOutcome,
@@ -27,6 +29,7 @@ import type { Database, PartyTable } from './schema.js';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENTITY_TYPE = 'Party';
 const CREATE_SCOPE = 'party.create';
+const notFound = (partyId: string) => refused({ reason: 'PARTY_NOT_FOUND', details: { partyId } });
 
 /** Domain field → column, for the fields `amend` writes. */
 const COLUMN = {
@@ -62,7 +65,7 @@ export class PostgresPartyRepository implements PartyRepository {
             : { ref: { mreRealmId: party.mreRealmId, scope: CREATE_SCOPE, key: idempotency.key }, fingerprint: idempotency.fingerprint };
         if (keyed !== undefined) {
           const claim = await claimIdempotencyKey(trx, keyed.ref, keyed.fingerprint);
-          if (claim.kind === 'CONFLICT') return { kind: 'IDEMPOTENCY_CONFLICT' };
+          if (claim.kind === 'CONFLICT') return refused({ reason: 'IDEMPOTENCY_CONFLICT', details: {} });
           // The Party as the first request created it, not as it is now (idempotency.ts).
           if (claim.kind === 'REPLAY') return { kind: 'REPLAYED', party: fromSnapshot(claim.result) };
         }
@@ -169,18 +172,18 @@ export class PostgresPartyRepository implements PartyRepository {
   }
 
   async amend(id: string, mreRealmId: string, changes: PartyChanges, actor: AuditActor, expectedVersions?: readonly number[]): Promise<AmendPartyOutcome> {
-    if (!UUID.test(id)) return { kind: 'NOT_FOUND' };
+    if (!UUID.test(id)) return notFound(id);
     return this.db
       .transaction()
       .setIsolationLevel('read committed')
       .execute(async (trx): Promise<AmendPartyOutcome> => {
         const current = await lockAndRead(trx, id, mreRealmId);
-        if (current === undefined) return { kind: 'NOT_FOUND' };
+        if (current === undefined) return notFound(id);
         const plan = planAmend(current, changes);
         if (plan.kind === 'UNCHANGED') return { kind: 'AMENDED', party: current, changed: false };
         if (plan.kind !== 'AMEND') return plan;
         const conflict = checkVersion(current.version, expectedVersions);
-        if (conflict !== undefined) return conflict;
+        if (conflict !== undefined) return versionRefused(conflict);
         const updated = await trx
           .updateTable('party')
           .set((eb) => ({
@@ -209,21 +212,21 @@ export class PostgresPartyRepository implements PartyRepository {
     actor: AuditActor,
     expectedVersions?: readonly number[],
   ): Promise<DeactivatePartyOutcome> {
-    if (!UUID.test(id)) return { kind: 'NOT_FOUND' };
+    if (!UUID.test(id)) return notFound(id);
     return this.db
       .transaction()
       .setIsolationLevel('read committed')
       .execute(async (trx): Promise<DeactivatePartyOutcome> => {
         const current = await lockAndRead(trx, id, mreRealmId);
-        if (current === undefined) return { kind: 'NOT_FOUND' };
+        if (current === undefined) return notFound(id);
         const plan = planDeactivate(current, reason, at);
         if (plan.kind === 'UNCHANGED') return { kind: 'DEACTIVATED', party: current, changed: false };
         const conflict = checkVersion(current.version, expectedVersions);
-        if (conflict !== undefined) return conflict;
+        if (conflict !== undefined) return versionRefused(conflict);
         // §19.2 rule 2: after the row lock, on committed rows. A writer adding a reference reads the Party FOR SHARE
         // (or its foreign key check takes FOR KEY SHARE), so it either committed before the lock was granted and is
         // seen here, or waits for this transaction and then sees the Party INACTIVE.
-        if (await inUse(trx, id)) return { kind: 'PARTY_IN_USE' };
+        if (await inUse(trx, id)) return refused({ reason: 'PARTY_IN_USE', details: { partyId: id } });
         const updated = await trx
           .updateTable('party')
           .set({

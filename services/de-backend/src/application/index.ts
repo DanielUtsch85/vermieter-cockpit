@@ -151,8 +151,9 @@ export type {
 export type { TransactionExportHead, TransactionExportSink, TransactionWithSplits } from '../domains/ledger/index.js';
 export { PROVENANCES, REVIEWABLE_STATUSES, TRANSACTION_STATUSES } from '../domains/ledger/index.js';
 export type { TransactionFilter, TransactionPage, TransactionStatus } from '../domains/ledger/index.js';
-export { PartyFieldNotAllowedError, PartyInUseError, PartyNotFoundError, amendParty, createParty, deactivateParty, getParty, listParties } from './parties.js';
-export type { AmendParty, CreateParty, CreatePartyInput, DeactivateParty, GetParty, ListParties } from './parties.js';
+export { PartyNotFoundError, amendParty, createParty, deactivateParty, getParty, listParties } from './parties.js';
+export type { AmendParty, CreateParty, CreatePartyInput, DeactivateParty, GetParty, ListParties, PartyChange } from './parties.js';
+export type { PartyRefusal, PartyResult } from '../domains/party/index.js';
 export { ORGANIZATION_FIELDS, PARTY_ROLES, PARTY_STATUSES, PARTY_TYPES, PERSON_FIELDS } from '../domains/party/index.js';
 export type { Party, PartyChanges, PartyFilter, PartyPage, PartyRole, PartyStatus, PartyType, PartyUses, PartyWithUses } from '../domains/party/index.js';
 export {

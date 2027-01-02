@@ -37,6 +37,8 @@ export type {
   PartyWithUses,
   TypeSpecificField,
 } from './party.js';
+export { refused, versionRefused } from './party-refusals.js';
+export type { PartyRefusal, PartyRefused, PartyResult } from './party-refusals.js';
 export { EXTERNAL_ENTITY_TYPES, EXTERNAL_REFERENCE_STATUSES, EXTERNAL_SYSTEMS, MRE_EXTERNAL_ID, planClaim, planEnd } from './external-reference.js';
 export type {
   ClaimCheck,
