@@ -56,6 +56,13 @@ describe.skipIf(databaseUrl === undefined)('PostgresPropertyReferenceRepository'
     await pool.end();
   });
 
+  /** The reference after `refresh` (VC-X-142: a `REFRESHED` outcome); a refusal fails the test. */
+  const refreshed = async (...args: Parameters<PostgresPropertyReferenceRepository['refresh']>) => {
+    const outcome = await repository.refresh(...args);
+    if (outcome.kind !== 'REFRESHED') throw new Error(outcome.refusal.reason);
+    return outcome.reference;
+  };
+
   const audits = async (entityId: string) =>
     (
       await pool.query<{ action: string; actor_type: string; actor_id: string; metadata: unknown }>(
@@ -175,10 +182,10 @@ describe.skipIf(databaseUrl === undefined)('PostgresPropertyReferenceRepository'
 
     it('persists a change with version bump and an AuditRecord carrying previous/new version', async () => {
       const { reference } = await repository.linkOnce(draft('6512f0c2a1b2c3d4e5f60711'), actor);
-      const refreshed = await repository.refresh(reference.id, REALM, found('Wohnung 1 (EG)', '65.25'), actor);
-      expect(refreshed).toMatchObject({ displayName: 'Wohnung 1 (EG)', version: 2, cachedAddress: { city: 'Berlin' } });
-      expect(refreshed?.cachedSurface?.toString()).toBe('65.25');
-      expect(await repository.findById(reference.id, REALM)).toEqual(refreshed);
+      const after = await refreshed(reference.id, REALM, found('Wohnung 1 (EG)', '65.25'), actor);
+      expect(after).toMatchObject({ displayName: 'Wohnung 1 (EG)', version: 2, cachedAddress: { city: 'Berlin' } });
+      expect(after.cachedSurface?.toString()).toBe('65.25');
+      expect(await repository.findById(reference.id, REALM)).toEqual(after);
       expect(await versions(reference.id)).toEqual([
         { action: 'LINKED', previous_version: null, new_version: 1 },
         { action: 'REFRESHED', previous_version: 1, new_version: 2 },
@@ -188,14 +195,13 @@ describe.skipIf(databaseUrl === undefined)('PostgresPropertyReferenceRepository'
     it('a refresh without news writes lastRefreshedAt only', async () => {
       const { reference } = await repository.linkOnce(draft('6512f0c2a1b2c3d4e5f60712'), actor);
       const same = { ...found('Wohnung 1'), cachedAddress: reference.cachedAddress };
-      const refreshed = await repository.refresh(reference.id, REALM, same, actor);
-      expect(refreshed).toMatchObject({ version: 1, lastRefreshedAt: new Date('2026-10-20T09:00:00Z') });
+      expect(await refreshed(reference.id, REALM, same, actor)).toMatchObject({ version: 1, lastRefreshedAt: new Date('2026-10-20T09:00:00Z') });
       expect(await versions(reference.id)).toHaveLength(1);
     });
 
     it('surface is stored exactly as NUMERIC (no float rounding)', async () => {
       const { reference } = await repository.linkOnce(draft('6512f0c2a1b2c3d4e5f60713'), actor);
-      await repository.refresh(reference.id, REALM, found('Wohnung 1', '33.333333333333336'), actor);
+      await refreshed(reference.id, REALM, found('Wohnung 1', '33.333333333333336'), actor);
       const row = await pool.query<{ cached_surface: string }>('SELECT cached_surface FROM property_reference WHERE id = $1', [reference.id]);
       expect(row.rows[0]?.cached_surface).toBe('33.333333333333336');
     });
@@ -203,9 +209,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresPropertyReferenceRepository'
     it('concurrent refreshes serialize on the row: the newest observation wins, versions have no gaps', async () => {
       const { reference } = await repository.linkOnce(draft('6512f0c2a1b2c3d4e5f60714'), actor);
       const base = Date.parse('2026-10-20T09:00:00Z');
-      await Promise.all(
-        Array.from({ length: 6 }, (_, i) => repository.refresh(reference.id, REALM, { ...found(`Name ${i}`), observedAt: new Date(base + i) }, actor)),
-      );
+      await Promise.all(Array.from({ length: 6 }, (_, i) => refreshed(reference.id, REALM, { ...found(`Name ${i}`), observedAt: new Date(base + i) }, actor)));
       // Whatever order the row lock grants, an older observation never lands after a newer one.
       expect(await repository.findById(reference.id, REALM)).toMatchObject({
         displayName: 'Name 5',
@@ -222,8 +226,8 @@ describe.skipIf(databaseUrl === undefined)('PostgresPropertyReferenceRepository'
       const at = (ms: number) => new Date(Date.parse('2026-10-20T09:00:00Z') + ms);
       const { reference } = await repository.linkOnce(draft('6512f0c2a1b2c3d4e5f60717'), actor);
       // B started later (t2) but commits first; A started earlier (t1) and commits after it.
-      const b = await repository.refresh(reference.id, REALM, { ...found('NEU (B, t2)'), observedAt: at(2000) }, actor);
-      const a = await repository.refresh(reference.id, REALM, { ...found('ALT (A, t1)'), observedAt: at(1000) }, actor);
+      const b = await refreshed(reference.id, REALM, { ...found('NEU (B, t2)'), observedAt: at(2000) }, actor);
+      const a = await refreshed(reference.id, REALM, { ...found('ALT (A, t1)'), observedAt: at(1000) }, actor);
       expect(a).toEqual(b);
       expect(await repository.findById(reference.id, REALM)).toMatchObject({
         displayName: 'NEU (B, t2)',
@@ -237,19 +241,24 @@ describe.skipIf(databaseUrl === undefined)('PostgresPropertyReferenceRepository'
     it('swapped commit order: an older FOUND does not revive a newer MISSING', async () => {
       const at = (ms: number) => new Date(Date.parse('2026-10-20T09:00:00Z') + ms);
       const { reference } = await repository.linkOnce(draft('6512f0c2a1b2c3d4e5f60718'), actor);
-      await repository.refresh(reference.id, REALM, { kind: 'NOT_FOUND', observedAt: at(2000) }, actor);
-      const late = await repository.refresh(reference.id, REALM, { ...found('Wohnung 1'), observedAt: at(1000) }, actor);
+      await refreshed(reference.id, REALM, { kind: 'NOT_FOUND', observedAt: at(2000) }, actor);
+      const late = await refreshed(reference.id, REALM, { ...found('Wohnung 1'), observedAt: at(1000) }, actor);
       expect(late).toMatchObject({ externalReferenceState: 'MISSING', lastObservedAt: at(2000), version: 2 });
       expect((await versions(reference.id)).map((v) => v.action)).toEqual(['LINKED', 'MARKED_MISSING']);
     });
 
-    it('is scoped to the Realm and ignores ids that are not UUIDs', async () => {
+    it('is scoped to the Realm and ignores ids that are not UUIDs: PROPERTY_REFERENCE_NOT_FOUND, nothing written', async () => {
       const { reference } = await repository.linkOnce(draft('6512f0c2a1b2c3d4e5f60715'), actor);
-      expect(await repository.refresh(reference.id, OTHER_REALM, found('x'), actor)).toBeUndefined();
+      const notFound = (propertyReferenceId: string) => ({
+        kind: 'REFUSED',
+        refusal: { reason: 'PROPERTY_REFERENCE_NOT_FOUND', details: { propertyReferenceId } },
+      });
+      expect(await repository.refresh(reference.id, OTHER_REALM, found('x'), actor)).toEqual(notFound(reference.id));
       expect(await repository.findById(reference.id, OTHER_REALM)).toBeUndefined();
       expect(await repository.findById('not-a-uuid', REALM)).toBeUndefined();
-      expect(await repository.refresh('not-a-uuid' as typeof reference.id, REALM, found('x'), actor)).toBeUndefined();
+      expect(await repository.refresh('not-a-uuid' as typeof reference.id, REALM, found('x'), actor)).toEqual(notFound('not-a-uuid'));
       expect((await repository.findById(reference.id, REALM))?.version).toBe(1);
+      expect(await versions(reference.id)).toHaveLength(1);
     });
 
     it('the database rejects a negative surface', async () => {
@@ -288,7 +297,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresPropertyReferenceRepository'
     );
     // Only the ids asked for: the parking space is linked but not named.
     expect(await repository.findLinkedIds(REALM, [garage, id])).toEqual(new Map([[id, own.reference.id]]));
-    await repository.refresh(own.reference.id, REALM, { kind: 'NOT_FOUND', observedAt: new Date('2026-10-21T09:00:00Z') }, actor);
+    await refreshed(own.reference.id, REALM, { kind: 'NOT_FOUND', observedAt: new Date('2026-10-21T09:00:00Z') }, actor);
     expect((await repository.findById(own.reference.id, REALM))?.externalReferenceState).toBe('MISSING');
     expect(await repository.findLinkedIds(REALM, [id])).toEqual(new Map([[id, own.reference.id]]));
   });

@@ -3,13 +3,12 @@ import type { Server } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   AccessError,
-  MrePropertyNotFoundError,
   MreUnavailableError,
   type LinkPropertyReference,
   type LinkPropertyReferenceInput,
   type PrincipalVerifier,
-  PropertyReferenceNotFoundError,
   type PropertyReference,
+  type PropertyReferenceRefusal,
   type RefreshPropertyReference,
   type RefreshPropertyReferenceInput,
 } from '../application/index.js';
@@ -44,6 +43,8 @@ const admin: PrincipalVerifier = async (_auth, mreRealmId) => ({
 let server: Server | undefined;
 
 const unused = () => Promise.reject(new Error('not used in this test'));
+const ok = <T>(value: T) => ({ ok: true as const, value });
+const refusedWith = (refusal: PropertyReferenceRefusal) => ({ ok: false as const, refusal });
 
 async function start(link: LinkPropertyReference, verifyPrincipal: PrincipalVerifier = admin, refresh: RefreshPropertyReference = unused): Promise<string> {
   server = createApp({
@@ -71,7 +72,7 @@ function post(base: string, body: unknown, contentType = 'application/json') {
 describe('POST /api/v1/property-references/link', () => {
   it('201 with the new PropertyReference; the use case gets principal, token and body', async () => {
     const seen: LinkPropertyReferenceInput[] = [];
-    const base = await start(async (input) => (seen.push(input), { reference, created: true }));
+    const base = await start(async (input) => (seen.push(input), ok({ reference, created: true })));
     // VC-X-69 (§58X): an unknown field is refused by its name, no longer dropped.
     const extra = await post(base, { mreRealmId: REALM, mrePropertyId: PROPERTY, extra: 'refused' });
     expect([extra.status, ((await extra.json()) as { error: { details: unknown } }).error.details]).toEqual([
@@ -106,7 +107,7 @@ describe('POST /api/v1/property-references/link', () => {
   });
 
   it('200 with the existing PropertyReference on a repeat (never 409)', async () => {
-    const base = await start(async () => ({ reference, created: false }));
+    const base = await start(async () => ok({ reference, created: false }));
     const res = await post(base, { mreRealmId: REALM, mrePropertyId: PROPERTY });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ propertyReferenceId: reference.id });
@@ -122,7 +123,7 @@ describe('POST /api/v1/property-references/link', () => {
     ['not an object', [], [{ field: '(body)', code: 'INVALID_FORMAT' }]],
   ])('400 VALIDATION_ERROR: %s — the use case is not called', async (_label, body, fields) => {
     let called = false;
-    const base = await start(async () => ((called = true), { reference, created: true }));
+    const base = await start(async () => ((called = true), ok({ reference, created: true })));
     const res = await post(base, body);
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({
@@ -132,7 +133,7 @@ describe('POST /api/v1/property-references/link', () => {
   });
 
   it('400 for malformed JSON and for a non-JSON content type', async () => {
-    const base = await start(async () => ({ reference, created: true }));
+    const base = await start(async () => ok({ reference, created: true }));
     const malformed = await post(base, '{"mreRealmId":');
     expect(malformed.status).toBe(400);
     expect(await malformed.json()).toEqual({ error: { code: 'VALIDATION_ERROR', message: 'Request body is not valid JSON.' } });
@@ -140,14 +141,14 @@ describe('POST /api/v1/property-references/link', () => {
   });
 
   it('413 for an oversized body', async () => {
-    const base = await start(async () => ({ reference, created: true }));
+    const base = await start(async () => ok({ reference, created: true }));
     const res = await post(base, { mreRealmId: REALM, mrePropertyId: PROPERTY, padding: 'x'.repeat(20_000) });
     expect(res.status).toBe(413);
   });
 
   it('the access guard runs first: no valid identity → 401 even for an invalid body', async () => {
     const base = await start(
-      async () => ({ reference, created: true }),
+      async () => ok({ reference, created: true }),
       async () => {
         throw new AccessError('UNAUTHENTICATED', 'no token');
       },
@@ -160,7 +161,6 @@ describe('POST /api/v1/property-references/link', () => {
   it.each([
     ['Realm mismatch / MRE refuses', new AccessError('FORBIDDEN', 'x'), 403, 'FORBIDDEN'],
     ['MRE rejects the token', new AccessError('UNAUTHENTICATED', 'x'), 401, 'UNAUTHORIZED'],
-    ['MRE Property not found', new MrePropertyNotFoundError(REALM, PROPERTY), 404, 'NOT_FOUND'],
     ['MRE unavailable', new MreUnavailableError('down'), 503, 'EXTERNAL_SYSTEM_ERROR'],
     ['unexpected (e.g. database down)', new Error('connection refused'), 500, 'INTERNAL_ERROR'],
   ])('%s → %i %s', async (_label, error, status, code) => {
@@ -170,7 +170,25 @@ describe('POST /api/v1/property-references/link', () => {
     const body = (await res.json()) as { error: { code: string; message: string; details?: unknown } };
     expect(body.error.code).toBe(code);
     expect(JSON.stringify(body)).not.toContain('connection refused');
-    if (status === 404) expect(body.error.details).toEqual({ mreRealmId: REALM, mrePropertyId: PROPERTY });
+  });
+
+  it('MRE unavailable → the whole 503 answer with the link\'s own text (not the central "nothing was written"), no Retry-After', async () => {
+    const base = await start(() => Promise.reject(new MreUnavailableError('down')));
+    const res = await post(base, { mreRealmId: REALM, mrePropertyId: PROPERTY });
+    expect([res.status, res.headers.get('retry-after'), await res.json()]).toEqual([
+      503,
+      null,
+      { error: { code: 'EXTERNAL_SYSTEM_ERROR', message: 'MRE is unavailable; nothing was linked.' } },
+    ]);
+  });
+
+  it('MRE_PROPERTY_NOT_FOUND (a value, VC-X-142) → 404 NOT_FOUND with mreRealmId and mrePropertyId, from the table', async () => {
+    const base = await start(async () => refusedWith({ reason: 'MRE_PROPERTY_NOT_FOUND', details: { mreRealmId: REALM, mrePropertyId: PROPERTY } }));
+    const res = await post(base, { mreRealmId: REALM, mrePropertyId: PROPERTY });
+    expect([res.status, await res.json()]).toEqual([
+      404,
+      { error: { code: 'NOT_FOUND', message: 'MRE Property not found in this Realm.', details: { mreRealmId: REALM, mrePropertyId: PROPERTY } } },
+    ]);
   });
 });
 
@@ -180,7 +198,7 @@ describe('POST /api/v1/property-references/{id}/refresh', () => {
 
   it('200 with the refreshed PropertyReference; the use case gets principal, token and id', async () => {
     const seen: RefreshPropertyReferenceInput[] = [];
-    const base = await start(unused, admin, async (input) => (seen.push(input), { ...reference, version: 2 }));
+    const base = await start(unused, admin, async (input) => (seen.push(input), ok({ ...reference, version: 2 })));
     const res = await call(base, reference.id);
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ propertyReferenceId: reference.id, cachedSurface: '64.5', version: 2 });
@@ -195,7 +213,7 @@ describe('POST /api/v1/property-references/{id}/refresh', () => {
 
   it('400 for an id that is not a UUID — the use case is not called', async () => {
     let called = false;
-    const base = await start(unused, admin, async () => ((called = true), reference));
+    const base = await start(unused, admin, async () => ((called = true), ok(reference)));
     const res = await call(base, 'not-a-uuid');
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({
@@ -209,7 +227,6 @@ describe('POST /api/v1/property-references/{id}/refresh', () => {
   });
 
   it.each([
-    ['unknown or other Realm', new PropertyReferenceNotFoundError(reference.id), 404, 'NOT_FOUND'],
     ['MRE refuses', new AccessError('FORBIDDEN', 'x'), 403, 'FORBIDDEN'],
     ['MRE unavailable', new MreUnavailableError('down'), 503, 'EXTERNAL_SYSTEM_ERROR'],
     ['unexpected', new Error('connection refused'), 500, 'INTERNAL_ERROR'],
@@ -219,7 +236,27 @@ describe('POST /api/v1/property-references/{id}/refresh', () => {
     expect(res.status).toBe(status);
     const body = (await res.json()) as { error: { code: string; details?: unknown } };
     expect(body.error.code).toBe(code);
-    if (status === 404) expect(body.error.details).toEqual({ propertyReferenceId: reference.id });
+  });
+
+  it('MRE unavailable → the whole 503 answer with the refresh\'s own text (not the central "nothing was written"), no Retry-After', async () => {
+    const base = await start(unused, admin, () => Promise.reject(new MreUnavailableError('down')));
+    const res = await call(base, reference.id);
+    expect([res.status, res.headers.get('retry-after'), await res.json()]).toEqual([
+      503,
+      null,
+      { error: { code: 'EXTERNAL_SYSTEM_ERROR', message: 'MRE is unavailable; nothing was changed.' } },
+    ]);
+  });
+
+  it('PROPERTY_REFERENCE_NOT_FOUND (a value, VC-X-142) → 404 NOT_FOUND with the id, from the table', async () => {
+    const base = await start(unused, admin, async () =>
+      refusedWith({ reason: 'PROPERTY_REFERENCE_NOT_FOUND', details: { propertyReferenceId: reference.id } }),
+    );
+    const res = await call(base, reference.id);
+    expect([res.status, await res.json()]).toEqual([
+      404,
+      { error: { code: 'NOT_FOUND', message: 'PropertyReference not found.', details: { propertyReferenceId: reference.id } } },
+    ]);
   });
 
   it('the access guard runs first', async () => {
@@ -228,7 +265,7 @@ describe('POST /api/v1/property-references/{id}/refresh', () => {
       async () => {
         throw new AccessError('UNAUTHENTICATED', 'no token');
       },
-      async () => reference,
+      async () => ok(reference),
     );
     expect((await call(base, 'not-a-uuid')).status).toBe(401);
   });
@@ -239,7 +276,7 @@ describe('GET /api/v1/property-references/{id}', () => {
     const listening = createApp({
       isReady: async () => true,
       verifyPrincipal: admin,
-      ...commandsWith({ propertyReferences: { get: async () => reference } }),
+      ...commandsWith({ propertyReferences: { get: async () => ok(reference) } }),
     }).listen(0, '127.0.0.1');
     server = listening;
     await new Promise<void>((resolve) => listening.once('listening', () => resolve()));
