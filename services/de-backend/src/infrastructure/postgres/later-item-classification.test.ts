@@ -13,15 +13,15 @@ import type { Database } from './schema.js';
 import { testSchemaName } from './test-schema.test-support.js';
 
 /**
- * Migration 0101 and the repository (VC-X-158, api-design.md §59H amendment of 2027-01-01, rules 2 and 3 and
+ * Migration 0100 and the repository (VC-X-158, api-design.md §59H amendment of 2027-01-01, rules 2 and 3 and
  * "Migration"; Entscheidung des Projektinhabers, 2026-12-28, point 7; decided 2027-01-02): the documented classification
  * of a later item through the repository (the answers, the no-op, the audit, the key, the withdrawal), the schedule
  * source's read (the flag swapped, `CHANGED`, another item and another asset), the guards past the repository with their
  * counter-checks, and `down` and `up`. Synthetic data only; the clock is fixed (`NOW`, 2027-10-30).
  */
-const migration = migrations['0101_depreciation_later_item_classification'] as { up: (db: never) => Promise<void>; down: (db: never) => Promise<void> };
+const migration = migrations['0100_depreciation_later_item_classification'] as { up: (db: never) => Promise<void>; down: (db: never) => Promise<void> };
 
-describe.skipIf(databaseUrl === undefined)('the documented classification of a later item (§59H amendment, VC-X-158, migration 0101)', () => {
+describe.skipIf(databaseUrl === undefined)('the documented classification of a later item (§59H amendment, VC-X-158, migration 0100)', () => {
   const { ctx, propertyReference, purchase, capitalizedSplit, splitOf, split, kitchen, building, created, schedule, blockedBy } =
     useSeparateAssetDatabase('later_item_classification_test');
   const repo = () => new PostgresLaterItemClassificationRepository(ctx.db, ctx.classifications.capitalizedSources, NOW);
@@ -292,7 +292,7 @@ describe.skipIf(databaseUrl === undefined)('the documented classification of a l
     });
   });
 
-  describe('the guards past the repository (0101)', () => {
+  describe('the guards past the repository (0100)', () => {
     const FP = 'c'.repeat(64);
     const insert = (assetId: string, pr: string, sourceId: string, extra: Record<string, unknown> = {}, realm = REALM) => {
       const row: Record<string, unknown> = {

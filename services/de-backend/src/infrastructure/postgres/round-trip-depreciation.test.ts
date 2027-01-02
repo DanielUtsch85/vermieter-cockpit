@@ -17,7 +17,7 @@ import { byId, expectRoundTrip, type ColumnMap, type StoredRecord } from './roun
 /**
  * VC-X-145, pre-go-live alternative, slice 6: the depreciation assets — `depreciation_asset`,
  * `depreciation_asset_useful_life`, `depreciation_asset_useful_life_release_value`, `depreciation_asset_purchase_method`
- * and `depreciation_asset_item`, and since VC-X-158 (migration 0101) `depreciation_later_item_classification` (Anweisung des Projektinhabers, 2026-12-26, C6 zu #629). The records are written through
+ * and `depreciation_asset_item`, and since VC-X-158 (migration 0100) `depreciation_later_item_classification` (Anweisung des Projektinhabers, 2026-12-26, C6 zu #629). The records are written through
  * the DepreciationAsset repository (a building with a late shorter useful life, its declared AfA and the values its
  * release confirmed, and a purchase's method entry; a separate asset with an item of each kind of source and an
  * ADDITION; a separate asset voided), so that every column holds a value in at least one of them; they are read back

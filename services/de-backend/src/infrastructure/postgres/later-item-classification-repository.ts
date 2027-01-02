@@ -25,7 +25,7 @@ import type { Database, DepreciationLaterItemClassificationTable } from './schem
 
 /**
  * PostgreSQL implementation of the documented classification of a later item (api-design.md §59H amendment of
- * 2027-01-01, VC-X-158, rule 2; migration 0101). A record is one `READ COMMITTED` transaction as VC-X-147's: the key, the
+ * 2027-01-01, VC-X-158, rule 2; migration 0100). A record is one `READ COMMITTED` transaction as VC-X-147's: the key, the
  * asset's PropertyReference row and the asset `FOR UPDATE` (the lock order of every writer of the asset and its links,
  * §59), then the asset's link and the item read under them, rule 2's refusals, the fingerprint, the no-op, the row, its
  * AuditRecord and the key. A withdrawal takes the same two locks, then the record `FOR UPDATE`.

@@ -1083,7 +1083,7 @@ export interface AcquisitionPurchasePartConfirmationTable {
 }
 
 /**
- * §59H amendment of 2027-01-01 (VC-X-158, migration 0101): the user's documented classification of a later item of a
+ * §59H amendment of 2027-01-01 (VC-X-158, migration 0100): the user's documented classification of a later item of a
  * separate asset as acquisition cost of that asset, with the fingerprint over what was classified.
  */
 export interface DepreciationLaterItemClassificationTable {
