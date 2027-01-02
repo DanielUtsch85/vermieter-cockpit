@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RuleRegistry } from '../../shared/index.js';
 import { componentIdOf } from './capitalized-item.js';
+import { laterItemClassificationText } from './later-item-classification.js';
 import { yearStages, type StageRule } from './recording-stage.js';
 import { DE_RECORDING_STAGES_V1, RECORDING_STAGE_RULES, STAGE_CRITERIA, type RecordingStagesParameters } from './rules/de-recording-stages.js';
 import { DEPRECIATION_RULE_VERSIONS } from './rules/versions.js';
@@ -236,6 +237,17 @@ describe('the stage of a component and of a year (§60A)', () => {
       ],
     };
     expect(stagesOf(advance, [2027, 2028]).map((y) => y.stage)).toEqual([3, 3]);
+    // §59H amendment of 2027-01-01 (VC-X-158, rule 7): a documented classification of the later item changes no stage;
+    // it is LATER_ITEM_CLASSIFIED, the years stay at 3 with the same criteria.
+    const laterItem = later.capitalizedItems[1] as (typeof later.capitalizedItems)[number];
+    const fingerprint = laterItemClassificationText({ link: { ...ref, sourceId: laterId }, item: laterItem, acquiredOn: day('2027-04-20') });
+    const classified = {
+      ...later,
+      laterItemClassifications: [{ ...ref, sourceId: laterId, currentFingerprint: fingerprint, active: [{ id: REPAIR.replace('71', 'c1'), fingerprint }] }],
+    };
+    const withRecord = deriveSchedule({ ...classified, from: 2027, to: 2028, ownerPartyId: null }, registry);
+    expect(withRecord.components.find((c) => c.componentId === `TRANSACTION_SPLIT:${laterId}`)?.flags.map((f) => f.code)).toContain('LATER_ITEM_CLASSIFIED');
+    expect(stagesOf(classified, [2027, 2028])).toEqual(stages);
   });
 
   it('an item the building excludes (an ACTIVE separate asset holds it) raises nothing on the building (236-1)', () => {

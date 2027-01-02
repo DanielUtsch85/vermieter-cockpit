@@ -675,6 +675,12 @@ The **allocation regime** (Aufteilungsregime, VC-X-123, api-design §58T amendme
 
 ---
 
+# 44A. Later Item Classification (dokumentierte Einordnung eines späteren Postens)
+
+The user's documented classification of a **later item** of a separate asset: an item dated in a later calendar year than the asset's `acquiredOn`, linked as acquisition cost (for example an invoice paid in January for a kitchen delivered in December). The user records that the item is acquisition cost of this asset, computed with it from `acquiredOn`, with a required reason (api/depreciation.md §59H "Amendment of 2027-01-01", VC-X-158). DE classifies nothing by itself and proposes no classification. The record changes no figure: while it matches the item's current state (its fingerprint), the open `LATER_ITEM_TO_VERIFY` becomes the informative `LATER_ITEM_CLASSIFIED`; after a change of the item, its role or `acquiredOn` the flag is open again. An addition (`role: ADDITION`) is not classified this way (§59H decides it).
+
+---
+
 # 45. Lease Definition
 
 `Lease Definition` is the canonical project term for MRE `Lease`.

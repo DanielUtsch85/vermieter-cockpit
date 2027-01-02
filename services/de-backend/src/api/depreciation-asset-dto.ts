@@ -49,7 +49,7 @@ const reviewStateOf = <T extends string>(allowed: readonly T[]) =>
 
 const completionYear = integerIn(COMPLETION_YEAR_MIN, COMPLETION_YEAR_MAX);
 /** Trimmed; an empty one is absent (§49.1). */
-const sourceReferences = zod3.array(optionalText(500)).max(MAX_ASSET_SOURCE_REFERENCES);
+export const sourceReferences = zod3.array(optionalText(500)).max(MAX_ASSET_SOURCE_REFERENCES);
 export const references = (values: readonly (string | null)[] | null | undefined) =>
   (values ?? []).filter((reference): reference is string => reference !== null);
 
@@ -244,19 +244,25 @@ const itemRole = zod3.transform(z.string(), (value, ctx) => {
   ctx.addIssue({ code: 'custom', params: { code: 'INVALID_ENUM' } });
   return z.NEVER;
 });
+const sourcePositionRule = (value: { sourceType: unknown; sourcePosition?: number | null | undefined }, ctx: z.RefinementCtx) => {
+  // Refinements run even after the source type failed to parse: the position is judged only against a valid one.
+  if (!(LINKABLE_SOURCE_TYPES as readonly unknown[]).includes(value.sourceType)) return;
+  const split = value.sourceType === 'TRANSACTION_SPLIT';
+  if (split && given(value.sourcePosition)) issue(ctx, ['sourcePosition'], 'NOT_ALLOWED');
+  if (!split && !given(value.sourcePosition)) issue(ctx, ['sourcePosition'], 'REQUIRED');
+  if (!split && given(value.sourcePosition) && (value.sourcePosition < 1 || value.sourcePosition > 1000)) {
+    issue(ctx, ['sourcePosition'], 'OUT_OF_RANGE');
+  }
+};
 const item = z
   .object({ sourceType: itemSourceType, sourceId: uuid, sourcePosition: zod3.integer().nullish(), role: itemRole.optional() })
   .strict()
-  .superRefine((value, ctx) => {
-    // Refinements run even after the source type failed to parse: the position is judged only against a valid one.
-    if (!(LINKABLE_SOURCE_TYPES as readonly unknown[]).includes(value.sourceType)) return;
-    const split = value.sourceType === 'TRANSACTION_SPLIT';
-    if (split && given(value.sourcePosition)) issue(ctx, ['sourcePosition'], 'NOT_ALLOWED');
-    if (!split && !given(value.sourcePosition)) issue(ctx, ['sourcePosition'], 'REQUIRED');
-    if (!split && given(value.sourcePosition) && (value.sourcePosition < 1 || value.sourcePosition > 1000)) {
-      issue(ctx, ['sourcePosition'], 'OUT_OF_RANGE');
-    }
-  });
+  .superRefine(sourcePositionRule);
+/** §59H amendment of 2027-01-01 (VC-X-158, rule 2): the item a documented classification names, as its link does, without a role. */
+export const linkedItemRef = z
+  .object({ sourceType: itemSourceType, sourceId: uuid, sourcePosition: zod3.integer().nullish() })
+  .strict()
+  .superRefine(sourcePositionRule);
 const itemKey = (i: { sourceType: string; sourceId: string; sourcePosition?: number | null | undefined }) =>
   `${i.sourceType}:${i.sourceId}:${i.sourcePosition ?? ''}`;
 /** At most 50 items (`OUT_OF_RANGE`), each once (`DUPLICATE`). */

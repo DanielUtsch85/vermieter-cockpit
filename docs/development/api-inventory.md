@@ -8,7 +8,7 @@ Implemented routes only: a route in `docs/architecture/api-design.md` that is no
 Contracts, payloads and error codes are in `api-design.md`; the business routes need `Authorization: Bearer <MRE token>` and
 `organizationid: <mreRealmId>` (`mre-integration.md` §47.2).
 
-Routes: 196.
+Routes: 199.
 
 | Method | Path |
 |---|---|
@@ -44,6 +44,9 @@ Routes: 196.
 | GET | `/api/v1/depreciation-assets/:assetId` |
 | POST | `/api/v1/depreciation-assets/:assetId/amend` |
 | POST | `/api/v1/depreciation-assets/:assetId/confirm` |
+| GET | `/api/v1/depreciation-assets/:assetId/later-item-classifications` |
+| POST | `/api/v1/depreciation-assets/:assetId/later-item-classifications` |
+| POST | `/api/v1/depreciation-assets/:assetId/later-item-classifications/:laterItemClassificationId/withdraw` |
 | GET | `/api/v1/depreciation-assets/:assetId/schedule` |
 | GET | `/api/v1/depreciation-assets/:assetId/schedule-versions` |
 | POST | `/api/v1/depreciation-assets/:assetId/schedule-versions` |
@@ -251,6 +254,9 @@ Routes: 196.
 - GET `/api/v1/depreciation-assets/:assetId`
 - POST `/api/v1/depreciation-assets/:assetId/amend`
 - POST `/api/v1/depreciation-assets/:assetId/confirm`
+- GET `/api/v1/depreciation-assets/:assetId/later-item-classifications`
+- POST `/api/v1/depreciation-assets/:assetId/later-item-classifications`
+- POST `/api/v1/depreciation-assets/:assetId/later-item-classifications/:laterItemClassificationId/withdraw`
 - GET `/api/v1/depreciation-assets/:assetId/schedule`
 - GET `/api/v1/depreciation-assets/:assetId/schedule-versions`
 - POST `/api/v1/depreciation-assets/:assetId/schedule-versions`

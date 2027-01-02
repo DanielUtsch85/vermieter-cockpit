@@ -403,6 +403,10 @@ describe.skipIf(databaseUrl === undefined)('existing allocation sets unchanged b
       'audit_retention_hold.year',
       'acquisition_purchase_part_confirmation.count',
       'acquisition_purchase_part_confirmation.version',
+      // 0100 (VC-X-158, §59H amendment of 2027-01-01, a new table): no documented classification of a later item here.
+      'depreciation_later_item_classification.count',
+      'depreciation_later_item_classification.source_position',
+      'depreciation_later_item_classification.version',
     ]) {
       expect(sums[added]).toBe('0');
       delete sums[added];

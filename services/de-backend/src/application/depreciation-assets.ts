@@ -566,6 +566,8 @@ export function getDepreciationSchedule(
       links: read.links,
       // §59I amendment (VC-X-111): the owners' names for the release text.
       ...(read.partyNames === undefined ? {} : { partyNames: read.partyNames }),
+      // §59H amendment of 2027-01-01 (VC-X-158, rule 3): the documented classifications of later items.
+      ...(read.laterItemClassifications === undefined ? {} : { laterItemClassifications: read.laterItemClassifications }),
     };
     const schedule = deriveSchedule({ ...base, today, from, to, ownerPartyId }, registry);
     const recorded = withRecording(schedule, read, {

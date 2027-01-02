@@ -2,6 +2,7 @@ import type { BusinessDate, Money, RuleStatus } from '../../shared/index.js';
 import type { AllocationComparison, BasisCostClassification, MovablePart, UnclassifiedCost } from '../acquisition/index.js';
 import type { DepreciationAsset } from './asset.js';
 import type { CapitalizedItem, ItemRef } from './capitalized-item.js';
+import type { LaterItemClassificationRead } from './later-item-classification.js';
 import type { ReleaseBlockView } from './release-values.js';
 import type { BuildingBand } from './rules/de-afa-building-linear.js';
 import type { ScheduleVersion } from './version-model.js';
@@ -102,6 +103,11 @@ export interface ScheduleInput {
   readonly links?: readonly AssetLink[];
   /** §59I amendment (VC-X-111): the owners' display names for the release text, Realm-scoped; absent: none known. */
   readonly partyNames?: ReadonlyMap<string, string>;
+  /**
+   * §59H amendment of 2027-01-01 (VC-X-158, rule 3): per linked item of a separate asset with an `ACTIVE` documented
+   * classification, the current fingerprint and those records; absent or `[]`: none. Never an input of a figure.
+   */
+  readonly laterItemClassifications?: readonly LaterItemClassificationRead[];
 }
 
 /** An item linked to an `ACTIVE` separate asset (§59B, migration 0051). */
@@ -120,6 +126,8 @@ export interface ScheduleRead {
   readonly ownerPartyFound: boolean | null;
   /** §59I amendment (VC-X-111): the display names of the owners' Parties, for the release text. */
   readonly partyNames?: ReadonlyMap<string, string>;
+  /** §59H amendment of 2027-01-01 (VC-X-158, rule 3): the documented classifications of later items, in the same snapshot. */
+  readonly laterItemClassifications?: readonly LaterItemClassificationRead[];
   /** §60: the asset's `CURRENT` recorded version, read in the same snapshot; `null` without one. */
   readonly currentVersion?: ScheduleVersion | null;
   /** §59I amendment (VC-X-155): the PropertyReference's cached display name for the entry sheet; `null` without one. */

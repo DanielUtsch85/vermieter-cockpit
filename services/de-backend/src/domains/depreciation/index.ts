@@ -174,6 +174,24 @@ export {
 export { isListedPurchase } from './listed-purchase.js';
 export { INFORMATIVE_CODES, RANGE_MAX_YEAR, flagIsOpen, RANGE_MIN_YEAR, SCHEDULE_CALCULATION_VERSION, deriveSchedule, isOwnerOf } from './schedule.js';
 export type { AnyComponent, PurchasePartComponent } from './schedule-model.js';
+// §59H amendment of 2027-01-01 (VC-X-158): the documented classification of a later item.
+export {
+  LATER_ITEM_CLASSIFICATIONS,
+  MAX_LATER_ITEM_CLASSIFICATION_REFERENCES,
+  MAX_LATER_ITEM_CLASSIFICATION_TEXT,
+  laterItemClassificationStateOf,
+  laterItemClassificationText,
+} from './later-item-classification.js';
+export type {
+  LaterItemClassification,
+  LaterItemClassificationInputs,
+  LaterItemClassificationKind,
+  LaterItemClassificationRead,
+  LaterItemClassificationRepository,
+  LaterItemClassificationState,
+  RecordLaterItemClassificationOutcome,
+  WithdrawLaterItemClassificationOutcome,
+} from './later-item-classification.js';
 export { PURCHASE_PART_KIND_CODES, purchasePartComponentId } from './purchase-part.js';
 export type {
   AssetLink,

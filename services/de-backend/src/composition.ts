@@ -161,6 +161,9 @@ import {
   confirmPurchaseParts,
   listPurchasePartConfirmations,
   withdrawPurchasePartConfirmation,
+  recordLaterItemClassification,
+  listLaterItemClassifications,
+  withdrawLaterItemClassification,
   createUseStatement,
   listUseStatements,
   voidUseStatement,
@@ -275,6 +278,12 @@ export function createCommands(inputs: BackendInputs): AppCommands {
       confirm: confirmPurchaseParts({ repository: r.purchasePartConfirmations }),
       list: listPurchasePartConfirmations({ repository: r.purchasePartConfirmations }),
       withdraw: withdrawPurchasePartConfirmation({ repository: r.purchasePartConfirmations }),
+    },
+    // VC-X-158 (§59H amendment of 2027-01-01, rule 2): the documented classification of a separate asset's later item.
+    laterItemClassifications: {
+      record: recordLaterItemClassification({ repository: r.laterItemClassifications }),
+      list: listLaterItemClassifications({ repository: r.laterItemClassifications }),
+      withdraw: withdrawLaterItemClassification({ repository: r.laterItemClassifications }),
     },
     useStatements: {
       create: createUseStatement({ repository: r.useStatements }),
