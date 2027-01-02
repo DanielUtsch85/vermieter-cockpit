@@ -9,7 +9,7 @@ import { PostgresLoanAllocationRepository } from './infrastructure/postgres/loan
 import type { Database } from './infrastructure/postgres/schema.js';
 import { PostgresTaxClassificationRepository } from './infrastructure/postgres/tax-classification-repository.js';
 import { PostgresTaxStatementRepository } from './infrastructure/postgres/tax-statement-repository.js';
-import { readTaxYear } from './infrastructure/postgres/tax-year-reads.js';
+import { readTaxYearHeld } from './infrastructure/postgres/tax-year-reads.test-support.js';
 import { rowsSnapshot } from './infrastructure/postgres/tax-year-view.test-support.js';
 import { OTHER_REALM, REALM, actor, databaseUrl, day, useTaxYearDatabase } from './infrastructure/postgres/tax-year.test-support.js';
 import { Money } from './shared/index.js';
@@ -347,7 +347,7 @@ describe.skipIf(databaseUrl === undefined)('part changes of the allocation sets 
     const later = async () => {
       await appendSet(L, '2027-10-01', [[P1, 1n, 1n]], '2028-04-01T10:00:00Z');
     };
-    const read = await readTaxYear(createDatabase(ctx.pool), TAX_RULES, P1, REALM, 2027, null, day('2029-10-30'), undefined, later);
+    const read = await readTaxYearHeld(ctx.pool, later, TAX_RULES, P1, REALM, 2027, null, day('2029-10-30'));
     expect(read?.parts?.loans[0]?.sets.length).toBe(2);
     expect((await entries(P1, 2027)).map((e) => e.kind)).toEqual(['LOAN_ALLOCATION_SET_ADDED', 'LOAN_ALLOCATION_SET_ADDED']);
   });
