@@ -8,7 +8,15 @@ import type {
 } from '../api/loan-figures';
 import type { LoanLettingEndedProposalDto } from '../api/loan-reviews';
 import type { TaxConfirmationDto } from '../api/tax-confirmations';
-import type { AcquisitionDto, LoanAllocationSetDto, LoanDetailDto, LoanLettingEndedReviewDto, LoanTermsDto, PartyDto } from '../api/loans';
+import type {
+  AcquisitionDto,
+  LoanAllocationSetDto,
+  LoanBorrowerPeriodDto,
+  LoanDetailDto,
+  LoanLettingEndedReviewDto,
+  LoanTermsDto,
+  PartyDto,
+} from '../api/loans';
 import { PROPERTY, REALM_A, TX } from '../transactions/fixtures.test-support';
 
 /**
@@ -55,6 +63,27 @@ export function loan(overrides: Partial<LoanDetailDto> = {}): LoanDetailDto {
     createdAt: '2026-01-15T09:00:00.000Z',
     version: 1,
     reviews: [],
+    ...overrides,
+  };
+}
+
+export const BORROWER_PERIOD = '38b65941-67cd-48ef-b01a-a2b3c4d5e6f7';
+export const BORROWER_CHANGE = '49c76a52-78de-49f0-812b-b3c4d5e6f708';
+
+/** VC-X-149: one borrower period, shaped as `api/loan-borrower-changes.ts` `toDto`; by default the first (from `startDate`). */
+export function borrowerPeriod(overrides: Partial<LoanBorrowerPeriodDto> = {}): LoanBorrowerPeriodDto {
+  return {
+    borrowerPeriodId: BORROWER_PERIOD,
+    loanId: LOAN,
+    status: 'VALID',
+    validFrom: '2026-01-15',
+    validUntil: null,
+    borrowerPartyIds: [NORA],
+    reason: null,
+    createdAt: '2026-01-15T09:00:00.000Z',
+    voidedAt: null,
+    voidReason: null,
+    version: 1,
     ...overrides,
   };
 }

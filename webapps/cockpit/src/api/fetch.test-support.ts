@@ -71,6 +71,7 @@ export function fakeJwt(payload: Record<string, unknown>): string {
 }
 
 /** `GET /transactions/{id}/rent-reconciliations` (step 6) when a test does not script it: no rent share, no match. */
+const BORROWER_PERIODS_OF_LOAN = /^GET \/api\/v1\/loans\/[^/]+\/borrower-changes$/;
 const RENT_OF_TRANSACTION = /^GET \/api\/v1\/transactions\/([^/]+)\/rent-reconciliations$/;
 
 /**
@@ -85,6 +86,8 @@ function defaultAnswer(key: string): (() => Response) | undefined {
   if (key === 'GET /api/v1/parties') return () => json(200, { items: [], page: 1, pageSize: 200, total: 0 });
   // VC-X-125 rule 6: the split editor reads the Realm's deposits; unscripted, the Realm has none.
   if (key === 'GET /api/v1/security-deposits') return () => json(200, { items: [], page: 1, pageSize: 200, total: 0 });
+  // VC-X-149: a Loan's borrower periods; unscripted, none are listed (the overview names the Loan's borrowers as before).
+  if (BORROWER_PERIODS_OF_LOAN.test(key)) return () => json(200, { items: [] });
   const rent = RENT_OF_TRANSACTION.exec(key);
   if (rent === null) return undefined;
   const coverage: TransactionRentCoverageDto = {

@@ -5,6 +5,7 @@ import type {
   CreateLoanTermsInputDto,
   CreateWhollyOutsideAllocationInputDto,
   LoanAllocationSetDto,
+  LoanBorrowerPeriodDto,
   LoanDetailDto,
   LoanDto,
   LoanLettingEndedReviewDto,
@@ -23,6 +24,7 @@ export type {
   CreateLoanTermsInputDto,
   CreateWhollyOutsideAllocationInputDto,
   LoanAllocationSetDto,
+  LoanBorrowerPeriodDto,
   LoanDetailDto,
   LoanDto,
   LoanLettingEndedReviewDto,
@@ -114,6 +116,15 @@ export async function createLoan(client: DeClient, body: CreateLoanInputDto, ide
 /** `GET /loans/{loanId}/terms` (§41.2): every period, `VOID` ones included, in `validFrom` order; unpaged. */
 export async function listLoanTerms(client: DeClient, loanId: string, signal?: AbortSignal): Promise<readonly LoanTermsDto[]> {
   const { data } = await client.get<{ items: readonly LoanTermsDto[] }>(apiPath`/loans/${loanId}/terms`, withSignal(signal));
+  return checkLoan(loanId, data.items);
+}
+
+/**
+ * `GET /loans/{loanId}/borrower-changes` (VC-X-149 rule 4): the Loan's borrower periods, `VOID` ones included, by
+ * `validFrom`; each names the Loan asked for.
+ */
+export async function listBorrowerPeriods(client: DeClient, loanId: string, signal?: AbortSignal): Promise<readonly LoanBorrowerPeriodDto[]> {
+  const { data } = await client.get<{ items: readonly LoanBorrowerPeriodDto[] }>(apiPath`/loans/${loanId}/borrower-changes`, withSignal(signal));
   return checkLoan(loanId, data.items);
 }
 

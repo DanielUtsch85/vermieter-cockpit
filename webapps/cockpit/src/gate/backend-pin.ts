@@ -5,7 +5,13 @@
  * route the cockpit calls is missing, so a new backend state is checked (routes and DTOs, ui-guide.md §2) before the pin
  * moves. Moving the pin is a change of this file with that check, never a side effect.
  *
- * The pin is fca065b, `main` after the merge of #760 (VC-X-134 code PR 1) onto #761 (VC-X-164 backend), with the check
+ * The pin is 8889c7e, the backend commit of „Darlehensnehmer mit Datum“ (VC-X-149; api/financing.md, Amendment of
+ * 2027-01-01, decided 2027-01-02), with the check of ui-guide.md §2: three routes more (196 → 199), `GET` and `POST
+ * /loans/{loanId}/borrower-changes` and `POST /loans/{loanId}/borrower-changes/{borrowerPeriodId}/void`, all called by
+ * „Darlehensnehmer im Zeitverlauf“; their DTO `LoanBorrowerPeriodDto` and body `CreateBorrowerChangeInputDto` are new.
+ * No DTO the cockpit reads changed: the Loan's `borrowerPartyIds` is the latest period's list, as the field always was;
+ * the export gains `borrowerPeriods` per Loan (the cockpit downloads it without reading it). Commit of this pull
+ * request; it reaches `main` with the merge. Before it the pin was fca065b, `main` after the merge of #760 (VC-X-134 code PR 1) onto #761 (VC-X-164 backend), with the check
  * of ui-guide.md §2: the inventory is byte for byte the one of 967f21e (196 routes); the backend is the union of the
  * two states checked below, so both checks hold together and no other DTO the cockpit reads changed. Before it, on
  * `main`, the pin was 967f21e, the backend commit of the use statements (VC-X-134 code PR 1; taxation.md §58ZA,
@@ -105,11 +111,11 @@
  * route more, `GET /rent-reconciliations/tenants/{mreTenantId}/history`, with its DTO `TenantHistoryDto`, 179 routes).
  */
 export const BACKEND_PIN = {
-  commit: 'fca065bf904cbef0272a2c211f3b3fddd55e5904',
-  /** `Routes: 196.` in the inventory. */
-  routes: 196,
+  commit: '8889c7e29df288a80232fad1017accd3d84f3a44',
+  /** `Routes: 199.` in the inventory. */
+  routes: 199,
   /** SHA-256 of `docs/development/api-inventory.md` at the pinned commit. */
-  inventorySha256: 'daefa44bfcc03f9bc509d0d54cf2a2cf2e828edc665d9d39297c04ded9a3f28a',
+  inventorySha256: 'e33a0a887b9a3a84a04446b4100a08fbffda2e02dc5d843233298c9ea386eb04',
 } as const;
 
 /** Every DE route the cockpit calls, as the inventory names it (method, path with `:parameter`). */
@@ -384,4 +390,10 @@ export const USED_ROUTES: readonly (readonly [method: string, path: string])[] =
   ['POST', '/api/v1/mre-tenants/:mreTenantId/lease/amend'],
   ['GET', '/api/v1/mre-lease-drifts'],
   ['POST', '/api/v1/mre-tenants/:mreTenantId/lease/drift-checked'],
+  // VC-X-149 (api/financing.md Amendment of 2027-01-01; ui-guide.md §6.8 „Darlehensnehmer mit Datum“): the history of a
+  // Loan's borrowers, the change with the Loan's ETag as `If-Match` and an `Idempotency-Key` of the intent, the void with
+  // the period's `version`.
+  ['GET', '/api/v1/loans/:loanId/borrower-changes'],
+  ['POST', '/api/v1/loans/:loanId/borrower-changes'],
+  ['POST', '/api/v1/loans/:loanId/borrower-changes/:borrowerPeriodId/void'],
 ];

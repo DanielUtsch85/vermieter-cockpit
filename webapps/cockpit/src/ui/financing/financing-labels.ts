@@ -153,6 +153,10 @@ const UNPROCESSABLE: Readonly<Record<string, (details: Readonly<Record<string, u
   ALLOCATION_NOT_APPENDED: (d) =>
     `Zuordnungen werden nur angehängt: „Gültig ab“ muss nach dem Beginn der letzten gültigen Zuordnung (${dateIn(d, 'lastValidFrom')}) liegen.`,
   ACQUISITION_CANCELLED: () => 'Der gewählte Erwerb ist storniert.',
+  // VC-X-149 (api/financing.md Amendment of 2027-01-01, question 3, Go des Projektinhabers 2027-01-02: wörtlich).
+  BORROWER_CHANGE_NOT_APPENDED: (d) =>
+    `Wechsel werden nur angehängt: „Gültig ab“ muss nach dem Beginn des letzten Wechsels (${dateIn(d, 'lastValidFrom')}) liegen.`,
+  BORROWERS_UNCHANGED: () => 'Die Darlehensnehmer sind dieselben wie bisher; es gibt nichts zu wechseln.',
   // §58V amendment of 2026-12-22 (VC-X-115): a set wholly outside letting before the end of letting, or as the first set.
   LETTING_NOT_ENDED: (d) =>
     typeof d?.['lettingEndedOn'] === 'string'
@@ -199,6 +203,9 @@ const CONFLICT_REASONS: Readonly<Record<string, (details: Readonly<Record<string
   LOAN_REFINANCES: () => 'Ein abgeschlossenes Darlehen nennt dieses als Nachfolgedarlehen; es bleibt deshalb gültig.',
   TERMS_NOT_LAST: () => 'Inzwischen gibt es eine spätere Periode; nur die letzte gültige lässt sich ungültig setzen. Die Liste ist neu geladen.',
   ALLOCATION_NOT_LAST: () => 'Inzwischen gibt es eine spätere Zuordnung; nur die letzte gültige lässt sich ungültig setzen. Die Liste ist neu geladen.',
+  // VC-X-149 (question 3, wörtlich).
+  BORROWER_CHANGE_NOT_LAST: () => 'Es gibt einen späteren Wechsel; nur der letzte lässt sich aufheben.',
+  FIRST_BORROWER_PERIOD: () => 'Die Darlehensnehmer ab Vertragsbeginn lassen sich nicht aufheben; falsch erfasste Namen über „Bearbeiten“ korrigieren.',
   SPLITS_AFTER_CLOSING: (d) =>
     `Nach dem Abschlusstag ist das Darlehen noch in ${bookings(countIn(d, 'transactionIds'))} zugeordnet. Ein späterer Abschlusstag oder zuerst diese Buchungen ändern.`,
   REMAINING_DEBT_NOT_ZERO: (d) => `Restschuld am Abschlusstag laut Buchungen: ${moneyIn(d, 'actual')}. Zurückgezahlt geht erst bei 0,00 €.`,
