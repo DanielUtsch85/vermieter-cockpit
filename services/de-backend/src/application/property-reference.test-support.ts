@@ -1,5 +1,6 @@
 import {
   planRefresh,
+  referenceRefused,
   type LinkOutcome,
   type NewPropertyReference,
   type PropertyReference,
@@ -50,12 +51,12 @@ export function memoryRepository(): PropertyReferenceRepository & {
     refresh: async (id, realm, observation, actor) => {
       const index = rows.findIndex((r) => r.id === id && r.mreRealmId === realm);
       const current = rows[index];
-      if (current === undefined) return undefined;
+      if (current === undefined) return referenceRefused({ reason: 'PROPERTY_REFERENCE_NOT_FOUND', details: { propertyReferenceId: id } });
       const { next, stale, change } = planRefresh(current, observation);
-      if (stale) return current;
+      if (stale) return { kind: 'REFRESHED', reference: current };
       rows[index] = next;
       if (change !== undefined) audits.push({ action: change.action, actor });
-      return next;
+      return { kind: 'REFRESHED', reference: next };
     },
   };
 }

@@ -2,7 +2,13 @@ import { MrePropertyChangedError, MrePropertyNotFoundError, MreWriteFailedError,
 import { toMrePropertyDto } from '../mre-property-dto.js';
 import { answer, on } from './answer.js';
 
-/** The answers to the property reference module's errors (part of the central table, `../error-answers.ts`). */
+/**
+ * The answers to the property reference module's errors (part of the central table, `../error-answers.ts`). The refusals
+ * of link, refresh and the read (`application/link-property-reference.ts`, `refresh-property-reference.ts`,
+ * `property-reference-queries.ts`) are values answered by `property-references.ts` (VC-X-142);
+ * `MrePropertyNotFoundError` stays for the MRE property edit, `PropertyReferenceNotFoundError` for the many other modules
+ * that name a PropertyReference.
+ */
 export const PROPERTY_REFERENCE_ANSWERS = [
   on(MrePropertyNotFoundError, (error) =>
     answer(404, 'NOT_FOUND', 'MRE Property not found in this Realm.', {

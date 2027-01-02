@@ -9,10 +9,12 @@ import {
   type LinkPropertyReference,
   type ListPropertyReferences,
   type PropertyReference,
+  type PropertyReferenceRefusal,
   type RefreshPropertyReference,
 } from '../application/index.js';
 import { principalOf } from './access-middleware.js';
-import { sendError } from './errors.js';
+import { MRE_UNAVAILABLE_ANSWERS, propertyReferenceRefusalAnswer } from './error-answers/property-references.js';
+import { sendAnswer } from './errors.js';
 import { readRouteInput } from './route-input.js';
 import { EMPTY_BODY, jsonBody, NO_QUERY, PAGING, readBody, readQuery, refuseQuery, RESOURCE_ID, sendValidationError } from './validation.js';
 
@@ -58,11 +60,12 @@ export function propertyReferenceRoutes(commands: PropertyReferenceCommands): Ro
         authorizationHeader: req.headers.authorization ?? '',
         ...input.bodyData,
       })
-      .then(({ reference, created }) => {
-        res.status(created ? 201 : 200).json(toDto(reference));
+      .then((result) => {
+        if (!result.ok) return sendRefusal(res, result.refusal);
+        res.status(result.value.created ? 201 : 200).json(toDto(result.value.reference));
       })
       .catch((error: unknown) => {
-        if (!sendCommonError(res, error, 'nothing was linked')) {
+        if (!sendCommonError(res, error, 'link')) {
           next(error);
         }
       });
@@ -95,10 +98,11 @@ export function propertyReferenceRoutes(commands: PropertyReferenceCommands): Ro
     if (refuseQuery(res, query)) return;
     commands
       .get({ principal: principalOf(res), propertyReferenceId: propertyReferenceId.toLowerCase() })
-      .then((reference) => {
+      .then((result) => {
+        if (!result.ok) return sendRefusal(res, result.refusal);
         // Its version as `ETag` (api-design.md §16.1).
-        res.setHeader('ETag', `"${reference.version}"`);
-        res.json(toDto(reference));
+        res.setHeader('ETag', `"${result.value.version}"`);
+        res.json(toDto(result.value));
       })
       .catch(next);
   });
@@ -124,11 +128,12 @@ export function propertyReferenceRoutes(commands: PropertyReferenceCommands): Ro
         authorizationHeader: req.headers.authorization ?? '',
         propertyReferenceId,
       })
-      .then((reference) => {
-        res.status(200).json(toDto(reference));
+      .then((result) => {
+        if (!result.ok) return sendRefusal(res, result.refusal);
+        res.status(200).json(toDto(result.value));
       })
       .catch((error: unknown) => {
-        if (!sendCommonError(res, error, 'nothing was changed')) {
+        if (!sendCommonError(res, error, 'refresh')) {
           next(error);
         }
       });
@@ -137,10 +142,15 @@ export function propertyReferenceRoutes(commands: PropertyReferenceCommands): Ro
   return router;
 }
 
-/** Access and MRE availability errors shared by the commands; false if `error` is neither. */
-function sendCommonError(res: Response, error: unknown, outcome: string): boolean {
+/** A refusal of a PropertyReference command or read, answered from its table (VC-X-142). */
+function sendRefusal(res: Response, refusal: PropertyReferenceRefusal): void {
+  sendAnswer(res, propertyReferenceRefusalAnswer(refusal));
+}
+
+/** MRE availability errors of the commands, with the command's own text from the table; false if `error` is none. */
+function sendCommonError(res: Response, error: unknown, command: keyof typeof MRE_UNAVAILABLE_ANSWERS): boolean {
   if (error instanceof MreUnavailableError) {
-    sendError(res, 503, 'EXTERNAL_SYSTEM_ERROR', `MRE is unavailable; ${outcome}.`);
+    sendAnswer(res, MRE_UNAVAILABLE_ANSWERS[command]);
     return true;
   }
   return false;

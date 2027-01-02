@@ -1,4 +1,5 @@
 import type { AuditActor, ExactDecimal } from '../../shared/index.js';
+import type { PropertyReferenceRefused } from './property-reference-refusals.js';
 
 /**
  * PropertyReference (data-model.md §9): the DE-side reference to an MRE-owned
@@ -84,6 +85,12 @@ export type MreObservation =
   | { readonly kind: 'NOT_FOUND'; readonly observedAt: Date };
 
 export type RefreshAction = 'REFRESHED' | 'MARKED_MISSING';
+
+/**
+ * What the repository's `refresh` answers: the reference after the refresh (the current one when the observation was
+ * stale). Refusal: `PROPERTY_REFERENCE_NOT_FOUND` (unknown or of another Realm alike).
+ */
+export type RefreshOutcome = { readonly kind: 'REFRESHED'; readonly reference: PropertyReference } | PropertyReferenceRefused;
 
 export interface RefreshPlan {
   /** The reference after the refresh (the current one when stale). */
@@ -189,8 +196,9 @@ export interface PropertyReferenceRepository {
    * Applies `planRefresh` to the current row under a row lock, so concurrent
    * refreshes serialize, and writes an AuditRecord (with previous/new version)
    * in the same transaction when the plan has a change. A stale plan writes
-   * nothing and resolves the current row. Resolves undefined if the reference
-   * does not exist in the Realm.
+   * nothing and resolves the current row. Refused with
+   * `PROPERTY_REFERENCE_NOT_FOUND` if the reference does not exist in the Realm
+   * (the transaction then commits without writing).
    */
-  refresh(id: PropertyReferenceId, mreRealmId: string, observation: MreObservation, actor: AuditActor): Promise<PropertyReference | undefined>;
+  refresh(id: PropertyReferenceId, mreRealmId: string, observation: MreObservation, actor: AuditActor): Promise<RefreshOutcome>;
 }

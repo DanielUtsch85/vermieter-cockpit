@@ -4,6 +4,8 @@
  * itself stays in integrations/mre.
  */
 export { EXTERNAL_REFERENCE_STATES, MRE_OBJECT_ID, isMreObjectId, planRefresh } from './property-reference.js';
+export { referenceRefused } from './property-reference-refusals.js';
+export type { PropertyReferenceRefusal, PropertyReferenceRefused, PropertyReferenceResult } from './property-reference-refusals.js';
 export type {
   CachedAddress,
   CachedPropertyData,
@@ -17,6 +19,7 @@ export type {
   PropertyReferencePage,
   PropertyReferenceRepository,
   RefreshAction,
+  RefreshOutcome,
   RefreshPlan,
 } from './property-reference.js';
 export {

@@ -1,6 +1,7 @@
 import { sql, type Kysely, type Selectable, type Transaction } from 'kysely';
 import {
   planRefresh,
+  referenceRefused,
   type CachedAddress,
   type ExternalReferenceState,
   type LinkOutcome,
@@ -11,6 +12,7 @@ import {
   type PropertyReferenceId,
   type PropertyReferencePage,
   type PropertyReferenceRepository,
+  type RefreshOutcome,
 } from '../../domains/property-reference/index.js';
 import { ExactDecimal, type AuditActor } from '../../shared/index.js';
 import { writeAudit } from './audit.js';
@@ -140,8 +142,9 @@ export class PostgresPropertyReferenceRepository implements PropertyReferenceRep
       });
   }
 
-  async refresh(id: PropertyReferenceId, mreRealmId: string, observation: MreObservation, actor: AuditActor): Promise<PropertyReference | undefined> {
-    if (!UUID.test(id)) return undefined;
+  async refresh(id: PropertyReferenceId, mreRealmId: string, observation: MreObservation, actor: AuditActor): Promise<RefreshOutcome> {
+    const notFound = referenceRefused({ reason: 'PROPERTY_REFERENCE_NOT_FOUND', details: { propertyReferenceId: id } });
+    if (!UUID.test(id)) return notFound;
     // The row lock serializes concurrent refreshes; each plans against the
     // version the previous one committed (READ COMMITTED re-reads it after the wait).
     return this.db
@@ -155,7 +158,8 @@ export class PostgresPropertyReferenceRepository implements PropertyReferenceRep
           .where('mre_realm_id', '=', mreRealmId)
           .forUpdate()
           .executeTakeFirst();
-        return row === undefined ? undefined : applyObservation(trx, row, observation, actor);
+        // Not found: returned, so the transaction commits without having locked or written anything (as before VC-X-142).
+        return row === undefined ? notFound : { kind: 'REFRESHED', reference: await applyObservation(trx, row, observation, actor) };
       });
   }
 }

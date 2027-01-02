@@ -11,7 +11,7 @@ export type {
   MrePropertyLookup,
   MrePropertySnapshot,
 } from './link-property-reference.js';
-export type { CachedAddress, LinkOutcome, PropertyReference } from '../domains/property-reference/index.js';
+export type { CachedAddress, LinkOutcome, PropertyReference, PropertyReferenceRefusal, PropertyReferenceResult } from '../domains/property-reference/index.js';
 export { EXTERNAL_REFERENCE_STATES, MRE_ADDRESS_KEYS, MRE_OBJECT_ID, MRE_PROPERTY_ETAG, MRE_PROPERTY_TYPES } from '../domains/property-reference/index.js';
 export type { MreEditableProperty, MrePropertyAmendResult, MrePropertyAmendStore, MrePropertyAmendment } from '../domains/property-reference/index.js';
 export { getPropertyReference, listPropertyReferences } from './property-reference-queries.js';
