@@ -1,5 +1,5 @@
 import type { Transaction } from 'kysely';
-import { withValidUntil, type LoanAllocationSetView } from '../../domains/financing/index.js';
+import { borrowersOn, withValidUntil, type LoanAllocationSetView } from '../../domains/financing/index.js';
 import { loanInterestOf, type CapitalizedSourceInput, type RuleRegistry, type TaxMeaning } from '../../domains/taxation/index.js';
 import type { BusinessDate } from '../../shared/index.js';
 import { interestFactsIn, type InterestSplitRef } from './construction-period-reads.js';
@@ -77,7 +77,8 @@ export async function capitalizedLoanInterestOf(
     splits.map(({ row, pair }) => refOf(pair.meaning, row.loan_id)),
   );
   // VC-X-148 (§59E "Amendment of 2026-12-28", rule 2): the Loans' borrowers (§41.1) in the same snapshot, so the owners'
-  // parts follow them as the view's `capitalized` item does.
+  // parts follow them as the view's `capitalized` item does. VC-X-149 (rule 8): the borrowers of the period valid on the
+  // booking date, as the view's item reads them.
   const borrowers = await loanBorrowersOf(trx, mreRealmId, [...new Set(rows.map((r) => r.loan_id as string))].sort());
   return cases.flatMap((c, i): CapitalizedSourceInput[] => {
     if (c.kind !== 'ATTRIBUTED') return [];
@@ -91,7 +92,9 @@ export async function capitalizedLoanInterestOf(
           loanId: c.split.loanId,
           set: c.sets.length === 1 ? (c.sets[0] ?? null) : null,
           propertyCents: c.propertyCents,
-          ...(borrowers.has(c.split.loanId) ? { borrowerPartyIds: borrowers.get(c.split.loanId) as readonly string[] } : {}),
+          ...(borrowers.has(c.split.loanId)
+            ? { borrowerPartyIds: borrowersOn(borrowers.get(c.split.loanId) as NonNullable<ReturnType<typeof borrowers.get>>, pair.meaning.bookingDate) }
+            : {}),
         },
         interest: facts.get(pair.meaning.sourceId) ?? null,
       },

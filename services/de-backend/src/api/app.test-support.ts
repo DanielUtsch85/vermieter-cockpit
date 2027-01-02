@@ -118,6 +118,7 @@ export const unusedCommands: AppCommands = {
   loanTerms: { create: unused, void: unused, list: unused, schedule: unused, proposal: unused },
   loanDebt: { remainingDebt: unused, payments: unused, createStatement: unused, voidStatement: unused, listStatements: unused },
   loanAllocations: { create: unused, void: unused, list: unused, on: unused, propertyLoans: unused },
+  loanBorrowerChanges: { create: unused, void: unused, list: unused, on: unused },
   financialAccounts: { create: unused, close: unused, get: unused, list: unused },
   transactions: {
     createManual: unused,

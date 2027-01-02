@@ -9,6 +9,7 @@ import {
   type Tenure,
 } from '../../domains/financing/index.js';
 import { addDays, type BusinessDate } from '../../shared/index.js';
+import { loanBorrowersOf } from './loan-borrower-period-repository.js';
 import type { Database } from './schema.js';
 
 /**
@@ -54,8 +55,11 @@ export async function refuseBeforeLettingEnd(
     .forShare()
     .execute();
   const tenures = await tenuresOf(trx, mreRealmId, properties, true);
+  // VC-X-149 (rule 7): each day scanned with the borrowers of its own period, read under the Loan's lock (a change of
+  // borrowers takes the same row).
+  const borrowers = (await loanBorrowersOf(trx, mreRealmId, [loan.id])).get(loan.id) ?? loan.borrowerPartyIds;
   for (const propertyReferenceId of properties) {
-    const refusal = checkLettingEnded(loan.borrowerPartyIds, tenures.get(propertyReferenceId) ?? [], propertyReferenceId, sets, validFrom);
+    const refusal = checkLettingEnded(borrowers, tenures.get(propertyReferenceId) ?? [], propertyReferenceId, sets, validFrom);
     if (refusal !== undefined) return { kind: 'LETTING_NOT_ENDED', propertyReferenceId, lettingEndedOn: refusal.lettingEndedOn };
   }
   return undefined;

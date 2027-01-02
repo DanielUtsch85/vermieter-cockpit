@@ -1,5 +1,5 @@
 import type { BusinessDate } from '../../shared/index.js';
-import { setOn, type LettingEndedReview, type LoanAllocationSetView } from '../financing/index.js';
+import { setOn, type Borrowers, type LettingEndedReview, type LoanAllocationSetView } from '../financing/index.js';
 import type { TaxMeaning } from './classification.js';
 import { LOAN_BORROWER_NOT_OWNER, LOAN_LETTING_ENDED_REVIEW, receiversOf, reviewOfPair, splitAtLettingEnd } from './loan-letting-end.js';
 import type { Derived } from './tax-year-items.js';
@@ -50,7 +50,7 @@ export function lettingEndInView(
   propertyReferenceId: string,
   cases: readonly LoanInterestCase[],
   sets: ReadonlyMap<string, readonly LoanAllocationSetView[]>,
-  borrowers: ReadonlyMap<string, readonly string[]> | undefined,
+  borrowers: ReadonlyMap<string, Borrowers> | undefined,
   ownerships: readonly ViewOwnership[],
   borrowerHoldings?: ReadonlyMap<string, readonly BorrowerHolding[]>,
 ): LettingEndInView {

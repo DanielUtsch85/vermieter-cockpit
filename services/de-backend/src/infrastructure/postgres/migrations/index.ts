@@ -98,6 +98,7 @@ import * as m0096 from './0096_treatment_part_before_transfer.js';
 import * as m0097 from './0097_shorter_life_declared_afa_from_start.js';
 import * as m0098 from './0098_use_statement.js';
 import * as m0099 from './0099_party_reference_indexes.js';
+import * as m0100 from './0100_loan_borrower_period.js';
 
 /**
  * All DE migrations, in order. Listed statically (instead of scanning the
@@ -205,4 +206,5 @@ export const migrations: Record<string, Migration> = {
   '0097_shorter_life_declared_afa_from_start': m0097,
   '0098_use_statement': m0098,
   '0099_party_reference_indexes': m0099,
+  '0100_loan_borrower_period': m0100,
 };

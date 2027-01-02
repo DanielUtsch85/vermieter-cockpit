@@ -479,6 +479,13 @@ Liste über /loans, Detail über /loans/{id}. Tabs: Überblick, Konditionen, Pla
 - Die Bezeichnung „Sondertilgung“; in der Restschuld „davon Sondertilgungen bis <Datum>“.
 - Bei `AMOUNT_DIFFERS_FROM_SCHEDULE` mit positiver Differenz: „<Differenz> über der Rate, geht in die Tilgung (Sondertilgung in der Rate)“.
 
+**Darlehensnehmer mit Datum (VC-X-149; Texte mit dem Go des Projektinhabers, 2027-01-02, zu Frage 3 von `api/financing.md`, Nachtrag vom 2027-01-01, wörtlich):**
+
+- Überblick, nur bei laufendem Darlehen: Aktion „Darlehensnehmer wechseln“ mit den Feldern „Gültig ab“, „Darlehensnehmer“ und „Grund“; Rückfrage „Ab {Datum} sind die Darlehensnehmer {Namen}; Zinsen ab diesem Tag gehen an sie.“ Gesendet mit If-Match (ETag des Darlehens) und dem Idempotency-Key des Vorhabens.
+- Liste „Darlehensnehmer im Zeitverlauf“, je Periode eine Zeile „ab {Datum}: {Namen}“; eine ungültige grau mit „ungültig“. „Wechsel aufheben“ mit Grund nur am letzten gültigen Wechsel (If-Match: `version` der Periode), nie an der ersten Periode.
+- Im Überblick heißt die Zeile „Darlehensnehmer (ab {Datum})“, wenn die letzte gültige Periode nach der ersten beginnt; sonst „Darlehensnehmer“ wie bisher.
+- Ablehnungen: `BORROWER_CHANGE_NOT_APPENDED` „Wechsel werden nur angehängt: „Gültig ab“ muss nach dem Beginn des letzten Wechsels ({lastValidFrom}) liegen.“; `BORROWERS_UNCHANGED` „Die Darlehensnehmer sind dieselben wie bisher; es gibt nichts zu wechseln.“; `BORROWER_CHANGE_NOT_LAST` „Es gibt einen späteren Wechsel; nur der letzte lässt sich aufheben.“; `FIRST_BORROWER_PERIOD` „Die Darlehensnehmer ab Vertragsbeginn lassen sich nicht aufheben; falsch erfasste Namen über „Bearbeiten“ korrigieren.“ Kein neuer Feldcode.
+
 ### 6.9 Kautionen
 
 Liste und Detail vorhanden. Im Detail expectedAmount und die abgeleiteten received, interestCredited, returned, outstanding, held sowie Status/Flags anzeigen. Der gespeicherte status ACTIVE/CLOSED/VOID und der abgeleitete Fachzustand sind verschieden.

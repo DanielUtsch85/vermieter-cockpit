@@ -44,7 +44,7 @@ export function getLoanReviews(deps: Deps): GetLoanReviews {
   return async ({ principal, loanId }) => {
     const inputs = await deps.repository.reviewInputs(loanId, principal.mreRealmId);
     if (inputs === undefined) throw new LoanNotFoundError(loanId);
-    return lettingEndedReviews(inputs.loan.borrowerPartyIds, inputs.sets, inputs.ownerships);
+    return lettingEndedReviews(inputs.borrowers, inputs.sets, inputs.ownerships);
   };
 }
 

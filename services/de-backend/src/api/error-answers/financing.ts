@@ -1,5 +1,9 @@
 import {
   AllocationNotLastError,
+  BorrowerChangeNotLastError,
+  BorrowerChangeRefusedError,
+  FirstBorrowerPeriodError,
+  LoanBorrowerPeriodNotFoundError,
   AllocationRefusedError,
   AsOfBeforeLettingEndError,
   ClosingBeforeDebtError,
@@ -48,6 +52,26 @@ export const FINANCING_ANSWERS = [
             : { acquisitionId: r.acquisitionId };
     return answer(422, r.kind, 'The set cannot be appended.', details);
   }),
+  // VC-X-149 (Amendment of 2027-01-01, rules 3 and 4): the dated history of a Loan's borrowers.
+  on(BorrowerChangeRefusedError, (error) => {
+    const r = error.refusal;
+    return answer(
+      422,
+      r.kind,
+      'The change of borrowers cannot be appended.',
+      r.kind === 'BORROWER_CHANGE_NOT_APPENDED' ? { lastValidFrom: r.lastValidFrom } : undefined,
+    );
+  }),
+  on(BorrowerChangeNotLastError, (error) =>
+    answer(409, 'CONFLICT', 'Only the latest change of borrowers is voided.', {
+      reason: 'BORROWER_CHANGE_NOT_LAST',
+      laterBorrowerPeriodId: error.laterBorrowerPeriodId,
+    }),
+  ),
+  on(FirstBorrowerPeriodError, () =>
+    answer(409, 'CONFLICT', 'The borrowers from the start of the Loan are never voided.', { reason: 'FIRST_BORROWER_PERIOD' }),
+  ),
+  on(LoanBorrowerPeriodNotFoundError, (error) => answer(404, 'NOT_FOUND', 'Borrower period not found.', { borrowerPeriodId: error.borrowerPeriodId })),
   on(ClosingBeforeDebtError, (error) => answer(422, 'CLOSING_BEFORE_DEBT', 'The closing date is before the debt starts.', { debtFrom: error.debtFrom })),
   on(LoanAllocationSetNotFoundError, (error) => answer(404, 'NOT_FOUND', 'Allocation set not found.', { allocationSetId: error.allocationSetId })),
   on(LoanBalanceStatementNotFoundError, (error) => answer(404, 'NOT_FOUND', 'Balance statement not found.', { statementId: error.statementId })),

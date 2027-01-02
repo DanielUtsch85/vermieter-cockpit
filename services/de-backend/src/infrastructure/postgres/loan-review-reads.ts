@@ -1,13 +1,25 @@
 import { sql, type Kysely, type Transaction } from 'kysely';
-import { propertiesNamedBy, withValidUntil, type LettingEndedInputs, type LoanReviewRepository, type SaleFacts } from '../../domains/financing/index.js';
+import {
+  everyBorrowerOf,
+  propertiesNamedBy,
+  withValidUntil,
+  type Borrowers,
+  type LettingEndedInputs,
+  type LoanReviewRepository,
+  type SaleFacts,
+} from '../../domains/financing/index.js';
 import type { BorrowerHolding } from '../../domains/taxation/index.js';
 import type { BusinessDate } from '../../shared/index.js';
 import { setsOf } from './loan-allocation-repository.js';
+import { loanBorrowersOf } from './loan-borrower-period-repository.js';
 import { tenuresOf } from './loan-allocation-letting-end.js';
 import { inputsIn } from './loan-debt-repository.js';
 import { readLoanIn } from './loan-repository.js';
 import { fromNumericAmount } from './money-column.js';
 import type { Database } from './schema.js';
+
+/** VC-X-149: moved to the history's repository; re-exported for the readers that import it from here. */
+export { loanBorrowersOf };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -25,7 +37,8 @@ export class PostgresLoanReviewRepository implements LoanReviewRepository {
       const loan = await readLoanIn(trx, loanId, mreRealmId);
       if (loan === undefined) return undefined;
       const sets = withValidUntil(await setsOf(trx, loanId));
-      return { loan, sets, ownerships: await tenuresOf(trx, mreRealmId, propertiesNamedBy(sets), false) };
+      const borrowers = (await loanBorrowersOf(trx, mreRealmId, [loanId])).get(loanId) ?? loan.borrowerPartyIds;
+      return { loan, borrowers, sets, ownerships: await tenuresOf(trx, mreRealmId, propertiesNamedBy(sets), false) };
     });
   }
 
@@ -38,30 +51,14 @@ export class PostgresLoanReviewRepository implements LoanReviewRepository {
       const ownerships = await tenuresOf(trx, mreRealmId, propertiesNamedBy(debt.sets), false);
       // Only a P a VALID set names can have a review; for any other id no Acquisition is read.
       const sales = ownerships.has(propertyReferenceId) ? await salesOf(trx, mreRealmId, propertyReferenceId) : [];
-      return { loan, debt, ownerships, sales };
+      const borrowers = (await loanBorrowersOf(trx, mreRealmId, [loanId])).get(loanId) ?? loan.borrowerPartyIds;
+      return { loan, borrowers, debt, ownerships, sales };
     });
   }
 
   private snapshot<T>(read: (trx: Transaction<Database>) => Promise<T>): Promise<T> {
     return this.db.transaction().setIsolationLevel('repeatable read').setAccessMode('read only').execute(read);
   }
-}
-
-/**
- * The borrowers (§41.1) of the given Loans of the Realm, keyed by `loanId` (a Loan of another Realm is absent): what the
- * tax-year view and the part change read to derive the end of letting of their PropertyReference (VC-X-115, rules 6, 9
- * and 10), in the caller's snapshot.
- */
-export async function loanBorrowersOf(trx: Transaction<Database>, mreRealmId: string, loanIds: readonly string[]): Promise<Map<string, readonly string[]>> {
-  if (loanIds.length === 0) return new Map();
-  const rows = await trx
-    .selectFrom('loan')
-    .select(['id', 'borrower_party_ids'])
-    .where('id', 'in', [...loanIds])
-    .where('mre_realm_id', '=', mreRealmId)
-    .orderBy('id')
-    .execute();
-  return new Map(rows.map((r) => [r.id, [...r.borrower_party_ids]]));
 }
 
 /**
@@ -73,11 +70,13 @@ export async function loanBorrowerHoldingsOf(
   trx: Transaction<Database>,
   mreRealmId: string,
   propertyReferenceId: string,
-  borrowers: ReadonlyMap<string, readonly string[]>,
+  borrowers: ReadonlyMap<string, Borrowers>,
   sets: ReadonlyMap<string, readonly { readonly allocations: readonly { readonly propertyReferenceId: string }[] }[]>,
 ): Promise<Map<string, BorrowerHolding[]>> {
   const holdings = new Map<string, BorrowerHolding[]>();
-  for (const [loanId, partyIds] of borrowers) {
+  for (const [loanId, loanBorrowers] of borrowers) {
+    // VC-X-149 (rule 6): read for every borrower of any VALID period.
+    const partyIds = everyBorrowerOf(loanBorrowers);
     const others = [...new Set((sets.get(loanId) ?? []).flatMap((s) => s.allocations.map((a) => a.propertyReferenceId)))]
       .filter((id) => id !== propertyReferenceId)
       .sort();

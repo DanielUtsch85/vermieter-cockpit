@@ -6,6 +6,7 @@ import { costDto, paymentDto } from './acquisition-costs.js';
 import { toDto as acquisitionDto } from './acquisitions.js';
 import { toDto as landBuildingAllocationDto } from './land-building-allocations.js';
 import { toDto as allocationSetDto } from './loan-allocations.js';
+import { toDto as borrowerPeriodDto } from './loan-borrower-changes.js';
 import { toStatementDto } from './loan-debt.js';
 import { toDto as termsDto } from './loan-terms.js';
 import { toDto as loanDto } from './loans.js';
@@ -95,6 +96,7 @@ export function propertyExportDto(doc: PropertyExport) {
       loan: loanDto(l.loan),
       terms: l.terms.map(termsDto),
       allocationSets: l.allocationSets.map(allocationSetDto),
+      borrowerPeriods: l.borrowerPeriods.map(borrowerPeriodDto),
       balanceStatements: l.balanceStatements.map(toStatementDto),
     })),
     wegMemberships: doc.wegMemberships.map((m) => ({ membership: membershipDto(m.membership), weg: wegDto(m.weg) })),

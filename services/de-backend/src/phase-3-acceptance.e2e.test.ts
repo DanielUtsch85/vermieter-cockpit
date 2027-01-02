@@ -397,7 +397,16 @@ describe.skipIf(databaseUrl === undefined)('Phase 3 acceptance (roadmap exit)', 
     });
 
     // Realm isolation: every Phase-3 route, given Realm A's ids, answers Realm B with 404 and writes nothing.
-    const ids: Record<string, string> = { loanId: l1, termsId, allocationSetId: manual.allocationSetId, statementId, propertyReferenceId: p1 };
+    // VC-X-149: l1's first borrower period (written with the Loan).
+    const borrowerPeriodId = (await pool.query(`SELECT id FROM loan_borrower_period WHERE loan_id = $1`, [l1])).rows[0].id as string;
+    const ids: Record<string, string> = {
+      loanId: l1,
+      termsId,
+      allocationSetId: manual.allocationSetId,
+      statementId,
+      propertyReferenceId: p1,
+      borrowerPeriodId,
+    };
     type Row = { readonly expect: 404 | 'EMPTY_LIST'; readonly body?: unknown; readonly query?: string };
     const routes: Record<string, Row> = {
       'POST /loans': { expect: 404, body: { lenderPartyId: bank, borrowerPartyIds: [anna], principalOriginal: eur('1.00'), startDate: '2027-01-01' } },
@@ -424,6 +433,10 @@ describe.skipIf(databaseUrl === undefined)('Phase 3 acceptance (roadmap exit)', 
       'POST /loans/:loanId/balance-statements': { expect: 404, body: { statementDate: '2027-03-31', balance: eur('1.00'), source: 'x' } },
       'POST /loans/:loanId/balance-statements/:statementId/void': { expect: 404, body: { reason: 'x' } },
       'GET /loans/:loanId/balance-statements': { expect: 404 },
+      // VC-X-149 (Amendment of 2027-01-01): the dated history of the borrowers.
+      'POST /loans/:loanId/borrower-changes': { expect: 404, body: { validFrom: '2027-06-01', borrowerPartyIds: [anna], reason: 'x' } },
+      'POST /loans/:loanId/borrower-changes/:borrowerPeriodId/void': { expect: 404, body: { reason: 'x' } },
+      'GET /loans/:loanId/borrower-changes': { expect: 404 },
     };
     // The table is the app's Phase-3 routes, no more and no fewer: a new route without a row turns this red.
     expect(Object.keys(routes).sort()).toEqual(

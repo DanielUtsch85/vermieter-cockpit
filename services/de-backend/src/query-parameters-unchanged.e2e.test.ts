@@ -350,9 +350,23 @@ describe.skipIf(databaseUrl === undefined)('valid queries answer as before VC-X-
     const file = fileKey === undefined ? undefined : answers[fileKey];
     expect(file?.status).toBe(200);
     if (fileKey !== undefined && file !== undefined) {
-      const { useStatements, ...rest } = JSON.parse(file.text) as { useStatements?: unknown };
+      const { useStatements, ...rest } = JSON.parse(file.text) as {
+        useStatements?: unknown;
+        loans: { loan: Record<string, unknown>; borrowerPeriods?: Record<string, unknown>[] }[];
+      };
       expect(useStatements).toEqual([]);
-      answers[fileKey] = { ...file, text: JSON.stringify(rest) };
+      // VC-X-149 (Amendment of 2027-01-01, rule 9, after this record): each Loan answers `borrowerPeriods` after its
+      // `allocationSets`, additively; without a dated change the one period from `startDate` with the Loan's list. With
+      // it checked and removed, the record.
+      const loans = rest.loans.map(({ borrowerPeriods, ...loan }) => {
+        expect(
+          (borrowerPeriods ?? []).map((p) => [p['status'], p['validFrom'], p['validUntil'], p['borrowerPartyIds'], p['reason']]),
+          fileKey,
+        ).toEqual([['VALID', loan.loan['startDate'], null, loan.loan['borrowerPartyIds'], null]]);
+        return loan;
+      });
+      expect(loans.length).toBeGreaterThan(0);
+      answers[fileKey] = { ...file, text: JSON.stringify({ ...rest, loans }) };
     }
     // VC-X-117 (§90A, decided question 7): only the entries whose codes moved are written again, each marked and each
     // differing from its earlier record in nothing but the code (`vc-x-117-goldens.test-support.ts`).

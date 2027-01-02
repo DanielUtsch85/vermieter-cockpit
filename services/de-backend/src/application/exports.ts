@@ -4,6 +4,8 @@ import {
   statementViews,
   type Loan,
   type LoanAllocationRepository,
+  type LoanBorrowerPeriodRepository,
+  type LoanBorrowerPeriodView,
   type LoanAllocationSetView,
   type LoanDebtRepository,
   type LoanRepository,
@@ -84,6 +86,8 @@ export interface PropertyExportReads {
   readonly loans: Pick<LoanRepository, 'findById'>;
   readonly loanTerms: Pick<LoanTermsRepository, 'list'>;
   readonly loanAllocations: Pick<LoanAllocationRepository, 'list'>;
+  /** VC-X-149 (rule 9): every borrower period of a Loan, `VOID` included. */
+  readonly loanBorrowerPeriods: Pick<LoanBorrowerPeriodRepository, 'list'>;
   readonly loanDebt: Pick<LoanDebtRepository, 'debtInputs'>;
   readonly wegs: Pick<WegRepository, 'findWeg' | 'findMembership'>;
   readonly securityDeposits: Pick<SecurityDepositRepository, 'findById'>;
@@ -120,6 +124,8 @@ export interface PropertyExportLoan {
   readonly loan: Loan;
   readonly terms: readonly LoanTermsView[];
   readonly allocationSets: readonly LoanAllocationSetView[];
+  /** VC-X-149 (rule 9): the Loan's borrower periods, `VOID` included, as `GET /loans/{id}/borrower-changes` lists them. */
+  readonly borrowerPeriods: readonly LoanBorrowerPeriodView[];
   readonly balanceStatements: readonly StatementView[];
 }
 
@@ -200,9 +206,10 @@ export function exportProperty(deps: { readonly snapshots: PropertyExportSnapsho
         const loan = present(await reads.loans.findById(id, realm), 'a Loan');
         const terms = present(await reads.loanTerms.list(id, realm), 'a Loan');
         const allocationSets = present(await reads.loanAllocations.list(id, realm), 'a Loan');
+        const borrowerPeriods = present(await reads.loanBorrowerPeriods.list(id, realm), 'a Loan');
         // §41.6's statements, `VOID` included; also of a `VOID` Loan, whose single read refuses them (§58S: any status).
         const balanceStatements = statementViews(present(await reads.loanDebt.debtInputs(id, realm), 'a Loan'));
-        loans.push({ loan, terms, allocationSets, balanceStatements });
+        loans.push({ loan, terms, allocationSets, borrowerPeriods, balanceStatements });
       }
 
       const wegMemberships: { membership: WegMembership; weg: Weg }[] = [];
@@ -241,6 +248,8 @@ export function exportProperty(deps: { readonly snapshots: PropertyExportSnapsho
       for (const l of loans) {
         name(l.loan.lenderPartyId);
         l.loan.borrowerPartyIds.forEach(name);
+        // VC-X-149 (rule 9): the borrowers of every period, a former borrower included.
+        for (const b of l.borrowerPeriods) b.borrowerPartyIds.forEach(name);
       }
       for (const m of wegMemberships) name(m.weg.administratorPartyId);
       const parties: Party[] = [];

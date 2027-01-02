@@ -17,6 +17,7 @@ import { useStatementRoutes, type UseStatementCommands } from './use-statements.
 import { constructionPeriodInterestRoutes, type ConstructionPeriodInterestCommands } from './construction-period-interest.js';
 import { landBuildingAllocationRoutes, type LandBuildingAllocationCommands } from './land-building-allocations.js';
 import { loanAllocationRoutes, type LoanAllocationCommands } from './loan-allocations.js';
+import { loanBorrowerChangeRoutes, type LoanBorrowerChangeCommands } from './loan-borrower-changes.js';
 import { loanDebtRoutes, type LoanDebtCommands } from './loan-debt.js';
 import { loanTermsRoutes, type LoanTermsCommands } from './loan-terms.js';
 import { loanRoutes, type LoanCommands } from './loans.js';
@@ -103,6 +104,8 @@ export interface AppCommands {
   readonly loanDebt: LoanDebtCommands;
   /** Loan allocation sets (VC-3-03). */
   readonly loanAllocations: LoanAllocationCommands;
+  /** A dated history of a Loan's borrowers (VC-X-149). */
+  readonly loanBorrowerChanges: LoanBorrowerChangeCommands;
   /** FinancialAccounts (VC-1-03). */
   readonly financialAccounts: FinancialAccountCommands;
   /** Transactions: create, read, splits, confirm, correct, reverse, amend, ignore, restore (VC-1-04 … VC-X-21). */
@@ -202,6 +205,7 @@ export function createApp(deps: AppDependencies): Express {
   api.use(loanTermsRoutes(deps.loanTerms));
   api.use(loanDebtRoutes(deps.loanDebt));
   api.use(loanAllocationRoutes(deps.loanAllocations));
+  api.use(loanBorrowerChangeRoutes(deps.loanBorrowerChanges));
   api.use(financialAccountRoutes(deps.financialAccounts));
   api.use(transactionRoutes(deps.transactions));
   api.use(importRoutes(deps.imports));

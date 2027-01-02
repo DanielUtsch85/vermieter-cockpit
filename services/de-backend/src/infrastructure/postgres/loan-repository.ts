@@ -184,7 +184,18 @@ export class PostgresLoanRepository implements LoanRepository {
           const partyId = filter.partyId;
           if (partyId !== undefined) {
             query = query.where((eb) =>
-              eb.or([eb('lender_party_id', '=', partyId), eb(sql<boolean>`borrower_party_ids @> ARRAY[${partyId}]::uuid[]`, '=', true)]),
+              // VC-X-149 (rule 9): the lender, or a borrower of any VALID period (the mirror is the latest one).
+              eb.or([
+                eb('lender_party_id', '=', partyId),
+                eb.exists(
+                  eb
+                    .selectFrom('loan_borrower_period as p')
+                    .select('p.id')
+                    .whereRef('p.loan_id', '=', 'loan.id')
+                    .where('p.status', '=', 'VALID')
+                    .where(sql<boolean>`p.borrower_party_ids @> ARRAY[${partyId}]::uuid[]`),
+                ),
+              ]),
             );
           }
           return query;
@@ -219,6 +230,19 @@ export class PostgresLoanRepository implements LoanRepository {
         const plan = planAmend(current, changes);
         if (plan.kind === 'UNCHANGED') return { kind: 'AMENDED', loan: current, changed: false };
         if (plan.kind !== 'AMEND') return plan;
+        // VC-X-149 (edge case 6): a new lender is a borrower of no earlier VALID period either (the latest is the list the
+        // amend corrects, rule 5, which planAmend checked); no position in the body names it, so the field is the lender.
+        if (plan.changed.includes('lenderPartyId')) {
+          const earlier = await trx
+            .selectFrom('loan_borrower_period')
+            .select('id')
+            .where('loan_id', '=', id)
+            .where('status', '=', 'VALID')
+            .where(sql<boolean>`borrower_party_ids @> ARRAY[${plan.values.lenderPartyId}]::uuid[]`)
+            .where(sql<boolean>`valid_from < (SELECT max(valid_from) FROM loan_borrower_period WHERE loan_id = ${id} AND status = 'VALID')`)
+            .executeTakeFirst();
+          if (earlier !== undefined) return { kind: 'INVALID', errors: [{ field: 'lenderPartyId', code: 'LENDER_IS_BORROWER' }] };
+        }
         for (const partyId of plan.newPartyIds) {
           if (!status.has(partyId)) return { kind: 'PARTY_NOT_FOUND', partyId };
         }
@@ -359,7 +383,7 @@ function signedAmount(cents: bigint, currency: string): { readonly amount: strin
 }
 
 /** The Parties of the Realm among `ids`, locked `FOR SHARE` in id order, with their status. */
-async function lockParties(trx: Transaction<Database>, ids: readonly string[], mreRealmId: string): Promise<Map<string, string>> {
+export async function lockParties(trx: Transaction<Database>, ids: readonly string[], mreRealmId: string): Promise<Map<string, string>> {
   const unique = [...new Set(ids)].filter((id) => UUID.test(id)).sort();
   if (unique.length === 0) return new Map();
   const rows = await trx

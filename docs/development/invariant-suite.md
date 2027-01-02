@@ -308,6 +308,19 @@ dropped from the Acquisition read, and a missing `VOIDED` record each turn ACC2 
 
 Counter-checked: each trigger branch and CHECK above, the repository's Party lock and the amend order were neutralised in turn, and a test went red each time.
 
+### 16a. A Loan's borrowers with a date (VC-X-149, migration 0100)
+
+`BP` = `domains/financing/borrower-periods.test.ts`, `BS` = `infrastructure/postgres/loan-borrower-period-schema.test.ts`, `BR` = `infrastructure/postgres/loan-borrower-period-repository.test.ts`, `BE` = `loan-borrower-history.e2e.test.ts`, `BT` = `domains/taxation/tax-year-loan-borrower-history.test.ts`.
+
+| Invariant | Tests |
+|---|---|
+| Periods appended only after the latest `VALID` one, Parties of the Realm, frozen, the first never `VOID`; the mirror equals the latest `VALID` period at commit; backfill one period per Loan from `startDate`; `down` refused with a dated change | BS (all) |
+| Order of refusals of the change and the void, replay by `Idempotency-Key`, If-Match (Loan, period), the amend corrects the latest period only | BP "planBorrowerChange …", "planVoidBorrowerChange …"; BR (all); BE "rule 3 …", "rule 4 …" |
+| Each reader of a day takes the period valid on that day: attribution per share date, the end-of-letting scan, `salePrice` on `E − 1`, the capitalised component; a one-period history equals today's list | BT (all); BP "edge case 3 …"; `construction-period-repository.test.ts` "VC-X-149 (rule 8) …"; BE "rule 6, the example …", "question 4 …" |
+| Change, amend and void of one Loan serialise (RC waits, RR `40001`) | BR "concurrency …" |
+
+Counter-checked (7 mutants, each red): the latest period for every date, the side from `E` on the booking date, the scan on one list, the component on the latest period, the mirror not reset by a void, the backfill from `debtFrom`, `?partyId=` on the mirror only.
+
 ## 17. Loan terms (VC-3-02, api-design §41.2)
 
 `TM` = `domains/financing/terms.test.ts`, `TR2` = `infrastructure/postgres/loan-terms-repository.test.ts`, `TA` = `api/loan-terms.test.ts`.

@@ -1,6 +1,7 @@
 import { addDays, type BusinessDate, type Money } from '../../shared/index.js';
 import { gcd, type Fraction } from '../ownership/index.js';
 import type { LoanAllocationSetView } from './allocation.js';
+import { borrowersOn, type Borrowers } from './borrower-periods.js';
 import { remainingDebt, type DebtInputs } from './debt.js';
 import { lettingEndedOn, type Tenure } from './letting-end.js';
 import type { Loan } from './loan.js';
@@ -36,19 +37,20 @@ export function propertiesNamedBy(sets: readonly LoanAllocationSetView[]): strin
  * resolved by the `VALID` set with `validFrom = E` (a set from `E + 1` resolves nothing). Ordered by `lettingEndedOn`, then
  * `propertyReferenceId`; empty without an end of letting. Self-use derives no `E`, so no review.
  *
- * @param borrowerPartyIds the Loan's borrowers (§41.1)
+ * @param borrowers the Loan's borrowers (§41.1): VC-X-149, the dated history (each day scanned with its own period), or
+ *   a plain list for every date
  * @param sets every set of L with its derived `validUntil` (`withValidUntil`; `VOID` sets are ignored)
  * @param ownerships the Ownerships of each P (any status; only `VALID` ones count), keyed by `propertyReferenceId`; a P
  *   missing from the map has none
  */
 export function lettingEndedReviews(
-  borrowerPartyIds: readonly string[],
+  borrowers: Borrowers,
   sets: readonly LoanAllocationSetView[],
   ownerships: ReadonlyMap<string, readonly Tenure[]>,
 ): LettingEndedReview[] {
   const reviews: LettingEndedReview[] = [];
   for (const propertyReferenceId of propertiesNamedBy(sets)) {
-    const end = lettingEndedOn(borrowerPartyIds, ownerships.get(propertyReferenceId) ?? [], propertyReferenceId, sets);
+    const end = lettingEndedOn(borrowers, ownerships.get(propertyReferenceId) ?? [], propertyReferenceId, sets);
     if (end === null) continue;
     const resolving = sets.find((s) => s.status === 'VALID' && s.validFrom === end);
     reviews.push({
@@ -75,6 +77,8 @@ export interface SaleFacts {
 /** The inputs of the proposal read, from one snapshot. */
 export interface LettingEndedInputs {
   readonly loan: Loan;
+  /** VC-X-149: the Loan's dated borrowers; absent: the Loan's `borrowerPartyIds` for every date. */
+  readonly borrowers?: Borrowers;
   readonly debt: DebtInputs;
   /** The Ownerships of the PropertyReferences named by a `VALID` set of L, keyed by `propertyReferenceId`. */
   readonly ownerships: ReadonlyMap<string, readonly Tenure[]>;
@@ -136,7 +140,7 @@ export function lettingEndedProposal(
   usableProceeds: bigint | null,
   asOf: BusinessDate | null,
 ): LettingEndedOutcome {
-  const review = lettingEndedReviews(inputs.loan.borrowerPartyIds, inputs.debt.sets, inputs.ownerships).find(
+  const review = lettingEndedReviews(inputs.borrowers ?? inputs.loan.borrowerPartyIds, inputs.debt.sets, inputs.ownerships).find(
     (r) => r.propertyReferenceId === propertyReferenceId,
   );
   if (review === undefined) return { kind: 'NO_REVIEW' };
@@ -155,10 +159,11 @@ export function lettingEndedProposal(
 /**
  * "The buyer's `CONFIRMED` Acquisition" (rule 7): the `CONFIRMED` Acquisitions of P whose transfer day is `E` (the day
  * whose eve ended the borrowers' tenure) and whose sellers include a borrower of L; their prices summed (a borrower's
- * share sold to several buyers on one day), `null` without one.
+ * share sold to several buyers on one day), `null` without one. VC-X-149 (rule 7): the borrowers of the period valid on
+ * `E − 1`.
  */
 function salePriceOf(inputs: LettingEndedInputs, end: BusinessDate): Money | null {
-  const borrowers = new Set(inputs.loan.borrowerPartyIds);
+  const borrowers = new Set(borrowersOn(inputs.borrowers ?? inputs.loan.borrowerPartyIds, addDays(end, -1)));
   const sales = inputs.sales.filter((s) => s.transferDate === end && s.sellerPartyIds.some((p) => borrowers.has(p)));
   return sales.reduce<Money | null>((sum, s) => (sum === null ? s.purchasePrice : sum.add(s.purchasePrice)), null);
 }
@@ -169,7 +174,16 @@ export interface LoanReviewRepository {
   reviewInputs(
     loanId: string,
     mreRealmId: string,
-  ): Promise<{ readonly loan: Loan; readonly sets: readonly LoanAllocationSetView[]; readonly ownerships: ReadonlyMap<string, readonly Tenure[]> } | undefined>;
+  ): Promise<
+    | {
+        readonly loan: Loan;
+        /** VC-X-149: the Loan's dated borrowers, from the same snapshot. */
+        readonly borrowers: Borrowers;
+        readonly sets: readonly LoanAllocationSetView[];
+        readonly ownerships: ReadonlyMap<string, readonly Tenure[]>;
+      }
+    | undefined
+  >;
   /** Everything `lettingEndedProposal` reads for P; `undefined` for an unknown or other-Realm Loan. */
   proposalInputs(loanId: string, mreRealmId: string, propertyReferenceId: string): Promise<LettingEndedInputs | undefined>;
 }

@@ -411,6 +411,9 @@ describe.skipIf(databaseUrl === undefined)('existing allocation sets unchanged b
     // of the record (`created_txid` is the inserting transaction's, no figure).
     expect([sums['use_statement.count'], sums['use_statement_period.count'], sums['use_statement.tax_year']]).toEqual(['6', '6', String(3 * (2027 + 2028))]);
     for (const key of Object.keys(sums)) if (key.startsWith('use_statement.') || key.startsWith('use_statement_period.')) delete sums[key];
+    // 0100 (VC-X-149, a new table): one backfilled or first period per Loan, version 1, not part of the record.
+    expect([sums['loan_borrower_period.count'], sums['loan_borrower_period.version']]).toEqual([sums['loan.count'], sums['loan.count']]);
+    for (const key of Object.keys(sums)) if (key.startsWith('loan_borrower_period.')) delete sums[key];
     reads['sums'] = sums;
     // §58ZA: `use` is removed before the ids are named, so its (random) statement ids shift no name of the record.
     const uses = { count: 0 };
@@ -431,6 +434,25 @@ describe.skipIf(databaseUrl === undefined)('existing allocation sets unchanged b
       reads[key] = { ...(r as object), body: rest };
       uses.count += 1;
     }
+    // VC-X-149 (Amendment of 2027-01-01, rule 9, after this record): each Loan of a file answers `borrowerPeriods`,
+    // additively; without a dated change the one period from `startDate` with the Loan's list. Checked and removed before
+    // the ids are named, as `useStatements`.
+    const periods = { count: 0 };
+    for (const [key, r] of Object.entries(reads)) {
+      if (!key.startsWith('export ')) continue;
+      type Exported = { loan: { loanId: string; startDate: string; borrowerPartyIds: string[] }; borrowerPeriods: Record<string, unknown>[] };
+      const body = (r as { body: { loans: Exported[] } }).body;
+      const loans = body.loans.map(({ borrowerPeriods, ...rest }) => {
+        expect(
+          borrowerPeriods.map((p) => [p['loanId'], p['status'], p['validFrom'], p['validUntil'], p['borrowerPartyIds'], p['reason'], p['version']]),
+          key,
+        ).toEqual([[rest.loan.loanId, 'VALID', rest.loan.startDate, null, rest.loan.borrowerPartyIds, null, 1]]);
+        periods.count += 1;
+        return rest;
+      });
+      reads[key] = { ...(r as object), body: { ...body, loans } };
+    }
+    expect(periods.count).toBeGreaterThan(0);
     const now = normalize(reads, names);
 
     if (RECORD) {

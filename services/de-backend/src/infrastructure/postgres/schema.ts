@@ -441,6 +441,25 @@ export interface WegStatementCostLineTable {
   classification_source: string;
 }
 
+/** VC-X-149 (0100): a Loan's borrower period; `loan.borrower_party_ids` mirrors the latest `VALID` one. */
+export interface LoanBorrowerPeriodTable {
+  id: Generated<string>;
+  mre_realm_id: string;
+  loan_id: string;
+  status: string;
+  /** `date` column: written as `YYYY-MM-DD`, read through `to_char`. */
+  valid_from: string;
+  borrower_party_ids: string[];
+  /** `NULL` only on the first period (the Loan's own list from its start date). */
+  reason: string | null;
+  voided_at: Date | null;
+  void_reason: string | null;
+  created_at: Generated<Date>;
+  created_by: string;
+  updated_at: Generated<Date>;
+  version: Generated<number>;
+}
+
 export interface LoanTermsTable {
   id: Generated<string>;
   mre_realm_id: string;
@@ -1146,6 +1165,7 @@ export interface Database {
   weg_statement_cost_line: WegStatementCostLineTable;
   weg_special_assessment: WegSpecialAssessmentTable;
   loan_terms: LoanTermsTable;
+  loan_borrower_period: LoanBorrowerPeriodTable;
   loan_allocation_set: LoanAllocationSetTable;
   loan_allocation: LoanAllocationTable;
   loan_balance_statement: LoanBalanceStatementTable;

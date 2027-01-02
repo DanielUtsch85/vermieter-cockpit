@@ -3,6 +3,7 @@ import type { Database } from './schema.js';
 import { PostgresAcquisitionCostRepository } from './acquisition-cost-repository.js';
 import { PostgresAcquisitionRepository } from './acquisition-repository.js';
 import { PostgresLandBuildingAllocationRepository } from './land-building-allocation-repository.js';
+import { PostgresLoanBorrowerPeriodRepository } from './loan-borrower-period-repository.js';
 import { PostgresLoanAllocationRepository } from './loan-allocation-repository.js';
 import { PostgresLoanDebtRepository } from './loan-debt-repository.js';
 import { PostgresLoanRepository } from './loan-repository.js';
@@ -147,6 +148,7 @@ function readsOn(trx: Transaction<Database>) {
     loans: new PostgresLoanRepository(db),
     loanTerms: new PostgresLoanTermsRepository(db),
     loanAllocations: new PostgresLoanAllocationRepository(db),
+    loanBorrowerPeriods: new PostgresLoanBorrowerPeriodRepository(db),
     loanDebt: new PostgresLoanDebtRepository(db),
     wegs: new PostgresWegRepository(db),
     securityDeposits: new PostgresSecurityDepositRepository(db),

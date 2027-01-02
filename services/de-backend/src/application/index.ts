@@ -475,6 +475,18 @@ export type {
   YearPayments,
 } from '../domains/financing/index.js';
 export {
+  BorrowerChangeNotLastError,
+  BorrowerChangeRefusedError,
+  FirstBorrowerPeriodError,
+  LoanBorrowerPeriodNotFoundError,
+  createBorrowerChange,
+  getBorrowerPeriodOn,
+  listBorrowerChanges,
+  voidBorrowerChange,
+} from './loan-borrower-changes.js';
+export type { CreateBorrowerChange, GetBorrowerPeriodOn, ListBorrowerChanges, VoidBorrowerChange } from './loan-borrower-changes.js';
+export type { LoanBorrowerPeriodView } from '../domains/financing/index.js';
+export {
   AllocationNotLastError,
   AllocationRefusedError,
   LoanAllocationSetNotFoundError,

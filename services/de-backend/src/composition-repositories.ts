@@ -13,6 +13,7 @@ import {
   PostgresImportRepository,
   PostgresLandBuildingAllocationRepository,
   PostgresLoanAllocationRepository,
+  PostgresLoanBorrowerPeriodRepository,
   PostgresLoanDebtRepository,
   PostgresLoanTermsRepository,
   PostgresOwnerAllocationSource,
@@ -76,6 +77,7 @@ export interface BackendRepositories {
   readonly loanTerms: PostgresLoanTermsRepository;
   readonly loanDebt: PostgresLoanDebtRepository;
   readonly loanAllocations: PostgresLoanAllocationRepository;
+  readonly loanBorrowerPeriods: PostgresLoanBorrowerPeriodRepository;
   readonly transactions: PostgresTransactionRepository;
   readonly unconfirmedTransactions: PostgresUnconfirmedTransactionRepository;
   readonly corrections: PostgresCorrectionRepository;
@@ -129,6 +131,7 @@ export function createRepositories(db: Kysely<Database>, overrides: Partial<Back
     loanTerms: new PostgresLoanTermsRepository(db),
     loanDebt: new PostgresLoanDebtRepository(db),
     loanAllocations: new PostgresLoanAllocationRepository(db),
+    loanBorrowerPeriods: new PostgresLoanBorrowerPeriodRepository(db),
     transactions: new PostgresTransactionRepository(db),
     unconfirmedTransactions: new PostgresUnconfirmedTransactionRepository(db),
     corrections: new PostgresCorrectionRepository(db),
