@@ -173,6 +173,8 @@ export type {
   YearPaymentsOutcome,
 } from './debt.js';
 export { planClose } from './close.js';
+export { refused, versionRefused } from './loan-refusals.js';
+export type { LoanRefusal, LoanRefused, LoanResult } from './loan-refusals.js';
 export type { CloseLoanOutcome, ClosePlan, CloseRequest, SplitAfterClosing } from './close.js';
 export { INSTALMENT_STATUSES, instalmentsInYear } from './instalments.js';
 export type { AmbiguousInstalment, InstalmentStatus, Instalments } from './instalments.js';

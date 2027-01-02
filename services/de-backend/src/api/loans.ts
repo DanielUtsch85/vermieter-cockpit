@@ -13,12 +13,16 @@ import {
   type GetLoanReviews,
   type ListLoans,
   type Loan,
+  type LoanChange,
   type LoanChanges,
+  type LoanRefusal,
   type VoidLoan,
 } from '../application/index.js';
 import { Money, zod3 } from '../shared/index.js';
 import { principalOf } from './access-middleware.js';
 import { businessDate, definedOnly, optionalText } from './acquisitions.js';
+import { loanRefusalAnswer } from './error-answers/loans.js';
+import { sendAnswer } from './errors.js';
 import { proposalQuery, toProposalDto, toReviewDto } from './loan-reviews.js';
 import { readRouteInput } from './route-input.js';
 import { jsonBody, money, PAGING, RESOURCE_ID, sendValidationError } from './validation.js';
@@ -161,9 +165,10 @@ export function loanRoutes(commands: LoanCommands): Router {
         notes: fields.notes ?? null,
         ...input.idempotency,
       })
-      .then(({ loan, replayed }) => {
-        if (replayed) res.setHeader('Idempotent-Replayed', 'true');
-        sendLoan(res.status(201), loan);
+      .then((result) => {
+        if (!result.ok) return sendRefusal(res, result.refusal);
+        if (result.value.replayed) res.setHeader('Idempotent-Replayed', 'true');
+        sendLoan(res.status(201), result.value.loan);
       })
       .catch(next);
   });
@@ -187,7 +192,9 @@ export function loanRoutes(commands: LoanCommands): Router {
     // commands' answers keep §41.1's DTO. The reviews are derived in a snapshot of their own, after the Loan.
     commands
       .get({ principal, loanId })
-      .then(async (loan) => {
+      .then(async (result) => {
+        if (!result.ok) return sendRefusal(res, result.refusal);
+        const loan = result.value;
         const reviews = await commands.reviews({ principal, loanId });
         res.setHeader('ETag', `"${loan.version}"`);
         res.json({ ...toDto(loan), reviews: reviews.map(toReviewDto) });
@@ -225,7 +232,7 @@ export function loanRoutes(commands: LoanCommands): Router {
     });
     commands
       .amend({ principal: principalOf(res), loanId: input.id, changes, ...input.expected })
-      .then(({ loan }) => sendLoan(res, loan))
+      .then((result) => sendChange(res, result))
       .catch(next);
   });
 
@@ -234,7 +241,7 @@ export function loanRoutes(commands: LoanCommands): Router {
     if (input === undefined) return;
     commands
       .void({ principal: principalOf(res), loanId: input.id, reason: input.bodyData.reason, ...input.expected })
-      .then(({ loan }) => sendLoan(res, loan))
+      .then((result) => sendChange(res, result))
       .catch(next);
   });
 
@@ -256,11 +263,22 @@ export function loanRoutes(commands: LoanCommands): Router {
         closingNote: fields.closingNote ?? null,
         ...input.expected,
       })
-      .then(({ loan }) => sendLoan(res, loan))
+      .then((result) => sendChange(res, result))
       .catch(next);
   });
 
   return router;
+}
+
+/** A refusal of a Loan command or read, answered from its table (VC-X-142). */
+function sendRefusal(res: Response, refusal: LoanRefusal): void {
+  sendAnswer(res, loanRefusalAnswer(refusal));
+}
+
+/** The Loan amend, void or close wrote (or left unchanged), or the refusal. */
+function sendChange(res: Response, result: LoanChange): void {
+  if (!result.ok) return sendRefusal(res, result.refusal);
+  sendLoan(res, result.value.loan);
 }
 
 /** A single Loan with its version as `ETag` for the next `If-Match` (api-design.md §16.1). */

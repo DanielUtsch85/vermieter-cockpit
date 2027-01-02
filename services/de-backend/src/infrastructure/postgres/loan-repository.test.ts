@@ -123,14 +123,29 @@ describe.skipIf(databaseUrl === undefined)('PostgresLoanRepository', () => {
     const [bank, anna] = [await party('Bank'), await party('Anna')];
     const foreign = await party('Fremd', OTHER_REALM);
     const unknown = '0a000000-0000-4000-8000-0000000000ff';
-    expect(await loans.create(newLoan(foreign, [unknown]), actor)).toEqual({ kind: 'PARTY_NOT_FOUND', partyId: foreign });
-    expect(await loans.create(newLoan(bank, [anna, unknown, foreign]), actor)).toEqual({ kind: 'PARTY_NOT_FOUND', partyId: unknown });
-    expect(await loans.create(newLoan(bank, [anna], { acquisitionId: unknown }), actor)).toEqual({ kind: 'ACQUISITION_NOT_FOUND', acquisitionId: unknown });
+    expect(await loans.create(newLoan(foreign, [unknown]), actor)).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'PARTY_NOT_FOUND', details: { partyId: foreign } },
+    });
+    expect(await loans.create(newLoan(bank, [anna, unknown, foreign]), actor)).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'PARTY_NOT_FOUND', details: { partyId: unknown } },
+    });
+    expect(await loans.create(newLoan(bank, [anna], { acquisitionId: unknown }), actor)).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'ACQUISITION_NOT_FOUND', details: { acquisitionId: unknown } },
+    });
     const [gone, alsoGone] = [await party('Inaktiv'), await party('Auch inaktiv')];
     await deactivate(gone);
     await deactivate(alsoGone);
-    expect(await loans.create(newLoan(bank, [anna, alsoGone], { lenderPartyId: gone }), actor)).toEqual({ kind: 'PARTY_INACTIVE', partyId: gone });
-    expect(await loans.create(newLoan(bank, [anna, alsoGone]), actor)).toEqual({ kind: 'PARTY_INACTIVE', partyId: alsoGone });
+    expect(await loans.create(newLoan(bank, [anna, alsoGone], { lenderPartyId: gone }), actor)).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'PARTY_INACTIVE', details: { partyId: gone } },
+    });
+    expect(await loans.create(newLoan(bank, [anna, alsoGone]), actor)).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'PARTY_INACTIVE', details: { partyId: alsoGone } },
+    });
     // Nothing was written by the refusals.
     expect((await pool.query(`SELECT count(*)::int AS n FROM loan WHERE lender_party_id = $1`, [bank])).rows[0].n).toBe(0);
   });
@@ -153,8 +168,8 @@ describe.skipIf(databaseUrl === undefined)('PostgresLoanRepository', () => {
     expect((await created(newLoan(bank, [anna], { acquisitionId: acquisition }))).acquisitionId).toBe(acquisition);
     const other = await party('Bank B', OTHER_REALM);
     expect(await loans.create(newLoan(other, [await party('B', OTHER_REALM)], { mreRealmId: OTHER_REALM, acquisitionId: acquisition }), actor)).toEqual({
-      kind: 'ACQUISITION_NOT_FOUND',
-      acquisitionId: acquisition,
+      kind: 'REFUSED',
+      refusal: { reason: 'ACQUISITION_NOT_FOUND', details: { acquisitionId: acquisition } },
     });
   });
 
@@ -166,12 +181,15 @@ describe.skipIf(databaseUrl === undefined)('PostgresLoanRepository', () => {
     if (first.kind !== 'CREATED') throw new Error(first.kind);
     expect(await loans.create(loan, actor, key)).toEqual({ kind: 'REPLAYED', loan: first.loan });
     const other = newLoan(bank, [anna], { contractNumber: 'X' });
-    expect(await loans.create(other, actor, { key: key.key, fingerprint: createFingerprint(other) })).toEqual({ kind: 'IDEMPOTENCY_CONFLICT' });
+    expect(await loans.create(other, actor, { key: key.key, fingerprint: createFingerprint(other) })).toEqual({
+      kind: 'REFUSED',
+      refusal: { reason: 'IDEMPOTENCY_CONFLICT', details: {} },
+    });
     const gone = await party('Inaktiv');
     await deactivate(gone);
     const refused = newLoan(bank, [gone]);
     const refusedKey = { key: `refused-${bank}`, fingerprint: createFingerprint(refused) };
-    expect(await loans.create(refused, actor, refusedKey)).toEqual({ kind: 'PARTY_INACTIVE', partyId: gone });
+    expect(await loans.create(refused, actor, refusedKey)).toEqual({ kind: 'REFUSED', refusal: { reason: 'PARTY_INACTIVE', details: { partyId: gone } } });
     expect((await loans.create(newLoan(bank, [anna]), actor, { key: refusedKey.key, fingerprint: createFingerprint(newLoan(bank, [anna])) })).kind).toBe(
       'CREATED',
     );
@@ -222,29 +240,43 @@ describe.skipIf(databaseUrl === undefined)('PostgresLoanRepository', () => {
       const loan = await created(newLoan(bank, [anna]));
       expect(await loans.amend(loan.id, REALM, { contractNumber: 'D-4711' }, actor, [7])).toEqual({ kind: 'AMENDED', loan, changed: false });
       expect(await loans.amend(loan.id, REALM, { contractNumber: 'D-4712' }, actor, [7])).toEqual({
-        kind: 'VERSION_CONFLICT',
-        expectedVersions: [7],
-        currentVersion: 1,
+        kind: 'REFUSED',
+        refusal: { reason: 'VERSION_CONFLICT', details: { expectedVersions: [7], currentVersion: 1 } },
       });
     });
 
     it('order: 404, then LOAN_NOT_ACTIVE (a no-op too), then the merged rules, then newly named Parties', async () => {
       const [bank, anna] = [await party('Bank'), await party('Anna')];
       const unknown = '0a000000-0000-4000-8000-0000000000ee';
-      expect(await loans.amend(unknown, REALM, { notes: 'x' }, actor)).toEqual({ kind: 'NOT_FOUND' });
+      expect(await loans.amend(unknown, REALM, { notes: 'x' }, actor)).toEqual({
+        kind: 'REFUSED',
+        refusal: { reason: 'LOAN_NOT_FOUND', details: { loanId: unknown } },
+      });
       const voided = await created(newLoan(bank, [anna]));
       await loans.void(voided.id, REALM, 'x', new Date(), actor);
-      expect(await loans.amend(voided.id, REALM, { contractNumber: 'D-4711' }, actor)).toEqual({ kind: 'LOAN_NOT_ACTIVE', status: 'VOID' });
-      expect(await loans.amend(voided.id, REALM, { lenderPartyId: unknown }, actor)).toEqual({ kind: 'LOAN_NOT_ACTIVE', status: 'VOID' });
+      expect(await loans.amend(voided.id, REALM, { contractNumber: 'D-4711' }, actor)).toEqual({
+        kind: 'REFUSED',
+        refusal: { reason: 'LOAN_NOT_ACTIVE', details: { loanId: voided.id, status: 'VOID' } },
+      });
+      expect(await loans.amend(voided.id, REALM, { lenderPartyId: unknown }, actor)).toEqual({
+        kind: 'REFUSED',
+        refusal: { reason: 'LOAN_NOT_ACTIVE', details: { loanId: voided.id, status: 'VOID' } },
+      });
       const loan = await created(newLoan(bank, [anna]));
       expect(await loans.amend(loan.id, REALM, { lenderPartyId: anna }, actor)).toEqual({
-        kind: 'INVALID',
-        errors: [{ field: 'borrowerPartyIds.0', code: 'LENDER_IS_BORROWER' }],
+        kind: 'REFUSED',
+        refusal: { reason: 'LOAN_FIELDS_INVALID', details: { fields: [{ field: 'borrowerPartyIds.0', code: 'LENDER_IS_BORROWER' }] } },
       });
-      expect(await loans.amend(loan.id, REALM, { borrowerPartyIds: [anna, unknown] }, actor)).toEqual({ kind: 'PARTY_NOT_FOUND', partyId: unknown });
+      expect(await loans.amend(loan.id, REALM, { borrowerPartyIds: [anna, unknown] }, actor)).toEqual({
+        kind: 'REFUSED',
+        refusal: { reason: 'PARTY_NOT_FOUND', details: { partyId: unknown } },
+      });
       const gone = await party('Inaktiv');
       await deactivate(gone);
-      expect(await loans.amend(loan.id, REALM, { lenderPartyId: gone }, actor)).toEqual({ kind: 'PARTY_INACTIVE', partyId: gone });
+      expect(await loans.amend(loan.id, REALM, { lenderPartyId: gone }, actor)).toEqual({
+        kind: 'REFUSED',
+        refusal: { reason: 'PARTY_INACTIVE', details: { partyId: gone } },
+      });
     });
 
     it('a borrower who stays may have turned inactive; a swap of lender and borrower passes', async () => {
@@ -267,7 +299,10 @@ describe.skipIf(databaseUrl === undefined)('PostgresLoanRepository', () => {
       const [bank, anna] = [await party('Bank'), await party('Anna')];
       const loan = await created(newLoan(bank, [anna]));
       const at = new Date('2026-10-01T08:00:00Z');
-      expect(await loans.void(loan.id, REALM, 'Doppelt', at, actor, [2])).toEqual({ kind: 'VERSION_CONFLICT', expectedVersions: [2], currentVersion: 1 });
+      expect(await loans.void(loan.id, REALM, 'Doppelt', at, actor, [2])).toEqual({
+        kind: 'REFUSED',
+        refusal: { reason: 'VERSION_CONFLICT', details: { expectedVersions: [2], currentVersion: 1 } },
+      });
       const voided = await loans.void(loan.id, REALM, 'Doppelt', at, actor, [1]);
       expect(voided).toMatchObject({ kind: 'VOIDED', changed: true, loan: { status: 'VOID', voidReason: 'Doppelt', voidedAt: at, version: 2 } });
       expect(await loans.void(loan.id, REALM, 'anders', new Date(), actor, [9])).toMatchObject({
@@ -282,8 +317,14 @@ describe.skipIf(databaseUrl === undefined)('PostgresLoanRepository', () => {
         `UPDATE loan SET status = 'CLOSED', closing_date = coalesce(disbursement_date, start_date), closing_reason = 'OTHER', closing_note = 'x', version = version + 1 WHERE id = $1`,
         [closed.id],
       );
-      expect(await loans.void(closed.id, REALM, 'x', new Date(), actor)).toEqual({ kind: 'LOAN_CLOSED' });
-      expect(await loans.void(loan.id, OTHER_REALM, 'x', new Date(), actor)).toEqual({ kind: 'NOT_FOUND' });
+      expect(await loans.void(closed.id, REALM, 'x', new Date(), actor)).toEqual({
+        kind: 'REFUSED',
+        refusal: { reason: 'LOAN_CLOSED', details: { loanId: closed.id } },
+      });
+      expect(await loans.void(loan.id, OTHER_REALM, 'x', new Date(), actor)).toEqual({
+        kind: 'REFUSED',
+        refusal: { reason: 'LOAN_NOT_FOUND', details: { loanId: loan.id } },
+      });
     });
   });
 
@@ -308,7 +349,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresLoanRepository', () => {
             ) >= 1,
         );
         await holder.query('COMMIT');
-        expect(await creating).toEqual({ kind: 'PARTY_INACTIVE', partyId: anna });
+        expect(await creating).toEqual({ kind: 'REFUSED', refusal: { reason: 'PARTY_INACTIVE', details: { partyId: anna } } });
       } finally {
         holder.release();
       }
@@ -370,7 +411,7 @@ describe.skipIf(databaseUrl === undefined)('PostgresLoanRepository', () => {
             ) >= 1,
         );
         await holder.query('COMMIT');
-        expect(await amending).toEqual({ kind: 'LOAN_NOT_ACTIVE', status: 'VOID' });
+        expect(await amending).toEqual({ kind: 'REFUSED', refusal: { reason: 'LOAN_NOT_ACTIVE', details: { loanId: loan.id, status: 'VOID' } } });
       } finally {
         holder.release();
       }

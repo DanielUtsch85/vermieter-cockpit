@@ -1,5 +1,6 @@
-import type { AuditActor, BusinessDate, Money, VersionConflict } from '../../shared/index.js';
+import type { AuditActor, BusinessDate, Money } from '../../shared/index.js';
 import type { CloseLoanOutcome, CloseRequest } from './close.js';
+import { refused, type LoanRefused } from './loan-refusals.js';
 
 /**
  * Loan (data-model.md §21, api-design.md §41.1, backlog VC-3-01): one canonical financing contract (phase-3-plan
@@ -112,13 +113,12 @@ export type AmendPlan =
     }
   /** Every given value equals the current one: a 200 no-op, answered whatever the version (§16.1). */
   | { readonly kind: 'UNCHANGED' }
-  /** `VOID` or `CLOSED`: no amend at all, a no-op included (→ 409 LOAN_NOT_ACTIVE, review on #59). */
-  | { readonly kind: 'LOAN_NOT_ACTIVE'; readonly status: LoanStatus }
-  | { readonly kind: 'INVALID'; readonly errors: readonly LoanFieldError[] };
+  /** `LOAN_NOT_ACTIVE` (`VOID` or `CLOSED`: no amend at all, a no-op included; review on #59) or `LOAN_FIELDS_INVALID`. */
+  | LoanRefused;
 
 /** The status before anything else; then the merged rules; then the no-op. Parties and the version are the caller's. */
 export function planAmend(current: Loan, changes: LoanChanges): AmendPlan {
-  if (current.status !== 'ACTIVE') return { kind: 'LOAN_NOT_ACTIVE', status: current.status };
+  if (current.status !== 'ACTIVE') return refused({ reason: 'LOAN_NOT_ACTIVE', details: { loanId: current.id, status: current.status } });
   const values: LoanAmendable = {
     lenderPartyId: changes.lenderPartyId ?? current.lenderPartyId,
     borrowerPartyIds: changes.borrowerPartyIds ?? current.borrowerPartyIds,
@@ -128,7 +128,7 @@ export function planAmend(current: Loan, changes: LoanChanges): AmendPlan {
     notes: changes.notes === undefined ? current.notes : changes.notes,
   };
   const errors = fieldErrors({ ...current, ...values });
-  if (errors.length > 0) return { kind: 'INVALID', errors };
+  if (errors.length > 0) return refused({ reason: 'LOAN_FIELDS_INVALID', details: { fields: errors } });
   const changed = AMENDABLE_FIELDS.filter((field) => !same(values[field], current[field]));
   if (changed.length === 0) return { kind: 'UNCHANGED' };
   const before = new Set([current.lenderPartyId, ...current.borrowerPartyIds]);
@@ -140,43 +140,28 @@ export type VoidPlan =
   | { readonly kind: 'VOID'; readonly next: Loan }
   /** Already void: a 200 no-op whatever the reason or version; the first reason and time stay. */
   | { readonly kind: 'UNCHANGED' }
-  /** Closed is final (→ 409 LOAN_CLOSED). */
-  | { readonly kind: 'LOAN_CLOSED' }
-  /** Splits reference the Loan, reversals included (→ 409 LOAN_HAS_SPLITS; from VC-3-05). */
-  | { readonly kind: 'LOAN_HAS_SPLITS'; readonly transactionIds: readonly string[] }
-  /** `CLOSED` Loans name it as their refinancing (→ 409 LOAN_REFINANCES; §41.7, review on #71). */
-  | { readonly kind: 'LOAN_REFINANCES'; readonly loanIds: readonly string[] };
+  /** `LOAN_CLOSED` (closed is final), `LOAN_HAS_SPLITS` (reversals included; from VC-3-05) or `LOAN_REFINANCES` (§41.7, review on #71). */
+  | LoanRefused;
 
 /** `refinancedLoanIds`: the `CLOSED` Loans naming this one as `refinancedByLoanId`. */
 export function planVoid(current: Loan, reason: string, at: Date, splitTransactionIds: readonly string[], refinancedLoanIds: readonly string[] = []): VoidPlan {
   if (current.status === 'VOID') return { kind: 'UNCHANGED' };
-  if (current.status === 'CLOSED') return { kind: 'LOAN_CLOSED' };
-  if (splitTransactionIds.length > 0) return { kind: 'LOAN_HAS_SPLITS', transactionIds: [...new Set(splitTransactionIds)].sort() };
-  if (refinancedLoanIds.length > 0) return { kind: 'LOAN_REFINANCES', loanIds: [...new Set(refinancedLoanIds)].sort() };
+  const loanId = current.id;
+  if (current.status === 'CLOSED') return refused({ reason: 'LOAN_CLOSED', details: { loanId } });
+  if (splitTransactionIds.length > 0)
+    return refused({ reason: 'LOAN_HAS_SPLITS', details: { loanId, transactionIds: [...new Set(splitTransactionIds)].sort() } });
+  if (refinancedLoanIds.length > 0) return refused({ reason: 'LOAN_REFINANCES', details: { loanId, loanIds: [...new Set(refinancedLoanIds)].sort() } });
   return { kind: 'VOID', next: { ...current, status: 'VOID', voidedAt: at, voidReason: reason, version: current.version + 1 } };
 }
 
-export type CreateLoanOutcome =
-  | { readonly kind: 'CREATED'; readonly loan: Loan }
-  | { readonly kind: 'REPLAYED'; readonly loan: Loan }
-  | { readonly kind: 'IDEMPOTENCY_CONFLICT' }
-  | { readonly kind: 'PARTY_NOT_FOUND'; readonly partyId: string }
-  | { readonly kind: 'ACQUISITION_NOT_FOUND'; readonly acquisitionId: string }
-  | { readonly kind: 'PARTY_INACTIVE'; readonly partyId: string };
+/** Refusals: `IDEMPOTENCY_CONFLICT`, `PARTY_NOT_FOUND`, `ACQUISITION_NOT_FOUND`, `PARTY_INACTIVE`. */
+export type CreateLoanOutcome = { readonly kind: 'CREATED'; readonly loan: Loan } | { readonly kind: 'REPLAYED'; readonly loan: Loan } | LoanRefused;
 
-export type AmendLoanOutcome =
-  | { readonly kind: 'AMENDED'; readonly loan: Loan; readonly changed: boolean }
-  | { readonly kind: 'NOT_FOUND' }
-  | { readonly kind: 'PARTY_NOT_FOUND'; readonly partyId: string }
-  | { readonly kind: 'PARTY_INACTIVE'; readonly partyId: string }
-  | Exclude<AmendPlan, { kind: 'AMEND' | 'UNCHANGED' }>
-  | VersionConflict;
+/** Refusals: `LOAN_NOT_FOUND`, the plan's, `PARTY_NOT_FOUND`, `PARTY_INACTIVE`, `VERSION_CONFLICT`. */
+export type AmendLoanOutcome = { readonly kind: 'AMENDED'; readonly loan: Loan; readonly changed: boolean } | LoanRefused;
 
-export type VoidLoanOutcome =
-  | { readonly kind: 'VOIDED'; readonly loan: Loan; readonly changed: boolean }
-  | { readonly kind: 'NOT_FOUND' }
-  | Exclude<VoidPlan, { kind: 'VOID' | 'UNCHANGED' }>
-  | VersionConflict;
+/** Refusals: `LOAN_NOT_FOUND`, the plan's, `VERSION_CONFLICT`. */
+export type VoidLoanOutcome = { readonly kind: 'VOIDED'; readonly loan: Loan; readonly changed: boolean } | LoanRefused;
 
 export interface LoanFilter {
   readonly status?: LoanStatus;
