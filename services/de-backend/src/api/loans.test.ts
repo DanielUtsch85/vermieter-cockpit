@@ -1,28 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  AcquisitionNotFoundError,
-  ClosingBeforeDebtError,
-  IdempotencyKeyConflictError,
-  LoanClosedError,
-  LoanFieldsInvalidError,
-  LoanHasSplitsError,
-  LoanNotActiveError,
-  LoanNotFoundError,
-  LoanRefinancesError,
-  OwnerInactiveError,
-  PartyNotFoundError,
-  RefinancingLoanNotActiveError,
-  RefinancingLoanNotFoundError,
-  RemainingDebtNotZeroError,
-  SplitsAfterClosingError,
-  VersionConflictError,
-  type CreateLoanInput,
-  type Loan,
-  type LoanChanges,
-  type PrincipalVerifier,
-} from '../application/index.js';
+import { type CreateLoanInput, type Loan, type LoanChanges, type LoanRefusal, type PrincipalVerifier } from '../application/index.js';
 import { Money, type BusinessDate } from '../shared/index.js';
 import { createApp } from './app.js';
 import { commandsWith, type CommandOverrides } from './app.test-support.js';
@@ -76,6 +55,9 @@ const headers = { authorization: 'Bearer a.b.c', organizationid: REALM, 'content
 const call = (base: string, method: string, path: string, body?: unknown, extra: Record<string, string> = {}) =>
   fetch(`${base}/api/v1${path}`, { method, headers: { ...headers, ...extra }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 const errorOf = async (res: Response) => ((await res.json()) as { error: { code: string; details?: unknown } }).error;
+/** A command stub that refuses (VC-X-142: a refusal is a value, not a thrown class). */
+const refuse = (refusal: LoanRefusal) => async () => ({ ok: false, refusal }) as const;
+const ok = <T>(value: T) => ({ ok: true, value }) as const;
 const body = {
   lenderPartyId: BANK,
   borrowerPartyIds: [ANNA.toUpperCase(), BEN],
@@ -92,7 +74,7 @@ describe('POST /api/v1/loans', () => {
       loans: {
         create: async (input) => {
           seen.push(input);
-          const answer = { loan, replayed };
+          const answer = ok({ loan, replayed });
           replayed = true;
           return answer;
         },
@@ -167,13 +149,13 @@ describe('POST /api/v1/loans', () => {
       await fieldsOf(bad);
   });
 
-  it.each([
-    [new PartyNotFoundError(ANNA), 404, 'NOT_FOUND', { partyId: ANNA }],
-    [new AcquisitionNotFoundError(ID), 404, 'NOT_FOUND', { acquisitionId: ID }],
-    [new OwnerInactiveError(BANK), 422, 'PARTY_INACTIVE', { partyId: BANK }],
-    [new IdempotencyKeyConflictError('x'), 409, 'CONFLICT', undefined],
-  ])('%s → %i %s', async (error, status, code, details) => {
-    const base = await start({ loans: { create: async () => Promise.reject(error) } });
+  it.each<[LoanRefusal, number, string, unknown]>([
+    [{ reason: 'PARTY_NOT_FOUND', details: { partyId: ANNA } }, 404, 'NOT_FOUND', { partyId: ANNA }],
+    [{ reason: 'ACQUISITION_NOT_FOUND', details: { acquisitionId: ID } }, 404, 'NOT_FOUND', { acquisitionId: ID }],
+    [{ reason: 'PARTY_INACTIVE', details: { partyId: BANK } }, 422, 'PARTY_INACTIVE', { partyId: BANK }],
+    [{ reason: 'IDEMPOTENCY_CONFLICT', details: {} }, 409, 'CONFLICT', undefined],
+  ])('%j → %i %s', async (refusal, status, code, details) => {
+    const base = await start({ loans: { create: refuse(refusal) } });
     const res = await call(base, 'POST', '/loans', body);
     expect(res.status).toBe(status);
     expect(await errorOf(res)).toMatchObject({ code, ...(details === undefined ? {} : { details }) });
@@ -187,7 +169,7 @@ describe('POST /api/v1/loans/{id}/amend', () => {
       loans: {
         amend: async (input) => {
           seen.push(input);
-          return { loan, changed: true };
+          return ok({ loan, changed: true });
         },
       },
     });
@@ -198,7 +180,7 @@ describe('POST /api/v1/loans/{id}/amend', () => {
 
   it('400: fixed fields NOT_AMENDABLE, an empty body REQUIRED, unknown keys, and the merged rules from the domain', async () => {
     const base = await start({
-      loans: { amend: async () => Promise.reject(new LoanFieldsInvalidError([{ field: 'borrowerPartyIds.0', code: 'LENDER_IS_BORROWER' }])) },
+      loans: { amend: refuse({ reason: 'LOAN_FIELDS_INVALID', details: { fields: [{ field: 'borrowerPartyIds.0', code: 'LENDER_IS_BORROWER' }] } }) },
     });
     const fieldsOf = async (payload: unknown) => {
       const res = await call(base, 'POST', `/loans/${ID}/amend`, payload);
@@ -216,14 +198,19 @@ describe('POST /api/v1/loans/{id}/amend', () => {
     expect(await fieldsOf({ lenderPartyId: ANNA })).toEqual([{ field: 'borrowerPartyIds.0', code: 'LENDER_IS_BORROWER' }]);
   });
 
-  it.each([
-    [new LoanNotFoundError(ID), 404, 'NOT_FOUND', { loanId: ID }],
-    [new LoanNotActiveError(ID, 'VOID'), 409, 'CONFLICT', { reason: 'LOAN_NOT_ACTIVE', status: 'VOID' }],
-    [new PartyNotFoundError(BEN), 404, 'NOT_FOUND', { partyId: BEN }],
-    [new OwnerInactiveError(BEN), 422, 'PARTY_INACTIVE', { partyId: BEN }],
-    [new VersionConflictError([1], 2), 412, 'VERSION_CONFLICT', { expectedVersions: [1], currentVersion: 2 }],
-  ])('%s → %i %s', async (error, status, code, details) => {
-    const base = await start({ loans: { amend: async () => Promise.reject(error) } });
+  it.each<[LoanRefusal, number, string, unknown]>([
+    [{ reason: 'LOAN_NOT_FOUND', details: { loanId: ID } }, 404, 'NOT_FOUND', { loanId: ID }],
+    [{ reason: 'LOAN_NOT_ACTIVE', details: { loanId: ID, status: 'VOID' } }, 409, 'CONFLICT', { reason: 'LOAN_NOT_ACTIVE', status: 'VOID' }],
+    [{ reason: 'PARTY_NOT_FOUND', details: { partyId: BEN } }, 404, 'NOT_FOUND', { partyId: BEN }],
+    [{ reason: 'PARTY_INACTIVE', details: { partyId: BEN } }, 422, 'PARTY_INACTIVE', { partyId: BEN }],
+    [
+      { reason: 'VERSION_CONFLICT', details: { expectedVersions: [1], currentVersion: 2 } },
+      412,
+      'VERSION_CONFLICT',
+      { expectedVersions: [1], currentVersion: 2 },
+    ],
+  ])('%j → %i %s', async (refusal, status, code, details) => {
+    const base = await start({ loans: { amend: refuse(refusal) } });
     const res = await call(base, 'POST', `/loans/${ID}/amend`, { notes: 'x' });
     expect(res.status).toBe(status);
     expect(await errorOf(res)).toMatchObject({ code, details });
@@ -233,7 +220,7 @@ describe('POST /api/v1/loans/{id}/amend', () => {
 describe('POST /api/v1/loans/{id}/void', () => {
   it('200 with the Loan; the reason is required', async () => {
     const base = await start({
-      loans: { void: async ({ reason }) => ({ loan: { ...loan, status: 'VOID', voidReason: reason, version: 2 }, changed: true }) },
+      loans: { void: async ({ reason }) => ok({ loan: { ...loan, status: 'VOID', voidReason: reason, version: 2 }, changed: true }) },
     });
     const res = await call(base, 'POST', `/loans/${ID}/void`, { reason: ' Doppelt ' });
     expect(res.status).toBe(200);
@@ -249,7 +236,7 @@ describe('POST /api/v1/loans/{id}/void', () => {
       loans: {
         void: async (input) => {
           seen.push(input);
-          return { loan: { ...loan, status: 'VOID', voidReason: input.reason, version: 2 }, changed: true };
+          return ok({ loan: { ...loan, status: 'VOID', voidReason: input.reason, version: 2 }, changed: true });
         },
       },
     });
@@ -260,13 +247,13 @@ describe('POST /api/v1/loans/{id}/void', () => {
     expect(seen[1]).not.toHaveProperty('expectedVersions');
   });
 
-  it.each([
-    [new LoanNotFoundError(ID), 404, 'NOT_FOUND', { loanId: ID }],
-    [new LoanClosedError(ID), 409, 'CONFLICT', { reason: 'LOAN_CLOSED' }],
-    [new LoanHasSplitsError(ID, [BEN]), 409, 'CONFLICT', { reason: 'LOAN_HAS_SPLITS', transactionIds: [BEN] }],
-    [new VersionConflictError([1], 2), 412, 'VERSION_CONFLICT', { currentVersion: 2 }],
-  ])('%s → %i %s', async (error, status, code, details) => {
-    const base = await start({ loans: { void: async () => Promise.reject(error) } });
+  it.each<[LoanRefusal, number, string, unknown]>([
+    [{ reason: 'LOAN_NOT_FOUND', details: { loanId: ID } }, 404, 'NOT_FOUND', { loanId: ID }],
+    [{ reason: 'LOAN_CLOSED', details: { loanId: ID } }, 409, 'CONFLICT', { reason: 'LOAN_CLOSED' }],
+    [{ reason: 'LOAN_HAS_SPLITS', details: { loanId: ID, transactionIds: [BEN] } }, 409, 'CONFLICT', { reason: 'LOAN_HAS_SPLITS', transactionIds: [BEN] }],
+    [{ reason: 'VERSION_CONFLICT', details: { expectedVersions: [1], currentVersion: 2 } }, 412, 'VERSION_CONFLICT', { currentVersion: 2 }],
+  ])('%j → %i %s', async (refusal, status, code, details) => {
+    const base = await start({ loans: { void: refuse(refusal) } });
     const res = await call(base, 'POST', `/loans/${ID}/void`, { reason: 'x' });
     expect(res.status).toBe(status);
     expect(await errorOf(res)).toMatchObject({ code, details });
@@ -282,7 +269,7 @@ describe('POST /api/v1/loans/{id}/close (§41.7)', () => {
       loans: {
         close: async (input) => {
           seen.push(input);
-          return {
+          return ok({
             loan: {
               ...loan,
               status: 'CLOSED',
@@ -293,7 +280,7 @@ describe('POST /api/v1/loans/{id}/close (§41.7)', () => {
               version: 2,
             } as unknown as Loan,
             changed: true,
-          };
+          });
         },
       },
     });
@@ -334,25 +321,35 @@ describe('POST /api/v1/loans/{id}/close (§41.7)', () => {
     expect((await fields({ reason: 'REPAID' }))[0]).toMatchObject({ field: 'closingDate' });
   });
 
-  it.each([
-    [new LoanNotFoundError(ID), 404, 'NOT_FOUND', { loanId: ID }],
-    [new LoanNotActiveError(ID, 'CLOSED'), 409, 'CONFLICT', { reason: 'LOAN_NOT_ACTIVE', status: 'CLOSED' }],
-    [new ClosingBeforeDebtError('2027-01-01' as never), 422, 'CLOSING_BEFORE_DEBT', { debtFrom: '2027-01-01' }],
-    [new RefinancingLoanNotFoundError(BEN), 404, 'NOT_FOUND', { refinancedByLoanId: BEN }],
-    [new RefinancingLoanNotActiveError('VOID'), 422, 'REFINANCING_LOAN_NOT_ACTIVE', { status: 'VOID' }],
-    [new SplitsAfterClosingError([BANK]), 409, 'CONFLICT', { reason: 'SPLITS_AFTER_CLOSING', transactionIds: [BANK] }],
-    [new RemainingDebtNotZeroError(-1n), 409, 'CONFLICT', { reason: 'REMAINING_DEBT_NOT_ZERO', actual: { amount: '-0.01', currency: 'EUR' } }],
-    [new RemainingDebtNotZeroError(12_345n), 409, 'CONFLICT', { reason: 'REMAINING_DEBT_NOT_ZERO', actual: { amount: '123.45', currency: 'EUR' } }],
-    [new VersionConflictError([1], 2), 412, 'VERSION_CONFLICT', { currentVersion: 2 }],
-  ])('%s → %i %s', async (error, status, code, details) => {
-    const base = await start({ loans: { close: async () => Promise.reject(error) } });
+  it.each<[LoanRefusal, number, string, unknown]>([
+    [{ reason: 'LOAN_NOT_FOUND', details: { loanId: ID } }, 404, 'NOT_FOUND', { loanId: ID }],
+    [{ reason: 'LOAN_NOT_ACTIVE', details: { loanId: ID, status: 'CLOSED' } }, 409, 'CONFLICT', { reason: 'LOAN_NOT_ACTIVE', status: 'CLOSED' }],
+    [{ reason: 'CLOSING_BEFORE_DEBT', details: { debtFrom: '2027-01-01' as BusinessDate } }, 422, 'CLOSING_BEFORE_DEBT', { debtFrom: '2027-01-01' }],
+    [{ reason: 'REFINANCING_LOAN_NOT_FOUND', details: { refinancedByLoanId: BEN } }, 404, 'NOT_FOUND', { refinancedByLoanId: BEN }],
+    [{ reason: 'REFINANCING_LOAN_NOT_ACTIVE', details: { status: 'VOID' } }, 422, 'REFINANCING_LOAN_NOT_ACTIVE', { status: 'VOID' }],
+    [{ reason: 'SPLITS_AFTER_CLOSING', details: { transactionIds: [BANK] } }, 409, 'CONFLICT', { reason: 'SPLITS_AFTER_CLOSING', transactionIds: [BANK] }],
+    [
+      { reason: 'REMAINING_DEBT_NOT_ZERO', details: { actual: -1n } },
+      409,
+      'CONFLICT',
+      { reason: 'REMAINING_DEBT_NOT_ZERO', actual: { amount: '-0.01', currency: 'EUR' } },
+    ],
+    [
+      { reason: 'REMAINING_DEBT_NOT_ZERO', details: { actual: 12_345n } },
+      409,
+      'CONFLICT',
+      { reason: 'REMAINING_DEBT_NOT_ZERO', actual: { amount: '123.45', currency: 'EUR' } },
+    ],
+    [{ reason: 'VERSION_CONFLICT', details: { expectedVersions: [1], currentVersion: 2 } }, 412, 'VERSION_CONFLICT', { currentVersion: 2 }],
+  ])('%s → %i %s', async (refusal, status, code, details) => {
+    const base = await start({ loans: { close: refuse(refusal) } });
     const res = await call(base, 'POST', `/loans/${ID}/close`, body);
     expect(res.status).toBe(status);
     expect(await errorOf(res)).toMatchObject({ code, details });
   });
 
   it('void of a successor: 409 LOAN_REFINANCES', async () => {
-    const base = await start({ loans: { void: async () => Promise.reject(new LoanRefinancesError(ID, [BEN])) } });
+    const base = await start({ loans: { void: refuse({ reason: 'LOAN_REFINANCES', details: { loanId: ID, loanIds: [BEN] } }) } });
     const res = await call(base, 'POST', `/loans/${ID}/void`, { reason: 'x' });
     expect([res.status, await errorOf(res)]).toMatchObject([409, { code: 'CONFLICT', details: { reason: 'LOAN_REFINANCES', loanIds: [BEN] } }]);
   });
@@ -363,8 +360,8 @@ describe('reads', () => {
     const base = await start({
       loans: {
         get: async ({ loanId }) => {
-          if (loanId !== ID) throw new LoanNotFoundError(loanId);
-          return loan;
+          if (loanId !== ID) return { ok: false, refusal: { reason: 'LOAN_NOT_FOUND', details: { loanId } } };
+          return ok(loan);
         },
         // §58V amendment of 2026-12-22, rule 6 (VC-X-115): the single read carries the reviews, last.
         reviews: async () => [
@@ -385,7 +382,7 @@ describe('reads', () => {
   });
 
   it('VC-X-126 (§16.2 test 2): GET /loans/{id} (R1) answers If-None-Match (its tag, *) with 200, the body and the same ETag, also HEAD; no-store', async () => {
-    const base = await start({ loans: { get: async () => loan, reviews: async () => [] } });
+    const base = await start({ loans: { get: async () => ok(loan), reviews: async () => [] } });
     const { first, answers, expected } = await conditionalReadAnswers((method, extra) => call(base, method, `/loans/${ID}`, undefined, extra));
     expect(first.slice(1, 4)).toEqual([200, '"1"', 'no-store']);
     expect(answers).toEqual(expected);

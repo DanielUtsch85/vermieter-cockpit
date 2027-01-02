@@ -2,32 +2,23 @@ import {
   AllocationNotLastError,
   AllocationRefusedError,
   AsOfBeforeLettingEndError,
-  ClosingBeforeDebtError,
   LettingEndedReviewNotFoundError,
   LoanAllocationSetNotFoundError,
   LoanBalanceStatementNotFoundError,
-  LoanClosedError,
   LoanClosedOnError,
-  LoanFieldsInvalidError,
-  LoanHasSplitsError,
   LoanNotActiveError,
   LoanNotAllocatedError,
   LoanNotFoundError,
-  LoanRefinancesError,
   LoanTermsNotFoundError,
   NoScheduleError,
   PaymentNotProposableError,
   ProposalTransactionNotFoundError,
-  RefinancingLoanNotActiveError,
-  RefinancingLoanNotFoundError,
-  RemainingDebtNotZeroError,
-  SplitsAfterClosingError,
   StatementAfterClosingError,
   StatementBeforeDebtError,
   TermsNotLastError,
   TermsRefusedError,
 } from '../../application/index.js';
-import { eurCents, signedEurCents } from '../cents.js';
+import { eurCents } from '../cents.js';
 import { answer, on, validation } from './answer.js';
 
 /** The answers to the financing module's errors (part of the central table, `../error-answers.ts`). */
@@ -48,15 +39,11 @@ export const FINANCING_ANSWERS = [
             : { acquisitionId: r.acquisitionId };
     return answer(422, r.kind, 'The set cannot be appended.', details);
   }),
-  on(ClosingBeforeDebtError, (error) => answer(422, 'CLOSING_BEFORE_DEBT', 'The closing date is before the debt starts.', { debtFrom: error.debtFrom })),
   on(LoanAllocationSetNotFoundError, (error) => answer(404, 'NOT_FOUND', 'Allocation set not found.', { allocationSetId: error.allocationSetId })),
   on(LoanBalanceStatementNotFoundError, (error) => answer(404, 'NOT_FOUND', 'Balance statement not found.', { statementId: error.statementId })),
-  on(LoanClosedError, (error) => answer(409, 'CONFLICT', 'A closed Loan is final.', { reason: 'LOAN_CLOSED', loanId: error.loanId })),
   on(LoanClosedOnError, (error) =>
     answer(409, 'CONFLICT', `The Loan was closed on ${error.closingDate}.`, { reason: 'LOAN_CLOSED', closingDate: error.closingDate }),
   ),
-  on(LoanFieldsInvalidError, (error) => validation(error.errors)),
-  on(LoanHasSplitsError, (error) => answer(409, 'CONFLICT', 'Splits reference the Loan.', { reason: 'LOAN_HAS_SPLITS', transactionIds: error.transactionIds })),
   on(LoanNotActiveError, (error) => answer(409, 'CONFLICT', `The Loan is ${error.status}.`, { reason: 'LOAN_NOT_ACTIVE', status: error.status })),
   on(LoanNotAllocatedError, (error) => answer(409, 'CONFLICT', 'No allocation set covers the day.', { reason: 'LOAN_NOT_ALLOCATED', ...error.details })),
   on(LoanNotFoundError, (error) => answer(404, 'NOT_FOUND', 'Loan not found.', { loanId: error.loanId })),
@@ -66,9 +53,6 @@ export const FINANCING_ANSWERS = [
   ),
   // Rule 7: `asOf` is the day right after the proceeds were used, never before the end of letting.
   on(AsOfBeforeLettingEndError, () => validation([{ field: 'asOf', code: 'BEFORE_LETTING_END' }])),
-  on(LoanRefinancesError, (error) =>
-    answer(409, 'CONFLICT', 'A closed Loan names this one as its refinancing.', { reason: 'LOAN_REFINANCES', loanIds: error.loanIds }),
-  ),
   on(LoanTermsNotFoundError, (error) => answer(404, 'NOT_FOUND', 'Loan terms not found.', { termsId: error.termsId })),
   on(NoScheduleError, (error) => answer(409, 'CONFLICT', 'The Loan has no planned payment.', { reason: 'NO_SCHEDULE', endReason: error.endReason })),
   on(PaymentNotProposableError, (error) =>
@@ -79,17 +63,6 @@ export const FINANCING_ANSWERS = [
     }),
   ),
   on(ProposalTransactionNotFoundError, (error) => answer(404, 'NOT_FOUND', 'Transaction not found.', { transactionId: error.transactionId })),
-  on(RefinancingLoanNotActiveError, (error) => answer(422, 'REFINANCING_LOAN_NOT_ACTIVE', 'The refinancing Loan must be ACTIVE.', { status: error.status })),
-  on(RefinancingLoanNotFoundError, (error) => answer(404, 'NOT_FOUND', 'Refinancing Loan not found.', { refinancedByLoanId: error.refinancedByLoanId })),
-  on(RemainingDebtNotZeroError, (error) =>
-    answer(409, 'CONFLICT', 'The remaining debt on the closing date is not 0.', {
-      reason: 'REMAINING_DEBT_NOT_ZERO',
-      actual: signedEurCents(error.actual),
-    }),
-  ),
-  on(SplitsAfterClosingError, (error) =>
-    answer(409, 'CONFLICT', 'Splits name the Loan after the closing date.', { reason: 'SPLITS_AFTER_CLOSING', transactionIds: error.transactionIds }),
-  ),
   on(StatementAfterClosingError, (error) =>
     answer(422, 'STATEMENT_AFTER_CLOSING', 'The statement is after the Loan was closed.', { closingDate: error.closingDate }),
   ),

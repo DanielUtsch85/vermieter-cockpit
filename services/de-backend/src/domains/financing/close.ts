@@ -1,6 +1,7 @@
-import type { BusinessDate, VersionConflict } from '../../shared/index.js';
+import type { BusinessDate } from '../../shared/index.js';
 import { actualOn, type CountedSplit } from './debt.js';
-import { debtFrom, type ClosingReason, type Loan, type LoanStatus } from './loan.js';
+import { debtFrom, type ClosingReason, type Loan } from './loan.js';
+import { refused, type LoanRefused } from './loan-refusals.js';
 
 /**
  * Closing a Loan (api-design.md §41.7, backlog VC-3-07, phase-3-plan P3-D7): repaid, taken over by another Loan
@@ -28,13 +29,12 @@ export type ClosePlan =
   | { readonly kind: 'CLOSE'; readonly next: Loan; readonly settledAmount: bigint }
   /** Already `CLOSED` with exactly these values: a 200 no-op whatever the version. */
   | { readonly kind: 'UNCHANGED' }
-  | { readonly kind: 'LOAN_NOT_ACTIVE'; readonly status: LoanStatus }
-  | { readonly kind: 'CLOSING_BEFORE_DEBT'; readonly debtFrom: BusinessDate }
-  | { readonly kind: 'REFINANCING_LOAN_NOT_FOUND'; readonly refinancedByLoanId: string }
-  | { readonly kind: 'REFINANCING_LOAN_NOT_ACTIVE'; readonly status: LoanStatus }
-  | { readonly kind: 'SPLITS_AFTER_CLOSING'; readonly transactionIds: readonly string[] }
-  /** `actual`: signed cents, positive while debt is left, negative when more was paid. */
-  | { readonly kind: 'REMAINING_DEBT_NOT_ZERO'; readonly actual: bigint };
+  /**
+   * `LOAN_NOT_ACTIVE`, `CLOSING_BEFORE_DEBT`, `REFINANCING_LOAN_NOT_FOUND`, `REFINANCING_LOAN_NOT_ACTIVE`,
+   * `SPLITS_AFTER_CLOSING`, `REMAINING_DEBT_NOT_ZERO` (`actual`: signed cents, positive while debt is left, negative
+   * when more was paid).
+   */
+  | LoanRefused;
 
 const sameClose = (loan: Loan, request: CloseRequest) =>
   loan.closingDate === request.closingDate &&
@@ -55,21 +55,22 @@ export function planClose(
   counted: readonly CountedSplit[],
 ): ClosePlan {
   if (loan.status === 'CLOSED' && sameClose(loan, request)) return { kind: 'UNCHANGED' };
-  if (loan.status !== 'ACTIVE') return { kind: 'LOAN_NOT_ACTIVE', status: loan.status };
+  if (loan.status !== 'ACTIVE') return refused({ reason: 'LOAN_NOT_ACTIVE', details: { loanId: loan.id, status: loan.status } });
   const from = debtFrom(loan);
-  if (request.closingDate < from) return { kind: 'CLOSING_BEFORE_DEBT', debtFrom: from };
+  if (request.closingDate < from) return refused({ reason: 'CLOSING_BEFORE_DEBT', details: { debtFrom: from } });
   if (request.reason === 'REFINANCED') {
-    if (refinancing === undefined) return { kind: 'REFINANCING_LOAN_NOT_FOUND', refinancedByLoanId: request.refinancedByLoanId as string };
-    if (refinancing.status !== 'ACTIVE') return { kind: 'REFINANCING_LOAN_NOT_ACTIVE', status: refinancing.status };
+    if (refinancing === undefined)
+      return refused({ reason: 'REFINANCING_LOAN_NOT_FOUND', details: { refinancedByLoanId: request.refinancedByLoanId as string } });
+    if (refinancing.status !== 'ACTIVE') return refused({ reason: 'REFINANCING_LOAN_NOT_ACTIVE', details: { status: refinancing.status } });
   }
   if (splitsAfter.length > 0) {
     const ordered = [...splitsAfter].sort((x, y) =>
       x.bookingDate !== y.bookingDate ? (x.bookingDate < y.bookingDate ? -1 : 1) : x.transactionId < y.transactionId ? -1 : 1,
     );
-    return { kind: 'SPLITS_AFTER_CLOSING', transactionIds: [...new Set(ordered.map((s) => s.transactionId))] };
+    return refused({ reason: 'SPLITS_AFTER_CLOSING', details: { transactionIds: [...new Set(ordered.map((s) => s.transactionId))] } });
   }
   const settledAmount = actualOn(loan, counted, request.closingDate);
-  if (request.reason === 'REPAID' && settledAmount !== 0n) return { kind: 'REMAINING_DEBT_NOT_ZERO', actual: settledAmount };
+  if (request.reason === 'REPAID' && settledAmount !== 0n) return refused({ reason: 'REMAINING_DEBT_NOT_ZERO', details: { actual: settledAmount } });
   return {
     kind: 'CLOSE',
     settledAmount,
@@ -85,8 +86,5 @@ export function planClose(
   };
 }
 
-export type CloseLoanOutcome =
-  | { readonly kind: 'CLOSED'; readonly loan: Loan; readonly changed: boolean }
-  | { readonly kind: 'NOT_FOUND' }
-  | Exclude<ClosePlan, { kind: 'CLOSE' | 'UNCHANGED' }>
-  | VersionConflict;
+/** Refusals: `LOAN_NOT_FOUND`, the plan's, `VERSION_CONFLICT`. */
+export type CloseLoanOutcome = { readonly kind: 'CLOSED'; readonly loan: Loan; readonly changed: boolean } | LoanRefused;

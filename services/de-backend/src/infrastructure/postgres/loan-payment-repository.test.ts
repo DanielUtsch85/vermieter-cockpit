@@ -260,7 +260,10 @@ describe.skipIf(databaseUrl === undefined)('Loan payments (§41.5)', () => {
       const l = await loan();
       const id = await transaction();
       await replaced(id, payment(l.id));
-      expect(await loans.void(l.id, REALM, 'x', new Date(), actor)).toEqual({ kind: 'LOAN_HAS_SPLITS', transactionIds: [id] });
+      expect(await loans.void(l.id, REALM, 'x', new Date(), actor)).toEqual({
+        kind: 'REFUSED',
+        refusal: { reason: 'LOAN_HAS_SPLITS', details: { loanId: l.id, transactionIds: [id] } },
+      });
       const refused = await pool
         .query(`UPDATE loan SET status = 'VOID', voided_at = now(), void_reason = 'x', version = version + 1 WHERE id = $1`, [l.id])
         .then(() => 'accepted', reasonOf);
@@ -326,7 +329,7 @@ describe.skipIf(databaseUrl === undefined)('Loan payments (§41.5)', () => {
       expect((await queries.get(reversed.result.reversal.id, REALM))?.splits.map((s) => s.loanId)).toEqual([l.id, l.id]);
       expect(await counted(l.id)).toEqual({});
       // The reversal's splits count for the history: the Loan cannot be voided.
-      expect((await loans.void(l.id, REALM, 'x', new Date(), actor)).kind).toBe('LOAN_HAS_SPLITS');
+      expect(await loans.void(l.id, REALM, 'x', new Date(), actor)).toMatchObject({ kind: 'REFUSED', refusal: { reason: 'LOAN_HAS_SPLITS' } });
     });
   });
 
@@ -346,7 +349,7 @@ describe.skipIf(databaseUrl === undefined)('Loan payments (§41.5)', () => {
         const voiding = loans.void(l.id, REALM, 'x', new Date(), actor);
         await waitForLocks(pool);
         await holder.query('COMMIT');
-        expect(await voiding).toEqual({ kind: 'LOAN_HAS_SPLITS', transactionIds: [id] });
+        expect(await voiding).toEqual({ kind: 'REFUSED', refusal: { reason: 'LOAN_HAS_SPLITS', details: { loanId: l.id, transactionIds: [id] } } });
       } finally {
         holder.release();
       }
