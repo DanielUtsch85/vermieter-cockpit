@@ -25,6 +25,10 @@ import {
   ReleaseValuesDifferError,
   ShorterLifeEntryNotFoundError,
   EntrySheetNotApplicableError,
+  ItemIsAdditionError,
+  ItemNotLinkedError,
+  LaterItemClassificationNotFoundError,
+  NotALaterItemError,
   centsText,
 } from '../../application/index.js';
 import { answer, on, validation } from './answer.js';
@@ -174,6 +178,24 @@ export const DEPRECIATION_ANSWERS = [
       decisiveDate: error.decisiveDate,
       acquiredOn: error.acquiredOn,
     }),
+  ),
+  // §59H amendment of 2027-01-01 (VC-X-158, rule 2): the documented classification of a later item.
+  on(ItemNotLinkedError, (error) =>
+    answer(409, 'CONFLICT', 'The item is not linked to this active separate asset.', { reason: 'ITEM_NOT_LINKED', item: itemOf(error.item) }),
+  ),
+  on(NotALaterItemError, (error) =>
+    answer(409, 'CONFLICT', "The item's date is not in a later calendar year than acquiredOn.", {
+      reason: 'NOT_A_LATER_ITEM',
+      item: itemOf(error.item),
+      date: error.date,
+      acquiredOn: error.acquiredOn,
+    }),
+  ),
+  on(ItemIsAdditionError, (error) =>
+    answer(409, 'CONFLICT', 'The item is linked as ADDITION; §59H decides it.', { reason: 'ITEM_IS_ADDITION', item: itemOf(error.item) }),
+  ),
+  on(LaterItemClassificationNotFoundError, (error) =>
+    answer(404, 'NOT_FOUND', 'Later item classification not found.', { laterItemClassificationId: error.laterItemClassificationId }),
   ),
   // Recorded schedule versions (api-design §60 "Error answers", VC-8-04).
   on(RecordingNotEnabledError, () =>

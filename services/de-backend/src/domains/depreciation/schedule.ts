@@ -144,7 +144,16 @@ export function scheduleWorks(input: Omit<ScheduleInput, 'today' | 'from' | 'to'
 
   // §59B: the item components. The building takes every capitalised item not linked to an ACTIVE separate asset; a
   // separate asset its linked items.
-  const itemContext: ItemContext = { registry, asset, assetReasons, works, ownerships: input.ownerships, acquisitions: input.acquisitions };
+  const itemContext: ItemContext = {
+    registry,
+    asset,
+    assetReasons,
+    works,
+    ownerships: input.ownerships,
+    acquisitions: input.acquisitions,
+    // §59H amendment of 2027-01-01 (VC-X-158): only a separate asset's later items read them (rule 3).
+    laterItemClassifications: input.laterItemClassifications ?? [],
+  };
   const excluded = separate ? [] : capitalizedItems.filter((i) => isCapitalized(i) && links.some((l) => sameItem(l, i)));
   const itemWorks: ItemWork[] = deriveItemWorks(
     itemContext,

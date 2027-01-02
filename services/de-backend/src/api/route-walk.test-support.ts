@@ -20,6 +20,7 @@ export const PATH_VALUES: Readonly<Record<string, string>> = {
   classificationId: UUID,
   code: 'RENT_BASE',
   confirmationId: UUID,
+  laterItemClassificationId: UUID,
   costId: UUID,
   depositId: UUID,
   externalReferenceId: UUID,

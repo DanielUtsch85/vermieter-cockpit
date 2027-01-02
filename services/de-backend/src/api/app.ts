@@ -13,6 +13,7 @@ import { financialCategoryRoutes, type FinancialCategoryQueries } from './financ
 import { importRoutes, type ImportCommands } from './imports.js';
 import { costClassificationRoutes, type CostClassificationCommands } from './acquisition-cost-classifications.js';
 import { purchasePartConfirmationRoutes, type PurchasePartConfirmationCommands } from './purchase-part-confirmations.js';
+import { laterItemClassificationRoutes, type LaterItemClassificationCommands } from './later-item-classifications.js';
 import { useStatementRoutes, type UseStatementCommands } from './use-statements.js';
 import { constructionPeriodInterestRoutes, type ConstructionPeriodInterestCommands } from './construction-period-interest.js';
 import { landBuildingAllocationRoutes, type LandBuildingAllocationCommands } from './land-building-allocations.js';
@@ -74,6 +75,8 @@ export interface AppCommands {
   readonly costClassifications: CostClassificationCommands;
   /** The confirmation of an Acquisition's purchase parts (VC-X-147, §59J amendment of 2026-12-27). */
   readonly purchasePartConfirmations: PurchasePartConfirmationCommands;
+  /** The documented classification of a separate asset's later item (VC-X-158, §59H amendment of 2027-01-01). */
+  readonly laterItemClassifications: LaterItemClassificationCommands;
   /** §58ZA (VC-X-134): the use statements of a PropertyReference per tax year. */
   readonly useStatements: UseStatementCommands;
   /** Loans, including closing (VC-3-01, VC-3-07). */
@@ -198,6 +201,7 @@ export function createApp(deps: AppDependencies): Express {
   api.use(constructionPeriodInterestRoutes(deps.constructionPeriodInterest));
   api.use(rentalContractReferenceRoutes(deps.rentalContractReferences));
   api.use(depreciationAssetRoutes(deps.depreciationAssets));
+  api.use(laterItemClassificationRoutes(deps.laterItemClassifications));
   api.use(rentReconciliationRoutes(deps.rentReconciliations));
   api.use(loanTermsRoutes(deps.loanTerms));
   api.use(loanDebtRoutes(deps.loanDebt));

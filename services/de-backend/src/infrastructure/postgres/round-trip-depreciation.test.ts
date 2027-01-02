@@ -3,19 +3,21 @@ import type {
   AssetRead,
   DepreciationAsset,
   ItemLink,
+  LaterItemClassification,
   PurchaseMethod,
   ReleaseValue,
   ReleaseVerifier,
   ShorterUsefulLife,
 } from '../../domains/depreciation/index.js';
 import { databaseUrl } from './depreciation-asset.test-support.js';
-import { REALM, actor, day, eur, useSeparateAssetDatabase } from './depreciation-separate-asset.test-support.js';
-import { expectRoundTrip, type ColumnMap, type StoredRecord } from './round-trip.test-support.js';
+import { NOW, REALM, actor, day, eur, useSeparateAssetDatabase } from './depreciation-separate-asset.test-support.js';
+import { PostgresLaterItemClassificationRepository } from './later-item-classification-repository.js';
+import { byId, expectRoundTrip, type ColumnMap, type StoredRecord } from './round-trip.test-support.js';
 
 /**
  * VC-X-145, pre-go-live alternative, slice 6: the depreciation assets — `depreciation_asset`,
  * `depreciation_asset_useful_life`, `depreciation_asset_useful_life_release_value`, `depreciation_asset_purchase_method`
- * and `depreciation_asset_item` (Anweisung des Projektinhabers, 2026-12-26, C6 zu #629). The records are written through
+ * and `depreciation_asset_item`, and since VC-X-158 (migration 0101) `depreciation_later_item_classification` (Anweisung des Projektinhabers, 2026-12-26, C6 zu #629). The records are written through
  * the DepreciationAsset repository (a building with a late shorter useful life, its declared AfA and the values its
  * release confirmed, and a purchase's method entry; a separate asset with an item of each kind of source and an
  * ADDITION; a separate asset voided), so that every column holds a value in at least one of them; they are read back
@@ -476,6 +478,107 @@ describe.skipIf(databaseUrl === undefined)('VC-X-145 round trip, slice 6: deprec
         row(voided, voidedSplit, 'TRANSACTION_SPLIT', null, 'ACQUISITION_COST', 'VOID'),
       ],
       { created_at: 'the moment of the link, set by the database' },
+    );
+  });
+
+  it('depreciation_later_item_classification: every column written and read (VC-X-158; a withdrawn record with a reference, an ACTIVE one with a position)', async () => {
+    const repo = new PostgresLaterItemClassificationRepository(ctx.db, ctx.classifications.capitalizedSources, NOW);
+    const reason = 'Lieferung vor dem Erwerb, Rechnung danach (synthetisch)';
+    const first = await repo.record({
+      assetId: active.id,
+      mreRealmId: REALM,
+      actor,
+      item: { sourceType: 'TRANSACTION_SPLIT', sourceId: baseSplit, sourcePosition: null },
+      classification: 'ACQUISITION_COST',
+      reason,
+      sourceReferences: ['Rechnung 2027-04-28 (synthetisch)'],
+    });
+    if (first.kind !== 'CREATED') throw new Error(JSON.stringify(first));
+    const withdrawn = await repo.withdraw({
+      assetId: active.id,
+      laterItemClassificationId: first.record.id,
+      mreRealmId: REALM,
+      actor,
+      reason: 'anders (synthetisch)',
+    });
+    if (withdrawn.kind !== 'WITHDRAWN') throw new Error(JSON.stringify(withdrawn));
+    const second = await repo.record({
+      assetId: active.id,
+      mreRealmId: REALM,
+      actor,
+      item: { sourceType: 'WEG_ASSESSMENT_USE', sourceId: useSource, sourcePosition: 1 },
+      classification: 'ACQUISITION_COST',
+      reason,
+      sourceReferences: [],
+    });
+    if (second.kind !== 'CREATED') throw new Error(JSON.stringify(second));
+    const listed = defined(await repo.list(active.id, REALM), 'classifications');
+    const byIdOf = (id: string) =>
+      defined(
+        listed.find((r) => r.id === id),
+        id,
+      );
+    const map: ColumnMap<LaterItemClassification> = {
+      id: (r) => r.id,
+      mre_realm_id: (r) => r.mreRealmId,
+      asset_id: (r) => r.assetId,
+      property_reference_id: { notRead: "the asset's PropertyReference, a key of the composite foreign key and of the lock; read from the asset" },
+      source_type: (r) => r.item.sourceType,
+      source_id: (r) => r.item.sourceId,
+      source_position: (r) => r.item.sourcePosition,
+      classification: (r) => r.classification,
+      reason: (r) => r.reason,
+      source_references: (r) => r.sourceReferences,
+      fingerprint: (r) => r.fingerprint,
+      classified_at: (r) => r.classifiedAt,
+      classified_by: (r) => r.classifiedBy,
+      status: (r) => r.status,
+      withdrawn_at: (r) => r.withdrawnAt,
+      withdrawn_by: (r) => r.withdrawnBy,
+      withdraw_reason: (r) => r.withdrawReason,
+      version: (r) => r.version,
+    };
+    const common = {
+      mre_realm_id: REALM,
+      asset_id: active.id,
+      property_reference_id: active.propertyReferenceId,
+      classification: 'ACQUISITION_COST',
+      reason,
+      classified_by: actor.actorId,
+    };
+    await expectRoundTrip(
+      ctx.pool,
+      'depreciation_later_item_classification',
+      map,
+      [
+        byId(byIdOf(first.record.id), {
+          ...common,
+          source_type: 'TRANSACTION_SPLIT',
+          source_id: baseSplit,
+          source_position: null,
+          source_references: ['Rechnung 2027-04-28 (synthetisch)'],
+          status: 'WITHDRAWN',
+          withdrawn_by: actor.actorId,
+          withdraw_reason: 'anders (synthetisch)',
+        }),
+        byId(byIdOf(second.record.id), {
+          ...common,
+          source_type: 'WEG_ASSESSMENT_USE',
+          source_id: useSource,
+          source_position: 1,
+          source_references: [],
+          status: 'ACTIVE',
+          withdrawn_by: null,
+          withdraw_reason: null,
+        }),
+      ],
+      {
+        id: REPO_SET.id,
+        version: REPO_SET.version,
+        fingerprint: "computed by the repository from the link, the item's facts and the asset's acquiredOn",
+        classified_at: 'the moment of the INSERT, set by the database',
+        withdrawn_at: 'the moment of the withdrawal, set by the repository',
+      },
     );
   });
 });

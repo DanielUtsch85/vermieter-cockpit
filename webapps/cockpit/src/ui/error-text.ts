@@ -108,6 +108,10 @@ const FIELD_CODE_TEXTS: Readonly<Record<FieldErrorCode, string | null>> = {
   NOT_ALLOWED_WITH_TAX_CATEGORY: 'bei dieser Steuerkategorie nicht vorgesehen',
   TAX_CATEGORY_TREATMENT_MISMATCH: 'passt nicht zur Steuerkategorie',
   COMPLETION_YEAR_REQUIRED: 'ohne Jahr der Fertigstellung nicht zu bestätigen',
+  // §59H (api-design.md §59H amendment of 2027-01-01, rule 9; VC-X-158, Entscheidung des Projektinhabers, 2027-01-02,
+  // question 2): a link written as ADDITION in or before the asset's acquisition year. Verbatim, its full stop included.
+  ADDITION_IN_ACQUISITION_YEAR:
+    'Zugang im Erwerbsjahr oder davor: gehört zu den Anschaffungskosten des Wirtschaftsguts, nicht zu den nachträglichen Kosten; Einordnung prüfen.',
   // VC-X-170, area „WEG“ (§90A "VC-X-170" item 4): the instalments of a special assessment; the form's own sentences
   // (`weg-statement-labels.ts`) stay.
   INSTALMENTS_DO_NOT_SUM: 'die Raten ergeben zusammen nicht den Anteil der Wohnung',
@@ -118,9 +122,6 @@ const FIELD_CODE_TEXTS: Readonly<Record<FieldErrorCode, string | null>> = {
   RANGE_TOO_LONG: 'Zeitraum länger als 12 Monate',
   NOT_ALLOWED_FOR_CHANGE: 'bei dieser Art der Änderung nicht vorgesehen',
   NOT_ASCENDING: 'liegt nicht nach dem vorigen Eintrag',
-  // Codes the backend sends without a German text yet (VC-X-117): shown as `Code …`, as before. Only
-  // `ADDITION_IN_ACQUISITION_YEAR` is left: its text comes with VC-X-158 (Entscheidung des Projektinhabers, 2027-01-01).
-  ADDITION_IN_ACQUISITION_YEAR: null,
 };
 
 /** The names that are no input of the request: the whole body, the whole query, the empty name of `?=1` or `{"":1}`. */

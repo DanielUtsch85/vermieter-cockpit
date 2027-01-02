@@ -31,6 +31,7 @@ import type { Flag, ItemComponent, ScheduleAcquisition, ScheduleOwnership } from
 import type { Part, Work } from './purchase-work.js';
 import type { YearShare } from './year-parts.js';
 import type { PurchasePartScope } from './purchase-part.js';
+import type { LaterItemClassificationRead } from './later-item-classification.js';
 
 /**
  * An owner's part of a capitalised item (api-design.md §59B "Per owner", §58C): the owner's tenure on the item's date
@@ -47,6 +48,8 @@ export interface ItemContext {
   readonly works: readonly Work[];
   readonly ownerships: readonly ScheduleOwnership[];
   readonly acquisitions: readonly ScheduleAcquisition[];
+  /** §59H amendment of 2027-01-01 (VC-X-158, rule 3): the documented classifications of later items; absent: none. */
+  readonly laterItemClassifications?: readonly LaterItemClassificationRead[];
 }
 
 /** The rate of an item part: the band of each year, a shorter life `1/n`, or a separate asset's `1/n`. */

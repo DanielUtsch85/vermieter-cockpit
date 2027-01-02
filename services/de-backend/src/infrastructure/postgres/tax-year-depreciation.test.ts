@@ -163,6 +163,8 @@ describe.skipIf(databaseUrl === undefined)('the AfA in the tax-year view: the ad
       'GWG_THRESHOLD_MAY_APPLY',
       'WITHDRAWAL_DATE_ASSUMED',
       'PURCHASE_PART_LIFE_EXCEEDS_ASSET',
+      // §59H amendment of 2027-01-01 (VC-X-158, rule 6): a later item the user classified, documented.
+      'LATER_ITEM_CLASSIFIED',
     ];
     expect(open.filter((code) => levelOf(code) !== 'OPEN')).toEqual([]);
     expect(informative.filter((code) => levelOf(code) !== 'INFORMATIVE')).toEqual([]);

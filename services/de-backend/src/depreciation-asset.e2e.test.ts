@@ -167,6 +167,10 @@ describe.skipIf(databaseUrl === undefined)('the DepreciationAsset (VC-8-01) end 
       'POST /depreciation-assets/:assetId/schedule-versions',
       'GET /depreciation-assets/:assetId/schedule-versions',
       'GET /depreciation-assets/:assetId/schedule-versions/:versionId',
+      // VC-X-158 (§59H amendment of 2027-01-01): the documented classification of a later item.
+      'POST /depreciation-assets/:assetId/later-item-classifications',
+      'GET /depreciation-assets/:assetId/later-item-classifications',
+      'POST /depreciation-assets/:assetId/later-item-classifications/:laterItemClassificationId/withdraw',
     ]);
   });
 

@@ -28,6 +28,7 @@ import {
   PostgresTaxClassificationRepository,
   PostgresTaxStatementRepository,
   PostgresPurchasePartConfirmationRepository,
+  PostgresLaterItemClassificationRepository,
   PostgresUseStatementRepository,
   PostgresTransactionExport,
   PostgresTransactionQueries,
@@ -58,6 +59,8 @@ export interface BackendRepositories {
   readonly costClassifications: PostgresAcquisitionCostClassificationRepository;
   /** VC-X-147 (§59J amendment of 2026-12-27): the confirmation of an Acquisition's purchase parts. */
   readonly purchasePartConfirmations: PostgresPurchasePartConfirmationRepository;
+  /** VC-X-158 (§59H amendment of 2027-01-01): the documented classification of a separate asset's later item. */
+  readonly laterItemClassifications: PostgresLaterItemClassificationRepository;
   readonly useStatements: PostgresUseStatementRepository;
   readonly landBuildingAllocations: PostgresLandBuildingAllocationRepository;
   readonly constructionPeriodInterest: PostgresConstructionPeriodInterestRepository;
@@ -123,6 +126,7 @@ export function createRepositories(db: Kysely<Database>, overrides: Partial<Back
     // §59B: Depreciation reads the capitalised items through the tax repository's reader, in infrastructure/ (P8-D11).
     depreciationAssets: new PostgresDepreciationAssetRepository(db, { capitalizedSources: taxClassifications.capitalizedSources, now }),
     depreciationScheduleSource: new PostgresDepreciationScheduleSource(db, taxClassifications.capitalizedSources, now),
+    laterItemClassifications: new PostgresLaterItemClassificationRepository(db, taxClassifications.capitalizedSources, now),
     // §60: the recorded schedule versions; the record command is behind the installation's switch.
     scheduleVersions: new PostgresScheduleVersionRepository(db, taxClassifications.capitalizedSources, now),
     rentReconciliations: new PostgresRentReconciliationRepository(db),
